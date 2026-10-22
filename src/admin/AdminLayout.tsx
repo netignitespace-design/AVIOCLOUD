@@ -57,15 +57,17 @@ export function AdminLayout({
   return (
     <div
       className={`min-h-screen flex flex-col antialiased transition-colors duration-200 ${
-        isDark ? 'bg-[#121214] text-[#F4F4F5]' : 'bg-[#F8F9FA] text-[#18181B]'
+        isDark
+          ? 'bg-gradient-to-br from-[#09090B] via-[#0E0E14] to-[#08080A] text-[#F4F4F5]'
+          : 'bg-gradient-to-br from-[#FFFFFF] via-[#F8FAFC] to-[#F1F5F9] text-[#18181B]'
       }`}
     >
       {/* Top Mobile Bar */}
       <header
         className={`lg:hidden sticky top-0 z-40 backdrop-blur-md px-4 py-3 flex items-center justify-between border-b transition-colors ${
           isDark
-            ? 'bg-[#121214]/90 border-[#27272A]'
-            : 'bg-[#FFFFFF]/90 border-[#E4E4E7]'
+            ? 'bg-[#0E0E14]/90 border-white/[0.08]'
+            : 'bg-white/90 border-[#E2E8F0]'
         }`}
       >
         <div className="flex items-center gap-3">
@@ -73,7 +75,7 @@ export function AdminLayout({
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             className={`p-1.5 rounded-lg border transition-colors ${
-              isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+              isDark ? 'bg-[#14141A] border-white/10 text-[#F4F4F5]' : 'bg-white border-[#E2E8F0] text-[#18181B]'
             }`}
             aria-label="Open menu"
           >
@@ -104,7 +106,9 @@ export function AdminLayout({
         {/* Desktop Sidebar */}
         <aside
           className={`hidden lg:flex flex-col w-60 border-r shrink-0 sticky top-0 h-screen select-none transition-colors ${
-            isDark ? 'bg-[#161619] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+            isDark
+              ? 'bg-gradient-to-b from-[#111116] via-[#0E0E13] to-[#0A0A0D] border-white/[0.08]'
+              : 'bg-gradient-to-b from-white via-[#F9FAFB] to-[#F1F5F9] border-[#E2E8F0]'
           }`}
         >
           {/* Header */}
@@ -116,7 +120,7 @@ export function AdminLayout({
                   ADMIN
                 </span>
               </div>
-              <span className={`text-[11px] ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+              <span className={`text-[11px] ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}>
                 Operations Console
               </span>
             </div>
@@ -135,11 +139,11 @@ export function AdminLayout({
                   className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
                     isActive
                       ? isDark
-                        ? 'bg-[#27272A] text-[#FFFFFF] font-semibold'
-                        : 'bg-[#F4F4F5] text-[#18181B] font-semibold'
+                        ? 'bg-white/10 text-[#FFFFFF] font-semibold shadow-xs border border-white/10'
+                        : 'bg-white text-zinc-900 font-semibold shadow-xs border border-[#E2E8F0]'
                       : isDark
-                      ? 'text-[#A1A1AA] hover:text-[#FFFFFF] hover:bg-[#1E1E22]'
-                      : 'text-[#71717A] hover:text-[#18181B] hover:bg-[#F4F4F5]'
+                      ? 'text-[#A1A1AA] hover:text-[#FFFFFF] hover:bg-white/[0.05]'
+                      : 'text-[#64748B] hover:text-[#0F172A] hover:bg-white/60'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -169,8 +173,8 @@ export function AdminLayout({
                 onClick={() => setUserMenuOpen(!userMenuOpen)}
                 className={`w-full flex items-center justify-between p-2 rounded-xl border transition-colors ${
                   isDark
-                    ? 'bg-[#18181B] border-[#27272A] hover:border-[#3F3F46]'
-                    : 'bg-[#F4F4F5] border-[#E4E4E7] hover:border-[#D4D4D8]'
+                    ? 'bg-[#14141A] border-white/[0.08] hover:border-white/20'
+                    : 'bg-white border-[#E2E8F0] hover:border-[#CBD5E1] shadow-2xs'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -185,7 +189,7 @@ export function AdminLayout({
                     <span className="text-xs font-semibold truncate leading-tight">
                       {user?.fullName || 'Administrator'}
                     </span>
-                    <span className={`text-[10px] truncate ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+                    <span className={`text-[10px] truncate ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}>
                       Admin Privileges
                     </span>
                   </div>
@@ -196,7 +200,7 @@ export function AdminLayout({
               {userMenuOpen && (
                 <div
                   className={`absolute bottom-full mb-2 left-0 w-full rounded-xl border p-1 shadow-xl z-50 flex flex-col gap-0.5 ${
-                    isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+                    isDark ? 'bg-[#14141A] border-white/10' : 'bg-white border-[#E2E8F0]'
                   }`}
                 >
                   <button
@@ -219,7 +223,7 @@ export function AdminLayout({
             <div className="fixed inset-0 bg-black/60 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)} />
             <div
               className={`relative w-64 border-r h-full flex flex-col p-5 z-10 ${
-                isDark ? 'bg-[#161619] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+                isDark ? 'bg-[#111116] border-white/10' : 'bg-white border-[#E2E8F0]'
               }`}
             >
               <div className="flex items-center justify-between pb-4 border-b border-inherit">
@@ -244,11 +248,11 @@ export function AdminLayout({
                       className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
                         isActive
                           ? isDark
-                            ? 'bg-[#27272A] text-[#FFFFFF] font-semibold'
-                            : 'bg-[#F4F4F5] text-[#18181B] font-semibold'
+                            ? 'bg-white/10 text-[#FFFFFF] font-semibold'
+                            : 'bg-[#F1F5F9] text-[#18181B] font-semibold'
                           : isDark
                           ? 'text-[#A1A1AA] hover:text-[#FFFFFF]'
-                          : 'text-[#71717A] hover:text-[#18181B]'
+                          : 'text-[#64748B] hover:text-[#18181B]'
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -277,11 +281,11 @@ export function AdminLayout({
           {/* Top Bar */}
           <header
             className={`hidden lg:flex items-center justify-between px-8 py-3.5 border-b sticky top-0 z-30 transition-colors backdrop-blur-md ${
-              isDark ? 'bg-[#121214]/90 border-[#27272A]' : 'bg-[#F8F9FA]/90 border-[#E4E4E7]'
+              isDark ? 'bg-[#0E0E14]/85 border-white/[0.08]' : 'bg-white/85 border-[#E2E8F0]'
             }`}
           >
             <div className="flex items-center gap-2 text-xs">
-              <span className={`font-mono text-[11px] uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+              <span className={`font-mono text-[11px] uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
                 Admin Console
               </span>
               {breadcrumb && (
@@ -300,7 +304,9 @@ export function AdminLayout({
           {/* Heading */}
           <div
             className={`px-6 sm:px-8 py-6 border-b transition-colors ${
-              isDark ? 'bg-[#141417] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+              isDark
+                ? 'bg-gradient-to-r from-[#111116] via-[#14141A] to-[#0E0E13] border-white/[0.08]'
+                : 'bg-gradient-to-r from-white via-[#F8FAFC] to-[#F1F5F9] border-[#E2E8F0]'
             }`}
           >
             <div className="max-w-6xl mx-auto flex flex-col gap-1">
@@ -308,7 +314,7 @@ export function AdminLayout({
                 {pageTitle}
               </h1>
               {pageSubtitle && (
-                <p className={`text-xs max-w-2xl leading-relaxed ${isDark ? 'text-[#A1A1AA]' : 'text-[#71717A]'}`}>
+                <p className={`text-xs max-w-2xl leading-relaxed ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}>
                   {pageSubtitle}
                 </p>
               )}

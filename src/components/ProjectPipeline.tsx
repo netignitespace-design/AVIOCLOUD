@@ -41,10 +41,10 @@ export function ProjectPipeline({
 
   return (
     <div
-      className={`rounded-2xl border transition-colors ${
+      className={`rounded-2xl border transition-colors shadow-xs ${
         isDark
-          ? 'bg-[#18181B] border-[#27272A]'
-          : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]'
+          : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
       } ${compact ? 'p-4 sm:p-5' : 'p-5 sm:p-6'}`}
     >
       {/* Top Header Row (if project info passed) */}

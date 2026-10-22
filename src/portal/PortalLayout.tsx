@@ -138,15 +138,17 @@ export function PortalLayout({
   return (
     <div
       className={`min-h-screen flex flex-col antialiased transition-colors duration-200 ${
-        isDark ? 'bg-[#121214] text-[#F4F4F5]' : 'bg-[#F8F9FA] text-[#18181B]'
+        isDark
+          ? 'bg-gradient-to-br from-[#09090B] via-[#0E0E14] to-[#08080A] text-[#F4F4F5]'
+          : 'bg-gradient-to-br from-[#FFFFFF] via-[#F8FAFC] to-[#F1F5F9] text-[#18181B]'
       }`}
     >
       {/* Top Mobile Bar */}
       <header
         className={`lg:hidden sticky top-0 z-40 backdrop-blur-md px-4 py-3 flex items-center justify-between border-b transition-colors ${
           isDark
-            ? 'bg-[#121214]/90 border-[#27272A]'
-            : 'bg-[#FFFFFF]/90 border-[#E4E4E7]'
+            ? 'bg-[#0E0E14]/90 border-white/[0.08]'
+            : 'bg-white/90 border-[#E2E8F0]'
         }`}
       >
         <div className="flex items-center gap-3">
@@ -155,8 +157,8 @@ export function PortalLayout({
             onClick={() => setMobileMenuOpen(true)}
             className={`p-1.5 rounded-lg border transition-colors ${
               isDark
-                ? 'bg-[#18181B] border-[#27272A] text-[#F4F4F5]'
-                : 'bg-[#FFFFFF] border-[#E4E4E7] text-[#18181B]'
+                ? 'bg-[#14141A] border-white/10 text-[#F4F4F5]'
+                : 'bg-white border-[#E2E8F0] text-[#18181B]'
             }`}
             aria-label="Open navigation menu"
           >
@@ -217,8 +219,8 @@ export function PortalLayout({
         <aside
           className={`hidden lg:flex flex-col w-60 border-r shrink-0 sticky top-0 h-screen select-none transition-colors ${
             isDark
-              ? 'bg-[#161619] border-[#27272A]'
-              : 'bg-[#FFFFFF] border-[#E4E4E7]'
+              ? 'bg-gradient-to-b from-[#111116] via-[#0E0E13] to-[#0A0A0D] border-white/[0.08]'
+              : 'bg-gradient-to-b from-white via-[#F9FAFB] to-[#F1F5F9] border-[#E2E8F0]'
           }`}
         >
           {/* Brand Header */}
@@ -228,13 +230,13 @@ export function PortalLayout({
                 <span className="font-extrabold text-sm tracking-tight">AVIOCLOUD</span>
                 <span
                   className={`text-[9px] uppercase font-mono px-1.5 py-0.5 rounded font-medium ${
-                    isDark ? 'bg-[#27272A] text-[#A1A1AA]' : 'bg-[#F4F4F5] text-[#71717A]'
+                    isDark ? 'bg-white/10 text-[#D4D4D8]' : 'bg-[#E2E8F0] text-[#475569]'
                   }`}
                 >
                   Portal
                 </span>
               </div>
-              <span className={`text-[11px] truncate max-w-[170px] ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+              <span className={`text-[11px] truncate max-w-[170px] ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}>
                 {user?.businessName || 'Client Workspace'}
               </span>
             </div>
@@ -253,11 +255,11 @@ export function PortalLayout({
                   className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
                     isActive
                       ? isDark
-                        ? 'bg-[#27272A] text-[#FFFFFF] font-semibold'
-                        : 'bg-[#F4F4F5] text-[#18181B] font-semibold'
+                        ? 'bg-white/10 text-[#FFFFFF] font-semibold shadow-xs border border-white/10'
+                        : 'bg-white text-zinc-900 font-semibold shadow-xs border border-[#E2E8F0]'
                       : isDark
-                      ? 'text-[#A1A1AA] hover:text-[#FFFFFF] hover:bg-[#1E1E22]'
-                      : 'text-[#71717A] hover:text-[#18181B] hover:bg-[#F4F4F5]'
+                      ? 'text-[#A1A1AA] hover:text-[#FFFFFF] hover:bg-white/[0.05]'
+                      : 'text-[#64748B] hover:text-[#0F172A] hover:bg-white/60'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -287,8 +289,8 @@ export function PortalLayout({
                 onClick={() => setUserMenuOpen(!userMenuOpen)}
                 className={`w-full flex items-center justify-between p-2 rounded-xl border transition-colors ${
                   isDark
-                    ? 'bg-[#18181B] border-[#27272A] hover:border-[#3F3F46]'
-                    : 'bg-[#F4F4F5] border-[#E4E4E7] hover:border-[#D4D4D8]'
+                    ? 'bg-[#14141A] border-white/[0.08] hover:border-white/20'
+                    : 'bg-white border-[#E2E8F0] hover:border-[#CBD5E1] shadow-2xs'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -303,7 +305,7 @@ export function PortalLayout({
                     <span className="text-xs font-semibold truncate leading-tight">
                       {user?.fullName || 'Client User'}
                     </span>
-                    <span className={`text-[10px] truncate ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+                    <span className={`text-[10px] truncate ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}>
                       {user?.email}
                     </span>
                   </div>
@@ -314,7 +316,7 @@ export function PortalLayout({
               {userMenuOpen && (
                 <div
                   className={`absolute bottom-full mb-2 left-0 w-full rounded-xl border p-1 shadow-xl z-50 flex flex-col gap-0.5 ${
-                    isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+                    isDark ? 'bg-[#14141A] border-white/10' : 'bg-white border-[#E2E8F0]'
                   }`}
                 >
                   <button
@@ -324,7 +326,7 @@ export function PortalLayout({
                       navigate('/portal/settings');
                     }}
                     className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-left transition-colors ${
-                      isDark ? 'text-[#A1A1AA] hover:text-[#FFFFFF] hover:bg-[#27272A]' : 'text-[#71717A] hover:text-[#18181B] hover:bg-[#F4F4F5]'
+                      isDark ? 'text-[#A1A1AA] hover:text-[#FFFFFF] hover:bg-white/10' : 'text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9]'
                     }`}
                   >
                     <Settings className="w-3.5 h-3.5" />
@@ -428,13 +430,13 @@ export function PortalLayout({
           <header
             className={`hidden lg:flex items-center justify-between px-8 py-3.5 border-b sticky top-0 z-30 transition-colors backdrop-blur-md ${
               isDark
-                ? 'bg-[#121214]/90 border-[#27272A]'
-                : 'bg-[#F8F9FA]/90 border-[#E4E4E7]'
+                ? 'bg-[#0E0E14]/85 border-white/[0.08]'
+                : 'bg-white/85 border-[#E2E8F0]'
             }`}
           >
             {/* Breadcrumb */}
             <div className="flex items-center gap-2 text-xs">
-              <span className={`font-mono text-[11px] uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+              <span className={`font-mono text-[11px] uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
                 Portal
               </span>
               {breadcrumb && (
@@ -455,8 +457,8 @@ export function PortalLayout({
                   onClick={() => setNotificationsOpen(!notificationsOpen)}
                   className={`relative p-2 rounded-lg border transition-colors ${
                     isDark
-                      ? 'bg-[#18181B] border-[#27272A] text-[#A1A1AA] hover:text-[#FFFFFF]'
-                      : 'bg-[#FFFFFF] border-[#E4E4E7] text-[#71717A] hover:text-[#18181B]'
+                      ? 'bg-[#14141A] border-white/[0.08] text-[#A1A1AA] hover:text-[#FFFFFF]'
+                      : 'bg-white border-[#E2E8F0] text-[#64748B] hover:text-[#0F172A] shadow-2xs'
                   }`}
                   aria-label="View notifications"
                 >
@@ -476,7 +478,7 @@ export function PortalLayout({
                 {notificationsOpen && (
                   <div
                     className={`absolute right-0 mt-2 w-80 rounded-xl border shadow-xl p-3 z-50 flex flex-col gap-2 ${
-                      isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+                      isDark ? 'bg-[#14141A] border-white/10' : 'bg-white border-[#E2E8F0]'
                     }`}
                   >
                     <div className="flex items-center justify-between pb-2 border-b border-inherit">
@@ -504,8 +506,8 @@ export function PortalLayout({
                               notif.read
                                 ? 'opacity-60 border-transparent'
                                 : isDark
-                                ? 'bg-[#1F1F23] border-[#2E2E33]'
-                                : 'bg-[#F4F4F5] border-[#E4E4E7]'
+                                ? 'bg-[#1A1A22] border-white/10'
+                                : 'bg-[#F8FAFC] border-[#E2E8F0]'
                             }`}
                           >
                             <span className="font-semibold block">{notif.title}</span>
@@ -523,7 +525,9 @@ export function PortalLayout({
           {/* Page Heading Section (restrained) */}
           <div
             className={`px-6 sm:px-8 py-6 border-b transition-colors ${
-              isDark ? 'bg-[#141417] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+              isDark
+                ? 'bg-gradient-to-r from-[#111116] via-[#14141A] to-[#0E0E13] border-white/[0.08]'
+                : 'bg-gradient-to-r from-white via-[#F8FAFC] to-[#F1F5F9] border-[#E2E8F0]'
             }`}
           >
             <div className="max-w-6xl mx-auto flex flex-col gap-1">
@@ -531,7 +535,7 @@ export function PortalLayout({
                 {pageTitle}
               </h1>
               {pageSubtitle && (
-                <p className={`text-xs max-w-2xl leading-relaxed ${isDark ? 'text-[#A1A1AA]' : 'text-[#71717A]'}`}>
+                <p className={`text-xs max-w-2xl leading-relaxed ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}>
                   {pageSubtitle}
                 </p>
               )}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { RouterProvider, useRouter, Link } from './router/RouterContext';
 import { PortalAuthProvider } from './context/PortalAuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -15,9 +15,15 @@ import { LoginPage } from './pages/LoginPage';
 import { PortalApp } from './portal/PortalApp';
 import { AdminPortal } from './admin/AdminPortal';
 import { ArrowLeft } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 
 function PageRouter() {
   const { path } = useRouter();
+
+  // Smooth scroll to top on page navigation
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [path]);
 
   let Component = HomePage;
   if (path === '/website-design') {
@@ -48,17 +54,17 @@ function PageRouter() {
     // 404 Fallback
     return (
       <main className="min-h-[70vh] flex items-center justify-center py-20 px-4">
-        <div className="max-w-md w-full text-center p-8 sm:p-10 rounded-3xl bg-[#171717] border border-[#262626] flex flex-col items-center gap-4">
-          <span className="text-xs font-mono text-[#8E8E8E] uppercase tracking-wider font-semibold">404 Error</span>
-          <h1 className="text-2xl font-bold text-[#FFFFFF]">Page Not Found</h1>
-          <p className="text-sm text-[#8E8E8E]">
+        <div className="max-w-md w-full text-center p-8 sm:p-10 rounded-3xl bg-white/90 dark:bg-[#15151B]/95 border border-[#E2E8F0] dark:border-white/[0.08] flex flex-col items-center gap-4 shadow-xl">
+          <span className="text-xs font-mono text-[#71717A] dark:text-[#A1A1AA] uppercase tracking-wider font-semibold">404 Error</span>
+          <h1 className="text-2xl font-bold text-[#0F172A] dark:text-[#FFFFFF]">Page Not Found</h1>
+          <p className="text-sm text-[#475569] dark:text-[#A1A1AA]">
             The requested page does not exist or has been moved.
           </p>
           <Link
             href="/"
-            className="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#FFFFFF] hover:bg-[#E5E5E5] text-[#0A0A0A] text-xs font-bold uppercase tracking-wider transition-colors shadow-sm"
+            className="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#0F172A] dark:bg-[#FFFFFF] hover:bg-[#1E293B] dark:hover:bg-[#E2E8F0] text-[#FFFFFF] dark:text-[#0F172A] text-xs font-bold uppercase tracking-wider transition-colors shadow-sm"
           >
-            <ArrowLeft className="w-4 h-4 text-[#0A0A0A]" />
+            <ArrowLeft className="w-4 h-4 text-[#FFFFFF] dark:text-[#0F172A]" />
             <span>Return to Home</span>
           </Link>
         </div>
@@ -67,7 +73,7 @@ function PageRouter() {
   }
 
   return (
-    <main className="flex-grow">
+    <main className="flex-grow flex flex-col">
       <Component />
     </main>
   );
@@ -86,11 +92,22 @@ function AppContent() {
     return <PortalApp />;
   }
 
-  // Public Website Layout: Header -> Page Content (including /login & /admin/login) -> Footer
+  // Public Website Layout: Header -> Animated Page Content -> Footer
   return (
-    <div className="min-h-screen flex flex-col bg-[#0A0A0A] text-[#F5F5F5]">
+    <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#FFFFFF] via-[#F8F9FA] to-[#F1F3F5] dark:from-[#09090B] dark:via-[#0F0F14] dark:to-[#08080A] text-[#171717] dark:text-[#F5F5F5] transition-colors duration-300 selection:bg-[#0A0A0A] selection:text-white dark:selection:bg-white dark:selection:text-black">
       <Header />
-      <PageRouter />
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={path}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          className="flex-grow flex flex-col"
+        >
+          <PageRouter />
+        </motion.div>
+      </AnimatePresence>
       <Footer />
     </div>
   );

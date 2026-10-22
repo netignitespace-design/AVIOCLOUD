@@ -136,10 +136,10 @@ export function PortalOverview() {
 
       {/* 2. Focused Status Bar (Website status, Open tickets, Invoices) */}
       <div
-        className={`p-4 sm:p-5 rounded-2xl border grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 items-center transition-colors ${
+        className={`p-4 sm:p-5 rounded-2xl border grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 items-center transition-colors shadow-xs ${
           isDark
-            ? 'bg-[#18181B] border-[#27272A]'
-            : 'bg-[#FFFFFF] border-[#E4E4E7]'
+            ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]'
+            : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
         }`}
       >
         {/* Website Status */}
@@ -267,10 +267,10 @@ export function PortalOverview() {
 
       {/* 4. Recent Activity (Clean lightweight list, no oversized cards) */}
       <div
-        className={`rounded-2xl border overflow-hidden transition-colors ${
+        className={`rounded-2xl border overflow-hidden transition-colors shadow-xs ${
           isDark
-            ? 'bg-[#18181B] border-[#27272A]'
-            : 'bg-[#FFFFFF] border-[#E4E4E7]'
+            ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]'
+            : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
         }`}
       >
         <div className="p-4 sm:p-5 border-b border-inherit flex items-center justify-between">

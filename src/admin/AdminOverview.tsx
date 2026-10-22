@@ -81,11 +81,11 @@ export function AdminOverview() {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
         {/* Active Clients */}
         <div
-          className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 shadow-xs transition-colors ${
+            isDark ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]' : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
           }`}
         >
-          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
             Active Clients
           </span>
           <span className="text-xl font-bold">{metrics.activeClientsCount}</span>
@@ -93,11 +93,11 @@ export function AdminOverview() {
 
         {/* Active Projects */}
         <div
-          className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 shadow-xs transition-colors ${
+            isDark ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]' : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
           }`}
         >
-          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
             Active Projects
           </span>
           <span className="text-xl font-bold">{metrics.activeProjectsCount}</span>
@@ -105,11 +105,11 @@ export function AdminOverview() {
 
         {/* Support Needing Attention */}
         <div
-          className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 shadow-xs transition-colors ${
+            isDark ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]' : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
           }`}
         >
-          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
             Support Requests
           </span>
           <div className="flex items-center gap-1.5">
@@ -124,11 +124,11 @@ export function AdminOverview() {
 
         {/* Tasks Due Soon */}
         <div
-          className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 shadow-xs transition-colors ${
+            isDark ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]' : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
           }`}
         >
-          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
             Tasks Due Soon
           </span>
           <span className="text-xl font-bold">{metrics.tasksDueSoonCount}</span>
@@ -136,11 +136,11 @@ export function AdminOverview() {
 
         {/* Outstanding Invoices */}
         <div
-          className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 shadow-xs transition-colors ${
+            isDark ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]' : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
           }`}
         >
-          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
             Outstanding
           </span>
           <span className="text-lg sm:text-xl font-bold truncate">
@@ -150,11 +150,11 @@ export function AdminOverview() {
 
         {/* Managed Websites */}
         <div
-          className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 shadow-xs transition-colors ${
+            isDark ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]' : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
           }`}
         >
-          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
             Live Websites
           </span>
           <span className="text-xl font-bold">{metrics.managedWebsitesCount}</span>
@@ -165,15 +165,15 @@ export function AdminOverview() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Table: Recent Projects */}
         <div
-          className={`rounded-2xl border overflow-hidden ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          className={`rounded-2xl border overflow-hidden shadow-xs transition-colors ${
+            isDark ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]' : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
           }`}
         >
           <div className="p-4 sm:p-5 border-b border-inherit flex items-center justify-between">
             <h3 className="text-sm font-bold tracking-tight">Active Projects</h3>
             <button
               onClick={() => navigate('/admin/projects')}
-              className={`text-xs hover:underline ${isDark ? 'text-[#A1A1AA]' : 'text-[#71717A]'}`}
+              className={`text-xs hover:underline ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}
             >
               View all
             </button>
@@ -184,12 +184,12 @@ export function AdminOverview() {
               <div
                 key={p.id}
                 className={`p-3.5 sm:px-5 flex items-center justify-between gap-3 text-xs transition-colors ${
-                  isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
+                  isDark ? 'hover:bg-white/[0.04]' : 'hover:bg-white/80'
                 }`}
               >
                 <div className="flex flex-col min-w-0">
                   <span className="font-semibold truncate">{p.title}</span>
-                  <span className={`text-[11px] ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+                  <span className={`text-[11px] ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
                     {p.clientBusiness} · Target: {p.estimatedCompletion}
                   </span>
                 </div>
@@ -198,8 +198,8 @@ export function AdminOverview() {
                     p.stage === 'Completed'
                       ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                       : isDark
-                      ? 'bg-[#27272A] text-[#D4D4D8]'
-                      : 'bg-[#F4F4F5] text-[#52525B]'
+                      ? 'bg-white/10 text-[#D4D4D8]'
+                      : 'bg-[#F1F5F9] text-[#475569]'
                   }`}
                 >
                   {p.stage}
@@ -211,15 +211,15 @@ export function AdminOverview() {
 
         {/* Table: Latest Support Requests */}
         <div
-          className={`rounded-2xl border overflow-hidden ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          className={`rounded-2xl border overflow-hidden shadow-xs transition-colors ${
+            isDark ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]' : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
           }`}
         >
           <div className="p-4 sm:p-5 border-b border-inherit flex items-center justify-between">
             <h3 className="text-sm font-bold tracking-tight">Support Requests Needing Attention</h3>
             <button
               onClick={() => navigate('/admin/support')}
-              className={`text-xs hover:underline ${isDark ? 'text-[#A1A1AA]' : 'text-[#71717A]'}`}
+              className={`text-xs hover:underline ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}
             >
               View all
             </button>
@@ -276,8 +276,8 @@ export function AdminOverview() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Tasks Due Soon */}
         <div
-          className={`rounded-2xl border p-5 flex flex-col gap-3 ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          className={`rounded-2xl border p-5 flex flex-col gap-3 shadow-xs transition-colors ${
+            isDark ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]' : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
           }`}
         >
           <div className="flex items-center justify-between pb-2 border-b border-inherit">
@@ -292,13 +292,13 @@ export function AdminOverview() {
               {tasksDueSoon.map((task: any, idx: number) => (
                 <div
                   key={idx}
-                  className={`p-3 rounded-xl border flex items-center justify-between text-xs ${
-                    isDark ? 'bg-[#141417] border-[#222226]' : 'bg-[#F8F9FA] border-[#ECECEF]'
+                  className={`p-3 rounded-xl border flex items-center justify-between text-xs transition-colors ${
+                    isDark ? 'bg-[#181820] border-white/[0.06]' : 'bg-[#F1F5F9] border-[#E2E8F0]'
                   }`}
                 >
                   <div className="flex flex-col min-w-0">
                     <span className="font-semibold truncate">{task.milestoneTitle}</span>
-                    <span className={`text-[11px] truncate ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+                    <span className={`text-[11px] truncate ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
                       {task.projectTitle}
                     </span>
                   </div>
@@ -313,8 +313,8 @@ export function AdminOverview() {
 
         {/* Upcoming Renewals */}
         <div
-          className={`rounded-2xl border p-5 flex flex-col gap-3 ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          className={`rounded-2xl border p-5 flex flex-col gap-3 shadow-xs transition-colors ${
+            isDark ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]' : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
           }`}
         >
           <div className="flex items-center justify-between pb-2 border-b border-inherit">
@@ -326,13 +326,13 @@ export function AdminOverview() {
             {upcomingRenewals.map((item: any) => (
               <div
                 key={item.id}
-                className={`p-3 rounded-xl border flex items-center justify-between text-xs ${
-                  isDark ? 'bg-[#141417] border-[#222226]' : 'bg-[#F8F9FA] border-[#ECECEF]'
+                className={`p-3 rounded-xl border flex items-center justify-between text-xs transition-colors ${
+                  isDark ? 'bg-[#181820] border-white/[0.06]' : 'bg-[#F1F5F9] border-[#E2E8F0]'
                 }`}
               >
                 <div className="flex flex-col min-w-0">
                   <span className="font-semibold truncate">{item.domain}</span>
-                  <span className={`text-[11px] truncate ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+                  <span className={`text-[11px] truncate ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
                     {item.clientName} · {item.hostingPlan}
                   </span>
                 </div>

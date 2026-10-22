@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-primary-black: #0A0A0A;
   --color-pure-black: #000000;
@@ -34,27 +36,40 @@ html {
 
 body {
   font-family: var(--font-sans);
-  background-color: var(--color-primary-black);
-  color: var(--color-off-white);
   overflow-x: hidden;
   letter-spacing: -0.011em;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
-/* Subtle Apple/Tesla inspired monochrome ambient lighting */
-.ambient-glow {
-  background: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.04) 0%, rgba(10, 10, 10, 0) 70%);
+/* Light & Dark modern blended gradient backdrops */
+.theme-canvas-light {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8F9FA 35%, #F1F3F5 70%, #ECEEF2 100%);
 }
 
-.ambient-card {
-  background: #171717;
-  border: 1px solid #262626;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+.theme-canvas-dark {
+  background: radial-gradient(120% 90% at 50% -10%, #16161D 0%, #0F0F13 40%, #09090B 100%);
 }
 
-.ambient-card:hover {
-  border-color: #525252;
-  background: #1C1C1C;
-  box-shadow: 0 12px 36px -12px rgba(0, 0, 0, 0.8);
+/* Modern Blended Surfaces: White & Grey (Light) vs Black, Charcoal & Light Grey (Dark) */
+.glass-panel-light {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.9) 100%);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.04), 0 1px 3px 0 rgba(0, 0, 0, 0.02);
+}
+
+.glass-panel-dark {
+  background: linear-gradient(180deg, #17171C 0%, #121216 60%, #0E0E12 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.4), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Atmospheric ambient lighting glows */
+.ambient-glow-light {
+  background: radial-gradient(800px circle at 50% 0%, rgba(241, 245, 249, 0.8) 0%, rgba(255, 255, 255, 0) 70%);
+}
+
+.ambient-glow-dark {
+  background: radial-gradient(800px circle at 50% 0%, rgba(38, 38, 48, 0.35) 0%, rgba(9, 9, 11, 0) 70%);
 }
 
 /* Tabular figures for pricing and stats */
