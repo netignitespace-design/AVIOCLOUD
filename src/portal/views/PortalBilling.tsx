@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { ClientInvoice, ClientDocument } from '../types';
+import { ClientInvoice, ClientDocument, PaymentRecord } from '../types';
 import {
   Download,
   Building2,
@@ -10,8 +10,14 @@ import {
   Loader2,
   CheckCircle2,
   Clock,
-  AlertCircle
+  AlertCircle,
+  CreditCard,
+  ShieldCheck,
+  FileText,
+  Receipt
 } from 'lucide-react';
+import { PrintableInvoiceModal } from '../../admin/components/PrintableInvoiceModal';
+import { PrintableReceiptModal } from '../../admin/components/PrintableReceiptModal';
 
 export function PortalBilling() {
   const { user, token } = usePortalAuth();
@@ -19,63 +25,140 @@ export function PortalBilling() {
 
   const [invoices, setInvoices] = useState<ClientInvoice[]>([]);
   const [documents, setDocuments] = useState<ClientDocument[]>([]);
+  const [payments, setPayments] = useState<PaymentRecord[]>([]);
+
   const [selectedInvoice, setSelectedInvoice] = useState<ClientInvoice | null>(null);
+  const [selectedReceipt, setSelectedReceipt] = useState<PaymentRecord | null>(null);
+
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'invoices' | 'documents'>('invoices');
+  const [isCheckingOut, setIsCheckingOut] = useState<string | null>(null);
+  const [checkoutNotice, setCheckoutNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [activeTab, setActiveTab] = useState<'invoices' | 'receipts' | 'documents'>('invoices');
+
+  const fetchBillingData = async () => {
+    if (!token) return;
+    try {
+      setIsLoading(true);
+      const [invRes, docRes] = await Promise.all([
+        fetch('/api/portal/invoices', { headers: { Authorization: `Bearer ${token}` } }),
+        fetch('/api/portal/documents', { headers: { Authorization: `Bearer ${token}` } }),
+      ]);
+
+      if (!invRes.ok || !docRes.ok) throw new Error('Failed to load billing records');
+
+      const invJson = await invRes.json();
+      const docJson = await docRes.json();
+
+      if (invJson.success && Array.isArray(invJson.invoices)) {
+        setInvoices(invJson.invoices);
+      }
+      if (docJson.success && Array.isArray(docJson.documents)) {
+        setDocuments(docJson.documents);
+      }
+    } catch (err: any) {
+      console.error(err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   useEffect(() => {
-    if (!token) return;
-
-    async function loadBilling() {
-      try {
-        setIsLoading(true);
-        const [invRes, docRes] = await Promise.all([
-          fetch('/api/portal/invoices', { headers: { Authorization: `Bearer ${token}` } }),
-          fetch('/api/portal/documents', { headers: { Authorization: `Bearer ${token}` } }),
-        ]);
-
-        if (!invRes.ok || !docRes.ok) throw new Error('Failed to load billing records');
-
-        const invJson = await invRes.json();
-        const docJson = await docRes.json();
-
-        if (invJson.success && Array.isArray(invJson.invoices)) {
-          setInvoices(invJson.invoices);
-        }
-        if (docJson.success && Array.isArray(docJson.documents)) {
-          setDocuments(docJson.documents);
-        }
-      } catch (err: any) {
-        setError(err.message || 'Error loading billing data');
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    loadBilling();
+    fetchBillingData();
   }, [token]);
+
+  // Initiate Online Gateway Payment Checkout
+  const handlePayOnline = async (invoice: ClientInvoice) => {
+    if (!token) return;
+    try {
+      setIsCheckingOut(invoice.id);
+      setCheckoutNotice(null);
+
+      const res = await fetch('/api/portal/payments/checkout-session', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ invoiceId: invoice.id }),
+      });
+
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Failed to initialize payment gateway.');
+      }
+
+      if (json.session?.checkoutUrl) {
+        setCheckoutNotice({
+          type: 'success',
+          message: `Gateway session created (${json.session.sessionId}). Proceeding to secure payment checkout...`,
+        });
+        setTimeout(() => {
+          window.location.href = json.session.checkoutUrl;
+        }, 800);
+      }
+    } catch (err: any) {
+      setCheckoutNotice({
+        type: 'error',
+        message: err.message || 'Error processing online payment checkout.',
+      });
+    } finally {
+      setIsCheckingOut(null);
+    }
+  };
 
   if (isLoading) {
     return (
       <div className="py-24 flex flex-col items-center justify-center gap-3 opacity-60">
-        <Loader2 className="w-6 h-6 animate-spin" />
-        <span className="text-xs font-mono uppercase tracking-wider">Loading statements...</span>
+        <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
+        <span className="text-xs font-mono uppercase tracking-wider">Loading financial statements...</span>
       </div>
     );
   }
 
-  const outstandingTotal = invoices
-    .filter((i) => i.status === 'Outstanding' || i.status === 'Overdue')
-    .reduce((sum, inv) => sum + inv.totalAmount, 0);
+  // Integer cents precision safe calculations
+  const outstandingTotalRands = invoices
+    .filter((i) => i.status !== 'Paid' && i.status !== 'Void')
+    .reduce((sum, inv) => {
+      const remCents = inv.remainingBalanceCents ?? Math.round((inv.totalAmount || 0) * 100);
+      return sum + remCents / 100;
+    }, 0);
 
-  const totalPaid = invoices
-    .filter((i) => i.status === 'Paid')
-    .reduce((sum, inv) => sum + inv.totalAmount, 0);
+  const totalPaidRands = invoices
+    .filter((i) => i.status === 'Paid' || i.status === 'Partially Paid')
+    .reduce((sum, inv) => {
+      const paidCents = inv.amountPaidCents ?? (inv.status === 'Paid' ? Math.round((inv.totalAmount || 0) * 100) : 0);
+      return sum + paidCents / 100;
+    }, 0);
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Summary Row */}
+      {/* Notice Banner */}
+      {checkoutNotice && (
+        <div
+          className={`p-4 rounded-xl border text-xs flex items-center justify-between ${
+            checkoutNotice.type === 'success'
+              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+              : 'bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400'
+          }`}
+        >
+          <div className="flex items-center gap-2 font-mono">
+            {checkoutNotice.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{checkoutNotice.message}</span>
+          </div>
+          <button
+            onClick={() => setCheckoutNotice(null)}
+            className="text-[10px] font-mono uppercase font-bold opacity-70 hover:opacity-100"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Summary Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div
           className={`p-4 rounded-xl border flex flex-col gap-1 ${
@@ -83,9 +166,11 @@ export function PortalBilling() {
           }`}
         >
           <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-            Outstanding balance
+            Outstanding Balance
           </span>
-          <span className="text-xl font-bold">R {outstandingTotal.toLocaleString()}</span>
+          <span className={`text-xl sm:text-2xl font-bold font-mono ${outstandingTotalRands > 0 ? 'text-amber-500' : 'text-emerald-500'}`}>
+            R {outstandingTotalRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </span>
         </div>
 
         <div
@@ -94,9 +179,11 @@ export function PortalBilling() {
           }`}
         >
           <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-            Settled (YTD)
+            Settled Payments (YTD)
           </span>
-          <span className="text-xl font-bold">R {totalPaid.toLocaleString()}</span>
+          <span className="text-xl sm:text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+            R {totalPaidRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </span>
         </div>
 
         <div
@@ -105,18 +192,19 @@ export function PortalBilling() {
           }`}
         >
           <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-            Payment method
+            Payment Methods
           </span>
-          <span className="text-xs font-semibold">Direct EFT (First National Bank)</span>
+          <span className="text-xs font-semibold">Direct EFT (FNB) & Online Card Gateway</span>
+          <span className="text-[10px] font-mono opacity-60">Instant automated reconciliation</span>
         </div>
       </div>
 
-      {/* Tabs */}
+      {/* Navigation Tabs */}
       <div className="flex items-center gap-2 border-b border-inherit pb-2">
         <button
           type="button"
           onClick={() => setActiveTab('invoices')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
             activeTab === 'invoices'
               ? isDark
                 ? 'bg-[#27272A] text-[#FFFFFF]'
@@ -124,12 +212,14 @@ export function PortalBilling() {
               : 'opacity-70 hover:opacity-100'
           }`}
         >
-          Invoices ({invoices.length})
+          <FileText className="w-3.5 h-3.5" />
+          <span>Tax Invoices ({invoices.length})</span>
         </button>
+
         <button
           type="button"
           onClick={() => setActiveTab('documents')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
             activeTab === 'documents'
               ? isDark
                 ? 'bg-[#27272A] text-[#FFFFFF]'
@@ -137,11 +227,12 @@ export function PortalBilling() {
               : 'opacity-70 hover:opacity-100'
           }`}
         >
-          Documents ({documents.length})
+          <Download className="w-3.5 h-3.5" />
+          <span>Contracts & Documents ({documents.length})</span>
         </button>
       </div>
 
-      {/* Tab 1: Invoices Table */}
+      {/* TAB 1: INVOICES TABLE */}
       {activeTab === 'invoices' && (
         <div
           className={`rounded-2xl border overflow-hidden ${
@@ -151,62 +242,97 @@ export function PortalBilling() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-inherit font-mono text-[10px] uppercase opacity-70">
+                <tr className="border-b border-inherit font-mono text-[10px] uppercase opacity-70 bg-neutral-500/5">
                   <th className="py-3 px-4">Invoice #</th>
                   <th className="py-3 px-4">Issue Date</th>
                   <th className="py-3 px-4">Due Date</th>
-                  <th className="py-3 px-4">Amount</th>
+                  <th className="py-3 px-4 text-right">Total Amount</th>
+                  <th className="py-3 px-4 text-right">Remaining</th>
                   <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Action</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-inherit">
-                {invoices.map((inv) => (
-                  <tr
-                    key={inv.id}
-                    className={`transition-colors ${
-                      isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
-                    }`}
-                  >
-                    <td className="py-3.5 px-4 font-mono font-semibold">{inv.invoiceNumber}</td>
-                    <td className="py-3.5 px-4 font-mono opacity-80">{inv.issueDate}</td>
-                    <td className="py-3.5 px-4 font-mono opacity-80">{inv.dueDate}</td>
-                    <td className="py-3.5 px-4 font-bold">R {inv.totalAmount.toLocaleString()}</td>
-                    <td className="py-3.5 px-4">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono ${
-                          inv.status === 'Paid'
-                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                            : inv.status === 'Overdue'
-                            ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-                            : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                        }`}
-                      >
-                        {inv.status}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedInvoice(inv)}
-                        className={`px-2.5 py-1 rounded text-xs font-semibold border ${
-                          isDark
-                            ? 'bg-[#1F1F23] border-[#2E2E33] hover:text-[#FFFFFF]'
-                            : 'bg-[#F4F4F5] border-[#E4E4E7] hover:text-[#18181B]'
-                        }`}
-                      >
-                        View
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {invoices.map((inv) => {
+                  const totalRands = (inv.totalAmountCents ? inv.totalAmountCents / 100 : inv.totalAmount || 0);
+                  const remainingRands = (inv.remainingBalanceCents ? inv.remainingBalanceCents / 100 : totalRands);
+
+                  return (
+                    <tr
+                      key={inv.id}
+                      className={`transition-colors ${
+                        isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
+                      }`}
+                    >
+                      <td className="py-3.5 px-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        {inv.invoiceNumber}
+                      </td>
+                      <td className="py-3.5 px-4 font-mono opacity-80">{inv.issueDate}</td>
+                      <td className="py-3.5 px-4 font-mono opacity-80">{inv.dueDate}</td>
+                      <td className="py-3.5 px-4 text-right font-mono font-semibold">
+                        R {totalRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-mono font-bold">
+                        <span className={remainingRands > 0 ? 'text-amber-500' : 'text-emerald-500'}>
+                          R {remainingRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase font-semibold ${
+                            inv.status === 'Paid'
+                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                              : inv.status === 'Partially Paid'
+                              ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
+                              : inv.status === 'Overdue'
+                              ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                              : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                          }`}
+                        >
+                          {inv.status}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedInvoice(inv)}
+                            className={`px-2.5 py-1 rounded text-xs font-semibold border ${
+                              isDark
+                                ? 'bg-[#1F1F23] border-[#2E2E33] hover:text-[#FFFFFF]'
+                                : 'bg-[#F4F4F5] border-[#E4E4E7] hover:text-[#18181B]'
+                            }`}
+                          >
+                            View Invoice
+                          </button>
+
+                          {remainingRands > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => handlePayOnline(inv)}
+                              disabled={isCheckingOut === inv.id}
+                              className="px-3 py-1 rounded text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1 transition-colors disabled:opacity-50"
+                            >
+                              {isCheckingOut === inv.id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <CreditCard className="w-3.5 h-3.5" />
+                              )}
+                              <span>Pay Online</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </div>
       )}
 
-      {/* Tab 2: Documents */}
+      {/* TAB 2: DOCUMENTS */}
       {activeTab === 'documents' && (
         <div
           className={`rounded-2xl border divide-y divide-inherit overflow-hidden ${
@@ -233,10 +359,10 @@ export function PortalBilling() {
               </div>
 
               <a
-                href={`#download-${doc.id}`}
+                href={doc.downloadUrl || '#'}
                 onClick={(e) => {
                   e.preventDefault();
-                  alert(`Downloading: ${doc.title}`);
+                  alert(`Document record: ${doc.title} (${doc.fileSize})`);
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
                   isDark
@@ -245,108 +371,63 @@ export function PortalBilling() {
                 }`}
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Download</span>
+                <span>Download Document</span>
               </a>
             </div>
           ))}
         </div>
       )}
 
-      {/* EFT Banking Card */}
+      {/* EFT Banking Settlement Card */}
       <div
         className={`p-5 rounded-2xl border flex flex-col gap-3 text-xs ${
           isDark ? 'bg-[#141417] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
         }`}
       >
         <div className="flex items-center gap-2 font-bold">
-          <Building2 className="w-4 h-4" />
-          <span>EFT Settlement Details</span>
+          <Building2 className="w-4 h-4 text-emerald-500" />
+          <span>Direct Electronic Funds Transfer (EFT) Settlement</span>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs pt-1">
+        <p className="text-[11px] opacity-70 leading-relaxed">
+          For manual bank transfers, please use your exact Tax Invoice number (e.g. <span className="font-mono font-bold">INV-2026-102</span>) as the mandatory payment reference. Proof of payment is automatically reconciled upon receipt on our First National Bank business account.
+        </p>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs pt-1 border-t border-inherit">
           <div>
             <span className={`block text-[10px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>BANK</span>
             <span className="font-semibold">First National Bank (FNB)</span>
           </div>
           <div>
-            <span className={`block text-[10px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>ACCOUNT</span>
+            <span className={`block text-[10px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>ACCOUNT HOLDER</span>
             <span className="font-semibold">AVIO CLOUD (Pty) Ltd</span>
           </div>
           <div>
-            <span className={`block text-[10px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>ACC NUMBER</span>
-            <span className="font-mono font-semibold">6289 1044 981</span>
+            <span className={`block text-[10px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>ACCOUNT NUMBER</span>
+            <span className="font-mono font-bold">6284 9102 914</span>
           </div>
           <div>
-            <span className={`block text-[10px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>BRANCH</span>
-            <span className="font-mono font-semibold">250655</span>
+            <span className={`block text-[10px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>BRANCH CODE</span>
+            <span className="font-mono font-bold">250655</span>
           </div>
         </div>
       </div>
 
-      {/* Invoice Modal */}
+      {/* MODALS */}
       {selectedInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs" onClick={() => setSelectedInvoice(null)} />
-          <div
-            className={`relative w-full max-w-xl p-6 sm:p-8 rounded-2xl border z-10 flex flex-col gap-5 shadow-2xl max-h-[90vh] overflow-y-auto ${
-              isDark ? 'bg-[#18181B] border-[#27272A] text-[#F4F4F5]' : 'bg-[#FFFFFF] border-[#E4E4E7] text-[#18181B]'
-            }`}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-inherit">
-              <div>
-                <span className="font-black text-sm tracking-tight">AVIOCLOUD</span>
-                <span className="text-xs font-mono ml-2 opacity-60">INVOICE</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button onClick={() => window.print()} className="p-1.5 rounded-lg border hover:bg-inherit opacity-75">
-                  <Printer className="w-4 h-4" />
-                </button>
-                <button onClick={() => setSelectedInvoice(null)} className="p-1.5 rounded-lg border hover:bg-inherit opacity-75">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+        <PrintableInvoiceModal
+          invoice={selectedInvoice}
+          onClose={() => setSelectedInvoice(null)}
+        />
+      )}
 
-            <div className="grid grid-cols-2 gap-4 text-xs">
-              <div>
-                <span className="text-[10px] font-mono opacity-60 block">BILLED TO</span>
-                <span className="font-bold">{user?.businessName}</span>
-                <span className="block opacity-80">{user?.fullName}</span>
-              </div>
-              <div className="text-right">
-                <span className="text-[10px] font-mono opacity-60 block">INVOICE NUMBER</span>
-                <span className="font-mono font-bold">{selectedInvoice.invoiceNumber}</span>
-                <span className="block opacity-80">Due: {selectedInvoice.dueDate}</span>
-              </div>
-            </div>
-
-            <div className="border border-inherit rounded-xl overflow-hidden">
-              <table className="w-full text-xs">
-                <thead className="border-b border-inherit font-mono text-[10px] uppercase opacity-70">
-                  <tr>
-                    <th className="p-2.5 text-left">Description</th>
-                    <th className="p-2.5 text-right">Amount (ZAR)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-inherit">
-                  {selectedInvoice.items.map((item, idx) => (
-                    <tr key={idx}>
-                      <td className="p-2.5">{item.description}</td>
-                      <td className="p-2.5 text-right font-mono font-semibold">
-                        R {item.total.toLocaleString()}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="flex justify-between items-center text-sm font-bold pt-2 border-t border-inherit">
-              <span>Total Due:</span>
-              <span className="font-mono">R {selectedInvoice.totalAmount.toLocaleString()}</span>
-            </div>
-          </div>
-        </div>
+      {selectedReceipt && (
+        <PrintableReceiptModal
+          payment={selectedReceipt}
+          invoice={invoices.find((i) => i.invoiceNumber === selectedReceipt.invoiceNumber)}
+          client={null}
+          onClose={() => setSelectedReceipt(null)}
+        />
       )}
     </div>
   );
 }
+

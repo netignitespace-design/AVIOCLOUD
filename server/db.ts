@@ -1885,7 +1885,7 @@ export class DatabaseManager {
       const client = this.data.clients.find((c) => c.id === i.clientId || c.userId === i.clientId) || this.getUserById(i.clientId);
       return {
         ...i,
-        clientBusiness: i.clientBusiness || client?.businessName,
+        clientBusiness: i.clientBusiness || client?.businessName || '',
       };
     });
   }
@@ -1977,7 +1977,7 @@ export class DatabaseManager {
         urgentTicketsCount: urgentTickets.length,
         tasksDueSoonCount: tasksDueSoon.length,
         outstandingInvoiceTotal: outstandingTotalCents / 100,
-        outstandingInvoiceTotalCents,
+        outstandingInvoiceTotalCents: outstandingTotalCents,
         outstandingInvoiceCount: outstandingInvoices.length,
         managedWebsitesCount: websites.length,
       },

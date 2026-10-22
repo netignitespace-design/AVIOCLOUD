@@ -1,4 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import crypto from 'node:crypto';
 import { dbManager, UserProfile } from './db.js';
 import { paymentGatewayService } from './paymentGateway.js';
 
@@ -181,7 +182,7 @@ portalRouter.get('/overview', requirePortalAuth, (req: AuthenticatedRequest, res
           activeProjectCount: activeProjects.length,
           openTicketCount: openTickets.length,
           outstandingInvoiceTotal: outstandingTotalCents / 100,
-          outstandingInvoiceTotalCents,
+          outstandingInvoiceTotalCents: outstandingTotalCents,
           outstandingInvoiceCount: outstandingInvoices.length,
           websiteStatus: primaryWebsite ? primaryWebsite.status : 'No Website Linked',
           primaryDomain: primaryWebsite ? primaryWebsite.domain : null,

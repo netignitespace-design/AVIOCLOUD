@@ -4,18 +4,21 @@ import { useTheme } from '../context/ThemeContext';
 import { useRouter } from '../router/RouterContext';
 import { ClientRecord } from '../portal/types';
 import {
-  Users,
   Search,
   Filter,
   Plus,
-  ArrowUpDown,
-  Send,
   Building2,
+  Send,
   ExternalLink,
-  Loader2,
+  ChevronRight,
+  ArrowUpDown,
   CheckCircle2,
   AlertCircle,
-  Eye,
+  Loader2,
+  User,
+  Phone,
+  Mail,
+  ShieldCheck,
 } from 'lucide-react';
 import { ClientFormModal } from './components/ClientFormModal';
 import { ClientDetailView } from './pages/ClientDetailView';
@@ -25,61 +28,60 @@ export function AdminClients() {
   const { isDark } = useTheme();
   const { getSearchParam, navigate } = useRouter();
 
-  // If URL has ?clientId=... or path has client id, show dedicated client detail page
-  const selectedClientIdFromQuery = getSearchParam('clientId');
-  const [selectedClientId, setSelectedClientId] = useState<string | null>(selectedClientIdFromQuery);
+  const selectedClientId = getSearchParam('id');
 
   const [clients, setClients] = useState<ClientRecord[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
+  const [metrics, setMetrics] = useState({
+    totalClients: 0,
+    activeClients: 0,
+    leadClients: 0,
+    totalOutstandingCents: 0,
+  });
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Search & Filter state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [balanceFilter, setBalanceFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<string>('updatedAt');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [isLoading, setIsLoading] = useState(true);
 
-  // Filters & Search
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [balanceFilter, setBalanceFilter] = useState('all');
-  const [sortBy, setSortBy] = useState('updatedAt');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
-
-  // Modals & Feedback
+  // Modals
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [actionFeedback, setActionFeedback] = useState<string | null>(null);
-
-  useEffect(() => {
-    const qId = getSearchParam('clientId');
-    if (qId) {
-      setSelectedClientId(qId);
-    }
-  }, [getSearchParam]);
+  const [inviteNotice, setInviteNotice] = useState<string | null>(null);
 
   const loadClients = async () => {
     if (!token) return;
     try {
       setIsLoading(true);
       const params = new URLSearchParams({
-        search,
+        search: searchQuery,
         status: statusFilter,
         hasBalance: balanceFilter,
         sortBy,
         sortOrder,
         page: page.toString(),
-        limit: '15',
+        limit: '12',
       });
 
       const res = await fetch(`/api/portal/admin/clients?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      if (!res.ok) throw new Error('Failed to load clients');
+      if (!res.ok) throw new Error('Failed to load client directory');
       const json = await res.json();
+
       if (json.success) {
         setClients(json.clients || []);
-        setTotalCount(json.totalCount || 0);
+        setMetrics(json.metrics || metrics);
         setTotalPages(json.totalPages || 1);
       }
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      setError(err.message || 'Error loading directory');
     } finally {
       setIsLoading(false);
     }
@@ -87,292 +89,307 @@ export function AdminClients() {
 
   useEffect(() => {
     loadClients();
-  }, [token, search, statusFilter, balanceFilter, sortBy, sortOrder, page]);
+  }, [token, searchQuery, statusFilter, balanceFilter, sortBy, sortOrder, page]);
 
-  const handleInvite = async (c: ClientRecord, e: React.MouseEvent) => {
+  const handleInviteToPortal = async (client: ClientRecord, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!token) return;
     try {
-      setActionFeedback(`Issuing portal invitation to ${c.email}...`);
-      const res = await fetch(`/api/portal/admin/clients/${c.id}/invite`, {
+      const res = await fetch(`/api/portal/admin/clients/${client.id}/invite`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
       const json = await res.json();
       if (json.success) {
-        setActionFeedback(`Invitation link generated for ${c.contactName}: ${json.inviteLink}`);
+        setInviteNotice(`Portal link generated for ${client.businessName}: ${json.inviteLink}`);
         loadClients();
       } else {
-        setActionFeedback(json.error || 'Failed to issue invite');
+        setInviteNotice(json.error || 'Failed to issue invitation');
       }
     } catch (err: any) {
-      setActionFeedback('Failed to dispatch portal invitation');
+      setInviteNotice('Error inviting client to portal');
     }
   };
 
-  // If a client is selected, render the dedicated full-page ClientDetailView!
+  // If a specific client ID is present in URL search param, render ClientDetailView
   if (selectedClientId) {
     return (
       <ClientDetailView
         clientId={selectedClientId}
-        onBack={() => {
-          setSelectedClientId(null);
-          navigate('/admin/clients');
-          loadClients();
-        }}
+        onBack={() => navigate('/admin/clients')}
       />
     );
   }
 
+  const outstandingRands = (metrics.totalOutstandingCents || 0) / 100;
+
   return (
     <div className="flex flex-col gap-6">
-      {/* Top Controls: Search, Filters & Create */}
-      <div
-        className={`p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 ${
-          isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-        }`}
-      >
-        {/* Search */}
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
-          <input
-            type="text"
-            placeholder="Search by client name, business, email, or phone..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            className={`w-full pl-9 pr-4 py-2 rounded-xl text-xs border focus:outline-hidden transition-colors ${
-              isDark
-                ? 'bg-[#141416] border-[#27272A] focus:border-emerald-500'
-                : 'bg-[#F8F9FA] border-[#E4E4E7] focus:border-emerald-600'
-            }`}
-          />
+      {/* Overview Stat Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <div
+          className={`p-4 rounded-xl border flex flex-col gap-1 ${
+            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          }`}
+        >
+          <span className="text-[10px] font-mono uppercase tracking-wider opacity-60">Total Registered Clients</span>
+          <span className="text-2xl font-bold">{metrics.totalClients}</span>
         </div>
 
-        {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
-            className={`px-3 py-2 rounded-xl text-xs border focus:outline-hidden ${
-              isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-            }`}
-          >
-            <option value="all">All Statuses</option>
-            <option value="active">Active Only</option>
-            <option value="lead">Leads Only</option>
-            <option value="suspended">Suspended</option>
-          </select>
+        <div
+          className={`p-4 rounded-xl border flex flex-col gap-1 ${
+            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          }`}
+        >
+          <span className="text-[10px] font-mono uppercase tracking-wider opacity-60">Active Clients</span>
+          <span className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{metrics.activeClients}</span>
+        </div>
 
-          <select
-            value={balanceFilter}
-            onChange={(e) => {
-              setBalanceFilter(e.target.value);
-              setPage(1);
-            }}
-            className={`px-3 py-2 rounded-xl text-xs border focus:outline-hidden ${
-              isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-            }`}
-          >
-            <option value="all">All Balances</option>
-            <option value="with_balance">With Outstanding Balance</option>
-            <option value="settled">Settled in Full</option>
-          </select>
+        <div
+          className={`p-4 rounded-xl border flex flex-col gap-1 ${
+            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          }`}
+        >
+          <span className="text-[10px] font-mono uppercase tracking-wider opacity-60">Leads / Prospects</span>
+          <span className="text-2xl font-bold text-blue-600 dark:text-blue-400">{metrics.leadClients}</span>
+        </div>
 
-          <button
-            type="button"
-            onClick={() => setShowCreateModal(true)}
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 transition-colors shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>New Client</span>
-          </button>
+        <div
+          className={`p-4 rounded-xl border flex flex-col gap-1 ${
+            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          }`}
+        >
+          <span className="text-[10px] font-mono uppercase tracking-wider opacity-60">Total Outstanding</span>
+          <span className="text-2xl font-bold font-mono text-amber-500">
+            R {outstandingRands.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+          </span>
         </div>
       </div>
 
-      {actionFeedback && (
-        <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs flex items-center justify-between">
+      {inviteNotice && (
+        <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{actionFeedback}</span>
+            <span className="font-mono">{inviteNotice}</span>
           </div>
           <button
             type="button"
-            onClick={() => setActionFeedback(null)}
-            className="text-[10px] font-mono uppercase opacity-70 hover:opacity-100"
+            onClick={() => setInviteNotice(null)}
+            className="text-[10px] uppercase font-mono font-bold opacity-70 hover:opacity-100"
           >
             Dismiss
           </button>
         </div>
       )}
 
-      {/* Clients Table */}
+      {/* Control Bar: Search, Filters & Action */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          {/* Search Box */}
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
+            <input
+              type="text"
+              placeholder="Search by client name, business, email, phone..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              className={`w-full pl-9 pr-3 py-2 rounded-xl border text-xs focus:outline-hidden transition-colors ${
+                isDark
+                  ? 'bg-[#18181B] border-[#27272A] focus:border-emerald-500'
+                  : 'bg-[#FFFFFF] border-[#E4E4E7] focus:border-emerald-600'
+              }`}
+            />
+          </div>
+
+          {/* Status Filter */}
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            className={`px-3 py-2 rounded-xl border text-xs font-semibold focus:outline-hidden ${
+              isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+            }`}
+          >
+            <option value="all">All Statuses</option>
+            <option value="active">Active Only</option>
+            <option value="lead">Leads / Prospects</option>
+            <option value="suspended">Suspended</option>
+          </select>
+
+          {/* Balance Filter */}
+          <select
+            value={balanceFilter}
+            onChange={(e) => {
+              setBalanceFilter(e.target.value);
+              setPage(1);
+            }}
+            className={`px-3 py-2 rounded-xl border text-xs font-semibold focus:outline-hidden ${
+              isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+            }`}
+          >
+            <option value="all">All Balances</option>
+            <option value="with_balance">With Outstanding Balance</option>
+            <option value="settled">Fully Settled</option>
+          </select>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowCreateModal(true)}
+          className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center gap-2 transition-colors shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          <span>New Client</span>
+        </button>
+      </div>
+
+      {/* Directory Table */}
       <div
         className={`rounded-2xl border overflow-hidden ${
           isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
         }`}
       >
-        <div className="p-4 sm:p-5 border-b border-inherit flex items-center justify-between">
-          <h3 className="text-sm font-bold flex items-center gap-2">
-            <span>Client Accounts Directory</span>
-            <span className="font-mono text-xs opacity-60">({totalCount})</span>
-          </h3>
-
-          <div className="flex items-center gap-2 text-xs">
-            <span className="opacity-60 text-[10px] font-mono uppercase">Sort By:</span>
-            <button
-              type="button"
-              onClick={() => {
-                if (sortBy === 'outstandingBalance') {
-                  setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-                } else {
-                  setSortBy('outstandingBalance');
-                  setSortOrder('desc');
-                }
-              }}
-              className={`px-2 py-1 rounded text-[11px] font-mono border transition-colors ${
-                sortBy === 'outstandingBalance'
-                  ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500 font-semibold'
-                  : 'border-inherit opacity-70 hover:opacity-100'
-              }`}
-            >
-              Balance {sortBy === 'outstandingBalance' && (sortOrder === 'asc' ? '↑' : '↓')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (sortBy === 'businessName') {
-                  setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-                } else {
-                  setSortBy('businessName');
-                  setSortOrder('asc');
-                }
-              }}
-              className={`px-2 py-1 rounded text-[11px] font-mono border transition-colors ${
-                sortBy === 'businessName'
-                  ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500 font-semibold'
-                  : 'border-inherit opacity-70 hover:opacity-100'
-              }`}
-            >
-              Name {sortBy === 'businessName' && (sortOrder === 'asc' ? '↑' : '↓')}
-            </button>
-          </div>
-        </div>
-
-        {isLoading ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-2 opacity-60">
-            <Loader2 className="w-5 h-5 animate-spin" />
-            <span className="text-xs font-mono uppercase">Filtering directory...</span>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-inherit bg-neutral-500/5 font-mono text-[10px] uppercase opacity-70">
-                  <th className="py-3 px-4">Client / Business</th>
-                  <th className="py-3 px-4">Primary Contact</th>
-                  <th className="py-3 px-4">Email</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-center">Projects</th>
-                  <th className="py-3 px-4 text-center">Websites</th>
-                  <th className="py-3 px-4 text-right">Outstanding Balance</th>
-                  <th className="py-3 px-4">Last Activity</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-inherit bg-neutral-500/5 font-mono text-[10px] uppercase opacity-70">
+                <th className="py-3.5 px-4 cursor-pointer" onClick={() => { setSortBy('businessName'); setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc'); }}>
+                  Business & Primary Contact
+                </th>
+                <th className="py-3.5 px-4">Contact Info</th>
+                <th className="py-3.5 px-4">Status</th>
+                <th className="py-3.5 px-4 text-center">Projects</th>
+                <th className="py-3.5 px-4 text-center">Websites</th>
+                <th className="py-3.5 px-4 text-right cursor-pointer" onClick={() => { setSortBy('outstandingBalance'); setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc'); }}>
+                  Outstanding Balance
+                </th>
+                <th className="py-3.5 px-4 text-right cursor-pointer" onClick={() => { setSortBy('lastActivity'); setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc'); }}>
+                  Last Activity
+                </th>
+                <th className="py-3.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-inherit">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={8} className="py-12 text-center opacity-60">
+                    <Loader2 className="w-5 h-5 animate-spin inline-block mr-2" />
+                    <span>Loading client directory...</span>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-inherit">
-                {clients.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="py-8 text-center opacity-60">
-                      No client records match the selected search or filter criteria.
-                    </td>
-                  </tr>
-                ) : (
-                  clients.map((c) => {
-                    const balanceRands = (c.outstandingBalanceCents || 0) / 100;
-                    return (
-                      <tr
-                        key={c.id}
-                        onClick={() => setSelectedClientId(c.id)}
-                        className={`cursor-pointer transition-colors ${
-                          isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
-                        }`}
-                      >
-                        <td className="py-3.5 px-4 font-bold flex items-center gap-2">
-                          <Building2 className="w-3.5 h-3.5 opacity-50 shrink-0" />
-                          <span>{c.businessName}</span>
-                        </td>
-                        <td className="py-3.5 px-4 font-semibold">{c.contactName}</td>
-                        <td className="py-3.5 px-4 font-mono opacity-80">{c.email}</td>
-                        <td className="py-3.5 px-4">
+              ) : clients.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-12 text-center opacity-60">
+                    No client records match your search query or filter settings.
+                  </td>
+                </tr>
+              ) : (
+                clients.map((client) => {
+                  const balRands = (client.outstandingBalanceCents || 0) / 100;
+
+                  return (
+                    <tr
+                      key={client.id}
+                      onClick={() => navigate(`/admin/clients?id=${client.id}`)}
+                      className={`cursor-pointer transition-colors ${
+                        isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
+                      }`}
+                    >
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold font-mono text-xs flex items-center justify-center shrink-0">
+                            {client.businessName.slice(0, 2).toUpperCase()}
+                          </div>
+                          <div>
+                            <span className="font-bold text-sm block">{client.businessName}</span>
+                            <span className="opacity-70 text-[11px] block">{client.contactName}</span>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4 font-mono text-[11px]">
+                        <div className="opacity-80">{client.email}</div>
+                        {client.phone && <div className="opacity-60">{client.phone}</div>}
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        <div className="flex flex-col items-start gap-1">
                           <span
-                            className={`inline-flex px-2 py-0.5 rounded text-[10px] font-mono uppercase ${
-                              c.status === 'Active'
+                            className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase ${
+                              client.status === 'Active'
                                 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                                : c.status === 'Lead'
+                                : client.status === 'Lead'
                                 ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
                                 : 'bg-red-500/15 text-red-600 dark:text-red-400'
                             }`}
                           >
-                            {c.status}
+                            {client.status}
                           </span>
-                        </td>
-                        <td className="py-3.5 px-4 text-center font-mono">
-                          {c.activeProjectsCount || c.totalProjectsCount || 0}
-                        </td>
-                        <td className="py-3.5 px-4 text-center font-mono">
-                          {c.managedWebsitesCount || 0}
-                        </td>
-                        <td className="py-3.5 px-4 text-right font-mono font-bold">
-                          <span
-                            className={
-                              balanceRands > 0 ? 'text-amber-500' : 'text-emerald-600 dark:text-emerald-400'
-                            }
-                          >
-                            R {balanceRands.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          <span className="text-[9px] font-mono opacity-60">
+                            Portal: {client.portalStatus}
                           </span>
-                        </td>
-                        <td className="py-3.5 px-4 font-mono text-[11px] opacity-60">
-                          {c.lastActivityDate
-                            ? new Date(c.lastActivityDate).toLocaleDateString('en-ZA')
-                            : '—'}
-                        </td>
-                        <td className="py-3.5 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                            {c.portalStatus !== 'Active' && (
-                              <button
-                                type="button"
-                                title="Invite to Client Portal"
-                                onClick={(e) => handleInvite(c, e)}
-                                className="px-2 py-1 rounded text-[10px] font-mono border border-inherit hover:bg-neutral-500/10 opacity-80 hover:opacity-100 flex items-center gap-1 transition-colors"
-                              >
-                                <Send className="w-3 h-3" />
-                                <span>Invite</span>
-                              </button>
-                            )}
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4 text-center font-mono font-bold">
+                        {client.activeProjectsCount || 0}
+                      </td>
+
+                      <td className="py-3.5 px-4 text-center font-mono">
+                        {client.managedWebsitesCount || 0}
+                      </td>
+
+                      <td className="py-3.5 px-4 text-right font-mono">
+                        <span
+                          className={`font-bold ${
+                            balRands > 0 ? 'text-amber-500' : 'text-emerald-500'
+                          }`}
+                        >
+                          R {balRands.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 px-4 text-right font-mono text-[11px] opacity-70">
+                        {client.lastActivityDate
+                          ? new Date(client.lastActivityDate).toLocaleDateString('en-ZA')
+                          : '—'}
+                      </td>
+
+                      <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-1.5">
+                          {client.portalStatus !== 'Active' && (
                             <button
                               type="button"
-                              onClick={() => setSelectedClientId(c.id)}
-                              className="px-2.5 py-1 rounded text-[11px] font-semibold bg-neutral-500/10 hover:bg-neutral-500/20 flex items-center gap-1 transition-colors"
+                              onClick={(e) => handleInviteToPortal(client, e)}
+                              title="Send Portal Invitation Link"
+                              className="px-2 py-1 rounded text-[11px] font-semibold border border-inherit hover:bg-neutral-500/10 transition-colors flex items-center gap-1"
                             >
-                              <Eye className="w-3 h-3" />
-                              <span>Profile</span>
+                              <Send className="w-3 h-3" />
+                              <span>Invite</span>
                             </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/admin/clients?id=${client.id}`)}
+                            className="px-2.5 py-1 rounded text-[11px] font-semibold bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900 hover:opacity-90 transition-colors flex items-center gap-1"
+                          >
+                            <span>Profile</span>
+                            <ChevronRight className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
 
         {/* Pagination */}
         {totalPages > 1 && (
@@ -380,20 +397,20 @@ export function AdminClients() {
             <span className="opacity-60">
               Page {page} of {totalPages}
             </span>
-            <div className="flex gap-2">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="px-3 py-1 rounded border border-inherit hover:bg-neutral-500/10 disabled:opacity-30 transition-colors"
+                onClick={() => setPage(page - 1)}
+                className="px-3 py-1 rounded border border-inherit disabled:opacity-30 hover:bg-neutral-500/10"
               >
                 Previous
               </button>
               <button
                 type="button"
                 disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="px-3 py-1 rounded border border-inherit hover:bg-neutral-500/10 disabled:opacity-30 transition-colors"
+                onClick={() => setPage(page + 1)}
+                className="px-3 py-1 rounded border border-inherit disabled:opacity-30 hover:bg-neutral-500/10"
               >
                 Next
               </button>
@@ -408,7 +425,7 @@ export function AdminClients() {
           onSuccess={(newClient) => {
             setShowCreateModal(false);
             loadClients();
-            setSelectedClientId(newClient.id);
+            navigate(`/admin/clients?id=${newClient.id}`);
           }}
         />
       )}

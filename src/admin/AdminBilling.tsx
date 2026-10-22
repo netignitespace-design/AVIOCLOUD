@@ -1,132 +1,745 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { Receipt, Loader2 } from 'lucide-react';
+import { ClientInvoice, PaymentRecord, ClientRecord } from '../portal/types';
+import {
+  Receipt,
+  Plus,
+  Loader2,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  FileText,
+  CreditCard,
+  Printer,
+  ShieldCheck,
+  Search,
+  Filter,
+  DollarSign,
+  ArrowUpRight,
+  Sparkles
+} from 'lucide-react';
+import { InvoiceBuilderModal } from './components/InvoiceBuilderModal';
+import { RecordEftModal } from './components/RecordEftModal';
+import { PrintableInvoiceModal } from './components/PrintableInvoiceModal';
+import { PrintableReceiptModal } from './components/PrintableReceiptModal';
 
 export function AdminBilling() {
   const { token } = usePortalAuth();
   const { isDark } = useTheme();
 
-  const [invoices, setInvoices] = useState<any[]>([]);
+  const [invoices, setInvoices] = useState<ClientInvoice[]>([]);
+  const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [clients, setClients] = useState<ClientRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    if (!token) return;
+  // Tab & Filters
+  const [activeTab, setActiveTab] = useState<'invoices' | 'payments' | 'gateway_simulator'>('invoices');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
 
-    async function loadInvoices() {
-      try {
-        setIsLoading(true);
-        const res = await fetch('/api/portal/admin/invoices', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!res.ok) throw new Error('Failed to load invoices');
-        const json = await res.json();
-        if (json.success && Array.isArray(json.invoices)) {
-          setInvoices(json.invoices);
+  // Modals state
+  const [showBuilderModal, setShowBuilderModal] = useState(false);
+  const [selectedInvoiceForEft, setSelectedInvoiceForEft] = useState<ClientInvoice | null>(null);
+  const [selectedInvoiceForView, setSelectedInvoiceForView] = useState<ClientInvoice | null>(null);
+  const [selectedPaymentForReceipt, setSelectedPaymentForReceipt] = useState<PaymentRecord | null>(null);
+
+  // Simulator state
+  const [simInvoiceId, setSimInvoiceId] = useState<string>('');
+  const [simAmountRands, setSimAmountRands] = useState<string>('');
+  const [simGatewayRef, setSimGatewayRef] = useState<string>(`PAY-${Date.now().toString().slice(-6)}`);
+  const [isSimulating, setIsSimulating] = useState(false);
+  const [simMessage, setSimMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const fetchData = async () => {
+    if (!token) return;
+    try {
+      setIsLoading(true);
+      const [invRes, payRes, cliRes] = await Promise.all([
+        fetch('/api/portal/admin/invoices', { headers: { Authorization: `Bearer ${token}` } }),
+        fetch('/api/portal/admin/payments', { headers: { Authorization: `Bearer ${token}` } }),
+        fetch('/api/portal/admin/clients', { headers: { Authorization: `Bearer ${token}` } }),
+      ]);
+
+      if (invRes.ok) {
+        const invJson = await invRes.json();
+        if (invJson.success && Array.isArray(invJson.invoices)) {
+          setInvoices(invJson.invoices);
         }
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
       }
+      if (payRes.ok) {
+        const payJson = await payRes.json();
+        if (payJson.success && Array.isArray(payJson.payments)) {
+          setPayments(payJson.payments);
+        }
+      }
+      if (cliRes.ok) {
+        const cliJson = await cliRes.json();
+        if (cliJson.success && Array.isArray(cliJson.clients)) {
+          setClients(cliJson.clients);
+        }
+      }
+    } catch (err) {
+      console.error('Error loading billing data:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, [token]);
+
+  // Aggregate Metrics Calculations (Decimal safe from cents)
+  const totalInvoicedRands = invoices.reduce(
+    (sum, inv) => sum + (inv.totalAmountCents ? inv.totalAmountCents / 100 : inv.totalAmount || 0),
+    0
+  );
+
+  const totalCollectedRands = payments.reduce((sum, p) => sum + (p.amountCents / 100), 0);
+
+  const totalOutstandingRands = invoices.reduce(
+    (sum, inv) =>
+      inv.status !== 'Void' && inv.status !== 'Paid'
+        ? sum + (inv.remainingBalanceCents ? inv.remainingBalanceCents / 100 : inv.totalAmount || 0)
+        : sum,
+    0
+  );
+
+  const totalOverdueRands = invoices.reduce(
+    (sum, inv) =>
+      inv.status === 'Overdue'
+        ? sum + (inv.remainingBalanceCents ? inv.remainingBalanceCents / 100 : inv.totalAmount || 0)
+        : sum,
+    0
+  );
+
+  // Filtered invoices
+  const filteredInvoices = invoices.filter((inv) => {
+    const matchesStatus =
+      statusFilter === 'all'
+        ? true
+        : inv.status.toLowerCase() === statusFilter.toLowerCase();
+    const query = searchQuery.toLowerCase();
+    const matchesQuery =
+      !query ||
+      inv.invoiceNumber.toLowerCase().includes(query) ||
+      inv.clientBusiness.toLowerCase().includes(query) ||
+      inv.recipientEmail.toLowerCase().includes(query);
+    return matchesStatus && matchesQuery;
+  });
+
+  // Filtered payments
+  const filteredPayments = payments.filter((p) => {
+    const query = searchQuery.toLowerCase();
+    return (
+      !query ||
+      p.receiptNumber.toLowerCase().includes(query) ||
+      p.clientBusiness.toLowerCase().includes(query) ||
+      p.invoiceNumber.toLowerCase().includes(query) ||
+      (p.bankReference && p.bankReference.toLowerCase().includes(query))
+    );
+  });
+
+  // Handler after EFT payment recorded
+  const handleEftSuccess = (_newPayment: PaymentRecord, _updatedInvoice: ClientInvoice) => {
+    setSelectedInvoiceForEft(null);
+    fetchData();
+  };
+
+  // Handler after new invoice created
+  const handleInvoiceCreated = (_newInvoice: ClientInvoice) => {
+    setShowBuilderModal(false);
+    fetchData();
+  };
+
+  // Run Gateway Webhook Simulation
+  const handleRunSimulation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!simInvoiceId) {
+      setSimMessage({ type: 'error', text: 'Please select an invoice to simulate payment for.' });
+      return;
     }
 
-    loadInvoices();
-  }, [token]);
+    const matchedInvoice = invoices.find((i) => i.id === simInvoiceId);
+    if (!matchedInvoice) return;
+
+    const remainingRands = (matchedInvoice.remainingBalanceCents ?? Math.round(matchedInvoice.totalAmount * 100)) / 100;
+    const simAmount = parseFloat(simAmountRands) || remainingRands;
+    const simCents = Math.round(simAmount * 100);
+
+    try {
+      setIsSimulating(true);
+      setSimMessage(null);
+
+      const res = await fetch('/api/portal/admin/payments/gateway-webhook-simulate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          invoiceId: simInvoiceId,
+          amountCents: simCents,
+          gatewayTransactionId: simGatewayRef.trim() || `SIM-${Date.now()}`,
+          clientBusiness: matchedInvoice.clientBusiness,
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Gateway webhook simulation failed');
+      }
+
+      setSimMessage({
+        type: 'success',
+        text: `Simulated gateway webhook processed successfully! Payment receipt ${json.payment.receiptNumber} generated.`,
+      });
+
+      fetchData();
+      setSimGatewayRef(`PAY-${Date.now().toString().slice(-6)}`);
+    } catch (err: any) {
+      setSimMessage({ type: 'error', text: err.message || 'Simulation error' });
+    } finally {
+      setIsSimulating(false);
+    }
+  };
 
   if (isLoading) {
     return (
       <div className="py-24 flex flex-col items-center justify-center gap-3 opacity-60">
-        <Loader2 className="w-6 h-6 animate-spin" />
-        <span className="text-xs font-mono uppercase tracking-wider">Loading invoices...</span>
+        <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
+        <span className="text-xs font-mono uppercase tracking-wider">Loading financial ledgers...</span>
       </div>
     );
   }
 
-  const outstandingTotal = invoices
-    .filter((i) => i.status === 'Outstanding' || i.status === 'Overdue')
-    .reduce((sum, inv) => sum + inv.totalAmount, 0);
-
-  const totalPaid = invoices
-    .filter((i) => i.status === 'Paid')
-    .reduce((sum, inv) => sum + inv.totalAmount, 0);
-
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-4">
+      {/* Financial Metrics Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div
-          className={`p-4 rounded-xl border flex flex-col gap-1 ${
+          className={`p-4 rounded-2xl border flex flex-col gap-1 transition-all ${
             isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
           }`}
         >
           <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+            Total Invoiced
+          </span>
+          <span className="text-xl sm:text-2xl font-bold font-mono">
+            R {totalInvoicedRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </span>
+          <span className="text-[10px] opacity-60 mt-0.5 font-mono">{invoices.length} Tax Invoices Issued</span>
+        </div>
+
+        <div
+          className={`p-4 rounded-2xl border flex flex-col gap-1 transition-all ${
+            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          }`}
+        >
+          <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+            Total Reconciled
+          </span>
+          <span className="text-xl sm:text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+            R {totalCollectedRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </span>
+          <span className="text-[10px] opacity-60 mt-0.5 font-mono">{payments.length} Reconciled Receipts</span>
+        </div>
+
+        <div
+          className={`p-4 rounded-2xl border flex flex-col gap-1 transition-all ${
+            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          }`}
+        >
+          <span className="text-[10px] font-mono uppercase tracking-wider text-amber-600 dark:text-amber-400">
             Total Outstanding
           </span>
-          <span className="text-xl font-bold">R {outstandingTotal.toLocaleString()}</span>
+          <span className="text-xl sm:text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
+            R {totalOutstandingRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </span>
+          <span className="text-[10px] opacity-60 mt-0.5 font-mono">Pending Client Settlement</span>
         </div>
+
         <div
-          className={`p-4 rounded-xl border flex flex-col gap-1 ${
+          className={`p-4 rounded-2xl border flex flex-col gap-1 transition-all ${
             isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
           }`}
         >
-          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-            Total Settled (YTD)
+          <span className="text-[10px] font-mono uppercase tracking-wider text-red-600 dark:text-red-400">
+            Overdue Balance
           </span>
-          <span className="text-xl font-bold">R {totalPaid.toLocaleString()}</span>
+          <span className="text-xl sm:text-2xl font-bold font-mono text-red-600 dark:text-red-400">
+            R {totalOverdueRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </span>
+          <span className="text-[10px] opacity-60 mt-0.5 font-mono">Past Due Terms</span>
         </div>
       </div>
 
-      <div
-        className={`rounded-2xl border overflow-hidden ${
-          isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-        }`}
-      >
-        <div className="p-4 sm:p-5 border-b border-inherit flex items-center justify-between">
-          <h3 className="text-sm font-bold">All Client Invoices ({invoices.length})</h3>
+      {/* Main Bar: Tabs, Search & Action Buttons */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-inherit">
+        <div className="flex items-center gap-2 overflow-x-auto">
+          <button
+            type="button"
+            onClick={() => setActiveTab('invoices')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+              activeTab === 'invoices'
+                ? isDark
+                  ? 'bg-[#27272A] text-white'
+                  : 'bg-[#F4F4F5] text-black'
+                : 'opacity-70 hover:opacity-100'
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>Tax Invoices ({invoices.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('payments')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+              activeTab === 'payments'
+                ? isDark
+                  ? 'bg-[#27272A] text-white'
+                  : 'bg-[#F4F4F5] text-black'
+                : 'opacity-70 hover:opacity-100'
+            }`}
+          >
+            <Receipt className="w-3.5 h-3.5" />
+            <span>Reconciliation Log ({payments.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('gateway_simulator')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+              activeTab === 'gateway_simulator'
+                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
+                : 'opacity-70 hover:opacity-100'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Gateway Sandbox Simulator</span>
+          </button>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-inherit font-mono text-[10px] uppercase opacity-70">
-                <th className="py-3 px-4">Invoice #</th>
-                <th className="py-3 px-4">Client</th>
-                <th className="py-3 px-4">Issued</th>
-                <th className="py-3 px-4">Due Date</th>
-                <th className="py-3 px-4">Amount</th>
-                <th className="py-3 px-4">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-inherit">
-              {invoices.map((inv) => (
-                <tr
-                  key={inv.id}
-                  className={`transition-colors ${
-                    isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowBuilderModal(true)}
+            className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-2 transition-colors shadow-sm"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New Tax Invoice</span>
+          </button>
+        </div>
+      </div>
+
+      {/* TAB 1: INVOICES LIST */}
+      {activeTab === 'invoices' && (
+        <div className="flex flex-col gap-4">
+          {/* Status Filters & Search */}
+          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+              {['all', 'Draft', 'Sent', 'Outstanding', 'Partially Paid', 'Paid', 'Overdue', 'Void'].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-mono capitalize transition-colors ${
+                    statusFilter === st
+                      ? isDark
+                        ? 'bg-[#27272A] text-white font-bold'
+                        : 'bg-[#E4E4E7] text-black font-bold'
+                      : 'opacity-60 hover:opacity-100'
                   }`}
                 >
-                  <td className="py-3.5 px-4 font-mono font-semibold">{inv.invoiceNumber}</td>
-                  <td className="py-3.5 px-4 font-bold">{inv.clientBusiness}</td>
-                  <td className="py-3.5 px-4 font-mono opacity-80">{inv.issueDate}</td>
-                  <td className="py-3.5 px-4 font-mono opacity-80">{inv.dueDate}</td>
-                  <td className="py-3.5 px-4 font-bold">R {inv.totalAmount.toLocaleString()}</td>
-                  <td className="py-3.5 px-4">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono ${
-                        inv.status === 'Paid'
-                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                          : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                      }`}
-                    >
-                      {inv.status}
-                    </span>
-                  </td>
-                </tr>
+                  {st}
+                </button>
               ))}
-            </tbody>
-          </table>
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
+              <input
+                type="text"
+                placeholder="Search invoices..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className={`w-full pl-8 pr-3 py-1.5 rounded-xl border text-xs focus:outline-hidden ${
+                  isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-white border-[#E4E4E7]'
+                }`}
+              />
+            </div>
+          </div>
+
+          {/* Invoices Table */}
+          <div
+            className={`rounded-2xl border overflow-hidden ${
+              isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+            }`}
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-inherit font-mono text-[10px] uppercase opacity-70 bg-neutral-500/5">
+                    <th className="py-3 px-4">Invoice #</th>
+                    <th className="py-3 px-4">Client Business</th>
+                    <th className="py-3 px-4">Issue Date</th>
+                    <th className="py-3 px-4">Due Date</th>
+                    <th className="py-3 px-4 text-right">Total Amount</th>
+                    <th className="py-3 px-4 text-right">Remaining</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-inherit">
+                  {filteredInvoices.length > 0 ? (
+                    filteredInvoices.map((inv) => {
+                      const totalRands = (inv.totalAmountCents ? inv.totalAmountCents / 100 : inv.totalAmount || 0);
+                      const remainingRands = (inv.remainingBalanceCents ? inv.remainingBalanceCents / 100 : totalRands);
+
+                      return (
+                        <tr
+                          key={inv.id}
+                          className={`transition-colors ${
+                            isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
+                          }`}
+                        >
+                          <td className="py-3.5 px-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                            {inv.invoiceNumber}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="font-bold">{inv.clientBusiness}</div>
+                            <div className="text-[10px] opacity-60 font-mono">{inv.recipientEmail}</div>
+                          </td>
+                          <td className="py-3.5 px-4 font-mono opacity-80">{inv.issueDate}</td>
+                          <td className="py-3.5 px-4 font-mono opacity-80">{inv.dueDate}</td>
+                          <td className="py-3.5 px-4 text-right font-mono font-semibold">
+                            R {totalRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-mono font-bold">
+                            <span className={remainingRands > 0 ? 'text-amber-500' : 'text-emerald-500'}>
+                              R {remainingRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase font-semibold ${
+                                inv.status === 'Paid'
+                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                  : inv.status === 'Partially Paid'
+                                  ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
+                                  : inv.status === 'Overdue'
+                                  ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                                  : inv.status === 'Sent'
+                                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                  : 'bg-neutral-500/15 text-neutral-600 dark:text-neutral-400'
+                              }`}
+                            >
+                              {inv.status}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedInvoiceForView(inv)}
+                                className={`px-2.5 py-1 rounded text-xs font-semibold border ${
+                                  isDark
+                                    ? 'bg-[#1F1F23] border-[#2E2E33] hover:text-[#FFFFFF]'
+                                    : 'bg-[#F4F4F5] border-[#E4E4E7] hover:text-[#18181B]'
+                                }`}
+                              >
+                                View / Print
+                              </button>
+
+                              {remainingRands > 0 && inv.status !== 'Void' && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedInvoiceForEft(inv)}
+                                  className="px-2.5 py-1 rounded text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+                                >
+                                  Record EFT
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan={8} className="py-8 text-center opacity-60">
+                        No invoices found matching criteria.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* TAB 2: PAYMENTS & RECONCILIATION LOG */}
+      {activeTab === 'payments' && (
+        <div className="flex flex-col gap-4">
+          <div className="flex justify-between items-center">
+            <h3 className="text-xs font-mono uppercase tracking-wider opacity-70 font-bold">
+              Reconciled Bank Statements & Online Gateway Transactions
+            </h3>
+            <div className="relative w-full sm:w-64">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
+              <input
+                type="text"
+                placeholder="Search receipts or references..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className={`w-full pl-8 pr-3 py-1.5 rounded-xl border text-xs focus:outline-hidden ${
+                  isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-white border-[#E4E4E7]'
+                }`}
+              />
+            </div>
+          </div>
+
+          <div
+            className={`rounded-2xl border overflow-hidden ${
+              isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+            }`}
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-inherit font-mono text-[10px] uppercase opacity-70 bg-neutral-500/5">
+                    <th className="py-3 px-4">Receipt #</th>
+                    <th className="py-3 px-4">Client</th>
+                    <th className="py-3 px-4">Invoice #</th>
+                    <th className="py-3 px-4">Method</th>
+                    <th className="py-3 px-4">Reference / TxID</th>
+                    <th className="py-3 px-4 text-right">Amount Paid</th>
+                    <th className="py-3 px-4">Recorded Date</th>
+                    <th className="py-3 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-inherit">
+                  {filteredPayments.length > 0 ? (
+                    filteredPayments.map((p) => {
+                      const amountRands = p.amountCents / 100;
+                      return (
+                        <tr
+                          key={p.id}
+                          className={`transition-colors ${
+                            isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
+                          }`}
+                        >
+                          <td className="py-3.5 px-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                            {p.receiptNumber}
+                          </td>
+                          <td className="py-3.5 px-4 font-bold">{p.clientBusiness}</td>
+                          <td className="py-3.5 px-4 font-mono opacity-80">{p.invoiceNumber}</td>
+                          <td className="py-3.5 px-4 font-mono text-[11px]">
+                            <span className="px-2 py-0.5 rounded bg-neutral-500/10">{p.paymentMethod}</span>
+                          </td>
+                          <td className="py-3.5 px-4 font-mono opacity-80">
+                            {p.bankReference || p.gatewayTransactionId || '—'}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                            R {amountRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="py-3.5 px-4 font-mono opacity-70 text-[11px]">
+                            {new Date(p.recordedAt).toLocaleDateString('en-ZA', {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                            })}
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedPaymentForReceipt(p)}
+                              className={`px-2.5 py-1 rounded text-xs font-semibold border ${
+                                isDark
+                                  ? 'bg-[#1F1F23] border-[#2E2E33] hover:text-[#FFFFFF]'
+                                  : 'bg-[#F4F4F5] border-[#E4E4E7] hover:text-[#18181B]'
+                              }`}
+                            >
+                              Official Receipt
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan={8} className="py-8 text-center opacity-60">
+                        No payment reconciliation logs found.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: PAYMENT GATEWAY SANDBOX SIMULATOR */}
+      {activeTab === 'gateway_simulator' && (
+        <div
+          className={`p-6 sm:p-8 rounded-2xl border flex flex-col gap-6 ${
+            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          }`}
+        >
+          <div>
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-emerald-500" />
+              <h3 className="text-base font-bold">Payment Gateway Webhook Sandbox Simulator</h3>
+            </div>
+            <p className="text-xs opacity-70 mt-1 max-w-2xl leading-relaxed">
+              Test automated online card & gateway payment reconciliation via signed webhook callbacks. Simulates real-time status transitions, balance calculations, idempotency checks, and receipt generation.
+            </p>
+          </div>
+
+          {simMessage && (
+            <div
+              className={`p-4 rounded-xl border flex items-center gap-3 text-xs ${
+                simMessage.type === 'success'
+                  ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400'
+              }`}
+            >
+              {simMessage.type === 'success' ? (
+                <CheckCircle2 className="w-5 h-5 shrink-0" />
+              ) : (
+                <AlertCircle className="w-5 h-5 shrink-0" />
+              )}
+              <span>{simMessage.text}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleRunSimulation} className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div className="flex flex-col gap-1.5">
+              <label className="font-semibold text-[11px] opacity-80 uppercase tracking-wider font-mono">
+                Select Target Invoice
+              </label>
+              <select
+                value={simInvoiceId}
+                onChange={(e) => {
+                  setSimInvoiceId(e.target.value);
+                  const matched = invoices.find((i) => i.id === e.target.value);
+                  if (matched) {
+                    const rem = (matched.remainingBalanceCents ?? Math.round(matched.totalAmount * 100)) / 100;
+                    setSimAmountRands(rem.toString());
+                  }
+                }}
+                className={`w-full px-3 py-2.5 rounded-xl border text-xs focus:outline-hidden ${
+                  isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
+                }`}
+              >
+                <option value="">-- Choose open invoice --</option>
+                {invoices
+                  .filter((i) => i.status !== 'Paid' && i.status !== 'Void')
+                  .map((inv) => {
+                    const rem = (inv.remainingBalanceCents ?? Math.round(inv.totalAmount * 100)) / 100;
+                    return (
+                      <option key={inv.id} value={inv.id}>
+                        {inv.invoiceNumber} — {inv.clientBusiness} (Bal: R {rem.toFixed(2)})
+                      </option>
+                    );
+                  })}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="font-semibold text-[11px] opacity-80 uppercase tracking-wider font-mono">
+                Simulated Payment Amount (ZAR)
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 opacity-60 font-mono">R</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={simAmountRands}
+                  onChange={(e) => setSimAmountRands(e.target.value)}
+                  placeholder="0.00"
+                  className={`w-full pl-8 pr-3 py-2.5 rounded-xl border font-mono text-xs focus:outline-hidden ${
+                    isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
+                  }`}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="font-semibold text-[11px] opacity-80 uppercase tracking-wider font-mono">
+                Gateway Reference ID
+              </label>
+              <input
+                type="text"
+                value={simGatewayRef}
+                onChange={(e) => setSimGatewayRef(e.target.value)}
+                className={`w-full px-3 py-2.5 rounded-xl border font-mono text-xs focus:outline-hidden ${
+                  isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
+                }`}
+              />
+            </div>
+
+            <div className="sm:col-span-3 flex justify-end pt-2">
+              <button
+                type="submit"
+                disabled={isSimulating}
+                className="px-6 py-2.5 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-2 transition-colors disabled:opacity-50"
+              >
+                {isSimulating ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Processing Webhook...</span>
+                  </>
+                ) : (
+                  <>
+                    <CreditCard className="w-4 h-4" />
+                    <span>Simulate Gateway Webhook Event</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODALS */}
+      {showBuilderModal && (
+        <InvoiceBuilderModal
+          clients={clients}
+          onClose={() => setShowBuilderModal(false)}
+          onSuccess={handleInvoiceCreated}
+        />
+      )}
+
+      {selectedInvoiceForEft && (
+        <RecordEftModal
+          invoice={selectedInvoiceForEft}
+          onClose={() => setSelectedInvoiceForEft(null)}
+          onSuccess={handleEftSuccess}
+        />
+      )}
+
+      {selectedInvoiceForView && (
+        <PrintableInvoiceModal
+          invoice={selectedInvoiceForView}
+          onClose={() => setSelectedInvoiceForView(null)}
+          onRecordPayment={(inv) => setSelectedInvoiceForEft(inv)}
+        />
+      )}
+
+      {selectedPaymentForReceipt && (
+        <PrintableReceiptModal
+          payment={selectedPaymentForReceipt}
+          invoice={invoices.find((i) => i.invoiceNumber === selectedPaymentForReceipt.invoiceNumber)}
+          client={clients.find((c) => c.businessName === selectedPaymentForReceipt.clientBusiness)}
+          onClose={() => setSelectedPaymentForReceipt(null)}
+        />
+      )}
     </div>
   );
 }
+
