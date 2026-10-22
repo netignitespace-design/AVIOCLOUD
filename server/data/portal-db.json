@@ -1,0 +1,527 @@
+{
+  "users": [
+    {
+      "id": "usr_apex_law",
+      "email": "client@apexlaw.co.za",
+      "fullName": "Michael Vance",
+      "businessName": "Apex Law & Advisory",
+      "phone": "+27 82 455 9012",
+      "role": "client",
+      "avatarInitials": "MV",
+      "notificationsEnabled": {
+        "projectMilestones": true,
+        "supportReplies": true,
+        "invoices": true,
+        "maintenanceNotices": true
+      },
+      "passwordHash": "dcdb2da8169939dd68b9eea10b9eb788b44cb96f0c84943ae7b46f148b7f80f42be1cfc14560d6b22e4f51fbd8d1ed0419b0f313c96628905007cd04c1eb8bd4",
+      "passwordSalt": "37b069e35364f45229a6bb608993ec07",
+      "createdAt": "2026-01-15T08:00:00Z"
+    },
+    {
+      "id": "usr_lumina",
+      "email": "sarah@luminaestates.co.za",
+      "fullName": "Sarah Jenkins",
+      "businessName": "Lumina Real Estate",
+      "phone": "+27 71 398 2210",
+      "role": "client",
+      "avatarInitials": "SJ",
+      "notificationsEnabled": {
+        "projectMilestones": true,
+        "supportReplies": true,
+        "invoices": true,
+        "maintenanceNotices": false
+      },
+      "passwordHash": "af1cd340e19945d54175960e2edd1cbd829eb4729e63ed40bc884f7183ff727a58120bab229f6ef158cc7c8934bf626d7fdef7ac835e75b1ab0f27c47d138d34",
+      "passwordSalt": "ae5b18b377e73ded929798ee2d8cbbbe",
+      "createdAt": "2026-02-01T09:30:00Z"
+    },
+    {
+      "id": "usr_admin_1",
+      "email": "admin@aviocloud.co.za",
+      "fullName": "Alexander Wright",
+      "businessName": "AVIO CLOUD Operations",
+      "phone": "+27 11 083 9100",
+      "role": "admin",
+      "avatarInitials": "AW",
+      "notificationsEnabled": {
+        "projectMilestones": true,
+        "supportReplies": true,
+        "invoices": true,
+        "maintenanceNotices": true
+      },
+      "passwordHash": "eb42507bd9a7ce289a8e96c5ee9eabbc4c481e3771b427ae5e1a47f24a9babd766af2c217d248d6e342adcfe4946ab546cdd4a99d5878ef6ce69288f553e9196",
+      "passwordSalt": "90650f39ae78f1d67ffaef7f2243d31d",
+      "createdAt": "2026-01-01T00:00:00Z"
+    }
+  ],
+  "projects": [
+    {
+      "id": "prj_apex_rebrand",
+      "clientId": "usr_apex_law",
+      "title": "Apex Law Digital Rebrand & Web Platform",
+      "category": "Website Design & Bespoke Development",
+      "description": "Complete overhaul of corporate digital presence, practice area showcase, secure client document portal integration, and responsive mobile architecture.",
+      "stage": "Client Review",
+      "estimatedCompletion": "15 November 2026",
+      "startDate": "10 September 2026",
+      "progressPercent": 78,
+      "milestones": [
+        {
+          "id": "ms_1",
+          "title": "Discovery & Information Architecture",
+          "description": "Sitemap structuring, content hierarchy, and competitor benchmark.",
+          "dueDate": "20 Sep 2026",
+          "status": "completed"
+        },
+        {
+          "id": "ms_2",
+          "title": "Design System & Page Prototypes",
+          "description": "High-fidelity Figma UI design for Desktop, Tablet, and Mobile layouts.",
+          "dueDate": "05 Oct 2026",
+          "status": "completed"
+        },
+        {
+          "id": "ms_3",
+          "title": "Frontend Development & Content Integration",
+          "description": "TypeScript/Tailwind responsive engineering and practice area directories.",
+          "dueDate": "25 Oct 2026",
+          "status": "completed"
+        },
+        {
+          "id": "ms_4",
+          "title": "Client Review & Staging Feedback",
+          "description": "Staging environment testing, feedback incorporation, and legal copy sign-off.",
+          "dueDate": "05 Nov 2026",
+          "status": "in_progress"
+        },
+        {
+          "id": "ms_5",
+          "title": "Production Migration & Go-Live",
+          "description": "DNS switchover, SSL provisioning, 301 redirects, and search console setup.",
+          "dueDate": "15 Nov 2026",
+          "status": "upcoming"
+        }
+      ],
+      "deliverables": [
+        {
+          "id": "del_homepage",
+          "title": "Homepage & Practice Area Layouts v2.1",
+          "type": "Design & Frontend Deliverable",
+          "previewUrl": "https://staging.apexlaw.co.za/preview",
+          "status": "approved",
+          "submittedAt": "2026-10-19T14:30:00Z",
+          "feedback": "",
+          "approvedAt": "2026-10-22T11:13:32.719Z"
+        },
+        {
+          "id": "del_brand_assets",
+          "title": "Vector Iconography & Typography Scale",
+          "type": "Brand Asset Package",
+          "status": "approved",
+          "submittedAt": "2026-10-02T11:00:00Z",
+          "approvedAt": "2026-10-04T16:20:00Z",
+          "feedback": "Typography scale and monochrome palette approved unanimously by partners."
+        }
+      ],
+      "updates": [
+        {
+          "id": "upd_3",
+          "date": "2026-10-19",
+          "stage": "Client Review",
+          "title": "Staging Environment Updated to v2.1",
+          "description": "Incorporated updated attorney biographies and revised practice area filters. Ready for partner sign-off.",
+          "author": "Lead Frontend Engineer — AVIO CLOUD"
+        },
+        {
+          "id": "upd_2",
+          "date": "2026-10-12",
+          "stage": "Development",
+          "title": "Mobile Optimization & Accessibility Passes",
+          "description": "Achieved 100/100 Lighthouse accessibility rating. Touch targets optimized for mobile navigation.",
+          "author": "Frontend Engineer — AVIO CLOUD"
+        },
+        {
+          "id": "upd_1",
+          "date": "2026-09-22",
+          "stage": "Design",
+          "title": "Initial Wireframes Approved",
+          "description": "Architecture and layout wireframes verified with Michael Vance.",
+          "author": "Design Director — AVIO CLOUD"
+        }
+      ]
+    },
+    {
+      "id": "prj_lumina_portal",
+      "clientId": "usr_lumina",
+      "title": "Lumina Luxury Property Showcase",
+      "category": "Real Estate Platform",
+      "description": "Luxury real estate listings engine with interactive map filtering and WhatsApp lead capture.",
+      "stage": "Development",
+      "estimatedCompletion": "30 November 2026",
+      "startDate": "01 October 2026",
+      "progressPercent": 55,
+      "milestones": [
+        {
+          "id": "ms_l1",
+          "title": "Listing Schemas & Filter Engine",
+          "description": "Property search indexing and pricing filters.",
+          "dueDate": "15 Oct 2026",
+          "status": "completed"
+        },
+        {
+          "id": "ms_l2",
+          "title": "Virtual Tour Integration",
+          "description": "Matterport 3D scan embedding and gallery viewer.",
+          "dueDate": "08 Nov 2026",
+          "status": "in_progress"
+        }
+      ],
+      "deliverables": [
+        {
+          "id": "del_l1",
+          "title": "Property Listing Card Template",
+          "type": "Component Design",
+          "status": "approved",
+          "submittedAt": "2026-10-10T10:00:00Z",
+          "approvedAt": "2026-10-11T12:00:00Z"
+        }
+      ],
+      "updates": [
+        {
+          "id": "upd_l1",
+          "date": "2026-10-18",
+          "stage": "Development",
+          "title": "Listing API Synced",
+          "description": "Property sync engine connected to internal inventory database.",
+          "author": "Backend Engineer — AVIO CLOUD"
+        }
+      ]
+    }
+  ],
+  "tickets": [
+    {
+      "id": "tkt_1792667620942",
+      "clientId": "usr_lumina",
+      "ticketNumber": "AC-6649",
+      "category": "Website Update",
+      "priority": "Normal",
+      "status": "Submitted",
+      "subject": "New luxury listing upload",
+      "description": "Please add the Clifton Villa 4-bedroom property listing.",
+      "createdAt": "2026-10-22T11:13:40.942Z",
+      "updatedAt": "2026-10-22T11:13:40.942Z",
+      "messages": [
+        {
+          "id": "msg_1792667620942",
+          "senderId": "usr_lumina",
+          "senderName": "Sarah Jenkins",
+          "senderRole": "client",
+          "message": "Please add the Clifton Villa 4-bedroom property listing.",
+          "timestamp": "2026-10-22T11:13:40.942Z"
+        }
+      ]
+    },
+    {
+      "id": "tkt_apex_101",
+      "clientId": "usr_apex_law",
+      "ticketNumber": "AC-8492",
+      "category": "Website Update",
+      "priority": "Normal",
+      "status": "In Progress",
+      "subject": "Add new senior associate to Commercial Law page",
+      "description": "Please add Advocate Dylan Meyer to our Commercial Practice listing with his contact details and short bio.",
+      "createdAt": "2026-10-20T10:15:00Z",
+      "updatedAt": "2026-10-21T14:40:00Z",
+      "messages": [
+        {
+          "id": "msg_1",
+          "senderId": "usr_apex_law",
+          "senderName": "Michael Vance",
+          "senderRole": "client",
+          "message": "Hi team, we have a new senior associate starting on Monday. I have attached his bio details. Could you please stage his profile card on the Commercial Law section?",
+          "timestamp": "2026-10-20T10:15:00Z"
+        },
+        {
+          "id": "msg_2",
+          "senderId": "staff_avio_1",
+          "senderName": "AVIO Support (Liam)",
+          "senderRole": "support",
+          "message": "Good day Michael, thank you for sending this through. We have received the bio and portrait asset. We are preparing the staged profile card now and will ping you once deployed for quick review.",
+          "timestamp": "2026-10-20T11:45:00Z"
+        }
+      ]
+    },
+    {
+      "id": "tkt_apex_100",
+      "clientId": "usr_apex_law",
+      "ticketNumber": "AC-7819",
+      "category": "Email / DNS",
+      "priority": "Low",
+      "status": "Completed",
+      "subject": "Verification TXT record for Microsoft 365 domain check",
+      "description": "Need to add MS=ms19827364 verification record to apexlaw.co.za DNS zone.",
+      "createdAt": "2026-10-05T08:30:00Z",
+      "updatedAt": "2026-10-05T10:00:00Z",
+      "messages": [
+        {
+          "id": "msg_3",
+          "senderId": "usr_apex_law",
+          "senderName": "Michael Vance",
+          "senderRole": "client",
+          "message": "Can you please add this MS TXT record for our mailbox migration?",
+          "timestamp": "2026-10-05T08:30:00Z"
+        },
+        {
+          "id": "msg_4",
+          "senderId": "staff_avio_2",
+          "senderName": "AVIO Cloud Ops",
+          "senderRole": "support",
+          "message": "Record added to Cloudflare authoritative DNS. Propagation verified and Microsoft 365 check confirmed.",
+          "timestamp": "2026-10-05T09:55:00Z"
+        }
+      ]
+    }
+  ],
+  "websites": [
+    {
+      "id": "web_apex_1",
+      "clientId": "usr_apex_law",
+      "domain": "apexlaw.co.za",
+      "websiteName": "Apex Law & Advisory Corporate Portal",
+      "url": "https://apexlaw.co.za",
+      "hostingPlan": "Enterprise Managed Hosting",
+      "maintenancePlan": "Monthly Security & Content Care",
+      "status": "Active",
+      "sslStatus": "Active & Verified",
+      "sslProvider": "Let's Encrypt Authority X3 (Auto-Renewing)",
+      "backupFrequency": "Daily Automated (Offsite)",
+      "lastBackupDate": "2026-10-22 02:00 SAST",
+      "phpOrRuntimeVersion": "Node.js 22 LTS / Edge CDN",
+      "nextRenewalDate": "15 December 2026",
+      "maintenanceNotes": "All Core security patches and TLS certificates are current. Average page response latency: 140ms.",
+      "isMonitoredManually": false
+    },
+    {
+      "id": "web_lumina_1",
+      "clientId": "usr_lumina",
+      "domain": "luminaestates.co.za",
+      "websiteName": "Lumina Luxury Real Estate",
+      "url": "https://luminaestates.co.za",
+      "hostingPlan": "Plus Managed Hosting",
+      "maintenancePlan": "Routine Maintenance & Security",
+      "status": "Active",
+      "sslStatus": "Active & Verified",
+      "sslProvider": "Cloudflare Managed CA",
+      "backupFrequency": "Weekly Automated",
+      "lastBackupDate": "2026-10-20 03:00 SAST",
+      "phpOrRuntimeVersion": "Node.js 22 LTS",
+      "nextRenewalDate": "01 February 2027",
+      "maintenanceNotes": "Hosting environment performing smoothly with zero downtime logged over last 90 days.",
+      "isMonitoredManually": false
+    }
+  ],
+  "invoices": [
+    {
+      "id": "inv_apex_102",
+      "clientId": "usr_apex_law",
+      "invoiceNumber": "INV-2026-102",
+      "issueDate": "2026-10-15",
+      "dueDate": "2026-10-31",
+      "currency": "ZAR",
+      "items": [
+        {
+          "description": "Milestone 3 Deliverable — Practice Area Architecture & Frontend Development",
+          "quantity": 1,
+          "unitPrice": 7500,
+          "total": 7500
+        },
+        {
+          "description": "Managed Enterprise Cloud Hosting & SLA — November 2026",
+          "quantity": 1,
+          "unitPrice": 1250,
+          "total": 1250
+        }
+      ],
+      "subtotal": 8750,
+      "vatAmount": 0,
+      "totalAmount": 8750,
+      "status": "Outstanding",
+      "notes": "Payment due strictly within 14 days of issue date via EFT or direct debit."
+    },
+    {
+      "id": "inv_apex_084",
+      "clientId": "usr_apex_law",
+      "invoiceNumber": "INV-2026-084",
+      "issueDate": "2026-09-15",
+      "dueDate": "2026-09-30",
+      "currency": "ZAR",
+      "items": [
+        {
+          "description": "Project Deposit & Initial Discovery Phase — Apex Law Rebrand",
+          "quantity": 1,
+          "unitPrice": 12500,
+          "total": 12500
+        }
+      ],
+      "subtotal": 12500,
+      "vatAmount": 0,
+      "totalAmount": 12500,
+      "status": "Paid",
+      "paidAt": "2026-09-20T10:14:00Z",
+      "paymentMethod": "EFT Transfer (Ref: INV-2026-084)",
+      "notes": "Payment confirmed. Thank you for your business."
+    }
+  ],
+  "documents": [
+    {
+      "id": "doc_1",
+      "clientId": "usr_apex_law",
+      "title": "AVIO Cloud Enterprise Service Level Agreement (SLA)",
+      "type": "SLA",
+      "fileFormat": "PDF",
+      "fileSize": "420 KB",
+      "uploadDate": "2026-09-10",
+      "downloadUrl": "#download-sla"
+    },
+    {
+      "id": "doc_2",
+      "clientId": "usr_apex_law",
+      "title": "Approved Web Design & Scope Proposal",
+      "type": "Proposal",
+      "fileFormat": "PDF",
+      "fileSize": "1.8 MB",
+      "uploadDate": "2026-09-12",
+      "downloadUrl": "#download-proposal"
+    },
+    {
+      "id": "doc_3",
+      "clientId": "usr_apex_law",
+      "title": "Apex Law Digital Brand Assets & Typography Guide",
+      "type": "Specification",
+      "fileFormat": "ZIP",
+      "fileSize": "4.6 MB",
+      "uploadDate": "2026-10-04",
+      "downloadUrl": "#download-assets"
+    }
+  ],
+  "notifications": [
+    {
+      "id": "notif_1",
+      "clientId": "usr_apex_law",
+      "title": "Deliverable Pending Review",
+      "message": "Homepage & Practice Area Layouts v2.1 is ready for your review and approval.",
+      "type": "action_required",
+      "link": "/portal/projects",
+      "read": false,
+      "createdAt": "2026-10-19T14:35:00Z"
+    },
+    {
+      "id": "notif_2",
+      "clientId": "usr_apex_law",
+      "title": "New Support Update",
+      "message": "Support team replied to ticket #AC-8492 regarding associate biography staging.",
+      "type": "info",
+      "link": "/portal/support",
+      "read": false,
+      "createdAt": "2026-10-20T11:45:00Z"
+    }
+  ],
+  "activities": [
+    {
+      "id": "act_1792667620942",
+      "clientId": "usr_lumina",
+      "action": "Support Ticket Created",
+      "description": "Created ticket #AC-6649: New luxury listing upload",
+      "timestamp": "2026-10-22T11:13:40.942Z",
+      "type": "ticket"
+    },
+    {
+      "id": "act_1792667612719",
+      "clientId": "usr_apex_law",
+      "action": "Deliverable Approved",
+      "description": "Client approved deliverable: Homepage & Practice Area Layouts v2.1",
+      "timestamp": "2026-10-22T11:13:32.719Z",
+      "type": "project"
+    },
+    {
+      "id": "act_1",
+      "clientId": "usr_apex_law",
+      "action": "Support Ticket Updated",
+      "description": "Support engineer replied to ticket #AC-8492.",
+      "timestamp": "2026-10-20T11:45:00Z",
+      "type": "ticket"
+    },
+    {
+      "id": "act_2",
+      "clientId": "usr_apex_law",
+      "action": "Deliverable Submitted",
+      "description": "AVIO CLOUD submitted Homepage & Practice Area Layouts v2.1 for client review.",
+      "timestamp": "2026-10-19T14:30:00Z",
+      "type": "project"
+    },
+    {
+      "id": "act_3",
+      "clientId": "usr_apex_law",
+      "action": "Invoice Issued",
+      "description": "Invoice INV-2026-102 (R8,750) was generated and dispatched.",
+      "timestamp": "2026-10-15T09:00:00Z",
+      "type": "invoice"
+    },
+    {
+      "id": "act_4",
+      "clientId": "usr_apex_law",
+      "action": "Milestone Completed",
+      "description": "Milestone 2 (Design System & Page Prototypes) was marked completed.",
+      "timestamp": "2026-10-05T16:00:00Z",
+      "type": "project"
+    }
+  ],
+  "sessions": [
+    {
+      "token": "6b5f2baa90ecb2a8414823f0afa903b2f7c9eb077c0e041161c945a4cd17b6f0",
+      "userId": "usr_apex_law",
+      "expiresAt": 1793272388840
+    },
+    {
+      "token": "7f7f2929d92ec28c881b45ad2a1293467fc6d862bc948aabaa7857a3efeb12ec",
+      "userId": "usr_lumina",
+      "expiresAt": 1793272403285
+    },
+    {
+      "token": "f18db3602c2072bb2cd6afc4a880759117bb45a107922eb234a952e9fea0ab2c",
+      "userId": "usr_admin_1",
+      "expiresAt": 1793273779489
+    },
+    {
+      "token": "cdecca45d83411ebdf155d07b3ee9eb3cd2c1e1540cd97d36b10a878e36ca794",
+      "userId": "usr_apex_law",
+      "expiresAt": 1793274265266
+    },
+    {
+      "token": "f8a8e9d1163acb4446ce8491d21731346e334f8fcadd2489cfc72ef0c3abb1fc",
+      "userId": "usr_admin_1",
+      "expiresAt": 1793274265327
+    },
+    {
+      "token": "b0f21d40bc39163dadc15657ecd06c71c3df1fe30a81fc0adef493fbab0cae7a",
+      "userId": "usr_apex_law",
+      "expiresAt": 1793274270186
+    },
+    {
+      "token": "b302211d9613bfbaee2c82e60e251010e8b93676ceafed71b62f76b9e9457fdb",
+      "userId": "usr_admin_1",
+      "expiresAt": 1793274274549
+    },
+    {
+      "token": "dev_prev_client_446dfcc0f347357b1c4990cfaad78194d30caf4506792c93",
+      "userId": "usr_apex_law",
+      "expiresAt": 1792756877347
+    },
+    {
+      "token": "dev_prev_admin_bc5be5e5b60d2d66422ed698c408d825baf6103620cae221",
+      "userId": "usr_admin_1",
+      "expiresAt": 1792756877365
+    }
+  ]
+}

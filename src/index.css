@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary-black: #0A0A0A;
+  --color-pure-black: #000000;
+  --color-graphite: #292929;
+  --color-dark-grey: #404040;
+  --color-medium-grey: #737373;
+  --color-light-grey: #D4D4D4;
+  --color-border-grey: #E5E5E5;
+  --color-border-dark: #262626;
+  --color-border-dark-hover: #404040;
+  --color-off-white: #F5F5F5;
+  --color-pure-white: #FFFFFF;
+
+  --color-surface-dark: #121212;
+  --color-surface-card: #171717;
+  --color-surface-card-hover: #1F1F1F;
+
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-primary-black);
+  color: var(--color-off-white);
+  overflow-x: hidden;
+  letter-spacing: -0.011em;
+}
+
+/* Subtle Apple/Tesla inspired monochrome ambient lighting */
+.ambient-glow {
+  background: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.04) 0%, rgba(10, 10, 10, 0) 70%);
+}
+
+.ambient-card {
+  background: #171717;
+  border: 1px solid #262626;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ambient-card:hover {
+  border-color: #525252;
+  background: #1C1C1C;
+  box-shadow: 0 12px 36px -12px rgba(0, 0, 0, 0.8);
+}
+
+/* Tabular figures for pricing and stats */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Apple-style pure monochrome text selection */
+::selection {
+  background-color: #FFFFFF;
+  color: #000000;
+}
+
+/* Focus visibility for WCAG accessibility in monochrome */
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid #FFFFFF;
+  outline-offset: 3px;
+}
+
+/* Grayscale image helper for strict monochrome integrity */
+.monochrome-media {
+  filter: grayscale(100%) contrast(108%);
+  transition: filter 0.5s ease;
+}
+
+.group:hover .monochrome-media {
+  filter: grayscale(100%) contrast(115%);
+}
+
+/* Reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
