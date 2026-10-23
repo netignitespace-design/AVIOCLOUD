@@ -43,18 +43,18 @@ export function ProjectPipeline({
     <div
       className={`rounded-2xl border transition-colors shadow-xs ${
         isDark
-          ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]'
-          : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
+          ? 'bg-[#141414] border-[#303030]'
+          : 'bg-[#FFFFFF] border-[#E2E2E2]'
       } ${compact ? 'p-4 sm:p-5' : 'p-5 sm:p-6'}`}
     >
       {/* Top Header Row (if project info passed) */}
       {(projectName || estimatedCompletion || onViewProject) && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 mb-5 border-b border-inherit">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 mb-5 border-b border-[#E2E2E2] dark:border-[#303030]">
           <div className="flex flex-col gap-1 min-w-0">
             {projectName && (
               <h3
                 className={`text-sm sm:text-base font-bold truncate ${
-                  isDark ? 'text-[#F4F4F5]' : 'text-[#18181B]'
+                  isDark ? 'text-[#F5F5F5]' : 'text-[#171717]'
                 }`}
               >
                 {projectName}
@@ -63,7 +63,7 @@ export function ProjectPipeline({
             {description && (
               <p
                 className={`text-xs line-clamp-1 ${
-                  isDark ? 'text-[#A1A1AA]' : 'text-[#71717A]'
+                  isDark ? 'text-[#A3A3A3]' : 'text-[#666666]'
                 }`}
               >
                 {description}
@@ -76,8 +76,8 @@ export function ProjectPipeline({
               <span
                 className={`text-[11px] font-mono px-2.5 py-1 rounded-md border ${
                   isDark
-                    ? 'bg-[#1F1F23] border-[#2E2E33] text-[#A1A1AA]'
-                    : 'bg-[#F4F4F5] border-[#E4E4E7] text-[#71717A]'
+                    ? 'bg-[#202020] border-[#303030] text-[#A3A3A3]'
+                    : 'bg-[#FAFAFA] border-[#E2E2E2] text-[#666666]'
                 }`}
               >
                 Target: {estimatedCompletion}
@@ -87,10 +87,10 @@ export function ProjectPipeline({
               <button
                 type="button"
                 onClick={onViewProject}
-                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors ${
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                   isDark
-                    ? 'bg-[#27272A] hover:bg-[#3F3F46] text-[#FFFFFF]'
-                    : 'bg-[#F4F4F5] hover:bg-[#E4E4E7] text-[#18181B]'
+                    ? 'bg-[#202020] hover:bg-[#303030] text-[#F5F5F5]'
+                    : 'bg-[#F1F1F1] hover:bg-[#E2E2E2] text-[#171717]'
                 }`}
               >
                 <span>View project</span>
@@ -108,7 +108,7 @@ export function ProjectPipeline({
             {/* Connecting Baseline */}
             <div
               className={`absolute top-3.5 left-4 right-4 h-0.5 -translate-y-1/2 ${
-                isDark ? 'bg-[#2E2E33]' : 'bg-[#E4E4E7]'
+                isDark ? 'bg-[#303030]' : 'bg-[#E2E2E2]'
               }`}
               aria-hidden="true"
             />
@@ -116,7 +116,7 @@ export function ProjectPipeline({
             {/* Active Progress Fill */}
             <div
               className={`absolute top-3.5 left-4 h-0.5 -translate-y-1/2 transition-all duration-300 ${
-                isDark ? 'bg-[#FFFFFF]' : 'bg-[#18181B]'
+                isDark ? 'bg-[#F5F5F5]' : 'bg-[#171717]'
               }`}
               style={{
                 width: `${(activeIdx / (PIPELINE_STAGES.length - 1)) * 100}%`,
@@ -128,7 +128,6 @@ export function ProjectPipeline({
             {PIPELINE_STAGES.map((stage, idx) => {
               const isCompleted = idx < activeIdx;
               const isCurrent = idx === activeIdx;
-              const isUpcoming = idx > activeIdx;
 
               return (
                 <div
@@ -140,15 +139,15 @@ export function ProjectPipeline({
                     className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-mono transition-all duration-200 border ${
                       isCompleted
                         ? isDark
-                          ? 'bg-[#FFFFFF] border-[#FFFFFF] text-[#0A0A0A] font-bold'
-                          : 'bg-[#18181B] border-[#18181B] text-[#FFFFFF] font-bold'
+                          ? 'bg-[#F5F5F5] border-[#F5F5F5] text-[#090909] font-bold'
+                          : 'bg-[#171717] border-[#171717] text-[#FFFFFF] font-bold'
                         : isCurrent
                         ? isDark
-                          ? 'bg-[#18181B] border-[#FFFFFF] text-[#FFFFFF] font-bold ring-4 ring-[#FFFFFF]/20'
-                          : 'bg-[#FFFFFF] border-[#18181B] text-[#18181B] font-bold ring-4 ring-[#18181B]/10'
+                          ? 'bg-[#141414] border-[#F5F5F5] text-[#F5F5F5] font-bold ring-4 ring-[#FFFFFF]/15'
+                          : 'bg-[#FFFFFF] border-[#171717] text-[#171717] font-bold ring-4 ring-[#171717]/10'
                         : isDark
-                        ? 'bg-[#1F1F23] border-[#2E2E33] text-[#71717A]'
-                        : 'bg-[#F4F4F5] border-[#E4E4E7] text-[#A1A1AA]'
+                        ? 'bg-[#202020] border-[#303030] text-[#737373]'
+                        : 'bg-[#FAFAFA] border-[#E2E2E2] text-[#858585]'
                     }`}
                     aria-current={isCurrent ? 'step' : undefined}
                   >
@@ -165,15 +164,15 @@ export function ProjectPipeline({
                       className={`text-[11px] font-medium tracking-tight whitespace-nowrap ${
                         isCurrent
                           ? isDark
-                            ? 'text-[#FFFFFF] font-bold'
-                            : 'text-[#18181B] font-bold'
+                            ? 'text-[#F5F5F5] font-bold'
+                            : 'text-[#171717] font-bold'
                           : isCompleted
                           ? isDark
-                            ? 'text-[#D4D4D8]'
-                            : 'text-[#52525B]'
+                            ? 'text-[#A3A3A3]'
+                            : 'text-[#666666]'
                           : isDark
-                          ? 'text-[#71717A]'
-                          : 'text-[#A1A1AA]'
+                          ? 'text-[#737373]'
+                          : 'text-[#858585]'
                       }`}
                     >
                       {stage}
@@ -182,8 +181,8 @@ export function ProjectPipeline({
                       <span
                         className={`text-[9px] font-mono uppercase tracking-wider mt-0.5 px-1.5 py-0.2 rounded ${
                           isDark
-                            ? 'bg-[#27272A] text-[#A1A1AA]'
-                            : 'bg-[#F4F4F5] text-[#71717A]'
+                            ? 'bg-[#202020] text-[#A3A3A3]'
+                            : 'bg-[#F1F1F1] text-[#666666]'
                         }`}
                       >
                         Active

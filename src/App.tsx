@@ -26,7 +26,7 @@ function PageRouter() {
   }, [path]);
 
   let Component = HomePage;
-  if (path === '/website-design') {
+  if (path === '/website-design' || path === '/design') {
     Component = WebsiteDesignPage;
   } else if (path === '/managed-hosting') {
     Component = ManagedHostingPage;
@@ -54,17 +54,17 @@ function PageRouter() {
     // 404 Fallback
     return (
       <main className="min-h-[70vh] flex items-center justify-center py-20 px-4">
-        <div className="max-w-md w-full text-center p-8 sm:p-10 rounded-3xl bg-white/90 dark:bg-[#15151B]/95 border border-[#E2E8F0] dark:border-white/[0.08] flex flex-col items-center gap-4 shadow-xl">
-          <span className="text-xs font-mono text-[#71717A] dark:text-[#A1A1AA] uppercase tracking-wider font-semibold">404 Error</span>
-          <h1 className="text-2xl font-bold text-[#0F172A] dark:text-[#FFFFFF]">Page Not Found</h1>
-          <p className="text-sm text-[#475569] dark:text-[#A1A1AA]">
+        <div className="max-w-md w-full text-center p-8 sm:p-10 rounded-3xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] flex flex-col items-center gap-4 shadow-sm">
+          <span className="text-xs font-mono text-[#858585] dark:text-[#737373] uppercase tracking-wider font-semibold">404 Error</span>
+          <h1 className="text-2xl font-bold text-[#171717] dark:text-[#F5F5F5]">Page Not Found</h1>
+          <p className="text-sm text-[#666666] dark:text-[#A3A3A3]">
             The requested page does not exist or has been moved.
           </p>
           <Link
             href="/"
-            className="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#0F172A] dark:bg-[#FFFFFF] hover:bg-[#1E293B] dark:hover:bg-[#E2E8F0] text-[#FFFFFF] dark:text-[#0F172A] text-xs font-bold uppercase tracking-wider transition-colors shadow-sm"
+            className="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] text-xs font-bold uppercase tracking-wider transition-colors shadow-sm"
           >
-            <ArrowLeft className="w-4 h-4 text-[#FFFFFF] dark:text-[#0F172A]" />
+            <ArrowLeft className="w-4 h-4 text-current" />
             <span>Return to Home</span>
           </Link>
         </div>
@@ -94,7 +94,7 @@ function AppContent() {
 
   // Public Website Layout: Header -> Animated Page Content -> Footer
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#FFFFFF] via-[#F8F9FA] to-[#F1F3F5] dark:from-[#09090B] dark:via-[#0F0F14] dark:to-[#08080A] text-[#171717] dark:text-[#F5F5F5] transition-colors duration-300 selection:bg-[#0A0A0A] selection:text-white dark:selection:bg-white dark:selection:text-black">
+    <div className="min-h-screen flex flex-col bg-[#FFFFFF] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] transition-colors duration-250 selection:bg-[#171717] selection:text-white dark:selection:bg-[#F5F5F5] dark:selection:text-[#090909]">
       <Header />
       <AnimatePresence mode="wait">
         <motion.div

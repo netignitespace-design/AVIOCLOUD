@@ -1,28 +1,27 @@
 import React from 'react';
 import { Link } from '../router/RouterContext';
 import { SEOHead } from '../components/SEOHead';
-import { TestimonialsCarousel } from '../components/TestimonialsCarousel';
 import { PORTFOLIO_PROJECTS } from '../data/portfolio';
-import { ArrowUpRight, ArrowRight, Layout, Server, Sparkles } from 'lucide-react';
+import { ArrowUpRight, ArrowRight, Monitor, Server } from 'lucide-react';
 import { motion } from 'motion/react';
 
 export function HomePage() {
-  const selectedProjects = PORTFOLIO_PROJECTS.slice(0, 2);
+  const selectedProjects = PORTFOLIO_PROJECTS.slice(0, 3);
 
   return (
     <>
       <SEOHead
-        title="Digital Experiences, Built with Purpose"
-        description="AVIO CLOUD designs websites, develops custom digital solutions, and manages hosting to help South African businesses establish and maintain a stronger online presence."
+        title="Better websites. Smarter systems. More room to grow. | AVIO CLOUD"
+        description="We design websites, build custom business platforms, and manage the solutions we create, giving you the tools and support to move your business forward."
         path="/"
       />
 
-      {/* Section 1: Hero — Clean Typography-Led Centralized Hero with Blended Ambient Atmosphere */}
-      <section className="relative pt-16 pb-20 sm:pt-20 sm:pb-24 lg:pt-24 lg:pb-32 overflow-hidden border-b border-[#E2E8F0] dark:border-white/[0.08] transition-colors duration-300">
-        {/* Ambient Gradient Glow Backdrop */}
+      {/* Section 1: Hero: Preserved Approved Version with Refined Dark-and-Light System */}
+      <section className="relative pt-10 pb-12 sm:pt-14 sm:pb-16 lg:pt-16 lg:pb-20 overflow-hidden bg-gradient-to-b from-[#FAFAFA] to-[#FFFFFF] dark:from-[#090909] dark:to-[#141414] border-b border-[#E2E2E2] dark:border-[#303030] text-[#171717] dark:text-[#F5F5F5] transition-colors duration-250">
+        {/* Subtle ambient lighting backdrop */}
         <div 
           aria-hidden="true" 
-          className="absolute inset-0 pointer-events-none -z-10 bg-[radial-gradient(ellipse_80%_60%_at_50%_-10%,rgba(241,245,249,0.9),rgba(255,255,255,0)_70%)] dark:bg-[radial-gradient(ellipse_80%_60%_at_50%_-15%,rgba(38,38,50,0.4),rgba(9,9,11,0)_70%)]" 
+          className="absolute inset-0 pointer-events-none -z-10 bg-[radial-gradient(ellipse_80%_60%_at_50%_-10%,rgba(241,241,241,0.8),rgba(255,255,255,0)_70%)] dark:bg-[radial-gradient(ellipse_80%_60%_at_50%_-15%,rgba(32,32,32,0.45),rgba(9,9,9,0)_70%)]" 
         />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -32,105 +31,95 @@ export function HomePage() {
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className="flex flex-col items-center text-center max-w-3xl mx-auto"
           >
-            {/* Tag Badge */}
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/90 dark:bg-[#16161C]/90 border border-[#E2E8F0] dark:border-white/[0.08] text-xs font-semibold text-[#475569] dark:text-[#A1A1AA] mb-8 shadow-xs backdrop-blur-md">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#0F172A] dark:bg-[#FFFFFF]"></span>
-              <span className="text-[#0F172A] dark:text-[#FFFFFF] tracking-wide">AVIOCLOUD</span>
-              <span aria-hidden="true" className="text-[#CBD5E1] dark:text-[#3F3F46]">·</span>
-              <span>South Africa</span>
-            </div>
+            {/* Eyebrow */}
+            <span className="text-xs font-mono font-medium text-[#666666] dark:text-[#A3A3A3] tracking-wider uppercase mb-3 sm:mb-4">
+              DIGITAL SOLUTIONS FOR BUSINESS
+            </span>
 
             {/* Centralized Headline */}
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-[#0A0A0C] dark:text-[#FFFFFF] leading-[1.08] text-balance mb-6 text-center">
-              We take care of your website. You take care of business.
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5] leading-[1.08] text-balance mb-4 sm:mb-5 text-center">
+              Better websites. Smarter systems. More room to grow.
             </h1>
 
             {/* Centralized Supporting Copy */}
-            <p className="text-lg sm:text-xl text-[#475569] dark:text-[#A1A1AA] max-w-2xl leading-relaxed text-balance mb-9 text-center">
-              We build, host, and maintain your website, keeping everything running smoothly so you can focus on what matters most — growing your business.
+            <p className="text-base sm:text-lg text-[#666666] dark:text-[#A3A3A3] max-w-2xl leading-relaxed text-balance mb-6 sm:mb-7 text-center">
+              We design websites, build custom business platforms, and manage the solutions we create, giving you the tools and support to move your business forward.
             </p>
 
-            {/* Centralized Call to Action */}
-            <div className="flex flex-col sm:flex-row items-center gap-4">
+            {/* Primary CTA: Navigate directly to Design page */}
+            <div className="flex justify-center">
               <Link
-                href="/contact#contact-form"
-                className="inline-flex items-center gap-2.5 px-8 py-4 rounded-xl bg-[#0F172A] dark:bg-[#FFFFFF] hover:bg-[#1E293B] dark:hover:bg-[#E2E8F0] text-[#FFFFFF] dark:text-[#0F172A] font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-md hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-[#0F172A] dark:focus:ring-[#FFFFFF] focus:ring-offset-2"
+                href="/website-design"
+                className="group inline-flex items-center gap-2.5 px-8 py-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] focus:ring-offset-2"
               >
-                <span>Start a project</span>
-                <ArrowRight className="w-4 h-4 text-current" aria-hidden="true" />
-              </Link>
-              <Link
-                href="/work"
-                className="inline-flex items-center gap-2 px-6 py-4 rounded-xl bg-white/80 dark:bg-[#16161C]/80 hover:bg-[#F1F5F9] dark:hover:bg-[#1E1E26] text-[#0F172A] dark:text-[#FFFFFF] font-bold text-xs uppercase tracking-wider border border-[#E2E8F0] dark:border-white/[0.08] transition-all duration-200 backdrop-blur-md"
-              >
-                <span>View our work</span>
+                <span>Explore our solutions</span>
+                <ArrowRight className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
               </Link>
             </div>
           </motion.div>
         </div>
       </section>
 
-      {/* Section 2: Services — Clean Centered Section */}
-      <section className="py-20 lg:py-28 bg-gradient-to-b from-transparent via-[#F8FAFC]/50 to-transparent dark:via-[#0D0D12]/40 border-b border-[#E2E8F0] dark:border-white/[0.08] text-[#0F172A] dark:text-[#FFFFFF] transition-colors duration-300">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Centered Section Header */}
-          <div className="flex flex-col items-center text-center gap-3 max-w-2xl mx-auto mb-16">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#A1A1AA]">Services</span>
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#0F172A] dark:text-[#FFFFFF] leading-tight text-balance">
-              Two focused offerings. Built for clarity.
+      {/* Section 2: Services Overview */}
+      <section className="py-12 sm:py-16 lg:py-20 bg-[#FFFFFF] dark:bg-[#090909] border-b border-[#E2E2E2] dark:border-[#303030] text-[#171717] dark:text-[#F5F5F5] transition-colors duration-250">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-10">
+            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+              Find the right solution.
             </h2>
-            <p className="text-base sm:text-lg text-[#475569] dark:text-[#A1A1AA] leading-relaxed text-balance">
-              We focus on what matters most for business websites: thoughtful design, dependable engineering, and ongoing peace of mind.
-            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
-            {/* Service 1: Design */}
-            <div className="flex flex-col justify-between p-8 sm:p-10 rounded-3xl bg-gradient-to-b from-white via-[#FAFAFC] to-[#F1F5F9] dark:from-[#17171D] dark:via-[#131317] dark:to-[#0F0F13] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#94A3B8] dark:hover:border-white/[0.2] transition-all duration-300 group shadow-sm hover:shadow-md">
-              <div className="flex flex-col gap-6">
-                <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#1E1E26] border border-[#E2E8F0] dark:border-white/[0.1] flex items-center justify-center text-[#0F172A] dark:text-[#FFFFFF] shadow-2xs">
-                  <Layout className="w-6 h-6" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
+            {/* Service 1: Design & Development */}
+            <div className="flex flex-col justify-between p-7 sm:p-8 rounded-2xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] transition-all duration-200">
+              <div className="flex flex-col gap-4">
+                <div className="w-10 h-10 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] flex items-center justify-center text-[#171717] dark:text-[#F5F5F5] shadow-2xs">
+                  <Monitor className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-bold text-[#0F172A] dark:text-[#FFFFFF] mb-3">Design</h3>
-                  <p className="text-sm sm:text-base text-[#475569] dark:text-[#A1A1AA] leading-relaxed">
-                    AVIO CLOUD designs and develops modern websites and tailored digital experiences for businesses. From new company websites to bespoke custom functionality, we engineer clean layouts structured around clear user journeys.
+                  <h3 className="text-xl font-bold text-[#171717] dark:text-[#F5F5F5] mb-2">
+                    Design & Development
+                  </h3>
+                  <p className="text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                    Websites, dashboards and custom systems built around your business needs.
                   </p>
                 </div>
               </div>
 
-              <div className="pt-8 mt-8 border-t border-[#E2E8F0] dark:border-white/[0.08]">
+              <div className="pt-6 mt-6 border-t border-[#E2E2E2] dark:border-[#303030]">
                 <Link
                   href="/website-design"
-                  className="inline-flex items-center gap-2 text-sm font-bold text-[#0F172A] dark:text-[#FFFFFF] group-hover:text-[#475569] dark:group-hover:text-[#D4D4D8] transition-colors"
+                  className="group inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] hover:text-[#666666] dark:hover:text-[#A3A3A3] transition-colors"
                 >
-                  <span>Explore Design & Development</span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  <span>Explore services</span>
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
               </div>
             </div>
 
-            {/* Service 2: Management */}
-            <div className="flex flex-col justify-between p-8 sm:p-10 rounded-3xl bg-gradient-to-b from-white via-[#FAFAFC] to-[#F1F5F9] dark:from-[#17171D] dark:via-[#131317] dark:to-[#0F0F13] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#94A3B8] dark:hover:border-white/[0.2] transition-all duration-300 group shadow-sm hover:shadow-md">
-              <div className="flex flex-col gap-6">
-                <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#1E1E26] border border-[#E2E8F0] dark:border-white/[0.1] flex items-center justify-center text-[#0F172A] dark:text-[#FFFFFF] shadow-2xs">
-                  <Server className="w-6 h-6" />
+            {/* Service 2: Management & Support */}
+            <div className="flex flex-col justify-between p-7 sm:p-8 rounded-2xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] transition-all duration-200">
+              <div className="flex flex-col gap-4">
+                <div className="w-10 h-10 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] flex items-center justify-center text-[#171717] dark:text-[#F5F5F5] shadow-2xs">
+                  <Server className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-bold text-[#0F172A] dark:text-[#FFFFFF] mb-3">Management</h3>
-                  <p className="text-sm sm:text-base text-[#475569] dark:text-[#A1A1AA] leading-relaxed">
-                    AVIO CLOUD provides managed hosting plans for suitable websites. We take care of technical environment management, routine maintenance, and optional content support so you can focus on running your business.
+                  <h3 className="text-xl font-bold text-[#171717] dark:text-[#F5F5F5] mb-2">
+                    Management & Support
+                  </h3>
+                  <p className="text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                    Ongoing care for your websites, dashboards and custom systems.
                   </p>
                 </div>
               </div>
 
-              <div className="pt-8 mt-8 border-t border-[#E2E8F0] dark:border-white/[0.08]">
+              <div className="pt-6 mt-6 border-t border-[#E2E2E2] dark:border-[#303030]">
                 <Link
                   href="/managed-hosting"
-                  className="inline-flex items-center gap-2 text-sm font-bold text-[#0F172A] dark:text-[#FFFFFF] group-hover:text-[#475569] dark:group-hover:text-[#D4D4D8] transition-colors"
+                  className="group inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] hover:text-[#666666] dark:hover:text-[#A3A3A3] transition-colors"
                 >
-                  <span>Explore Management</span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  <span>Explore management</span>
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
               </div>
             </div>
@@ -138,27 +127,31 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Section 3: Selected Work — Centered Header & Elevated Showcase */}
-      <section className="py-20 lg:py-28 border-b border-[#E2E8F0] dark:border-white/[0.08] text-[#0F172A] dark:text-[#FFFFFF] transition-colors duration-300">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Centered Section Header */}
-          <div className="flex flex-col items-center text-center gap-3 max-w-2xl mx-auto mb-14">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#A1A1AA]">Portfolio</span>
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#0F172A] dark:text-[#FFFFFF]">
-              Portfolio preview.
-            </h2>
-            <p className="text-base text-[#475569] dark:text-[#A1A1AA] leading-relaxed text-balance">
-              A selection of digital experiences and concept systems engineered with visual restraint and technical precision.
-            </p>
+      {/* Section 3: Selected Work */}
+      <section className="py-14 sm:py-16 lg:py-20 bg-[#FFFFFF] dark:bg-[#090909] border-b border-[#E2E2E2] dark:border-[#303030] text-[#171717] dark:text-[#F5F5F5] transition-colors duration-250">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 sm:mb-10">
+            <div>
+              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+                Built with purpose.
+              </h2>
+            </div>
+            <Link
+              href="/work"
+              className="group inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] hover:text-[#666666] dark:hover:text-[#A3A3A3] transition-colors self-start sm:self-auto"
+            >
+              <span>View our portfolio</span>
+              <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+            </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
             {selectedProjects.map((project) => (
               <div
                 key={project.id}
-                className="group flex flex-col rounded-3xl overflow-hidden bg-white/90 dark:bg-[#15151B] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#94A3B8] dark:hover:border-white/[0.2] transition-all duration-300 shadow-sm hover:shadow-lg"
+                className="group flex flex-col rounded-2xl overflow-hidden bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] transition-all duration-200 shadow-2xs hover:shadow-sm"
               >
-                <div className="aspect-[16/10] overflow-hidden bg-[#E2E8F0] dark:bg-[#1E1E26] relative">
+                <div className="aspect-[16/10] overflow-hidden bg-[#F1F1F1] dark:bg-[#202020] relative">
                   <img
                     src={project.image}
                     alt={project.title}
@@ -169,29 +162,31 @@ export function HomePage() {
                     }}
                   />
                   {project.isConcept && (
-                    <div className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/80 dark:bg-[#0A0A0F]/90 backdrop-blur-md text-[11px] font-semibold tracking-wider uppercase text-white border border-white/[0.1]">
-                      Concept Design
+                    <div className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-[#171717]/85 dark:bg-[#090909]/90 backdrop-blur-md text-[10px] font-semibold tracking-wider uppercase text-white border border-white/[0.15]">
+                      Concept
                     </div>
                   )}
                 </div>
 
-                <div className="p-8 flex flex-col justify-between flex-1 gap-4 bg-gradient-to-b from-transparent to-[#F8FAFC]/50 dark:to-[#0F0F14]/50">
-                  <div className="flex flex-col gap-2">
-                    <span className="text-xs font-mono uppercase tracking-wider text-[#64748B] dark:text-[#A1A1AA]">{project.category}</span>
-                    <h3 className="text-xl font-bold text-[#0F172A] dark:text-[#FFFFFF] group-hover:text-[#475569] dark:group-hover:text-[#E2E8F0] transition-colors">
+                <div className="p-6 flex flex-col justify-between flex-1 gap-4">
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#858585] dark:text-[#737373]">
+                      {project.category}
+                    </span>
+                    <h3 className="text-base font-bold text-[#171717] dark:text-[#F5F5F5] group-hover:text-[#666666] dark:group-hover:text-[#A3A3A3] transition-colors leading-snug">
                       {project.title}
                     </h3>
-                    <p className="text-sm text-[#475569] dark:text-[#A1A1AA] leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed line-clamp-2">
                       {project.shortDescription}
                     </p>
                   </div>
 
-                  <div className="pt-4 border-t border-[#E2E8F0] dark:border-white/[0.08]">
+                  <div className="pt-3 border-t border-[#E2E2E2] dark:border-[#303030]">
                     <Link
                       href="/work"
-                      className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0F172A] dark:text-[#FFFFFF] hover:text-[#475569] dark:hover:text-[#D4D4D8] transition-colors"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] hover:text-[#666666] dark:hover:text-[#A3A3A3] transition-colors"
                     >
-                      <span>View Project Details</span>
+                      <span>View project</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </Link>
                   </div>
@@ -199,40 +194,25 @@ export function HomePage() {
               </div>
             ))}
           </div>
-
-          {/* Centered Portfolio CTA */}
-          <div className="mt-12 flex justify-center">
-            <Link
-              href="/work"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white dark:bg-[#16161C] hover:bg-[#F1F5F9] dark:hover:bg-[#1E1E26] text-xs font-bold uppercase tracking-wider text-[#0F172A] dark:text-[#FFFFFF] border border-[#E2E8F0] dark:border-white/[0.08] transition-colors shadow-2xs"
-            >
-              <span>View all projects</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
         </div>
       </section>
 
-      {/* Section 4: Testimonials — Social Proof Carousel */}
-      <TestimonialsCarousel />
-
-      {/* Section 5: Final CTA — Centralized High-Impact Banner */}
-      <section className="py-20 lg:py-28 bg-gradient-to-b from-transparent via-[#F1F5F9]/60 to-transparent dark:via-[#0F0F14]/60 text-[#0F172A] dark:text-[#FFFFFF] transition-colors duration-300">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center flex flex-col items-center gap-6">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#A1A1AA]">Get Started</span>
-          <h2 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0F172A] dark:text-[#FFFFFF] leading-tight text-balance">
+      {/* Section 4: Final Call to Action (High Focus Dark/Elevated Contrast) */}
+      <section className="py-16 sm:py-20 lg:py-24 bg-[#FAFAFA] dark:bg-[#141414] border-b border-[#E2E2E2] dark:border-[#303030] text-[#171717] dark:text-[#F5F5F5] transition-colors duration-250">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center flex flex-col items-center gap-4 sm:gap-5">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5] leading-tight text-balance">
             Have a project in mind?
           </h2>
-          <p className="text-base sm:text-lg text-[#475569] dark:text-[#A1A1AA] max-w-xl leading-relaxed text-balance">
-            Tell us about your requirements, and we'll prepare a straightforward proposal tailored to your business goals.
+          <p className="text-base sm:text-lg text-[#666666] dark:text-[#A3A3A3] max-w-xl leading-relaxed text-balance">
+            Tell us what you're building. We'll help you identify the right solution for your business.
           </p>
-          <div className="pt-2">
+          <div className="pt-3">
             <Link
               href="/contact"
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-[#0F172A] dark:bg-[#FFFFFF] hover:bg-[#1E293B] dark:hover:bg-[#E2E8F0] text-[#FFFFFF] dark:text-[#0F172A] font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-md hover:shadow-lg"
+              className="group inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] focus:ring-offset-2"
             >
-              <span>Get a Quote</span>
-              <ArrowRight className="w-4 h-4 text-current" />
+              <span>Start a project</span>
+              <ArrowRight className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
           </div>
         </div>

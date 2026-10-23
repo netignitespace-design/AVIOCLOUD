@@ -541,7 +541,7 @@ export function AdminBilling() {
                             <span className="px-2 py-0.5 rounded bg-neutral-500/10">{p.paymentMethod}</span>
                           </td>
                           <td className="py-3.5 px-4 font-mono opacity-80">
-                            {p.bankReference || p.gatewayTransactionId || '—'}
+                            {p.bankReference || p.gatewayTransactionId || '-'}
                           </td>
                           <td className="py-3.5 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
                             R {amountRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -643,7 +643,7 @@ export function AdminBilling() {
                     const rem = (inv.remainingBalanceCents ?? Math.round(inv.totalAmount * 100)) / 100;
                     return (
                       <option key={inv.id} value={inv.id}>
-                        {inv.invoiceNumber} — {inv.clientBusiness} (Bal: R {rem.toFixed(2)})
+                        {inv.invoiceNumber} - {inv.clientBusiness} (Bal: R {rem.toFixed(2)})
                       </option>
                     );
                   })}

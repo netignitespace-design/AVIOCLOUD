@@ -45,7 +45,7 @@ export function InvoiceBuilderModal({
   const [items, setItems] = useState<ItemInput[]>([
     {
       id: `item_1`,
-      description: 'Cloud Infrastructure & Managed Web Engineering — Milestone 1',
+      description: 'Cloud Infrastructure & Managed Web Engineering: Milestone 1',
       quantity: 1,
       unitPriceRands: '7500.00',
     },

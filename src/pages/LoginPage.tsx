@@ -105,16 +105,16 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
         path={targetDestination === 'admin' ? '/admin/login' : '/login'}
       />
 
-      <section className="py-16 sm:py-20 lg:py-24 bg-gradient-to-b from-[#FFFFFF] via-[#F8FAFC] to-[#F1F5F9] dark:from-[#09090B] dark:via-[#0F0F14] dark:to-[#08080A] text-[#171717] dark:text-[#F5F5F5] min-h-[75vh] flex items-center justify-center px-4 transition-colors duration-200">
+      <section className="py-12 sm:py-16 lg:py-20 bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] min-h-[75vh] flex items-center justify-center px-4 transition-colors duration-200">
         <div className="w-full max-w-md mx-auto">
           {/* Main Card Container */}
-          <div className="p-8 sm:p-10 rounded-3xl bg-gradient-to-b from-white to-[#F8FAFC] dark:from-[#14141A] dark:to-[#0E0E13] border border-[#E2E8F0] dark:border-white/[0.08] shadow-xl dark:shadow-2xl relative">
+          <div className="p-8 sm:p-10 rounded-3xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-[0_8px_30px_rgba(0,0,0,0.04)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.4)] relative">
             {/* Header: Exact copy specified */}
             <div className="flex flex-col gap-2 mb-8 text-center sm:text-left">
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0A0A0A] dark:text-[#FFFFFF]">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
                 Welcome back
               </h1>
-              <p className="text-sm text-[#525252] dark:text-[#8E8E8E] leading-relaxed">
+              <p className="text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
                 Sign in to your account to continue.
               </p>
             </div>
@@ -136,7 +136,7 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="login-email"
-                  className="text-xs font-semibold uppercase tracking-wider text-[#525252] dark:text-[#A3A3A3]"
+                  className="text-xs font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]"
                 >
                   Email address
                 </label>
@@ -148,7 +148,7 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
                   onChange={(e) => setEmail(e.target.value)}
                   required
                   placeholder="name@company.com"
-                  className="w-full px-4 py-3 rounded-xl border border-[#D4D4D4] dark:border-[#333333] bg-[#F9FAFB] dark:bg-[#0A0A0A] text-sm text-[#0A0A0A] dark:text-[#FFFFFF] placeholder-[#8E8E8E] dark:placeholder-[#525252] focus:outline-none focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:ring-1 focus:ring-[#0A0A0A] dark:focus:ring-[#FFFFFF] transition-colors"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:border-[#171717] dark:focus:border-[#F5F5F5] transition-colors"
                 />
               </div>
 
@@ -157,14 +157,14 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="login-password"
-                    className="text-xs font-semibold uppercase tracking-wider text-[#525252] dark:text-[#A3A3A3]"
+                    className="text-xs font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]"
                   >
                     Password
                   </label>
                   <button
                     type="button"
                     onClick={() => setResetModalOpen(true)}
-                    className="text-xs text-[#737373] dark:text-[#8E8E8E] hover:text-[#0A0A0A] dark:hover:text-[#FFFFFF] transition-colors cursor-pointer"
+                    className="text-xs text-[#858585] dark:text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors cursor-pointer"
                   >
                     Forgot password?
                   </button>
@@ -178,12 +178,12 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     placeholder="••••••••••••"
-                    className="w-full pl-4 pr-11 py-3 rounded-xl border border-[#D4D4D4] dark:border-[#333333] bg-[#F9FAFB] dark:bg-[#0A0A0A] text-sm text-[#0A0A0A] dark:text-[#FFFFFF] placeholder-[#8E8E8E] dark:placeholder-[#525252] focus:outline-none focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:ring-1 focus:ring-[#0A0A0A] dark:focus:ring-[#FFFFFF] transition-colors"
+                    className="w-full pl-4 pr-11 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:border-[#171717] dark:focus:border-[#F5F5F5] transition-colors"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#737373] hover:text-[#0A0A0A] dark:hover:text-[#FFFFFF] transition-colors focus:outline-none cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#858585] dark:text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors focus:outline-none cursor-pointer"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -193,21 +193,21 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
 
               {/* Development-Only Role Choice / Destination Selector */}
               {isDevMode && (
-                <div className="mt-2 pt-3 border-t border-[#E5E5E5] dark:border-[#262626] flex flex-col gap-2">
+                <div className="mt-2 pt-3 border-t border-[#E2E2E2] dark:border-[#303030] flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#737373] flex items-center gap-1.5">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#858585] dark:text-[#737373] flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>
                       <span>Dev preview destination</span>
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#F5F5F5] dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#262626]">
+                  <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030]">
                     <button
                       type="button"
                       onClick={() => setTargetDestination('client')}
                       className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                         targetDestination === 'client'
-                          ? 'bg-[#FFFFFF] dark:bg-[#262626] text-[#0A0A0A] dark:text-[#FFFFFF] shadow-xs'
-                          : 'text-[#737373] dark:text-[#8E8E8E] hover:text-[#0A0A0A] dark:hover:text-[#FFFFFF]'
+                          ? 'bg-[#FFFFFF] dark:bg-[#141414] text-[#171717] dark:text-[#F5F5F5] shadow-xs'
+                          : 'text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5]'
                       }`}
                     >
                       <User className="w-3.5 h-3.5" />
@@ -218,8 +218,8 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
                       onClick={() => setTargetDestination('admin')}
                       className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                         targetDestination === 'admin'
-                          ? 'bg-[#FFFFFF] dark:bg-[#262626] text-[#0A0A0A] dark:text-[#FFFFFF] shadow-xs'
-                          : 'text-[#737373] dark:text-[#8E8E8E] hover:text-[#0A0A0A] dark:hover:text-[#FFFFFF]'
+                          ? 'bg-[#FFFFFF] dark:bg-[#141414] text-[#171717] dark:text-[#F5F5F5] shadow-xs'
+                          : 'text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5]'
                       }`}
                     >
                       <Shield className="w-3.5 h-3.5" />
@@ -233,9 +233,9 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full mt-3 py-3.5 px-4 rounded-xl font-bold text-xs uppercase tracking-wider bg-[#0A0A0A] dark:bg-[#FFFFFF] hover:bg-[#262626] dark:hover:bg-[#E5E5E5] text-[#FFFFFF] dark:text-[#0A0A0A] transition-all duration-200 flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
+                className="w-full mt-3 py-3.5 px-4 rounded-xl font-bold text-xs uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#202020] dark:hover:bg-[#FFFFFF] text-[#FFFFFF] dark:text-[#171717] transition-all duration-200 flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
               >
-                {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FFFFFF] dark:text-[#0A0A0A]" />}
+                {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FFFFFF] dark:text-[#171717]" />}
                 <span>{isSubmitting ? 'Signing in...' : 'Sign in'}</span>
               </button>
             </form>
@@ -250,9 +250,9 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
             className="fixed inset-0 bg-black/60 dark:bg-black/75 backdrop-blur-xs"
             onClick={() => setResetModalOpen(false)}
           />
-          <div className="relative w-full max-w-md p-6 sm:p-8 rounded-2xl border border-[#E5E5E5] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#171717] text-[#0A0A0A] dark:text-[#FFFFFF] z-10 flex flex-col gap-4 shadow-2xl">
-            <h3 className="text-lg font-bold text-[#0A0A0A] dark:text-[#FFFFFF]">Password assistance</h3>
-            <p className="text-xs text-[#525252] dark:text-[#8E8E8E] leading-relaxed">
+          <div className="relative w-full max-w-md p-6 sm:p-8 rounded-2xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#141414] text-[#171717] dark:text-[#F5F5F5] z-10 flex flex-col gap-4 shadow-2xl">
+            <h3 className="text-lg font-bold text-[#171717] dark:text-[#F5F5F5]">Password assistance</h3>
+            <p className="text-xs text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
               Enter the email address associated with your account. If it exists in our system, you
               will receive instructions to reset your password.
             </p>
@@ -271,20 +271,20 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
                 onChange={(e) => setResetEmail(e.target.value)}
                 placeholder="name@company.com"
                 required
-                className="w-full px-4 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-[#333333] bg-[#F9FAFB] dark:bg-[#0A0A0A] text-sm text-[#0A0A0A] dark:text-[#FFFFFF] focus:outline-none focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:ring-1 focus:ring-[#0A0A0A] dark:focus:ring-[#FFFFFF]"
+                className="w-full px-4 py-2.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:border-[#171717] dark:focus:border-[#F5F5F5]"
               />
 
               <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setResetModalOpen(false)}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#737373] dark:text-[#8E8E8E] hover:text-[#0A0A0A] dark:hover:text-[#FFFFFF] transition-colors cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#858585] dark:text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#0A0A0A] dark:bg-[#FFFFFF] hover:bg-[#262626] dark:hover:bg-[#E5E5E5] text-[#FFFFFF] dark:text-[#0A0A0A] transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#202020] dark:hover:bg-[#FFFFFF] text-[#FFFFFF] dark:text-[#171717] transition-colors cursor-pointer"
                 >
                   Send link
                 </button>

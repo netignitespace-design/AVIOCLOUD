@@ -1,4 +1,4 @@
-// Vercel Serverless Function: POST /api/contact — Dynamic Conditional Inquiry Endpoint
+// Vercel Serverless Function: POST /api/contact: Dynamic Conditional Inquiry Endpoint
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {

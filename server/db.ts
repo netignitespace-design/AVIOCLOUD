@@ -1364,7 +1364,7 @@ export class DatabaseManager {
     this.data.documents.unshift({
       id: `doc_${receiptNumber}`,
       clientId: invoice.clientId,
-      title: `Official Receipt — ${receiptNumber} (${invoice.invoiceNumber})`,
+      title: `Official Receipt: ${receiptNumber} (${invoice.invoiceNumber})`,
       type: 'Receipt',
       fileFormat: 'PDF',
       fileSize: '180 KB',

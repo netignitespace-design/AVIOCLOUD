@@ -233,7 +233,7 @@ export function PortalSupport() {
                     >
                       <div className="flex items-center justify-between gap-3">
                         <span className="font-bold">
-                          {msg.senderName} {isClient ? '(You)' : '— Engineer'}
+                          {msg.senderName} {isClient ? '(You)' : '(Engineer)'}
                         </span>
                         <span className="text-[10px] opacity-60 font-mono">
                           {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}

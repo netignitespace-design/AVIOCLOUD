@@ -2,29 +2,71 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --color-primary-black: #0A0A0A;
-  --color-pure-black: #000000;
-  --color-graphite: #292929;
-  --color-dark-grey: #404040;
-  --color-medium-grey: #737373;
-  --color-light-grey: #D4D4D4;
-  --color-border-grey: #E5E5E5;
-  --color-border-dark: #262626;
-  --color-border-dark-hover: #404040;
-  --color-off-white: #F5F5F5;
-  --color-pure-white: #FFFFFF;
+/* 
+ * AVIO CLOUD — Design System Tokens
+ * Balanced Dark-and-Light System
+ */
+:root {
+  /* Light theme tokens */
+  --bg-primary: #FFFFFF;
+  --bg-secondary: #FAFAFA;
+  --bg-elevated: #F1F1F1;
+  --border-subtle: #E2E2E2;
+  --text-primary: #171717;
+  --text-secondary: #666666;
+  --text-muted: #858585;
 
-  --color-surface-dark: #121212;
-  --color-surface-card: #171717;
-  --color-surface-card-hover: #1F1F1F;
+  /* Card and interactive tokens */
+  --card-surface: #FFFFFF;
+  --card-surface-alt: #FAFAFA;
+  --btn-primary-bg: #171717;
+  --btn-primary-text: #F5F5F5;
+  --btn-primary-hover: #303030;
 
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color-scheme: light;
 }
 
-:root {
+.dark {
+  /* Dark theme tokens */
+  --bg-primary: #090909;
+  --bg-secondary: #141414;
+  --bg-elevated: #202020;
+  --border-subtle: #303030;
+  --text-primary: #F5F5F5;
+  --text-secondary: #A3A3A3;
+  --text-muted: #737373;
+
+  /* Card and interactive tokens */
+  --card-surface: #141414;
+  --card-surface-alt: #202020;
+  --btn-primary-bg: #F5F5F5;
+  --btn-primary-text: #090909;
+  --btn-primary-hover: #E2E2E2;
+
   color-scheme: dark;
+}
+
+@theme {
+  /* Design System Color Tokens */
+  --color-dark-bg: #090909;
+  --color-dark-surface: #141414;
+  --color-dark-elevated: #202020;
+  --color-dark-border: #303030;
+  --color-dark-text: #F5F5F5;
+  --color-dark-text-secondary: #A3A3A3;
+  --color-dark-text-muted: #737373;
+
+  --color-light-bg: #FFFFFF;
+  --color-light-surface: #FAFAFA;
+  --color-light-elevated: #F1F1F1;
+  --color-light-border: #E2E2E2;
+  --color-light-text: #171717;
+  --color-light-text-secondary: #666666;
+  --color-light-text-muted: #858585;
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 html {
@@ -36,70 +78,69 @@ html {
 
 body {
   font-family: var(--font-sans);
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
   overflow-x: hidden;
   letter-spacing: -0.011em;
-  transition: background-color 0.3s ease, color 0.3s ease;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-/* Light & Dark modern blended gradient backdrops */
-.theme-canvas-light {
-  background: linear-gradient(180deg, #FFFFFF 0%, #F8F9FA 35%, #F1F3F5 70%, #ECEEF2 100%);
+/* Frosted glass header fallback for browsers without backdrop-filter */
+@supports not (backdrop-filter: blur(1px)) {
+  .header-scrolled-fallback {
+    background-color: rgba(255, 255, 255, 0.98) !important;
+  }
+  .dark .header-scrolled-fallback {
+    background-color: rgba(9, 9, 9, 0.98) !important;
+  }
 }
 
-.theme-canvas-dark {
-  background: radial-gradient(120% 90% at 50% -10%, #16161D 0%, #0F0F13 40%, #09090B 100%);
-}
-
-/* Modern Blended Surfaces: White & Grey (Light) vs Black, Charcoal & Light Grey (Dark) */
-.glass-panel-light {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.9) 100%);
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.04), 0 1px 3px 0 rgba(0, 0, 0, 0.02);
-}
-
-.glass-panel-dark {
-  background: linear-gradient(180deg, #17171C 0%, #121216 60%, #0E0E12 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.4), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
-}
-
-/* Atmospheric ambient lighting glows */
-.ambient-glow-light {
-  background: radial-gradient(800px circle at 50% 0%, rgba(241, 245, 249, 0.8) 0%, rgba(255, 255, 255, 0) 70%);
-}
-
-.ambient-glow-dark {
-  background: radial-gradient(800px circle at 50% 0%, rgba(38, 38, 48, 0.35) 0%, rgba(9, 9, 11, 0) 70%);
-}
-
-/* Tabular figures for pricing and stats */
+/* Tabular figures for pricing and statistics */
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Apple-style pure monochrome text selection */
+/* Minimalist text selection */
 ::selection {
-  background-color: #FFFFFF;
-  color: #000000;
+  background-color: #171717;
+  color: #FFFFFF;
 }
 
-/* Focus visibility for WCAG accessibility in monochrome */
-a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
-  outline: 2px solid #FFFFFF;
-  outline-offset: 3px;
+.dark ::selection {
+  background-color: #F5F5F5;
+  color: #090909;
 }
 
-/* Grayscale image helper for strict monochrome integrity */
+/* Accessible visible focus states */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid #171717;
+  outline-offset: 2px;
+}
+
+.dark a:focus-visible,
+.dark button:focus-visible,
+.dark input:focus-visible,
+.dark textarea:focus-visible,
+.dark select:focus-visible {
+  outline: 2px solid #F5F5F5;
+  outline-offset: 2px;
+}
+
+/* Grayscale image helper for monochrome visual consistency */
 .monochrome-media {
-  filter: grayscale(100%) contrast(108%);
-  transition: filter 0.5s ease;
+  filter: grayscale(100%) contrast(106%);
+  transition: filter 0.4s ease;
 }
 
 .group:hover .monochrome-media {
-  filter: grayscale(100%) contrast(115%);
+  filter: grayscale(100%) contrast(114%);
 }
 
-/* Reduced motion preference */
+/* Respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.01ms !important;

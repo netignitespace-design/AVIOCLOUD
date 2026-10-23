@@ -30,7 +30,7 @@ export function Accordion({ items, allowMultiple = false }: AccordionProps) {
         return (
           <div
             key={item.id}
-            className="border border-[#262626] rounded-2xl bg-[#171717] hover:bg-[#1C1C1C] hover:border-[#404040] transition-colors overflow-hidden"
+            className="border border-[#E2E2E2] dark:border-[#303030] rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] hover:bg-[#FAFAFA] dark:hover:bg-[#202020] transition-colors overflow-hidden"
           >
             <h3>
               <button
@@ -39,12 +39,12 @@ export function Accordion({ items, allowMultiple = false }: AccordionProps) {
                 aria-expanded={isOpen}
                 aria-controls={contentId}
                 onClick={() => toggle(item.id)}
-                className="w-full py-5 px-6 sm:px-7 flex items-center justify-between gap-4 text-left font-medium text-[#FFFFFF] focus-visible:ring-2 focus-visible:ring-[#FFFFFF] focus-visible:outline-none"
+                className="w-full py-5 px-6 sm:px-7 flex items-center justify-between gap-4 text-left font-medium text-[#171717] dark:text-[#F5F5F5] focus-visible:ring-2 focus-visible:ring-[#171717] dark:focus-visible:ring-[#F5F5F5] focus-visible:outline-none cursor-pointer"
               >
                 <span className="text-base sm:text-lg leading-snug">{item.question}</span>
                 <span
-                  className={`p-1.5 rounded-md bg-[#262626] text-[#A3A3A3] transition-transform duration-200 shrink-0 ${
-                    isOpen ? 'rotate-180 text-[#FFFFFF]' : ''
+                  className={`p-1.5 rounded-md bg-[#F1F1F1] dark:bg-[#202020] text-[#666666] dark:text-[#A3A3A3] transition-transform duration-200 shrink-0 ${
+                    isOpen ? 'rotate-180 text-[#171717] dark:text-[#F5F5F5]' : ''
                   }`}
                   aria-hidden="true"
                 >
@@ -57,7 +57,7 @@ export function Accordion({ items, allowMultiple = false }: AccordionProps) {
                 id={contentId}
                 role="region"
                 aria-labelledby={headingId}
-                className="px-6 sm:px-7 pb-6 pt-1 text-sm sm:text-base leading-relaxed text-[#8E8E8E] border-t border-[#262626] mt-1"
+                className="px-6 sm:px-7 pb-6 pt-1 text-sm sm:text-base leading-relaxed text-[#666666] dark:text-[#A3A3A3] border-t border-[#E2E2E2] dark:border-[#303030] mt-1"
               >
                 <p>{item.answer}</p>
               </div>

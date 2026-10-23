@@ -131,7 +131,7 @@
           "stage": "Client Review",
           "title": "Staging Environment Updated to v2.1",
           "description": "Incorporated updated attorney biographies and revised practice area filters. Ready for partner sign-off.",
-          "author": "Lead Frontend Engineer — AVIO CLOUD"
+          "author": "Lead Frontend Engineer, AVIO CLOUD"
         },
         {
           "id": "upd_2",
@@ -139,7 +139,7 @@
           "stage": "Development",
           "title": "Mobile Optimization & Accessibility Passes",
           "description": "Achieved 100/100 Lighthouse accessibility rating. Touch targets optimized for mobile navigation.",
-          "author": "Frontend Engineer — AVIO CLOUD"
+          "author": "Frontend Engineer, AVIO CLOUD"
         },
         {
           "id": "upd_1",
@@ -147,7 +147,7 @@
           "stage": "Design",
           "title": "Initial Wireframes Approved",
           "description": "Architecture and layout wireframes verified with Michael Vance.",
-          "author": "Design Director — AVIO CLOUD"
+          "author": "Design Director, AVIO CLOUD"
         }
       ]
     },
@@ -194,7 +194,7 @@
           "stage": "Development",
           "title": "Listing API Synced",
           "description": "Property sync engine connected to internal inventory database.",
-          "author": "Backend Engineer — AVIO CLOUD"
+          "author": "Backend Engineer, AVIO CLOUD"
         }
       ]
     }
@@ -331,13 +331,13 @@
       "currency": "ZAR",
       "items": [
         {
-          "description": "Milestone 3 Deliverable — Practice Area Architecture & Frontend Development",
+          "description": "Milestone 3 Deliverable: Practice Area Architecture & Frontend Development",
           "quantity": 1,
           "unitPrice": 7500,
           "total": 7500
         },
         {
-          "description": "Managed Enterprise Cloud Hosting & SLA — November 2026",
+          "description": "Managed Enterprise Cloud Hosting & SLA: November 2026",
           "quantity": 1,
           "unitPrice": 1250,
           "total": 1250
@@ -358,7 +358,7 @@
       "currency": "ZAR",
       "items": [
         {
-          "description": "Project Deposit & Initial Discovery Phase — Apex Law Rebrand",
+          "description": "Project Deposit & Initial Discovery Phase: Apex Law Rebrand",
           "quantity": 1,
           "unitPrice": 12500,
           "total": 12500

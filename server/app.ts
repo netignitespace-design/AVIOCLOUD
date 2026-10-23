@@ -18,7 +18,7 @@ export function createExpressApp() {
   // Mount Client Portal API endpoints
   app.use('/api/portal', portalRouter);
 
-  // API Route: POST /api/contact — Upgraded Dynamic Inquiry Endpoint
+  // API Route: POST /api/contact: Upgraded Dynamic Inquiry Endpoint
   app.post('/api/contact', async (req, res) => {
     try {
       const {

@@ -357,7 +357,7 @@ export function AdminClients() {
                       <td className="py-3.5 px-4 text-right font-mono text-[11px] opacity-70">
                         {client.lastActivityDate
                           ? new Date(client.lastActivityDate).toLocaleDateString('en-ZA')
-                          : '—'}
+                          : '-'}
                       </td>
 
                       <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>

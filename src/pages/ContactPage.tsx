@@ -11,12 +11,18 @@ export function ContactPage() {
   const queryParamMap: Record<string, string> = {
     'website-design': 'Build a new website',
     'new-website': 'Build a new website',
+    'dashboards': 'Build a new website',
+    'dashboards-internal-platforms': 'Build a new website',
     'custom-development': 'Build a new website',
     'redesign': 'Redesign my existing website',
     'website-redesign': 'Redesign my existing website',
     'hosting-essential': 'Website hosting',
     'hosting-plus': 'Website hosting',
     'hosting-enterprise': 'Website hosting',
+    'managed-hosting': 'Website hosting',
+    'website-care': 'Website maintenance and support',
+    'systems-management': 'Website maintenance and support',
+    'existing-system': 'Website maintenance and support',
     'website-migration': 'Website hosting',
     'hosting': 'Website hosting',
     'maintenance': 'Website maintenance and support',
@@ -44,7 +50,7 @@ export function ContactPage() {
 
   const budgetOptions = [
     'Under R5,000',
-    'R5,000–R15,000',
+    'R5,000 to R15,000',
     'R15,000+',
     "I'm not sure yet"
   ];
@@ -52,7 +58,7 @@ export function ContactPage() {
   const timelineOptions = [
     'As soon as possible',
     'Within a month',
-    'Within 1–3 months',
+    'Within 1 to 3 months',
     "I'm flexible"
   ];
 
@@ -81,19 +87,45 @@ export function ContactPage() {
     return '';
   };
 
+  const initialWebsiteType = () => {
+    const param = getSearchParam('service');
+    if (param === 'dashboards' || param === 'dashboards-internal-platforms' || param === 'custom-development') {
+      return 'Web application';
+    }
+    if (param === 'website-design' || param === 'new-website') {
+      return 'Business website';
+    }
+    return '';
+  };
+
+  const initialHostingNeed = () => {
+    const param = getSearchParam('service');
+    if (param === 'managed-hosting' || param === 'hosting-essential') return 'Website hosting';
+    if (param === 'hosting-plus') return 'Website hosting with maintenance';
+    if (param === 'website-migration') return 'Migration from another hosting provider';
+    return '';
+  };
+
+  const initialSupportNeed = () => {
+    const param = getSearchParam('service');
+    if (param === 'website-care' || param === 'maintenance') return 'Regular updates and maintenance';
+    if (param === 'systems-management' || param === 'existing-system' || param === 'support') return 'Ongoing technical support';
+    return '';
+  };
+
   const [formData, setFormData] = useState<ContactFormData>({
     fullName: '',
     email: '',
     phone: '',
     businessName: '',
     service: initialService(),
-    websiteType: '',
+    websiteType: initialWebsiteType(),
     budget: '',
     timeline: '',
     currentUrl: '',
     hasWebsite: '',
-    hostingNeed: '',
-    supportNeed: '',
+    hostingNeed: initialHostingNeed(),
+    supportNeed: initialSupportNeed(),
     description: '',
     honeypot: ''
   });
@@ -104,7 +136,27 @@ export function ContactPage() {
     if (param && queryParamMap[param]) {
       setFormData(prev => ({
         ...prev,
-        service: queryParamMap[param]
+        service: queryParamMap[param],
+        websiteType:
+          param === 'dashboards' || param === 'dashboards-internal-platforms' || param === 'custom-development'
+            ? 'Web application'
+            : param === 'website-design' || param === 'new-website'
+            ? 'Business website'
+            : prev.websiteType,
+        hostingNeed:
+          param === 'managed-hosting' || param === 'hosting-essential'
+            ? 'Website hosting'
+            : param === 'hosting-plus'
+            ? 'Website hosting with maintenance'
+            : param === 'website-migration'
+            ? 'Migration from another hosting provider'
+            : prev.hostingNeed,
+        supportNeed:
+          param === 'website-care' || param === 'maintenance'
+            ? 'Regular updates and maintenance'
+            : param === 'systems-management' || param === 'existing-system' || param === 'support'
+            ? 'Ongoing technical support'
+            : prev.supportNeed
       }));
     }
   }, [getSearchParam]);
@@ -345,40 +397,40 @@ export function ContactPage() {
         path="/contact"
       />
 
-      {/* Section 1: Introduction — Typography-Led Centralized Hero */}
-      <section className="pt-16 pb-12 lg:pt-24 lg:pb-16 bg-[#F8F9FA] dark:bg-[#0A0A0A] border-b border-[#E5E5E5] dark:border-[#262626] text-[#0A0A0A] dark:text-[#FFFFFF] transition-colors duration-200">
+      {/* Section 1: Introduction: Typography-Led Centralized Hero */}
+      <section className="pt-8 pb-8 sm:pt-10 sm:pb-10 lg:pt-12 lg:pb-12 bg-[#FAFAFA] dark:bg-[#090909] border-b border-[#E2E2E2] dark:border-[#303030] text-[#171717] dark:text-[#F5F5F5] transition-colors duration-200">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col items-center text-center gap-4 max-w-2xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFFFFF] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#262626] text-xs font-semibold text-[#525252] dark:text-[#8E8E8E] w-fit mx-auto shadow-xs">
-              <span className="text-[#0A0A0A] dark:text-[#FFFFFF] font-bold">AVIOCLOUD</span>
-              <span aria-hidden="true" className="text-[#A3A3A3] dark:text-[#404040]">·</span>
+          <div className="flex flex-col items-center text-center gap-3 sm:gap-4 max-w-2xl mx-auto">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] text-xs font-semibold text-[#666666] dark:text-[#A3A3A3] w-fit mx-auto shadow-xs">
+              <span className="text-[#171717] dark:text-[#F5F5F5] font-bold">AVIOCLOUD</span>
+              <span aria-hidden="true" className="text-[#858585] dark:text-[#737373]">·</span>
               <span>Project Consultation</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#0A0A0A] dark:text-[#FFFFFF] leading-[1.1] text-balance text-center">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5] leading-[1.1] text-balance text-center">
               Let's talk about your project.
             </h1>
 
-            <p className="text-base sm:text-lg text-[#525252] dark:text-[#A3A3A3] leading-relaxed max-w-2xl text-center text-balance">
+            <p className="text-sm sm:text-base text-[#666666] dark:text-[#A3A3A3] leading-relaxed max-w-2xl text-center text-balance">
               Tell us a little about yourself and what you need. We'll take it from there.
             </p>
           </div>
         </div>
       </section>
 
-      {/* Section 2: Dynamic Contact Form — Centered Form with Blended Gradient Card */}
-      <section id="contact-form" className="py-16 lg:py-24 bg-gradient-to-b from-transparent via-[#F8FAFC]/50 to-transparent dark:via-[#0D0D12]/40 border-b border-[#E2E8F0] dark:border-white/[0.08] text-[#0F172A] dark:text-[#FFFFFF] scroll-mt-20 transition-colors duration-300">
+      {/* Section 2: Dynamic Contact Form */}
+      <section id="contact-form" className="py-12 sm:py-16 lg:py-20 bg-[#FFFFFF] dark:bg-[#090909] border-b border-[#E2E2E2] dark:border-[#303030] text-[#171717] dark:text-[#F5F5F5] scroll-mt-20 transition-colors duration-300">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           
           {/* Confirmed Delivery State */}
           {submissionResult && submissionResult.delivered && (
-            <div className="mb-10 p-8 sm:p-10 rounded-3xl bg-gradient-to-b from-white to-[#F8FAFC] dark:from-[#17171D] dark:to-[#111115] border border-[#0F172A] dark:border-[#FFFFFF] shadow-md flex flex-col gap-4">
-              <div className="flex items-center gap-3 text-[#0F172A] dark:text-[#FFFFFF]">
-                <CheckCircle className="w-6 h-6 shrink-0 text-[#0F172A] dark:text-[#FFFFFF]" />
-                <h3 className="text-xl font-bold text-[#0F172A] dark:text-[#FFFFFF]">Inquiry Delivered Successfully</h3>
+            <div className="mb-10 p-8 sm:p-10 rounded-3xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#171717] dark:border-[#F5F5F5] shadow-md flex flex-col gap-4">
+              <div className="flex items-center gap-3 text-[#171717] dark:text-[#F5F5F5]">
+                <CheckCircle className="w-6 h-6 shrink-0 text-[#171717] dark:text-[#F5F5F5]" />
+                <h3 className="text-xl font-bold text-[#171717] dark:text-[#F5F5F5]">Inquiry Delivered Successfully</h3>
               </div>
-              <p className="text-sm text-[#475569] dark:text-[#A1A1AA] leading-relaxed">
-                Thank you! Your inquiry regarding <strong className="text-[#0F172A] dark:text-[#FFFFFF]">{formData.service || 'your project'}</strong> has been received by AVIO CLOUD. We will review your details and respond within 1 business day.
+              <p className="text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                Thank you! Your inquiry regarding <strong className="text-[#171717] dark:text-[#F5F5F5]">{formData.service || 'your project'}</strong> has been received by AVIO CLOUD. We will review your details and respond within 1 business day.
               </p>
               <div className="pt-2">
                 <button
@@ -386,7 +438,7 @@ export function ContactPage() {
                   onClick={() => {
                     setSubmissionResult(null);
                   }}
-                  className="px-6 py-3 rounded-xl bg-[#0F172A] dark:bg-[#FFFFFF] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#0F172A] hover:bg-[#1E293B] dark:hover:bg-[#E2E8F0] transition-colors cursor-pointer"
+                  className="px-6 py-3 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#171717] hover:bg-[#202020] dark:hover:bg-[#FFFFFF] transition-colors cursor-pointer"
                 >
                   Submit Another Inquiry
                 </button>
@@ -396,29 +448,29 @@ export function ContactPage() {
 
           {/* Setup Required Notice (Transparent handling when API keys not yet configured) */}
           {submissionResult && submissionResult.status === 'setup_required' && (
-            <div className="mb-10 p-8 rounded-3xl bg-gradient-to-b from-white to-[#F8FAFC] dark:from-[#17171D] dark:to-[#111115] border border-[#64748B] dark:border-[#3F3F46] shadow-md flex flex-col gap-4">
-              <div className="flex items-center gap-3 text-[#0F172A] dark:text-[#FFFFFF]">
-                <Info className="w-6 h-6 shrink-0 text-[#0F172A] dark:text-[#FFFFFF]" />
-                <h3 className="text-lg font-bold text-[#0F172A] dark:text-[#FFFFFF]">Inquiry Details Validated & Prepared</h3>
+            <div className="mb-10 p-8 rounded-3xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-md flex flex-col gap-4">
+              <div className="flex items-center gap-3 text-[#171717] dark:text-[#F5F5F5]">
+                <Info className="w-6 h-6 shrink-0 text-[#171717] dark:text-[#F5F5F5]" />
+                <h3 className="text-lg font-bold text-[#171717] dark:text-[#F5F5F5]">Inquiry Details Validated & Prepared</h3>
               </div>
-              <p className="text-sm text-[#475569] dark:text-[#A1A1AA] leading-relaxed">
-                Your inquiry data is valid and structured. In this environment, third-party email credentials (<code className="font-mono text-xs bg-white dark:bg-[#1C1C24] px-1.5 py-0.5 rounded text-[#0F172A] dark:text-[#FFFFFF] border border-[#E2E8F0] dark:border-white/[0.1]">RESEND_API_KEY</code> and <code className="font-mono text-xs bg-white dark:bg-[#1C1C24] px-1.5 py-0.5 rounded text-[#0F172A] dark:text-[#FFFFFF] border border-[#E2E8F0] dark:border-white/[0.1]">CONTACT_EMAIL</code>) are pending production configuration. You can copy or send the inquiry directly below.
+              <p className="text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                Your inquiry data is valid and structured. In this environment, third-party email credentials (<code className="font-mono text-xs bg-[#FFFFFF] dark:bg-[#202020] px-1.5 py-0.5 rounded text-[#171717] dark:text-[#F5F5F5] border border-[#E2E2E2] dark:border-[#303030]">RESEND_API_KEY</code> and <code className="font-mono text-xs bg-[#FFFFFF] dark:bg-[#202020] px-1.5 py-0.5 rounded text-[#171717] dark:text-[#F5F5F5] border border-[#E2E2E2] dark:border-[#303030]">CONTACT_EMAIL</code>) are pending production configuration. You can copy or send the inquiry directly below.
               </p>
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#1C1C24] border border-[#E2E8F0] dark:border-white/[0.08] text-xs font-mono text-[#475569] dark:text-[#A1A1AA] whitespace-pre-wrap">
+              <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-xs font-mono text-[#666666] dark:text-[#A3A3A3] whitespace-pre-wrap">
                 {getSummaryText()}
               </div>
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <button
                   type="button"
                   onClick={handleCopySummary}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white dark:bg-[#1C1C24] hover:bg-[#F1F5F9] dark:hover:bg-[#252530] text-xs font-semibold text-[#0F172A] dark:text-[#FFFFFF] border border-[#CBD5E1] dark:border-white/[0.1] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] hover:bg-[#F1F1F1] dark:hover:bg-[#303030] text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] border border-[#E2E2E2] dark:border-[#303030] transition-colors cursor-pointer"
                 >
-                  {copiedEnquiry ? <Check className="w-3.5 h-3.5 text-[#0F172A] dark:text-[#FFFFFF]" /> : <Copy className="w-3.5 h-3.5 text-[#0F172A] dark:text-[#FFFFFF]" />}
+                  {copiedEnquiry ? <Check className="w-3.5 h-3.5 text-[#171717] dark:text-[#F5F5F5]" /> : <Copy className="w-3.5 h-3.5 text-[#171717] dark:text-[#F5F5F5]" />}
                   <span>{copiedEnquiry ? 'Copied to Clipboard' : 'Copy Formatted Details'}</span>
                 </button>
                 <a
                   href={mailtoHref}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0F172A] dark:bg-[#FFFFFF] hover:bg-[#1E293B] dark:hover:bg-[#E2E8F0] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#0F172A] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#202020] dark:hover:bg-[#FFFFFF] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#171717] transition-colors"
                 >
                   <Mail className="w-4 h-4 text-current" />
                   <span>Open in Mail Client</span>
@@ -429,11 +481,11 @@ export function ContactPage() {
 
           {/* Submission Failure Alert */}
           {submissionResult && submissionResult.success === false && (
-            <div className="mb-10 p-6 rounded-2xl bg-gradient-to-b from-white to-[#F8FAFC] dark:from-[#17171D] dark:to-[#111115] border border-[#EF4444] text-[#0F172A] dark:text-[#FFFFFF] flex items-start gap-3">
+            <div className="mb-10 p-6 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#EF4444] text-[#171717] dark:text-[#F5F5F5] flex items-start gap-3">
               <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-[#EF4444]" />
               <div className="text-sm">
-                <span className="font-semibold block text-[#0F172A] dark:text-[#FFFFFF]">Submission Issue:</span>
-                <span className="text-[#475569] dark:text-[#A1A1AA]">{submissionResult.error || 'An unexpected error occurred. Please try again.'}</span>
+                <span className="font-semibold block text-[#171717] dark:text-[#F5F5F5]">Submission Issue:</span>
+                <span className="text-[#666666] dark:text-[#A3A3A3]">{submissionResult.error || 'An unexpected error occurred. Please try again.'}</span>
               </div>
             </div>
           )}
@@ -442,7 +494,7 @@ export function ContactPage() {
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="p-8 sm:p-12 rounded-3xl bg-gradient-to-b from-white via-[#FAFAFC] to-[#F1F5F9] dark:from-[#17171D] dark:via-[#131317] dark:to-[#0F0F13] border border-[#E2E8F0] dark:border-white/[0.08] flex flex-col gap-10 shadow-sm"
+            className="p-8 sm:p-12 rounded-3xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] flex flex-col gap-10 shadow-[0_4px_24px_rgba(0,0,0,0.03)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.36)]"
           >
             {/* Honeypot for spam protection */}
             <div className="hidden" aria-hidden="true">
@@ -460,16 +512,16 @@ export function ContactPage() {
 
             {/* PART 1: Your Details (Always visible) */}
             <div className="flex flex-col gap-6">
-              <div className="border-b border-[#E5E5E5] dark:border-[#262626] pb-3">
-                <span className="text-xs font-mono uppercase tracking-wider text-[#737373] dark:text-[#8E8E8E]">Step 1</span>
-                <h2 className="text-xl font-bold text-[#0A0A0A] dark:text-[#FFFFFF]">Your details</h2>
+              <div className="border-b border-[#E2E2E2] dark:border-[#303030] pb-3">
+                <span className="text-xs font-mono uppercase tracking-wider text-[#858585] dark:text-[#737373]">Step 1</span>
+                <h2 className="text-xl font-bold text-[#171717] dark:text-[#F5F5F5]">Your details</h2>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 {/* Full Name */}
                 <div className="flex flex-col gap-2">
-                  <label htmlFor="field-fullName" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                    Full name <span className="text-[#0A0A0A] dark:text-[#FFFFFF]">*</span>
+                  <label htmlFor="field-fullName" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                    Full name <span className="text-[#171717] dark:text-[#F5F5F5]">*</span>
                   </label>
                   <input
                     type="text"
@@ -482,12 +534,12 @@ export function ContactPage() {
                       setFormData(prev => ({ ...prev, fullName: e.target.value }));
                       if (errors.fullName) setErrors(prev => ({ ...prev, fullName: '' }));
                     }}
-                    className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border text-sm text-[#0A0A0A] dark:text-[#FFFFFF] placeholder-[#8E8E8E] dark:placeholder-[#737373] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors ${
-                      errors.fullName ? 'border-[#0A0A0A] dark:border-[#FFFFFF] ring-1 ring-[#0A0A0A] dark:ring-[#FFFFFF]' : 'border-[#D4D4D4] dark:border-[#2E2E33]'
+                    className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors ${
+                      errors.fullName ? 'border-[#171717] dark:border-[#F5F5F5] ring-1 ring-[#171717] dark:ring-[#F5F5F5]' : 'border-[#E2E2E2] dark:border-[#303030]'
                     }`}
                   />
                   {errors.fullName && (
-                    <span className="text-xs text-[#0A0A0A] dark:text-[#FFFFFF] font-semibold mt-1 flex items-center gap-1">
+                    <span className="text-xs text-[#171717] dark:text-[#F5F5F5] font-semibold mt-1 flex items-center gap-1">
                       <AlertCircle className="w-3.5 h-3.5" />
                       <span>{errors.fullName}</span>
                     </span>
@@ -496,8 +548,8 @@ export function ContactPage() {
 
                 {/* Email Address */}
                 <div className="flex flex-col gap-2">
-                  <label htmlFor="field-email" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                    Email address <span className="text-[#0A0A0A] dark:text-[#FFFFFF]">*</span>
+                  <label htmlFor="field-email" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                    Email address <span className="text-[#171717] dark:text-[#F5F5F5]">*</span>
                   </label>
                   <input
                     type="email"
@@ -510,12 +562,12 @@ export function ContactPage() {
                       setFormData(prev => ({ ...prev, email: e.target.value }));
                       if (errors.email) setErrors(prev => ({ ...prev, email: '' }));
                     }}
-                    className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border text-sm text-[#0A0A0A] dark:text-[#FFFFFF] placeholder-[#8E8E8E] dark:placeholder-[#737373] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors ${
-                      errors.email ? 'border-[#0A0A0A] dark:border-[#FFFFFF] ring-1 ring-[#0A0A0A] dark:ring-[#FFFFFF]' : 'border-[#D4D4D4] dark:border-[#2E2E33]'
+                    className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors ${
+                      errors.email ? 'border-[#171717] dark:border-[#F5F5F5] ring-1 ring-[#171717] dark:ring-[#F5F5F5]' : 'border-[#E2E2E2] dark:border-[#303030]'
                     }`}
                   />
                   {errors.email && (
-                    <span className="text-xs text-[#0A0A0A] dark:text-[#FFFFFF] font-semibold mt-1 flex items-center gap-1">
+                    <span className="text-xs text-[#171717] dark:text-[#F5F5F5] font-semibold mt-1 flex items-center gap-1">
                       <AlertCircle className="w-3.5 h-3.5" />
                       <span>{errors.email}</span>
                     </span>
@@ -524,8 +576,8 @@ export function ContactPage() {
 
                 {/* Phone / WhatsApp Number */}
                 <div className="flex flex-col gap-2">
-                  <label htmlFor="field-phone" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                    Phone / WhatsApp number <span className="text-[#0A0A0A] dark:text-[#FFFFFF]">*</span>
+                  <label htmlFor="field-phone" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                    Phone / WhatsApp number <span className="text-[#171717] dark:text-[#F5F5F5]">*</span>
                   </label>
                   <input
                     type="tel"
@@ -538,12 +590,12 @@ export function ContactPage() {
                       setFormData(prev => ({ ...prev, phone: e.target.value }));
                       if (errors.phone) setErrors(prev => ({ ...prev, phone: '' }));
                     }}
-                    className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border text-sm text-[#0A0A0A] dark:text-[#FFFFFF] placeholder-[#8E8E8E] dark:placeholder-[#737373] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors ${
-                      errors.phone ? 'border-[#0A0A0A] dark:border-[#FFFFFF] ring-1 ring-[#0A0A0A] dark:ring-[#FFFFFF]' : 'border-[#D4D4D4] dark:border-[#2E2E33]'
+                    className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors ${
+                      errors.phone ? 'border-[#171717] dark:border-[#F5F5F5] ring-1 ring-[#171717] dark:ring-[#F5F5F5]' : 'border-[#E2E2E2] dark:border-[#303030]'
                     }`}
                   />
                   {errors.phone && (
-                    <span className="text-xs text-[#0A0A0A] dark:text-[#FFFFFF] font-semibold mt-1 flex items-center gap-1">
+                    <span className="text-xs text-[#171717] dark:text-[#F5F5F5] font-semibold mt-1 flex items-center gap-1">
                       <AlertCircle className="w-3.5 h-3.5" />
                       <span>{errors.phone}</span>
                     </span>
@@ -552,8 +604,8 @@ export function ContactPage() {
 
                 {/* Business or Company Name */}
                 <div className="flex flex-col gap-2">
-                  <label htmlFor="field-businessName" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                    Business or company name <span className="text-[#737373] text-[11px] font-normal normal-case">(optional)</span>
+                  <label htmlFor="field-businessName" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                    Business or company name <span className="text-[#858585] dark:text-[#737373] text-[11px] font-normal normal-case">(optional)</span>
                   </label>
                   <input
                     type="text"
@@ -562,7 +614,7 @@ export function ContactPage() {
                     placeholder="Your business or brand"
                     value={formData.businessName || ''}
                     onChange={(e) => setFormData(prev => ({ ...prev, businessName: e.target.value }))}
-                    className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border border-[#D4D4D4] dark:border-[#2E2E33] text-sm text-[#0A0A0A] dark:text-[#FFFFFF] placeholder-[#8E8E8E] dark:placeholder-[#737373] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors"
+                    className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors"
                   />
                 </div>
               </div>
@@ -570,9 +622,9 @@ export function ContactPage() {
 
             {/* PART 2: Main Service Selection */}
             <div className="flex flex-col gap-4">
-              <div className="border-b border-[#E5E5E5] dark:border-[#262626] pb-3">
-                <span className="text-xs font-mono uppercase tracking-wider text-[#737373] dark:text-[#8E8E8E]">Step 2</span>
-                <h2 className="text-xl font-bold text-[#0A0A0A] dark:text-[#FFFFFF]">What can we help you with? <span className="text-[#0A0A0A] dark:text-[#FFFFFF]">*</span></h2>
+              <div className="border-b border-[#E2E2E2] dark:border-[#303030] pb-3">
+                <span className="text-xs font-mono uppercase tracking-wider text-[#858585] dark:text-[#737373]">Step 2</span>
+                <h2 className="text-xl font-bold text-[#171717] dark:text-[#F5F5F5]">What can we help you with? <span className="text-[#171717] dark:text-[#F5F5F5]">*</span></h2>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -583,8 +635,8 @@ export function ContactPage() {
                       key={opt}
                       className={`flex items-center gap-3 p-4 rounded-2xl border cursor-pointer transition-all ${
                         isSelected
-                          ? 'bg-[#0A0A0A] dark:bg-[#FFFFFF] text-[#FFFFFF] dark:text-[#0A0A0A] border-[#0A0A0A] dark:border-[#FFFFFF] shadow-sm'
-                          : 'bg-[#FFFFFF] dark:bg-[#1C1C1F] text-[#0A0A0A] dark:text-[#FFFFFF] border-[#D4D4D4] dark:border-[#2E2E33] hover:border-[#737373] dark:hover:border-[#525252]'
+                          ? 'bg-[#171717] dark:bg-[#F5F5F5] text-[#FFFFFF] dark:text-[#171717] border-[#171717] dark:border-[#F5F5F5] shadow-xs'
+                          : 'bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373]'
                       }`}
                     >
                       <input
@@ -593,7 +645,7 @@ export function ContactPage() {
                         value={opt}
                         checked={isSelected}
                         onChange={() => handleServiceChange(opt)}
-                        className="w-4 h-4 accent-[#0A0A0A] dark:accent-[#FFFFFF]"
+                        className="w-4 h-4 accent-[#171717] dark:accent-[#F5F5F5]"
                       />
                       <span className="text-xs font-bold leading-snug">{opt}</span>
                     </label>
@@ -601,7 +653,7 @@ export function ContactPage() {
                 })}
               </div>
               {errors.service && (
-                <span className="text-xs text-[#0A0A0A] dark:text-[#FFFFFF] font-semibold mt-1 flex items-center gap-1">
+                <span className="text-xs text-[#171717] dark:text-[#F5F5F5] font-semibold mt-1 flex items-center gap-1">
                   <AlertCircle className="w-3.5 h-3.5" />
                   <span>{errors.service}</span>
                 </span>
@@ -612,24 +664,24 @@ export function ContactPage() {
 
             {/* Service A: Build a new website */}
             {formData.service === 'Build a new website' && (
-              <div className="flex flex-col gap-6 pt-2 border-t border-[#E5E5E5] dark:border-[#262626] animate-fadeIn">
-                <div className="border-b border-[#E5E5E5] dark:border-[#262626] pb-3">
-                  <span className="text-xs font-mono uppercase tracking-wider text-[#737373] dark:text-[#8E8E8E]">Step 3</span>
-                  <h3 className="text-lg font-bold text-[#0A0A0A] dark:text-[#FFFFFF]">Tell us about your website</h3>
+              <div className="flex flex-col gap-6 pt-2 border-t border-[#E2E2E2] dark:border-[#303030] animate-fadeIn">
+                <div className="border-b border-[#E2E2E2] dark:border-[#303030] pb-3">
+                  <span className="text-xs font-mono uppercase tracking-wider text-[#858585] dark:text-[#737373]">Step 3</span>
+                  <h3 className="text-lg font-bold text-[#171717] dark:text-[#F5F5F5]">Tell us about your website</h3>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   {/* Website Type */}
                   <div className="flex flex-col gap-2">
-                    <label htmlFor="field-websiteType" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                      Website type <span className="text-[#737373] dark:text-[#8E8E8E] text-[11px] font-normal normal-case">(optional)</span>
+                    <label htmlFor="field-websiteType" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                      Website type <span className="text-[#858585] dark:text-[#737373] text-[11px] font-normal normal-case">(optional)</span>
                     </label>
                     <select
                       id="field-websiteType"
                       name="websiteType"
                       value={formData.websiteType || ''}
                       onChange={(e) => setFormData(prev => ({ ...prev, websiteType: e.target.value }))}
-                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border border-[#D4D4D4] dark:border-[#2E2E33] text-sm text-[#0A0A0A] dark:text-[#FFFFFF] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors"
+                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-sm text-[#171717] dark:text-[#F5F5F5] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors"
                     >
                       <option value="">Select website type</option>
                       {websiteTypeOptions.map(item => (
@@ -640,15 +692,15 @@ export function ContactPage() {
 
                   {/* Estimated Project Budget */}
                   <div className="flex flex-col gap-2">
-                    <label htmlFor="field-budget" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                      Estimated project budget <span className="text-[#737373] dark:text-[#8E8E8E] text-[11px] font-normal normal-case">(optional)</span>
+                    <label htmlFor="field-budget" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                      Estimated project budget <span className="text-[#858585] dark:text-[#737373] text-[11px] font-normal normal-case">(optional)</span>
                     </label>
                     <select
                       id="field-budget"
                       name="budget"
                       value={formData.budget || ''}
                       onChange={(e) => setFormData(prev => ({ ...prev, budget: e.target.value }))}
-                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border border-[#D4D4D4] dark:border-[#2E2E33] text-sm text-[#0A0A0A] dark:text-[#FFFFFF] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors"
+                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-sm text-[#171717] dark:text-[#F5F5F5] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors"
                     >
                       <option value="">Select approximate budget</option>
                       {budgetOptions.map(item => (
@@ -659,15 +711,15 @@ export function ContactPage() {
 
                   {/* Desired Timeline */}
                   <div className="flex flex-col gap-2 sm:col-span-2">
-                    <label htmlFor="field-timeline" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                      Desired timeline <span className="text-[#737373] dark:text-[#8E8E8E] text-[11px] font-normal normal-case">(optional)</span>
+                    <label htmlFor="field-timeline" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                      Desired timeline <span className="text-[#858585] dark:text-[#737373] text-[11px] font-normal normal-case">(optional)</span>
                     </label>
                     <select
                       id="field-timeline"
                       name="timeline"
                       value={formData.timeline || ''}
                       onChange={(e) => setFormData(prev => ({ ...prev, timeline: e.target.value }))}
-                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border border-[#D4D4D4] dark:border-[#2E2E33] text-sm text-[#0A0A0A] dark:text-[#FFFFFF] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors"
+                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-sm text-[#171717] dark:text-[#F5F5F5] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors"
                     >
                       <option value="">Select desired timeframe</option>
                       {timelineOptions.map(item => (
@@ -678,8 +730,8 @@ export function ContactPage() {
 
                   {/* Project Details */}
                   <div className="flex flex-col gap-2 sm:col-span-2">
-                    <label htmlFor="field-description" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                      Project details <span className="text-[#0A0A0A] dark:text-[#FFFFFF]">*</span>
+                    <label htmlFor="field-description" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                      Project details <span className="text-[#171717] dark:text-[#F5F5F5]">*</span>
                     </label>
                     <textarea
                       id="field-description"
@@ -692,12 +744,12 @@ export function ContactPage() {
                         setFormData(prev => ({ ...prev, description: e.target.value }));
                         if (errors.description) setErrors(prev => ({ ...prev, description: '' }));
                       }}
-                      className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border text-sm text-[#0A0A0A] dark:text-[#FFFFFF] placeholder-[#8E8E8E] dark:placeholder-[#737373] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors leading-relaxed ${
-                        errors.description ? 'border-[#0A0A0A] dark:border-[#FFFFFF] ring-1 ring-[#0A0A0A] dark:ring-[#FFFFFF]' : 'border-[#D4D4D4] dark:border-[#2E2E33]'
+                      className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors leading-relaxed ${
+                        errors.description ? 'border-[#171717] dark:border-[#F5F5F5] ring-1 ring-[#171717] dark:ring-[#F5F5F5]' : 'border-[#E2E2E2] dark:border-[#303030]'
                       }`}
                     />
                     {errors.description && (
-                      <span className="text-xs text-[#0A0A0A] dark:text-[#FFFFFF] font-semibold mt-1 flex items-center gap-1">
+                      <span className="text-xs text-[#171717] dark:text-[#F5F5F5] font-semibold mt-1 flex items-center gap-1">
                         <AlertCircle className="w-3.5 h-3.5" />
                         <span>{errors.description}</span>
                       </span>
@@ -709,17 +761,17 @@ export function ContactPage() {
 
             {/* Service B: Redesign my existing website */}
             {formData.service === 'Redesign my existing website' && (
-              <div className="flex flex-col gap-6 pt-2 border-t border-[#E5E5E5] dark:border-[#262626] animate-fadeIn">
-                <div className="border-b border-[#E5E5E5] dark:border-[#262626] pb-3">
-                  <span className="text-xs font-mono uppercase tracking-wider text-[#737373] dark:text-[#8E8E8E]">Step 3</span>
-                  <h3 className="text-lg font-bold text-[#0A0A0A] dark:text-[#FFFFFF]">Tell us about your website</h3>
+              <div className="flex flex-col gap-6 pt-2 border-t border-[#E2E2E2] dark:border-[#303030] animate-fadeIn">
+                <div className="border-b border-[#E2E2E2] dark:border-[#303030] pb-3">
+                  <span className="text-xs font-mono uppercase tracking-wider text-[#858585] dark:text-[#737373]">Step 3</span>
+                  <h3 className="text-lg font-bold text-[#171717] dark:text-[#F5F5F5]">Tell us about your website</h3>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   {/* Current website URL */}
                   <div className="flex flex-col gap-2 sm:col-span-2">
-                    <label htmlFor="field-currentUrl" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                      Current website URL <span className="text-[#737373] dark:text-[#8E8E8E] text-[11px] font-normal normal-case">(optional)</span>
+                    <label htmlFor="field-currentUrl" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                      Current website URL <span className="text-[#858585] dark:text-[#737373] text-[11px] font-normal normal-case">(optional)</span>
                     </label>
                     <input
                       type="url"
@@ -731,12 +783,12 @@ export function ContactPage() {
                         setFormData(prev => ({ ...prev, currentUrl: e.target.value }));
                         if (errors.currentUrl) setErrors(prev => ({ ...prev, currentUrl: '' }));
                       }}
-                      className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border text-sm text-[#0A0A0A] dark:text-[#FFFFFF] placeholder-[#8E8E8E] dark:placeholder-[#737373] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors ${
-                        errors.currentUrl ? 'border-[#0A0A0A] dark:border-[#FFFFFF] ring-1 ring-[#0A0A0A] dark:ring-[#FFFFFF]' : 'border-[#D4D4D4] dark:border-[#2E2E33]'
+                      className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors ${
+                        errors.currentUrl ? 'border-[#171717] dark:border-[#F5F5F5] ring-1 ring-[#171717] dark:ring-[#F5F5F5]' : 'border-[#E2E2E2] dark:border-[#303030]'
                       }`}
                     />
                     {errors.currentUrl && (
-                      <span className="text-xs text-[#0A0A0A] dark:text-[#FFFFFF] font-semibold mt-1 flex items-center gap-1">
+                      <span className="text-xs text-[#171717] dark:text-[#F5F5F5] font-semibold mt-1 flex items-center gap-1">
                         <AlertCircle className="w-3.5 h-3.5" />
                         <span>{errors.currentUrl}</span>
                       </span>
@@ -745,15 +797,15 @@ export function ContactPage() {
 
                   {/* Website Type */}
                   <div className="flex flex-col gap-2">
-                    <label htmlFor="field-websiteType" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                      Website type <span className="text-[#737373] dark:text-[#8E8E8E] text-[11px] font-normal normal-case">(optional)</span>
+                    <label htmlFor="field-websiteType" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                      Website type <span className="text-[#858585] dark:text-[#737373] text-[11px] font-normal normal-case">(optional)</span>
                     </label>
                     <select
                       id="field-websiteType"
                       name="websiteType"
                       value={formData.websiteType || ''}
                       onChange={(e) => setFormData(prev => ({ ...prev, websiteType: e.target.value }))}
-                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border border-[#D4D4D4] dark:border-[#2E2E33] text-sm text-[#0A0A0A] dark:text-[#FFFFFF] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors"
+                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-sm text-[#171717] dark:text-[#F5F5F5] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors"
                     >
                       <option value="">Select website type</option>
                       {websiteTypeOptions.map(item => (
@@ -764,15 +816,15 @@ export function ContactPage() {
 
                   {/* Estimated Project Budget */}
                   <div className="flex flex-col gap-2">
-                    <label htmlFor="field-budget" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                      Estimated project budget <span className="text-[#737373] dark:text-[#8E8E8E] text-[11px] font-normal normal-case">(optional)</span>
+                    <label htmlFor="field-budget" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                      Estimated project budget <span className="text-[#858585] dark:text-[#737373] text-[11px] font-normal normal-case">(optional)</span>
                     </label>
                     <select
                       id="field-budget"
                       name="budget"
                       value={formData.budget || ''}
                       onChange={(e) => setFormData(prev => ({ ...prev, budget: e.target.value }))}
-                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border border-[#D4D4D4] dark:border-[#2E2E33] text-sm text-[#0A0A0A] dark:text-[#FFFFFF] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors"
+                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-sm text-[#171717] dark:text-[#F5F5F5] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors"
                     >
                       <option value="">Select approximate budget</option>
                       {budgetOptions.map(item => (
@@ -783,15 +835,15 @@ export function ContactPage() {
 
                   {/* Desired Timeline */}
                   <div className="flex flex-col gap-2 sm:col-span-2">
-                    <label htmlFor="field-timeline" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                      Desired timeline <span className="text-[#737373] dark:text-[#8E8E8E] text-[11px] font-normal normal-case">(optional)</span>
+                    <label htmlFor="field-timeline" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                      Desired timeline <span className="text-[#858585] dark:text-[#737373] text-[11px] font-normal normal-case">(optional)</span>
                     </label>
                     <select
                       id="field-timeline"
                       name="timeline"
                       value={formData.timeline || ''}
                       onChange={(e) => setFormData(prev => ({ ...prev, timeline: e.target.value }))}
-                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border border-[#D4D4D4] dark:border-[#2E2E33] text-sm text-[#0A0A0A] dark:text-[#FFFFFF] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors"
+                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-sm text-[#171717] dark:text-[#F5F5F5] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors"
                     >
                       <option value="">Select desired timeframe</option>
                       {timelineOptions.map(item => (
@@ -802,8 +854,8 @@ export function ContactPage() {
 
                   {/* Redesign Goals */}
                   <div className="flex flex-col gap-2 sm:col-span-2">
-                    <label htmlFor="field-description" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                      Redesign goals <span className="text-[#0A0A0A] dark:text-[#FFFFFF]">*</span>
+                    <label htmlFor="field-description" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                      Redesign goals <span className="text-[#171717] dark:text-[#F5F5F5]">*</span>
                     </label>
                     <textarea
                       id="field-description"
@@ -816,12 +868,12 @@ export function ContactPage() {
                         setFormData(prev => ({ ...prev, description: e.target.value }));
                         if (errors.description) setErrors(prev => ({ ...prev, description: '' }));
                       }}
-                      className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border text-sm text-[#0A0A0A] dark:text-[#FFFFFF] placeholder-[#8E8E8E] dark:placeholder-[#737373] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors leading-relaxed ${
-                        errors.description ? 'border-[#0A0A0A] dark:border-[#FFFFFF] ring-1 ring-[#0A0A0A] dark:ring-[#FFFFFF]' : 'border-[#D4D4D4] dark:border-[#2E2E33]'
+                      className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors leading-relaxed ${
+                        errors.description ? 'border-[#171717] dark:border-[#F5F5F5] ring-1 ring-[#171717] dark:ring-[#F5F5F5]' : 'border-[#E2E2E2] dark:border-[#303030]'
                       }`}
                     />
                     {errors.description && (
-                      <span className="text-xs text-[#0A0A0A] dark:text-[#FFFFFF] font-semibold mt-1 flex items-center gap-1">
+                      <span className="text-xs text-[#171717] dark:text-[#F5F5F5] font-semibold mt-1 flex items-center gap-1">
                         <AlertCircle className="w-3.5 h-3.5" />
                         <span>{errors.description}</span>
                       </span>
@@ -833,16 +885,16 @@ export function ContactPage() {
 
             {/* Service C: Website hosting */}
             {formData.service === 'Website hosting' && (
-              <div className="flex flex-col gap-6 pt-2 border-t border-[#E5E5E5] dark:border-[#262626] animate-fadeIn">
-                <div className="border-b border-[#E5E5E5] dark:border-[#262626] pb-3">
-                  <span className="text-xs font-mono uppercase tracking-wider text-[#737373] dark:text-[#8E8E8E]">Step 3</span>
-                  <h3 className="text-lg font-bold text-[#0A0A0A] dark:text-[#FFFFFF]">Your hosting needs</h3>
+              <div className="flex flex-col gap-6 pt-2 border-t border-[#E2E2E2] dark:border-[#303030] animate-fadeIn">
+                <div className="border-b border-[#E2E2E2] dark:border-[#303030] pb-3">
+                  <span className="text-xs font-mono uppercase tracking-wider text-[#858585] dark:text-[#737373]">Step 3</span>
+                  <h3 className="text-lg font-bold text-[#171717] dark:text-[#F5F5F5]">Your hosting needs</h3>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   {/* Do you already have a website? */}
                   <div className="flex flex-col gap-2 sm:col-span-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
                       Do you already have a website?
                     </span>
                     <div className="flex gap-4">
@@ -853,8 +905,8 @@ export function ContactPage() {
                             key={val}
                             className={`flex items-center gap-2 px-5 py-3 rounded-xl border cursor-pointer transition-all ${
                               isSelected
-                                ? 'bg-[#0A0A0A] dark:bg-[#FFFFFF] text-[#FFFFFF] dark:text-[#0A0A0A] border-[#0A0A0A] dark:border-[#FFFFFF]'
-                                : 'bg-[#FFFFFF] dark:bg-[#1C1C1F] text-[#0A0A0A] dark:text-[#FFFFFF] border-[#D4D4D4] dark:border-[#2E2E33] hover:border-[#737373] dark:hover:border-[#525252]'
+                                ? 'bg-[#171717] dark:bg-[#F5F5F5] text-[#FFFFFF] dark:text-[#171717] border-[#171717] dark:border-[#F5F5F5] shadow-xs'
+                                : 'bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373]'
                             }`}
                           >
                             <input
@@ -863,7 +915,7 @@ export function ContactPage() {
                               value={val}
                               checked={isSelected}
                               onChange={() => handleHasWebsiteChange(val as 'Yes' | 'No')}
-                              className="w-4 h-4 accent-[#0A0A0A] dark:accent-[#FFFFFF]"
+                              className="w-4 h-4 accent-[#171717] dark:accent-[#F5F5F5]"
                             />
                             <span className="text-xs font-bold">{val}</span>
                           </label>
@@ -875,8 +927,8 @@ export function ContactPage() {
                   {/* Website URL (Conditional on hasWebsite === 'Yes') */}
                   {formData.hasWebsite === 'Yes' && (
                     <div className="flex flex-col gap-2 sm:col-span-2 animate-fadeIn">
-                      <label htmlFor="field-currentUrl" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                        Website URL <span className="text-[#737373] dark:text-[#8E8E8E] text-[11px] font-normal normal-case">(optional)</span>
+                      <label htmlFor="field-currentUrl" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                        Website URL <span className="text-[#858585] dark:text-[#737373] text-[11px] font-normal normal-case">(optional)</span>
                       </label>
                       <input
                         type="url"
@@ -888,12 +940,12 @@ export function ContactPage() {
                           setFormData(prev => ({ ...prev, currentUrl: e.target.value }));
                           if (errors.currentUrl) setErrors(prev => ({ ...prev, currentUrl: '' }));
                         }}
-                        className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border text-sm text-[#0A0A0A] dark:text-[#FFFFFF] placeholder-[#8E8E8E] dark:placeholder-[#737373] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors ${
-                          errors.currentUrl ? 'border-[#0A0A0A] dark:border-[#FFFFFF] ring-1 ring-[#0A0A0A] dark:ring-[#FFFFFF]' : 'border-[#D4D4D4] dark:border-[#2E2E33]'
+                        className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors ${
+                          errors.currentUrl ? 'border-[#171717] dark:border-[#F5F5F5] ring-1 ring-[#171717] dark:ring-[#F5F5F5]' : 'border-[#E2E2E2] dark:border-[#303030]'
                         }`}
                       />
                       {errors.currentUrl && (
-                        <span className="text-xs text-[#0A0A0A] dark:text-[#FFFFFF] font-semibold mt-1 flex items-center gap-1">
+                        <span className="text-xs text-[#171717] dark:text-[#F5F5F5] font-semibold mt-1 flex items-center gap-1">
                           <AlertCircle className="w-3.5 h-3.5" />
                           <span>{errors.currentUrl}</span>
                         </span>
@@ -903,7 +955,7 @@ export function ContactPage() {
 
                   {/* What do you need? */}
                   <div className="flex flex-col gap-2 sm:col-span-2">
-                    <label htmlFor="field-hostingNeed" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
+                    <label htmlFor="field-hostingNeed" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
                       What do you need?
                     </label>
                     <select
@@ -911,7 +963,7 @@ export function ContactPage() {
                       name="hostingNeed"
                       value={formData.hostingNeed || ''}
                       onChange={(e) => setFormData(prev => ({ ...prev, hostingNeed: e.target.value }))}
-                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border border-[#D4D4D4] dark:border-[#2E2E33] text-sm text-[#0A0A0A] dark:text-[#FFFFFF] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors"
+                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-sm text-[#171717] dark:text-[#F5F5F5] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors"
                     >
                       <option value="">Select your hosting requirement</option>
                       {hostingNeedOptions.map(item => (
@@ -922,8 +974,8 @@ export function ContactPage() {
 
                   {/* Additional requirements (Optional) */}
                   <div className="flex flex-col gap-2 sm:col-span-2">
-                    <label htmlFor="field-description" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                      Additional requirements <span className="text-[#737373] dark:text-[#8E8E8E] text-[11px] font-normal normal-case">(optional)</span>
+                    <label htmlFor="field-description" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                      Additional requirements <span className="text-[#858585] dark:text-[#737373] text-[11px] font-normal normal-case">(optional)</span>
                     </label>
                     <textarea
                       id="field-description"
@@ -932,7 +984,7 @@ export function ContactPage() {
                       placeholder="Any specific bandwidth, custom domain, mailbox, or migration notes?"
                       value={formData.description}
                       onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border border-[#D4D4D4] dark:border-[#2E2E33] text-sm text-[#0A0A0A] dark:text-[#FFFFFF] placeholder-[#8E8E8E] dark:placeholder-[#737373] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors leading-relaxed"
+                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors leading-relaxed"
                     />
                   </div>
                 </div>
@@ -941,16 +993,16 @@ export function ContactPage() {
 
             {/* Service D: Website maintenance and support */}
             {formData.service === 'Website maintenance and support' && (
-              <div className="flex flex-col gap-6 pt-2 border-t border-[#E5E5E5] dark:border-[#262626] animate-fadeIn">
-                <div className="border-b border-[#E5E5E5] dark:border-[#262626] pb-3">
-                  <span className="text-xs font-mono uppercase tracking-wider text-[#737373] dark:text-[#8E8E8E]">Step 3</span>
-                  <h3 className="text-lg font-bold text-[#0A0A0A] dark:text-[#FFFFFF]">Your website support needs</h3>
+              <div className="flex flex-col gap-6 pt-2 border-t border-[#E2E2E2] dark:border-[#303030] animate-fadeIn">
+                <div className="border-b border-[#E2E2E2] dark:border-[#303030] pb-3">
+                  <span className="text-xs font-mono uppercase tracking-wider text-[#858585] dark:text-[#737373]">Step 3</span>
+                  <h3 className="text-lg font-bold text-[#171717] dark:text-[#F5F5F5]">Your website support needs</h3>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   {/* Do you already have a website? */}
                   <div className="flex flex-col gap-2 sm:col-span-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
                       Do you already have a website?
                     </span>
                     <div className="flex gap-4">
@@ -961,8 +1013,8 @@ export function ContactPage() {
                             key={val}
                             className={`flex items-center gap-2 px-5 py-3 rounded-xl border cursor-pointer transition-all ${
                               isSelected
-                                ? 'bg-[#0A0A0A] dark:bg-[#FFFFFF] text-[#FFFFFF] dark:text-[#0A0A0A] border-[#0A0A0A] dark:border-[#FFFFFF]'
-                                : 'bg-[#FFFFFF] dark:bg-[#1C1C1F] text-[#0A0A0A] dark:text-[#FFFFFF] border-[#D4D4D4] dark:border-[#2E2E33] hover:border-[#737373] dark:hover:border-[#525252]'
+                                ? 'bg-[#171717] dark:bg-[#F5F5F5] text-[#FFFFFF] dark:text-[#171717] border-[#171717] dark:border-[#F5F5F5] shadow-xs'
+                                : 'bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373]'
                             }`}
                           >
                             <input
@@ -971,7 +1023,7 @@ export function ContactPage() {
                               value={val}
                               checked={isSelected}
                               onChange={() => handleHasWebsiteChange(val as 'Yes' | 'No')}
-                              className="w-4 h-4 accent-[#0A0A0A] dark:accent-[#FFFFFF]"
+                              className="w-4 h-4 accent-[#171717] dark:accent-[#F5F5F5]"
                             />
                             <span className="text-xs font-bold">{val}</span>
                           </label>
@@ -983,8 +1035,8 @@ export function ContactPage() {
                   {/* Website URL (Conditional on hasWebsite === 'Yes') */}
                   {formData.hasWebsite === 'Yes' && (
                     <div className="flex flex-col gap-2 sm:col-span-2 animate-fadeIn">
-                      <label htmlFor="field-currentUrl" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                        Website URL <span className="text-[#737373] dark:text-[#8E8E8E] text-[11px] font-normal normal-case">(optional)</span>
+                      <label htmlFor="field-currentUrl" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                        Website URL <span className="text-[#858585] dark:text-[#737373] text-[11px] font-normal normal-case">(optional)</span>
                       </label>
                       <input
                         type="url"
@@ -996,12 +1048,12 @@ export function ContactPage() {
                           setFormData(prev => ({ ...prev, currentUrl: e.target.value }));
                           if (errors.currentUrl) setErrors(prev => ({ ...prev, currentUrl: '' }));
                         }}
-                        className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border text-sm text-[#0A0A0A] dark:text-[#FFFFFF] placeholder-[#8E8E8E] dark:placeholder-[#737373] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors ${
-                          errors.currentUrl ? 'border-[#0A0A0A] dark:border-[#FFFFFF] ring-1 ring-[#0A0A0A] dark:ring-[#FFFFFF]' : 'border-[#D4D4D4] dark:border-[#2E2E33]'
+                        className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors ${
+                          errors.currentUrl ? 'border-[#171717] dark:border-[#F5F5F5] ring-1 ring-[#171717] dark:ring-[#F5F5F5]' : 'border-[#E2E2E2] dark:border-[#303030]'
                         }`}
                       />
                       {errors.currentUrl && (
-                        <span className="text-xs text-[#0A0A0A] dark:text-[#FFFFFF] font-semibold mt-1 flex items-center gap-1">
+                        <span className="text-xs text-[#171717] dark:text-[#F5F5F5] font-semibold mt-1 flex items-center gap-1">
                           <AlertCircle className="w-3.5 h-3.5" />
                           <span>{errors.currentUrl}</span>
                         </span>
@@ -1011,15 +1063,15 @@ export function ContactPage() {
 
                   {/* Note if hasWebsite === 'No' */}
                   {formData.hasWebsite === 'No' && (
-                    <div className="sm:col-span-2 p-4 rounded-xl bg-[#F5F5F5] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#262626] text-xs text-[#525252] dark:text-[#A3A3A3] flex items-center gap-2.5 animate-fadeIn">
-                      <Info className="w-4 h-4 text-[#0A0A0A] dark:text-[#FFFFFF] shrink-0" />
+                    <div className="sm:col-span-2 p-4 rounded-xl bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#666666] dark:text-[#A3A3A3] flex items-center gap-2.5 animate-fadeIn">
+                      <Info className="w-4 h-4 text-[#171717] dark:text-[#F5F5F5] shrink-0" />
                       <span>Note: Our team will discuss whether an existing website is required for the requested support or if a new setup is needed.</span>
                     </div>
                   )}
 
                   {/* What do you need help with? */}
                   <div className="flex flex-col gap-2 sm:col-span-2">
-                    <label htmlFor="field-supportNeed" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
+                    <label htmlFor="field-supportNeed" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
                       What do you need help with?
                     </label>
                     <select
@@ -1027,7 +1079,7 @@ export function ContactPage() {
                       name="supportNeed"
                       value={formData.supportNeed || ''}
                       onChange={(e) => setFormData(prev => ({ ...prev, supportNeed: e.target.value }))}
-                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border border-[#D4D4D4] dark:border-[#2E2E33] text-sm text-[#0A0A0A] dark:text-[#FFFFFF] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors"
+                      className="w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-sm text-[#171717] dark:text-[#F5F5F5] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors"
                     >
                       <option value="">Select your support requirement</option>
                       {supportNeedOptions.map(item => (
@@ -1038,8 +1090,8 @@ export function ContactPage() {
 
                   {/* Support details */}
                   <div className="flex flex-col gap-2 sm:col-span-2">
-                    <label htmlFor="field-description" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                      Support details <span className="text-[#0A0A0A] dark:text-[#FFFFFF]">*</span>
+                    <label htmlFor="field-description" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                      Support details <span className="text-[#171717] dark:text-[#F5F5F5]">*</span>
                     </label>
                     <textarea
                       id="field-description"
@@ -1052,12 +1104,12 @@ export function ContactPage() {
                         setFormData(prev => ({ ...prev, description: e.target.value }));
                         if (errors.description) setErrors(prev => ({ ...prev, description: '' }));
                       }}
-                      className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border text-sm text-[#0A0A0A] dark:text-[#FFFFFF] placeholder-[#8E8E8E] dark:placeholder-[#737373] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors leading-relaxed ${
-                        errors.description ? 'border-[#0A0A0A] dark:border-[#FFFFFF] ring-1 ring-[#0A0A0A] dark:ring-[#FFFFFF]' : 'border-[#D4D4D4] dark:border-[#2E2E33]'
+                      className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors leading-relaxed ${
+                        errors.description ? 'border-[#171717] dark:border-[#F5F5F5] ring-1 ring-[#171717] dark:ring-[#F5F5F5]' : 'border-[#E2E2E2] dark:border-[#303030]'
                       }`}
                     />
                     {errors.description && (
-                      <span className="text-xs text-[#0A0A0A] dark:text-[#FFFFFF] font-semibold mt-1 flex items-center gap-1">
+                      <span className="text-xs text-[#171717] dark:text-[#F5F5F5] font-semibold mt-1 flex items-center gap-1">
                         <AlertCircle className="w-3.5 h-3.5" />
                         <span>{errors.description}</span>
                       </span>
@@ -1069,15 +1121,15 @@ export function ContactPage() {
 
             {/* Service E: Something else */}
             {formData.service === 'Something else' && (
-              <div className="flex flex-col gap-6 pt-2 border-t border-[#E5E5E5] dark:border-[#262626] animate-fadeIn">
-                <div className="border-b border-[#E5E5E5] dark:border-[#262626] pb-3">
-                  <span className="text-xs font-mono uppercase tracking-wider text-[#737373] dark:text-[#8E8E8E]">Step 3</span>
-                  <h3 className="text-lg font-bold text-[#0A0A0A] dark:text-[#FFFFFF]">How can we help? <span className="text-[#0A0A0A] dark:text-[#FFFFFF]">*</span></h3>
+              <div className="flex flex-col gap-6 pt-2 border-t border-[#E2E2E2] dark:border-[#303030] animate-fadeIn">
+                <div className="border-b border-[#E2E2E2] dark:border-[#303030] pb-3">
+                  <span className="text-xs font-mono uppercase tracking-wider text-[#858585] dark:text-[#737373]">Step 3</span>
+                  <h3 className="text-lg font-bold text-[#171717] dark:text-[#F5F5F5]">How can we help? <span className="text-[#171717] dark:text-[#F5F5F5]">*</span></h3>
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <label htmlFor="field-description" className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FFFFFF]">
-                    Your inquiry <span className="text-[#0A0A0A] dark:text-[#FFFFFF]">*</span>
+                  <label htmlFor="field-description" className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                    Your inquiry <span className="text-[#171717] dark:text-[#F5F5F5]">*</span>
                   </label>
                   <textarea
                     id="field-description"
@@ -1090,12 +1142,12 @@ export function ContactPage() {
                       setFormData(prev => ({ ...prev, description: e.target.value }));
                       if (errors.description) setErrors(prev => ({ ...prev, description: '' }));
                     }}
-                    className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#1C1C1F] border text-sm text-[#0A0A0A] dark:text-[#FFFFFF] placeholder-[#8E8E8E] dark:placeholder-[#737373] focus:border-[#0A0A0A] dark:focus:border-[#FFFFFF] focus:outline-none transition-colors leading-relaxed ${
-                      errors.description ? 'border-[#0A0A0A] dark:border-[#FFFFFF] ring-1 ring-[#0A0A0A] dark:ring-[#FFFFFF]' : 'border-[#D4D4D4] dark:border-[#2E2E33]'
+                    className={`w-full px-4 py-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:border-[#171717] dark:focus:border-[#F5F5F5] focus:outline-none transition-colors leading-relaxed ${
+                      errors.description ? 'border-[#171717] dark:border-[#F5F5F5] ring-1 ring-[#171717] dark:ring-[#F5F5F5]' : 'border-[#E2E2E2] dark:border-[#303030]'
                     }`}
                   />
                   {errors.description && (
-                    <span className="text-xs text-[#0A0A0A] dark:text-[#FFFFFF] font-semibold mt-1 flex items-center gap-1">
+                    <span className="text-xs text-[#171717] dark:text-[#F5F5F5] font-semibold mt-1 flex items-center gap-1">
                       <AlertCircle className="w-3.5 h-3.5" />
                       <span>{errors.description}</span>
                     </span>
@@ -1105,14 +1157,14 @@ export function ContactPage() {
             )}
 
             {/* Submit Action */}
-            <div className="pt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-t border-[#E5E5E5] dark:border-[#262626]">
-              <span className="text-xs text-[#737373] dark:text-[#8E8E8E]">
+            <div className="pt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-t border-[#E2E2E2] dark:border-[#303030]">
+              <span className="text-xs text-[#858585] dark:text-[#737373]">
                 We respect your privacy. No spam or unsolicited marketing.
               </span>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-[#0A0A0A] dark:bg-[#FFFFFF] hover:bg-[#292929] dark:hover:bg-[#E5E5E5] text-[#FFFFFF] dark:text-[#0A0A0A] font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-md disabled:opacity-50 disabled:cursor-not-allowed shrink-0 focus:outline-none focus:ring-2 focus:ring-[#0A0A0A] dark:focus:ring-[#FFFFFF] focus:ring-offset-2"
+                className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#202020] dark:hover:bg-[#FFFFFF] text-[#FFFFFF] dark:text-[#171717] font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-md disabled:opacity-50 disabled:cursor-not-allowed shrink-0 focus:outline-none focus:ring-2 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] focus:ring-offset-2 cursor-pointer"
               >
                 {isSubmitting ? (
                   <>
@@ -1132,29 +1184,29 @@ export function ContactPage() {
       </section>
 
       {/* Section 3: Contact Reassurance */}
-      <section className="py-16 lg:py-20 bg-[#F5F5F5] dark:bg-[#0A0A0A] text-[#171717] dark:text-[#FFFFFF] transition-colors border-t border-[#E5E5E5] dark:border-[#262626]">
+      <section className="py-12 sm:py-16 lg:py-20 bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] transition-colors border-t border-[#E2E2E2] dark:border-[#303030]">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="flex flex-col gap-2 p-6 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#262626]">
-              <Mail className="w-5 h-5 text-[#0A0A0A] dark:text-[#FFFFFF] mb-1" />
-              <h3 className="text-sm font-bold text-[#0A0A0A] dark:text-[#FFFFFF]">Direct Communication</h3>
-              <p className="text-xs text-[#737373] dark:text-[#8E8E8E] leading-relaxed">
+            <div className="flex flex-col gap-2 p-6 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030]">
+              <Mail className="w-5 h-5 text-[#171717] dark:text-[#F5F5F5] mb-1" />
+              <h3 className="text-sm font-bold text-[#171717] dark:text-[#F5F5F5]">Direct Communication</h3>
+              <p className="text-xs text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
                 Your enquiry is evaluated directly by our design and engineering team in South Africa.
               </p>
             </div>
 
-            <div className="flex flex-col gap-2 p-6 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#262626]">
-              <FileCheck className="w-5 h-5 text-[#0A0A0A] dark:text-[#FFFFFF] mb-1" />
-              <h3 className="text-sm font-bold text-[#0A0A0A] dark:text-[#FFFFFF]">Transparent Proposals</h3>
-              <p className="text-xs text-[#737373] dark:text-[#8E8E8E] leading-relaxed">
+            <div className="flex flex-col gap-2 p-6 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030]">
+              <FileCheck className="w-5 h-5 text-[#171717] dark:text-[#F5F5F5] mb-1" />
+              <h3 className="text-sm font-bold text-[#171717] dark:text-[#F5F5F5]">Transparent Proposals</h3>
+              <p className="text-xs text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
                 Clear, itemized proposals outlining scope, milestones, and confirmed pricing before project kick-off.
               </p>
             </div>
 
-            <div className="flex flex-col gap-2 p-6 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#262626]">
-              <ShieldCheck className="w-5 h-5 text-[#0A0A0A] dark:text-[#FFFFFF] mb-1" />
-              <h3 className="text-sm font-bold text-[#0A0A0A] dark:text-[#FFFFFF]">Privacy & Discretion</h3>
-              <p className="text-xs text-[#737373] dark:text-[#8E8E8E] leading-relaxed">
+            <div className="flex flex-col gap-2 p-6 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030]">
+              <ShieldCheck className="w-5 h-5 text-[#171717] dark:text-[#F5F5F5] mb-1" />
+              <h3 className="text-sm font-bold text-[#171717] dark:text-[#F5F5F5]">Privacy & Discretion</h3>
+              <p className="text-xs text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
                 All submitted concepts, business data, and project outlines are handled with strict commercial confidentiality.
               </p>
             </div>

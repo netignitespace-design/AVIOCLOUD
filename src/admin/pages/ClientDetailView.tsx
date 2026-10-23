@@ -411,15 +411,15 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
                 </div>
                 <div className="py-2 flex justify-between">
                   <span className="opacity-60">Phone:</span>
-                  <span className="font-mono">{client.phone || '—'}</span>
+                  <span className="font-mono">{client.phone || '-'}</span>
                 </div>
                 <div className="py-2 flex justify-between">
                   <span className="opacity-60">Tax / VAT No:</span>
-                  <span className="font-mono font-semibold">{client.vatNumber || '—'}</span>
+                  <span className="font-mono font-semibold">{client.vatNumber || '-'}</span>
                 </div>
                 <div className="py-2 flex justify-between">
                   <span className="opacity-60">Address:</span>
-                  <span className="text-right max-w-[180px]">{client.address || '—'}</span>
+                  <span className="text-right max-w-[180px]">{client.address || '-'}</span>
                 </div>
                 <div className="py-2 flex justify-between">
                   <span className="opacity-60">Client Since:</span>
@@ -704,7 +704,7 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
                           </td>
                           <td className="py-3 px-4">{p.invoiceNumber}</td>
                           <td className="py-3 px-4 font-sans">{p.paymentMethod}</td>
-                          <td className="py-3 px-4 opacity-80">{p.bankReference || p.gatewayTransactionId || '—'}</td>
+                          <td className="py-3 px-4 opacity-80">{p.bankReference || p.gatewayTransactionId || '-'}</td>
                           <td className="py-3 px-4 text-right font-bold text-emerald-600 dark:text-emerald-400">
                             R {(p.amountCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                           </td>

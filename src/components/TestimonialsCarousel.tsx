@@ -169,7 +169,7 @@ export function TestimonialsCarousel() {
     <section
       aria-roledescription="carousel"
       aria-label="Client Testimonials"
-      className="py-14 sm:py-16 lg:py-20 bg-[#FFFFFF] dark:bg-[#0D0D0E] border-b border-[#E5E5E5] dark:border-[#222225] text-[#0A0A0A] dark:text-[#F4F4F5] transition-colors"
+      className="py-12 sm:py-16 lg:py-20 bg-[#FAFAFA] dark:bg-[#090909] border-b border-[#E2E2E2] dark:border-[#303030] text-[#171717] dark:text-[#F5F5F5] transition-colors"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onFocus={() => setIsPaused(true)}
@@ -181,13 +181,13 @@ export function TestimonialsCarousel() {
         {/* Section Header: Compact & Restrained */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-8 sm:mb-12">
           <div className="flex flex-col gap-2 max-w-xl">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#737373] dark:text-[#8E8E93]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#858585] dark:text-[#737373]">
               Testimonials
             </span>
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-[#0A0A0A] dark:text-[#FFFFFF] leading-tight">
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5] leading-tight">
               Good work. Real experiences.
             </h2>
-            <p className="text-sm sm:text-base text-[#525252] dark:text-[#A1A1AA] leading-relaxed">
+            <p className="text-sm sm:text-base text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
               A few words from the people we&apos;ve worked with.
             </p>
           </div>
@@ -198,7 +198,7 @@ export function TestimonialsCarousel() {
               type="button"
               onClick={prevSlide}
               aria-label="Previous testimonial"
-              className="w-10 h-10 rounded-full border border-[#E5E5E5] dark:border-[#2E2E33] bg-[#FFFFFF] dark:bg-[#18181B] hover:bg-[#F5F5F5] dark:hover:bg-[#27272A] active:scale-95 text-[#0A0A0A] dark:text-[#F4F4F5] transition-all flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-[#0A0A0A] dark:focus:ring-[#FFFFFF] focus:ring-offset-2"
+              className="w-10 h-10 rounded-full border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#141414] hover:bg-[#F1F1F1] dark:hover:bg-[#202020] active:scale-95 text-[#171717] dark:text-[#F5F5F5] transition-all flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] focus:ring-offset-2 cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -206,7 +206,7 @@ export function TestimonialsCarousel() {
               type="button"
               onClick={nextSlide}
               aria-label="Next testimonial"
-              className="w-10 h-10 rounded-full border border-[#E5E5E5] dark:border-[#2E2E33] bg-[#FFFFFF] dark:bg-[#18181B] hover:bg-[#F5F5F5] dark:hover:bg-[#27272A] active:scale-95 text-[#0A0A0A] dark:text-[#F4F4F5] transition-all flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-[#0A0A0A] dark:focus:ring-[#FFFFFF] focus:ring-offset-2"
+              className="w-10 h-10 rounded-full border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#141414] hover:bg-[#F1F1F1] dark:hover:bg-[#202020] active:scale-95 text-[#171717] dark:text-[#F5F5F5] transition-all flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] focus:ring-offset-2 cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -251,8 +251,8 @@ export function TestimonialsCarousel() {
                   <div
                     className={`h-full min-h-[200px] sm:min-h-[220px] p-6 sm:p-7 rounded-2xl border flex flex-col justify-between gap-5 transition-all duration-300 ${
                       isCenter
-                        ? 'bg-[#FFFFFF] dark:bg-[#18181B] border-[#D4D4D8] dark:border-[#38383D] shadow-sm scale-100 opacity-100 ring-1 ring-[#0A0A0A]/5 dark:ring-[#FFFFFF]/5'
-                        : 'bg-[#F9FAFB] dark:bg-[#121214] border-[#E5E7EB] dark:border-[#222225] scale-[0.98] opacity-75 hover:opacity-90 cursor-pointer'
+                        ? 'bg-[#FFFFFF] dark:bg-[#141414] border-[#E2E2E2] dark:border-[#303030] shadow-sm scale-100 opacity-100'
+                        : 'bg-[#FAFAFA] dark:bg-[#202020] border-[#E2E2E2] dark:border-[#303030] scale-[0.98] opacity-75 hover:opacity-90 cursor-pointer'
                     }`}
                   >
                     {/* Top: Restrained Quote Icon */}
@@ -260,13 +260,13 @@ export function TestimonialsCarousel() {
                       <div
                         className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${
                           isCenter
-                            ? 'bg-[#F4F4F5] dark:bg-[#27272A] text-[#18181B] dark:text-[#FAFAFA]'
-                            : 'bg-[#EAEAEA] dark:bg-[#1E1E22] text-[#71717A] dark:text-[#A1A1AA]'
+                            ? 'bg-[#F1F1F1] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5]'
+                            : 'bg-[#E2E2E2] dark:bg-[#141414] text-[#666666] dark:text-[#A3A3A3]'
                         }`}
                       >
                         <MessageSquareQuote className="w-3.5 h-3.5" aria-hidden="true" />
                       </div>
-                      <span className="text-[10px] font-mono font-medium text-[#737373] dark:text-[#71717A] tracking-wider uppercase">
+                      <span className="text-[10px] font-mono font-medium text-[#858585] dark:text-[#737373] tracking-wider uppercase">
                         AVIO · {((index % originalCount) + 1)}/{originalCount}
                       </span>
                     </div>
@@ -275,20 +275,20 @@ export function TestimonialsCarousel() {
                     <p
                       className={`text-xs sm:text-[13px] lg:text-sm leading-relaxed text-balance line-clamp-4 ${
                         isCenter
-                          ? 'font-medium text-[#0A0A0A] dark:text-[#FAFAFA]'
-                          : 'font-normal text-[#374151] dark:text-[#D1D5DB]'
+                          ? 'font-medium text-[#171717] dark:text-[#F5F5F5]'
+                          : 'font-normal text-[#666666] dark:text-[#A3A3A3]'
                       }`}
                     >
                       &ldquo;{item.quote}&rdquo;
                     </p>
 
-                    {/* Client Identity — Initials Avatar, Name & Role */}
-                    <div className="flex items-center gap-3 pt-4 border-t border-[#E5E7EB] dark:border-[#222225]">
+                    {/* Client Identity: Initials Avatar, Name & Role */}
+                    <div className="flex items-center gap-3 pt-4 border-t border-[#E2E2E2] dark:border-[#303030]">
                       <div
                         className={`w-8 h-8 rounded-full font-mono font-bold text-xs flex items-center justify-center shrink-0 border transition-colors ${
                           isCenter
-                            ? 'bg-[#18181B] dark:bg-[#27272A] text-[#FFFFFF] border-[#27272A] dark:border-[#3F3F46]'
-                            : 'bg-[#E5E7EB] dark:bg-[#1E1E22] text-[#374151] dark:text-[#A1A1AA] border-transparent'
+                            ? 'bg-[#171717] dark:bg-[#F5F5F5] text-[#FFFFFF] dark:text-[#171717] border-[#171717] dark:border-[#F5F5F5]'
+                            : 'bg-[#E2E2E2] dark:bg-[#202020] text-[#666666] dark:text-[#A3A3A3] border-transparent'
                         }`}
                         aria-hidden="true"
                       >
@@ -298,13 +298,13 @@ export function TestimonialsCarousel() {
                         <cite
                           className={`not-italic text-xs font-bold truncate ${
                             isCenter
-                              ? 'text-[#0A0A0A] dark:text-[#FAFAFA]'
-                              : 'text-[#374151] dark:text-[#E5E7EB]'
+                              ? 'text-[#171717] dark:text-[#F5F5F5]'
+                              : 'text-[#666666] dark:text-[#A3A3A3]'
                           }`}
                         >
                           {item.name}
                         </cite>
-                        <span className="text-[11px] text-[#71717A] dark:text-[#9CA3AF] truncate">
+                        <span className="text-[11px] text-[#858585] dark:text-[#737373] truncate">
                           {item.role}
                         </span>
                       </div>
@@ -326,10 +326,10 @@ export function TestimonialsCarousel() {
                 type="button"
                 onClick={() => goToDot(dotIdx)}
                 aria-label={`Go to slide ${dotIdx + 1}: ${item.name}`}
-                className={`transition-all duration-300 rounded-full focus:outline-none focus:ring-2 focus:ring-[#0A0A0A] dark:focus:ring-[#FFFFFF] focus:ring-offset-2 ${
+                className={`transition-all duration-300 rounded-full focus:outline-none focus:ring-2 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] focus:ring-offset-2 cursor-pointer ${
                   isActive
-                    ? 'w-6 h-1.5 bg-[#0A0A0A] dark:bg-[#FFFFFF]'
-                    : 'w-1.5 h-1.5 bg-[#D1D5DB] dark:bg-[#3F3F46] hover:bg-[#9CA3AF]'
+                    ? 'w-6 h-1.5 bg-[#171717] dark:bg-[#F5F5F5]'
+                    : 'w-1.5 h-1.5 bg-[#E2E2E2] dark:bg-[#303030] hover:bg-[#858585]'
                 }`}
               />
             );
