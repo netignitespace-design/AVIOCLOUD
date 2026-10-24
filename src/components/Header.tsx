@@ -79,7 +79,7 @@ export function Header() {
           : 'bg-transparent border-b border-transparent'
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Brand Wordmark (links strictly to /) */}
         <Link
           href="/"
@@ -161,7 +161,7 @@ export function Header() {
 
       {/* Mobile Drawer with frosted background */}
       {mobileMenuOpen && (
-        <div className="fixed inset-x-0 top-20 bottom-0 bg-[#FFFFFF]/95 dark:bg-[#090909]/95 backdrop-blur-2xl border-b border-[#E2E2E2] dark:border-[#303030] z-40 flex flex-col p-6 overflow-y-auto md:hidden animate-in fade-in duration-200">
+        <div className="fixed inset-x-0 top-16 bottom-0 bg-[#FFFFFF]/95 dark:bg-[#090909]/95 backdrop-blur-2xl border-b border-[#E2E2E2] dark:border-[#303030] z-40 flex flex-col p-6 overflow-y-auto md:hidden animate-in fade-in duration-200">
           <nav className="flex flex-col gap-2 pt-2" aria-label="Mobile Navigation">
             {navLinks.map((link) => {
               const active = isActive(link.href);

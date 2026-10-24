@@ -21,28 +21,28 @@ const SERVICE_OPTIONS: ServiceOption[] = [
     id: 'Managed Hosting',
     name: 'Managed Hosting',
     priceTag: 'R200 / month',
-    description: 'Hosting environment, SSL configuration, automated backups, and essential technical support for your supported website.',
+    description: 'Hosting environment, SSL, automated backups, and essential maintenance.',
     icon: Server,
   },
   {
     id: 'Website Care',
     name: 'Website Care',
     priceTag: 'R500 / month',
-    description: 'Managed hosting plus routine website maintenance, content updates, and text/notice adjustments within agreed monthly boundaries.',
+    description: 'Managed hosting plus routine updates, content edits, and technical support.',
     icon: RefreshCw,
   },
   {
     id: 'Systems Management',
     name: 'Systems Management',
-    priceTag: 'Starting from R2,000 / month',
-    description: 'Dedicated ongoing care tailored to custom business systems, dashboards, API integrations, and periodic operational health checks.',
+    priceTag: 'From R2,000 / mo',
+    description: 'Tailored ongoing care for custom tools, dashboards, APIs, and health checks.',
     icon: LayoutDashboard,
   },
   {
     id: 'Not sure — help me choose',
     name: 'Not sure — help me choose',
-    priceTag: 'Custom consultation',
-    description: 'Tell us about your digital tools or current website setup, and we will advise on the most suitable level of technical support.',
+    priceTag: 'Custom quote',
+    description: 'Tell us about your setup and we will advise on the best technical tier.',
     icon: HelpCircle,
   },
 ];
@@ -231,7 +231,7 @@ export function ManagementOnboardingModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-headline"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-y-auto bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-black/75 backdrop-blur-xs"
     >
       {/* Background click to dismiss */}
       <div
@@ -244,15 +244,15 @@ export function ManagementOnboardingModal({
 
       <div
         ref={modalRef}
-        className="relative w-full max-w-2xl my-auto rounded-3xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-2xl text-[#171717] dark:text-[#F5F5F5] overflow-hidden transition-all duration-200"
+        className="relative w-full max-w-xl my-auto rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-2xl text-[#171717] dark:text-[#F5F5F5] overflow-hidden transition-all duration-200"
       >
         {/* Top Header */}
-        <div className="flex items-center justify-between px-6 sm:px-8 pt-6 pb-4 border-b border-[#E2E2E2] dark:border-[#303030]">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-3 border-b border-[#E2E2E2] dark:border-[#303030]">
           <div>
-            <span className="text-[11px] font-mono font-semibold tracking-wider text-[#666666] dark:text-[#A3A3A3] uppercase block">
+            <span className="text-[10px] font-mono font-semibold tracking-wider text-[#666666] dark:text-[#A3A3A3] uppercase block">
               MANAGEMENT SERVICE REQUEST
             </span>
-            <span className="text-xs text-[#858585] dark:text-[#737373]">
+            <span className="text-[11px] text-[#858585] dark:text-[#737373]">
               {isSuccess ? 'Confirmation' : `Step ${step} of 3`}
             </span>
           </div>
@@ -261,10 +261,10 @@ export function ManagementOnboardingModal({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="p-2 rounded-xl text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-[#F1F1F1] dark:hover:bg-[#202020] transition-colors focus:outline-none focus:ring-2 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
+            className="p-1.5 rounded-lg text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-[#F1F1F1] dark:hover:bg-[#202020] transition-colors focus:outline-none focus:ring-2 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] cursor-pointer"
             aria-label="Close dialog"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -279,10 +279,10 @@ export function ManagementOnboardingModal({
         )}
 
         {/* Modal Body */}
-        <div className="p-6 sm:p-8 max-h-[75vh] overflow-y-auto">
+        <div className="p-4 sm:p-5 max-h-[calc(100vh-7rem)] overflow-y-auto">
           {/* Global Error Banner */}
           {errorMessage && (
-            <div className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs flex items-start gap-2.5">
+            <div className="mb-3.5 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <div className="flex-1">
                 <span className="font-semibold block">Submission Error</span>
@@ -293,27 +293,27 @@ export function ManagementOnboardingModal({
 
           {/* Success State */}
           {isSuccess ? (
-            <div className="text-center py-8 sm:py-10 flex flex-col items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-[#171717] dark:bg-[#F5F5F5] text-[#FFFFFF] dark:text-[#090909] flex items-center justify-center shadow-md">
-                <Check className="w-7 h-7 stroke-[2.5]" />
+            <div className="text-center py-4 sm:py-6 flex flex-col items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] text-[#FFFFFF] dark:text-[#090909] flex items-center justify-center shadow-md">
+                <Check className="w-6 h-6 stroke-[2.5]" />
               </div>
 
-              <div className="max-w-md mx-auto space-y-2">
-                <h3 id="modal-headline" className="text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+              <div className="max-w-sm mx-auto space-y-1">
+                <h3 id="modal-headline" className="text-xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
                   Request Received
                 </h3>
-                <p className="text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
-                  Your request has been received. We'll review your requirements and contact you to discuss the next steps.
+                <p className="text-xs text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                  Your request has been received. We'll review your requirements and contact you to discuss next steps.
                 </p>
               </div>
 
-              <div className="mt-4 p-4 rounded-2xl bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-left text-xs max-w-sm w-full space-y-1.5 text-[#666666] dark:text-[#A3A3A3]">
+              <div className="mt-1 p-3 rounded-xl bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-left text-xs max-w-sm w-full space-y-1 text-[#666666] dark:text-[#A3A3A3]">
                 <div className="flex justify-between">
-                  <span className="font-medium text-[#171717] dark:text-[#F5F5F5]">Requested Service:</span>
+                  <span className="font-medium text-[#171717] dark:text-[#F5F5F5]">Service:</span>
                   <span>{selectedService}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="font-medium text-[#171717] dark:text-[#F5F5F5]">Contact Name:</span>
+                  <span className="font-medium text-[#171717] dark:text-[#F5F5F5]">Contact:</span>
                   <span>{fullName}</span>
                 </div>
                 <div className="flex justify-between">
@@ -322,11 +322,11 @@ export function ManagementOnboardingModal({
                 </div>
               </div>
 
-              <div className="pt-4">
+              <div className="pt-2">
                 <button
                   type="button"
                   onClick={handleResetAndClose}
-                  className="px-8 py-3 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] transition-colors shadow-sm"
+                  className="px-6 py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] transition-colors shadow-sm cursor-pointer"
                 >
                   Done
                 </button>
@@ -334,19 +334,19 @@ export function ManagementOnboardingModal({
             </div>
           ) : (
             <div>
-              {/* Step 1: Choose a Service */}
+              {/* Step 1: Choose a Service (Compact 2x2 grid) */}
               {step === 1 && (
-                <div className="space-y-6">
-                  <div>
-                    <h2 id="modal-headline" className="text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+                <div>
+                  <div className="mb-3">
+                    <h2 id="modal-headline" className="text-lg sm:text-xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
                       What do you need help managing?
                     </h2>
-                    <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] mt-1">
-                      Select the level of care that best fits your websites or digital business systems.
+                    <p className="text-xs text-[#666666] dark:text-[#A3A3A3] mt-0.5">
+                      Select the level of care that best fits your website or digital tools.
                     </p>
                   </div>
 
-                  <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {SERVICE_OPTIONS.map((opt) => {
                       const Icon = opt.icon;
                       const isSelected = selectedService === opt.id;
@@ -355,35 +355,35 @@ export function ManagementOnboardingModal({
                           key={opt.id}
                           type="button"
                           onClick={() => setSelectedService(opt.id)}
-                          className={`w-full p-4 sm:p-5 rounded-2xl border text-left transition-all flex items-start gap-4 ${
+                          className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between gap-2 cursor-pointer ${
                             isSelected
                               ? 'bg-[#FAFAFA] dark:bg-[#202020] border-[#171717] dark:border-[#F5F5F5] ring-1 ring-[#171717] dark:ring-[#F5F5F5] shadow-xs'
                               : 'bg-[#FFFFFF] dark:bg-[#141414] border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373]'
                           }`}
                         >
-                          <div
-                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
-                              isSelected
-                                ? 'bg-[#171717] dark:bg-[#F5F5F5] text-[#FFFFFF] dark:text-[#090909] border-transparent'
-                                : 'bg-[#FAFAFA] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] border-[#E2E2E2] dark:border-[#303030]'
-                            }`}
-                          >
-                            <Icon className="w-5 h-5" />
-                          </div>
-
-                          <div className="flex-1 min-w-0">
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-1">
-                              <span className="font-bold text-sm sm:text-base text-[#171717] dark:text-[#F5F5F5]">
+                          <div className="flex items-center gap-2.5">
+                            <div
+                              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border ${
+                                isSelected
+                                  ? 'bg-[#171717] dark:bg-[#F5F5F5] text-[#FFFFFF] dark:text-[#090909] border-transparent'
+                                  : 'bg-[#FAFAFA] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] border-[#E2E2E2] dark:border-[#303030]'
+                              }`}
+                            >
+                              <Icon className="w-3.5 h-3.5" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <span className="font-bold text-xs sm:text-sm text-[#171717] dark:text-[#F5F5F5] block truncate">
                                 {opt.name}
                               </span>
-                              <span className="text-xs font-mono font-semibold text-[#858585] dark:text-[#737373]">
+                              <span className="text-[11px] font-mono font-semibold text-[#858585] dark:text-[#737373]">
                                 {opt.priceTag}
                               </span>
                             </div>
-                            <p className="text-xs text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
-                              {opt.description}
-                            </p>
                           </div>
+
+                          <p className="text-[11px] text-[#666666] dark:text-[#A3A3A3] leading-tight">
+                            {opt.description}
+                          </p>
                         </button>
                       );
                     })}
@@ -393,20 +393,20 @@ export function ManagementOnboardingModal({
 
               {/* Step 2: Contact Details */}
               {step === 2 && (
-                <div className="space-y-6">
-                  <div>
-                    <h2 id="modal-headline" className="text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+                <div>
+                  <div className="mb-3">
+                    <h2 id="modal-headline" className="text-lg sm:text-xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
                       Your contact details
                     </h2>
-                    <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] mt-1">
+                    <p className="text-xs text-[#666666] dark:text-[#A3A3A3] mt-0.5">
                       Who should we reach out to regarding your management requirements?
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {/* Full Name */}
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1">
                         Full Name <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -417,20 +417,20 @@ export function ManagementOnboardingModal({
                           if (errors.fullName) setErrors({ ...errors, fullName: '' });
                         }}
                         placeholder="e.g. Michael Vance"
-                        className={`w-full px-4 py-3 rounded-xl border text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
+                        className={`w-full px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
                           errors.fullName
                             ? 'border-red-500 focus:ring-red-500'
                             : 'border-[#E2E2E2] dark:border-[#303030]'
                         }`}
                       />
                       {errors.fullName && (
-                        <span className="text-[11px] text-red-500 mt-1 block">{errors.fullName}</span>
+                        <span className="text-[10px] text-red-500 mt-0.5 block">{errors.fullName}</span>
                       )}
                     </div>
 
                     {/* Email Address */}
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1">
                         Email Address <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -441,20 +441,20 @@ export function ManagementOnboardingModal({
                           if (errors.email) setErrors({ ...errors, email: '' });
                         }}
                         placeholder="you@company.co.za"
-                        className={`w-full px-4 py-3 rounded-xl border text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
+                        className={`w-full px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
                           errors.email
                             ? 'border-red-500 focus:ring-red-500'
                             : 'border-[#E2E2E2] dark:border-[#303030]'
                         }`}
                       />
                       {errors.email && (
-                        <span className="text-[11px] text-red-500 mt-1 block">{errors.email}</span>
+                        <span className="text-[10px] text-red-500 mt-0.5 block">{errors.email}</span>
                       )}
                     </div>
 
                     {/* Phone or WhatsApp */}
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1">
                         Phone / WhatsApp <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -465,28 +465,28 @@ export function ManagementOnboardingModal({
                           if (errors.phone) setErrors({ ...errors, phone: '' });
                         }}
                         placeholder="+27 82 000 0000"
-                        className={`w-full px-4 py-3 rounded-xl border text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
+                        className={`w-full px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
                           errors.phone
                             ? 'border-red-500 focus:ring-red-500'
                             : 'border-[#E2E2E2] dark:border-[#303030]'
                         }`}
                       />
                       {errors.phone && (
-                        <span className="text-[11px] text-red-500 mt-1 block">{errors.phone}</span>
+                        <span className="text-[10px] text-red-500 mt-0.5 block">{errors.phone}</span>
                       )}
                     </div>
 
                     {/* Business Name (Optional) */}
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5">
-                        Business Name <span className="text-xs text-[#858585] lowercase font-normal">(optional)</span>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1">
+                        Business Name <span className="text-[10px] text-[#858585] lowercase font-normal">(optional)</span>
                       </label>
                       <input
                         type="text"
                         value={businessName}
                         onChange={(e) => setBusinessName(e.target.value)}
                         placeholder="Your Company (Pty) Ltd"
-                        className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-sm bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
+                        className="w-full px-3.5 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs sm:text-sm bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
                       />
                     </div>
                   </div>
@@ -495,12 +495,12 @@ export function ManagementOnboardingModal({
 
               {/* Step 3: Website and Requirements */}
               {step === 3 && (
-                <form onSubmit={handleSubmit} className="space-y-6">
-                  <div>
-                    <h2 id="modal-headline" className="text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+                <form onSubmit={handleSubmit}>
+                  <div className="mb-3">
+                    <h2 id="modal-headline" className="text-lg sm:text-xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
                       Website & Requirements
                     </h2>
-                    <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] mt-1">
+                    <p className="text-xs text-[#666666] dark:text-[#A3A3A3] mt-0.5">
                       Tell us about your digital tools and what needs to be looked after.
                     </p>
                   </div>
@@ -515,11 +515,11 @@ export function ManagementOnboardingModal({
                     autoComplete="off"
                   />
 
-                  <div className="space-y-4">
+                  <div className="space-y-2.5">
                     {/* Website URL */}
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5">
-                        Existing Website or Platform URL <span className="text-xs text-[#858585] lowercase font-normal">(optional)</span>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1">
+                        Existing Website or Platform URL <span className="text-[10px] text-[#858585] lowercase font-normal">(optional)</span>
                       </label>
                       <input
                         type="text"
@@ -529,53 +529,53 @@ export function ManagementOnboardingModal({
                           if (errors.websiteUrl) setErrors({ ...errors, websiteUrl: '' });
                         }}
                         placeholder="https://yourwebsite.co.za"
-                        className={`w-full px-4 py-3 rounded-xl border text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
+                        className={`w-full px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
                           errors.websiteUrl
                             ? 'border-red-500 focus:ring-red-500'
                             : 'border-[#E2E2E2] dark:border-[#303030]'
                         }`}
                       />
                       {errors.websiteUrl && (
-                        <span className="text-[11px] text-red-500 mt-1 block">{errors.websiteUrl}</span>
+                        <span className="text-[10px] text-red-500 mt-0.5 block">{errors.websiteUrl}</span>
                       )}
                     </div>
 
                     {/* Requirements Description */}
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1">
                         Describe what you need managed <span className="text-red-500">*</span>
                       </label>
                       <textarea
-                        rows={4}
+                        rows={2.5}
                         value={requirements}
                         onChange={(e) => {
                           setRequirements(e.target.value);
                           if (errors.requirements) setErrors({ ...errors, requirements: '' });
                         }}
                         placeholder="Briefly describe your site, system, current hosting challenges, or required routine updates..."
-                        className={`w-full px-4 py-3 rounded-xl border text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
+                        className={`w-full px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] resize-none ${
                           errors.requirements
                             ? 'border-red-500 focus:ring-red-500'
                             : 'border-[#E2E2E2] dark:border-[#303030]'
                         }`}
                       />
                       {errors.requirements && (
-                        <span className="text-[11px] text-red-500 mt-1 block">{errors.requirements}</span>
+                        <span className="text-[10px] text-red-500 mt-0.5 block">{errors.requirements}</span>
                       )}
                     </div>
 
                     {/* Preferred Contact Method */}
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-2">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1">
                         Preferred Contact Method
                       </label>
-                      <div className="grid grid-cols-3 gap-3">
+                      <div className="grid grid-cols-3 gap-2">
                         {(['Email', 'WhatsApp', 'Phone call'] as const).map((method) => (
                           <button
                             key={method}
                             type="button"
                             onClick={() => setPreferredContactMethod(method)}
-                            className={`py-2.5 px-3 rounded-xl text-xs font-medium border text-center transition-all ${
+                            className={`py-1.5 px-2 rounded-lg text-xs font-medium border text-center transition-all cursor-pointer ${
                               preferredContactMethod === method
                                 ? 'bg-[#171717] dark:bg-[#F5F5F5] text-[#FFFFFF] dark:text-[#090909] border-transparent font-bold shadow-xs'
                                 : 'bg-[#FAFAFA] dark:bg-[#202020] border-[#E2E2E2] dark:border-[#303030] text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5]'
@@ -588,8 +588,8 @@ export function ManagementOnboardingModal({
                     </div>
 
                     {/* Privacy Notice */}
-                    <div className="pt-2 text-[11px] text-[#858585] dark:text-[#737373] leading-relaxed">
-                      Your information is protected and used solely to evaluate and respond to your management service request. For full details, view our{' '}
+                    <div className="pt-0.5 text-[10px] text-[#858585] dark:text-[#737373] leading-tight">
+                      Your information is protected and used solely to evaluate your service request.{' '}
                       <Link href="/privacy-policy" className="underline hover:text-[#171717] dark:hover:text-[#F5F5F5]">
                         Privacy Policy
                       </Link>
@@ -604,14 +604,14 @@ export function ManagementOnboardingModal({
 
         {/* Modal Footer Controls */}
         {!isSuccess && (
-          <div className="flex items-center justify-between px-6 sm:px-8 py-4 border-t border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#111111]">
+          <div className="flex items-center justify-between px-5 sm:px-6 py-2.5 border-t border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#111111]">
             <div>
               {step > 1 && (
                 <button
                   type="button"
                   onClick={handleBack}
                   disabled={isSubmitting}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#202020] text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] hover:bg-[#F1F1F1] dark:hover:bg-[#303030] transition-colors disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#202020] text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] hover:bg-[#F1F1F1] dark:hover:bg-[#303030] transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back</span>
@@ -624,7 +624,7 @@ export function ManagementOnboardingModal({
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] transition-colors shadow-sm"
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] transition-colors shadow-sm cursor-pointer"
                 >
                   <span>Continue</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -634,17 +634,17 @@ export function ManagementOnboardingModal({
                   type="button"
                   onClick={handleSubmit}
                   disabled={isSubmitting}
-                  className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
                 >
                   {isSubmitting ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Sending Request...</span>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Sending...</span>
                     </>
                   ) : (
                     <>
-                      <span>Request Management Service</span>
-                      <ArrowRight className="w-4 h-4" />
+                      <span>Submit Request</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </>
                   )}
                 </button>

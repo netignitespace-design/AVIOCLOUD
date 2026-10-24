@@ -205,10 +205,10 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
         path={isInitialAdmin ? '/admin/login' : '/login'}
       />
 
-      <section className="py-12 sm:py-16 lg:py-20 bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] min-h-[75vh] flex items-center justify-center px-4 transition-colors duration-200">
+      <section className="py-6 sm:py-8 md:py-10 bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] flex-grow flex items-center justify-center px-4 transition-colors duration-200">
         <div className="w-full max-w-md mx-auto">
           {/* Main Card Container */}
-          <div className="p-8 sm:p-10 rounded-3xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-[0_8px_30px_rgba(0,0,0,0.04)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.4)] relative">
+          <div className="p-6 sm:p-7 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-[0_8px_30px_rgba(0,0,0,0.04)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.4)] relative">
             
             {/* INVITATION MODE */}
             {inviteToken ? (
@@ -339,19 +339,19 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
             ) : (
               <div>
                 {/* Standard Login Header */}
-                <div className="flex flex-col gap-2 mb-8 text-center sm:text-left">
+                <div className="flex flex-col gap-1.5 mb-5 text-center sm:text-left">
                   {isInitialAdmin && (
-                    <div className="flex items-center gap-1.5 mb-1">
+                    <div className="flex items-center gap-1.5 mb-0.5">
                       <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center gap-1">
                         <Shield className="w-3 h-3" />
                         <span>Operations Console</span>
                       </span>
                     </div>
                   )}
-                  <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
                     {isInitialAdmin ? 'Admin sign in' : 'Welcome back'}
                   </h1>
-                  <p className="text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
                     {isInitialAdmin
                       ? 'Authenticate with your administrator credentials.'
                       : 'Sign in to access your AVIO CLOUD client portal.'}
@@ -361,7 +361,7 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
                 {/* Error Message */}
                 {errorMessage && (
                   <div
-                    className="mb-6 p-3.5 rounded-xl text-xs flex items-start gap-2.5 bg-[#FEF2F2] dark:bg-[#2A1416] border border-[#FECACA] dark:border-[#5C2328] text-[#DC2626] dark:text-[#F87171]"
+                    className="mb-4 p-3 rounded-xl text-xs flex items-start gap-2 bg-[#FEF2F2] dark:bg-[#2A1416] border border-[#FECACA] dark:border-[#5C2328] text-[#DC2626] dark:text-[#F87171]"
                     role="alert"
                   >
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#DC2626] dark:text-[#F87171]" />
@@ -370,12 +370,12 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
                 )}
 
                 {/* Login Form */}
-                <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                <form onSubmit={handleSubmit} className="flex flex-col gap-3">
                   {/* Field 1: Email Address */}
-                  <div className="flex flex-col gap-1.5">
+                  <div className="flex flex-col gap-1">
                     <label
                       htmlFor="login-email"
-                      className="text-xs font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]"
+                      className="text-[11px] font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]"
                     >
                       Email address
                     </label>
@@ -391,16 +391,16 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
                       }}
                       required
                       placeholder="name@company.co.za"
-                      className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:border-[#171717] dark:focus:border-[#F5F5F5] transition-colors disabled:opacity-60"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:border-[#171717] dark:focus:border-[#F5F5F5] transition-colors disabled:opacity-60"
                     />
                   </div>
 
                   {/* Field 2: Password with Show/Hide Control */}
-                  <div className="flex flex-col gap-1.5">
+                  <div className="flex flex-col gap-1">
                     <div className="flex items-center justify-between">
                       <label
                         htmlFor="login-password"
-                        className="text-xs font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]"
+                        className="text-[11px] font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]"
                       >
                         Password
                       </label>
@@ -430,12 +430,12 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
                         }}
                         required
                         placeholder="••••••••••••"
-                        className="w-full pl-4 pr-11 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:border-[#171717] dark:focus:border-[#F5F5F5] transition-colors disabled:opacity-60"
+                        className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:border-[#171717] dark:focus:border-[#F5F5F5] transition-colors disabled:opacity-60"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#858585] dark:text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors focus:outline-none cursor-pointer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#858585] dark:text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors focus:outline-none cursor-pointer"
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -447,7 +447,7 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full mt-3 py-3.5 px-4 rounded-xl font-bold text-xs uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#202020] dark:hover:bg-[#FFFFFF] text-[#FFFFFF] dark:text-[#171717] transition-all duration-200 flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
+                    className="w-full mt-1.5 py-3 px-4 rounded-xl font-bold text-xs uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#202020] dark:hover:bg-[#FFFFFF] text-[#FFFFFF] dark:text-[#171717] transition-all duration-200 flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
                   >
                     {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FFFFFF] dark:text-[#171717]" />}
                     <span>{isSubmitting ? 'Authenticating...' : 'Sign in'}</span>
@@ -455,7 +455,7 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
                 </form>
 
                 {/* Footer notes */}
-                <div className="mt-6 pt-5 border-t border-[#E2E2E2] dark:border-[#252525] text-center">
+                <div className="mt-4 pt-3.5 border-t border-[#E2E2E2] dark:border-[#252525] text-center">
                   <p className="text-[11px] text-[#858585] dark:text-[#737373] leading-relaxed">
                     {isInitialAdmin ? (
                       <span>
@@ -495,8 +495,8 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
             className="fixed inset-0 bg-black/60 dark:bg-black/75 backdrop-blur-xs"
             onClick={() => setResetModalOpen(false)}
           />
-          <div className="relative w-full max-w-md p-6 sm:p-8 rounded-2xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#141414] text-[#171717] dark:text-[#F5F5F5] z-10 flex flex-col gap-4 shadow-2xl">
-            <h3 className="text-lg font-bold text-[#171717] dark:text-[#F5F5F5]">Password assistance</h3>
+          <div className="relative w-full max-w-md p-5 sm:p-6 rounded-2xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#141414] text-[#171717] dark:text-[#F5F5F5] z-10 flex flex-col gap-3 shadow-2xl">
+            <h3 className="text-base sm:text-lg font-bold text-[#171717] dark:text-[#F5F5F5]">Password assistance</h3>
             <p className="text-xs text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
               Enter the email address associated with your AVIO CLOUD account. If an account is registered with this address, you will receive password reset instructions.
             </p>
