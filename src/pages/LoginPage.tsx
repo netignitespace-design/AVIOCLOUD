@@ -383,11 +383,15 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
                       id="login-email"
                       type="email"
                       autoComplete="email"
+                      disabled={isSubmitting}
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (errorMessage) setErrorMessage(null);
+                      }}
                       required
                       placeholder="name@company.co.za"
-                      className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:border-[#171717] dark:focus:border-[#F5F5F5] transition-colors"
+                      className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:border-[#171717] dark:focus:border-[#F5F5F5] transition-colors disabled:opacity-60"
                     />
                   </div>
 
@@ -418,11 +422,15 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
                         id="login-password"
                         type={showPassword ? 'text' : 'password'}
                         autoComplete="current-password"
+                        disabled={isSubmitting}
                         value={password}
-                        onChange={(e) => setPassword(e.target.value)}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          if (errorMessage) setErrorMessage(null);
+                        }}
                         required
                         placeholder="••••••••••••"
-                        className="w-full pl-4 pr-11 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:border-[#171717] dark:focus:border-[#F5F5F5] transition-colors"
+                        className="w-full pl-4 pr-11 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:border-[#171717] dark:focus:border-[#F5F5F5] transition-colors disabled:opacity-60"
                       />
                       <button
                         type="button"

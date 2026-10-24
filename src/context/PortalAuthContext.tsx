@@ -339,7 +339,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
   };
 
   const requestPasswordReset = async (email: string): Promise<ResetResult> => {
-    const cleanEmail = email.trim();
+    const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail) {
       return { success: false, error: 'Please enter your email address.' };
     }
@@ -352,12 +352,28 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
         });
 
         if (error) {
+          if (error.message.includes('rate limit') || error.message.includes('Too many requests')) {
+            return {
+              success: false,
+              error: 'Too many password recovery requests. Please wait a few moments before trying again.',
+            };
+          }
           return { success: false, error: error.message };
         }
         return { success: true };
       }
 
-      // If Supabase is not configured on client, acknowledge cleanly
+      // If client Supabase SDK not initialized, call server endpoint
+      const res = await fetch('/api/portal/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail }),
+      });
+
+      const resData = await res.json();
+      if (!res.ok || !resData.success) {
+        return { success: false, error: resData.error || 'Failed to dispatch password recovery request.' };
+      }
       return { success: true };
     } catch (err: any) {
       return { success: false, error: err.message || 'Failed to send password reset request.' };
@@ -376,7 +392,12 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
         });
 
         if (error) {
-          return { success: false, error: error.message };
+          const rawMsg = error.message || '';
+          let userMsg = rawMsg;
+          if (rawMsg.includes('Auth session missing') || rawMsg.includes('invalid') || rawMsg.includes('expired')) {
+            userMsg = 'Your password recovery link is invalid or has expired. Please request a new link.';
+          }
+          return { success: false, error: userMsg };
         }
         return { success: true };
       }

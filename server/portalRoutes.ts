@@ -35,9 +35,24 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
           ...(process.env.ADMIN_EMAILS ? process.env.ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()) : []),
         ];
 
-        const isAdmin =
+        let isAdmin =
           sbUser.app_metadata?.role === 'admin' ||
           adminEmails.includes(cleanEmail);
+
+        if (!isAdmin) {
+          try {
+            const { data: adminRecord } = await supabase
+              .from('admin_users')
+              .select('id, email')
+              .or(`user_id.eq.${sbUser.id},email.eq.${cleanEmail}`)
+              .maybeSingle();
+            if (adminRecord) {
+              isAdmin = true;
+            }
+          } catch {
+            // Ignore if admin_users query fails
+          }
+        }
 
         if (isAdmin) {
           req.clientUser = {
@@ -205,7 +220,22 @@ portalRouter.post('/auth/login', async (req: Request, res: Response) => {
           'admin@aviocloud.co.za',
           ...(process.env.ADMIN_EMAILS ? process.env.ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()) : []),
         ];
-        const isAdmin = authData.user.app_metadata?.role === 'admin' || adminEmails.includes(cleanEmail);
+        let isAdmin = authData.user.app_metadata?.role === 'admin' || adminEmails.includes(cleanEmail);
+
+        if (!isAdmin) {
+          try {
+            const { data: adminRecord } = await supabase
+              .from('admin_users')
+              .select('id, email')
+              .or(`user_id.eq.${authData.user.id},email.eq.${cleanEmail}`)
+              .maybeSingle();
+            if (adminRecord) {
+              isAdmin = true;
+            }
+          } catch {
+            // Ignore if admin_users query fails
+          }
+        }
 
         let userPayload: Omit<UserProfile, 'passwordHash' | 'passwordSalt'>;
 
@@ -254,35 +284,28 @@ portalRouter.post('/auth/login', async (req: Request, res: Response) => {
         });
       }
 
-      // If Supabase returned invalid credentials, return user-friendly message
+      // If Supabase returned authentication error, display clear error to the user
       if (authError) {
-        // Check if this was a local test account fallback before returning
-        const localAuth = dbManager.authenticate(cleanEmail, String(password));
-        if (localAuth) {
-          return res.status(200).json({
-            success: true,
-            user: localAuth.user,
-            token: localAuth.token,
-          });
+        const rawMsg = authError.message || '';
+        let userMsg = 'Invalid email address or password.';
+        if (rawMsg.includes('Invalid login credentials')) {
+          userMsg = 'Invalid email address or password. Please verify your credentials and try again.';
+        } else if (rawMsg.includes('Email not confirmed')) {
+          userMsg = 'Your email address has not been confirmed yet. Please verify your email or contact support.';
+        } else if (rawMsg.includes('Too many requests') || rawMsg.includes('rate limit')) {
+          userMsg = 'Too many failed login attempts. Please wait a few moments before trying again.';
+        } else if (rawMsg.includes('Network') || rawMsg.includes('fetch')) {
+          userMsg = 'Unable to connect to authentication server. Please check your network and try again.';
+        } else {
+          userMsg = rawMsg;
         }
-
-        const msg = authError.message.includes('Invalid login credentials')
-          ? 'Invalid email address or password.'
-          : authError.message;
-        return res.status(401).json({ success: false, error: msg });
+        return res.status(401).json({ success: false, error: userMsg });
       }
     }
 
-    // 2. Fallback local authentication
-    const authResult = dbManager.authenticate(cleanEmail, String(password));
-    if (!authResult) {
-      return res.status(401).json({ success: false, error: 'Invalid email address or password.' });
-    }
-
-    return res.status(200).json({
-      success: true,
-      user: authResult.user,
-      token: authResult.token,
+    return res.status(503).json({
+      success: false,
+      error: 'Authentication service is not configured. Please verify SUPABASE_URL and SUPABASE_ANON_KEY.',
     });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error authenticating user.' });
@@ -338,6 +361,43 @@ portalRouter.post('/auth/profile', requirePortalAuth, (req: AuthenticatedRequest
     return res.status(200).json({ success: true, user: updatedUser });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error updating profile.' });
+  }
+});
+
+portalRouter.post('/auth/forgot-password', async (req: Request, res: Response) => {
+  try {
+    const { email } = req.body || {};
+    if (!email || typeof email !== 'string') {
+      return res.status(400).json({ success: false, error: 'Email address is required.' });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const supabase = getSupabaseAdmin() || getSupabaseClient();
+    if (supabase) {
+      const clientOrigin = req.headers.origin || `${req.protocol}://${req.get('host')}`;
+      const redirectUrl = `${clientOrigin}/reset-password`;
+
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: redirectUrl,
+      });
+
+      if (error) {
+        if (error.message.includes('rate limit') || error.message.includes('Too many requests')) {
+          return res.status(429).json({
+            success: false,
+            error: 'Too many recovery requests. Please wait a few moments before trying again.',
+          });
+        }
+      }
+    }
+
+    // Always return safe neutral message to prevent email enumeration
+    return res.status(200).json({
+      success: true,
+      message: 'If an account is associated with this email address, password recovery instructions have been sent.',
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error processing password recovery.' });
   }
 });
 
