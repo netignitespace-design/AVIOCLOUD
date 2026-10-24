@@ -144,14 +144,14 @@ export function HomePage() {
 
             {/* Centralized Headline with Polished Typewriter Animation & Static Sub-headline */}
             <h1 className="text-[2.45rem] sm:text-[3.35rem] lg:text-[4.15rem] font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5] leading-[1.08] mb-4 sm:mb-5 text-center">
-              <span className="sr-only">Better websites. Built for your business.</span>
+              <span className="sr-only">Better websites. Built to help you grow.</span>
               <span aria-hidden="true" className="block">
                 <span className="inline-flex items-baseline justify-center sm:whitespace-nowrap">
                   <span>Better&nbsp;</span>
                   <HeroTypewriter />
                 </span>
                 <span className="block mt-1 sm:mt-1.5 text-[#171717] dark:text-[#F5F5F5]">
-                  Built for your business.
+                  Built to help you grow.
                 </span>
               </span>
             </h1>
