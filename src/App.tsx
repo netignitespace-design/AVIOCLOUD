@@ -12,6 +12,8 @@ import { ContactPage } from './pages/ContactPage';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { TermsPage } from './pages/TermsPage';
 import { LoginPage } from './pages/LoginPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { PendingActivationPage } from './pages/PendingActivationPage';
 import { PortalApp } from './portal/PortalApp';
 import { AdminPortal } from './admin/AdminPortal';
 import { ArrowLeft } from 'lucide-react';
@@ -44,6 +46,18 @@ function PageRouter() {
     return (
       <main className="flex-grow">
         <LoginPage isAdminMode={true} />
+      </main>
+    );
+  } else if (path === '/reset-password') {
+    return (
+      <main className="flex-grow">
+        <ResetPasswordPage />
+      </main>
+    );
+  } else if (path === '/pending-activation') {
+    return (
+      <main className="flex-grow">
+        <PendingActivationPage />
       </main>
     );
   } else if (path === '/privacy-policy') {

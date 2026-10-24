@@ -3,6 +3,7 @@ import { useRouter } from '../router/RouterContext';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { AdminLayout } from './AdminLayout';
 import { AdminOverview } from './AdminOverview';
+import { AdminLeads } from './AdminLeads';
 import { AdminClients } from './AdminClients';
 import { AdminProjects } from './AdminProjects';
 import { AdminSupport } from './AdminSupport';
@@ -18,12 +19,14 @@ export function AdminPortal() {
   useEffect(() => {
     if (!isLoading) {
       if (!user) {
-        navigate('/admin/login');
+        navigate(`/admin/login?redirect=${encodeURIComponent(path)}`);
+      } else if (user.role === 'pending') {
+        navigate('/pending-activation');
       } else if (user.role !== 'admin') {
         navigate('/portal');
       }
     }
-  }, [user, isLoading, navigate]);
+  }, [user, isLoading, path, navigate]);
 
   if (isLoading) {
     return (
@@ -36,6 +39,19 @@ export function AdminPortal() {
 
   if (!user || user.role !== 'admin') {
     return null;
+  }
+
+  if (path === '/admin/leads') {
+    return (
+      <AdminLayout
+        activeTab="leads"
+        pageTitle="Management Leads & Onboarding"
+        pageSubtitle="Review incoming website management inquiries, approve onboarding, and dispatch secure portal access."
+        breadcrumb="Leads"
+      >
+        <AdminLeads />
+      </AdminLayout>
+    );
   }
 
   if (path === '/admin/clients') {

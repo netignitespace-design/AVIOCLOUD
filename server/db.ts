@@ -16,7 +16,7 @@ export interface UserProfile {
   fullName: string;
   businessName: string;
   phone: string;
-  role: 'client' | 'admin';
+  role: 'client' | 'admin' | 'pending';
   avatarInitials: string;
   notificationsEnabled: {
     projectMilestones: boolean;
@@ -263,9 +263,81 @@ export interface WebhookEventLog {
   error?: string;
 }
 
+export type ManagementLeadStatus =
+  | 'new'
+  | 'contacted'
+  | 'discussion'
+  | 'awaiting_agreement'
+  | 'approved'
+  | 'invitation_sent'
+  | 'active_client'
+  | 'not_proceeding';
+
+export type AgreementStatus = 'none' | 'drafted' | 'sent' | 'signed';
+export type PaymentStatus = 'none' | 'deposit_pending' | 'paid' | 'waived';
+
+export interface ManagementLead {
+  id: string;
+  fullName: string;
+  email: string;
+  normalizedEmail: string;
+  phone: string;
+  businessName?: string;
+  requestedService: string;
+  websiteUrl?: string;
+  requirements: string;
+  preferredContactMethod?: string;
+  status: ManagementLeadStatus;
+  sourcePage: string;
+  assignedAdminId?: string;
+  assignedAdminName?: string;
+  internalNotes?: string;
+  agreementStatus: AgreementStatus;
+  paymentStatus: PaymentStatus;
+  contactedAt?: string;
+  approvedAt?: string;
+  approvedBy?: string;
+  invitationSentAt?: string;
+  convertedClientId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ClientManagementService {
+  id: string;
+  clientId: string;
+  leadId?: string;
+  serviceType: 'Managed Hosting' | 'Website Care' | 'Systems Management' | string;
+  serviceStatus: 'pending_activation' | 'active' | 'suspended' | 'cancelled';
+  agreedPriceCents: number;
+  billingInterval: 'monthly' | 'annual';
+  domain?: string;
+  scopeNotes?: string;
+  startDate?: string;
+  endDate?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ClientInvitation {
+  id: string;
+  leadId?: string;
+  clientId: string;
+  email: string;
+  inviteToken: string;
+  status: 'pending' | 'accepted' | 'expired' | 'revoked';
+  expiresAt: string;
+  acceptedAt?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
 interface DatabaseSchema {
   users: UserProfile[];
   clients: ClientRecord[];
+  managementLeads: ManagementLead[];
+  managementServices: ClientManagementService[];
+  invitations: ClientInvitation[];
   projects: ClientProject[];
   tickets: SupportTicket[];
   websites: ClientWebsite[];
@@ -344,6 +416,9 @@ export class DatabaseManager {
     const schema: DatabaseSchema = {
       users: Array.isArray(data.users) ? data.users : [],
       clients: Array.isArray(data.clients) ? data.clients : [],
+      managementLeads: Array.isArray(data.managementLeads) ? data.managementLeads : [],
+      managementServices: Array.isArray(data.managementServices) ? data.managementServices : [],
+      invitations: Array.isArray(data.invitations) ? data.invitations : [],
       projects: Array.isArray(data.projects) ? data.projects : [],
       tickets: Array.isArray(data.tickets) ? data.tickets : [],
       websites: Array.isArray(data.websites) ? data.websites : [],
@@ -356,6 +431,121 @@ export class DatabaseManager {
       webhookLogs: Array.isArray(data.webhookLogs) ? data.webhookLogs : [],
       sessions: Array.isArray(data.sessions) ? data.sessions : [],
     };
+
+    // Auto-seed management leads if empty
+    if (schema.managementLeads.length === 0) {
+      schema.managementLeads = [
+        {
+          id: 'lead_vanguard_01',
+          fullName: 'David Mokoena',
+          email: 'david@vanguardlogistics.co.za',
+          normalizedEmail: 'david@vanguardlogistics.co.za',
+          phone: '+27 31 566 4320',
+          businessName: 'Vanguard Supply Chain Solutions',
+          requestedService: 'Systems Management',
+          websiteUrl: 'https://vanguardlogistics.co.za',
+          requirements: 'We operate a multi-facility distribution dashboard and require 24/7 server monitoring, monthly patch cycles, and priority technical support under SLA.',
+          preferredContactMethod: 'Email',
+          status: 'discussion',
+          sourcePage: '/managed-hosting',
+          assignedAdminId: 'usr_admin_1',
+          assignedAdminName: 'Alexander Wright',
+          internalNotes: 'Client interested in Tier-2 systems maintenance. Waiting for tech stack architecture assessment.',
+          agreementStatus: 'drafted',
+          paymentStatus: 'none',
+          contactedAt: '2026-10-20T14:30:00Z',
+          createdAt: '2026-10-18T10:00:00Z',
+          updatedAt: '2026-10-22T08:00:00Z',
+        },
+        {
+          id: 'lead_nordic_02',
+          fullName: 'Elena Rostova',
+          email: 'elena@nordicartisan.co.za',
+          normalizedEmail: 'elena@nordicartisan.co.za',
+          phone: '+27 83 290 1198',
+          businessName: 'Nordic Artisan Bakery & Cafe',
+          requestedService: 'Website Care',
+          websiteUrl: 'https://nordicartisan.co.za',
+          requirements: 'We need monthly menu updates, seasonal notices, routine WordPress and plugin updates, plus automated offsite backups.',
+          preferredContactMethod: 'WhatsApp',
+          status: 'new',
+          sourcePage: '/managed-hosting',
+          internalNotes: 'Inquiry received via website funnel. High conversion probability.',
+          agreementStatus: 'none',
+          paymentStatus: 'none',
+          createdAt: '2026-10-23T11:15:00Z',
+          updatedAt: '2026-10-23T11:15:00Z',
+        },
+        {
+          id: 'lead_pendelton_03',
+          fullName: 'Arthur Pendelton',
+          email: 'arthur@pendeltoncapital.co.za',
+          normalizedEmail: 'arthur@pendeltoncapital.co.za',
+          phone: '+27 11 940 3300',
+          businessName: 'Pendelton Capital Advisors',
+          requestedService: 'Managed Hosting',
+          websiteUrl: 'https://pendeltoncapital.co.za',
+          requirements: 'Dedicated managed hosting with strict SSL, daily backups, and 99.9% uptime for investor relations landing page.',
+          preferredContactMethod: 'Email',
+          status: 'approved',
+          sourcePage: '/managed-hosting',
+          assignedAdminId: 'usr_admin_1',
+          assignedAdminName: 'Alexander Wright',
+          internalNotes: 'Approved after preliminary call. Agreement signed. Ready for portal invitation.',
+          agreementStatus: 'signed',
+          paymentStatus: 'paid',
+          approvedAt: '2026-10-24T09:00:00Z',
+          approvedBy: 'Alexander Wright',
+          createdAt: '2026-10-21T08:45:00Z',
+          updatedAt: '2026-10-24T09:00:00Z',
+        },
+      ];
+    }
+
+    // Auto-seed management services if empty
+    if (schema.managementServices.length === 0) {
+      schema.managementServices = [
+        {
+          id: 'srv_apex_hosting',
+          clientId: 'cli_apex_law',
+          serviceType: 'Managed Hosting',
+          serviceStatus: 'active',
+          agreedPriceCents: 20000,
+          billingInterval: 'monthly',
+          domain: 'apexlaw.co.za',
+          scopeNotes: 'High-availability containerized hosting with automated offsite snapshots.',
+          startDate: '2026-02-01',
+          createdAt: '2026-02-01T08:00:00Z',
+          updatedAt: '2026-10-22T08:00:00Z',
+        },
+        {
+          id: 'srv_apex_care',
+          clientId: 'cli_apex_law',
+          serviceType: 'Website Care',
+          serviceStatus: 'active',
+          agreedPriceCents: 50000,
+          billingInterval: 'monthly',
+          domain: 'apexlaw.co.za',
+          scopeNotes: 'Agreed routine upkeep, staff profile updates, and quarterly security audits.',
+          startDate: '2026-02-01',
+          createdAt: '2026-02-01T08:00:00Z',
+          updatedAt: '2026-10-22T08:00:00Z',
+        },
+        {
+          id: 'srv_lumina_sys',
+          clientId: 'cli_lumina',
+          serviceType: 'Systems Management',
+          serviceStatus: 'active',
+          agreedPriceCents: 250000,
+          billingInterval: 'monthly',
+          domain: 'luminaestates.co.za',
+          scopeNotes: 'Property listings API integration, database index tuning, and priority support.',
+          startDate: '2026-03-01',
+          createdAt: '2026-03-01T09:00:00Z',
+          updatedAt: '2026-10-22T08:00:00Z',
+        },
+      ];
+    }
 
     // Auto-seed clients if empty or missing
     if (schema.clients.length === 0) {
@@ -835,6 +1025,28 @@ export class DatabaseManager {
         totalOutstandingCents: enriched.reduce((sum, c) => sum + c.outstandingBalanceCents, 0),
       },
     };
+  }
+
+  public getClientByEmail(email: string): ClientRecord | undefined {
+    const clean = email.toLowerCase().trim();
+    return this.data.clients.find(
+      (c) => c.email.toLowerCase().trim() === clean || c.billingEmail?.toLowerCase().trim() === clean
+    );
+  }
+
+  public getClientByUserId(userId: string): ClientRecord | undefined {
+    return this.data.clients.find((c) => c.userId === userId || c.id === userId);
+  }
+
+  public linkClientToUser(clientId: string, userId: string): boolean {
+    const client = this.data.clients.find((c) => c.id === clientId);
+    if (client) {
+      client.userId = userId;
+      client.updatedAt = new Date().toISOString();
+      this.save();
+      return true;
+    }
+    return false;
   }
 
   public getClientDetail(clientId: string) {
@@ -1991,6 +2203,531 @@ export class DatabaseManager {
       upcomingRenewals: upcomingRenewals.slice(0, 4),
       recentActivity: this.data.activities.slice(0, 10),
     };
+  }
+
+  // --- Management Leads & Onboarding Workflows ---
+
+  public createManagementLead(data: {
+    fullName: string;
+    email: string;
+    phone: string;
+    businessName?: string;
+    requestedService: string;
+    websiteUrl?: string;
+    requirements: string;
+    preferredContactMethod?: string;
+    sourcePage?: string;
+  }): { success: boolean; lead?: ManagementLead; error?: string } {
+    if (!data.fullName?.trim() || !data.email?.trim() || !data.phone?.trim() || !data.requestedService?.trim() || !data.requirements?.trim()) {
+      return { success: false, error: 'Full name, email address, phone/WhatsApp, service, and requirements are mandatory.' };
+    }
+
+    const cleanEmail = data.email.toLowerCase().trim();
+    if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      return { success: false, error: 'Please enter a valid email address.' };
+    }
+
+    const now = new Date().toISOString();
+    const leadId = `lead_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+
+    const newLead: ManagementLead = {
+      id: leadId,
+      fullName: data.fullName.trim(),
+      email: cleanEmail,
+      normalizedEmail: cleanEmail,
+      phone: data.phone.trim(),
+      businessName: data.businessName?.trim() || undefined,
+      requestedService: data.requestedService.trim(),
+      websiteUrl: data.websiteUrl?.trim() || undefined,
+      requirements: data.requirements.trim(),
+      preferredContactMethod: data.preferredContactMethod || 'Email',
+      status: 'new',
+      sourcePage: data.sourcePage || '/managed-hosting',
+      internalNotes: '',
+      agreementStatus: 'none',
+      paymentStatus: 'none',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.data.managementLeads.unshift(newLead);
+
+    this.addAuditLog({
+      actorId: 'public_visitor',
+      actorName: newLead.fullName,
+      actorRole: 'client',
+      targetType: 'lead' as any,
+      targetId: newLead.id,
+      action: 'MANAGEMENT_LEAD_SUBMITTED',
+      description: `New Management inquiry submitted by ${newLead.fullName} for ${newLead.requestedService}`,
+      metadata: { requestedService: newLead.requestedService, businessName: newLead.businessName },
+    });
+
+    this.save();
+    return { success: true, lead: newLead };
+  }
+
+  public getAllManagementLeads(query?: {
+    search?: string;
+    status?: string;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+    page?: number;
+    limit?: number;
+  }) {
+    let leads = [...this.data.managementLeads];
+
+    if (query?.search && query.search.trim()) {
+      const q = query.search.toLowerCase().trim();
+      leads = leads.filter(
+        (l) =>
+          l.fullName.toLowerCase().includes(q) ||
+          (l.businessName && l.businessName.toLowerCase().includes(q)) ||
+          l.email.toLowerCase().includes(q) ||
+          l.phone.toLowerCase().includes(q) ||
+          l.requestedService.toLowerCase().includes(q) ||
+          l.requirements.toLowerCase().includes(q)
+      );
+    }
+
+    if (query?.status && query.status !== 'all') {
+      leads = leads.filter((l) => l.status === query.status);
+    }
+
+    const sortBy = query?.sortBy || 'createdAt';
+    const sortOrder = query?.sortOrder === 'asc' ? 1 : -1;
+
+    leads.sort((a: any, b: any) => {
+      if (sortBy === 'fullName') return a.fullName.localeCompare(b.fullName) * sortOrder;
+      if (sortBy === 'businessName') return (a.businessName || '').localeCompare(b.businessName || '') * sortOrder;
+      if (sortBy === 'status') return a.status.localeCompare(b.status) * sortOrder;
+      return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * sortOrder;
+    });
+
+    const page = Math.max(1, query?.page || 1);
+    const limit = Math.max(1, query?.limit || 20);
+    const totalCount = leads.length;
+    const startIndex = (page - 1) * limit;
+    const paginated = leads.slice(startIndex, startIndex + limit);
+
+    return {
+      leads: paginated,
+      totalCount,
+      page,
+      totalPages: Math.ceil(totalCount / limit),
+      metrics: {
+        totalLeads: this.data.managementLeads.length,
+        newLeads: this.data.managementLeads.filter((l) => l.status === 'new').length,
+        discussionLeads: this.data.managementLeads.filter((l) => l.status === 'discussion' || l.status === 'contacted').length,
+        approvedLeads: this.data.managementLeads.filter((l) => l.status === 'approved').length,
+        activeClients: this.data.managementLeads.filter((l) => l.status === 'active_client').length,
+      },
+    };
+  }
+
+  public getManagementLead(id: string) {
+    const lead = this.data.managementLeads.find((l) => l.id === id);
+    if (!lead) return null;
+
+    const client = lead.convertedClientId
+      ? this.data.clients.find((c) => c.id === lead.convertedClientId)
+      : this.data.clients.find((c) => c.email.toLowerCase() === lead.email.toLowerCase());
+
+    const invitations = this.data.invitations.filter((i) => i.leadId === lead.id || (client && i.clientId === client.id));
+    const services = client ? this.data.managementServices.filter((s) => s.clientId === client.id) : [];
+
+    return {
+      lead,
+      client: client || null,
+      invitations,
+      services,
+    };
+  }
+
+  public updateManagementLead(
+    id: string,
+    updates: Partial<ManagementLead>,
+    adminUser: { id: string; fullName: string }
+  ): { success: boolean; lead?: ManagementLead; error?: string } {
+    const lead = this.data.managementLeads.find((l) => l.id === id);
+    if (!lead) return { success: false, error: 'Lead not found.' };
+
+    const oldStatus = lead.status;
+    const now = new Date().toISOString();
+
+    if (updates.status) lead.status = updates.status;
+    if (updates.internalNotes !== undefined) lead.internalNotes = updates.internalNotes;
+    if (updates.agreementStatus) lead.agreementStatus = updates.agreementStatus;
+    if (updates.paymentStatus) lead.paymentStatus = updates.paymentStatus;
+    if (updates.assignedAdminId) {
+      lead.assignedAdminId = updates.assignedAdminId;
+      lead.assignedAdminName = updates.assignedAdminName || adminUser.fullName;
+    }
+    if (updates.contactedAt) lead.contactedAt = updates.contactedAt;
+    lead.updatedAt = now;
+
+    if (updates.status && updates.status !== oldStatus) {
+      this.addAuditLog({
+        actorId: adminUser.id,
+        actorName: adminUser.fullName,
+        actorRole: 'admin',
+        targetType: 'lead' as any,
+        targetId: lead.id,
+        action: 'LEAD_STATUS_UPDATED',
+        description: `Updated status for ${lead.fullName} from '${oldStatus}' to '${lead.status}'`,
+        metadata: { oldStatus, newStatus: lead.status },
+      });
+    }
+
+    this.save();
+    return { success: true, lead };
+  }
+
+  public approveManagementLead(
+    id: string,
+    adminUser: { id: string; fullName: string }
+  ): { success: boolean; lead?: ManagementLead; error?: string } {
+    const lead = this.data.managementLeads.find((l) => l.id === id);
+    if (!lead) return { success: false, error: 'Lead not found.' };
+
+    const now = new Date().toISOString();
+    lead.status = 'approved';
+    lead.approvedAt = now;
+    lead.approvedBy = adminUser.fullName;
+    lead.updatedAt = now;
+
+    this.addAuditLog({
+      actorId: adminUser.id,
+      actorName: adminUser.fullName,
+      actorRole: 'admin',
+      targetType: 'lead' as any,
+      targetId: lead.id,
+      action: 'LEAD_APPROVED',
+      description: `Administrator ${adminUser.fullName} approved onboarding for ${lead.fullName} (${lead.businessName || 'Individual'})`,
+      metadata: { leadId: lead.id, requestedService: lead.requestedService },
+    });
+
+    this.save();
+    return { success: true, lead };
+  }
+
+  public inviteManagementLead(
+    id: string,
+    adminUser: { id: string; fullName: string }
+  ): { success: boolean; inviteLink?: string; client?: ClientRecord; error?: string } {
+    const lead = this.data.managementLeads.find((l) => l.id === id);
+    if (!lead) return { success: false, error: 'Lead not found.' };
+
+    if (lead.status !== 'approved' && lead.status !== 'invitation_sent' && lead.status !== 'active_client') {
+      return { success: false, error: 'Lead must be reviewed and approved by an administrator before issuing portal access.' };
+    }
+
+    const now = new Date().toISOString();
+    const cleanEmail = lead.email.toLowerCase().trim();
+
+    // 1. Locate or create client profile
+    let client = this.data.clients.find((c) => c.email.toLowerCase() === cleanEmail);
+    if (!client) {
+      const clientId = `cli_${crypto.randomBytes(6).toString('hex')}`;
+      client = {
+        id: clientId,
+        businessName: lead.businessName || lead.fullName,
+        contactName: lead.fullName,
+        email: cleanEmail,
+        billingEmail: cleanEmail,
+        phone: lead.phone,
+        status: 'Active',
+        portalStatus: 'Invited',
+        internalNotes: `Converted from management lead (${lead.requestedService}). ${lead.internalNotes || ''}`.trim(),
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.data.clients.unshift(client);
+    }
+
+    lead.convertedClientId = client.id;
+
+    // 2. Provision Management Service if not already attached
+    const existingService = this.data.managementServices.find(
+      (s) => s.clientId === client!.id && s.serviceType.toLowerCase() === lead.requestedService.toLowerCase()
+    );
+
+    if (!existingService) {
+      let defaultPriceCents = 20000;
+      if (lead.requestedService === 'Website Care') defaultPriceCents = 50000;
+      if (lead.requestedService === 'Systems Management') defaultPriceCents = 200000;
+
+      const serviceId = `srv_${crypto.randomBytes(6).toString('hex')}`;
+      this.data.managementServices.unshift({
+        id: serviceId,
+        clientId: client.id,
+        leadId: lead.id,
+        serviceType: lead.requestedService,
+        serviceStatus: 'pending_activation',
+        agreedPriceCents: defaultPriceCents,
+        billingInterval: 'monthly',
+        domain: lead.websiteUrl ? lead.websiteUrl.replace(/^https?:\/\//, '').replace(/\/.*$/, '') : undefined,
+        scopeNotes: lead.requirements,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
+    // 3. Generate secure, expiring single-use invite token (valid for 7 days)
+    const inviteToken = `inv_${crypto.randomBytes(24).toString('hex')}`;
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+    const invitationRecord: ClientInvitation = {
+      id: `inv_rec_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+      leadId: lead.id,
+      clientId: client.id,
+      email: cleanEmail,
+      inviteToken,
+      status: 'pending',
+      expiresAt,
+      createdBy: adminUser.fullName,
+      createdAt: now,
+    };
+
+    this.data.invitations.unshift(invitationRecord);
+
+    lead.status = 'invitation_sent';
+    lead.invitationSentAt = now;
+    lead.updatedAt = now;
+
+    client.portalStatus = 'Invited';
+    client.portalInviteToken = inviteToken;
+    client.portalInviteSentAt = now;
+    client.updatedAt = now;
+
+    const inviteLink = `/login?invite_token=${inviteToken}`;
+
+    this.addAuditLog({
+      actorId: adminUser.id,
+      actorName: adminUser.fullName,
+      actorRole: 'admin',
+      targetType: 'invitation' as any,
+      targetId: invitationRecord.id,
+      action: 'CLIENT_INVITATION_ISSUED',
+      description: `Issued secure portal invitation to ${cleanEmail} for client ${client.businessName}`,
+      metadata: { inviteToken, expiresAt, leadId: lead.id, clientId: client.id },
+    });
+
+    this.save();
+    return { success: true, inviteLink, client };
+  }
+
+  public getInvitationByToken(token: string): { valid: boolean; invitation?: ClientInvitation; client?: ClientRecord; error?: string } {
+    if (!token || !token.trim()) {
+      return { valid: false, error: 'Missing invitation token.' };
+    }
+
+    const invitation = this.data.invitations.find((i) => i.inviteToken === token.trim());
+    if (!invitation) {
+      return { valid: false, error: 'Invitation not found or invalid link.' };
+    }
+
+    if (invitation.status === 'accepted') {
+      return { valid: false, error: 'This invitation has already been used. Please sign in with your email and password.' };
+    }
+
+    if (invitation.status === 'revoked' || invitation.status === 'expired') {
+      return { valid: false, error: 'This invitation has expired or been revoked. Please contact AVIO CLOUD support.' };
+    }
+
+    if (new Date(invitation.expiresAt).getTime() < Date.now()) {
+      invitation.status = 'expired';
+      this.save();
+      return { valid: false, error: 'This invitation link has expired. An administrator can generate a fresh invitation.' };
+    }
+
+    const client = this.data.clients.find((c) => c.id === invitation.clientId);
+    return { valid: true, invitation, client };
+  }
+
+  public acceptInvitation(token: string, newPassword: string): { success: boolean; user?: Omit<UserProfile, 'passwordHash' | 'passwordSalt'>; sessionToken?: string; error?: string } {
+    const check = this.getInvitationByToken(token);
+    if (!check.valid || !check.invitation || !check.client) {
+      return { success: false, error: check.error || 'Invalid or expired invitation.' };
+    }
+
+    if (!newPassword || newPassword.length < 8) {
+      return { success: false, error: 'Password must be at least 8 characters in length.' };
+    }
+
+    const { invitation, client } = check;
+    const now = new Date().toISOString();
+    const cleanEmail = invitation.email.toLowerCase().trim();
+
+    // Find or create UserProfile
+    let user = this.data.users.find((u) => u.email.toLowerCase() === cleanEmail);
+    const salt = generateSalt();
+    const passwordHash = hashPassword(newPassword, salt);
+
+    if (user) {
+      user.passwordHash = passwordHash;
+      user.passwordSalt = salt;
+      user.businessName = client.businessName || user.businessName;
+      user.fullName = client.contactName || user.fullName;
+      user.phone = client.phone || user.phone;
+    } else {
+      user = {
+        id: `usr_${crypto.randomBytes(6).toString('hex')}`,
+        email: cleanEmail,
+        fullName: client.contactName,
+        businessName: client.businessName,
+        phone: client.phone || '',
+        role: 'client',
+        avatarInitials: client.contactName
+          .split(' ')
+          .map((n) => n[0])
+          .join('')
+          .toUpperCase()
+          .slice(0, 2),
+        notificationsEnabled: {
+          projectMilestones: true,
+          supportReplies: true,
+          invoices: true,
+          maintenanceNotices: true,
+        },
+        passwordHash,
+        passwordSalt: salt,
+        createdAt: now,
+      };
+      this.data.users.push(user);
+    }
+
+    // Link user to client
+    client.userId = user.id;
+    client.portalStatus = 'Active';
+    client.updatedAt = now;
+
+    // Mark invitation accepted
+    invitation.status = 'accepted';
+    invitation.acceptedAt = now;
+
+    // Update lead status
+    if (invitation.leadId) {
+      const lead = this.data.managementLeads.find((l) => l.id === invitation.leadId);
+      if (lead) {
+        lead.status = 'active_client';
+        lead.updatedAt = now;
+      }
+    }
+
+    // Activate any pending management services for this client
+    this.data.managementServices
+      .filter((s) => s.clientId === client.id && s.serviceStatus === 'pending_activation')
+      .forEach((s) => {
+        s.serviceStatus = 'active';
+        s.startDate = s.startDate || now.split('T')[0];
+        s.updatedAt = now;
+      });
+
+    // Create session token for immediate portal entry
+    const sessionToken = `tok_${crypto.randomBytes(32).toString('hex')}`;
+    const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
+    this.data.sessions.push({ token: sessionToken, userId: user.id, expiresAt });
+
+    this.addAuditLog({
+      actorId: user.id,
+      actorName: user.fullName,
+      actorRole: 'client',
+      targetType: 'portal' as any,
+      targetId: client.id,
+      action: 'PORTAL_ACCOUNT_ACTIVATED',
+      description: `Client ${user.fullName} (${client.businessName}) completed account activation via invitation token`,
+    });
+
+    this.save();
+    const { passwordHash: _h, passwordSalt: _s, ...sanitized } = user;
+    return { success: true, user: sanitized, sessionToken };
+  }
+
+  public getClientManagementServices(clientId: string): ClientManagementService[] {
+    const matchingIds = [clientId];
+    const client = this.data.clients.find((c) => c.id === clientId || c.userId === clientId);
+    if (client) {
+      if (client.id && !matchingIds.includes(client.id)) matchingIds.push(client.id);
+      if (client.userId && !matchingIds.includes(client.userId)) matchingIds.push(client.userId);
+    }
+    return this.data.managementServices.filter((s) => matchingIds.includes(s.clientId));
+  }
+
+  public addManagementService(
+    clientId: string,
+    data: {
+      serviceType: string;
+      agreedPriceCents: number;
+      billingInterval?: 'monthly' | 'annual';
+      domain?: string;
+      scopeNotes?: string;
+      startDate?: string;
+      serviceStatus?: 'pending_activation' | 'active' | 'suspended' | 'cancelled';
+    },
+    adminUser: { id: string; fullName: string }
+  ): { success: boolean; service?: ClientManagementService; error?: string } {
+    const client = this.data.clients.find((c) => c.id === clientId || c.userId === clientId);
+    if (!client) return { success: false, error: 'Client record not found.' };
+
+    const now = new Date().toISOString();
+    const service: ClientManagementService = {
+      id: `srv_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+      clientId: client.id,
+      serviceType: data.serviceType,
+      serviceStatus: data.serviceStatus || 'active',
+      agreedPriceCents: Math.max(0, Math.round(data.agreedPriceCents)),
+      billingInterval: data.billingInterval || 'monthly',
+      domain: data.domain?.trim() || undefined,
+      scopeNotes: data.scopeNotes?.trim() || undefined,
+      startDate: data.startDate || now.split('T')[0],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.data.managementServices.unshift(service);
+
+    this.addAuditLog({
+      actorId: adminUser.id,
+      actorName: adminUser.fullName,
+      actorRole: 'admin',
+      targetType: 'service' as any,
+      targetId: service.id,
+      action: 'MANAGEMENT_SERVICE_ADDED',
+      description: `Configured ${service.serviceType} (R ${(service.agreedPriceCents / 100).toLocaleString()}/${service.billingInterval}) for ${client.businessName}`,
+    });
+
+    this.save();
+    return { success: true, service };
+  }
+
+  public updateManagementService(
+    serviceId: string,
+    updates: Partial<ClientManagementService>,
+    adminUser: { id: string; fullName: string }
+  ): { success: boolean; service?: ClientManagementService; error?: string } {
+    const service = this.data.managementServices.find((s) => s.id === serviceId);
+    if (!service) return { success: false, error: 'Service not found.' };
+
+    if (updates.serviceStatus) service.serviceStatus = updates.serviceStatus;
+    if (updates.agreedPriceCents !== undefined) service.agreedPriceCents = Math.round(updates.agreedPriceCents);
+    if (updates.billingInterval) service.billingInterval = updates.billingInterval;
+    if (updates.domain !== undefined) service.domain = updates.domain;
+    if (updates.scopeNotes !== undefined) service.scopeNotes = updates.scopeNotes;
+    service.updatedAt = new Date().toISOString();
+
+    this.addAuditLog({
+      actorId: adminUser.id,
+      actorName: adminUser.fullName,
+      actorRole: 'admin',
+      targetType: 'service' as any,
+      targetId: service.id,
+      action: 'MANAGEMENT_SERVICE_UPDATED',
+      description: `Updated ${service.serviceType} settings for client ${service.clientId}`,
+    });
+
+    this.save();
+    return { success: true, service };
   }
 }
 

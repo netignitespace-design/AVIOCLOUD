@@ -4,7 +4,9 @@ export interface ClientUser {
   fullName: string;
   businessName: string;
   phone: string;
-  role: 'client' | 'admin';
+  role: 'client' | 'admin' | 'pending';
+  portalStatus?: 'Active' | 'Invited' | 'Not Invited' | 'Pending';
+  statusMessage?: string;
   avatarInitials: string;
   notificationsEnabled: {
     projectMilestones: boolean;
@@ -272,3 +274,73 @@ export interface OverviewDashboardData {
   recentActivity: ClientActivity[];
   notifications: ClientNotification[];
 }
+
+export type ManagementLeadStatus =
+  | 'new'
+  | 'contacted'
+  | 'discussion'
+  | 'awaiting_agreement'
+  | 'approved'
+  | 'invitation_sent'
+  | 'active_client'
+  | 'not_proceeding';
+
+export type AgreementStatus = 'none' | 'drafted' | 'sent' | 'signed';
+export type PaymentStatus = 'none' | 'deposit_pending' | 'paid' | 'waived';
+
+export interface ManagementLead {
+  id: string;
+  fullName: string;
+  email: string;
+  normalizedEmail: string;
+  phone: string;
+  businessName?: string;
+  requestedService: string;
+  websiteUrl?: string;
+  requirements: string;
+  preferredContactMethod?: string;
+  status: ManagementLeadStatus;
+  sourcePage: string;
+  assignedAdminId?: string;
+  assignedAdminName?: string;
+  internalNotes?: string;
+  agreementStatus: AgreementStatus;
+  paymentStatus: PaymentStatus;
+  contactedAt?: string;
+  approvedAt?: string;
+  approvedBy?: string;
+  invitationSentAt?: string;
+  convertedClientId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ClientManagementService {
+  id: string;
+  clientId: string;
+  leadId?: string;
+  serviceType: 'Managed Hosting' | 'Website Care' | 'Systems Management' | string;
+  serviceStatus: 'pending_activation' | 'active' | 'suspended' | 'cancelled';
+  agreedPriceCents: number;
+  billingInterval: 'monthly' | 'annual';
+  domain?: string;
+  scopeNotes?: string;
+  startDate?: string;
+  endDate?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ClientInvitation {
+  id: string;
+  leadId?: string;
+  clientId: string;
+  email: string;
+  inviteToken: string;
+  status: 'pending' | 'accepted' | 'expired' | 'revoked';
+  expiresAt: string;
+  acceptedAt?: string;
+  createdBy: string;
+  createdAt: string;
+}
+

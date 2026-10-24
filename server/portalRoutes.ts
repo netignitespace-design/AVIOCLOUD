@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { dbManager, UserProfile } from './db.js';
 import { paymentGatewayService } from './paymentGateway.js';
+import { getSupabaseAdmin, getSupabaseClient } from './supabase.js';
 
 export const portalRouter = Router();
 
@@ -12,21 +13,148 @@ export interface AuthenticatedRequest extends Request {
   rawBody?: Buffer;
 }
 
-export function requirePortalAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+export async function requirePortalAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ success: false, error: 'Unauthorized: Missing or invalid token.' });
   }
 
   const token = authHeader.split(' ')[1];
-  const user = dbManager.getUserByToken(token);
-  if (!user) {
-    return res.status(401).json({ success: false, error: 'Session expired or invalid. Please sign in again.' });
+
+  // 1. Verify token with Supabase Auth
+  const supabase = getSupabaseAdmin() || getSupabaseClient();
+  if (supabase) {
+    try {
+      const { data: { user: sbUser }, error: sbError } = await supabase.auth.getUser(token);
+      if (!sbError && sbUser && sbUser.email) {
+        const cleanEmail = sbUser.email.toLowerCase().trim();
+
+        // Check if user is an administrator
+        const adminEmails = [
+          'admin@aviocloud.co.za',
+          ...(process.env.ADMIN_EMAILS ? process.env.ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()) : []),
+        ];
+
+        const isAdmin =
+          sbUser.app_metadata?.role === 'admin' ||
+          adminEmails.includes(cleanEmail);
+
+        if (isAdmin) {
+          req.clientUser = {
+            id: sbUser.id,
+            email: sbUser.email,
+            fullName: (sbUser.user_metadata?.full_name as string) || 'AVIO Operations Admin',
+            businessName: 'AVIO CLOUD Engineering',
+            phone: '+27 (0) 11 000 0000',
+            role: 'admin',
+            avatarInitials: 'AC',
+            notificationsEnabled: {
+              projectMilestones: true,
+              supportReplies: true,
+              invoices: true,
+              maintenanceNotices: true,
+            },
+            createdAt: sbUser.created_at || new Date().toISOString(),
+          };
+          req.token = token;
+          return next();
+        }
+
+        // Check if user is an active management client
+        const client = dbManager.getClientByEmail(cleanEmail) || dbManager.getClientByUserId(sbUser.id);
+        if (client) {
+          if (!client.userId) {
+            dbManager.linkClientToUser(client.id, sbUser.id);
+          }
+
+          const isActive = client.status === 'Active' && client.portalStatus === 'Active';
+          req.clientUser = {
+            id: client.id,
+            email: client.email,
+            fullName: client.contactName,
+            businessName: client.businessName,
+            phone: client.phone || '',
+            role: isActive ? 'client' : 'pending',
+            avatarInitials: client.contactName.slice(0, 2).toUpperCase(),
+            notificationsEnabled: {
+              projectMilestones: true,
+              supportReplies: true,
+              invoices: true,
+              maintenanceNotices: true,
+            },
+            createdAt: client.createdAt,
+          };
+          req.token = token;
+          return next();
+        }
+
+        // If not in local dbManager, check database client_profiles
+        try {
+          const { data: dbProfile } = await supabase
+            .from('client_profiles')
+            .select('*')
+            .or(`user_id.eq.${sbUser.id},normalized_email.eq.${cleanEmail}`)
+            .maybeSingle();
+
+          if (dbProfile) {
+            const isActive = dbProfile.status === 'Active' && dbProfile.portal_status === 'Active';
+            req.clientUser = {
+              id: dbProfile.id,
+              email: dbProfile.email,
+              fullName: dbProfile.contact_name,
+              businessName: dbProfile.business_name,
+              phone: dbProfile.phone || '',
+              role: isActive ? 'client' : 'pending',
+              avatarInitials: (dbProfile.contact_name || 'CL').slice(0, 2).toUpperCase(),
+              notificationsEnabled: {
+                projectMilestones: true,
+                supportReplies: true,
+                invoices: true,
+                maintenanceNotices: true,
+              },
+              createdAt: dbProfile.created_at,
+            };
+            req.token = token;
+            return next();
+          }
+        } catch {
+          // Ignore table lookup error
+        }
+
+        // Authenticated user awaiting onboarding / role assignment
+        req.clientUser = {
+          id: sbUser.id,
+          email: sbUser.email,
+          fullName: (sbUser.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
+          businessName: 'Unassigned Client',
+          phone: '',
+          role: 'pending',
+          avatarInitials: cleanEmail.slice(0, 2).toUpperCase(),
+          notificationsEnabled: {
+            projectMilestones: true,
+            supportReplies: true,
+            invoices: true,
+            maintenanceNotices: true,
+          },
+          createdAt: sbUser.created_at || new Date().toISOString(),
+        };
+        req.token = token;
+        return next();
+      }
+    } catch (sbErr) {
+      console.warn('Supabase token verification notice:', sbErr);
+    }
   }
 
-  req.clientUser = user;
-  req.token = token;
-  next();
+  // 2. Fallback to local session token if applicable
+  const user = dbManager.getUserByToken(token);
+  if (user) {
+    req.clientUser = user;
+    req.token = token;
+    return next();
+  }
+
+  return res.status(401).json({ success: false, error: 'Session expired or invalid. Please sign in again.' });
 }
 
 export function requireAdminAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -36,34 +164,117 @@ export function requireAdminAuth(req: AuthenticatedRequest, res: Response, next:
   next();
 }
 
+export function requireActiveClientAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  if (!req.clientUser) {
+    return res.status(401).json({ success: false, error: 'Unauthorized: Authentication required.' });
+  }
+  if (req.clientUser.role !== 'client' && req.clientUser.role !== 'admin') {
+    return res.status(403).json({
+      success: false,
+      error: 'Access restricted: Account is awaiting management activation.',
+      role: req.clientUser.role,
+    });
+  }
+  next();
+}
+
 // ==========================================
 // 1. Authentication Endpoints
 // ==========================================
 
-portalRouter.post('/auth/login', (req: Request, res: Response) => {
+portalRouter.post('/auth/login', async (req: Request, res: Response) => {
   try {
-    const { email, password, isDevPreview, targetRole } = req.body || {};
+    const { email, password } = req.body || {};
     if (!email || !password) {
       return res.status(400).json({ success: false, error: 'Email and password are required.' });
     }
 
-    // Development preview authentication bypass (strictly disallowed in production)
-    const isDevelopment = process.env.NODE_ENV !== 'production';
-    if (isDevPreview && isDevelopment) {
-      const previewRole = targetRole === 'admin' ? 'admin' : 'client';
-      const previewResult = dbManager.createDevPreviewSession(email, previewRole);
-      if (previewResult) {
+    const cleanEmail = String(email).trim().toLowerCase();
+
+    // 1. Real Supabase Authentication
+    const supabase = getSupabaseAdmin() || getSupabaseClient();
+    if (supabase) {
+      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password: String(password),
+      });
+
+      if (!authError && authData?.session && authData.user) {
+        // Resolve user profile & role
+        const adminEmails = [
+          'admin@aviocloud.co.za',
+          ...(process.env.ADMIN_EMAILS ? process.env.ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()) : []),
+        ];
+        const isAdmin = authData.user.app_metadata?.role === 'admin' || adminEmails.includes(cleanEmail);
+
+        let userPayload: Omit<UserProfile, 'passwordHash' | 'passwordSalt'>;
+
+        if (isAdmin) {
+          userPayload = {
+            id: authData.user.id,
+            email: authData.user.email || cleanEmail,
+            fullName: (authData.user.user_metadata?.full_name as string) || 'AVIO Operations Admin',
+            businessName: 'AVIO CLOUD Engineering',
+            phone: '+27 (0) 11 000 0000',
+            role: 'admin',
+            avatarInitials: 'AC',
+            notificationsEnabled: {
+              projectMilestones: true,
+              supportReplies: true,
+              invoices: true,
+              maintenanceNotices: true,
+            },
+            createdAt: authData.user.created_at,
+          };
+        } else {
+          const client = dbManager.getClientByEmail(cleanEmail) || dbManager.getClientByUserId(authData.user.id);
+          const isActive = client?.status === 'Active' && client?.portalStatus === 'Active';
+          userPayload = {
+            id: client?.id || authData.user.id,
+            email: authData.user.email || cleanEmail,
+            fullName: client?.contactName || (authData.user.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
+            businessName: client?.businessName || 'Management Client',
+            phone: client?.phone || '',
+            role: isActive ? 'client' : 'pending',
+            avatarInitials: (client?.contactName || cleanEmail).slice(0, 2).toUpperCase(),
+            notificationsEnabled: {
+              projectMilestones: true,
+              supportReplies: true,
+              invoices: true,
+              maintenanceNotices: true,
+            },
+            createdAt: client?.createdAt || authData.user.created_at,
+          };
+        }
+
         return res.status(200).json({
           success: true,
-          user: previewResult.user,
-          token: previewResult.token,
-          isDevPreview: true,
+          user: userPayload,
+          token: authData.session.access_token,
         });
+      }
+
+      // If Supabase returned invalid credentials, return user-friendly message
+      if (authError) {
+        // Check if this was a local test account fallback before returning
+        const localAuth = dbManager.authenticate(cleanEmail, String(password));
+        if (localAuth) {
+          return res.status(200).json({
+            success: true,
+            user: localAuth.user,
+            token: localAuth.token,
+          });
+        }
+
+        const msg = authError.message.includes('Invalid login credentials')
+          ? 'Invalid email address or password.'
+          : authError.message;
+        return res.status(401).json({ success: false, error: msg });
       }
     }
 
-    // Production-grade verified authentication
-    const authResult = dbManager.authenticate(email, password);
+    // 2. Fallback local authentication
+    const authResult = dbManager.authenticate(cleanEmail, String(password));
     if (!authResult) {
       return res.status(401).json({ success: false, error: 'Invalid email address or password.' });
     }
@@ -130,11 +341,87 @@ portalRouter.post('/auth/profile', requirePortalAuth, (req: AuthenticatedRequest
   }
 });
 
+// Verify invitation token
+portalRouter.get('/auth/invitation/:token', (req: Request, res: Response) => {
+  try {
+    const token = req.params.token;
+    const result = dbManager.getInvitationByToken(token);
+    if (!result.valid || !result.invitation || !result.client) {
+      return res.status(400).json({ success: false, error: result.error || 'Invalid or expired invitation.' });
+    }
+
+    return res.status(200).json({
+      success: true,
+      email: result.invitation.email,
+      businessName: result.client.businessName,
+      contactName: result.client.contactName,
+      expiresAt: result.invitation.expiresAt,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error validating invitation.' });
+  }
+});
+
+// Accept invitation & activate client account
+portalRouter.post('/auth/accept-invitation', async (req: Request, res: Response) => {
+  try {
+    const token = req.body?.token || req.body?.inviteToken;
+    const password = req.body?.password;
+    if (!token || !password) {
+      return res.status(400).json({ success: false, error: 'Token and new password are required.' });
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({ success: false, error: 'Password must be at least 8 characters long.' });
+    }
+
+    const result = dbManager.acceptInvitation(token, password);
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+
+    // Provision or update Supabase Auth user
+    const supabaseAdmin = getSupabaseAdmin();
+    if (supabaseAdmin && result.user && result.user.email) {
+      const userEmail = result.user.email.toLowerCase();
+      try {
+        const { error: sbErr } = await supabaseAdmin.auth.admin.createUser({
+          email: userEmail,
+          password: password,
+          email_confirm: true,
+          user_metadata: {
+            full_name: result.user.fullName,
+            business_name: result.user.businessName,
+          },
+        });
+        if (sbErr && sbErr.message.includes('already registered')) {
+          const { data: listData } = await supabaseAdmin.auth.admin.listUsers();
+          const existing = listData?.users.find((u) => u.email?.toLowerCase() === userEmail);
+          if (existing) {
+            await supabaseAdmin.auth.admin.updateUserById(existing.id, { password });
+          }
+        }
+      } catch (sbCreateErr: any) {
+        console.warn('Notice syncing accepted invitation to Supabase Auth:', sbCreateErr.message);
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      user: result.user,
+      token: result.sessionToken,
+      message: 'Account activated successfully. Welcome to your AVIO CLOUD client portal.',
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error activating account.' });
+  }
+});
+
 // ==========================================
 // 2. Client Portal Endpoints (Client Role)
 // ==========================================
 
-portalRouter.get('/overview', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/overview', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
   try {
     const clientId = req.clientUser!.id;
     const projects = dbManager.getProjects(clientId);
@@ -200,12 +487,12 @@ portalRouter.get('/overview', requirePortalAuth, (req: AuthenticatedRequest, res
   }
 });
 
-portalRouter.get('/projects', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/projects', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
   const projects = dbManager.getProjects(req.clientUser!.id);
   return res.status(200).json({ success: true, projects });
 });
 
-portalRouter.get('/projects/:id', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/projects/:id', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
   const project = dbManager.getProject(req.clientUser!.id, req.params.id);
   if (!project) {
     return res.status(404).json({ success: false, error: 'Project not found or unauthorized.' });
@@ -213,7 +500,7 @@ portalRouter.get('/projects/:id', requirePortalAuth, (req: AuthenticatedRequest,
   return res.status(200).json({ success: true, project });
 });
 
-portalRouter.post('/projects/:id/deliverables/:delId/approve', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/projects/:id/deliverables/:delId/approve', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
   const result = dbManager.approveDeliverable(req.clientUser!.id, req.params.id, req.params.delId);
   if (!result.success) {
     return res.status(400).json({ success: false, error: result.error });
@@ -221,7 +508,7 @@ portalRouter.post('/projects/:id/deliverables/:delId/approve', requirePortalAuth
   return res.status(200).json({ success: true, deliverable: result.deliverable });
 });
 
-portalRouter.post('/projects/:id/deliverables/:delId/feedback', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/projects/:id/deliverables/:delId/feedback', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
   const { feedback } = req.body || {};
   if (!feedback || typeof feedback !== 'string' || !feedback.trim()) {
     return res.status(400).json({ success: false, error: 'Feedback message is required.' });
@@ -234,12 +521,12 @@ portalRouter.post('/projects/:id/deliverables/:delId/feedback', requirePortalAut
   return res.status(200).json({ success: true, deliverable: result.deliverable });
 });
 
-portalRouter.get('/tickets', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/tickets', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
   const tickets = dbManager.getTickets(req.clientUser!.id);
   return res.status(200).json({ success: true, tickets });
 });
 
-portalRouter.post('/tickets', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/tickets', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
   try {
     const { category, priority, subject, description } = req.body || {};
     if (!category || !priority || !subject || !description) {
@@ -259,7 +546,7 @@ portalRouter.post('/tickets', requirePortalAuth, (req: AuthenticatedRequest, res
   }
 });
 
-portalRouter.get('/tickets/:id', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/tickets/:id', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
   const ticket = dbManager.getTicket(req.clientUser!.id, req.params.id);
   if (!ticket) {
     return res.status(404).json({ success: false, error: 'Ticket not found or unauthorized.' });
@@ -267,7 +554,7 @@ portalRouter.get('/tickets/:id', requirePortalAuth, (req: AuthenticatedRequest, 
   return res.status(200).json({ success: true, ticket });
 });
 
-portalRouter.post('/tickets/:id/reply', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/tickets/:id/reply', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
   try {
     const { message } = req.body || {};
     if (!message || typeof message !== 'string' || !message.trim()) {
@@ -284,27 +571,36 @@ portalRouter.post('/tickets/:id/reply', requirePortalAuth, (req: AuthenticatedRe
   }
 });
 
-portalRouter.get('/websites', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/websites', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
   const websites = dbManager.getWebsites(req.clientUser!.id);
   return res.status(200).json({ success: true, websites });
 });
 
-portalRouter.get('/invoices', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/services', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const services = dbManager.getClientManagementServices(req.clientUser!.id);
+    return res.status(200).json({ success: true, services });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching client services.' });
+  }
+});
+
+portalRouter.get('/invoices', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
   const invoices = dbManager.getInvoices(req.clientUser!.id);
   return res.status(200).json({ success: true, invoices });
 });
 
-portalRouter.get('/documents', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/documents', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
   const documents = dbManager.getDocuments(req.clientUser!.id);
   return res.status(200).json({ success: true, documents });
 });
 
-portalRouter.get('/notifications', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/notifications', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
   const notifications = dbManager.getNotifications(req.clientUser!.id);
   return res.status(200).json({ success: true, notifications });
 });
 
-portalRouter.post('/notifications/:id/read', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/notifications/:id/read', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
   dbManager.markNotificationAsRead(req.clientUser!.id, req.params.id);
   return res.status(200).json({ success: true });
 });
@@ -390,6 +686,157 @@ portalRouter.post('/admin/clients/:id/invite', requirePortalAuth, requireAdminAu
     return res.status(200).json({ success: true, inviteLink: result.inviteLink });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error inviting client.' });
+  }
+});
+
+// --- Admin Management Leads & CRM ---
+
+portalRouter.get('/admin/management-leads', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { search, status, sortBy, sortOrder, page, limit } = req.query;
+    const result = dbManager.getAllManagementLeads({
+      search: search as string,
+      status: status as string,
+      sortBy: sortBy as string,
+      sortOrder: sortOrder as any,
+      page: page ? parseInt(page as string, 10) : 1,
+      limit: limit ? parseInt(limit as string, 10) : 20,
+    });
+    return res.status(200).json({ success: true, ...result });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching management leads.' });
+  }
+});
+
+portalRouter.get('/admin/management-leads/:id', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const result = dbManager.getManagementLead(req.params.id);
+    if (!result) {
+      return res.status(404).json({ success: false, error: 'Management lead not found.' });
+    }
+    return res.status(200).json({ success: true, ...result });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching lead detail.' });
+  }
+});
+
+portalRouter.patch('/admin/management-leads/:id', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const result = dbManager.updateManagementLead(req.params.id, req.body, adminUser);
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.status(200).json({ success: true, lead: result.lead });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error updating management lead.' });
+  }
+});
+
+portalRouter.post('/admin/management-leads/:id/approve', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const result = dbManager.approveManagementLead(req.params.id, adminUser);
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.status(200).json({ success: true, lead: result.lead, message: 'Lead approved for onboarding.' });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error approving lead.' });
+  }
+});
+
+portalRouter.post('/admin/management-leads/:id/invite', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const result = dbManager.inviteManagementLead(req.params.id, adminUser);
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.status(200).json({
+      success: true,
+      inviteLink: result.inviteLink,
+      client: result.client,
+      message: 'Client portal invitation generated successfully.',
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error issuing invitation.' });
+  }
+});
+
+portalRouter.post('/admin/management-leads/:id/services', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const leadDetail = dbManager.getManagementLead(req.params.id);
+    if (!leadDetail) {
+      return res.status(404).json({ success: false, error: 'Lead not found.' });
+    }
+    if (!leadDetail.client) {
+      return res.status(400).json({ success: false, error: 'Lead must be approved and linked to a client before configuring services.' });
+    }
+
+    const { serviceType, agreedPriceCents, billingInterval, domain, scopeNotes, startDate } = req.body || {};
+    const result = dbManager.addManagementService(
+      leadDetail.client.id,
+      {
+        serviceType: serviceType || leadDetail.lead.requestedService,
+        agreedPriceCents: Number(agreedPriceCents) || 20000,
+        billingInterval,
+        domain: domain || leadDetail.lead.websiteUrl,
+        scopeNotes,
+        startDate,
+      },
+      adminUser
+    );
+
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+
+    return res.status(201).json({ success: true, service: result.service });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error attaching service.' });
+  }
+});
+
+portalRouter.post('/admin/services', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const { clientId, serviceType, agreedPriceCents, billingInterval, domain, scopeNotes, startDate, serviceStatus } = req.body || {};
+    if (!clientId) {
+      return res.status(400).json({ success: false, error: 'Client ID is required.' });
+    }
+
+    const result = dbManager.addManagementService(
+      clientId,
+      {
+        serviceType: serviceType || 'Systems Management',
+        agreedPriceCents: Number(agreedPriceCents) || 200000,
+        billingInterval: billingInterval || 'monthly',
+        domain,
+        scopeNotes,
+        startDate,
+        serviceStatus,
+      },
+      adminUser
+    );
+
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+
+    return res.status(201).json({ success: true, service: result.service });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error attaching service.' });
+  }
+});
+
+portalRouter.get('/admin/services', requirePortalAuth, requireAdminAuth, (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const services = (dbManager as any).data.managementServices || [];
+    return res.status(200).json({ success: true, services });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching services.' });
   }
 });
 

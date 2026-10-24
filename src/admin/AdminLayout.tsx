@@ -16,12 +16,13 @@ import {
   X,
   ExternalLink,
   ShieldCheck,
-  ChevronDown
+  ChevronDown,
+  UserCheck
 } from 'lucide-react';
 
 interface AdminLayoutProps {
   children: ReactNode;
-  activeTab: 'overview' | 'clients' | 'projects' | 'support' | 'websites' | 'billing' | 'settings';
+  activeTab: 'overview' | 'leads' | 'clients' | 'projects' | 'support' | 'websites' | 'billing' | 'settings';
   pageTitle: string;
   pageSubtitle?: string;
   breadcrumb?: string;
@@ -42,6 +43,7 @@ export function AdminLayout({
 
   const navItems = [
     { id: 'overview', label: 'Overview', path: '/admin', icon: LayoutDashboard },
+    { id: 'leads', label: 'Management Leads', path: '/admin/leads', icon: UserCheck },
     { id: 'clients', label: 'Clients', path: '/admin/clients', icon: Users },
     { id: 'projects', label: 'Projects', path: '/admin/projects', icon: FolderGit2 },
     { id: 'support', label: 'Support Desk', path: '/admin/support', icon: LifeBuoy },

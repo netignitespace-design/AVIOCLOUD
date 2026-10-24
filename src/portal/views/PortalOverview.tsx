@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from '../../router/RouterContext';
 import { usePortalAuth } from '../../context/PortalAuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { OverviewDashboardData, ClientProject } from '../types';
+import { OverviewDashboardData, ClientProject, ClientManagementService } from '../types';
 import { ProjectPipeline } from '../../components/ProjectPipeline';
 import {
   Globe,
@@ -13,7 +13,9 @@ import {
   AlertCircle,
   Loader2,
   Calendar,
-  Clock
+  Clock,
+  Server,
+  CheckCircle2
 } from 'lucide-react';
 
 export function PortalOverview() {
@@ -23,6 +25,7 @@ export function PortalOverview() {
 
   const [data, setData] = useState<OverviewDashboardData | null>(null);
   const [activeProject, setActiveProject] = useState<ClientProject | null>(null);
+  const [managementServices, setManagementServices] = useState<ClientManagementService[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,9 +35,10 @@ export function PortalOverview() {
     async function fetchOverviewAndProjects() {
       try {
         setIsLoading(true);
-        const [overviewRes, projectsRes] = await Promise.all([
+        const [overviewRes, projectsRes, servicesRes] = await Promise.all([
           fetch('/api/portal/overview', { headers: { Authorization: `Bearer ${token}` } }),
           fetch('/api/portal/projects', { headers: { Authorization: `Bearer ${token}` } }),
+          fetch('/api/portal/services', { headers: { Authorization: `Bearer ${token}` } }),
         ]);
 
         if (!overviewRes.ok) throw new Error('Failed to load overview data');
@@ -49,6 +53,13 @@ export function PortalOverview() {
             // Pick active project
             const active = projectsJson.projects.find((p: ClientProject) => p.stage !== 'Completed') || projectsJson.projects[0];
             setActiveProject(active);
+          }
+        }
+
+        if (servicesRes.ok) {
+          const servicesJson = await servicesRes.json();
+          if (servicesJson.success && Array.isArray(servicesJson.services)) {
+            setManagementServices(servicesJson.services);
           }
         }
       } catch (err: any) {
@@ -225,8 +236,8 @@ export function PortalOverview() {
         </div>
       </div>
 
-      {/* 3. Active Project Visual Pipeline (Prioritized) */}
-      {activeProject ? (
+      {/* 3. Active Project Visual Pipeline & Active Management Services */}
+      {activeProject && (
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between px-1">
             <span
@@ -255,13 +266,86 @@ export function PortalOverview() {
             onViewProject={() => navigate('/portal/projects')}
           />
         </div>
-      ) : (
+      )}
+
+      {/* Active Management Services Card */}
+      {managementServices.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between px-1">
+            <span
+              className={`text-xs font-mono uppercase tracking-wider font-semibold ${
+                isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'
+              }`}
+            >
+              Active Management & Systems Contracts
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate('/portal/website')}
+              className={`text-xs font-medium hover:underline flex items-center gap-1 ${
+                isDark ? 'text-[#A1A1AA] hover:text-[#FFFFFF]' : 'text-[#71717A] hover:text-[#18181B]'
+              }`}
+            >
+              <span>View infrastructure</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {managementServices.map((svc) => (
+              <div
+                key={svc.id}
+                className={`p-5 rounded-2xl border flex flex-col justify-between gap-4 transition-colors ${
+                  isDark
+                    ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]'
+                    : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                      <h4 className="text-sm font-bold">{svc.serviceType}</h4>
+                    </div>
+                    {svc.domain && (
+                      <p className={`text-xs font-mono ${isDark ? 'text-[#A1A1AA]' : 'text-[#71717A]'}`}>
+                        {svc.domain}
+                      </p>
+                    )}
+                  </div>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 font-semibold uppercase">
+                    {svc.serviceStatus}
+                  </span>
+                </div>
+
+                <div className="pt-3 border-t border-inherit flex items-center justify-between">
+                  <span className="text-xs font-extrabold">
+                    R{(svc.agreedPriceCents / 100).toLocaleString()}{' '}
+                    <span className={`text-[10px] font-normal ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+                      /{svc.billingInterval}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/portal/support')}
+                    className="text-[11px] font-semibold hover:underline"
+                  >
+                    Request update
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!activeProject && managementServices.length === 0 && (
         <div
           className={`p-6 rounded-2xl border text-center ${
             isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
           }`}
         >
-          <p className="text-xs opacity-70">No active development project in progress.</p>
+          <p className="text-xs opacity-70">No active development project or management contract in progress.</p>
         </div>
       )}
 

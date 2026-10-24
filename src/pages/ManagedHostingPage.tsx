@@ -1,9 +1,32 @@
-import React from 'react';
-import { Link } from '../router/RouterContext';
+import React, { useState, useEffect } from 'react';
+import { useRouter } from '../router/RouterContext';
 import { SEOHead } from '../components/SEOHead';
 import { ArrowRight, ArrowDown, Check, Server, RefreshCw, LayoutDashboard } from 'lucide-react';
+import { ManagementOnboardingModal } from '../components/ManagementOnboardingModal';
 
 export function ManagedHostingPage() {
+  const { getSearchParam } = useRouter();
+  const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState(false);
+  const [selectedModalService, setSelectedModalService] = useState<string>('Managed Hosting');
+
+  const handleOpenOnboarding = (serviceName: string) => {
+    setSelectedModalService(serviceName);
+    setIsOnboardingModalOpen(true);
+  };
+
+  useEffect(() => {
+    const serviceParam = getSearchParam('service');
+    if (serviceParam === 'managed-hosting') {
+      handleOpenOnboarding('Managed Hosting');
+    } else if (serviceParam === 'website-care') {
+      handleOpenOnboarding('Website Care');
+    } else if (serviceParam === 'systems-management' || serviceParam === 'existing-system') {
+      handleOpenOnboarding('Systems Management');
+    } else if (getSearchParam('onboarding') === 'true') {
+      handleOpenOnboarding('Not sure — help me choose');
+    }
+  }, []);
+
   const handleScrollToPlans = (e: React.MouseEvent) => {
     e.preventDefault();
     const element = document.getElementById('plans');
@@ -189,13 +212,14 @@ export function ManagedHostingPage() {
               </div>
 
               <div className="pt-6 mt-6 border-t border-[#E2E2E2] dark:border-[#303030]">
-                <Link
-                  href="/contact?service=managed-hosting"
-                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] dark:text-[#090909] transition-colors shadow-sm"
+                <button
+                  type="button"
+                  onClick={() => handleOpenOnboarding('Managed Hosting')}
+                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] dark:text-[#090909] transition-colors shadow-sm cursor-pointer"
                 >
                   <span>Enquire about hosting</span>
                   <ArrowRight className="w-4 h-4 text-current" />
-                </Link>
+                </button>
               </div>
             </div>
 
@@ -254,13 +278,14 @@ export function ManagedHostingPage() {
               </div>
 
               <div className="pt-6 mt-6 border-t border-[#E2E2E2] dark:border-[#303030]">
-                <Link
-                  href="/contact?service=website-care"
-                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] dark:text-[#090909] transition-colors shadow-sm"
+                <button
+                  type="button"
+                  onClick={() => handleOpenOnboarding('Website Care')}
+                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] dark:text-[#090909] transition-colors shadow-sm cursor-pointer"
                 >
                   <span>Choose Website Care</span>
                   <ArrowRight className="w-4 h-4 text-current" />
-                </Link>
+                </button>
               </div>
             </div>
 
@@ -319,13 +344,14 @@ export function ManagedHostingPage() {
               </div>
 
               <div className="pt-6 mt-6 border-t border-[#E2E2E2] dark:border-[#303030]">
-                <Link
-                  href="/contact?service=systems-management"
-                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] dark:text-[#090909] transition-colors shadow-sm"
+                <button
+                  type="button"
+                  onClick={() => handleOpenOnboarding('Systems Management')}
+                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] dark:text-[#090909] transition-colors shadow-sm cursor-pointer"
                 >
                   <span>Discuss your system</span>
                   <ArrowRight className="w-4 h-4 text-current" />
-                </Link>
+                </button>
               </div>
             </div>
           </div>
@@ -346,13 +372,14 @@ export function ManagedHostingPage() {
             </div>
 
             <div className="shrink-0">
-              <Link
-                href="/contact?service=existing-system"
-                className="group inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] font-bold text-xs uppercase tracking-wider transition-colors shadow-sm whitespace-nowrap"
+              <button
+                type="button"
+                onClick={() => handleOpenOnboarding('Systems Management')}
+                className="group inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] font-bold text-xs uppercase tracking-wider transition-colors shadow-sm whitespace-nowrap cursor-pointer"
               >
                 <span>Discuss your setup</span>
                 <ArrowRight className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-x-0.5" />
-              </Link>
+              </button>
             </div>
           </div>
         </div>
@@ -368,16 +395,24 @@ export function ManagedHostingPage() {
             Tell us what needs managing, and we'll help you work out the next step.
           </p>
           <div className="pt-2">
-            <Link
-              href="/contact"
-              className="group inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] focus:ring-offset-2"
+            <button
+              type="button"
+              onClick={() => handleOpenOnboarding('Not sure — help me choose')}
+              className="group inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] focus:ring-offset-2 cursor-pointer"
             >
               <span>Talk to AVIO CLOUD</span>
               <ArrowRight className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-x-0.5" />
-            </Link>
+            </button>
           </div>
         </div>
       </section>
+
+      {/* 3-Step Management Onboarding Modal Funnel */}
+      <ManagementOnboardingModal
+        isOpen={isOnboardingModalOpen}
+        onClose={() => setIsOnboardingModalOpen(false)}
+        initialService={selectedModalService}
+      />
     </>
   );
 }

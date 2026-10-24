@@ -16,10 +16,14 @@ export function PortalApp() {
 
   // Route protection
   useEffect(() => {
-    if (!isLoading && !user) {
-      navigate('/login');
+    if (!isLoading) {
+      if (!user) {
+        navigate(`/login?redirect=${encodeURIComponent(path)}`);
+      } else if (user.role === 'pending') {
+        navigate('/pending-activation');
+      }
     }
-  }, [user, isLoading, navigate]);
+  }, [user, isLoading, path, navigate]);
 
   if (isLoading) {
     return (
@@ -32,7 +36,7 @@ export function PortalApp() {
     );
   }
 
-  if (!user) {
+  if (!user || user.role === 'pending') {
     return null; // Will redirect via useEffect
   }
 

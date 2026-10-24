@@ -7,6 +7,26 @@ import { createExpressApp } from './server/app.js';
 
 dotenv.config();
 
+// Auto-sync Supabase environment variables so the user never has to enter duplicate credentials
+const resolvedSupabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+if (resolvedSupabaseUrl) {
+  process.env.VITE_SUPABASE_URL = resolvedSupabaseUrl;
+  process.env.SUPABASE_URL = resolvedSupabaseUrl;
+}
+
+const resolvedSupabaseKey =
+  process.env.VITE_SUPABASE_ANON_KEY ||
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  process.env.SUPABASE_ANON_KEY ||
+  process.env.SUPABASE_PUBLISHABLE_KEY;
+
+if (resolvedSupabaseKey) {
+  process.env.VITE_SUPABASE_ANON_KEY = resolvedSupabaseKey;
+  process.env.SUPABASE_ANON_KEY = resolvedSupabaseKey;
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY = resolvedSupabaseKey;
+  process.env.SUPABASE_PUBLISHABLE_KEY = resolvedSupabaseKey;
+}
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 async function startServer() {
