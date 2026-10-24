@@ -100,6 +100,23 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Subtle typewriter cursor blink */
+@keyframes typewriterCursorBlink {
+  0%, 45% {
+    opacity: 1;
+  }
+  50%, 95% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.animate-cursor-blink {
+  animation: typewriterCursorBlink 0.85s steps(1) infinite;
+}
+
 /* Minimalist text selection */
 ::selection {
   background-color: #171717;

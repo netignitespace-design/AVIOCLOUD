@@ -1,9 +1,115 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from '../router/RouterContext';
 import { SEOHead } from '../components/SEOHead';
 import { PORTFOLIO_PROJECTS } from '../data/portfolio';
 import { ArrowUpRight, ArrowRight, Monitor, Server } from 'lucide-react';
 import { motion } from 'motion/react';
+
+const TYPEWRITER_WORDS = ['websites', 'systems', 'platforms'] as const;
+
+function HeroTypewriter() {
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => {
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+    return false;
+  });
+
+  const [displayedText, setDisplayedText] = useState(() =>
+    prefersReducedMotion ? 'websites' : ''
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    const handleChange = (e: MediaQueryListEvent) => {
+      setPrefersReducedMotion(e.matches);
+      if (e.matches) {
+        setDisplayedText('websites');
+      }
+    };
+
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
+
+  useEffect(() => {
+    if (prefersReducedMotion) {
+      setDisplayedText('websites');
+      return;
+    }
+
+    let wordIdx = 0;
+    let charIdx = 0;
+    let isDeleting = false;
+    let timerId: ReturnType<typeof setTimeout>;
+
+    const tick = () => {
+      const currentWord = TYPEWRITER_WORDS[wordIdx];
+
+      if (!isDeleting) {
+        charIdx++;
+        setDisplayedText(currentWord.slice(0, charIdx));
+
+        if (charIdx === currentWord.length) {
+          isDeleting = true;
+          timerId = setTimeout(tick, 800); // 650–900 ms pause after completing word
+        } else {
+          timerId = setTimeout(tick, 75); // 65–85 ms typing speed
+        }
+      } else {
+        charIdx--;
+        setDisplayedText(currentWord.slice(0, charIdx));
+
+        if (charIdx === 0) {
+          isDeleting = false;
+          wordIdx = (wordIdx + 1) % TYPEWRITER_WORDS.length;
+          timerId = setTimeout(tick, 220); // 150–250 ms pause before next word
+        } else {
+          timerId = setTimeout(tick, 40); // 35–50 ms deleting speed
+        }
+      }
+    };
+
+    // Initial short pause on hero mount
+    timerId = setTimeout(tick, 250);
+
+    return () => {
+      clearTimeout(timerId);
+    };
+  }, [prefersReducedMotion]);
+
+  if (prefersReducedMotion) {
+    return (
+      <span className="inline-block text-[#171717] dark:text-[#F5F5F5]">
+        websites
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-grid text-left align-baseline">
+      {/* Sizer: reserves width & height of longest word 'platforms' + cursor to prevent layout shifts */}
+      <span
+        aria-hidden="true"
+        className="invisible opacity-0 select-none pointer-events-none row-start-1 col-start-1"
+      >
+        platforms
+        <span className="inline-block w-[2.5px] sm:w-[3px] lg:w-[3.5px] ml-1 sm:ml-1.5">&nbsp;</span>
+      </span>
+
+      {/* Visible animated text */}
+      <span className="row-start-1 col-start-1 inline-flex items-baseline">
+        <span>{displayedText}</span>
+        <span
+          aria-hidden="true"
+          className="inline-block w-[2.5px] sm:w-[3px] lg:w-[3.5px] h-[0.84em] bg-[#171717] dark:bg-[#F5F5F5] ml-1 sm:ml-1.5 align-baseline animate-cursor-blink"
+        />
+      </span>
+    </span>
+  );
+}
 
 export function HomePage() {
   const selectedProjects = PORTFOLIO_PROJECTS.slice(0, 3);
@@ -29,16 +135,25 @@ export function HomePage() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-            className="flex flex-col items-center text-center max-w-3xl mx-auto"
+            className="flex flex-col items-center text-center max-w-4xl mx-auto"
           >
             {/* Eyebrow */}
             <span className="text-xs font-mono font-medium text-[#666666] dark:text-[#A3A3A3] tracking-wider uppercase mb-3 sm:mb-4">
               DIGITAL SOLUTIONS FOR BUSINESS
             </span>
 
-            {/* Centralized Headline */}
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5] leading-[1.08] text-balance mb-4 sm:mb-5 text-center">
-              Better websites. Smarter systems. More room to grow.
+            {/* Centralized Headline with Polished Typewriter Animation & Static Sub-headline */}
+            <h1 className="text-[2.45rem] sm:text-[3.35rem] lg:text-[4.15rem] font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5] leading-[1.08] mb-4 sm:mb-5 text-center">
+              <span className="sr-only">Better websites. Built for your business.</span>
+              <span aria-hidden="true" className="block">
+                <span className="inline-flex items-baseline justify-center sm:whitespace-nowrap">
+                  <span>Better&nbsp;</span>
+                  <HeroTypewriter />
+                </span>
+                <span className="block mt-1 sm:mt-1.5 text-[#171717] dark:text-[#F5F5F5]">
+                  Built for your business.
+                </span>
+              </span>
             </h1>
 
             {/* Centralized Supporting Copy */}
