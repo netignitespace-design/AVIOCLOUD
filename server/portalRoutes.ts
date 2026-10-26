@@ -2,7 +2,8 @@ import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { dbManager, UserProfile } from './db.js';
 import { paymentGatewayService } from './paymentGateway.js';
-import { getSupabaseAdmin, getSupabaseClient } from './supabase.js';
+import { getSupabaseAdmin, getSupabaseClient, isSupabasePrivilegedConfigured } from './supabase.js';
+import { authLoginLimiter, passwordResetLimiter } from './rateLimiter.js';
 
 export const portalRouter = Router();
 
@@ -197,7 +198,7 @@ export function requireActiveClientAuth(req: AuthenticatedRequest, res: Response
 // 1. Authentication Endpoints
 // ==========================================
 
-portalRouter.post('/auth/login', async (req: Request, res: Response) => {
+portalRouter.post('/auth/login', authLoginLimiter, async (req: Request, res: Response) => {
   try {
     const { email, password } = req.body || {};
     if (!email || !password) {
@@ -364,7 +365,7 @@ portalRouter.post('/auth/profile', requirePortalAuth, (req: AuthenticatedRequest
   }
 });
 
-portalRouter.post('/auth/forgot-password', async (req: Request, res: Response) => {
+portalRouter.post('/auth/forgot-password', passwordResetLimiter, async (req: Request, res: Response) => {
   try {
     const { email } = req.body || {};
     if (!email || typeof email !== 'string') {
@@ -1087,17 +1088,25 @@ portalRouter.post('/payments/checkout-session', requirePortalAuth, (req: Authent
   }
 });
 
-// Webhook endpoint with HMAC signature verification & idempotent processing
+// Webhook endpoint with fail-closed HMAC signature verification & idempotent processing
 portalRouter.post('/payments/webhook/:provider', (req: Request, res: Response) => {
   try {
-    const provider = req.params.provider.toLowerCase();
-    const signature = (req.headers['x-webhook-signature'] || req.headers['x-paystack-signature'] || req.headers['stripe-signature']) as string;
+    const provider = (req.params.provider || '').toLowerCase().trim();
+    const signature = (
+      req.headers['x-webhook-signature'] ||
+      req.headers['x-paystack-signature'] ||
+      req.headers['stripe-signature'] ||
+      req.headers['x-yoco-signature']
+    ) as string | undefined;
 
     const rawBody = (req as any).rawBody || JSON.stringify(req.body);
-    const isValid = paymentGatewayService.verifyWebhookSignature(rawBody, signature);
+    const verification = paymentGatewayService.verifyWebhookSignatureForProvider(provider, rawBody, signature);
 
-    if (!isValid && process.env.NODE_ENV === 'production') {
-      return res.status(401).json({ success: false, error: 'Invalid webhook signature.' });
+    if (!verification.valid) {
+      return res.status(401).json({
+        success: false,
+        error: verification.reason || 'Invalid webhook signature.',
+      });
     }
 
     const payload = req.body;

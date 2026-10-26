@@ -1,9 +1,28 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from '../router/RouterContext';
 import { SEOHead } from '../components/SEOHead';
 import { Monitor, LayoutDashboard, Code2, ArrowRight, ArrowDown } from 'lucide-react';
+import { DesignInquiryModal } from '../components/DesignInquiryModal';
 
 export function WebsiteDesignPage() {
+  const [isInquiryModalOpen, setIsInquiryModalOpen] = useState(false);
+  const [selectedModalService, setSelectedModalService] = useState('Website Design');
+
+  const handleOpenInquiry = (service: string) => {
+    setSelectedModalService(service);
+    setIsInquiryModalOpen(true);
+  };
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const serviceParam = params.get('service') || params.get('inquire');
+      if (serviceParam) {
+        handleOpenInquiry(serviceParam);
+      }
+    }
+  }, []);
+
   const handleScrollToServices = (e: React.MouseEvent) => {
     e.preventDefault();
     const element = document.getElementById('services');
@@ -79,7 +98,10 @@ export function WebsiteDesignPage() {
           {/* Three Cards Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
             {/* Card One: Website Design */}
-            <div className="flex flex-col justify-between p-8 sm:p-10 rounded-3xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] transition-all duration-200 shadow-xs">
+            <div
+              onClick={() => handleOpenInquiry('Website Design')}
+              className="flex flex-col justify-between p-8 sm:p-10 rounded-3xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] transition-all duration-200 shadow-xs cursor-pointer group"
+            >
               <div className="flex flex-col gap-6">
                 {/* Icon & Label */}
                 <div className="w-12 h-12 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] flex items-center justify-center text-[#171717] dark:text-[#F5F5F5] shadow-2xs">
@@ -123,18 +145,25 @@ export function WebsiteDesignPage() {
 
               {/* Card CTA */}
               <div className="pt-8 mt-8 border-t border-[#E2E2E2] dark:border-[#303030]">
-                <Link
-                  href="/contact?service=website-design"
-                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] dark:text-[#090909] transition-colors shadow-sm"
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleOpenInquiry('Website Design');
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] dark:text-[#090909] transition-colors shadow-sm cursor-pointer"
                 >
                   <span>Start a Website Project</span>
                   <ArrowRight className="w-4 h-4 text-current" />
-                </Link>
+                </button>
               </div>
             </div>
 
             {/* Card Two: Dashboards & Internal Platforms */}
-            <div className="flex flex-col justify-between p-8 sm:p-10 rounded-3xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] transition-all duration-200 shadow-xs">
+            <div
+              onClick={() => handleOpenInquiry('Dashboards & Internal Platforms')}
+              className="flex flex-col justify-between p-8 sm:p-10 rounded-3xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] transition-all duration-200 shadow-xs cursor-pointer group"
+            >
               <div className="flex flex-col gap-6">
                 {/* Icon & Label */}
                 <div className="w-12 h-12 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] flex items-center justify-center text-[#171717] dark:text-[#F5F5F5] shadow-2xs">
@@ -178,18 +207,25 @@ export function WebsiteDesignPage() {
 
               {/* Card CTA */}
               <div className="pt-8 mt-8 border-t border-[#E2E2E2] dark:border-[#303030]">
-                <Link
-                  href="/contact?service=dashboards"
-                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] dark:text-[#090909] transition-colors shadow-sm"
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleOpenInquiry('Dashboards & Internal Platforms');
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] dark:text-[#090909] transition-colors shadow-sm cursor-pointer"
                 >
                   <span>Discuss Your Platform</span>
                   <ArrowRight className="w-4 h-4 text-current" />
-                </Link>
+                </button>
               </div>
             </div>
 
             {/* Card Three: Custom Development */}
-            <div className="flex flex-col justify-between p-8 sm:p-10 rounded-3xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] transition-all duration-200 shadow-xs">
+            <div
+              onClick={() => handleOpenInquiry('Custom Development')}
+              className="flex flex-col justify-between p-8 sm:p-10 rounded-3xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] transition-all duration-200 shadow-xs cursor-pointer group"
+            >
               <div className="flex flex-col gap-6">
                 {/* Icon & Label */}
                 <div className="w-12 h-12 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] flex items-center justify-center text-[#171717] dark:text-[#F5F5F5] shadow-2xs">
@@ -233,13 +269,17 @@ export function WebsiteDesignPage() {
 
               {/* Card CTA */}
               <div className="pt-8 mt-8 border-t border-[#E2E2E2] dark:border-[#303030]">
-                <Link
-                  href="/contact?service=custom-development"
-                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] dark:text-[#090909] transition-colors shadow-sm"
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleOpenInquiry('Custom Development');
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] dark:text-[#090909] transition-colors shadow-sm cursor-pointer"
                 >
                   <span>Book a Discovery Call</span>
                   <ArrowRight className="w-4 h-4 text-current" />
-                </Link>
+                </button>
               </div>
             </div>
           </div>
@@ -323,17 +363,31 @@ export function WebsiteDesignPage() {
           <p className="text-base sm:text-lg text-[#666666] dark:text-[#A3A3A3] max-w-xl leading-relaxed text-balance">
             Tell us about your goals, timeline, and requirements. We will recommend the best approach and provide a clear quotation.
           </p>
-          <div className="pt-2">
-            <Link
-              href="/contact"
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm hover:shadow-md"
+          <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">
+            <button
+              type="button"
+              onClick={() => handleOpenInquiry('Website Design')}
+              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm hover:shadow-md cursor-pointer"
             >
               <span>Start a Project</span>
               <ArrowRight className="w-4 h-4 text-current" />
+            </button>
+            <Link
+              href="/contact"
+              className="inline-flex items-center gap-2 px-6 py-4 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#202020] hover:bg-[#F1F1F1] dark:hover:bg-[#303030] text-[#171717] dark:text-[#F5F5F5] font-semibold text-xs uppercase tracking-wider transition-all"
+            >
+              <span>General Inquiries</span>
             </Link>
           </div>
         </div>
       </section>
+
+      {/* Design Services Inquiry Modal */}
+      <DesignInquiryModal
+        isOpen={isInquiryModalOpen}
+        onClose={() => setIsInquiryModalOpen(false)}
+        initialService={selectedModalService}
+      />
     </>
   );
 }

@@ -104,10 +104,6 @@ export function Footer() {
               Terms & Conditions
             </Link>
             <span aria-hidden="true" className="text-[#D4D4D4] dark:text-[#404040]">·</span>
-            <Link href="/admin/login" className="hover:text-[#171717] dark:hover:text-[#F5F5F5] text-[#858585] dark:text-[#737373] transition-colors">
-              Admin login
-            </Link>
-            <span aria-hidden="true" className="text-[#D4D4D4] dark:text-[#404040]">·</span>
             <ThemeToggle showLabel={true} className="py-0.5 px-2 text-[11px]" />
           </div>
         </div>

@@ -301,6 +301,7 @@ export interface ManagementLead {
   preferredContactMethod?: string;
   status: ManagementLeadStatus;
   sourcePage: string;
+  leadType?: 'management' | 'design' | 'project' | 'general';
   assignedAdminId?: string;
   assignedAdminName?: string;
   internalNotes?: string;

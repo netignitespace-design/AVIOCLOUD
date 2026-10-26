@@ -4,15 +4,10 @@ import { SEOHead } from '../components/SEOHead';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Shield } from 'lucide-react';
 
-interface LoginPageProps {
-  isAdminMode?: boolean;
-}
-
-export function LoginPage({ isAdminMode = false }: LoginPageProps) {
+export function LoginPage() {
   const { user, login, updateUser, requestPasswordReset, isLoading: authLoading } = usePortalAuth();
-  const { path, navigate, getSearchParam } = useRouter();
+  const { navigate, getSearchParam } = useRouter();
 
-  const isInitialAdmin = isAdminMode || path === '/admin/login';
   const returnUrl = getSearchParam('redirect');
 
   const [email, setEmail] = useState('');
@@ -77,7 +72,7 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
       if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//')) {
         return returnUrl;
       }
-      return '/admin';
+      return '/admin/dashboard';
     } else if (role === 'client') {
       if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//') && !returnUrl.startsWith('/admin')) {
         return returnUrl;
@@ -200,9 +195,9 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
   return (
     <>
       <SEOHead
-        title={isInitialAdmin ? 'Admin Sign In | AVIO CLOUD' : 'Sign In | AVIO CLOUD'}
-        description="Sign in to your AVIO CLOUD management client portal or administrative console."
-        path={isInitialAdmin ? '/admin/login' : '/login'}
+        title="Sign In"
+        description="Sign in to your AVIO CLOUD management client portal."
+        path="/login"
       />
 
       <section className="py-6 sm:py-8 md:py-10 bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] flex-grow flex items-center justify-center px-4 transition-colors duration-200">
@@ -340,21 +335,11 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
               <div>
                 {/* Standard Login Header */}
                 <div className="flex flex-col gap-1.5 mb-5 text-center sm:text-left">
-                  {isInitialAdmin && (
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center gap-1">
-                        <Shield className="w-3 h-3" />
-                        <span>Operations Console</span>
-                      </span>
-                    </div>
-                  )}
                   <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
-                    {isInitialAdmin ? 'Admin sign in' : 'Welcome back'}
+                    Welcome back
                   </h1>
                   <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
-                    {isInitialAdmin
-                      ? 'Authenticate with your administrator credentials.'
-                      : 'Sign in to access your AVIO CLOUD client portal.'}
+                    Sign in to access your AVIO CLOUD client portal.
                   </p>
                 </div>
 
@@ -453,35 +438,6 @@ export function LoginPage({ isAdminMode = false }: LoginPageProps) {
                     <span>{isSubmitting ? 'Authenticating...' : 'Sign in'}</span>
                   </button>
                 </form>
-
-                {/* Footer notes */}
-                <div className="mt-4 pt-3.5 border-t border-[#E2E2E2] dark:border-[#252525] text-center">
-                  <p className="text-[11px] text-[#858585] dark:text-[#737373] leading-relaxed">
-                    {isInitialAdmin ? (
-                      <span>
-                        Client portal user?{' '}
-                        <button
-                          type="button"
-                          onClick={() => navigate('/login')}
-                          className="font-semibold text-[#171717] dark:text-[#F5F5F5] hover:underline cursor-pointer"
-                        >
-                          Sign in to Client Portal
-                        </button>
-                      </span>
-                    ) : (
-                      <span>
-                        AVIO Staff member?{' '}
-                        <button
-                          type="button"
-                          onClick={() => navigate('/admin/login')}
-                          className="font-semibold text-[#171717] dark:text-[#F5F5F5] hover:underline cursor-pointer"
-                        >
-                          Sign in to Admin Console
-                        </button>
-                      </span>
-                    )}
-                  </p>
-                </div>
               </div>
             )}
           </div>

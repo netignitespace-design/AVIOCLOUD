@@ -289,6 +289,7 @@ export interface ManagementLead {
   preferredContactMethod?: string;
   status: ManagementLeadStatus;
   sourcePage: string;
+  leadType?: 'management' | 'design' | 'project' | 'general';
   assignedAdminId?: string;
   assignedAdminName?: string;
   internalNotes?: string;
@@ -2217,6 +2218,7 @@ export class DatabaseManager {
     requirements: string;
     preferredContactMethod?: string;
     sourcePage?: string;
+    leadType?: 'management' | 'design' | 'project';
   }): { success: boolean; lead?: ManagementLead; error?: string } {
     if (!data.fullName?.trim() || !data.email?.trim() || !data.phone?.trim() || !data.requestedService?.trim() || !data.requirements?.trim()) {
       return { success: false, error: 'Full name, email address, phone/WhatsApp, service, and requirements are mandatory.' };
@@ -2243,6 +2245,7 @@ export class DatabaseManager {
       preferredContactMethod: data.preferredContactMethod || 'Email',
       status: 'new',
       sourcePage: data.sourcePage || '/managed-hosting',
+      leadType: data.leadType || 'management',
       internalNotes: '',
       agreementStatus: 'none',
       paymentStatus: 'none',
@@ -2261,6 +2264,135 @@ export class DatabaseManager {
       action: 'MANAGEMENT_LEAD_SUBMITTED',
       description: `New Management inquiry submitted by ${newLead.fullName} for ${newLead.requestedService}`,
       metadata: { requestedService: newLead.requestedService, businessName: newLead.businessName },
+    });
+
+    this.save();
+    return { success: true, lead: newLead };
+  }
+
+  public createDesignLead(data: {
+    fullName: string;
+    email: string;
+    phone: string;
+    businessName?: string;
+    requestedService: string;
+    websiteUrl?: string;
+    requirements: string;
+    preferredContactMethod?: string;
+    sourcePage?: string;
+  }): { success: boolean; lead?: ManagementLead; error?: string } {
+    if (!data.fullName?.trim() || !data.email?.trim() || !data.phone?.trim() || !data.requestedService?.trim() || !data.requirements?.trim()) {
+      return { success: false, error: 'Full name, email address, phone/WhatsApp number, service, and project description are required.' };
+    }
+
+    const cleanEmail = data.email.toLowerCase().trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return { success: false, error: 'Please provide a valid email address.' };
+    }
+
+    // De-duplication check: if identical lead submitted in past 60s, return existing lead
+    const oneMinuteAgo = Date.now() - 60 * 1000;
+    const existing = this.data.managementLeads.find(
+      (l) =>
+        l.normalizedEmail === cleanEmail &&
+        l.requestedService === data.requestedService.trim() &&
+        new Date(l.createdAt).getTime() > oneMinuteAgo
+    );
+    if (existing) {
+      return { success: true, lead: existing };
+    }
+
+    const now = new Date().toISOString();
+    const leadId = `lead_design_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+
+    const newLead: ManagementLead = {
+      id: leadId,
+      fullName: data.fullName.trim(),
+      email: cleanEmail,
+      normalizedEmail: cleanEmail,
+      phone: data.phone.trim(),
+      businessName: data.businessName?.trim() || undefined,
+      requestedService: data.requestedService.trim(),
+      websiteUrl: data.websiteUrl?.trim() || undefined,
+      requirements: data.requirements.trim(),
+      preferredContactMethod: data.preferredContactMethod || 'Email',
+      status: 'new',
+      sourcePage: data.sourcePage || '/website-design',
+      leadType: 'design',
+      internalNotes: 'Design Services inquiry submitted from /website-design',
+      agreementStatus: 'none',
+      paymentStatus: 'none',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.data.managementLeads.unshift(newLead);
+
+    this.addAuditLog({
+      actorId: 'public_visitor',
+      actorName: newLead.fullName,
+      actorRole: 'client',
+      targetType: 'lead' as any,
+      targetId: newLead.id,
+      action: 'DESIGN_LEAD_SUBMITTED',
+      description: `New Design inquiry submitted by ${newLead.fullName} for ${newLead.requestedService}`,
+      metadata: { requestedService: newLead.requestedService, businessName: newLead.businessName, sourcePage: newLead.sourcePage },
+    });
+
+    this.save();
+    return { success: true, lead: newLead };
+  }
+
+  public createGeneralEnquiry(data: {
+    fullName: string;
+    email: string;
+    phone?: string;
+    enquiryType: string;
+    message: string;
+    sourcePage?: string;
+  }): { success: boolean; lead?: ManagementLead; error?: string } {
+    if (!data.fullName?.trim() || !data.email?.trim() || !data.enquiryType?.trim() || !data.message?.trim()) {
+      return { success: false, error: 'Full name, email address, enquiry type, and message are required.' };
+    }
+
+    const cleanEmail = data.email.toLowerCase().trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return { success: false, error: 'Please provide a valid email address.' };
+    }
+
+    const now = new Date().toISOString();
+    const leadId = `lead_contact_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+
+    const newLead: ManagementLead = {
+      id: leadId,
+      fullName: data.fullName.trim(),
+      email: cleanEmail,
+      normalizedEmail: cleanEmail,
+      phone: data.phone?.trim() || '',
+      requestedService: data.enquiryType.trim(),
+      requirements: data.message.trim(),
+      preferredContactMethod: 'Email',
+      status: 'new',
+      sourcePage: data.sourcePage || '/contact',
+      leadType: 'general',
+      internalNotes: `General enquiry: ${data.enquiryType.trim()} submitted from /contact`,
+      agreementStatus: 'none',
+      paymentStatus: 'none',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.data.managementLeads.unshift(newLead);
+
+    this.addAuditLog({
+      actorId: 'public_visitor',
+      actorName: newLead.fullName,
+      actorRole: 'client',
+      targetType: 'lead' as any,
+      targetId: newLead.id,
+      action: 'GENERAL_ENQUIRY_SUBMITTED',
+      description: `New general enquiry (${newLead.requestedService}) from ${newLead.fullName}`,
+      metadata: { enquiryType: newLead.requestedService, email: newLead.email },
     });
 
     this.save();

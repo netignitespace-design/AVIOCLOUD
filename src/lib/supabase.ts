@@ -12,8 +12,13 @@ const supabaseKey =
   (import.meta.env as any).SUPABASE_PUBLISHABLE_KEY ||
   '';
 
+const isPlaceholderUrl = !supabaseUrl || supabaseUrl.includes('your-project') || supabaseUrl.includes('placeholder');
+const isPlaceholderKey = !supabaseKey || supabaseKey.includes('your_') || supabaseKey.includes('placeholder');
+
+export const isClientSupabaseConfigured = Boolean(!isPlaceholderUrl && !isPlaceholderKey);
+
 export const supabase: SupabaseClient | null =
-  supabaseUrl && supabaseKey
+  isClientSupabaseConfigured && supabaseUrl && supabaseKey
     ? createClient(supabaseUrl, supabaseKey, {
         auth: {
           persistSession: true,
@@ -23,5 +28,3 @@ export const supabase: SupabaseClient | null =
         },
       })
     : null;
-
-export const isClientSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);

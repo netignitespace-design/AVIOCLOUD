@@ -17,22 +17,42 @@ function resolveCredentials() {
 
 export function isSupabaseConfigured(): boolean {
   const { supabaseUrl, serviceRoleKey, anonOrPublishableKey } = resolveCredentials();
-  return Boolean(supabaseUrl && (serviceRoleKey || anonOrPublishableKey));
+  if (!supabaseUrl || supabaseUrl.includes('your-project') || supabaseUrl.includes('placeholder')) {
+    return false;
+  }
+  const keyToUse = serviceRoleKey || anonOrPublishableKey;
+  if (!keyToUse || keyToUse.includes('your_') || keyToUse.includes('placeholder')) {
+    return false;
+  }
+  return true;
 }
 
 /**
- * Returns a Supabase client with administrative / service-role capabilities if available,
- * or falls back to the public / anon key client if only the publishable key was provided.
+ * Returns true if both Supabase URL and privileged service-role key are configured.
+ */
+export function isSupabasePrivilegedConfigured(): boolean {
+  const { supabaseUrl, serviceRoleKey } = resolveCredentials();
+  if (!supabaseUrl || supabaseUrl.includes('your-project') || supabaseUrl.includes('placeholder')) {
+    return false;
+  }
+  if (!serviceRoleKey || serviceRoleKey.includes('your_') || serviceRoleKey.includes('placeholder')) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Returns a Supabase client initialized strictly with the privileged service_role key.
+ * Never silently substitutes public anonymous or publishable keys.
+ * Returns null if the service-role key is not configured on the server.
  */
 export function getSupabaseAdmin(): SupabaseClient | null {
-  const { supabaseUrl, serviceRoleKey, anonOrPublishableKey } = resolveCredentials();
-  if (!supabaseUrl) return null;
-
-  const keyToUse = serviceRoleKey || anonOrPublishableKey;
-  if (!keyToUse) return null;
+  const { supabaseUrl, serviceRoleKey } = resolveCredentials();
+  if (!supabaseUrl || !serviceRoleKey) return null;
+  if (serviceRoleKey.includes('your_') || serviceRoleKey.includes('placeholder')) return null;
 
   if (!supabaseServiceClient) {
-    supabaseServiceClient = createClient(supabaseUrl, keyToUse, {
+    supabaseServiceClient = createClient(supabaseUrl, serviceRoleKey, {
       auth: {
         autoRefreshToken: false,
         persistSession: false,
@@ -43,16 +63,33 @@ export function getSupabaseAdmin(): SupabaseClient | null {
 }
 
 /**
+ * Returns a Supabase client with administrative / service-role capabilities,
+ * or throws an explicit, actionable error if SUPABASE_SERVICE_ROLE_KEY is missing.
+ */
+export function requireSupabaseAdmin(): SupabaseClient {
+  const admin = getSupabaseAdmin();
+  if (!admin) {
+    throw new Error(
+      'Privileged Supabase operation failed: SUPABASE_SERVICE_ROLE_KEY is missing or invalid on the server. Public anonymous keys cannot be substituted for administrative operations.'
+    );
+  }
+  return admin;
+}
+
+/**
  * Returns a standard Supabase client initialized with the public / anon / publishable key.
  */
 export function getSupabaseClient(): SupabaseClient | null {
-  const { supabaseUrl, serviceRoleKey, anonOrPublishableKey } = resolveCredentials();
-  const keyToUse = anonOrPublishableKey || serviceRoleKey;
-  if (!supabaseUrl || !keyToUse) {
+  const { supabaseUrl, anonOrPublishableKey } = resolveCredentials();
+  if (!supabaseUrl || !anonOrPublishableKey) {
+    return null;
+  }
+  if (anonOrPublishableKey.includes('your_') || anonOrPublishableKey.includes('placeholder')) {
     return null;
   }
   if (!supabaseAnonClient) {
-    supabaseAnonClient = createClient(supabaseUrl, keyToUse);
+    supabaseAnonClient = createClient(supabaseUrl, anonOrPublishableKey);
   }
   return supabaseAnonClient;
 }
+

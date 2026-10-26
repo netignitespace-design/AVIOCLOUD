@@ -39,13 +39,7 @@ function PageRouter() {
   } else if (path === '/login') {
     return (
       <main className="flex-grow">
-        <LoginPage isAdminMode={false} />
-      </main>
-    );
-  } else if (path === '/admin/login') {
-    return (
-      <main className="flex-grow">
-        <LoginPage isAdminMode={true} />
+        <LoginPage />
       </main>
     );
   } else if (path === '/reset-password') {
@@ -96,8 +90,8 @@ function PageRouter() {
 function AppContent() {
   const { path } = useRouter();
 
-  // Admin Operational Console (excluding /admin/login which renders with site header/footer)
-  if (path.startsWith('/admin') && path !== '/admin/login') {
+  // Admin Operational Console (private administrator area at /admin)
+  if (path.startsWith('/admin')) {
     return <AdminPortal />;
   }
 

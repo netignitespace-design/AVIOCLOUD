@@ -42,7 +42,7 @@ export function AdminLayout({
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   const navItems = [
-    { id: 'overview', label: 'Overview', path: '/admin', icon: LayoutDashboard },
+    { id: 'overview', label: 'Overview', path: '/admin/dashboard', icon: LayoutDashboard },
     { id: 'leads', label: 'Management Leads', path: '/admin/leads', icon: UserCheck },
     { id: 'clients', label: 'Clients', path: '/admin/clients', icon: Users },
     { id: 'projects', label: 'Projects', path: '/admin/projects', icon: FolderGit2 },
@@ -53,7 +53,7 @@ export function AdminLayout({
 
   const handleSignOut = async () => {
     await logout();
-    navigate('/login');
+    navigate('/admin');
   };
 
   return (

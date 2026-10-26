@@ -439,9 +439,24 @@ export function AdminLeads() {
                           </td>
 
                           <td className="py-3.5 px-4">
-                            <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium border border-inherit">
-                              {l.requestedService}
-                            </span>
+                            <div className="flex flex-col gap-1 items-start">
+                              <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium border border-inherit">
+                                {l.requestedService}
+                              </span>
+                              {l.sourcePage === '/website-design' || (l as any).leadType === 'design' ? (
+                                <span className="text-[9px] font-mono uppercase tracking-wider text-amber-600 dark:text-amber-400 font-bold">
+                                  Design Project
+                                </span>
+                              ) : (l as any).leadType === 'general' || l.sourcePage === '/contact' ? (
+                                <span className="text-[9px] font-mono uppercase tracking-wider text-purple-600 dark:text-purple-400 font-medium">
+                                  General Enquiry
+                                </span>
+                              ) : (
+                                <span className="text-[9px] font-mono uppercase tracking-wider text-blue-600 dark:text-blue-400 font-medium">
+                                  Management
+                                </span>
+                              )}
+                            </div>
                           </td>
 
                           <td className="py-3.5 px-4">

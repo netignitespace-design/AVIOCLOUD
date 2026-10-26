@@ -42,6 +42,22 @@ export interface FAQItem {
   category?: 'general' | 'design' | 'development' | 'hosting';
 }
 
+export type EnquiryType =
+  | 'General enquiry'
+  | 'Project discussion'
+  | 'Existing client support'
+  | 'Partnership opportunity'
+  | 'Other';
+
+export interface GeneralContactFormData {
+  fullName: string;
+  email: string;
+  phone?: string;
+  enquiryType: EnquiryType;
+  message: string;
+  honeypot?: string;
+}
+
 export interface ContactFormData {
   fullName: string;
   email: string;
