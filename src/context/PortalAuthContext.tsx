@@ -80,6 +80,14 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
     let isMounted = true;
 
     async function initializeSession() {
+      const storedToken = (() => {
+        try {
+          return localStorage.getItem(TOKEN_KEY);
+        } catch {
+          return null;
+        }
+      })();
+
       if (isClientSupabaseConfigured && supabase) {
         try {
           const { data: { session }, error: sessionError } = await supabase.auth.getSession();
@@ -89,51 +97,31 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
 
           if (session?.access_token) {
             const profile = await fetchUserProfile(session.access_token);
-            if (isMounted) {
-              if (profile) {
-                setUser(profile);
-                setToken(session.access_token);
-                try {
-                  localStorage.setItem(TOKEN_KEY, session.access_token);
-                } catch {
-                  // ignore storage error
-                }
-              } else {
-                setUser(null);
-                setToken(null);
-                try {
-                  localStorage.removeItem(TOKEN_KEY);
-                } catch {
-                  // ignore
-                }
+            if (isMounted && profile) {
+              setUser(profile);
+              setToken(session.access_token);
+              try {
+                localStorage.setItem(TOKEN_KEY, session.access_token);
+              } catch {
+                // ignore
+              }
+            } else if (isMounted && storedToken) {
+              const fallbackProfile = await fetchUserProfile(storedToken);
+              if (fallbackProfile) {
+                setUser(fallbackProfile);
+                setToken(storedToken);
               }
             }
-          } else if (token) {
-            // Check legacy token if no active Supabase session
-            const profile = await fetchUserProfile(token);
-            if (isMounted) {
-              if (profile) {
-                setUser(profile);
-              } else {
-                setUser(null);
-                setToken(null);
-                try {
-                  localStorage.removeItem(TOKEN_KEY);
-                } catch {
-                  // ignore
-                }
-              }
-            }
-          } else {
-            if (isMounted) {
-              setUser(null);
+          } else if (storedToken) {
+            // Check stored token if Supabase client storage has not loaded yet
+            const profile = await fetchUserProfile(storedToken);
+            if (isMounted && profile) {
+              setUser(profile);
+              setToken(storedToken);
             }
           }
         } catch (err) {
           console.warn('Session restoration failed:', err);
-          if (isMounted) {
-            setUser(null);
-          }
         } finally {
           if (isMounted) {
             setIsLoading(false);
@@ -141,20 +129,11 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
         }
       } else {
         // Fallback when Supabase is not configured on client
-        if (token) {
-          const profile = await fetchUserProfile(token);
-          if (isMounted) {
-            if (profile) {
-              setUser(profile);
-            } else {
-              setUser(null);
-              setToken(null);
-              try {
-                localStorage.removeItem(TOKEN_KEY);
-              } catch {
-                // ignore
-              }
-            }
+        if (storedToken) {
+          const profile = await fetchUserProfile(storedToken);
+          if (isMounted && profile) {
+            setUser(profile);
+            setToken(storedToken);
           }
         }
         if (isMounted) {
@@ -188,15 +167,6 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
               setUser(profile);
             }
           }
-        } else if (event === 'SIGNED_OUT') {
-          setUser(null);
-          setToken(null);
-          setIsRecoveryMode(false);
-          try {
-            localStorage.removeItem(TOKEN_KEY);
-          } catch {
-            // ignore
-          }
         }
       });
       authListener = data.subscription;
@@ -208,7 +178,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
         authListener.unsubscribe();
       }
     };
-  }, [fetchUserProfile, token]);
+  }, [fetchUserProfile]);
 
   const login = async (
     email: string,

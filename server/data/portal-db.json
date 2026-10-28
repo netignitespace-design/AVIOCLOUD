@@ -158,6 +158,530 @@
   ],
   "managementLeads": [
     {
+      "id": "lead_contact_1793198212785_998bcd",
+      "fullName": "A",
+      "email": "test@example.co.za",
+      "normalizedEmail": "test@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Hello",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:52.785Z",
+      "updatedAt": "2026-10-28T14:36:52.785Z"
+    },
+    {
+      "id": "lead_1793198210859_319381",
+      "fullName": "Mgmt Tester",
+      "email": "mgmttester@example.com",
+      "normalizedEmail": "mgmttester@example.com",
+      "phone": "+27 83 999 2222",
+      "requestedService": "Managed Hosting",
+      "requirements": "Need our WordPress blog transferred and managed.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/managed-hosting",
+      "leadType": "management",
+      "internalNotes": "",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:50.859Z",
+      "updatedAt": "2026-10-28T14:36:50.859Z"
+    },
+    {
+      "id": "lead_design_1793198210758_55e3b1",
+      "fullName": "Design Tester",
+      "email": "designtester@example.com",
+      "normalizedEmail": "designtester@example.com",
+      "phone": "+27 82 999 1111",
+      "requestedService": "Website Design",
+      "requirements": "We need an e-commerce website designed and developed.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/website-design",
+      "leadType": "design",
+      "internalNotes": "Design Services inquiry submitted from /website-design",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:50.758Z",
+      "updatedAt": "2026-10-28T14:36:50.758Z"
+    },
+    {
+      "id": "lead_contact_1793198210537_a6ba69",
+      "fullName": "David Zuma",
+      "email": "david@example.co.za",
+      "normalizedEmail": "david@example.co.za",
+      "phone": "+27 74 815 0816",
+      "requestedService": "Partnership opportunity",
+      "requirements": "We are looking to partner with AVIO CLOUD for regional clients in Gauteng.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: Partnership opportunity submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:50.537Z",
+      "updatedAt": "2026-10-28T14:36:50.537Z"
+    },
+    {
+      "id": "lead_contact_1793198210350_33baeb",
+      "fullName": "Thandeka Mthembu",
+      "email": "thandeka@example.org",
+      "normalizedEmail": "thandeka@example.org",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "We would like some information about AVIO CLOUD digital capabilities.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:50.350Z",
+      "updatedAt": "2026-10-28T14:36:50.350Z"
+    },
+    {
+      "id": "lead_contact_1793198208370_bdd5d5",
+      "fullName": "General Inquirer",
+      "email": "general@company.co.za",
+      "normalizedEmail": "general@company.co.za",
+      "phone": "+27 82 444 3322",
+      "requestedService": "Something else",
+      "requirements": "General question about enterprise partnership.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: Something else submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:48.370Z",
+      "updatedAt": "2026-10-28T14:36:48.370Z"
+    },
+    {
+      "id": "lead_1793198208262_cb3885",
+      "fullName": "Sipho Sithole",
+      "email": "sipho@sithole-enterprises.co.za",
+      "normalizedEmail": "sipho@sithole-enterprises.co.za",
+      "phone": "+27 82 999 1111",
+      "requestedService": "Managed Hosting",
+      "requirements": "Need managed high-availability cloud hosting with backups.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/managed-hosting",
+      "leadType": "management",
+      "internalNotes": "",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:48.262Z",
+      "updatedAt": "2026-10-28T14:36:48.262Z"
+    },
+    {
+      "id": "lead_design_1793198208133_f54a8a",
+      "fullName": "Liam Becker",
+      "email": "liam@becker-tech.co.za",
+      "normalizedEmail": "liam@becker-tech.co.za",
+      "phone": "+27 21 400 9900",
+      "requestedService": "Custom Development",
+      "requirements": "We have a bespoke accounting API integration that needs custom webhook middleware.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/website-design",
+      "leadType": "design",
+      "internalNotes": "Design Services inquiry submitted from /website-design",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:48.133Z",
+      "updatedAt": "2026-10-28T14:36:48.133Z"
+    },
+    {
+      "id": "lead_design_1793198207906_f6f257",
+      "fullName": "Nandi Khumalo",
+      "email": "nandi@khumalo-ops.co.za",
+      "normalizedEmail": "nandi@khumalo-ops.co.za",
+      "phone": "+27 83 555 9876",
+      "businessName": "Khumalo Logistics Operations",
+      "requestedService": "Dashboards & Internal Platforms",
+      "websiteUrl": "https://khumalo-ops.co.za",
+      "requirements": "We require a centralized dashboard to track delivery fleets and driver milestones.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/website-design",
+      "leadType": "design",
+      "internalNotes": "Design Services inquiry submitted from /website-design",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:47.905Z",
+      "updatedAt": "2026-10-28T14:36:47.905Z"
+    },
+    {
+      "id": "lead_design_1793198207679_58ab03",
+      "fullName": "Thabo Mthembu",
+      "email": "thabo@mthembu-legal.co.za",
+      "normalizedEmail": "thabo@mthembu-legal.co.za",
+      "phone": "+27 11 880 2345",
+      "requestedService": "Website Design",
+      "requirements": "Looking for a clean, modern corporate law firm website with practice area pages.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/website-design",
+      "leadType": "design",
+      "internalNotes": "Design Services inquiry submitted from /website-design",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:47.679Z",
+      "updatedAt": "2026-10-28T14:36:47.679Z"
+    },
+    {
+      "id": "lead_contact_1793198205770_7e54b4",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:45.770Z",
+      "updatedAt": "2026-10-28T14:36:45.770Z"
+    },
+    {
+      "id": "lead_contact_1793198205688_4f13c3",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:45.688Z",
+      "updatedAt": "2026-10-28T14:36:45.688Z"
+    },
+    {
+      "id": "lead_contact_1793198205554_9747c8",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:45.554Z",
+      "updatedAt": "2026-10-28T14:36:45.554Z"
+    },
+    {
+      "id": "lead_contact_1793198205472_db746b",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:45.472Z",
+      "updatedAt": "2026-10-28T14:36:45.472Z"
+    },
+    {
+      "id": "lead_contact_1793198205375_84a8b2",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:45.375Z",
+      "updatedAt": "2026-10-28T14:36:45.375Z"
+    },
+    {
+      "id": "lead_contact_1793198205290_f8f15d",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:45.290Z",
+      "updatedAt": "2026-10-28T14:36:45.290Z"
+    },
+    {
+      "id": "lead_contact_1793198205206_4724fc",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:45.206Z",
+      "updatedAt": "2026-10-28T14:36:45.206Z"
+    },
+    {
+      "id": "lead_contact_1793198205109_26ed70",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:45.109Z",
+      "updatedAt": "2026-10-28T14:36:45.109Z"
+    },
+    {
+      "id": "lead_contact_1793198205004_f6182c",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:45.004Z",
+      "updatedAt": "2026-10-28T14:36:45.004Z"
+    },
+    {
+      "id": "lead_contact_1793198204896_856f6d",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:44.896Z",
+      "updatedAt": "2026-10-28T14:36:44.896Z"
+    },
+    {
+      "id": "lead_contact_1793198204802_fed7c0",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:44.802Z",
+      "updatedAt": "2026-10-28T14:36:44.802Z"
+    },
+    {
+      "id": "lead_contact_1793198204693_926d26",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:44.693Z",
+      "updatedAt": "2026-10-28T14:36:44.693Z"
+    },
+    {
+      "id": "lead_contact_1793198204607_6348c5",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:44.607Z",
+      "updatedAt": "2026-10-28T14:36:44.607Z"
+    },
+    {
+      "id": "lead_contact_1793198204479_286b63",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:44.479Z",
+      "updatedAt": "2026-10-28T14:36:44.479Z"
+    },
+    {
+      "id": "lead_contact_1793198204358_a65b68",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:44.358Z",
+      "updatedAt": "2026-10-28T14:36:44.358Z"
+    },
+    {
+      "id": "lead_contact_1793198204266_744222",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:44.266Z",
+      "updatedAt": "2026-10-28T14:36:44.266Z"
+    },
+    {
+      "id": "lead_contact_1793198204100_80f480",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:44.100Z",
+      "updatedAt": "2026-10-28T14:36:44.100Z"
+    },
+    {
+      "id": "lead_contact_1793198204012_02ee9c",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:44.012Z",
+      "updatedAt": "2026-10-28T14:36:44.012Z"
+    },
+    {
+      "id": "lead_contact_1793198203899_610a12",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-10-28T14:36:43.899Z",
+      "updatedAt": "2026-10-28T14:36:43.899Z"
+    },
+    {
       "id": "lead_contact_1793197348322_88e1f4",
       "fullName": "A",
       "email": "test@example.co.za",
@@ -6395,7 +6919,7 @@
       "sentBy": "Alexander Wright",
       "notes": "Payment due strictly within 14 days of issue date via EFT or direct debit.",
       "createdAt": "2026-10-15T09:00:00Z",
-      "updatedAt": "2026-10-28T14:22:22.607Z",
+      "updatedAt": "2026-10-28T14:36:42.972Z",
       "subtotal": 8750,
       "vatAmount": 0,
       "totalAmount": 8750
@@ -6502,6 +7026,26 @@
     }
   ],
   "notifications": [
+    {
+      "id": "notif_1793198202972",
+      "clientId": "usr_apex_law",
+      "title": "Online Payment Confirmed: INV-2026-102",
+      "message": "Your payment of R 1,000 has processed successfully. Receipt: RCT-2026-003.",
+      "type": "success",
+      "link": "/portal/billing",
+      "read": false,
+      "createdAt": "2026-10-28T14:36:42.972Z"
+    },
+    {
+      "id": "notif_1793198202483",
+      "clientId": "usr_apex_law",
+      "title": "Online Payment Confirmed: INV-2026-102",
+      "message": "Your payment of R 2,500 has processed successfully. Receipt: RCT-2026-002.",
+      "type": "success",
+      "link": "/portal/billing",
+      "read": false,
+      "createdAt": "2026-10-28T14:36:42.483Z"
+    },
     {
       "id": "notif_1793197342607",
       "clientId": "usr_apex_law",
@@ -6764,6 +7308,470 @@
     }
   ],
   "auditLogs": [
+    {
+      "id": "aud_1793198212785_b9ed2c",
+      "timestamp": "2026-10-28T14:36:52.785Z",
+      "actorId": "public_visitor",
+      "actorName": "A",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198212785_998bcd",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from A",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "test@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198210859_1b76dc",
+      "timestamp": "2026-10-28T14:36:50.859Z",
+      "actorId": "public_visitor",
+      "actorName": "Mgmt Tester",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_1793198210859_319381",
+      "action": "MANAGEMENT_LEAD_SUBMITTED",
+      "description": "New Management inquiry submitted by Mgmt Tester for Managed Hosting",
+      "metadata": {
+        "requestedService": "Managed Hosting"
+      }
+    },
+    {
+      "id": "aud_1793198210759_5cbda8",
+      "timestamp": "2026-10-28T14:36:50.759Z",
+      "actorId": "public_visitor",
+      "actorName": "Design Tester",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_design_1793198210758_55e3b1",
+      "action": "DESIGN_LEAD_SUBMITTED",
+      "description": "New Design inquiry submitted by Design Tester for Website Design",
+      "metadata": {
+        "requestedService": "Website Design",
+        "sourcePage": "/website-design"
+      }
+    },
+    {
+      "id": "aud_1793198210537_8428c2",
+      "timestamp": "2026-10-28T14:36:50.537Z",
+      "actorId": "public_visitor",
+      "actorName": "David Zuma",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198210537_a6ba69",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (Partnership opportunity) from David Zuma",
+      "metadata": {
+        "enquiryType": "Partnership opportunity",
+        "email": "david@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198210351_3b6f2b",
+      "timestamp": "2026-10-28T14:36:50.351Z",
+      "actorId": "public_visitor",
+      "actorName": "Thandeka Mthembu",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198210350_33baeb",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Thandeka Mthembu",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "thandeka@example.org"
+      }
+    },
+    {
+      "id": "aud_1793198208370_16f370",
+      "timestamp": "2026-10-28T14:36:48.371Z",
+      "actorId": "public_visitor",
+      "actorName": "General Inquirer",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198208370_bdd5d5",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (Something else) from General Inquirer",
+      "metadata": {
+        "enquiryType": "Something else",
+        "email": "general@company.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198208262_b866a7",
+      "timestamp": "2026-10-28T14:36:48.262Z",
+      "actorId": "public_visitor",
+      "actorName": "Sipho Sithole",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_1793198208262_cb3885",
+      "action": "MANAGEMENT_LEAD_SUBMITTED",
+      "description": "New Management inquiry submitted by Sipho Sithole for Managed Hosting",
+      "metadata": {
+        "requestedService": "Managed Hosting"
+      }
+    },
+    {
+      "id": "aud_1793198208134_8be5f9",
+      "timestamp": "2026-10-28T14:36:48.134Z",
+      "actorId": "public_visitor",
+      "actorName": "Liam Becker",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_design_1793198208133_f54a8a",
+      "action": "DESIGN_LEAD_SUBMITTED",
+      "description": "New Design inquiry submitted by Liam Becker for Custom Development",
+      "metadata": {
+        "requestedService": "Custom Development",
+        "sourcePage": "/website-design"
+      }
+    },
+    {
+      "id": "aud_1793198207906_74b59f",
+      "timestamp": "2026-10-28T14:36:47.906Z",
+      "actorId": "public_visitor",
+      "actorName": "Nandi Khumalo",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_design_1793198207906_f6f257",
+      "action": "DESIGN_LEAD_SUBMITTED",
+      "description": "New Design inquiry submitted by Nandi Khumalo for Dashboards & Internal Platforms",
+      "metadata": {
+        "requestedService": "Dashboards & Internal Platforms",
+        "businessName": "Khumalo Logistics Operations",
+        "sourcePage": "/website-design"
+      }
+    },
+    {
+      "id": "aud_1793198207679_ced2f8",
+      "timestamp": "2026-10-28T14:36:47.679Z",
+      "actorId": "public_visitor",
+      "actorName": "Thabo Mthembu",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_design_1793198207679_58ab03",
+      "action": "DESIGN_LEAD_SUBMITTED",
+      "description": "New Design inquiry submitted by Thabo Mthembu for Website Design",
+      "metadata": {
+        "requestedService": "Website Design",
+        "sourcePage": "/website-design"
+      }
+    },
+    {
+      "id": "aud_1793198205770_c96d44",
+      "timestamp": "2026-10-28T14:36:45.770Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198205770_7e54b4",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198205688_da8158",
+      "timestamp": "2026-10-28T14:36:45.688Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198205688_4f13c3",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198205554_f65b8e",
+      "timestamp": "2026-10-28T14:36:45.554Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198205554_9747c8",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198205472_8b572c",
+      "timestamp": "2026-10-28T14:36:45.472Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198205472_db746b",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198205375_734be5",
+      "timestamp": "2026-10-28T14:36:45.375Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198205375_84a8b2",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198205290_a32c12",
+      "timestamp": "2026-10-28T14:36:45.290Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198205290_f8f15d",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198205206_6e9a4e",
+      "timestamp": "2026-10-28T14:36:45.206Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198205206_4724fc",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198205109_93ac70",
+      "timestamp": "2026-10-28T14:36:45.109Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198205109_26ed70",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198205004_295ef6",
+      "timestamp": "2026-10-28T14:36:45.004Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198205004_f6182c",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198204896_030c74",
+      "timestamp": "2026-10-28T14:36:44.896Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198204896_856f6d",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198204802_85ae63",
+      "timestamp": "2026-10-28T14:36:44.803Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198204802_fed7c0",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198204693_38add5",
+      "timestamp": "2026-10-28T14:36:44.693Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198204693_926d26",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198204607_ce1315",
+      "timestamp": "2026-10-28T14:36:44.607Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198204607_6348c5",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198204479_8d0bac",
+      "timestamp": "2026-10-28T14:36:44.479Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198204479_286b63",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198204358_a18f40",
+      "timestamp": "2026-10-28T14:36:44.358Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198204358_a65b68",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198204266_9d8bc8",
+      "timestamp": "2026-10-28T14:36:44.266Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198204266_744222",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198204100_06dc7f",
+      "timestamp": "2026-10-28T14:36:44.100Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198204100_80f480",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198204012_7745e1",
+      "timestamp": "2026-10-28T14:36:44.013Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198204012_02ee9c",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198203899_877ed3",
+      "timestamp": "2026-10-28T14:36:43.899Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793198203899_610a12",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793198202972_a6f5ab",
+      "timestamp": "2026-10-28T14:36:42.972Z",
+      "actorId": "system_gateway",
+      "actorName": "Gateway Webhook",
+      "actorRole": "system",
+      "targetType": "payment",
+      "targetId": "pay_1793198202972_aff71358",
+      "action": "GATEWAY_PAYMENT_RECONCILED",
+      "description": "Automated online payment of R 1,000 reconciled for INV-2026-102 (Txn: txn_concurrent_1793198202694)",
+      "metadata": {
+        "receiptNumber": "RCT-2026-003",
+        "eventId": "evt_concurrent_1793198202694"
+      }
+    },
+    {
+      "id": "aud_1793198202501_ee6d6d",
+      "timestamp": "2026-10-28T14:36:42.501Z",
+      "actorId": "system_gateway",
+      "actorName": "Gateway Webhook",
+      "actorRole": "system",
+      "targetType": "payment",
+      "targetId": "pay_1793198202483_247d1649",
+      "action": "GATEWAY_PAYMENT_RECONCILED",
+      "description": "Automated online payment of R 2,500 reconciled for INV-2026-102 (Txn: txn_repeat_1793198202113)",
+      "metadata": {
+        "receiptNumber": "RCT-2026-002",
+        "eventId": "evt_repeat_1793198202113"
+      }
+    },
     {
       "id": "aud_1793197348322_3db254",
       "timestamp": "2026-10-28T14:22:28.323Z",
@@ -11911,6 +12919,24 @@
   ],
   "webhookLogs": [
     {
+      "id": "wh_1793198202972",
+      "provider": "standard",
+      "eventId": "evt_concurrent_1793198202694",
+      "receivedAt": "2026-10-28T14:36:42.972Z",
+      "status": "processed",
+      "invoiceId": "inv_apex_102",
+      "amountCents": 100000
+    },
+    {
+      "id": "wh_1793198202483",
+      "provider": "standard",
+      "eventId": "evt_repeat_1793198202113",
+      "receivedAt": "2026-10-28T14:36:42.483Z",
+      "status": "processed",
+      "invoiceId": "inv_apex_102",
+      "amountCents": 250000
+    },
+    {
       "id": "wh_1793197342607",
       "provider": "standard",
       "eventId": "evt_concurrent_1793197342604",
@@ -12367,6 +13393,21 @@
       "token": "dev_3fe7e96d1f28a356d0272a7959291d0d04772bbc957bd72a",
       "userId": "usr_ebf64a1ab5ee4bcc",
       "expiresAt": 1793283750417
+    },
+    {
+      "token": "dev_cb57189a3301e64c7b04f25288b41157e0e5c76ed8c1bb48",
+      "userId": "usr_apex_law",
+      "expiresAt": 1793284598572
+    },
+    {
+      "token": "dev_b05607b507a20d032916ea883780472963192e4359a98a47",
+      "userId": "usr_admin_1",
+      "expiresAt": 1793284598576
+    },
+    {
+      "token": "dev_f2bcef6d98ea1f594c3c3ad4f325e93c3e95d8667ccf57e9",
+      "userId": "usr_apex_law",
+      "expiresAt": 1793284601493
     }
   ]
 }
