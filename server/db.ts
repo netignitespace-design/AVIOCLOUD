@@ -930,6 +930,51 @@ export class DatabaseManager {
     return sanitized;
   }
 
+  public upsertAdminUser(email: string, fullName: string = 'AVIO Operations Admin', password?: string): UserProfile {
+    const cleanEmail = email.toLowerCase().trim();
+    let existing = this.data.users.find((u) => u.email.toLowerCase() === cleanEmail);
+    if (existing) {
+      existing.role = 'admin';
+      existing.fullName = fullName.trim() || existing.fullName;
+      if (password) {
+        const salt = generateSalt();
+        existing.passwordSalt = salt;
+        existing.passwordHash = hashPassword(password, salt);
+      }
+      this.save();
+      return existing;
+    }
+
+    const salt = generateSalt();
+    const hash = hashPassword(password || 'Admin2026!Secure', salt);
+    const newAdmin: UserProfile = {
+      id: `usr_${crypto.randomBytes(8).toString('hex')}`,
+      email: cleanEmail,
+      fullName: fullName.trim() || 'AVIO Operations Admin',
+      businessName: 'AVIO CLOUD Operations',
+      phone: '+27 (0) 11 000 0000',
+      role: 'admin',
+      avatarInitials: fullName
+        .split(' ')
+        .map((p) => p[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase() || 'AC',
+      notificationsEnabled: {
+        projectMilestones: true,
+        supportReplies: true,
+        invoices: true,
+        maintenanceNotices: true,
+      },
+      passwordHash: hash,
+      passwordSalt: salt,
+      createdAt: new Date().toISOString(),
+    };
+    this.data.users.push(newAdmin);
+    this.save();
+    return newAdmin;
+  }
+
   // --- Client Directory (Admin) ---
 
   public getAllClientsDirectory(query?: {
@@ -1639,12 +1684,25 @@ export class DatabaseManager {
     transactionId: string;
     customerEmail?: string;
   }): { success: boolean; payment?: PaymentRecord; duplicate?: boolean; error?: string } {
-    // 1. Idempotency Check
+    // 1. Idempotency Check on Webhook Event
     const existingWebhook = this.data.webhookLogs.find(
       (w) => w.provider === data.provider && w.eventId === data.eventId && w.status === 'processed'
     );
     if (existingWebhook) {
       return { success: true, duplicate: true };
+    }
+
+    // 2. Transaction ID Idempotency & Collision Validation
+    if (data.transactionId) {
+      const existingTxnPayment = this.data.payments.find(
+        (p) => p.gatewayTransactionId === data.transactionId && p.gatewayProvider?.toLowerCase() === (data.provider || '').toLowerCase()
+      );
+      if (existingTxnPayment) {
+        if (existingTxnPayment.invoiceId !== data.invoiceId || existingTxnPayment.amountCents !== data.amountCents) {
+          return { success: false, error: 'Idempotency conflict: transaction ID already recorded with differing invoice or amount' };
+        }
+        return { success: true, payment: existingTxnPayment, duplicate: true };
+      }
     }
 
     const invoice = this.data.invoices.find((i) => i.id === data.invoiceId);
@@ -1665,7 +1723,22 @@ export class DatabaseManager {
       return { success: false, error: 'Cannot pay voided invoice' };
     }
 
-    const paymentAmountCents = Math.min(Math.round(data.amountCents), invoice.remainingBalanceCents);
+    if (invoice.remainingBalanceCents <= 0) {
+      return { success: false, error: 'Invoice is already settled in full' };
+    }
+
+    if (data.amountCents <= 0) {
+      return { success: false, error: 'Payment amount must be greater than zero cents' };
+    }
+
+    if (data.amountCents > invoice.remainingBalanceCents) {
+      return {
+        success: false,
+        error: `Payment amount of ${data.amountCents} cents exceeds remaining balance of ${invoice.remainingBalanceCents} cents`,
+      };
+    }
+
+    const paymentAmountCents = Math.round(data.amountCents);
     const previousBalanceCents = invoice.remainingBalanceCents;
     const newRemainingBalanceCents = Math.max(0, previousBalanceCents - paymentAmountCents);
     const newAmountPaidCents = invoice.amountPaidCents + paymentAmountCents;

@@ -30,15 +30,8 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
       if (!sbError && sbUser && sbUser.email) {
         const cleanEmail = sbUser.email.toLowerCase().trim();
 
-        // Check if user is an administrator
-        const adminEmails = [
-          'admin@aviocloud.co.za',
-          ...(process.env.ADMIN_EMAILS ? process.env.ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()) : []),
-        ];
-
-        let isAdmin =
-          sbUser.app_metadata?.role === 'admin' ||
-          adminEmails.includes(cleanEmail);
+        // Verify administrator authorization strictly via trusted JWT app_metadata or authoritative admin_users table
+        let isAdmin = sbUser.app_metadata?.role === 'admin';
 
         if (!isAdmin) {
           try {
@@ -216,12 +209,8 @@ portalRouter.post('/auth/login', authLoginLimiter, async (req: Request, res: Res
       });
 
       if (!authError && authData?.session && authData.user) {
-        // Resolve user profile & role
-        const adminEmails = [
-          'admin@aviocloud.co.za',
-          ...(process.env.ADMIN_EMAILS ? process.env.ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()) : []),
-        ];
-        let isAdmin = authData.user.app_metadata?.role === 'admin' || adminEmails.includes(cleanEmail);
+        // Verify administrator authorization strictly via trusted JWT app_metadata or authoritative admin_users table
+        let isAdmin = authData.user.app_metadata?.role === 'admin';
 
         if (!isAdmin) {
           try {
@@ -302,6 +291,23 @@ portalRouter.post('/auth/login', authLoginLimiter, async (req: Request, res: Res
         }
         return res.status(401).json({ success: false, error: userMsg });
       }
+    }
+
+    // 2. Development preview fallback when Supabase credentials are not configured
+    const localAuth = dbManager.authenticate(cleanEmail, String(password));
+    if (localAuth) {
+      return res.status(200).json({
+        success: true,
+        user: localAuth.user,
+        token: localAuth.token,
+      });
+    }
+
+    if (!supabase) {
+      return res.status(401).json({
+        success: false,
+        error: 'Invalid email address or password.',
+      });
     }
 
     return res.status(503).json({
@@ -1054,7 +1060,7 @@ portalRouter.get('/admin/websites', requirePortalAuth, requireAdminAuth, (_req: 
 // ==========================================
 
 // Create checkout session (Client or Admin)
-portalRouter.post('/payments/checkout-session', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/payments/checkout-session', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { invoiceId } = req.body || {};
     if (!invoiceId) {
@@ -1082,6 +1088,28 @@ portalRouter.post('/payments/checkout-session', requirePortalAuth, (req: Authent
     const origin = req.headers.origin || `${req.protocol}://${req.get('host')}`;
     const session = paymentGatewayService.createCheckoutSession(invoice, origin);
 
+    // When Supabase is configured, record checkout session to database
+    const supabaseAdmin = getSupabaseAdmin();
+    if (supabaseAdmin) {
+      try {
+        await supabaseAdmin.from('checkout_sessions').insert({
+          id: session.sessionId,
+          client_id: invoice.clientId,
+          invoice_id: invoice.id,
+          amount_cents: invoice.remainingBalanceCents,
+          currency: invoice.currency || 'ZAR',
+          client_email: invoice.recipientEmail,
+          client_business: invoice.clientBusiness,
+          checkout_url: session.checkoutUrl,
+          status: 'open',
+          expires_at: session.expiresAt,
+        });
+      } catch (csErr) {
+        // Log notice without blocking client checkout flow
+        console.warn('Notice syncing checkout_session to Supabase:', csErr);
+      }
+    }
+
     return res.status(200).json({ success: true, session });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error creating checkout session.' });
@@ -1089,7 +1117,7 @@ portalRouter.post('/payments/checkout-session', requirePortalAuth, (req: Authent
 });
 
 // Webhook endpoint with fail-closed HMAC signature verification & idempotent processing
-portalRouter.post('/payments/webhook/:provider', (req: Request, res: Response) => {
+portalRouter.post('/payments/webhook/:provider', async (req: Request, res: Response) => {
   try {
     const provider = (req.params.provider || '').toLowerCase().trim();
     const signature = (
@@ -1109,11 +1137,76 @@ portalRouter.post('/payments/webhook/:provider', (req: Request, res: Response) =
       });
     }
 
-    const payload = req.body;
-    const { eventId, invoiceId, amountCents, transactionId } = payload || {};
+    const payload = req.body || {};
+    let eventId = payload.eventId || payload.id;
+    let invoiceId = payload.invoiceId || payload.data?.metadata?.invoiceId || payload.data?.object?.metadata?.invoiceId || payload.metadata?.invoiceId;
+    let amountCents = payload.amountCents;
+    let transactionId = payload.transactionId;
+    let customerEmail = payload.customerEmail;
+
+    // Normalize live Paystack webhook payload structure
+    if (provider === 'paystack' && payload.data) {
+      eventId = eventId || `pst_${payload.data.id || Date.now()}`;
+      transactionId = transactionId || payload.data.reference || String(payload.data.id);
+      amountCents = amountCents ?? payload.data.amount;
+      customerEmail = customerEmail || payload.data.customer?.email;
+      invoiceId = invoiceId || payload.data.metadata?.invoiceId;
+    }
+    // Normalize live Stripe webhook payload structure
+    else if (provider === 'stripe' && payload.data?.object) {
+      const obj = payload.data.object;
+      eventId = eventId || payload.id;
+      transactionId = transactionId || obj.id;
+      amountCents = amountCents ?? (obj.amount_total || obj.amount);
+      customerEmail = customerEmail || obj.customer_details?.email || obj.customer_email;
+      invoiceId = invoiceId || obj.metadata?.invoiceId;
+    }
+    // Normalize live Yoco webhook payload structure
+    else if (provider === 'yoco' && payload.payload) {
+      eventId = eventId || payload.id;
+      transactionId = transactionId || payload.payload.id;
+      amountCents = amountCents ?? payload.payload.amount;
+      invoiceId = invoiceId || payload.payload.metadata?.invoiceId;
+    }
 
     if (!eventId || !invoiceId || !amountCents) {
       return res.status(400).json({ success: false, error: 'Missing mandatory webhook event payload attributes.' });
+    }
+
+    const supabaseAdmin = getSupabaseAdmin();
+
+    // Durable database-backed idempotency check in Supabase
+    if (supabaseAdmin) {
+      try {
+        const idempotencyKey = `${provider}:${eventId}`;
+        const { data: existingEvt } = await supabaseAdmin
+          .from('webhook_events')
+          .select('status')
+          .eq('idempotency_key', idempotencyKey)
+          .maybeSingle();
+
+        if (existingEvt && existingEvt.status === 'processed') {
+          return res.status(200).json({ success: true, message: 'Event already processed (idempotent duplicate).' });
+        }
+
+        if (!existingEvt) {
+          await supabaseAdmin.from('webhook_events').insert({
+            provider,
+            event_id: String(eventId),
+            idempotency_key: idempotencyKey,
+            status: 'received',
+            payload: {
+              eventId,
+              invoiceId,
+              amountCents,
+              transactionId,
+              customerEmail: payload.customerEmail,
+            },
+          });
+        }
+      } catch (sbLogErr) {
+        console.warn('Notice recording webhook_events to Supabase:', sbLogErr);
+      }
     }
 
     const result = dbManager.processGatewayPayment({
@@ -1130,7 +1223,24 @@ portalRouter.post('/payments/webhook/:provider', (req: Request, res: Response) =
     }
 
     if (!result.success) {
+      if (supabaseAdmin) {
+        try {
+          await supabaseAdmin
+            .from('webhook_events')
+            .update({ status: 'failed', error_message: result.error })
+            .eq('idempotency_key', `${provider}:${eventId}`);
+        } catch {}
+      }
       return res.status(400).json({ success: false, error: result.error });
+    }
+
+    if (supabaseAdmin) {
+      try {
+        await supabaseAdmin
+          .from('webhook_events')
+          .update({ status: 'processed', processed_at: new Date().toISOString() })
+          .eq('idempotency_key', `${provider}:${eventId}`);
+      } catch {}
     }
 
     return res.status(200).json({

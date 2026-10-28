@@ -155,9 +155,63 @@ class PaymentGatewayService {
     }
 
     try {
+      const rawBodyBuffer = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(rawBody, 'utf8');
+      const cleanHeader = signatureHeader.replace(/^sha256=/, '').replace(/^sha512=/, '').trim();
+
+      // Official Provider Algorithm Support:
+      // 1. Paystack: HMAC-SHA512
+      if (cleanProvider === 'paystack') {
+        // If signature is 128 hex chars (SHA512) or standard paystack webhook
+        const algorithm = cleanHeader.length === 64 ? 'sha256' : 'sha512';
+        const computed = crypto.createHmac(algorithm, secret).update(rawBodyBuffer).digest('hex');
+        if (computed.length !== cleanHeader.length) {
+          return { valid: false, reason: 'Webhook signature length mismatch.' };
+        }
+        const isValid = crypto.timingSafeEqual(Buffer.from(computed, 'hex'), Buffer.from(cleanHeader, 'hex'));
+        return {
+          valid: isValid,
+          reason: isValid ? undefined : 'Paystack webhook signature verification failed.',
+          provider: cleanProvider,
+        };
+      }
+
+      // 2. Stripe: t=timestamp,v1=signature
+      if (cleanProvider === 'stripe' && signatureHeader.includes('t=')) {
+        const parts = signatureHeader.split(',').reduce<Record<string, string>>((acc, part) => {
+          const [k, v] = part.split('=');
+          if (k && v) acc[k.trim()] = v.trim();
+          return acc;
+        }, {});
+
+        const timestamp = parts['t'];
+        const signature = parts['v1'];
+
+        if (!timestamp || !signature) {
+          return { valid: false, reason: 'Malformed Stripe signature header (missing t or v1).' };
+        }
+
+        // Timestamp tolerance check (5 minutes = 300 seconds)
+        const timestampAgeSec = Math.abs(Date.now() / 1000 - Number(timestamp));
+        if (isNaN(timestampAgeSec) || timestampAgeSec > 300) {
+          return { valid: false, reason: 'Stripe webhook signature timestamp outside tolerance window.' };
+        }
+
+        const signedPayload = `${timestamp}.${rawBodyBuffer.toString('utf8')}`;
+        const computed = crypto.createHmac('sha256', secret).update(signedPayload).digest('hex');
+        if (computed.length !== signature.length) {
+          return { valid: false, reason: 'Stripe webhook signature length mismatch.' };
+        }
+        const isValid = crypto.timingSafeEqual(Buffer.from(computed, 'hex'), Buffer.from(signature, 'hex'));
+        return {
+          valid: isValid,
+          reason: isValid ? undefined : 'Stripe webhook signature verification failed.',
+          provider: cleanProvider,
+        };
+      }
+
+      // 3. Yoco / Standard Gateway / Sandbox: HMAC-SHA256
       const hmac = crypto.createHmac('sha256', secret);
-      const computed = hmac.update(rawBody).digest('hex');
-      const cleanHeader = signatureHeader.replace(/^sha256=/, '').trim();
+      const computed = hmac.update(rawBodyBuffer).digest('hex');
 
       if (computed.length !== cleanHeader.length) {
         return { valid: false, reason: 'Webhook signature length mismatch.' };
