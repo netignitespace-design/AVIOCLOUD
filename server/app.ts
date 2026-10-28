@@ -2,7 +2,7 @@ import express from 'express';
 import dotenv from 'dotenv';
 import { portalRouter } from './portalRoutes.js';
 import { dbManager } from './db.js';
-import { getSupabaseAdmin, getSupabaseClient, isSupabaseConfigured } from './supabase.js';
+import { getSupabaseAdmin, isSupabasePrivilegedConfigured } from './supabase.js';
 import { contactLimiter, designLimiter, managementLimiter } from './rateLimiter.js';
 
 dotenv.config();
@@ -104,10 +104,10 @@ export function createExpressApp() {
         return res.status(400).json({ success: false, error: result.error });
       }
 
-      // If Supabase is configured with URL and publishable/anon key, sync lead to Supabase
-      if (isSupabaseConfigured()) {
+      // If Supabase is configured with privileged service-role key, sync lead to Supabase
+      if (isSupabasePrivilegedConfigured()) {
         try {
-          const supabase = getSupabaseAdmin() || getSupabaseClient();
+          const supabase = getSupabaseAdmin();
           if (supabase) {
             const { error: sbError } = await supabase.from('management_leads').insert({
               full_name: fullName.trim(),
@@ -265,10 +265,10 @@ export function createExpressApp() {
         return res.status(400).json({ success: false, error: result.error });
       }
 
-      // If Supabase is configured with URL and publishable/anon key, sync lead to Supabase
-      if (isSupabaseConfigured()) {
+      // If Supabase is configured with privileged service-role key, sync lead to Supabase
+      if (isSupabasePrivilegedConfigured()) {
         try {
-          const supabase = getSupabaseAdmin() || getSupabaseClient();
+          const supabase = getSupabaseAdmin();
           if (supabase) {
             const insertPayload: any = {
               full_name: fullName.trim(),
@@ -421,10 +421,10 @@ export function createExpressApp() {
         return res.status(400).json({ success: false, error: dbResult.error });
       }
 
-      // If Supabase is configured with URL and publishable/anon key, sync lead to Supabase
-      if (isSupabaseConfigured()) {
+      // If Supabase is configured with privileged service-role key, sync lead to Supabase
+      if (isSupabasePrivilegedConfigured()) {
         try {
-          const supabase = getSupabaseAdmin() || getSupabaseClient();
+          const supabase = getSupabaseAdmin();
           if (supabase) {
             const insertPayload: any = {
               full_name: fullName.trim(),

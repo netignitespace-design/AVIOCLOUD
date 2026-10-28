@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from '../router/RouterContext';
 import { SEOHead } from '../components/SEOHead';
 import { usePortalAuth } from '../context/PortalAuthContext';
-import { Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Shield } from 'lucide-react';
+import { Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Shield, Info } from 'lucide-react';
+import { isClientSupabaseConfigured } from '../lib/supabase';
 
 export function LoginPage() {
   const { user, login, updateUser, requestPasswordReset, isLoading: authLoading } = usePortalAuth();
@@ -342,6 +343,23 @@ export function LoginPage() {
                     Sign in to access your AVIO CLOUD client portal.
                   </p>
                 </div>
+
+                {/* Local Preview Mode Notice */}
+                {!isClientSupabaseConfigured && (
+                  <div className="mb-4 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-300 text-xs flex flex-col gap-1.5 leading-relaxed">
+                    <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-[10px] text-amber-700 dark:text-amber-400">
+                      <Info className="w-3.5 h-3.5 shrink-0" />
+                      <span>Local Preview Active (Supabase Not Connected Yet)</span>
+                    </div>
+                    <p className="text-[11px] text-neutral-600 dark:text-neutral-400">
+                      Your live Supabase project is not yet linked via environment variables. To sign in right now as administrator:
+                    </p>
+                    <div className="font-mono text-[11px] bg-black/5 dark:bg-white/10 px-2.5 py-1.5 rounded-lg flex items-center justify-between text-[#171717] dark:text-[#F5F5F5]">
+                      <span>Password:</span>
+                      <span className="font-bold select-all">Admin2026!Secure</span>
+                    </div>
+                  </div>
+                )}
 
                 {/* Error Message */}
                 {errorMessage && (

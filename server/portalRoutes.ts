@@ -306,7 +306,8 @@ portalRouter.post('/auth/login', authLoginLimiter, async (req: Request, res: Res
     if (!supabase) {
       return res.status(401).json({
         success: false,
-        error: 'Invalid email address or password.',
+        error:
+          'Invalid credentials. Note: This app is currently in local preview mode (your live Supabase project URL is not yet connected in .env). To sign in to the admin console now, use password: Admin2026!Secure',
       });
     }
 

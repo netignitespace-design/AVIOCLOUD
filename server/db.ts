@@ -859,7 +859,7 @@ export class DatabaseManager {
 
   public createDevPreviewSession(email: string, targetRole: 'client' | 'admin' = 'client'): { user: Omit<UserProfile, 'passwordHash' | 'passwordSalt'>; token: string } | null {
     let matchedUser = this.data.users.find(
-      (u) => u.email.toLowerCase() === email.toLowerCase() || (targetRole === 'admin' ? u.role === 'admin' : u.role === 'client')
+      (u) => u.email.toLowerCase() === email.toLowerCase()
     );
 
     if (!matchedUser) {
