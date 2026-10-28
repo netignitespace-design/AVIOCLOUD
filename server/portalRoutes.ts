@@ -4,6 +4,25 @@ import { dbManager, UserProfile } from './db.js';
 import { paymentGatewayService } from './paymentGateway.js';
 import { getSupabaseAdmin, getSupabaseClient, isSupabasePrivilegedConfigured } from './supabase.js';
 import { authLoginLimiter, passwordResetLimiter } from './rateLimiter.js';
+import {
+  getAdminOverviewFromSupabase,
+  getAllManagementLeadsFromSupabase,
+  getManagementLeadFromSupabase,
+  updateManagementLeadInSupabase,
+  approveManagementLeadInSupabase,
+  inviteManagementLeadInSupabase,
+  getAllClientsDirectoryFromSupabase,
+  createClientRecordInSupabase,
+  updateClientRecordInSupabase,
+  inviteClientRecordInSupabase,
+  getClientDetailFromSupabase,
+  getAllProjectsFromSupabase,
+  getAllInvoicesFromSupabase,
+  getAllPaymentsFromSupabase,
+  getBillingSummaryFromSupabase,
+  getAllTicketsFromSupabase,
+  getAllWebsitesFromSupabase,
+} from './supabasePortalService.js';
 
 export const portalRouter = Router();
 
@@ -677,8 +696,13 @@ portalRouter.post('/notifications/:id/read', requirePortalAuth, requireActiveCli
 // 3. Admin Operations (Admin Role Only)
 // ==========================================
 
-portalRouter.get('/admin/overview', requirePortalAuth, requireAdminAuth, (_req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/admin/overview', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
   try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const data = await getAdminOverviewFromSupabase(supabase);
+      return res.status(200).json({ success: true, data });
+    }
     const data = dbManager.getAdminOverview();
     return res.status(200).json({ success: true, data });
   } catch (err: any) {
@@ -688,8 +712,13 @@ portalRouter.get('/admin/overview', requirePortalAuth, requireAdminAuth, (_req: 
 
 // --- Admin Client Directory ---
 
-portalRouter.get('/admin/clients', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/admin/clients', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const result = await getAllClientsDirectoryFromSupabase(supabase, req.query as any);
+      return res.status(200).json({ success: true, ...result });
+    }
     const { search, status, hasBalance, sortBy, sortOrder, page, limit } = req.query;
     const result = dbManager.getAllClientsDirectory({
       search: search as string,
@@ -706,8 +735,13 @@ portalRouter.get('/admin/clients', requirePortalAuth, requireAdminAuth, (req: Au
   }
 });
 
-portalRouter.post('/admin/clients', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/admin/clients', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const client = await createClientRecordInSupabase(supabase, req.body);
+      return res.status(201).json({ success: true, client });
+    }
     const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
     const result = dbManager.createClientRecord(req.body, adminUser);
     if (!result.success) {
@@ -719,8 +753,16 @@ portalRouter.post('/admin/clients', requirePortalAuth, requireAdminAuth, (req: A
   }
 });
 
-portalRouter.get('/admin/clients/:id', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/admin/clients/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const detail = await getClientDetailFromSupabase(supabase, req.params.id);
+      if (!detail) {
+        return res.status(404).json({ success: false, error: 'Client record not found.' });
+      }
+      return res.status(200).json({ success: true, data: detail });
+    }
     const detail = dbManager.getClientDetail(req.params.id);
     if (!detail) {
       return res.status(404).json({ success: false, error: 'Client record not found.' });
@@ -731,8 +773,13 @@ portalRouter.get('/admin/clients/:id', requirePortalAuth, requireAdminAuth, (req
   }
 });
 
-portalRouter.put('/admin/clients/:id', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.put('/admin/clients/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const client = await updateClientRecordInSupabase(supabase, req.params.id, req.body);
+      return res.status(200).json({ success: true, client });
+    }
     const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
     const result = dbManager.updateClientRecord(req.params.id, req.body, adminUser);
     if (!result.success) {
@@ -744,8 +791,13 @@ portalRouter.put('/admin/clients/:id', requirePortalAuth, requireAdminAuth, (req
   }
 });
 
-portalRouter.post('/admin/clients/:id/invite', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/admin/clients/:id/invite', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const result = await inviteClientRecordInSupabase(supabase, req.params.id);
+      return res.status(200).json({ success: true, inviteLink: result.inviteLink });
+    }
     const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
     const result = dbManager.inviteClientToPortal(req.params.id, adminUser);
     if (!result.success) {
@@ -759,8 +811,13 @@ portalRouter.post('/admin/clients/:id/invite', requirePortalAuth, requireAdminAu
 
 // --- Admin Management Leads & CRM ---
 
-portalRouter.get('/admin/management-leads', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/admin/management-leads', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const result = await getAllManagementLeadsFromSupabase(supabase, req.query as any);
+      return res.status(200).json({ success: true, ...result });
+    }
     const { search, status, sortBy, sortOrder, page, limit } = req.query;
     const result = dbManager.getAllManagementLeads({
       search: search as string,
@@ -776,8 +833,16 @@ portalRouter.get('/admin/management-leads', requirePortalAuth, requireAdminAuth,
   }
 });
 
-portalRouter.get('/admin/management-leads/:id', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/admin/management-leads/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const result = await getManagementLeadFromSupabase(supabase, req.params.id);
+      if (!result) {
+        return res.status(404).json({ success: false, error: 'Management lead not found.' });
+      }
+      return res.status(200).json({ success: true, ...result });
+    }
     const result = dbManager.getManagementLead(req.params.id);
     if (!result) {
       return res.status(404).json({ success: false, error: 'Management lead not found.' });
@@ -788,8 +853,13 @@ portalRouter.get('/admin/management-leads/:id', requirePortalAuth, requireAdminA
   }
 });
 
-portalRouter.patch('/admin/management-leads/:id', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.patch('/admin/management-leads/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const result = await updateManagementLeadInSupabase(supabase, req.params.id, req.body);
+      return res.status(200).json({ success: true, lead: result.lead });
+    }
     const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
     const result = dbManager.updateManagementLead(req.params.id, req.body, adminUser);
     if (!result.success) {
@@ -801,9 +871,14 @@ portalRouter.patch('/admin/management-leads/:id', requirePortalAuth, requireAdmi
   }
 });
 
-portalRouter.post('/admin/management-leads/:id/approve', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/admin/management-leads/:id/approve', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const result = await approveManagementLeadInSupabase(supabase, req.params.id, adminUser);
+      return res.status(200).json({ success: true, lead: result.lead, message: 'Lead approved for onboarding.' });
+    }
     const result = dbManager.approveManagementLead(req.params.id, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
@@ -814,9 +889,20 @@ portalRouter.post('/admin/management-leads/:id/approve', requirePortalAuth, requ
   }
 });
 
-portalRouter.post('/admin/management-leads/:id/invite', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/admin/management-leads/:id/invite', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const result = await inviteManagementLeadInSupabase(supabase, req.params.id);
+      return res.status(200).json({
+        success: true,
+        inviteLink: result.inviteLink,
+        token: result.token,
+        clientId: result.clientId,
+        message: 'Client portal invitation generated successfully.',
+      });
+    }
     const result = dbManager.inviteManagementLead(req.params.id, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
@@ -910,14 +996,33 @@ portalRouter.get('/admin/services', requirePortalAuth, requireAdminAuth, (_req: 
 
 // --- Admin Invoices & Billing Operations ---
 
-portalRouter.get('/admin/invoices/next-number', requirePortalAuth, requireAdminAuth, (_req: AuthenticatedRequest, res: Response) => {
-  const nextInvoiceNumber = dbManager.getNextInvoiceNumber();
-  return res.status(200).json({ success: true, nextInvoiceNumber });
+portalRouter.get('/admin/invoices/next-number', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const { count } = await supabase.from('invoices').select('*', { count: 'exact', head: true });
+      const num = String((count || 0) + 1).padStart(3, '0');
+      return res.status(200).json({ success: true, nextInvoiceNumber: `INV-2026-${num}` });
+    }
+    const nextInvoiceNumber = dbManager.getNextInvoiceNumber();
+    return res.status(200).json({ success: true, nextInvoiceNumber });
+  } catch {
+    return res.status(200).json({ success: true, nextInvoiceNumber: 'INV-2026-001' });
+  }
 });
 
-portalRouter.get('/admin/invoices', requirePortalAuth, requireAdminAuth, (_req: AuthenticatedRequest, res: Response) => {
-  const invoices = dbManager.getAllInvoices();
-  return res.status(200).json({ success: true, invoices });
+portalRouter.get('/admin/invoices', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const invoices = await getAllInvoicesFromSupabase(supabase);
+      return res.status(200).json({ success: true, invoices });
+    }
+    const invoices = dbManager.getAllInvoices();
+    return res.status(200).json({ success: true, invoices });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching invoices.' });
+  }
 });
 
 portalRouter.post('/admin/invoices', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -990,9 +1095,18 @@ portalRouter.post('/admin/invoices/:id/payments/eft', requirePortalAuth, require
   }
 });
 
-portalRouter.get('/admin/payments', requirePortalAuth, requireAdminAuth, (_req: AuthenticatedRequest, res: Response) => {
-  const payments = dbManager.getAllPayments();
-  return res.status(200).json({ success: true, payments });
+portalRouter.get('/admin/payments', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const payments = await getAllPaymentsFromSupabase(supabase);
+      return res.status(200).json({ success: true, payments });
+    }
+    const payments = dbManager.getAllPayments();
+    return res.status(200).json({ success: true, payments });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching payments.' });
+  }
 });
 
 portalRouter.get('/admin/receipts/:id', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -1012,9 +1126,18 @@ portalRouter.get('/admin/receipts/:id', requirePortalAuth, (req: AuthenticatedRe
   return res.status(200).json({ success: true, ...details });
 });
 
-portalRouter.get('/admin/billing/stats', requirePortalAuth, requireAdminAuth, (_req: AuthenticatedRequest, res: Response) => {
-  const stats = dbManager.getBillingSummary();
-  return res.status(200).json({ success: true, stats });
+portalRouter.get('/admin/billing/stats', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const stats = await getBillingSummaryFromSupabase(supabase);
+      return res.status(200).json({ success: true, stats });
+    }
+    const stats = dbManager.getBillingSummary();
+    return res.status(200).json({ success: true, stats });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching billing stats.' });
+  }
 });
 
 portalRouter.get('/admin/audit-logs', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -1027,15 +1150,33 @@ portalRouter.get('/admin/audit-logs', requirePortalAuth, requireAdminAuth, (req:
   return res.status(200).json({ success: true, logs });
 });
 
-// Admin Projects, Tickets, Websites (original methods preserved)
-portalRouter.get('/admin/projects', requirePortalAuth, requireAdminAuth, (_req: AuthenticatedRequest, res: Response) => {
-  const projects = dbManager.getAllProjects();
-  return res.status(200).json({ success: true, projects });
+// Admin Projects, Tickets, Websites (Authoritative Supabase with offline fallback)
+portalRouter.get('/admin/projects', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const projects = await getAllProjectsFromSupabase(supabase);
+      return res.status(200).json({ success: true, projects });
+    }
+    const projects = dbManager.getAllProjects();
+    return res.status(200).json({ success: true, projects });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching projects.' });
+  }
 });
 
-portalRouter.get('/admin/tickets', requirePortalAuth, requireAdminAuth, (_req: AuthenticatedRequest, res: Response) => {
-  const tickets = dbManager.getAllTickets();
-  return res.status(200).json({ success: true, tickets });
+portalRouter.get('/admin/tickets', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const tickets = await getAllTicketsFromSupabase(supabase);
+      return res.status(200).json({ success: true, tickets });
+    }
+    const tickets = dbManager.getAllTickets();
+    return res.status(200).json({ success: true, tickets });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching tickets.' });
+  }
 });
 
 portalRouter.post('/admin/tickets/:id/reply', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -1051,9 +1192,18 @@ portalRouter.post('/admin/tickets/:id/reply', requirePortalAuth, requireAdminAut
   return res.status(200).json({ success: true, ticket: result.ticket });
 });
 
-portalRouter.get('/admin/websites', requirePortalAuth, requireAdminAuth, (_req: AuthenticatedRequest, res: Response) => {
-  const websites = dbManager.getAllWebsites();
-  return res.status(200).json({ success: true, websites });
+portalRouter.get('/admin/websites', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const websites = await getAllWebsitesFromSupabase(supabase);
+      return res.status(200).json({ success: true, websites });
+    }
+    const websites = dbManager.getAllWebsites();
+    return res.status(200).json({ success: true, websites });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching websites.' });
+  }
 });
 
 // ==========================================

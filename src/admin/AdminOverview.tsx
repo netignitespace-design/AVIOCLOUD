@@ -180,32 +180,36 @@ export function AdminOverview() {
           </div>
 
           <div className="divide-y divide-inherit">
-            {recentProjects.map((p: any) => (
-              <div
-                key={p.id}
-                className={`p-3.5 sm:px-5 flex items-center justify-between gap-3 text-xs transition-colors ${
-                  isDark ? 'hover:bg-white/[0.04]' : 'hover:bg-white/80'
-                }`}
-              >
-                <div className="flex flex-col min-w-0">
-                  <span className="font-semibold truncate">{p.title}</span>
-                  <span className={`text-[11px] ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-                    {p.clientBusiness} · Target: {p.estimatedCompletion}
-                  </span>
-                </div>
-                <span
-                  className={`text-[10px] font-mono px-2 py-0.5 rounded shrink-0 ${
-                    p.stage === 'Completed'
-                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                      : isDark
-                      ? 'bg-white/10 text-[#D4D4D8]'
-                      : 'bg-[#F1F5F9] text-[#475569]'
+            {recentProjects.length === 0 ? (
+              <div className="p-6 text-center text-xs opacity-60">No active client projects yet.</div>
+            ) : (
+              recentProjects.map((p: any) => (
+                <div
+                  key={p.id}
+                  className={`p-3.5 sm:px-5 flex items-center justify-between gap-3 text-xs transition-colors ${
+                    isDark ? 'hover:bg-white/[0.04]' : 'hover:bg-white/80'
                   }`}
                 >
-                  {p.stage}
-                </span>
-              </div>
-            ))}
+                  <div className="flex flex-col min-w-0">
+                    <span className="font-semibold truncate">{p.title}</span>
+                    <span className={`text-[11px] ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
+                      {p.clientBusiness} · Target: {p.estimatedCompletion}
+                    </span>
+                  </div>
+                  <span
+                    className={`text-[10px] font-mono px-2 py-0.5 rounded shrink-0 ${
+                      p.stage === 'Completed'
+                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        : isDark
+                        ? 'bg-white/10 text-[#D4D4D8]'
+                        : 'bg-[#F1F5F9] text-[#475569]'
+                    }`}
+                  >
+                    {p.stage}
+                  </span>
+                </div>
+              ))
+            )}
           </div>
         </div>
 
@@ -226,51 +230,101 @@ export function AdminOverview() {
           </div>
 
           <div className="divide-y divide-inherit">
-            {latestTickets.map((t: any) => (
+            {latestTickets.length === 0 ? (
+              <div className="p-6 text-center text-xs opacity-60">No tickets needing attention.</div>
+            ) : (
+              latestTickets.map((t: any) => (
+                <div
+                  key={t.id}
+                  onClick={() => navigate('/admin/support')}
+                  className={`p-3.5 sm:px-5 flex items-center justify-between gap-3 text-xs cursor-pointer transition-colors ${
+                    isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
+                  }`}
+                >
+                  <div className="flex flex-col min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[10px] opacity-70">{t.ticketNumber}</span>
+                      <span className="font-semibold truncate">{t.subject}</span>
+                    </div>
+                    <span className={`text-[11px] ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+                      {t.clientBusiness} · {t.category}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className={`text-[9px] font-mono px-1.5 py-0.2 rounded font-semibold ${
+                        t.priority === 'Urgent'
+                          ? 'bg-red-500/20 text-red-500'
+                          : t.priority === 'High'
+                          ? 'bg-amber-500/20 text-amber-500'
+                          : 'opacity-60'
+                      }`}
+                    >
+                      {t.priority}
+                    </span>
+                    <span
+                      className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${
+                        t.status === 'Completed'
+                          ? 'bg-emerald-500/15 text-emerald-500'
+                          : 'bg-blue-500/15 text-blue-500'
+                      }`}
+                    >
+                      {t.status}
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Real Inquiries & Lead Inbound Activity */}
+      {recentActivity && recentActivity.length > 0 && (
+        <div
+          className={`rounded-2xl border overflow-hidden shadow-xs transition-colors ${
+            isDark ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]' : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
+          }`}
+        >
+          <div className="p-4 sm:p-5 border-b border-inherit flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold tracking-tight">Recent Inquiries & Inbound Leads</h3>
+              <p className={`text-[11px] ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
+                Real submissions received from clients and website visitors
+              </p>
+            </div>
+            <button
+              onClick={() => navigate('/admin/leads')}
+              className={`text-xs hover:underline flex items-center gap-1 font-medium ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}
+            >
+              Manage leads <ArrowRight className="w-3 h-3" />
+            </button>
+          </div>
+
+          <div className="divide-y divide-inherit">
+            {recentActivity.map((act: any) => (
               <div
-                key={t.id}
-                onClick={() => navigate('/admin/support')}
+                key={act.id}
+                onClick={() => navigate('/admin/leads')}
                 className={`p-3.5 sm:px-5 flex items-center justify-between gap-3 text-xs cursor-pointer transition-colors ${
-                  isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
+                  isDark ? 'hover:bg-white/[0.04]' : 'hover:bg-white/80'
                 }`}
               >
                 <div className="flex flex-col min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-[10px] opacity-70">{t.ticketNumber}</span>
-                    <span className="font-semibold truncate">{t.subject}</span>
-                  </div>
-                  <span className={`text-[11px] ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-                    {t.clientBusiness} · {t.category}
+                  <span className="font-semibold truncate">{act.description}</span>
+                  <span className={`text-[11px] ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
+                    Submitted by {act.actorName}
                   </span>
                 </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className={`text-[9px] font-mono px-1.5 py-0.2 rounded font-semibold ${
-                      t.priority === 'Urgent'
-                        ? 'bg-red-500/20 text-red-500'
-                        : t.priority === 'High'
-                        ? 'bg-amber-500/20 text-amber-500'
-                        : 'opacity-60'
-                    }`}
-                  >
-                    {t.priority}
-                  </span>
-                  <span
-                    className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${
-                      t.status === 'Completed'
-                        ? 'bg-emerald-500/15 text-emerald-500'
-                        : 'bg-blue-500/15 text-blue-500'
-                    }`}
-                  >
-                    {t.status}
-                  </span>
-                </div>
+                <span className="text-[10px] font-mono shrink-0 opacity-70">
+                  {act.timestamp ? new Date(act.timestamp).toLocaleDateString() : 'Recent'}
+                </span>
               </div>
             ))}
           </div>
         </div>
-      </div>
+      )}
 
       {/* 3. Tasks Requiring Attention & Upcoming Renewals */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -322,26 +376,30 @@ export function AdminOverview() {
             <Calendar className="w-4 h-4 opacity-50" />
           </div>
 
-          <div className="space-y-2">
-            {upcomingRenewals.map((item: any) => (
-              <div
-                key={item.id}
-                className={`p-3 rounded-xl border flex items-center justify-between text-xs transition-colors ${
-                  isDark ? 'bg-[#181820] border-white/[0.06]' : 'bg-[#F1F5F9] border-[#E2E8F0]'
-                }`}
-              >
-                <div className="flex flex-col min-w-0">
-                  <span className="font-semibold truncate">{item.domain}</span>
-                  <span className={`text-[11px] truncate ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-                    {item.clientName} · {item.hostingPlan}
+          {upcomingRenewals.length === 0 ? (
+            <p className="text-xs opacity-60 py-4 text-center">No upcoming domain or hosting renewals.</p>
+          ) : (
+            <div className="space-y-2">
+              {upcomingRenewals.map((item: any) => (
+                <div
+                  key={item.id}
+                  className={`p-3 rounded-xl border flex items-center justify-between text-xs transition-colors ${
+                    isDark ? 'bg-[#181820] border-white/[0.06]' : 'bg-[#F1F5F9] border-[#E2E8F0]'
+                  }`}
+                >
+                  <div className="flex flex-col min-w-0">
+                    <span className="font-semibold truncate">{item.domain}</span>
+                    <span className={`text-[11px] truncate ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
+                      {item.clientName} · {item.hostingPlan}
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-mono shrink-0 pl-2 opacity-80">
+                    {item.renewalDate}
                   </span>
                 </div>
-                <span className="text-[11px] font-mono shrink-0 pl-2 opacity-80">
-                  {item.renewalDate}
-                </span>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
