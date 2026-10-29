@@ -29,7 +29,7 @@ export const GENERAL_FAQS: FAQItem[] = [
     id: 'faq-plans-difference',
     category: 'hosting',
     question: 'What is the difference between the two hosting plans?',
-    answer: 'Managed Hosting Essential (R200/month) focuses on keeping your website online with environment management, SSL configuration where supported, agreed backup arrangements, and basic hosting support. Managed Hosting Plus (R500/month) includes all Essential hosting services plus hands-on content assistance, such as refining website text, updating service descriptions, and helping with promotional copy within an agreed monthly scope.'
+    answer: 'Managed Hosting Essential (R200/month) focuses on keeping your website online with environment management, SSL configuration where supported, agreed backup arrangements, and basic hosting support. Managed Hosting Plus (R1,000/month) includes all Essential hosting services plus hands-on content assistance, such as refining website text, updating service descriptions, and helping with promotional copy within an agreed monthly scope.'
   },
   {
     id: 'faq-start',
@@ -71,7 +71,7 @@ export const HOSTING_SPECIFIC_FAQS: FAQItem[] = [
     id: 'faq-hosting-switch',
     category: 'hosting',
     question: 'Can I upgrade from Essential to Plus at a later stage?',
-    answer: 'Yes. You can switch between the Essential (R200/month) and Plus (R500/month) plans as your business needs evolve, such as when you plan promotional campaigns or regular content updates.'
+    answer: 'Yes. You can switch between the Essential (R200/month) and Plus (R1,000/month) plans as your business needs evolve, such as when you plan promotional campaigns or regular content updates.'
   },
   {
     id: 'faq-hosting-guarantee',

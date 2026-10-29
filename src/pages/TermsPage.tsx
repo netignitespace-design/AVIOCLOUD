@@ -54,14 +54,14 @@ export function TermsPage() {
             <section className="flex flex-col gap-3">
               <h2 className="text-xl font-bold text-[#171717] dark:text-[#F5F5F5]">3. Management & Support Terms</h2>
               <p className="text-[#666666] dark:text-[#A3A3A3]">
-                Management services (Essential Hosting at R200/month, Active Upkeep at R500/month, Systems Management starting from R2,000/month) are billed on a recurring monthly basis. Service includes environment management and support within the agreed scope confirmed during onboarding.
+                Management services (Essential Hosting at R200/month, Active Upkeep at R1,000/month, Systems Management starting from R5,000/month) are billed on a recurring monthly basis. Service includes environment management and support within the agreed scope confirmed during onboarding.
               </p>
               <ul className="list-disc pl-6 space-y-1 text-sm text-[#666666] dark:text-[#A3A3A3]">
                 <li>
                   <strong className="text-[#171717] dark:text-[#F5F5F5]">Essential Hosting (R200/month):</strong> Website environment management, SSL configuration where supported, agreed backup arrangements, and baseline technical support.
                 </li>
                 <li>
-                  <strong className="text-[#171717] dark:text-[#F5F5F5]">Active Upkeep (R500/month):</strong> All Essential hosting features plus regular monthly content assistance (refining website text, publishing updates, promotional copy support). Does not include unlimited development or advertising management.
+                  <strong className="text-[#171717] dark:text-[#F5F5F5]">Active Upkeep (R1,000/month):</strong> All Essential hosting features plus regular monthly content assistance (refining website text, publishing updates, promotional copy support). Does not include unlimited development or advertising management.
                 </li>
                 <li>
                   <strong className="text-[#171717] dark:text-[#F5F5F5]">Third-Party Websites:</strong> Sites built by outside developers are subject to an initial technical compatibility audit before management transfer is agreed.

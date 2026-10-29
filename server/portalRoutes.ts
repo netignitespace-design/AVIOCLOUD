@@ -965,7 +965,7 @@ portalRouter.post('/admin/services', requirePortalAuth, requireAdminAuth, (req: 
       clientId,
       {
         serviceType: serviceType || 'Systems Management',
-        agreedPriceCents: Number(agreedPriceCents) || 200000,
+        agreedPriceCents: Number(agreedPriceCents) || 500000,
         billingInterval: billingInterval || 'monthly',
         domain,
         scopeNotes,

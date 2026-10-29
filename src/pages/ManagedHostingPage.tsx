@@ -42,7 +42,7 @@ export function ManagedHostingPage() {
     <>
       <SEOHead
         title="Website & Systems Management | AVIO CLOUD"
-        description="Keep your digital tools running smoothly. Managed hosting at R200/month, website care at R500/month, and tailored systems management at R2,000/month."
+        description="Keep your digital tools running smoothly. Managed hosting at R200/month, website care at R1,000/month, and tailored systems management at R5,000/month."
         path="/managed-hosting"
       />
 
@@ -241,7 +241,7 @@ export function ManagedHostingPage() {
                   </span>
                   <div className="flex items-baseline gap-1.5 mt-1">
                     <span className="text-3xl sm:text-4xl font-extrabold text-[#171717] dark:text-[#F5F5F5] tabular-nums">
-                      R500
+                      R1,000
                     </span>
                     <span className="text-sm text-[#858585] dark:text-[#737373]">
                       / month
@@ -307,7 +307,7 @@ export function ManagedHostingPage() {
                   </span>
                   <div className="flex items-baseline gap-1.5 mt-1">
                     <span className="text-3xl sm:text-4xl font-extrabold text-[#171717] dark:text-[#F5F5F5] tabular-nums">
-                      R2,000
+                      R5,000
                     </span>
                     <span className="text-sm text-[#858585] dark:text-[#737373]">
                       / month

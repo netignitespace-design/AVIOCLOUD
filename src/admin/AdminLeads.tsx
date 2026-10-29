@@ -145,8 +145,8 @@ export function AdminLeads() {
         setEditPaymentStatus(data.lead.paymentStatus);
         setNewServiceDomain(data.lead.websiteUrl ? data.lead.websiteUrl.replace(/^https?:\/\//, '').replace(/\/.*$/, '') : '');
         setNewServiceType(data.lead.requestedService);
-        if (data.lead.requestedService === 'Website Care') setNewServicePriceRands('500');
-        else if (data.lead.requestedService === 'Systems Management') setNewServicePriceRands('2000');
+        if (data.lead.requestedService === 'Website Care') setNewServicePriceRands('1000');
+        else if (data.lead.requestedService === 'Systems Management') setNewServicePriceRands('5000');
         else setNewServicePriceRands('200');
       }
     } catch (err: any) {
@@ -787,14 +787,14 @@ export function AdminLeads() {
                   onChange={(e) => {
                     setNewServiceType(e.target.value);
                     if (e.target.value === 'Managed Hosting') setNewServicePriceRands('200');
-                    if (e.target.value === 'Website Care') setNewServicePriceRands('500');
-                    if (e.target.value === 'Systems Management') setNewServicePriceRands('2000');
+                    if (e.target.value === 'Website Care') setNewServicePriceRands('1000');
+                    if (e.target.value === 'Systems Management') setNewServicePriceRands('5000');
                   }}
                   className="w-full p-2 rounded-lg border border-inherit bg-transparent"
                 >
                   <option value="Managed Hosting">Managed Hosting (R200/mo)</option>
-                  <option value="Website Care">Website Care (R500/mo)</option>
-                  <option value="Systems Management">Systems Management (R2,000/mo)</option>
+                  <option value="Website Care">Website Care (R1,000/mo)</option>
+                  <option value="Systems Management">Systems Management (R5,000/mo)</option>
                 </select>
               </div>
 

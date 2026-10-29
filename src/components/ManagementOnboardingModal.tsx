@@ -46,14 +46,14 @@ export const MANAGEMENT_SERVICES: ManagementServiceOption[] = [
   {
     id: 'Website Care',
     name: 'Website Care',
-    priceTag: 'R500 / month',
+    priceTag: 'R1,000 / month',
     description: 'Managed hosting plus routine updates, content edits, and technical support.',
     icon: RefreshCw,
   },
   {
     id: 'Systems Management',
     name: 'Systems Management',
-    priceTag: 'From R2,000 / mo',
+    priceTag: 'From R5,000 / mo',
     description: 'Tailored ongoing care for custom tools, dashboards, APIs, and health checks.',
     icon: LayoutDashboard,
   },

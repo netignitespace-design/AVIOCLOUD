@@ -2659,8 +2659,8 @@ export class DatabaseManager {
 
     if (!existingService) {
       let defaultPriceCents = 20000;
-      if (lead.requestedService === 'Website Care') defaultPriceCents = 50000;
-      if (lead.requestedService === 'Systems Management') defaultPriceCents = 200000;
+      if (lead.requestedService === 'Website Care') defaultPriceCents = 100000;
+      if (lead.requestedService === 'Systems Management') defaultPriceCents = 500000;
 
       const serviceId = `srv_${crypto.randomBytes(6).toString('hex')}`;
       this.data.managementServices.unshift({
