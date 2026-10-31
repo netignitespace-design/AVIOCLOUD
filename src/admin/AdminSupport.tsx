@@ -88,41 +88,45 @@ export function AdminSupport() {
         </span>
 
         <div className="space-y-1.5 overflow-y-auto max-h-[600px] mt-2">
-          {tickets.map((t) => {
-            const isSelected = selectedTicket?.id === t.id;
-            return (
-              <div
-                key={t.id}
-                onClick={() => setSelectedTicket(t)}
-                className={`p-3 rounded-xl border text-xs cursor-pointer transition-colors flex flex-col gap-1 ${
-                  isSelected
-                    ? isDark
-                      ? 'bg-[#27272A] border-[#3F3F46]'
-                      : 'bg-[#F4F4F5] border-[#D4D4D8]'
-                    : isDark
-                    ? 'bg-[#141417] border-[#222226]'
-                    : 'bg-[#F8F9FA] border-[#ECECEF]'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] opacity-70">{t.ticketNumber}</span>
-                  <span
-                    className={`text-[9px] font-mono px-1.5 py-0.2 rounded font-semibold ${
-                      t.priority === 'Urgent'
-                        ? 'bg-red-500/20 text-red-500'
-                        : 'opacity-70'
-                    }`}
-                  >
-                    {t.priority}
+          {tickets.length === 0 ? (
+            <p className="text-xs opacity-60 text-center py-8">No support tickets recorded yet.</p>
+          ) : (
+            tickets.map((t) => {
+              const isSelected = selectedTicket?.id === t.id;
+              return (
+                <div
+                  key={t.id}
+                  onClick={() => setSelectedTicket(t)}
+                  className={`p-3 rounded-xl border text-xs cursor-pointer transition-colors flex flex-col gap-1 ${
+                    isSelected
+                      ? isDark
+                        ? 'bg-[#27272A] border-[#3F3F46]'
+                        : 'bg-[#F4F4F5] border-[#D4D4D8]'
+                      : isDark
+                      ? 'bg-[#141417] border-[#222226]'
+                      : 'bg-[#F8F9FA] border-[#ECECEF]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10px] opacity-70">{t.ticketNumber}</span>
+                    <span
+                      className={`text-[9px] font-mono px-1.5 py-0.2 rounded font-semibold ${
+                        t.priority === 'Urgent'
+                          ? 'bg-red-500/20 text-red-500'
+                          : 'opacity-70'
+                      }`}
+                    >
+                      {t.priority}
+                    </span>
+                  </div>
+                  <span className="font-semibold truncate">{t.subject}</span>
+                  <span className={`text-[10px] ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+                    {t.clientBusiness} · {t.status}
                   </span>
                 </div>
-                <span className="font-semibold truncate">{t.subject}</span>
-                <span className={`text-[10px] ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-                  {t.clientBusiness} · {t.status}
-                </span>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       </div>
 

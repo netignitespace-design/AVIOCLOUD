@@ -281,27 +281,31 @@ export function AdminOverview() {
       </div>
 
       {/* Real Inquiries & Lead Inbound Activity */}
-      {recentActivity && recentActivity.length > 0 && (
-        <div
-          className={`rounded-2xl border overflow-hidden shadow-xs transition-colors ${
-            isDark ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]' : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
-          }`}
-        >
-          <div className="p-4 sm:p-5 border-b border-inherit flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-bold tracking-tight">Recent Inquiries & Inbound Leads</h3>
-              <p className={`text-[11px] ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-                Real submissions received from clients and website visitors
-              </p>
-            </div>
-            <button
-              onClick={() => navigate('/admin/leads')}
-              className={`text-xs hover:underline flex items-center gap-1 font-medium ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}
-            >
-              Manage leads <ArrowRight className="w-3 h-3" />
-            </button>
+      <div
+        className={`rounded-2xl border overflow-hidden shadow-xs transition-colors ${
+          isDark ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]' : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
+        }`}
+      >
+        <div className="p-4 sm:p-5 border-b border-inherit flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-bold tracking-tight">Recent Inquiries & Inbound Leads</h3>
+            <p className={`text-[11px] ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
+              Real submissions received from clients and website visitors
+            </p>
           </div>
+          <button
+            onClick={() => navigate('/admin/leads')}
+            className={`text-xs hover:underline flex items-center gap-1 font-medium ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}
+          >
+            Manage leads <ArrowRight className="w-3 h-3" />
+          </button>
+        </div>
 
+        {(!recentActivity || recentActivity.length === 0) ? (
+          <div className="p-6 text-center text-xs opacity-60">
+            No recent inquiries recorded yet.
+          </div>
+        ) : (
           <div className="divide-y divide-inherit">
             {recentActivity.map((act: any) => (
               <div
@@ -323,8 +327,8 @@ export function AdminOverview() {
               </div>
             ))}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* 3. Tasks Requiring Attention & Upcoming Renewals */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

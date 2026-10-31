@@ -8,6 +8,7 @@ export function ManagedHostingPage() {
   const { getSearchParam } = useRouter();
   const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState(false);
   const [selectedModalService, setSelectedModalService] = useState<string>('Managed Hosting');
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
 
   const handleOpenOnboarding = (serviceName: string) => {
     setSelectedModalService(serviceName);
@@ -156,6 +157,45 @@ export function ManagedHostingPage() {
             </p>
           </div>
 
+          {/* Billing Cycle Toggle */}
+          <div className="flex justify-center items-center mb-10 sm:mb-12">
+            <div
+              role="radiogroup"
+              aria-label="Billing cycle"
+              className="inline-flex items-center p-1.5 rounded-2xl bg-[#F4F4F5] dark:bg-[#18181B] border border-[#E4E4E7] dark:border-[#27272A] shadow-xs"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={billingCycle === 'monthly'}
+                onClick={() => setBillingCycle('monthly')}
+                className={`py-2 px-4 sm:px-5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+                  billingCycle === 'monthly'
+                    ? 'bg-[#FFFFFF] dark:bg-[#27272A] text-[#171717] dark:text-[#F5F5F5] shadow-xs'
+                    : 'text-[#71717A] dark:text-[#A1A1AA] hover:text-[#171717] dark:hover:text-[#F5F5F5]'
+                }`}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={billingCycle === 'yearly'}
+                onClick={() => setBillingCycle('yearly')}
+                className={`py-2 px-4 sm:px-5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-200 flex items-center gap-2 cursor-pointer ${
+                  billingCycle === 'yearly'
+                    ? 'bg-[#FFFFFF] dark:bg-[#27272A] text-[#171717] dark:text-[#F5F5F5] shadow-xs'
+                    : 'text-[#71717A] dark:text-[#A1A1AA] hover:text-[#171717] dark:hover:text-[#F5F5F5]'
+                }`}
+              >
+                <span>Yearly</span>
+                <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 dark:bg-emerald-500/20 px-2 py-0.5 rounded-md">
+                  Save 20%
+                </span>
+              </button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 items-stretch">
             {/* Plan 1: Managed Hosting */}
             <div className="flex flex-col justify-between p-7 sm:p-8 rounded-3xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] transition-all duration-200 shadow-xs">
@@ -169,18 +209,23 @@ export function ManagedHostingPage() {
                   </p>
                 </div>
 
-                <div className="py-4 border-y border-[#E2E2E2] dark:border-[#303030]">
+                <div className="py-4 border-y border-[#E2E2E2] dark:border-[#303030] min-h-[96px] flex flex-col justify-center">
                   <span className="text-xs text-[#858585] dark:text-[#737373] uppercase tracking-wider font-mono block">
-                    Monthly Rate
+                    {billingCycle === 'yearly' ? 'Effective Monthly Rate' : 'Monthly Rate'}
                   </span>
                   <div className="flex items-baseline gap-1.5 mt-1">
                     <span className="text-3xl sm:text-4xl font-extrabold text-[#171717] dark:text-[#F5F5F5] tabular-nums">
-                      R200
+                      {billingCycle === 'yearly' ? 'R160' : 'R200'}
                     </span>
                     <span className="text-sm text-[#858585] dark:text-[#737373]">
                       / month
                     </span>
                   </div>
+                  {billingCycle === 'yearly' && (
+                    <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 block mt-1">
+                      Billed annually at R1,920 / yr (Save R480)
+                    </span>
+                  )}
                 </div>
 
                 <div>
@@ -235,18 +280,23 @@ export function ManagedHostingPage() {
                   </p>
                 </div>
 
-                <div className="py-4 border-y border-[#E2E2E2] dark:border-[#303030]">
+                <div className="py-4 border-y border-[#E2E2E2] dark:border-[#303030] min-h-[96px] flex flex-col justify-center">
                   <span className="text-xs text-[#858585] dark:text-[#737373] uppercase tracking-wider font-mono block">
-                    Monthly Rate
+                    {billingCycle === 'yearly' ? 'Effective Monthly Rate' : 'Monthly Rate'}
                   </span>
                   <div className="flex items-baseline gap-1.5 mt-1">
                     <span className="text-3xl sm:text-4xl font-extrabold text-[#171717] dark:text-[#F5F5F5] tabular-nums">
-                      R1,000
+                      {billingCycle === 'yearly' ? 'R800' : 'R1,000'}
                     </span>
                     <span className="text-sm text-[#858585] dark:text-[#737373]">
                       / month
                     </span>
                   </div>
+                  {billingCycle === 'yearly' && (
+                    <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 block mt-1">
+                      Billed annually at R9,600 / yr (Save R2,400)
+                    </span>
+                  )}
                 </div>
 
                 <div>
@@ -301,18 +351,23 @@ export function ManagedHostingPage() {
                   </p>
                 </div>
 
-                <div className="py-4 border-y border-[#E2E2E2] dark:border-[#303030]">
+                <div className="py-4 border-y border-[#E2E2E2] dark:border-[#303030] min-h-[96px] flex flex-col justify-center">
                   <span className="text-xs text-[#858585] dark:text-[#737373] uppercase tracking-wider font-mono block">
-                    Starting Monthly Rate
+                    {billingCycle === 'yearly' ? 'Starting Effective Monthly' : 'Starting Monthly Rate'}
                   </span>
                   <div className="flex items-baseline gap-1.5 mt-1">
                     <span className="text-3xl sm:text-4xl font-extrabold text-[#171717] dark:text-[#F5F5F5] tabular-nums">
-                      R5,000
+                      {billingCycle === 'yearly' ? 'R4,000' : 'R5,000'}
                     </span>
                     <span className="text-sm text-[#858585] dark:text-[#737373]">
                       / month
                     </span>
                   </div>
+                  {billingCycle === 'yearly' && (
+                    <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 block mt-1">
+                      Billed annually from R48,000 / yr (Save R12,000)
+                    </span>
+                  )}
                 </div>
 
                 <div>

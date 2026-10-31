@@ -2,7 +2,7 @@ import express from 'express';
 import dotenv from 'dotenv';
 import { portalRouter } from './portalRoutes.js';
 import { dbManager } from './db.js';
-import { getSupabaseAdmin, isSupabasePrivilegedConfigured } from './supabase.js';
+import { getSupabaseAdmin, isSupabaseConfigured, isSupabasePrivilegedConfigured } from './supabase.js';
 import { contactLimiter, designLimiter, managementLimiter } from './rateLimiter.js';
 
 dotenv.config();

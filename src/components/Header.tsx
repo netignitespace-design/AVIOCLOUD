@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter, Link } from '../router/RouterContext';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { ThemeToggle } from './ThemeToggle';
@@ -8,6 +9,11 @@ export function Header() {
   const { path } = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Dynamic scroll listener with 20px threshold for adaptive frosted glass
   useEffect(() => {
@@ -33,6 +39,17 @@ export function Header() {
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [path]);
+
+  // Close mobile menu on desktop resize
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth >= 768) {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   // Handle escape key to close menu
   useEffect(() => {
@@ -74,7 +91,9 @@ export function Header() {
   return (
     <header
       className={`sticky top-0 z-50 w-full transition-all duration-300 ease-out ${
-        scrolled
+        mobileMenuOpen
+          ? 'bg-[#FFFFFF] dark:bg-[#090909] border-b border-[#E2E2E2] dark:border-[#303030] shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.4)]'
+          : scrolled
           ? 'bg-[#FFFFFF]/85 dark:bg-[#090909]/85 backdrop-blur-xl border-b border-[#E2E2E2] dark:border-[#303030] shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.4)] header-scrolled-fallback'
           : 'bg-transparent border-b border-transparent'
       }`}
@@ -83,6 +102,7 @@ export function Header() {
         {/* Zone 1: Brand Wordmark (links strictly to /) */}
         <Link
           href="/"
+          onClick={() => setMobileMenuOpen(false)}
           className="flex items-center group whitespace-nowrap shrink-0 text-lg font-black tracking-tight text-[#171717] dark:text-[#F5F5F5] rounded-md py-1"
           aria-label="AVIOCLOUD Home"
         >
@@ -159,58 +179,71 @@ export function Header() {
         </div>
       </div>
 
-      {/* Mobile Drawer with frosted background */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-x-0 top-16 bottom-0 bg-[#FFFFFF]/95 dark:bg-[#090909]/95 backdrop-blur-2xl border-b border-[#E2E2E2] dark:border-[#303030] z-40 flex flex-col p-6 overflow-y-auto md:hidden animate-in fade-in duration-200">
-          <nav className="flex flex-col gap-2 pt-2" aria-label="Mobile Navigation">
-            {navLinks.map((link) => {
-              const active = isActive(link.href);
-              return (
+      {/* Mobile Drawer rendered via Portal into document.body to prevent containing-block traps on scroll */}
+      {mobileMenuOpen && mounted && typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            id="mobile-navigation-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile Navigation"
+            className="fixed inset-x-0 top-16 bottom-0 z-40 bg-[#FFFFFF] dark:bg-[#090909] border-b border-[#E2E2E2] dark:border-[#303030] flex flex-col p-6 pb-12 overflow-y-auto overscroll-contain md:hidden animate-in fade-in duration-200"
+            style={{
+              height: 'calc(100dvh - 4rem)',
+              maxHeight: 'calc(100dvh - 4rem)',
+            }}
+          >
+            <nav className="flex flex-col gap-2 pt-2" aria-label="Mobile Navigation">
+              {navLinks.map((link) => {
+                const active = isActive(link.href);
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`text-lg font-medium px-4 py-3.5 rounded-xl transition-colors ${
+                      active
+                        ? 'bg-[#F1F1F1] dark:bg-[#141414] text-[#171717] dark:text-[#F5F5F5] font-semibold border border-[#E2E2E2] dark:border-[#303030]'
+                        : 'text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-[#FAFAFA] dark:hover:bg-[#141414]/50'
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="mt-auto pt-6 border-t border-[#E2E2E2] dark:border-[#303030] flex flex-col gap-4">
+              <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030]">
+                <span className="text-xs font-semibold text-[#666666] dark:text-[#A3A3A3] uppercase tracking-wider">
+                  Appearance
+                </span>
+                <ThemeToggle showLabel={true} />
+              </div>
+
+              {user ? (
                 <Link
-                  key={link.href}
-                  href={link.href}
+                  href={user.role === 'admin' ? '/admin' : '/portal'}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`text-lg font-medium px-4 py-3.5 rounded-xl transition-colors ${
-                    active
-                      ? 'bg-[#F1F1F1] dark:bg-[#141414] text-[#171717] dark:text-[#F5F5F5] font-semibold border border-[#E2E2E2] dark:border-[#303030]'
-                      : 'text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-[#FAFAFA] dark:hover:bg-[#141414]/50'
-                  }`}
+                  className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] text-sm font-bold tracking-wide transition-colors shadow-xs"
                 >
-                  {link.label}
+                  <span className={`w-2 h-2 rounded-full ${user.role === 'admin' ? 'bg-[#3B82F6]' : 'bg-[#10B981]'}`}></span>
+                  <span>{user.role === 'admin' ? 'Open Admin Console' : 'Open Client Portal'}</span>
                 </Link>
-              );
-            })}
-          </nav>
-
-          <div className="mt-auto pt-6 border-t border-[#E2E2E2] dark:border-[#303030] flex flex-col gap-4">
-            <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030]">
-              <span className="text-xs font-semibold text-[#666666] dark:text-[#A3A3A3] uppercase tracking-wider">
-                Appearance
-              </span>
-              <ThemeToggle showLabel={true} />
+              ) : (
+                <Link
+                  href="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full flex items-center justify-center py-3.5 rounded-xl bg-[#171717] dark:bg-[#141414] hover:bg-[#303030] dark:hover:bg-[#202020] text-[#F5F5F5] text-sm font-semibold tracking-wide border border-[#171717] dark:border-[#303030] transition-colors"
+                >
+                  <span>Login</span>
+                </Link>
+              )}
             </div>
-
-            {user ? (
-              <Link
-                href={user.role === 'admin' ? '/admin' : '/portal'}
-                onClick={() => setMobileMenuOpen(false)}
-                className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] text-sm font-bold tracking-wide transition-colors shadow-xs"
-              >
-                <span className={`w-2 h-2 rounded-full ${user.role === 'admin' ? 'bg-[#3B82F6]' : 'bg-[#10B981]'}`}></span>
-                <span>{user.role === 'admin' ? 'Open Admin Console' : 'Open Client Portal'}</span>
-              </Link>
-            ) : (
-              <Link
-                href="/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className="w-full flex items-center justify-center py-3.5 rounded-xl bg-[#171717] dark:bg-[#141414] hover:bg-[#303030] dark:hover:bg-[#202020] text-[#F5F5F5] text-sm font-semibold tracking-wide border border-[#171717] dark:border-[#303030] transition-colors"
-              >
-                <span>Login</span>
-              </Link>
-            )}
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )
+      }
     </header>
   );
 }

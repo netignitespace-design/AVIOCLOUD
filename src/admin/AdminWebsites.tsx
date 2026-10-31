@@ -66,33 +66,41 @@ export function AdminWebsites() {
             </tr>
           </thead>
           <tbody className="divide-y divide-inherit">
-            {websites.map((w) => (
-              <tr
-                key={w.id}
-                className={`transition-colors ${
-                  isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
-                }`}
-              >
-                <td className="py-3.5 px-4 font-bold">
-                  <a
-                    href={w.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 hover:underline"
-                  >
-                    <span>{w.domain}</span>
-                    <ExternalLink className="w-3 h-3 opacity-60" />
-                  </a>
+            {websites.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-xs opacity-60">
+                  No websites recorded yet. Managed domains and hosting will appear here.
                 </td>
-                <td className="py-3.5 px-4">{w.clientBusiness}</td>
-                <td className="py-3.5 px-4 font-mono opacity-80">{w.hostingPlan}</td>
-                <td className="py-3.5 px-4 font-mono text-emerald-600 dark:text-emerald-400">
-                  {w.sslStatus}
-                </td>
-                <td className="py-3.5 px-4 opacity-80">{w.backupFrequency}</td>
-                <td className="py-3.5 px-4 font-mono opacity-80">{w.nextRenewalDate}</td>
               </tr>
-            ))}
+            ) : (
+              websites.map((w) => (
+                <tr
+                  key={w.id}
+                  className={`transition-colors ${
+                    isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
+                  }`}
+                >
+                  <td className="py-3.5 px-4 font-bold">
+                    <a
+                      href={w.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 hover:underline"
+                    >
+                      <span>{w.domain}</span>
+                      <ExternalLink className="w-3 h-3 opacity-60" />
+                    </a>
+                  </td>
+                  <td className="py-3.5 px-4">{w.clientBusiness}</td>
+                  <td className="py-3.5 px-4 font-mono opacity-80">{w.hostingPlan}</td>
+                  <td className="py-3.5 px-4 font-mono text-emerald-600 dark:text-emerald-400">
+                    {w.sslStatus}
+                  </td>
+                  <td className="py-3.5 px-4 opacity-80">{w.backupFrequency}</td>
+                  <td className="py-3.5 px-4 font-mono opacity-80">{w.nextRenewalDate}</td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

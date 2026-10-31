@@ -12,13 +12,16 @@ import crypto from 'crypto';
 
 export async function getAdminOverviewFromSupabase(supabase: SupabaseClient) {
   const [
-    { count: activeClientsCount },
-    { count: activeProjectsCount },
-    { count: pendingTicketsCount },
-    { count: urgentTicketsCount },
-    { data: invoicesData },
-    { count: managedWebsitesCount },
-    { data: recentLeads },
+    { count: activeClientsCount, error: cErr },
+    { count: activeProjectsCount, error: pErr },
+    { count: pendingTicketsCount, error: ptErr },
+    { count: urgentTicketsCount, error: utErr },
+    { data: invoicesData, error: iErr },
+    { count: managedWebsitesCount, error: wErr },
+    { data: recentLeads, error: lErr },
+    { data: recentProjects, error: rpErr },
+    { data: latestTickets, error: ltErr },
+    { data: websitesRenewals, error: wrErr },
   ] = await Promise.all([
     supabase.from('client_profiles').select('*', { count: 'exact', head: true }).eq('status', 'Active'),
     supabase.from('projects').select('*', { count: 'exact', head: true }).not('stage', 'in', '("Completed","On Hold")'),
@@ -27,7 +30,15 @@ export async function getAdminOverviewFromSupabase(supabase: SupabaseClient) {
     supabase.from('invoices').select('remaining_balance_cents, total_amount_cents, status'),
     supabase.from('websites').select('*', { count: 'exact', head: true }).eq('status', 'Active'),
     supabase.from('management_leads').select('*').order('created_at', { ascending: false }).limit(6),
+    supabase.from('projects').select('id, title, stage, estimated_completion, milestones, client_profiles(business_name)').not('stage', 'eq', 'Completed').order('created_at', { ascending: false }).limit(5),
+    supabase.from('support_tickets').select('id, ticket_number, subject, priority, status, category, client_profiles(business_name)').not('status', 'eq', 'Completed').order('created_at', { ascending: false }).limit(5),
+    supabase.from('websites').select('id, domain, hosting_plan, next_renewal_date, client_profiles(business_name)').order('next_renewal_date', { ascending: true }).limit(5),
   ]);
+
+  if (cErr || pErr || ptErr || utErr || iErr || wErr || lErr || rpErr || ltErr || wrErr) {
+    const firstErr = cErr || pErr || ptErr || utErr || iErr || wErr || lErr || rpErr || ltErr || wrErr;
+    throw new Error(firstErr?.message || 'Database error querying operations dashboard');
+  }
 
   const activeInvoices = (invoicesData || []).filter((i: any) => i.status !== 'Paid' && i.status !== 'Void');
   const outstandingInvoiceTotalCents = activeInvoices.reduce((sum: number, i: any) => sum + (Number(i.remaining_balance_cents) || 0), 0);
@@ -46,22 +57,63 @@ export async function getAdminOverviewFromSupabase(supabase: SupabaseClient) {
     description: `New ${lead.lead_type || 'service'} inquiry: ${lead.requested_service} from ${lead.full_name} (${lead.email})`,
   }));
 
+  const mappedRecentProjects = (recentProjects || []).map((p: any) => ({
+    id: p.id,
+    title: p.title,
+    stage: p.stage,
+    estimatedCompletion: p.estimated_completion || 'Active',
+    clientBusiness: (p.client_profiles as any)?.business_name || 'Client',
+  }));
+
+  const mappedLatestTickets = (latestTickets || []).map((t: any) => ({
+    id: t.id,
+    ticketNumber: t.ticket_number,
+    subject: t.subject,
+    priority: t.priority,
+    status: t.status,
+    category: t.category,
+    clientBusiness: (t.client_profiles as any)?.business_name || 'Client',
+  }));
+
+  const mappedRenewals = (websitesRenewals || []).map((w: any) => ({
+    id: w.id,
+    domain: w.domain,
+    hostingPlan: w.hosting_plan,
+    renewalDate: w.next_renewal_date || 'Active',
+    clientName: (w.client_profiles as any)?.business_name || 'Client',
+  }));
+
+  const tasksDueSoon: any[] = [];
+  (recentProjects || []).forEach((p: any) => {
+    if (Array.isArray(p.milestones)) {
+      p.milestones.forEach((m: any) => {
+        if (m.status !== 'completed' && m.dueDate) {
+          tasksDueSoon.push({
+            projectTitle: p.title,
+            milestoneTitle: m.title,
+            dueDate: m.dueDate,
+          });
+        }
+      });
+    }
+  });
+
   return {
     metrics: {
       activeClientsCount: activeClientsCount || 0,
       activeProjectsCount: activeProjectsCount || 0,
       pendingTicketsCount: pendingTicketsCount || 0,
       urgentTicketsCount: urgentTicketsCount || 0,
-      tasksDueSoonCount: 0,
+      tasksDueSoonCount: tasksDueSoon.length,
       outstandingInvoiceTotal,
       outstandingInvoiceTotalCents,
       outstandingInvoiceCount,
       managedWebsitesCount: managedWebsitesCount || 0,
     },
-    recentProjects: [],
-    latestTickets: [],
-    tasksDueSoon: [],
-    upcomingRenewals: [],
+    recentProjects: mappedRecentProjects,
+    latestTickets: mappedLatestTickets,
+    tasksDueSoon,
+    upcomingRenewals: mappedRenewals,
     recentActivity,
   };
 }
@@ -712,5 +764,772 @@ export async function getAllWebsitesFromSupabase(supabase: SupabaseClient) {
     maintenanceNotes: w.maintenance_notes || '',
     createdAt: w.created_at,
     updatedAt: w.updated_at,
+  }));
+}
+
+// --- 7. Live Supabase Invoice Creation & Lifecycle ---
+
+export async function createInvoiceInSupabase(
+  supabase: SupabaseClient,
+  _adminUser: { id: string; fullName: string },
+  data: any
+) {
+  if (!data.clientId) {
+    throw new Error('Client selection is required.');
+  }
+
+  // Verify client exists
+  const { data: client, error: cErr } = await supabase
+    .from('client_profiles')
+    .select('id, business_name, contact_name, email')
+    .eq('id', data.clientId)
+    .single();
+
+  if (cErr || !client) {
+    throw new Error('Client record not found.');
+  }
+
+  const { count } = await supabase.from('invoices').select('*', { count: 'exact', head: true });
+  const nextNum = `INV-2026-${String((count || 0) + 1).padStart(3, '0')}`;
+
+  const rawItems = Array.isArray(data.items) && data.items.length > 0 ? data.items : [];
+  const items = rawItems.map((it: any) => {
+    const quantity = Number(it.quantity) || 1;
+    const unitPriceCents =
+      it.unitPriceCents !== undefined
+        ? Math.round(Number(it.unitPriceCents))
+        : Math.round((Number(it.unitPrice) || 0) * 100);
+    const totalCents = Math.round(quantity * unitPriceCents);
+    return {
+      description: String(it.description || 'Professional Services').trim(),
+      quantity,
+      unitPriceCents,
+      totalCents,
+    };
+  });
+
+  if (items.length === 0) {
+    throw new Error('At least one valid line item is required.');
+  }
+
+  const subtotalCents = items.reduce((s: number, it: any) => s + it.totalCents, 0);
+  const vatRatePercent = data.vatRatePercent !== undefined ? Number(data.vatRatePercent) : 15;
+  const vatAmountCents = Math.round((subtotalCents * vatRatePercent) / 100);
+  const totalAmountCents = subtotalCents + vatAmountCents;
+  const remainingBalanceCents = totalAmountCents;
+  const amountPaidCents = 0;
+
+  const bankingDetails = {
+    bankName: 'First National Bank (FNB)',
+    accountHolder: 'AVIO CLOUD (PTY) LTD',
+    accountNumber: '62849102914',
+    branchCode: '250655',
+    accountType: 'Commercial Cheque Account',
+    paymentReference: nextNum,
+  };
+
+  const { data: invRow, error: invErr } = await supabase
+    .from('invoices')
+    .insert({
+      invoice_number: nextNum,
+      client_id: client.id,
+      issue_date: data.issueDate || new Date().toISOString().split('T')[0],
+      due_date: data.dueDate || new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
+      currency: 'ZAR',
+      subtotal_cents: subtotalCents,
+      vat_rate_percent: vatRatePercent,
+      vat_amount_cents: vatAmountCents,
+      total_amount_cents: totalAmountCents,
+      amount_paid_cents: amountPaidCents,
+      remaining_balance_cents: remainingBalanceCents,
+      status: 'Draft',
+      payment_terms: data.paymentTerms || 'Net 15 Days',
+      banking_details: bankingDetails,
+      notes: data.notes || 'Payment due within invoice terms via EFT transfer.',
+      internal_notes: data.internalNotes || '',
+    })
+    .select('*, client_profiles(business_name, contact_name, email)')
+    .single();
+
+  if (invErr) throw invErr;
+
+  const itemRows = items.map((it: any) => ({
+    invoice_id: invRow.id,
+    description: it.description,
+    quantity: it.quantity,
+    unit_price_cents: it.unitPriceCents,
+    total_cents: it.totalCents,
+  }));
+
+  const { data: insertedItems, error: itemsErr } = await supabase
+    .from('invoice_items')
+    .insert(itemRows)
+    .select('*');
+
+  if (itemsErr) throw itemsErr;
+
+  return {
+    id: invRow.id,
+    invoiceNumber: invRow.invoice_number,
+    clientId: invRow.client_id,
+    clientBusiness: client.business_name,
+    clientContact: client.contact_name,
+    recipientEmail: client.email,
+    issueDate: invRow.issue_date,
+    dueDate: invRow.due_date,
+    currency: invRow.currency,
+    subtotalCents: Number(invRow.subtotal_cents),
+    vatRatePercent: Number(invRow.vat_rate_percent),
+    vatAmountCents: Number(invRow.vat_amount_cents),
+    totalAmountCents: Number(invRow.total_amount_cents),
+    amountPaidCents: Number(invRow.amount_paid_cents),
+    remainingBalanceCents: Number(invRow.remaining_balance_cents),
+    status: invRow.status,
+    paymentTerms: invRow.payment_terms,
+    bankingDetails: invRow.banking_details,
+    notes: invRow.notes,
+    items: (insertedItems || []).map((it: any) => ({
+      id: it.id,
+      description: it.description,
+      quantity: it.quantity,
+      unitPriceCents: Number(it.unit_price_cents),
+      totalCents: Number(it.total_cents),
+    })),
+    createdAt: invRow.created_at,
+    updatedAt: invRow.updated_at,
+  };
+}
+
+export async function sendInvoiceInSupabase(
+  supabase: SupabaseClient,
+  id: string,
+  adminUser: { id: string; fullName: string }
+) {
+  const { data, error } = await supabase
+    .from('invoices')
+    .update({
+      status: 'Sent',
+      sent_at: new Date().toISOString(),
+      sent_by: adminUser.fullName,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id)
+    .select('*, invoice_items(*), client_profiles(business_name, contact_name, email)')
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function voidInvoiceInSupabase(
+  supabase: SupabaseClient,
+  id: string,
+  _adminUser: { id: string; fullName: string },
+  reason?: string
+) {
+  const { data, error } = await supabase
+    .from('invoices')
+    .update({
+      status: 'Void',
+      internal_notes: reason ? `Voided: ${reason}` : 'Voided by administrator',
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id)
+    .select('*, invoice_items(*), client_profiles(business_name, contact_name, email)')
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function recordEftPaymentInSupabase(
+  supabase: SupabaseClient,
+  adminUser: { id: string; fullName: string },
+  data: {
+    invoiceId: string;
+    amountCents: number;
+    bankReference?: string;
+    receivedDate?: string;
+    notes?: string;
+  }
+) {
+  const { data: invoice, error: invErr } = await supabase
+    .from('invoices')
+    .select('*, client_profiles(business_name)')
+    .eq('id', data.invoiceId)
+    .single();
+
+  if (invErr || !invoice) throw new Error('Invoice not found');
+
+  const amountCents = Math.round(Number(data.amountCents));
+  if (!amountCents || amountCents <= 0) {
+    throw new Error('Payment amount must be greater than zero.');
+  }
+
+  const currentRemaining = Number(invoice.remaining_balance_cents);
+  if (amountCents > currentRemaining) {
+    throw new Error(
+      `Payment amount (R ${(amountCents / 100).toFixed(2)}) exceeds remaining invoice balance (R ${(currentRemaining / 100).toFixed(2)}).`
+    );
+  }
+
+  const newAmountPaid = Number(invoice.amount_paid_cents) + amountCents;
+  const newRemaining = Number(invoice.total_amount_cents) - newAmountPaid;
+  const newStatus = newRemaining === 0 ? 'Paid' : 'Partially Paid';
+
+  const { count: payCount } = await supabase.from('payments').select('*', { count: 'exact', head: true });
+  const receiptNumber = `RCT-2026-${String((payCount || 0) + 1).padStart(3, '0')}`;
+
+  const { data: paymentRow, error: payErr } = await supabase
+    .from('payments')
+    .insert({
+      receipt_number: receiptNumber,
+      invoice_id: invoice.id,
+      client_id: invoice.client_id,
+      amount_cents: amountCents,
+      currency: 'ZAR',
+      payment_method: 'EFT',
+      bank_reference: data.bankReference?.trim() || `EFT-${Date.now().toString().slice(-6)}`,
+      status: 'Completed',
+      recorded_by: adminUser.fullName,
+      previous_balance_cents: currentRemaining,
+      new_balance_cents: newRemaining,
+      notes: data.notes?.trim() || '',
+    })
+    .select('*, client_profiles(business_name), invoices(invoice_number)')
+    .single();
+
+  if (payErr) throw payErr;
+
+  const { data: updatedInvoice, error: updateErr } = await supabase
+    .from('invoices')
+    .update({
+      amount_paid_cents: newAmountPaid,
+      remaining_balance_cents: newRemaining,
+      status: newStatus,
+      paid_at: newRemaining === 0 ? new Date().toISOString() : invoice.paid_at,
+      payment_method: 'EFT',
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', invoice.id)
+    .select('*, invoice_items(*), client_profiles(business_name, contact_name, email)')
+    .single();
+
+  if (updateErr) throw updateErr;
+
+  return {
+    success: true,
+    payment: {
+      id: paymentRow.id,
+      receiptNumber: paymentRow.receipt_number,
+      invoiceId: paymentRow.invoice_id,
+      invoiceNumber: paymentRow.invoices?.invoice_number || invoice.invoice_number,
+      clientId: paymentRow.client_id,
+      clientBusiness: paymentRow.client_profiles?.business_name || invoice.client_profiles?.business_name || '',
+      amountCents: Number(paymentRow.amount_cents),
+      currency: paymentRow.currency,
+      paymentMethod: paymentRow.payment_method,
+      bankReference: paymentRow.bank_reference,
+      status: paymentRow.status,
+      recordedBy: paymentRow.recorded_by,
+      recordedAt: paymentRow.created_at,
+      previousBalanceCents: Number(paymentRow.previous_balance_cents),
+      newBalanceCents: Number(paymentRow.new_balance_cents),
+      notes: paymentRow.notes,
+    },
+    invoice: {
+      id: updatedInvoice.id,
+      invoiceNumber: updatedInvoice.invoice_number,
+      clientId: updatedInvoice.client_id,
+      clientBusiness: updatedInvoice.client_profiles?.business_name || '',
+      totalAmountCents: Number(updatedInvoice.total_amount_cents),
+      amountPaidCents: Number(updatedInvoice.amount_paid_cents),
+      remainingBalanceCents: Number(updatedInvoice.remaining_balance_cents),
+      status: updatedInvoice.status,
+    },
+  };
+}
+
+export async function getReceiptByIdFromSupabase(supabase: SupabaseClient, id: string) {
+  const { data, error } = await supabase
+    .from('payments')
+    .select('*, invoices(*), client_profiles(*)')
+    .or(`id.eq.${id},receipt_number.eq.${id}`)
+    .maybeSingle();
+
+  if (error || !data) return null;
+
+  return {
+    payment: {
+      id: data.id,
+      receiptNumber: data.receipt_number,
+      invoiceId: data.invoice_id,
+      invoiceNumber: data.invoices?.invoice_number || '',
+      clientId: data.client_id,
+      clientBusiness: data.client_profiles?.business_name || '',
+      amountCents: Number(data.amount_cents),
+      currency: data.currency,
+      paymentMethod: data.payment_method,
+      bankReference: data.bank_reference,
+      gatewayProvider: data.gateway_provider,
+      status: data.status,
+      recordedBy: data.recorded_by,
+      recordedAt: data.created_at,
+      previousBalanceCents: Number(data.previous_balance_cents),
+      newBalanceCents: Number(data.new_balance_cents),
+      notes: data.notes,
+    },
+    invoice: data.invoices,
+    client: data.client_profiles,
+  };
+}
+
+// --- 8. Client Portal Direct Supabase Access ---
+
+export async function getClientOverviewFromSupabase(
+  supabase: SupabaseClient,
+  clientId: string,
+  clientName: string,
+  businessName: string
+) {
+  const [
+    { data: projects, error: pErr },
+    { data: tickets, error: tErr },
+    { data: websites, error: wErr },
+    { data: invoices, error: iErr },
+  ] = await Promise.all([
+    supabase.from('projects').select('*').eq('client_id', clientId),
+    supabase.from('support_tickets').select('*').eq('client_id', clientId),
+    supabase.from('websites').select('*').eq('client_id', clientId),
+    supabase.from('invoices').select('*').eq('client_id', clientId),
+  ]);
+
+  if (pErr || tErr || wErr || iErr) {
+    const err = pErr || tErr || wErr || iErr;
+    throw new Error(err?.message || 'Database error querying client overview');
+  }
+
+  const clientProjects = projects || [];
+  const clientTickets = tickets || [];
+  const clientWebsites = websites || [];
+  const clientInvoices = invoices || [];
+
+  const activeProjects = clientProjects.filter((p: any) => p.stage !== 'Completed');
+  const openTickets = clientTickets.filter((t: any) => t.status !== 'Completed');
+  const outstandingInvoices = clientInvoices.filter((i: any) => i.status !== 'Paid' && i.status !== 'Void');
+  const outstandingTotalCents = outstandingInvoices.reduce((sum: number, i: any) => sum + (Number(i.remaining_balance_cents) || 0), 0);
+
+  const pendingDeliverables: Array<{
+    projectId: string;
+    projectTitle: string;
+    deliverableId: string;
+    deliverableTitle: string;
+    submittedAt: string;
+  }> = [];
+
+  clientProjects.forEach((proj: any) => {
+    if (Array.isArray(proj.deliverables)) {
+      proj.deliverables.forEach((del: any) => {
+        if (del.status === 'pending_review') {
+          pendingDeliverables.push({
+            projectId: proj.id,
+            projectTitle: proj.title,
+            deliverableId: del.id,
+            deliverableTitle: del.title,
+            submittedAt: del.submittedAt || proj.created_at,
+          });
+        }
+      });
+    }
+  });
+
+  const primaryWebsite = clientWebsites[0] || null;
+
+  return {
+    clientName,
+    businessName,
+    metrics: {
+      activeProjectCount: activeProjects.length,
+      openTicketCount: openTickets.length,
+      outstandingInvoiceTotal: Math.round(outstandingTotalCents / 100),
+      outstandingInvoiceTotalCents: outstandingTotalCents,
+      outstandingInvoiceCount: outstandingInvoices.length,
+      websiteStatus: primaryWebsite ? primaryWebsite.status : 'No Website Linked',
+      primaryDomain: primaryWebsite ? primaryWebsite.domain : null,
+      nextRenewalDate: primaryWebsite ? primaryWebsite.next_renewal_date : null,
+      sslStatus: primaryWebsite ? primaryWebsite.ssl_status : null,
+      lastBackupDate: primaryWebsite ? primaryWebsite.last_backup_date : null,
+    },
+    pendingDeliverables,
+    recentActivity: [],
+    notifications: [],
+  };
+}
+
+export async function getClientProjectsFromSupabase(supabase: SupabaseClient, clientId: string) {
+  const { data, error } = await supabase
+    .from('projects')
+    .select('*')
+    .eq('client_id', clientId)
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+
+  return (data || []).map((p: any) => ({
+    id: p.id,
+    clientId: p.client_id,
+    title: p.title,
+    category: p.category,
+    description: p.description,
+    stage: p.stage,
+    progressPercent: p.progress_percent,
+    startDate: p.start_date,
+    estimatedCompletion: p.estimated_completion,
+    milestones: p.milestones || [],
+    deliverables: p.deliverables || [],
+    updates: p.updates || [],
+    createdAt: p.created_at,
+  }));
+}
+
+export async function getClientProjectFromSupabase(supabase: SupabaseClient, clientId: string, projectId: string) {
+  const { data, error } = await supabase
+    .from('projects')
+    .select('*')
+    .eq('id', projectId)
+    .eq('client_id', clientId)
+    .maybeSingle();
+
+  if (error || !data) return null;
+
+  return {
+    id: data.id,
+    clientId: data.client_id,
+    title: data.title,
+    category: data.category,
+    description: data.description,
+    stage: data.stage,
+    progressPercent: data.progress_percent,
+    startDate: data.start_date,
+    estimatedCompletion: data.estimated_completion,
+    milestones: data.milestones || [],
+    deliverables: data.deliverables || [],
+    updates: data.updates || [],
+    createdAt: data.created_at,
+  };
+}
+
+export async function approveDeliverableInSupabase(supabase: SupabaseClient, clientId: string, projectId: string, deliverableId: string) {
+  const project = await getClientProjectFromSupabase(supabase, clientId, projectId);
+  if (!project) throw new Error('Project not found');
+
+  const deliverables = project.deliverables.map((d: any) =>
+    d.id === deliverableId
+      ? { ...d, status: 'approved', approvedAt: new Date().toISOString() }
+      : d
+  );
+
+  const { error } = await supabase
+    .from('projects')
+    .update({ deliverables, updated_at: new Date().toISOString() })
+    .eq('id', projectId)
+    .eq('client_id', clientId);
+
+  if (error) throw error;
+  const target = deliverables.find((d: any) => d.id === deliverableId);
+  return { success: true, deliverable: target };
+}
+
+export async function submitDeliverableFeedbackInSupabase(
+  supabase: SupabaseClient,
+  clientId: string,
+  projectId: string,
+  deliverableId: string,
+  feedback: string
+) {
+  const project = await getClientProjectFromSupabase(supabase, clientId, projectId);
+  if (!project) throw new Error('Project not found');
+
+  const deliverables = project.deliverables.map((d: any) =>
+    d.id === deliverableId
+      ? { ...d, status: 'revisions_requested', feedback: feedback.trim() }
+      : d
+  );
+
+  const { error } = await supabase
+    .from('projects')
+    .update({ deliverables, updated_at: new Date().toISOString() })
+    .eq('id', projectId)
+    .eq('client_id', clientId);
+
+  if (error) throw error;
+  const target = deliverables.find((d: any) => d.id === deliverableId);
+  return { success: true, deliverable: target };
+}
+
+export async function getClientTicketsFromSupabase(supabase: SupabaseClient, clientId: string) {
+  const { data, error } = await supabase
+    .from('support_tickets')
+    .select('*, ticket_messages(*)')
+    .eq('client_id', clientId)
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+
+  return (data || []).map((t: any) => ({
+    id: t.id,
+    ticketNumber: t.ticket_number,
+    clientId: t.client_id,
+    category: t.category,
+    priority: t.priority,
+    status: t.status,
+    subject: t.subject,
+    description: t.description,
+    createdAt: t.created_at,
+    updatedAt: t.updated_at,
+    messages: (t.ticket_messages || []).map((m: any) => ({
+      id: m.id,
+      senderId: m.sender_id,
+      senderName: m.sender_name,
+      senderRole: m.sender_role,
+      message: m.message,
+      attachments: m.attachments || [],
+      timestamp: m.created_at,
+    })),
+  }));
+}
+
+export async function getClientTicketFromSupabase(supabase: SupabaseClient, clientId: string, ticketId: string) {
+  const { data, error } = await supabase
+    .from('support_tickets')
+    .select('*, ticket_messages(*)')
+    .eq('id', ticketId)
+    .eq('client_id', clientId)
+    .maybeSingle();
+
+  if (error || !data) return null;
+
+  return {
+    id: data.id,
+    ticketNumber: data.ticket_number,
+    clientId: data.client_id,
+    category: data.category,
+    priority: data.priority,
+    status: data.status,
+    subject: data.subject,
+    description: data.description,
+    createdAt: data.created_at,
+    updatedAt: data.updated_at,
+    messages: (data.ticket_messages || []).map((m: any) => ({
+      id: m.id,
+      senderId: m.sender_id,
+      senderName: m.sender_name,
+      senderRole: m.sender_role,
+      message: m.message,
+      attachments: m.attachments || [],
+      timestamp: m.created_at,
+    })),
+  };
+}
+
+export async function createTicketInSupabase(
+  supabase: SupabaseClient,
+  clientId: string,
+  clientName: string,
+  data: {
+    category: string;
+    priority: string;
+    subject: string;
+    description: string;
+  }
+) {
+  const ticketNumber = `AC-${Math.floor(1000 + Math.random() * 9000)}`;
+
+  const { data: ticketRow, error: tErr } = await supabase
+    .from('support_tickets')
+    .insert({
+      ticket_number: ticketNumber,
+      client_id: clientId,
+      category: data.category,
+      priority: data.priority,
+      status: 'Submitted',
+      subject: data.subject.trim(),
+      description: data.description.trim(),
+    })
+    .select()
+    .single();
+
+  if (tErr) throw tErr;
+
+  const { data: msgRow, error: mErr } = await supabase
+    .from('ticket_messages')
+    .insert({
+      ticket_id: ticketRow.id,
+      sender_id: clientId,
+      sender_name: clientName,
+      sender_role: 'client',
+      message: data.description.trim(),
+    })
+    .select()
+    .single();
+
+  if (mErr) throw mErr;
+
+  return {
+    id: ticketRow.id,
+    ticketNumber: ticketRow.ticket_number,
+    clientId: ticketRow.client_id,
+    category: ticketRow.category,
+    priority: ticketRow.priority,
+    status: ticketRow.status,
+    subject: ticketRow.subject,
+    description: ticketRow.description,
+    createdAt: ticketRow.created_at,
+    updatedAt: ticketRow.updated_at,
+    messages: [
+      {
+        id: msgRow.id,
+        senderId: msgRow.sender_id,
+        senderName: msgRow.sender_name,
+        senderRole: msgRow.sender_role,
+        message: msgRow.message,
+        attachments: [],
+        timestamp: msgRow.created_at,
+      },
+    ],
+  };
+}
+
+export async function addTicketReplyInSupabase(
+  supabase: SupabaseClient,
+  ticketId: string,
+  senderId: string,
+  senderName: string,
+  senderRole: 'client' | 'support',
+  message: string
+) {
+  const { data: msgRow, error: mErr } = await supabase
+    .from('ticket_messages')
+    .insert({
+      ticket_id: ticketId,
+      sender_id: senderId,
+      sender_name: senderName,
+      sender_role: senderRole,
+      message: message.trim(),
+    })
+    .select()
+    .single();
+
+  if (mErr) throw mErr;
+
+  const nextStatus = senderRole === 'client' ? 'In Progress' : 'Waiting for Client';
+
+  await supabase
+    .from('support_tickets')
+    .update({ status: nextStatus, updated_at: new Date().toISOString() })
+    .eq('id', ticketId);
+
+  const { data: updatedTicket, error: fetchErr } = await supabase
+    .from('support_tickets')
+    .select('*, ticket_messages(*)')
+    .eq('id', ticketId)
+    .single();
+
+  if (fetchErr) throw fetchErr;
+
+  return {
+    id: updatedTicket.id,
+    ticketNumber: updatedTicket.ticket_number,
+    clientId: updatedTicket.client_id,
+    category: updatedTicket.category,
+    priority: updatedTicket.priority,
+    status: updatedTicket.status,
+    subject: updatedTicket.subject,
+    description: updatedTicket.description,
+    createdAt: updatedTicket.created_at,
+    updatedAt: updatedTicket.updated_at,
+    messages: (updatedTicket.ticket_messages || []).map((m: any) => ({
+      id: m.id,
+      senderId: m.sender_id,
+      senderName: m.sender_name,
+      senderRole: m.sender_role,
+      message: m.message,
+      attachments: m.attachments || [],
+      timestamp: m.created_at,
+    })),
+  };
+}
+
+export async function getClientWebsitesFromSupabase(supabase: SupabaseClient, clientId: string) {
+  const { data, error } = await supabase
+    .from('websites')
+    .select('*')
+    .eq('client_id', clientId)
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+
+  return (data || []).map((w: any) => ({
+    id: w.id,
+    clientId: w.client_id,
+    domain: w.domain,
+    websiteName: w.website_name,
+    url: w.url,
+    hostingPlan: w.hosting_plan,
+    maintenancePlan: w.maintenance_plan,
+    status: w.status,
+    sslStatus: w.ssl_status,
+    sslProvider: w.ssl_provider,
+    backupFrequency: w.backup_frequency,
+    lastBackupDate: w.last_backup_date,
+    phpOrRuntimeVersion: w.php_or_runtime_version,
+    nextRenewalDate: w.next_renewal_date,
+    maintenanceNotes: w.maintenance_notes || '',
+    createdAt: w.created_at,
+    updatedAt: w.updated_at,
+  }));
+}
+
+export async function getClientInvoicesFromSupabase(supabase: SupabaseClient, clientId: string) {
+  const { data, error } = await supabase
+    .from('invoices')
+    .select('*, invoice_items(*), client_profiles(business_name, contact_name, email)')
+    .eq('client_id', clientId)
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+
+  return (data || []).map((i: any) => ({
+    id: i.id,
+    invoiceNumber: i.invoice_number,
+    clientId: i.client_id,
+    clientBusiness: i.client_profiles?.business_name || '',
+    clientContact: i.client_profiles?.contact_name || '',
+    recipientEmail: i.client_profiles?.email || '',
+    issueDate: i.issue_date,
+    dueDate: i.due_date,
+    currency: i.currency,
+    subtotalCents: Number(i.subtotal_cents),
+    vatRatePercent: Number(i.vat_rate_percent),
+    vatAmountCents: Number(i.vat_amount_cents),
+    totalAmountCents: Number(i.total_amount_cents),
+    amountPaidCents: Number(i.amount_paid_cents),
+    remainingBalanceCents: Number(i.remaining_balance_cents),
+    status: i.status,
+    paymentTerms: i.payment_terms,
+    bankingDetails: i.banking_details,
+    sentAt: i.sent_at,
+    paidAt: i.paid_at,
+    paymentMethod: i.payment_method,
+    notes: i.notes,
+    items: (i.invoice_items || []).map((it: any) => ({
+      id: it.id,
+      description: it.description,
+      quantity: it.quantity,
+      unitPriceCents: Number(it.unit_price_cents),
+      totalCents: Number(it.total_cents),
+    })),
+    createdAt: i.created_at,
+    updatedAt: i.updated_at,
   }));
 }

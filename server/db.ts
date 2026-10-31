@@ -433,173 +433,7 @@ export class DatabaseManager {
       sessions: Array.isArray(data.sessions) ? data.sessions : [],
     };
 
-    // Auto-seed management leads if empty
-    if (schema.managementLeads.length === 0) {
-      schema.managementLeads = [
-        {
-          id: 'lead_vanguard_01',
-          fullName: 'David Mokoena',
-          email: 'david@vanguardlogistics.co.za',
-          normalizedEmail: 'david@vanguardlogistics.co.za',
-          phone: '+27 31 566 4320',
-          businessName: 'Vanguard Supply Chain Solutions',
-          requestedService: 'Systems Management',
-          websiteUrl: 'https://vanguardlogistics.co.za',
-          requirements: 'We operate a multi-facility distribution dashboard and require 24/7 server monitoring, monthly patch cycles, and priority technical support under SLA.',
-          preferredContactMethod: 'Email',
-          status: 'discussion',
-          sourcePage: '/managed-hosting',
-          assignedAdminId: 'usr_admin_1',
-          assignedAdminName: 'Alexander Wright',
-          internalNotes: 'Client interested in Tier-2 systems maintenance. Waiting for tech stack architecture assessment.',
-          agreementStatus: 'drafted',
-          paymentStatus: 'none',
-          contactedAt: '2026-10-20T14:30:00Z',
-          createdAt: '2026-10-18T10:00:00Z',
-          updatedAt: '2026-10-22T08:00:00Z',
-        },
-        {
-          id: 'lead_nordic_02',
-          fullName: 'Elena Rostova',
-          email: 'elena@nordicartisan.co.za',
-          normalizedEmail: 'elena@nordicartisan.co.za',
-          phone: '+27 83 290 1198',
-          businessName: 'Nordic Artisan Bakery & Cafe',
-          requestedService: 'Website Care',
-          websiteUrl: 'https://nordicartisan.co.za',
-          requirements: 'We need monthly menu updates, seasonal notices, routine WordPress and plugin updates, plus automated offsite backups.',
-          preferredContactMethod: 'WhatsApp',
-          status: 'new',
-          sourcePage: '/managed-hosting',
-          internalNotes: 'Inquiry received via website funnel. High conversion probability.',
-          agreementStatus: 'none',
-          paymentStatus: 'none',
-          createdAt: '2026-10-23T11:15:00Z',
-          updatedAt: '2026-10-23T11:15:00Z',
-        },
-        {
-          id: 'lead_pendelton_03',
-          fullName: 'Arthur Pendelton',
-          email: 'arthur@pendeltoncapital.co.za',
-          normalizedEmail: 'arthur@pendeltoncapital.co.za',
-          phone: '+27 11 940 3300',
-          businessName: 'Pendelton Capital Advisors',
-          requestedService: 'Managed Hosting',
-          websiteUrl: 'https://pendeltoncapital.co.za',
-          requirements: 'Dedicated managed hosting with strict SSL, daily backups, and 99.9% uptime for investor relations landing page.',
-          preferredContactMethod: 'Email',
-          status: 'approved',
-          sourcePage: '/managed-hosting',
-          assignedAdminId: 'usr_admin_1',
-          assignedAdminName: 'Alexander Wright',
-          internalNotes: 'Approved after preliminary call. Agreement signed. Ready for portal invitation.',
-          agreementStatus: 'signed',
-          paymentStatus: 'paid',
-          approvedAt: '2026-10-24T09:00:00Z',
-          approvedBy: 'Alexander Wright',
-          createdAt: '2026-10-21T08:45:00Z',
-          updatedAt: '2026-10-24T09:00:00Z',
-        },
-      ];
-    }
-
-    // Auto-seed management services if empty
-    if (schema.managementServices.length === 0) {
-      schema.managementServices = [
-        {
-          id: 'srv_apex_hosting',
-          clientId: 'cli_apex_law',
-          serviceType: 'Managed Hosting',
-          serviceStatus: 'active',
-          agreedPriceCents: 20000,
-          billingInterval: 'monthly',
-          domain: 'apexlaw.co.za',
-          scopeNotes: 'High-availability containerized hosting with automated offsite snapshots.',
-          startDate: '2026-02-01',
-          createdAt: '2026-02-01T08:00:00Z',
-          updatedAt: '2026-10-22T08:00:00Z',
-        },
-        {
-          id: 'srv_apex_care',
-          clientId: 'cli_apex_law',
-          serviceType: 'Website Care',
-          serviceStatus: 'active',
-          agreedPriceCents: 50000,
-          billingInterval: 'monthly',
-          domain: 'apexlaw.co.za',
-          scopeNotes: 'Agreed routine upkeep, staff profile updates, and quarterly security audits.',
-          startDate: '2026-02-01',
-          createdAt: '2026-02-01T08:00:00Z',
-          updatedAt: '2026-10-22T08:00:00Z',
-        },
-        {
-          id: 'srv_lumina_sys',
-          clientId: 'cli_lumina',
-          serviceType: 'Systems Management',
-          serviceStatus: 'active',
-          agreedPriceCents: 250000,
-          billingInterval: 'monthly',
-          domain: 'luminaestates.co.za',
-          scopeNotes: 'Property listings API integration, database index tuning, and priority support.',
-          startDate: '2026-03-01',
-          createdAt: '2026-03-01T09:00:00Z',
-          updatedAt: '2026-10-22T08:00:00Z',
-        },
-      ];
-    }
-
-    // Auto-seed clients if empty or missing
-    if (schema.clients.length === 0) {
-      schema.clients = [
-        {
-          id: 'cli_apex_law',
-          userId: 'usr_apex_law',
-          businessName: 'Apex Law & Advisory',
-          contactName: 'Michael Vance',
-          email: 'client@apexlaw.co.za',
-          billingEmail: 'accounts@apexlaw.co.za',
-          phone: '+27 82 455 9012',
-          address: '140 West Street, Sandton, Johannesburg, 2196',
-          vatNumber: 'ZA4920192841',
-          status: 'Active',
-          portalStatus: 'Active',
-          internalNotes: 'Tier 1 Corporate Law Client. Prefer Net 15 terms. All invoices CC billing department.',
-          createdAt: '2026-01-15T08:00:00Z',
-          updatedAt: '2026-10-22T08:00:00Z',
-        },
-        {
-          id: 'cli_lumina',
-          userId: 'usr_lumina',
-          businessName: 'Lumina Real Estate',
-          contactName: 'Sarah Jenkins',
-          email: 'sarah@luminaestates.co.za',
-          billingEmail: 'finance@luminaestates.co.za',
-          phone: '+27 71 398 2210',
-          address: 'Victoria & Alfred Waterfront, Cape Town, 8001',
-          vatNumber: 'ZA4182910283',
-          status: 'Active',
-          portalStatus: 'Active',
-          internalNotes: 'Luxury Property portfolio. Requires automated monthly maintenance invoices.',
-          createdAt: '2026-02-01T09:30:00Z',
-          updatedAt: '2026-10-22T08:00:00Z',
-        },
-        {
-          id: 'cli_vanguard',
-          businessName: 'Vanguard Supply Chain Solutions',
-          contactName: 'David Mokoena',
-          email: 'david@vanguardlogistics.co.za',
-          billingEmail: 'ap@vanguardlogistics.co.za',
-          phone: '+27 31 566 4320',
-          address: 'Port of Durban Logistics Park, Durban, 4001',
-          vatNumber: 'ZA4582910394',
-          status: 'Lead',
-          portalStatus: 'Not Invited',
-          internalNotes: 'Prospective logistics portal client. Proposal submitted. Initial deposit invoice pending.',
-          createdAt: '2026-10-18T10:00:00Z',
-          updatedAt: '2026-10-22T08:00:00Z',
-        },
-      ];
-    }
+    // Ensure genuine arrays without injecting fabricated seed data
 
     // Sanitize and enhance invoices with integer cents arithmetic
     schema.invoices = schema.invoices.map((inv: any) => {
@@ -675,70 +509,6 @@ export class DatabaseManager {
       };
     });
 
-    // Seed initial payments if empty
-    if (schema.payments.length === 0) {
-      schema.payments = [
-        {
-          id: 'pay_apex_084',
-          receiptNumber: 'RCT-2026-001',
-          invoiceId: 'inv_apex_084',
-          invoiceNumber: 'INV-2026-084',
-          clientId: 'usr_apex_law',
-          clientBusiness: 'Apex Law & Advisory',
-          amountCents: 1250000,
-          currency: 'ZAR',
-          paymentMethod: 'EFT',
-          bankReference: 'FNB-EFT-991823',
-          status: 'Completed',
-          notes: 'Full deposit settlement cleared on FNB commercial account.',
-          recordedBy: 'Alexander Wright',
-          recordedAt: '2026-09-20T10:14:00Z',
-          previousBalanceCents: 1250000,
-          newBalanceCents: 0,
-        },
-      ];
-    }
-
-    // Seed initial audit log if empty
-    if (schema.auditLogs.length === 0) {
-      schema.auditLogs = [
-        {
-          id: 'aud_1',
-          timestamp: '2026-09-15T09:00:00Z',
-          actorId: 'usr_admin_1',
-          actorName: 'Alexander Wright',
-          actorRole: 'admin',
-          targetType: 'invoice',
-          targetId: 'inv_apex_084',
-          action: 'INVOICE_SENT',
-          description: 'Invoice INV-2026-084 sent to client@apexlaw.co.za (R 12,500.00)',
-        },
-        {
-          id: 'aud_2',
-          timestamp: '2026-09-20T10:14:00Z',
-          actorId: 'usr_admin_1',
-          actorName: 'Alexander Wright',
-          actorRole: 'admin',
-          targetType: 'payment',
-          targetId: 'pay_apex_084',
-          action: 'EFT_PAYMENT_RECONCILED',
-          description: 'Reconciled EFT payment of R 12,500.00 for INV-2026-084 (Ref: FNB-EFT-991823)',
-          metadata: { receiptNumber: 'RCT-2026-001', amountCents: 1250000 },
-        },
-        {
-          id: 'aud_3',
-          timestamp: '2026-10-15T09:00:00Z',
-          actorId: 'usr_admin_1',
-          actorName: 'Alexander Wright',
-          actorRole: 'admin',
-          targetType: 'invoice',
-          targetId: 'inv_apex_102',
-          action: 'INVOICE_SENT',
-          description: 'Invoice INV-2026-102 dispatched to accounts@apexlaw.co.za (R 8,750.00)',
-        },
-      ];
-    }
-
     return schema;
   }
 
@@ -755,52 +525,8 @@ export class DatabaseManager {
   }
 
   private getInitialSeedData(): DatabaseSchema {
-    const salt1 = generateSalt();
-    const hash1 = hashPassword('Password123!', salt1);
-
-    const salt2 = generateSalt();
-    const hash2 = hashPassword('Password123!', salt2);
-
     const saltAdmin = generateSalt();
     const hashAdmin = hashPassword('Admin2026!', saltAdmin);
-
-    const user1: UserProfile = {
-      id: 'usr_apex_law',
-      email: 'client@apexlaw.co.za',
-      fullName: 'Michael Vance',
-      businessName: 'Apex Law & Advisory',
-      phone: '+27 82 455 9012',
-      role: 'client',
-      avatarInitials: 'MV',
-      notificationsEnabled: {
-        projectMilestones: true,
-        supportReplies: true,
-        invoices: true,
-        maintenanceNotices: true,
-      },
-      passwordHash: hash1,
-      passwordSalt: salt1,
-      createdAt: '2026-01-15T08:00:00Z',
-    };
-
-    const user2: UserProfile = {
-      id: 'usr_lumina',
-      email: 'sarah@luminaestates.co.za',
-      fullName: 'Sarah Jenkins',
-      businessName: 'Lumina Real Estate',
-      phone: '+27 71 398 2210',
-      role: 'client',
-      avatarInitials: 'SJ',
-      notificationsEnabled: {
-        projectMilestones: true,
-        supportReplies: true,
-        invoices: true,
-        maintenanceNotices: false,
-      },
-      passwordHash: hash2,
-      passwordSalt: salt2,
-      createdAt: '2026-02-01T09:30:00Z',
-    };
 
     const adminUser: UserProfile = {
       id: 'usr_admin_1',
@@ -822,7 +548,7 @@ export class DatabaseManager {
     };
 
     return this.migrateAndSanitize({
-      users: [user1, user2, adminUser],
+      users: [adminUser],
       clients: [],
       projects: [],
       tickets: [],

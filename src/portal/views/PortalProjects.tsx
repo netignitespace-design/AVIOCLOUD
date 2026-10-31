@@ -240,6 +240,20 @@ export function PortalProjects() {
         </div>
       )}
 
+      {!selectedProject && (
+        <div
+          className={`p-12 rounded-2xl border text-center flex flex-col items-center justify-center gap-3 ${
+            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          }`}
+        >
+          <FileCheck className="w-8 h-8 opacity-40" />
+          <p className="text-sm font-medium">No projects currently linked to this account.</p>
+          <p className={`text-xs max-w-sm ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+            When your engagement starts and project milestones are established, your visual delivery pipeline and deliverables will appear here.
+          </p>
+        </div>
+      )}
+
       {selectedProject && (
         <div className="flex flex-col gap-6">
           {/* Visual Project Pipeline */}
