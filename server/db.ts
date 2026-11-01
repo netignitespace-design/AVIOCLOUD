@@ -638,6 +638,10 @@ export class DatabaseManager {
 
   // --- User Profile & Account Management ---
 
+  public getUsers(): UserProfile[] {
+    return this.data.users;
+  }
+
   public logout(token: string): void {
     this.data.sessions = this.data.sessions.filter((s) => s.token !== token);
     this.save();

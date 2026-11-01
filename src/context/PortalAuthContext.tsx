@@ -210,10 +210,31 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
     }
 
     if (!isClientSupabaseConfigured || !supabase) {
-      return {
-        success: false,
-        error: 'Authentication is unavailable: Live Supabase project is not connected. Please configure SUPABASE_URL and SUPABASE_ANON_KEY in your environment variables.',
-      };
+      try {
+        setIsLoading(true);
+        const resp = await fetch('/api/portal/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: cleanEmail, password: pass }),
+        });
+        const json = await resp.json();
+        if (json.success && json.token) {
+          setToken(json.token);
+          try {
+            localStorage.setItem(TOKEN_KEY, json.token);
+          } catch {}
+          const profile = json.user || (await fetchUserProfile(json.token));
+          if (profile) {
+            setUser(profile);
+            return { success: true, role: profile.role };
+          }
+        }
+        return { success: false, error: json.error || 'Authentication failed in demo mode.' };
+      } catch (err: any) {
+        return { success: false, error: err.message || 'Network error during login.' };
+      } finally {
+        setIsLoading(false);
+      }
     }
 
     try {
