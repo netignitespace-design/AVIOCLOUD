@@ -184,7 +184,7 @@ class PaymentGatewayService {
     headers: Record<string, string | string[] | undefined>
   ): WebhookVerificationResult {
     const creds = yocoConfigService.getActiveCredentials();
-    const webhookSecret = creds.webhookSecret || process.env.YOCO_WEBHOOK_SECRET || (
+    const webhookSecret = process.env.GATEWAY_WEBHOOK_SECRET || process.env.YOCO_WEBHOOK_SECRET || creds.webhookSecret || (
       process.env.NODE_ENV !== 'production' ? PaymentGatewayService.SANDBOX_FALLBACK_SECRET : ''
     );
 
@@ -289,14 +289,18 @@ class PaymentGatewayService {
     // 2. Direct HMAC-SHA256 Hex comparison (fallback for custom/test webhook dispatchers)
     try {
       const cleanSecret = webhookSecret.replace(/^whsec_/, '').trim();
-      const hmacHex = crypto.createHmac('sha256', cleanSecret).update(rawBodyBuffer).digest('hex');
+      const hmacHexClean = crypto.createHmac('sha256', cleanSecret).update(rawBodyBuffer).digest('hex');
+      const hmacHexRaw = crypto.createHmac('sha256', webhookSecret).update(rawBodyBuffer).digest('hex');
       const cleanSig = webhookSignature.replace(/^sha256=/, '').replace(/^v1,/, '').trim();
 
-      if (cleanSig.length === hmacHex.length && crypto.timingSafeEqual(Buffer.from(hmacHex), Buffer.from(cleanSig))) {
+      const matchClean = cleanSig.length === hmacHexClean.length && crypto.timingSafeEqual(Buffer.from(hmacHexClean), Buffer.from(cleanSig));
+      const matchRaw = cleanSig.length === hmacHexRaw.length && crypto.timingSafeEqual(Buffer.from(hmacHexRaw), Buffer.from(cleanSig));
+
+      if (matchClean || matchRaw) {
         return {
           valid: true,
           provider: 'yoco',
-          eventId: webhookId || `evt_${Date.now()}`,
+          eventId: webhookId,
         };
       }
     } catch {
@@ -354,12 +358,19 @@ class PaymentGatewayService {
     signatureHeader: string | undefined
   ): WebhookVerificationResult {
     const clean = (provider || '').toLowerCase().trim();
+    if (!signatureHeader) {
+      return {
+        valid: false,
+        reason: 'Missing webhook signature header (webhook-signature or x-yoco-signature).',
+        provider: clean,
+      };
+    }
     if (clean === 'yoco' || clean === 'standard') {
       return this.verifyYocoWebhook(rawBody, { 'webhook-signature': signatureHeader });
     }
     return {
       valid: false,
-      reason: `Unsupported payment provider: ${clean}. AVIO CLOUD exclusively uses Yoco for all online payments.`,
+      reason: `Unsupported payment provider: ${clean} (secret not configured). AVIO CLOUD exclusively uses Yoco for all online payments.`,
       provider: clean,
     };
   }
@@ -369,8 +380,9 @@ class PaymentGatewayService {
    */
   public generateSandboxSignature(payloadString: string, secretOverride?: string): string {
     const creds = yocoConfigService.getActiveCredentials();
-    const keyToUse = secretOverride || creds.webhookSecret || PaymentGatewayService.SANDBOX_FALLBACK_SECRET;
-    return crypto.createHmac('sha256', keyToUse).update(payloadString).digest('hex');
+    const rawKey = secretOverride || creds.webhookSecret || PaymentGatewayService.SANDBOX_FALLBACK_SECRET;
+    const cleanKey = (rawKey || '').replace(/^whsec_/, '').trim();
+    return crypto.createHmac('sha256', cleanKey).update(payloadString).digest('hex');
   }
 }
 

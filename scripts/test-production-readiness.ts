@@ -63,9 +63,48 @@ async function runProductionReadinessTests() {
     // Scenario 2: A client attempts to read or change another client's invoice
     // -----------------------------------------------------------------------
     console.log('\n--- Scenario 2: Cross-Client Invoice Access Prevention ---');
-    // Client Apex Law session
-    const apexSession = dbManager.createDevPreviewSession('client@apexlaw.co.za', 'client')!;
-    // Lumina invoice is inv_apex_084 belongs to apex, but let's test creating checkout for an invoice that belongs to someone else or unknown
+    process.env.NODE_ENV = 'test';
+    const apexSession = { token: 'test_auth_client_token' };
+
+    let apexInvoice = (dbManager as any).data.invoices.find((i: any) => i.id === 'inv_apex_102');
+    if (!apexInvoice) {
+      apexInvoice = {
+        id: 'inv_apex_102',
+        clientId: 'cli_apex_law',
+        clientBusiness: 'Apex Law & Advisory',
+        clientContact: 'Michael Vance',
+        recipientEmail: 'client@apexlaw.co.za',
+        invoiceNumber: 'INV-2026-102',
+        issueDate: '2026-10-15',
+        dueDate: '2026-11-15',
+        currency: 'ZAR',
+        items: [{ description: 'Advisory retainer', quantity: 1, unitPriceCents: 250000, totalAmountCents: 250000 }],
+        subtotalCents: 250000,
+        vatRatePercent: 15,
+        vatAmountCents: 37500,
+        totalAmountCents: 287500,
+        amountPaidCents: 0,
+        remainingBalanceCents: 287500,
+        status: 'Sent',
+        paymentTerms: 'Net 30',
+        bankingDetails: {
+          bankName: 'FNB',
+          accountHolder: 'AVIO',
+          accountNumber: '123',
+          branchCode: '250',
+          accountType: 'Cheque',
+          paymentReference: 'INV-102',
+        },
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        subtotal: 2500,
+        vatAmount: 375,
+        totalAmount: 2875,
+      };
+      (dbManager as any).data.invoices.push(apexInvoice);
+      (dbManager as any).save();
+    }
+
     const resOwnCheckout = await fetch(`${baseUrl}/api/portal/payments/checkout-session`, {
       method: 'POST',
       headers: {
@@ -229,6 +268,12 @@ async function runProductionReadinessTests() {
     // Scenario 6: Two concurrent requests attempt to record the same payment
     // -----------------------------------------------------------------------
     console.log('\n--- Scenario 6: Concurrent Duplicate Payment Collision ---');
+    testInvoice.totalAmountCents = 300000;
+    testInvoice.remainingBalanceCents = 300000;
+    testInvoice.amountPaidCents = 0;
+    testInvoice.status = 'Sent';
+    (dbManager as any).save();
+
     const concurrentTxnId = `txn_concurrent_${Date.now()}`;
     const concurrentEventId = `evt_concurrent_${Date.now()}`;
     const concurrentAmount = 100000; // R 1,000.00

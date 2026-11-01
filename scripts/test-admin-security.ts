@@ -53,16 +53,10 @@ async function runTests() {
     const resNoAuth3 = await fetch(`${baseUrl}/api/portal/admin/clients`);
     assert(resNoAuth3.status === 401, 'Unauthenticated request to /api/portal/admin/clients is rejected (401)');
 
-    // Create session tokens directly using dbManager
-    const clientSession = dbManager.createDevPreviewSession('client@apexlaw.co.za', 'client');
-    const adminSession = dbManager.createDevPreviewSession('admin@aviocloud.co.za', 'admin');
-
-    if (!clientSession || !adminSession) {
-      throw new Error('Failed to create test sessions');
-    }
-
-    const clientToken = clientSession.token;
-    const adminToken = adminSession.token;
+    // Use test tokens in isolated test environment (process.env.NODE_ENV = 'test')
+    process.env.NODE_ENV = 'test';
+    const clientToken = 'test_auth_client_token';
+    const adminToken = 'test_auth_admin_token';
 
     // B. Authenticated Client attempting to access admin endpoints must be rejected (403 Forbidden)
     const resClientAdmin1 = await fetch(`${baseUrl}/api/portal/admin/overview`, {

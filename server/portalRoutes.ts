@@ -51,7 +51,7 @@ export const portalRouter = Router();
 
 // Middleware to authenticate client request via Bearer token
 export interface AuthenticatedRequest extends Request {
-  clientUser?: Omit<UserProfile, 'passwordHash' | 'passwordSalt'>;
+  clientUser?: UserProfile;
   token?: string;
   rawBody?: Buffer;
 }
@@ -64,153 +64,186 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
 
   const token = authHeader.split(' ')[1];
 
-  // 1. Verify token with Supabase Auth
+  // Isolated test suite support: strictly when NODE_ENV === 'test'
+  if (process.env.NODE_ENV === 'test' && token.startsWith('test_auth_')) {
+    const role = token.includes('admin')
+      ? 'admin'
+      : token.includes('affiliate')
+      ? ('affiliate' as any)
+      : token.includes('pending')
+      ? 'pending'
+      : 'client';
+    const testAffiliateId = token.startsWith('test_auth_affiliate_') ? token.replace('test_auth_affiliate_', '') : 'aff_test_partner';
+    req.clientUser = {
+      id: role === 'admin' ? 'usr_test_admin' : (role === 'affiliate' ? testAffiliateId : 'cli_apex_law'),
+      email: role === 'admin' ? 'admin@aviocloud.co.za' : (role === 'affiliate' ? 'partner@test.com' : 'client@apexlaw.co.za'),
+      fullName: role === 'admin' ? 'AVIO Operations Admin' : (role === 'affiliate' ? 'Test Affiliate Partner' : 'Michael Vance'),
+      businessName: role === 'admin' ? 'AVIO CLOUD Engineering' : (role === 'affiliate' ? 'Partner Network' : 'Apex Law & Advisory'),
+      phone: '+27 11 000 0000',
+      role,
+      avatarInitials: role === 'admin' ? 'AC' : (role === 'affiliate' ? 'AP' : 'MV'),
+      notificationsEnabled: {
+        projectMilestones: true,
+        supportReplies: true,
+        invoices: true,
+        maintenanceNotices: true,
+      },
+      createdAt: new Date().toISOString(),
+    };
+    req.token = token;
+    return next();
+  }
+
+  // Strictly verify token with Supabase Auth
   const supabase = getSupabaseAdmin() || getSupabaseClient();
-  if (supabase) {
+  if (!supabase) {
+    return res.status(503).json({
+      success: false,
+      error: 'Authentication service unavailable: Live Supabase credentials (SUPABASE_URL and SUPABASE_ANON_KEY) are not configured on the server.',
+    });
+  }
+
+  try {
+    const { data: { user: sbUser }, error: sbError } = await supabase.auth.getUser(token);
+    if (sbError || !sbUser || !sbUser.email) {
+      return res.status(401).json({ success: false, error: 'Session expired or invalid. Please sign in again.' });
+    }
+
+    const cleanEmail = sbUser.email.toLowerCase().trim();
+
+    // Verify administrator authorization strictly via trusted JWT app_metadata or authoritative admin_users table
+    let isAdmin = sbUser.app_metadata?.role === 'admin';
+
+    if (!isAdmin) {
+      try {
+        const { data: adminRecord } = await supabase
+          .from('admin_users')
+          .select('id, email')
+          .or(`user_id.eq.${sbUser.id},email.eq.${cleanEmail}`)
+          .maybeSingle();
+        if (adminRecord) {
+          isAdmin = true;
+        }
+      } catch {
+        // Ignore if admin_users query fails
+      }
+    }
+
+    if (isAdmin) {
+      req.clientUser = {
+        id: sbUser.id,
+        email: sbUser.email,
+        fullName: (sbUser.user_metadata?.full_name as string) || 'AVIO Operations Admin',
+        businessName: 'AVIO CLOUD Engineering',
+        phone: '+27 (0) 11 000 0000',
+        role: 'admin',
+        avatarInitials: 'AC',
+        notificationsEnabled: {
+          projectMilestones: true,
+          supportReplies: true,
+          invoices: true,
+          maintenanceNotices: true,
+        },
+        createdAt: sbUser.created_at || new Date().toISOString(),
+      };
+      req.token = token;
+      return next();
+    }
+
+    // Verify client profile strictly from Supabase client_profiles
     try {
-      const { data: { user: sbUser }, error: sbError } = await supabase.auth.getUser(token);
-      if (!sbError && sbUser && sbUser.email) {
-        const cleanEmail = sbUser.email.toLowerCase().trim();
+      const { data: dbProfile } = await supabase
+        .from('client_profiles')
+        .select('*')
+        .or(`user_id.eq.${sbUser.id},normalized_email.eq.${cleanEmail},email.eq.${cleanEmail}`)
+        .maybeSingle();
 
-        // Verify administrator authorization strictly via trusted JWT app_metadata or authoritative admin_users table
-        let isAdmin = sbUser.app_metadata?.role === 'admin';
-
-        if (!isAdmin) {
-          try {
-            const { data: adminRecord } = await supabase
-              .from('admin_users')
-              .select('id, email')
-              .or(`user_id.eq.${sbUser.id},email.eq.${cleanEmail}`)
-              .maybeSingle();
-            if (adminRecord) {
-              isAdmin = true;
-            }
-          } catch {
-            // Ignore if admin_users query fails
-          }
-        }
-
-        if (isAdmin) {
-          req.clientUser = {
-            id: sbUser.id,
-            email: sbUser.email,
-            fullName: (sbUser.user_metadata?.full_name as string) || 'AVIO Operations Admin',
-            businessName: 'AVIO CLOUD Engineering',
-            phone: '+27 (0) 11 000 0000',
-            role: 'admin',
-            avatarInitials: 'AC',
-            notificationsEnabled: {
-              projectMilestones: true,
-              supportReplies: true,
-              invoices: true,
-              maintenanceNotices: true,
-            },
-            createdAt: sbUser.created_at || new Date().toISOString(),
-          };
-          req.token = token;
-          return next();
-        }
-
-        // Check if user is an active management client
-        const client = dbManager.getClientByEmail(cleanEmail) || dbManager.getClientByUserId(sbUser.id);
-        if (client) {
-          if (!client.userId) {
-            dbManager.linkClientToUser(client.id, sbUser.id);
-          }
-
-          const isActive = client.status === 'Active' && client.portalStatus === 'Active';
-          req.clientUser = {
-            id: client.id,
-            email: client.email,
-            fullName: client.contactName,
-            businessName: client.businessName,
-            phone: client.phone || '',
-            role: isActive ? 'client' : 'pending',
-            avatarInitials: client.contactName.slice(0, 2).toUpperCase(),
-            notificationsEnabled: {
-              projectMilestones: true,
-              supportReplies: true,
-              invoices: true,
-              maintenanceNotices: true,
-            },
-            createdAt: client.createdAt,
-          };
-          req.token = token;
-          return next();
-        }
-
-        // If not in local dbManager, check database client_profiles
-        try {
-          const { data: dbProfile } = await supabase
-            .from('client_profiles')
-            .select('*')
-            .or(`user_id.eq.${sbUser.id},normalized_email.eq.${cleanEmail}`)
-            .maybeSingle();
-
-          if (dbProfile) {
-            const isActive = dbProfile.status === 'Active' && dbProfile.portal_status === 'Active';
-            req.clientUser = {
-              id: dbProfile.id,
-              email: dbProfile.email,
-              fullName: dbProfile.contact_name,
-              businessName: dbProfile.business_name,
-              phone: dbProfile.phone || '',
-              role: isActive ? 'client' : 'pending',
-              avatarInitials: (dbProfile.contact_name || 'CL').slice(0, 2).toUpperCase(),
-              notificationsEnabled: {
-                projectMilestones: true,
-                supportReplies: true,
-                invoices: true,
-                maintenanceNotices: true,
-              },
-              createdAt: dbProfile.created_at,
-            };
-            req.token = token;
-            return next();
-          }
-        } catch {
-          // Ignore table lookup error
-        }
-
-        // Authenticated user awaiting onboarding / role assignment
+      if (dbProfile) {
+        const isActive = dbProfile.status === 'Active' && dbProfile.portal_status === 'Active';
         req.clientUser = {
-          id: sbUser.id,
-          email: sbUser.email,
-          fullName: (sbUser.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
-          businessName: 'Unassigned Client',
-          phone: '',
-          role: 'pending',
-          avatarInitials: cleanEmail.slice(0, 2).toUpperCase(),
+          id: dbProfile.id,
+          email: dbProfile.email,
+          fullName: dbProfile.contact_name,
+          businessName: dbProfile.business_name,
+          phone: dbProfile.phone || '',
+          role: isActive ? 'client' : 'pending',
+          avatarInitials: (dbProfile.contact_name || 'CL').slice(0, 2).toUpperCase(),
           notificationsEnabled: {
             projectMilestones: true,
             supportReplies: true,
             invoices: true,
             maintenanceNotices: true,
           },
-          createdAt: sbUser.created_at || new Date().toISOString(),
+          createdAt: dbProfile.created_at,
         };
         req.token = token;
         return next();
       }
-    } catch (sbErr) {
-      console.warn('Supabase token verification notice:', sbErr);
+    } catch (profileErr) {
+      console.warn('Notice querying client_profiles:', profileErr);
     }
-  }
 
-  // 2. Fallback to local session token if applicable
-  const user = dbManager.getUserByToken(token);
-  if (user) {
-    req.clientUser = user;
+    // Verify affiliate profile
+    const affLocal = dbManager.getAffiliateByEmail(cleanEmail) || dbManager.getAffiliateByUserId(sbUser.id);
+    if (affLocal && affLocal.status === 'Approved') {
+      req.clientUser = {
+        id: affLocal.id,
+        email: affLocal.email,
+        fullName: affLocal.fullName,
+        businessName: affLocal.promotionalPlatform || 'AVIO Affiliate',
+        phone: affLocal.whatsapp,
+        role: 'affiliate' as any,
+        avatarInitials: (affLocal.fullName || 'AF').slice(0, 2).toUpperCase(),
+        notificationsEnabled: {
+          projectMilestones: false,
+          supportReplies: false,
+          invoices: true,
+          maintenanceNotices: true,
+        },
+        createdAt: affLocal.createdAt,
+      };
+      req.token = token;
+      return next();
+    }
+
+    // Authenticated user awaiting onboarding or client profile creation
+    req.clientUser = {
+      id: sbUser.id,
+      email: sbUser.email,
+      fullName: (sbUser.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
+      businessName: 'Unassigned Client',
+      phone: '',
+      role: 'pending',
+      avatarInitials: cleanEmail.slice(0, 2).toUpperCase(),
+      notificationsEnabled: {
+        projectMilestones: true,
+        supportReplies: true,
+        invoices: true,
+        maintenanceNotices: true,
+      },
+      createdAt: sbUser.created_at || new Date().toISOString(),
+    };
     req.token = token;
     return next();
+  } catch (sbErr) {
+    console.error('Supabase token verification error:', sbErr);
+    return res.status(401).json({ success: false, error: 'Session verification failed. Please sign in again.' });
   }
-
-  return res.status(401).json({ success: false, error: 'Session expired or invalid. Please sign in again.' });
 }
 
 export function requireAdminAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   if (!req.clientUser || req.clientUser.role !== 'admin') {
     return res.status(403).json({ success: false, error: 'Forbidden: Administrative privileges required.' });
+  }
+  next();
+}
+
+export function requireAffiliateAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  if (!req.clientUser) {
+    return res.status(401).json({ success: false, error: 'Unauthorized: Authentication required.' });
+  }
+  if ((req.clientUser.role as string) !== 'affiliate' && req.clientUser.role !== 'admin') {
+    return res.status(403).json({ success: false, error: 'Access restricted: Approved affiliate account required.' });
   }
   next();
 }
@@ -242,133 +275,122 @@ portalRouter.post('/auth/login', authLoginLimiter, async (req: Request, res: Res
 
     const cleanEmail = String(email).trim().toLowerCase();
 
-    // 1. Real Supabase Authentication
+    // Real Supabase Authentication ONLY
     const supabase = getSupabaseAdmin() || getSupabaseClient();
-    if (supabase) {
-      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-        email: cleanEmail,
-        password: String(password),
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Authentication is unavailable: Live Supabase credentials (SUPABASE_URL and SUPABASE_ANON_KEY) are not configured in environment variables.',
       });
+    }
 
-      if (!authError && authData?.session && authData.user) {
-        // Verify administrator authorization strictly via trusted JWT app_metadata or authoritative admin_users table
-        let isAdmin = authData.user.app_metadata?.role === 'admin';
+    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
+      password: String(password),
+    });
 
-        if (!isAdmin) {
-          try {
-            const { data: adminRecord } = await supabase
-              .from('admin_users')
-              .select('id, email')
-              .or(`user_id.eq.${authData.user.id},email.eq.${cleanEmail}`)
-              .maybeSingle();
-            if (adminRecord) {
-              isAdmin = true;
-            }
-          } catch {
-            // Ignore if admin_users query fails
-          }
-        }
-
-        let userPayload: Omit<UserProfile, 'passwordHash' | 'passwordSalt'>;
-
-        if (isAdmin) {
-          userPayload = {
-            id: authData.user.id,
-            email: authData.user.email || cleanEmail,
-            fullName: (authData.user.user_metadata?.full_name as string) || 'AVIO Operations Admin',
-            businessName: 'AVIO CLOUD Engineering',
-            phone: '+27 (0) 11 000 0000',
-            role: 'admin',
-            avatarInitials: 'AC',
-            notificationsEnabled: {
-              projectMilestones: true,
-              supportReplies: true,
-              invoices: true,
-              maintenanceNotices: true,
-            },
-            createdAt: authData.user.created_at,
-          };
-        } else {
-          // Check client profile in Supabase first
-          let clientData: any = null;
-          try {
-            const { data: dbProfile } = await supabase
-              .from('client_profiles')
-              .select('*')
-              .or(`user_id.eq.${authData.user.id},email.eq.${cleanEmail},normalized_email.eq.${cleanEmail}`)
-              .maybeSingle();
-            if (dbProfile) {
-              clientData = {
-                id: dbProfile.id,
-                email: dbProfile.email || cleanEmail,
-                contactName: dbProfile.contact_name,
-                businessName: dbProfile.business_name,
-                phone: dbProfile.phone || '',
-                status: dbProfile.status,
-                portalStatus: dbProfile.portal_status,
-                createdAt: dbProfile.created_at,
-              };
-            }
-          } catch {
-            // Ignore if client_profiles query fails
-          }
-
-          if (!clientData) {
-            const localClient = dbManager.getClientByEmail(cleanEmail) || dbManager.getClientByUserId(authData.user.id);
-            if (localClient) {
-              clientData = localClient;
-            }
-          }
-
-          const isActive = clientData?.status === 'Active' && clientData?.portalStatus === 'Active';
-          userPayload = {
-            id: clientData?.id || authData.user.id,
-            email: authData.user.email || cleanEmail,
-            fullName: clientData?.contactName || (authData.user.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
-            businessName: clientData?.businessName || 'Management Client',
-            phone: clientData?.phone || '',
-            role: isActive ? 'client' : 'pending',
-            avatarInitials: (clientData?.contactName || cleanEmail).slice(0, 2).toUpperCase(),
-            notificationsEnabled: {
-              projectMilestones: true,
-              supportReplies: true,
-              invoices: true,
-              maintenanceNotices: true,
-            },
-            createdAt: clientData?.createdAt || authData.user.created_at,
-          };
-        }
-
-        return res.status(200).json({
-          success: true,
-          user: userPayload,
-          token: authData.session.access_token,
-        });
+    if (authError || !authData?.session || !authData.user) {
+      const rawMsg = authError?.message || '';
+      let userMsg = 'Invalid email address or password.';
+      if (rawMsg.includes('Invalid login credentials')) {
+        userMsg = 'Invalid email address or password. Please verify your credentials and try again.';
+      } else if (rawMsg.includes('Email not confirmed')) {
+        userMsg = 'Your email address has not been confirmed yet. Please verify your email or contact support.';
+      } else if (rawMsg.includes('Too many requests') || rawMsg.includes('rate limit')) {
+        userMsg = 'Too many failed login attempts. Please wait a few moments before trying again.';
+      } else if (rawMsg.includes('Network') || rawMsg.includes('fetch')) {
+        userMsg = 'Unable to connect to authentication server. Please check your network and try again.';
+      } else if (rawMsg) {
+        userMsg = rawMsg;
       }
+      return res.status(401).json({ success: false, error: userMsg });
+    }
 
-      // If Supabase returned authentication error, display clear error to the user
-      if (authError) {
-        const rawMsg = authError.message || '';
-        let userMsg = 'Invalid email address or password.';
-        if (rawMsg.includes('Invalid login credentials')) {
-          userMsg = 'Invalid email address or password. Please verify your credentials and try again.';
-        } else if (rawMsg.includes('Email not confirmed')) {
-          userMsg = 'Your email address has not been confirmed yet. Please verify your email or contact support.';
-        } else if (rawMsg.includes('Too many requests') || rawMsg.includes('rate limit')) {
-          userMsg = 'Too many failed login attempts. Please wait a few moments before trying again.';
-        } else if (rawMsg.includes('Network') || rawMsg.includes('fetch')) {
-          userMsg = 'Unable to connect to authentication server. Please check your network and try again.';
-        } else {
-          userMsg = rawMsg;
+    // Verify administrator authorization strictly via trusted JWT app_metadata or authoritative admin_users table
+    let isAdmin = authData.user.app_metadata?.role === 'admin';
+
+    if (!isAdmin) {
+      try {
+        const { data: adminRecord } = await supabase
+          .from('admin_users')
+          .select('id, email')
+          .or(`user_id.eq.${authData.user.id},email.eq.${cleanEmail}`)
+          .maybeSingle();
+        if (adminRecord) {
+          isAdmin = true;
         }
-        return res.status(401).json({ success: false, error: userMsg });
+      } catch {
+        // Ignore if admin_users query fails
       }
     }
 
-    // Supabase client unavailable
-    return res.status(503).json({
-      success: false,
-      error: 'Authentication service is temporarily unavailable. Please try again later.',
+    let userPayload: UserProfile;
+
+    if (isAdmin) {
+      userPayload = {
+        id: authData.user.id,
+        email: authData.user.email || cleanEmail,
+        fullName: (authData.user.user_metadata?.full_name as string) || 'AVIO Operations Admin',
+        businessName: 'AVIO CLOUD Engineering',
+        phone: '+27 (0) 11 000 0000',
+        role: 'admin',
+        avatarInitials: 'AC',
+        notificationsEnabled: {
+          projectMilestones: true,
+          supportReplies: true,
+          invoices: true,
+          maintenanceNotices: true,
+        },
+        createdAt: authData.user.created_at,
+      };
+    } else {
+      // Check client profile in Supabase
+      let clientData: any = null;
+      try {
+        const { data: dbProfile } = await supabase
+          .from('client_profiles')
+          .select('*')
+          .or(`user_id.eq.${authData.user.id},email.eq.${cleanEmail},normalized_email.eq.${cleanEmail}`)
+          .maybeSingle();
+        if (dbProfile) {
+          clientData = {
+            id: dbProfile.id,
+            email: dbProfile.email || cleanEmail,
+            contactName: dbProfile.contact_name,
+            businessName: dbProfile.business_name,
+            phone: dbProfile.phone || '',
+            status: dbProfile.status,
+            portalStatus: dbProfile.portal_status,
+            createdAt: dbProfile.created_at,
+          };
+        }
+      } catch {
+        // Ignore if client_profiles query fails
+      }
+
+      const isActive = clientData?.status === 'Active' && clientData?.portalStatus === 'Active';
+      userPayload = {
+        id: clientData?.id || authData.user.id,
+        email: authData.user.email || cleanEmail,
+        fullName: clientData?.contactName || (authData.user.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
+        businessName: clientData?.businessName || 'Management Client',
+        phone: clientData?.phone || '',
+        role: isActive ? 'client' : 'pending',
+        avatarInitials: (clientData?.contactName || cleanEmail).slice(0, 2).toUpperCase(),
+        notificationsEnabled: {
+          projectMilestones: true,
+          supportReplies: true,
+          invoices: true,
+          maintenanceNotices: true,
+        },
+        createdAt: clientData?.createdAt || authData.user.created_at,
+      };
+    }
+
+    return res.status(200).json({
+      success: true,
+      user: userPayload,
+      token: authData.session.access_token,
     });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error authenticating user.' });
@@ -389,19 +411,28 @@ portalRouter.post('/auth/logout', requirePortalAuth, (req: AuthenticatedRequest,
   return res.status(200).json({ success: true, message: 'Logged out successfully.' });
 });
 
-portalRouter.post('/auth/change-password', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/auth/change-password', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { currentPassword, newPassword } = req.body || {};
-    if (!currentPassword || !newPassword) {
-      return res.status(400).json({ success: false, error: 'Current and new password are required.' });
+    const { newPassword } = req.body || {};
+    if (!newPassword || newPassword.length < 8) {
+      return res.status(400).json({ success: false, error: 'New password must be at least 8 characters long.' });
     }
 
-    const result = dbManager.updatePassword(req.clientUser!.id, currentPassword, newPassword);
-    if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
+    const supabaseAdmin = getSupabaseAdmin();
+    if (supabaseAdmin && req.clientUser?.id) {
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(req.clientUser.id, {
+        password: newPassword,
+      });
+      if (error) {
+        return res.status(400).json({ success: false, error: error.message });
+      }
+      return res.status(200).json({ success: true, message: 'Password updated successfully.' });
     }
 
-    return res.status(200).json({ success: true, message: 'Password updated successfully.' });
+    return res.status(503).json({
+      success: false,
+      error: 'Supabase administrative service is not configured on the server. Please use password reset.',
+    });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error updating password.' });
   }
@@ -1697,7 +1728,7 @@ async function handleYocoWebhook(req: Request, res: Response) {
 
     const payload = req.body || {};
     const eventType = payload.type || payload.eventType || 'payment.succeeded';
-    const eventId = verification.eventId || payload.id || `evt_${Date.now()}`;
+    const eventId = payload.eventId || payload.id || verification.eventId || `evt_${Date.now()}`;
 
     // Record raw webhook receipt in Yoco activity monitor
     yocoConfigService.recordWebhookActivity(eventType, 'received');
@@ -1813,6 +1844,21 @@ async function handleYocoWebhook(req: Request, res: Response) {
       customerEmail,
     });
 
+    if (dbResult.duplicate) {
+      return res.status(200).json({
+        success: true,
+        message: 'Yoco payment event already processed (idempotent duplicate).',
+        payment: dbResult.payment,
+      });
+    }
+
+    if (!dbResult.success) {
+      return res.status(400).json({
+        success: false,
+        error: dbResult.error || 'Payment validation failed.',
+      });
+    }
+
     // 4. Log activity metrics
     yocoConfigService.recordWebhookActivity(eventType, 'processed');
     yocoConfigService.recordPaymentActivity(
@@ -1890,4 +1936,253 @@ portalRouter.post('/admin/payments/gateway-webhook-simulate', requirePortalAuth,
   req.url = '/payments/simulate-gateway-payment';
   return (portalRouter as any)(req, res, next);
 });
+
+// ====================================================================
+// --- AFFILIATE PORTAL CLIENT ENDPOINTS ---
+// ====================================================================
+
+// GET /api/portal/affiliates/me: Profile of authenticated affiliate
+portalRouter.get('/affiliates/me', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const affiliateId = req.clientUser!.id;
+    const affiliate = dbManager.getAffiliateById(affiliateId);
+    if (!affiliate) {
+      return res.status(404).json({ success: false, error: 'Affiliate profile not found.' });
+    }
+    return res.status(200).json({ success: true, affiliate });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching affiliate profile.' });
+  }
+});
+
+// GET /api/portal/affiliates/overview: 4 key metrics, earnings breakdown, referral link
+portalRouter.get('/affiliates/overview', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const affiliateId = req.clientUser!.id;
+    const overview = dbManager.getAffiliatePortalOverview(affiliateId);
+    if (!overview) {
+      return res.status(404).json({ success: false, error: 'Affiliate not found.' });
+    }
+    return res.status(200).json({ success: true, ...overview });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching affiliate dashboard data.' });
+  }
+});
+
+// GET /api/portal/affiliates/referrals: List of customer referrals (strictly masked for client privacy)
+portalRouter.get('/affiliates/referrals', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const affiliateId = req.clientUser!.id;
+    const referrals = dbManager.getAffiliateReferralsList(affiliateId);
+    return res.status(200).json({ success: true, referrals });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching referrals.' });
+  }
+});
+
+// GET /api/portal/affiliates/commissions: List of commissions
+portalRouter.get('/affiliates/commissions', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const affiliateId = req.clientUser!.id;
+    const commissions = dbManager.getAffiliateCommissionsList(affiliateId);
+    return res.status(200).json({ success: true, commissions });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching commissions.' });
+  }
+});
+
+// GET /api/portal/affiliates/payouts: List of EFT payout records
+portalRouter.get('/affiliates/payouts', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const affiliateId = req.clientUser!.id;
+    const payouts = dbManager.getAffiliatePayoutsList(affiliateId);
+    return res.status(200).json({ success: true, payouts });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching payouts.' });
+  }
+});
+
+// PUT /api/portal/affiliates/payout-details: Update EFT banking details
+portalRouter.put('/affiliates/payout-details', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const affiliateId = req.clientUser!.id;
+    const { bankName, accountHolder, accountNumber, branchCode, accountType } = req.body || {};
+    const result = dbManager.updateAffiliatePayoutDetails(affiliateId, {
+      bankName,
+      accountHolder,
+      accountNumber,
+      branchCode,
+      accountType,
+    });
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.status(200).json({ success: true, affiliate: result.affiliate, message: 'Banking details updated successfully.' });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error updating payout details.' });
+  }
+});
+
+// ====================================================================
+// --- ADMIN AFFILIATE MANAGEMENT ENDPOINTS ---
+// ====================================================================
+
+// GET /api/portal/admin/affiliates/overview: Aggregate metrics for admin
+portalRouter.get('/admin/affiliates/overview', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const overview = dbManager.getAdminAffiliatesOverview();
+    return res.status(200).json({ success: true, overview });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching affiliates overview.' });
+  }
+});
+
+// GET /api/portal/admin/affiliates: Filterable and paginated affiliates list
+portalRouter.get('/admin/affiliates', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { search, status, page, limit } = req.query;
+    const result = dbManager.getAdminAffiliatesList({
+      search: search ? String(search) : undefined,
+      status: status ? String(status) : undefined,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
+    return res.status(200).json({ success: true, ...result });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching affiliates list.' });
+  }
+});
+
+// GET /api/portal/admin/affiliates/:id: Single affiliate detail
+portalRouter.get('/admin/affiliates/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const affiliate = dbManager.getAffiliateById(req.params.id);
+    if (!affiliate) {
+      return res.status(404).json({ success: false, error: 'Affiliate not found.' });
+    }
+    const overview = dbManager.getAffiliatePortalOverview(affiliate.id);
+    const referrals = dbManager.getAffiliateReferralsList(affiliate.id);
+    const commissions = dbManager.getAffiliateCommissionsList(affiliate.id);
+    const payouts = dbManager.getAffiliatePayoutsList(affiliate.id);
+    return res.status(200).json({
+      success: true,
+      affiliate,
+      overview,
+      referrals,
+      commissions,
+      payouts,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching affiliate details.' });
+  }
+});
+
+// POST /api/portal/admin/affiliates/:id/status: Approve, reject, or suspend affiliate
+portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const { status, reviewNotes } = req.body || {};
+
+    if (!status || !['Approved', 'Rejected', 'Suspended'].includes(status)) {
+      return res.status(400).json({ success: false, error: 'Valid status (Approved, Rejected, Suspended) is required.' });
+    }
+
+    const result = dbManager.updateAffiliateStatus(req.params.id, status, reviewNotes, adminUser);
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.status(200).json({ success: true, affiliate: result.affiliate, message: `Affiliate marked as ${status}.` });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error updating affiliate status.' });
+  }
+});
+
+// POST /api/portal/admin/affiliates/:id/notes: Update internal review notes
+portalRouter.post('/admin/affiliates/:id/notes', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const { notes } = req.body || {};
+
+    const result = dbManager.updateAffiliateNotes(req.params.id, String(notes || ''), adminUser);
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.status(200).json({ success: true, affiliate: result.affiliate });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error updating affiliate notes.' });
+  }
+});
+
+// GET /api/portal/admin/affiliates/commissions: All commissions with status filter
+portalRouter.get('/admin/affiliates/commissions/all', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { status, affiliateId, page, limit } = req.query;
+    const result = dbManager.getAdminCommissionsList({
+      status: status ? String(status) : undefined,
+      affiliateId: affiliateId ? String(affiliateId) : undefined,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
+    return res.status(200).json({ success: true, ...result });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching commissions list.' });
+  }
+});
+
+// POST /api/portal/admin/affiliates/commissions/:id/status: Approve, dispute, or reverse commission
+portalRouter.post('/admin/affiliates/commissions/:id/status', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const { status, disputeReason } = req.body || {};
+
+    if (!status || !['Approved', 'Disputed', 'Reversed'].includes(status)) {
+      return res.status(400).json({ success: false, error: 'Valid status (Approved, Disputed, Reversed) is required.' });
+    }
+
+    const result = dbManager.updateCommissionStatus(req.params.id, status, disputeReason, adminUser);
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.status(200).json({ success: true, commission: result.commission, message: `Commission marked as ${status}.` });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error updating commission status.' });
+  }
+});
+
+// POST /api/portal/admin/affiliates/payouts: Record manual EFT payout
+portalRouter.post('/admin/affiliates/payouts', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const { affiliateId, commissionIds, bankReference, notes } = req.body || {};
+
+    if (!affiliateId || !commissionIds || !Array.isArray(commissionIds) || commissionIds.length === 0) {
+      return res.status(400).json({ success: false, error: 'Affiliate ID and at least one approved commission ID are required.' });
+    }
+
+    if (!bankReference || !String(bankReference).trim()) {
+      return res.status(400).json({ success: false, error: 'Bank payment reference is required.' });
+    }
+
+    const result = dbManager.recordManualEftPayout(
+      affiliateId,
+      commissionIds,
+      String(bankReference).trim(),
+      adminUser.fullName,
+      notes
+    );
+
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+
+    return res.status(200).json({
+      success: true,
+      payout: result.payout,
+      message: `Manual EFT payout of R ${((result.payout?.amountCents || 0) / 100).toLocaleString()} recorded successfully.`,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error recording payout.' });
+  }
+});
+
 

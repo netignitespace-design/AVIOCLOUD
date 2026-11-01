@@ -105,12 +105,14 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
               } catch {
                 // ignore
               }
-            } else if (isMounted && storedToken) {
-              const fallbackProfile = await fetchUserProfile(storedToken);
-              if (fallbackProfile) {
-                setUser(fallbackProfile);
-                setToken(storedToken);
+            } else if (isMounted) {
+              try {
+                localStorage.removeItem(TOKEN_KEY);
+              } catch {
+                // ignore
               }
+              setUser(null);
+              setToken(null);
             }
           } else if (storedToken) {
             // Check stored token if Supabase client storage has not loaded yet
@@ -118,6 +120,14 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
             if (isMounted && profile) {
               setUser(profile);
               setToken(storedToken);
+            } else if (isMounted) {
+              try {
+                localStorage.removeItem(TOKEN_KEY);
+              } catch {
+                // ignore
+              }
+              setUser(null);
+              setToken(null);
             }
           }
         } catch (err) {
@@ -128,15 +138,17 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
           }
         }
       } else {
-        // Fallback when Supabase is not configured on client
+        // When Supabase is not configured, clear stale local session
         if (storedToken) {
-          const profile = await fetchUserProfile(storedToken);
-          if (isMounted && profile) {
-            setUser(profile);
-            setToken(storedToken);
+          try {
+            localStorage.removeItem(TOKEN_KEY);
+          } catch {
+            // ignore
           }
         }
         if (isMounted) {
+          setUser(null);
+          setToken(null);
           setIsLoading(false);
         }
       }
@@ -167,6 +179,14 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
               setUser(profile);
             }
           }
+        } else if (event === 'SIGNED_OUT') {
+          setUser(null);
+          setToken(null);
+          try {
+            localStorage.removeItem(TOKEN_KEY);
+          } catch {
+            // ignore
+          }
         }
       });
       authListener = data.subscription;
@@ -189,91 +209,76 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
       return { success: false, error: 'Please enter both your email address and password.' };
     }
 
+    if (!isClientSupabaseConfigured || !supabase) {
+      return {
+        success: false,
+        error: 'Authentication is unavailable: Live Supabase project is not connected. Please configure SUPABASE_URL and SUPABASE_ANON_KEY in your environment variables.',
+      };
+    }
+
     try {
       setIsLoading(true);
 
-      // 1. Real Supabase Authentication
-      if (isClientSupabaseConfigured && supabase) {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password: pass,
-        });
-
-        if (error) {
-          const rawMsg = error.message || '';
-          let userMsg = 'Invalid email address or password.';
-          if (rawMsg.includes('Invalid login credentials')) {
-            userMsg = 'Invalid email address or password. Please verify your credentials and try again.';
-          } else if (rawMsg.includes('Email not confirmed')) {
-            userMsg = 'Your email address has not been confirmed yet. Please verify your email or contact support.';
-          } else if (rawMsg.includes('Too many requests') || rawMsg.includes('rate limit')) {
-            userMsg = 'Too many failed login attempts. Please wait a few moments before trying again.';
-          } else if (rawMsg.includes('Network') || rawMsg.includes('Failed to fetch')) {
-            userMsg = 'Network error connecting to authentication server. Please check your connection.';
-          } else {
-            userMsg = rawMsg;
-          }
-          return { success: false, error: userMsg };
-        }
-
-        if (data?.session?.access_token) {
-          const accessToken = data.session.access_token;
-          setToken(accessToken);
-          try {
-            localStorage.setItem(TOKEN_KEY, accessToken);
-          } catch {
-            // ignore
-          }
-
-          // Fetch trusted role & profile from server
-          const profile = await fetchUserProfile(accessToken);
-          if (profile) {
-            setUser(profile);
-            return { success: true, role: profile.role };
-          } else {
-            // Fallback unassigned user
-            const fallbackUser: ClientUser = {
-              id: data.user.id,
-              email: data.user.email || cleanEmail,
-              fullName: (data.user.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
-              businessName: 'Management Account',
-              phone: '',
-              role: 'pending',
-              avatarInitials: cleanEmail.slice(0, 2).toUpperCase(),
-              notificationsEnabled: {
-                projectMilestones: true,
-                supportReplies: true,
-                invoices: true,
-                maintenanceNotices: true,
-              },
-              createdAt: data.user.created_at,
-            };
-            setUser(fallbackUser);
-            return { success: true, role: 'pending' };
-          }
-        }
-      }
-
-      // 2. Server-side login endpoint fallback
-      const res = await fetch('/api/portal/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: cleanEmail, password: pass }),
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password: pass,
       });
 
-      const resData = await res.json();
-      if (!res.ok || !resData.success) {
-        return { success: false, error: resData.error || 'Authentication failed. Please verify your credentials.' };
+      if (error) {
+        const rawMsg = error.message || '';
+        let userMsg = 'Invalid email address or password.';
+        if (rawMsg.includes('Invalid login credentials')) {
+          userMsg = 'Invalid email address or password. Please verify your credentials and try again.';
+        } else if (rawMsg.includes('Email not confirmed')) {
+          userMsg = 'Your email address has not been confirmed yet. Please verify your email or contact support.';
+        } else if (rawMsg.includes('Too many requests') || rawMsg.includes('rate limit')) {
+          userMsg = 'Too many failed login attempts. Please wait a few moments before trying again.';
+        } else if (rawMsg.includes('Network') || rawMsg.includes('Failed to fetch')) {
+          userMsg = 'Network error connecting to authentication server. Please check your connection.';
+        } else {
+          userMsg = rawMsg;
+        }
+        return { success: false, error: userMsg };
       }
 
-      setUser(resData.user);
-      setToken(resData.token);
-      try {
-        localStorage.setItem(TOKEN_KEY, resData.token);
-      } catch {
-        // ignore
+      if (data?.session?.access_token) {
+        const accessToken = data.session.access_token;
+        setToken(accessToken);
+        try {
+          localStorage.setItem(TOKEN_KEY, accessToken);
+        } catch {
+          // ignore
+        }
+
+        // Fetch trusted role & profile from server
+        const profile = await fetchUserProfile(accessToken);
+        if (profile) {
+          setUser(profile);
+          return { success: true, role: profile.role };
+        } else {
+          // User authenticated via Supabase Auth but awaiting client profile creation
+          const pendingUser: ClientUser = {
+            id: data.user.id,
+            email: data.user.email || cleanEmail,
+            fullName: (data.user.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
+            businessName: 'Unassigned Account',
+            phone: '',
+            role: 'pending',
+            avatarInitials: cleanEmail.slice(0, 2).toUpperCase(),
+            notificationsEnabled: {
+              projectMilestones: true,
+              supportReplies: true,
+              invoices: true,
+              maintenanceNotices: true,
+            },
+            createdAt: data.user.created_at,
+          };
+          setUser(pendingUser);
+          return { success: true, role: 'pending' };
+        }
       }
-      return { success: true, role: resData.user?.role };
+
+      return { success: false, error: 'Authentication failed. Please verify your credentials.' };
     } catch (err: any) {
       return { success: false, error: err.message || 'Unable to connect to authentication server.' };
     } finally {

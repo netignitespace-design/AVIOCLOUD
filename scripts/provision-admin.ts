@@ -21,6 +21,7 @@ async function main() {
   const args = process.argv.slice(2);
   const targetEmail = (args[0] || 'netignite.space@gmail.com').toLowerCase().trim();
   const targetPassword = args[1] || process.env.ADMIN_INITIAL_PASSWORD || '';
+  const targetFullName = args[2] || process.env.ADMIN_INITIAL_FULL_NAME || 'AVIO Operations Admin';
   if (!targetPassword) {
     console.error('❌ Error: Password argument is required. Usage: npx tsx scripts/provision-admin.ts <email> <password> [fullName]');
     process.exit(1);
@@ -34,10 +35,10 @@ async function main() {
   console.log(`Default Password: ${targetPassword.replace(/./g, '*')}`);
   console.log('----------------------------------------------------');
 
-  // 1. Always synchronize local persistence store for immediate dev & preview login
+  // 1. Synchronize metadata in CRM store
   try {
-    const localAdmin = dbManager.upsertAdminUser(targetEmail, targetFullName, targetPassword);
-    console.log(`✅ [Local Store]: Admin user "${targetEmail}" provisioned in local database (ID: ${localAdmin.id})`);
+    const localAdmin = dbManager.upsertAdminUser(targetEmail, targetFullName);
+    console.log(`✅ [CRM Store]: Admin user "${targetEmail}" synchronized (ID: ${localAdmin.id})`);
   } catch (err: any) {
     console.warn(`⚠️  [Local Store Notice]: ${err.message}`);
   }

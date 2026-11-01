@@ -43,6 +43,101 @@ export function createExpressApp() {
     });
   });
 
+  // ====================================================================
+  // Public Affiliate Programme Endpoints
+  // ====================================================================
+
+  // POST /api/affiliates/apply: Public Affiliate Application Endpoint
+  app.post('/api/affiliates/apply', contactLimiter, async (req, res) => {
+    try {
+      const {
+        fullName,
+        email,
+        whatsapp,
+        country,
+        promotionalPlatform,
+        promotionalUrl,
+        audienceSize,
+        audienceDescription,
+        promotionStrategy,
+        honeypot,
+      } = req.body || {};
+
+      if (honeypot && typeof honeypot === 'string' && honeypot.trim().length > 0) {
+        return res.status(400).json({ success: false, error: 'Spam submission detected.' });
+      }
+
+      const result = dbManager.createAffiliateApplication({
+        fullName,
+        email,
+        whatsapp,
+        country,
+        promotionalPlatform,
+        promotionalUrl,
+        audienceSize,
+        audienceDescription,
+        promotionStrategy,
+      });
+
+      if (!result.success) {
+        return res.status(400).json({ success: false, error: result.error });
+      }
+
+      // If Supabase is configured with privileged service-role key, sync affiliate to Supabase
+      if (isSupabasePrivilegedConfigured()) {
+        try {
+          const supabase = getSupabaseAdmin();
+          if (supabase && result.affiliate) {
+            await supabase.from('affiliates').insert({
+              id: result.affiliate.id,
+              full_name: result.affiliate.fullName,
+              email: result.affiliate.email,
+              normalized_email: result.affiliate.normalizedEmail,
+              whatsapp: result.affiliate.whatsapp,
+              country: result.affiliate.country,
+              promotional_platform: result.affiliate.promotionalPlatform,
+              promotional_url: result.affiliate.promotionalUrl || null,
+              audience_size: result.affiliate.audienceSize || null,
+              audience_description: result.affiliate.audienceDescription || null,
+              promotion_strategy: result.affiliate.promotionStrategy || null,
+              referral_code: result.affiliate.referralCode,
+              status: 'Pending',
+            });
+          }
+        } catch (sbErr) {
+          console.warn('Notice syncing affiliate application to Supabase:', sbErr);
+        }
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'Your affiliate application has been submitted successfully. Our operations team will review your application and contact you via email.',
+        affiliate: result.affiliate,
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message || 'Error processing application.' });
+    }
+  });
+
+  // POST /api/affiliates/track-click: Attribution Click Tracking
+  app.post('/api/affiliates/track-click', async (req, res) => {
+    try {
+      const { referralCode, landingPage, sessionRef } = req.body || {};
+      const clientIp = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress;
+
+      const result = dbManager.trackAffiliateClick(
+        referralCode,
+        landingPage || '/',
+        sessionRef,
+        clientIp
+      );
+
+      return res.status(200).json(result);
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message || 'Error tracking referral click.' });
+    }
+  });
+
   // API Route: POST /api/management-leads: Public 3-Step Management Funnel Endpoint
   app.post('/api/management-leads', managementLimiter, async (req, res) => {
     try {
@@ -56,6 +151,7 @@ export function createExpressApp() {
         requirements,
         preferredContactMethod,
         sourcePage,
+        referralCode,
         honeypot,
       } = req.body || {};
 
@@ -108,6 +204,16 @@ export function createExpressApp() {
 
       if (!result.success) {
         return res.status(400).json({ success: false, error: result.error });
+      }
+
+      // Attribution lock if referralCode supplied
+      if (referralCode && result.lead) {
+        dbManager.recordAffiliateReferral(String(referralCode), {
+          id: result.lead.id,
+          name: result.lead.fullName,
+          email: result.lead.email,
+          service: result.lead.requestedService,
+        });
       }
 
       // If Supabase is configured with privileged service-role key, sync lead to Supabase
@@ -196,6 +302,7 @@ export function createExpressApp() {
         requirements,
         preferredContactMethod,
         sourcePage,
+        referralCode,
         honeypot,
         idempotencyKey,
       } = req.body || {};
@@ -269,6 +376,16 @@ export function createExpressApp() {
 
       if (!result.success) {
         return res.status(400).json({ success: false, error: result.error });
+      }
+
+      // Attribution lock if referralCode supplied
+      if (referralCode && result.lead) {
+        dbManager.recordAffiliateReferral(String(referralCode), {
+          id: result.lead.id,
+          name: result.lead.fullName,
+          email: result.lead.email,
+          service: result.lead.requestedService,
+        });
       }
 
       // If Supabase is configured with privileged service-role key, sync lead to Supabase

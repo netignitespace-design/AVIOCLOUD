@@ -13,7 +13,6 @@ DO $$
 DECLARE
     target_admin_email TEXT := 'netignite.space@gmail.com';
     target_admin_name  TEXT := 'AVIO Operations Admin';
-    target_admin_pass  TEXT := 'Admin2026!Secure';
     v_user_id          UUID;
 BEGIN
     -- 1. Check if user already exists in auth.users
@@ -31,9 +30,9 @@ BEGIN
             updated_at = now()
         WHERE id = v_user_id;
 
-        RAISE NOTICE 'Elevated existing auth user % (%) to admin role', target_admin_email, v_user_id;
+        RAISE NOTICE 'Elevated existing auth user % (%) to admin role without modifying existing password', target_admin_email, v_user_id;
     ELSE
-        -- 2B. User does not exist in auth.users: Safely insert new administrator
+        -- 2B. User does not exist in auth.users: Safely insert new administrator with random unguessable hash
         v_user_id := gen_random_uuid();
 
         INSERT INTO auth.users (
@@ -53,7 +52,7 @@ BEGIN
             v_user_id,
             '00000000-0000-0000-0000-000000000000',
             lower(target_admin_email),
-            crypt(target_admin_pass, gen_salt('bf')),
+            crypt(encode(gen_random_bytes(32), 'hex'), gen_salt('bf')),
             now(),
             '{"provider": "email", "providers": ["email"], "role": "admin"}'::jsonb,
             jsonb_build_object('full_name', target_admin_name, 'role', 'admin'),
@@ -63,6 +62,8 @@ BEGIN
             'authenticated',
             encode(gen_random_bytes(32), 'hex')
         );
+
+        RAISE NOTICE 'Created new auth user % with ID %. Set your private password via Supabase Auth password recovery or Dashboard.', target_admin_email, v_user_id;
 
         -- Insert identity if auth.identities table is present in the Supabase schema
         IF EXISTS (
