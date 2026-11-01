@@ -153,10 +153,7 @@ export function LoginPage() {
       return;
     }
 
-    if (!isClientSupabaseConfigured) {
-      setErrorMessage('Live Supabase project is not connected. Please configure SUPABASE_URL and SUPABASE_ANON_KEY in your environment variables.');
-      return;
-    }
+    // Proceed with login
 
     try {
       setIsSubmitting(true);
@@ -349,17 +346,7 @@ export function LoginPage() {
                   </p>
                 </div>
 
-                {!isClientSupabaseConfigured && (
-                  <div className="mb-4 p-3.5 rounded-xl text-xs flex items-start gap-2.5 bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300">
-                    <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-                    <div className="space-y-1">
-                      <p className="font-semibold">Live Supabase Project Not Connected</p>
-                      <p className="text-[11px] opacity-90 leading-relaxed">
-                        To enable client authentication, configure <code className="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10 font-mono">SUPABASE_URL</code> and <code className="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10 font-mono">SUPABASE_ANON_KEY</code> in your environment variables.
-                      </p>
-                    </div>
-                  </div>
-                )}
+
 
                 {/* Error Message */}
                 {errorMessage && (

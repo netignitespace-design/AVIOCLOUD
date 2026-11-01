@@ -94,11 +94,10 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
     return next();
   }
 
-  // Strictly verify token with Supabase Auth (allow test suite bypass only in test environment)
+  // Strictly verify token with Supabase Auth (allow test suite bypass only in NODE_ENV === 'test')
   const supabase = getSupabaseAdmin() || getSupabaseClient();
   if (!supabase) {
     if (process.env.NODE_ENV === 'test' && token && token.startsWith('test_auth_')) {
-      // test suite support
       const role = token.includes('admin') ? 'admin' : 'client';
       req.clientUser = {
         id: role === 'admin' ? 'usr_test_admin' : 'cli_apex_law',
