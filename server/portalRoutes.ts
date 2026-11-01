@@ -38,6 +38,10 @@ import {
   addTicketReplyInSupabase,
   getClientWebsitesFromSupabase,
   getClientInvoicesFromSupabase,
+  declineManagementLeadInSupabase,
+  deleteManagementLeadInSupabase,
+  bulkDeclineManagementLeadsInSupabase,
+  bulkDeleteManagementLeadsInSupabase,
 } from './supabasePortalService.js';
 
 export const portalRouter = Router();
@@ -962,6 +966,50 @@ portalRouter.get('/admin/management-leads', requirePortalAuth, requireAdminAuth,
   }
 });
 
+// Bulk Decline Leads
+portalRouter.post('/admin/management-leads/bulk-decline', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const { leadIds, reason } = req.body || {};
+    if (!Array.isArray(leadIds) || leadIds.length === 0) {
+      return res.status(400).json({ success: false, error: 'Please select at least one lead to decline.' });
+    }
+
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const result = await bulkDeclineManagementLeadsInSupabase(supabase, leadIds, adminUser, reason);
+      return res.status(200).json(result);
+    }
+
+    const result = dbManager.bulkDeclineManagementLeads(leadIds, adminUser, reason);
+    return res.status(200).json(result);
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error declining selected leads.' });
+  }
+});
+
+// Bulk Delete Leads
+portalRouter.post('/admin/management-leads/bulk-delete', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const { leadIds } = req.body || {};
+    if (!Array.isArray(leadIds) || leadIds.length === 0) {
+      return res.status(400).json({ success: false, error: 'Please select at least one lead to delete.' });
+    }
+
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const result = await bulkDeleteManagementLeadsInSupabase(supabase, leadIds, adminUser);
+      return res.status(200).json(result);
+    }
+
+    const result = dbManager.bulkDeleteManagementLeads(leadIds, adminUser);
+    return res.status(200).json(result);
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error deleting selected leads.' });
+  }
+});
+
 portalRouter.get('/admin/management-leads/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const supabase = getSupabaseAdmin();
@@ -1044,6 +1092,45 @@ portalRouter.post('/admin/management-leads/:id/invite', requirePortalAuth, requi
     });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error issuing invitation.' });
+  }
+});
+
+portalRouter.post('/admin/management-leads/:id/decline', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const { reason } = req.body || {};
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const result = await declineManagementLeadInSupabase(supabase, req.params.id, adminUser, reason);
+      return res.status(200).json({ success: true, lead: result.lead, message: 'Lead declined.' });
+    }
+
+    const result = dbManager.declineManagementLead(req.params.id, adminUser, reason);
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.status(200).json({ success: true, lead: result.lead, message: 'Lead declined.' });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error declining lead.' });
+  }
+});
+
+portalRouter.delete('/admin/management-leads/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const result = await deleteManagementLeadInSupabase(supabase, req.params.id, adminUser);
+      return res.status(200).json({ success: true, message: result.message });
+    }
+
+    const result = dbManager.deleteManagementLead(req.params.id, adminUser);
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.status(200).json({ success: true, message: result.message });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error deleting lead.' });
   }
 });
 

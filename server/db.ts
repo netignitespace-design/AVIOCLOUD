@@ -2448,6 +2448,156 @@ export class DatabaseManager {
     return { success: true, inviteLink, client };
   }
 
+  public declineManagementLead(
+    id: string,
+    adminUser: { id: string; fullName: string },
+    reason?: string
+  ): { success: boolean; lead?: ManagementLead; error?: string } {
+    const lead = this.data.managementLeads.find((l) => l.id === id);
+    if (!lead) return { success: false, error: 'Lead not found.' };
+
+    const existingNotes = lead.internalNotes || '';
+    const timestamp = new Date().toISOString().split('T')[0];
+    const declineNote = reason?.trim()
+      ? `\n[Declined on ${timestamp} by ${adminUser.fullName}: ${reason.trim()}]`
+      : `\n[Declined on ${timestamp} by ${adminUser.fullName}]`;
+
+    lead.status = 'not_proceeding';
+    lead.internalNotes = (existingNotes + declineNote).trim();
+    lead.updatedAt = new Date().toISOString();
+
+    this.addAuditLog({
+      actorId: adminUser.id,
+      actorName: adminUser.fullName,
+      actorRole: 'admin',
+      targetType: 'lead' as any,
+      targetId: lead.id,
+      action: 'LEAD_DECLINED',
+      description: `Administrator ${adminUser.fullName} declined lead ${lead.fullName}${reason ? `: ${reason.trim()}` : ''}`,
+      metadata: { leadId: lead.id, reason: reason?.trim() || null },
+    });
+
+    this.save();
+    return { success: true, lead };
+  }
+
+  public deleteManagementLead(
+    id: string,
+    adminUser: { id: string; fullName: string }
+  ): { success: boolean; message?: string; error?: string } {
+    const idx = this.data.managementLeads.findIndex((l) => l.id === id);
+    if (idx === -1) return { success: false, error: 'Lead not found.' };
+
+    const lead = this.data.managementLeads[idx];
+    this.data.managementLeads.splice(idx, 1);
+
+    this.addAuditLog({
+      actorId: adminUser.id,
+      actorName: adminUser.fullName,
+      actorRole: 'admin',
+      targetType: 'lead' as any,
+      targetId: lead.id,
+      action: 'LEAD_DELETED',
+      description: `Administrator ${adminUser.fullName} permanently deleted lead "${lead.fullName}" (${lead.email})`,
+      metadata: { leadId: lead.id, fullName: lead.fullName, email: lead.email },
+    });
+
+    this.save();
+    return { success: true, message: `Lead "${lead.fullName}" permanently deleted.` };
+  }
+
+  public bulkDeclineManagementLeads(
+    leadIds: string[],
+    adminUser: { id: string; fullName: string },
+    reason?: string
+  ): { success: boolean; updatedCount: number; failedCount: number; failedIds: string[]; message: string } {
+    if (!Array.isArray(leadIds) || leadIds.length === 0) {
+      return { success: false, updatedCount: 0, failedCount: 0, failedIds: [], message: 'No leads selected.' };
+    }
+
+    const timestamp = new Date().toISOString().split('T')[0];
+    const declineNote = reason?.trim()
+      ? `\n[Bulk declined on ${timestamp} by ${adminUser.fullName}: ${reason.trim()}]`
+      : `\n[Bulk declined on ${timestamp} by ${adminUser.fullName}]`;
+
+    let updatedCount = 0;
+    const failedIds: string[] = [];
+
+    for (const id of leadIds) {
+      const lead = this.data.managementLeads.find((l) => l.id === id);
+      if (!lead) {
+        failedIds.push(id);
+        continue;
+      }
+      lead.status = 'not_proceeding';
+      lead.internalNotes = ((lead.internalNotes || '') + declineNote).trim();
+      lead.updatedAt = new Date().toISOString();
+      updatedCount++;
+    }
+
+    this.addAuditLog({
+      actorId: adminUser.id,
+      actorName: adminUser.fullName,
+      actorRole: 'admin',
+      targetType: 'lead' as any,
+      targetId: 'bulk',
+      action: 'LEADS_BULK_DECLINED',
+      description: `Administrator ${adminUser.fullName} bulk declined ${updatedCount} leads${reason ? `: ${reason.trim()}` : ''}`,
+      metadata: { updatedCount, failedCount: failedIds.length, reason: reason?.trim() || null },
+    });
+
+    this.save();
+    return {
+      success: true,
+      updatedCount,
+      failedCount: failedIds.length,
+      failedIds,
+      message: `${updatedCount} lead${updatedCount === 1 ? '' : 's'} declined.`,
+    };
+  }
+
+  public bulkDeleteManagementLeads(
+    leadIds: string[],
+    adminUser: { id: string; fullName: string }
+  ): { success: boolean; deletedCount: number; failedCount: number; failedIds: string[]; message: string } {
+    if (!Array.isArray(leadIds) || leadIds.length === 0) {
+      return { success: false, deletedCount: 0, failedCount: 0, failedIds: [], message: 'No leads selected.' };
+    }
+
+    let deletedCount = 0;
+    const failedIds: string[] = [];
+
+    for (const id of leadIds) {
+      const idx = this.data.managementLeads.findIndex((l) => l.id === id);
+      if (idx === -1) {
+        failedIds.push(id);
+        continue;
+      }
+      this.data.managementLeads.splice(idx, 1);
+      deletedCount++;
+    }
+
+    this.addAuditLog({
+      actorId: adminUser.id,
+      actorName: adminUser.fullName,
+      actorRole: 'admin',
+      targetType: 'lead' as any,
+      targetId: 'bulk',
+      action: 'LEADS_BULK_DELETED',
+      description: `Administrator ${adminUser.fullName} bulk deleted ${deletedCount} leads`,
+      metadata: { deletedCount, failedCount: failedIds.length },
+    });
+
+    this.save();
+    return {
+      success: true,
+      deletedCount,
+      failedCount: failedIds.length,
+      failedIds,
+      message: `${deletedCount} lead${deletedCount === 1 ? '' : 's'} permanently deleted.`,
+    };
+  }
+
   public getInvitationByToken(token: string): { valid: boolean; invitation?: ClientInvitation; client?: ClientRecord; error?: string } {
     if (!token || !token.trim()) {
       return { valid: false, error: 'Missing invitation token.' };

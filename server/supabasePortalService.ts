@@ -329,6 +329,245 @@ export async function inviteManagementLeadInSupabase(supabase: SupabaseClient, i
   };
 }
 
+export async function declineManagementLeadInSupabase(
+  supabase: SupabaseClient,
+  id: string,
+  adminUser: { id: string; fullName: string },
+  reason?: string
+) {
+  const { data: lead, error: fetchErr } = await supabase
+    .from('management_leads')
+    .select('*')
+    .eq('id', id)
+    .single();
+
+  if (fetchErr || !lead) {
+    throw new Error('Lead not found.');
+  }
+
+  const existingNotes = lead.internal_notes || '';
+  const timestamp = new Date().toISOString().split('T')[0];
+  const declineNote = reason?.trim()
+    ? `\n[Declined on ${timestamp} by ${adminUser.fullName}: ${reason.trim()}]`
+    : `\n[Declined on ${timestamp} by ${adminUser.fullName}]`;
+  const updatedNotes = (existingNotes + declineNote).trim();
+
+  const { data: updatedLead, error: updateErr } = await supabase
+    .from('management_leads')
+    .update({
+      status: 'not_proceeding',
+      internal_notes: updatedNotes,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id)
+    .select()
+    .single();
+
+  if (updateErr) throw updateErr;
+
+  try {
+    await supabase.from('audit_events').insert({
+      actor_id: adminUser.id,
+      actor_name: adminUser.fullName,
+      actor_role: 'admin',
+      target_type: 'lead',
+      target_id: id,
+      action: 'LEAD_DECLINED',
+      description: `Lead "${lead.full_name}" declined by ${adminUser.fullName}${reason ? `: ${reason.trim()}` : ''}`,
+      metadata: { leadId: id, fullName: lead.full_name, email: lead.email, reason: reason?.trim() || null },
+    });
+  } catch {
+    // Non-blocking
+  }
+
+  return { success: true, lead: updatedLead };
+}
+
+export async function deleteManagementLeadInSupabase(
+  supabase: SupabaseClient,
+  id: string,
+  adminUser: { id: string; fullName: string }
+) {
+  const { data: lead, error: fetchErr } = await supabase
+    .from('management_leads')
+    .select('*')
+    .eq('id', id)
+    .single();
+
+  if (fetchErr || !lead) {
+    throw new Error('Lead not found.');
+  }
+
+  const { error: deleteErr } = await supabase
+    .from('management_leads')
+    .delete()
+    .eq('id', id);
+
+  if (deleteErr) throw deleteErr;
+
+  try {
+    await supabase.from('audit_events').insert({
+      actor_id: adminUser.id,
+      actor_name: adminUser.fullName,
+      actor_role: 'admin',
+      target_type: 'lead',
+      target_id: id,
+      action: 'LEAD_DELETED',
+      description: `Lead "${lead.full_name}" (${lead.email}) permanently deleted by ${adminUser.fullName}`,
+      metadata: { leadId: id, fullName: lead.full_name, email: lead.email },
+    });
+  } catch {
+    // Non-blocking
+  }
+
+  return { success: true, message: `Lead "${lead.full_name}" permanently deleted.` };
+}
+
+export async function bulkDeclineManagementLeadsInSupabase(
+  supabase: SupabaseClient,
+  leadIds: string[],
+  adminUser: { id: string; fullName: string },
+  reason?: string
+) {
+  if (!Array.isArray(leadIds) || leadIds.length === 0) {
+    throw new Error('No leads specified for bulk decline.');
+  }
+
+  const validIds = leadIds.filter((id) => typeof id === 'string' && id.trim().length > 0);
+  if (validIds.length === 0) {
+    throw new Error('No valid lead IDs provided.');
+  }
+
+  const { data: leads, error: fetchErr } = await supabase
+    .from('management_leads')
+    .select('id, full_name, email, internal_notes')
+    .in('id', validIds);
+
+  if (fetchErr) throw fetchErr;
+
+  const foundIds = new Set((leads || []).map((l: any) => l.id));
+  const failedIds: string[] = [];
+  validIds.forEach((id) => {
+    if (!foundIds.has(id)) failedIds.push(id);
+  });
+
+  const timestamp = new Date().toISOString().split('T')[0];
+  const declineSuffix = reason?.trim()
+    ? `\n[Bulk declined on ${timestamp} by ${adminUser.fullName}: ${reason.trim()}]`
+    : `\n[Bulk declined on ${timestamp} by ${adminUser.fullName}]`;
+
+  let updatedCount = 0;
+  for (const lead of (leads || [])) {
+    const existingNotes = lead.internal_notes || '';
+    const updatedNotes = (existingNotes + declineSuffix).trim();
+
+    const { error: updErr } = await supabase
+      .from('management_leads')
+      .update({
+        status: 'not_proceeding',
+        internal_notes: updatedNotes,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', lead.id);
+
+    if (updErr) {
+      failedIds.push(lead.id);
+    } else {
+      updatedCount++;
+    }
+  }
+
+  try {
+    await supabase.from('audit_events').insert({
+      actor_id: adminUser.id,
+      actor_name: adminUser.fullName,
+      actor_role: 'admin',
+      target_type: 'lead',
+      target_id: 'bulk',
+      action: 'LEADS_BULK_DECLINED',
+      description: `Bulk declined ${updatedCount} leads by ${adminUser.fullName}${reason ? `: ${reason.trim()}` : ''}`,
+      metadata: { updatedCount, failedCount: failedIds.length, leadIds: validIds, reason: reason?.trim() || null },
+    });
+  } catch {
+    // Non-blocking
+  }
+
+  return {
+    success: true,
+    updatedCount,
+    failedCount: failedIds.length,
+    failedIds,
+    message: `${updatedCount} lead${updatedCount === 1 ? '' : 's'} successfully declined.${failedIds.length > 0 ? ` ${failedIds.length} failed.` : ''}`,
+  };
+}
+
+export async function bulkDeleteManagementLeadsInSupabase(
+  supabase: SupabaseClient,
+  leadIds: string[],
+  adminUser: { id: string; fullName: string }
+) {
+  if (!Array.isArray(leadIds) || leadIds.length === 0) {
+    throw new Error('No leads specified for bulk deletion.');
+  }
+
+  const validIds = leadIds.filter((id) => typeof id === 'string' && id.trim().length > 0);
+  if (validIds.length === 0) {
+    throw new Error('No valid lead IDs provided.');
+  }
+
+  const { data: leads, error: fetchErr } = await supabase
+    .from('management_leads')
+    .select('id, full_name, email')
+    .in('id', validIds);
+
+  if (fetchErr) throw fetchErr;
+
+  const foundIds = (leads || []).map((l: any) => l.id);
+  const notFoundIds = validIds.filter((id) => !foundIds.includes(id));
+
+  if (foundIds.length === 0) {
+    return {
+      success: false,
+      deletedCount: 0,
+      failedCount: notFoundIds.length,
+      failedIds: notFoundIds,
+      message: 'None of the specified leads were found in the database.',
+    };
+  }
+
+  const { error: delErr } = await supabase
+    .from('management_leads')
+    .delete()
+    .in('id', foundIds);
+
+  if (delErr) {
+    throw delErr;
+  }
+
+  try {
+    await supabase.from('audit_events').insert({
+      actor_id: adminUser.id,
+      actor_name: adminUser.fullName,
+      actor_role: 'admin',
+      target_type: 'lead',
+      target_id: 'bulk',
+      action: 'LEADS_BULK_DELETED',
+      description: `Bulk deleted ${foundIds.length} leads by ${adminUser.fullName}`,
+      metadata: { deletedCount: foundIds.length, leadIds: foundIds },
+    });
+  } catch {
+    // Non-blocking
+  }
+
+  return {
+    success: true,
+    deletedCount: foundIds.length,
+    failedCount: notFoundIds.length,
+    failedIds: notFoundIds,
+    message: `${foundIds.length} lead${foundIds.length === 1 ? '' : 's'} permanently deleted.${notFoundIds.length > 0 ? ` ${notFoundIds.length} not found.` : ''}`,
+  };
+}
+
 // --- 3. Client Directory ---
 
 export async function getAllClientsDirectoryFromSupabase(

@@ -138,13 +138,13 @@ export function Header() {
         <div className="hidden md:flex items-center gap-3 shrink-0">
           <ThemeToggle />
 
-          {user ? (
+          {user && user.role === 'client' ? (
             <Link
-              href={user.role === 'admin' ? '/admin' : '/portal'}
+              href="/portal"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold tracking-wide bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] transition-all shadow-xs"
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${user.role === 'admin' ? 'bg-[#3B82F6]' : 'bg-[#10B981]'}`}></span>
-              <span>{user.role === 'admin' ? 'Admin Console' : 'Client Portal'}</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>
+              <span>Client Portal</span>
             </Link>
           ) : (
             <Link
@@ -221,14 +221,14 @@ export function Header() {
                 <ThemeToggle showLabel={true} />
               </div>
 
-              {user ? (
+              {user && user.role === 'client' ? (
                 <Link
-                  href={user.role === 'admin' ? '/admin' : '/portal'}
+                  href="/portal"
                   onClick={() => setMobileMenuOpen(false)}
                   className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] text-sm font-bold tracking-wide transition-colors shadow-xs"
                 >
-                  <span className={`w-2 h-2 rounded-full ${user.role === 'admin' ? 'bg-[#3B82F6]' : 'bg-[#10B981]'}`}></span>
-                  <span>{user.role === 'admin' ? 'Open Admin Console' : 'Open Client Portal'}</span>
+                  <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
+                  <span>Open Client Portal</span>
                 </Link>
               ) : (
                 <Link

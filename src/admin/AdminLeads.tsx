@@ -25,7 +25,10 @@ import {
   DollarSign,
   Copy,
   Check,
-  X
+  X,
+  Trash2,
+  Ban,
+  AlertTriangle
 } from 'lucide-react';
 
 export function AdminLeads() {
@@ -43,6 +46,13 @@ export function AdminLeads() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Selection State
+  const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
+
+  // Action Notices
+  const [actionSuccessNotice, setActionSuccessNotice] = useState<string | null>(null);
+  const [actionErrorNotice, setActionErrorNotice] = useState<string | null>(null);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -68,7 +78,22 @@ export function AdminLeads() {
   const [editAgreementStatus, setEditAgreementStatus] = useState<AgreementStatus>('none');
   const [editPaymentStatus, setEditPaymentStatus] = useState<PaymentStatus>('none');
   const [isSavingLead, setIsSavingLead] = useState(false);
-  const [actionSuccessNotice, setActionSuccessNotice] = useState<string | null>(null);
+
+  // Single Decline / Delete Modal States
+  const [leadToDecline, setLeadToDecline] = useState<ManagementLead | null>(null);
+  const [declineReason, setDeclineReason] = useState('');
+  const [isSubmittingDecline, setIsSubmittingDecline] = useState(false);
+
+  const [leadToDelete, setLeadToDelete] = useState<ManagementLead | null>(null);
+  const [isSubmittingDelete, setIsSubmittingDelete] = useState(false);
+
+  // Bulk Decline / Delete Modal States
+  const [showBulkDeclineModal, setShowBulkDeclineModal] = useState(false);
+  const [bulkDeclineReason, setBulkDeclineReason] = useState('');
+  const [isSubmittingBulkDecline, setIsSubmittingBulkDecline] = useState(false);
+
+  const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
+  const [isSubmittingBulkDelete, setIsSubmittingBulkDelete] = useState(false);
 
   // Action Modals & States
   const [isApproving, setIsApproving] = useState(false);
@@ -153,6 +178,170 @@ export function AdminLeads() {
       setError(err.message || 'Error loading lead details');
     } finally {
       setIsDetailLoading(false);
+    }
+  };
+
+  // Selection helpers
+  const isAllOnPageSelected = leads.length > 0 && leads.every((l) => selectedLeadIds.includes(l.id));
+
+  const toggleSelectAllOnPage = () => {
+    if (isAllOnPageSelected) {
+      const pageIds = new Set(leads.map((l) => l.id));
+      setSelectedLeadIds((prev) => prev.filter((id) => !pageIds.has(id)));
+    } else {
+      const pageIds = leads.map((l) => l.id);
+      setSelectedLeadIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  const toggleSelectLead = (id: string) => {
+    setSelectedLeadIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const clearSelection = () => {
+    setSelectedLeadIds([]);
+  };
+
+  // Handle Single Decline
+  const handleConfirmDecline = async () => {
+    if (!token || !leadToDecline) return;
+    try {
+      setIsSubmittingDecline(true);
+      setActionErrorNotice(null);
+      const res = await fetch(`/api/portal/admin/management-leads/${leadToDecline.id}/decline`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ reason: declineReason }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to decline lead');
+      }
+
+      setActionSuccessNotice(`Lead "${leadToDecline.fullName}" has been marked as Not Proceeding.`);
+      const targetId = leadToDecline.id;
+      setLeadToDecline(null);
+      setDeclineReason('');
+      if (selectedLeadId === targetId) {
+        loadLeadDetail(targetId);
+      }
+      loadLeads();
+    } catch (err: any) {
+      setActionErrorNotice(err.message || 'Error declining lead');
+    } finally {
+      setIsSubmittingDecline(false);
+    }
+  };
+
+  // Handle Single Delete
+  const handleConfirmDelete = async () => {
+    if (!token || !leadToDelete) return;
+    try {
+      setIsSubmittingDelete(true);
+      setActionErrorNotice(null);
+      const res = await fetch(`/api/portal/admin/management-leads/${leadToDelete.id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to delete lead');
+      }
+
+      setActionSuccessNotice(`Lead "${leadToDelete.fullName}" was permanently deleted from the database.`);
+      const deletedId = leadToDelete.id;
+      setLeadToDelete(null);
+      setSelectedLeadIds((prev) => prev.filter((id) => id !== deletedId));
+      if (selectedLeadId === deletedId) {
+        setSelectedLeadId(null);
+        setLeadDetail(null);
+      }
+      loadLeads();
+    } catch (err: any) {
+      setActionErrorNotice(err.message || 'Error deleting lead');
+    } finally {
+      setIsSubmittingDelete(false);
+    }
+  };
+
+  // Handle Bulk Decline
+  const handleConfirmBulkDecline = async () => {
+    if (!token || selectedLeadIds.length === 0) return;
+    try {
+      setIsSubmittingBulkDecline(true);
+      setActionErrorNotice(null);
+      const res = await fetch('/api/portal/admin/management-leads/bulk-decline', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          leadIds: selectedLeadIds,
+          reason: bulkDeclineReason,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to decline selected leads');
+      }
+
+      setActionSuccessNotice(data.message || `${data.updatedCount} leads marked as Not Proceeding.`);
+      setShowBulkDeclineModal(false);
+      setBulkDeclineReason('');
+      setSelectedLeadIds([]);
+      if (selectedLeadId && selectedLeadIds.includes(selectedLeadId)) {
+        loadLeadDetail(selectedLeadId);
+      }
+      loadLeads();
+    } catch (err: any) {
+      setActionErrorNotice(err.message || 'Error executing bulk decline');
+    } finally {
+      setIsSubmittingBulkDecline(false);
+    }
+  };
+
+  // Handle Bulk Delete
+  const handleConfirmBulkDelete = async () => {
+    if (!token || selectedLeadIds.length === 0) return;
+    try {
+      setIsSubmittingBulkDelete(true);
+      setActionErrorNotice(null);
+      const res = await fetch('/api/portal/admin/management-leads/bulk-delete', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ leadIds: selectedLeadIds }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to delete selected leads');
+      }
+
+      setActionSuccessNotice(data.message || `${data.deletedCount} leads permanently removed.`);
+      setShowBulkDeleteModal(false);
+      const deletedIds = selectedLeadIds;
+      setSelectedLeadIds([]);
+      if (selectedLeadId && deletedIds.includes(selectedLeadId)) {
+        setSelectedLeadId(null);
+        setLeadDetail(null);
+      }
+      loadLeads();
+    } catch (err: any) {
+      setActionErrorNotice(err.message || 'Error executing bulk deletion');
+    } finally {
+      setIsSubmittingBulkDelete(false);
     }
   };
 
@@ -386,6 +575,89 @@ export function AdminLeads() {
         </div>
       </div>
 
+      {/* Action Feedback Alerts */}
+      {actionSuccessNotice && (
+        <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs flex items-center justify-between gap-2 transition-all">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{actionSuccessNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionSuccessNotice(null)}
+            className="p-1 opacity-70 hover:opacity-100"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {actionErrorNotice && (
+        <div className="p-3.5 rounded-xl bg-red-500/15 border border-red-500/30 text-red-600 dark:text-red-400 text-xs flex items-center justify-between gap-2 transition-all">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{actionErrorNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionErrorNotice(null)}
+            className="p-1 opacity-70 hover:opacity-100"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Bulk Action Bar (Visible when leads are selected) */}
+      {selectedLeadIds.length > 0 && (
+        <div
+          className={`p-3 sm:px-4 rounded-xl border flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs transition-colors ${
+            isDark ? 'bg-[#181820] border-white/10' : 'bg-[#F4F4F5] border-[#E4E4E7]'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <span className="font-bold">
+              {selectedLeadIds.length} lead{selectedLeadIds.length === 1 ? '' : 's'} selected
+            </span>
+            <span className="opacity-40">·</span>
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="text-xs opacity-70 hover:opacity-100 underline"
+            >
+              Clear selection
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setBulkDeclineReason('');
+                setShowBulkDeclineModal(true);
+              }}
+              className={`px-3 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors ${
+                isDark
+                  ? 'border-amber-500/30 text-amber-400 hover:bg-amber-500/10'
+                  : 'border-amber-600/30 text-amber-700 hover:bg-amber-50'
+              }`}
+            >
+              <Ban className="w-3.5 h-3.5" />
+              <span>Decline selected ({selectedLeadIds.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowBulkDeleteModal(true)}
+              className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete selected ({selectedLeadIds.length})</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main Table / Detail Split Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Leads Table */}
@@ -406,16 +678,26 @@ export function AdminLeads() {
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className={`border-b border-inherit font-mono uppercase tracking-wider text-[10px] ${isDark ? 'bg-[#141416] text-[#A1A1AA]' : 'bg-[#FAFAFA] text-[#71717A]'}`}>
+                      <th className="py-3 px-3 w-10 text-center">
+                        <input
+                          type="checkbox"
+                          checked={isAllOnPageSelected}
+                          onChange={toggleSelectAllOnPage}
+                          title="Select all leads on this page"
+                          className="rounded cursor-pointer"
+                        />
+                      </th>
                       <th className="py-3 px-4">Contact / Business</th>
                       <th className="py-3 px-4">Requested Service</th>
                       <th className="py-3 px-4">Status</th>
                       <th className="py-3 px-4">Date</th>
-                      <th className="py-3 px-4 text-right">Action</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-inherit">
                     {leads.map((l) => {
                       const isSelected = selectedLeadId === l.id;
+                      const isChecked = selectedLeadIds.includes(l.id);
                       return (
                         <tr
                           key={l.id}
@@ -425,11 +707,27 @@ export function AdminLeads() {
                               ? isDark
                                 ? 'bg-white/10 font-medium'
                                 : 'bg-[#F4F4F5] font-medium'
+                              : isChecked
+                              ? isDark
+                                ? 'bg-white/[0.06]'
+                                : 'bg-black/[0.03]'
                               : isDark
                               ? 'hover:bg-white/[0.04]'
                               : 'hover:bg-black/[0.02]'
                           }`}
                         >
+                          <td
+                            className="py-3.5 px-3 text-center"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleSelectLead(l.id)}
+                              className="rounded cursor-pointer"
+                            />
+                          </td>
+
                           <td className="py-3.5 px-4">
                             <div className="flex flex-col">
                               <span className="font-bold text-sm text-[#171717] dark:text-[#F5F5F5]">{l.fullName}</span>
@@ -468,23 +766,81 @@ export function AdminLeads() {
                           </td>
 
                           <td className="py-3.5 px-4 text-right">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                loadLeadDetail(l.id);
-                              }}
-                              className="p-1 rounded-lg hover:bg-inherit opacity-70 hover:opacity-100"
-                              title="View details"
-                            >
-                              <ChevronRight className="w-4 h-4" />
-                            </button>
+                            <div className="inline-flex items-center gap-1 justify-end">
+                              {l.status !== 'not_proceeding' && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setLeadToDecline(l);
+                                    setDeclineReason('');
+                                  }}
+                                  className="p-1.5 rounded-lg hover:bg-inherit opacity-60 hover:opacity-100 text-amber-600 dark:text-amber-400"
+                                  title="Decline lead"
+                                >
+                                  <Ban className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setLeadToDelete(l);
+                                }}
+                                className="p-1.5 rounded-lg hover:bg-inherit opacity-60 hover:opacity-100 text-red-600 dark:text-red-400"
+                                title="Delete lead permanently"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  loadLeadDetail(l.id);
+                                }}
+                                className="p-1.5 rounded-lg hover:bg-inherit opacity-70 hover:opacity-100"
+                                title="View details"
+                              >
+                                <ChevronRight className="w-4 h-4" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
                     })}
                   </tbody>
                 </table>
+              </div>
+            )}
+
+            {/* Pagination Controls */}
+            {totalPages > 1 && (
+              <div className="p-3 border-t border-inherit flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => {
+                    setPage((p) => Math.max(1, p - 1));
+                    setSelectedLeadIds([]);
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-inherit font-medium disabled:opacity-40 hover:bg-inherit"
+                >
+                  Previous
+                </button>
+                <span className="font-mono text-[11px] opacity-70">
+                  Page {page} of {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={page >= totalPages}
+                  onClick={() => {
+                    setPage((p) => Math.min(totalPages, p + 1));
+                    setSelectedLeadIds([]);
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-inherit font-medium disabled:opacity-40 hover:bg-inherit"
+                >
+                  Next
+                </button>
               </div>
             )}
           </div>
@@ -735,6 +1091,39 @@ export function AdminLeads() {
                       <Plus className="w-3.5 h-3.5" />
                       <span>Attach / Configure Management Service</span>
                     </button>
+
+                    {/* Direct Lead Status & Deletion Actions */}
+                    <div className="grid grid-cols-2 gap-2 pt-1 border-t border-inherit">
+                      {leadDetail.lead.status !== 'not_proceeding' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLeadToDecline(leadDetail.lead);
+                            setDeclineReason('');
+                          }}
+                          className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                            isDark
+                              ? 'border-amber-500/40 text-amber-400 hover:bg-amber-500/10'
+                              : 'border-amber-600/40 text-amber-700 hover:bg-amber-50'
+                          }`}
+                        >
+                          <Ban className="w-3.5 h-3.5" />
+                          <span>Decline Lead</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLeadToDelete(leadDetail.lead);
+                        }}
+                        className={`py-2 px-3 rounded-xl border border-red-500/40 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 flex items-center justify-center gap-1.5 transition-colors ${
+                          leadDetail.lead.status === 'not_proceeding' ? 'col-span-2' : ''
+                        }`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete Lead</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Attached Services List */}
@@ -862,6 +1251,331 @@ export function AdminLeads() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Single Decline Lead Confirmation Modal */}
+      {leadToDecline && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className={`w-full max-w-md p-6 rounded-2xl border shadow-2xl flex flex-col gap-4 text-xs ${
+            isDark ? 'bg-[#18181B] border-[#27272A] text-[#F5F5F5]' : 'bg-[#FFFFFF] border-[#E4E4E7] text-[#171717]'
+          }`}>
+            <div className="flex items-start justify-between border-b pb-3 border-inherit">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-amber-500/15 text-amber-500">
+                  <Ban className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-sm">Decline Management Lead</h4>
+                  <span className="text-[11px] opacity-60">Update status to Not Proceeding</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isSubmittingDecline}
+                onClick={() => setLeadToDecline(null)}
+                className="opacity-60 hover:opacity-100 p-1"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <p className="leading-relaxed opacity-90">
+                Are you sure you want to decline the lead from{' '}
+                <strong className="font-semibold">{leadToDecline.fullName}</strong>
+                {leadToDecline.businessName && ` (${leadToDecline.businessName})`}?
+              </p>
+
+              <div className="p-3 rounded-xl border border-amber-500/20 bg-amber-500/5 text-[11px] leading-relaxed flex items-start gap-2 text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  <strong>Note:</strong> Declining will not delete this lead. The record, contact information, and history will remain in the database marked as <em>Not Proceeding</em>.
+                </span>
+              </div>
+
+              <div>
+                <label className="font-bold block mb-1 text-[11px]">
+                  Reason / Internal Note <span className="opacity-50 font-normal">(Optional)</span>
+                </label>
+                <textarea
+                  rows={3}
+                  value={declineReason}
+                  onChange={(e) => setDeclineReason(e.target.value)}
+                  placeholder="e.g. Budget mismatch, out of scope, or client chose alternative..."
+                  className="w-full p-2.5 rounded-lg border border-inherit bg-transparent focus:outline-none text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-inherit flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isSubmittingDecline}
+                onClick={() => setLeadToDecline(null)}
+                className="px-3.5 py-2 rounded-lg border border-inherit font-medium opacity-80 hover:opacity-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSubmittingDecline}
+                onClick={handleConfirmDecline}
+                className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold flex items-center gap-1.5 transition-colors shadow-xs"
+              >
+                {isSubmittingDecline ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Updating...</span>
+                  </>
+                ) : (
+                  <>
+                    <Ban className="w-3.5 h-3.5" />
+                    <span>Confirm Decline</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Single Delete Lead Confirmation Modal */}
+      {leadToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className={`w-full max-w-md p-6 rounded-2xl border shadow-2xl flex flex-col gap-4 text-xs ${
+            isDark ? 'bg-[#18181B] border-red-500/30 text-[#F5F5F5]' : 'bg-[#FFFFFF] border-red-500/30 text-[#171717]'
+          }`}>
+            <div className="flex items-start justify-between border-b pb-3 border-inherit">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-red-500/15 text-red-500">
+                  <AlertCircle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-sm text-red-600 dark:text-red-400">Permanently Delete Lead</h4>
+                  <span className="text-[11px] opacity-60">Irreversible Database Removal</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isSubmittingDelete}
+                onClick={() => setLeadToDelete(null)}
+                className="opacity-60 hover:opacity-100 p-1"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <p className="leading-relaxed opacity-90">
+                You are about to permanently delete the lead record for:
+              </p>
+
+              <div className="p-3.5 rounded-xl border border-inherit bg-black/5 dark:bg-white/5 space-y-1">
+                <div className="font-bold text-sm">{leadToDelete.fullName}</div>
+                {leadToDelete.businessName && (
+                  <div className="opacity-70 text-[11px]">{leadToDelete.businessName}</div>
+                )}
+                <div className="font-mono text-[11px] opacity-60">{leadToDelete.email}</div>
+                <div className="text-[10px] font-mono text-blue-600 dark:text-blue-400">
+                  Service: {leadToDelete.requestedService} · Submitted {new Date(leadToDelete.createdAt).toLocaleDateString()}
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-[11px] leading-relaxed text-red-600 dark:text-red-400 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  <strong>Warning:</strong> This will permanently delete the lead record from the live database. Client accounts, invoices, and payments (if any exist) will not be affected. This action cannot be undone.
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-inherit flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isSubmittingDelete}
+                onClick={() => setLeadToDelete(null)}
+                className="px-3.5 py-2 rounded-lg border border-inherit font-medium opacity-80 hover:opacity-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSubmittingDelete}
+                onClick={handleConfirmDelete}
+                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold flex items-center gap-1.5 transition-colors shadow-xs"
+              >
+                {isSubmittingDelete ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Permanently Delete Lead</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Decline Confirmation Modal */}
+      {showBulkDeclineModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className={`w-full max-w-md p-6 rounded-2xl border shadow-2xl flex flex-col gap-4 text-xs ${
+            isDark ? 'bg-[#18181B] border-[#27272A] text-[#F5F5F5]' : 'bg-[#FFFFFF] border-[#E4E4E7] text-[#171717]'
+          }`}>
+            <div className="flex items-start justify-between border-b pb-3 border-inherit">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-amber-500/15 text-amber-500">
+                  <Ban className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-sm">Decline {selectedLeadIds.length} Selected Leads</h4>
+                  <span className="text-[11px] opacity-60">Batch status update</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isSubmittingBulkDecline}
+                onClick={() => setShowBulkDeclineModal(false)}
+                className="opacity-60 hover:opacity-100 p-1"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <p className="leading-relaxed opacity-90">
+                Are you sure you want to mark all <strong className="font-semibold">{selectedLeadIds.length}</strong> selected leads as <em>Not Proceeding</em>?
+              </p>
+
+              <div className="p-3 rounded-xl border border-amber-500/20 bg-amber-500/5 text-[11px] leading-relaxed flex items-start gap-2 text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  All selected records and their inquiry details will be preserved in Supabase. None of the records will be deleted.
+                </span>
+              </div>
+
+              <div>
+                <label className="font-bold block mb-1 text-[11px]">
+                  Reason / Note to append <span className="opacity-50 font-normal">(Optional)</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={bulkDeclineReason}
+                  onChange={(e) => setBulkDeclineReason(e.target.value)}
+                  placeholder="e.g. Mass review - test inquiries or closed leads..."
+                  className="w-full p-2.5 rounded-lg border border-inherit bg-transparent focus:outline-none text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-inherit flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isSubmittingBulkDecline}
+                onClick={() => setShowBulkDeclineModal(false)}
+                className="px-3.5 py-2 rounded-lg border border-inherit font-medium opacity-80 hover:opacity-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSubmittingBulkDecline}
+                onClick={handleConfirmBulkDecline}
+                className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold flex items-center gap-1.5 transition-colors shadow-xs"
+              >
+                {isSubmittingBulkDecline ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Updating...</span>
+                  </>
+                ) : (
+                  <>
+                    <Ban className="w-3.5 h-3.5" />
+                    <span>Decline {selectedLeadIds.length} Leads</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Delete Confirmation Modal */}
+      {showBulkDeleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className={`w-full max-w-md p-6 rounded-2xl border shadow-2xl flex flex-col gap-4 text-xs ${
+            isDark ? 'bg-[#18181B] border-red-500/30 text-[#F5F5F5]' : 'bg-[#FFFFFF] border-red-500/30 text-[#171717]'
+          }`}>
+            <div className="flex items-start justify-between border-b pb-3 border-inherit">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-red-500/15 text-red-500">
+                  <AlertCircle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-sm text-red-600 dark:text-red-400">
+                    Permanently Delete {selectedLeadIds.length} Leads
+                  </h4>
+                  <span className="text-[11px] opacity-60">Batch Irreversible Removal</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isSubmittingBulkDelete}
+                onClick={() => setShowBulkDeleteModal(false)}
+                className="opacity-60 hover:opacity-100 p-1"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <p className="leading-relaxed opacity-90">
+                You are about to permanently delete <strong className="font-bold text-red-600 dark:text-red-400">{selectedLeadIds.length}</strong> selected lead records from the Supabase database.
+              </p>
+
+              <div className="p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-[11px] leading-relaxed text-red-600 dark:text-red-400 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  <strong>Destructive Action:</strong> This will completely remove these records and cannot be undone. Associated client profiles, invoices, and payments (if any exist) are safely preserved.
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-inherit flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isSubmittingBulkDelete}
+                onClick={() => setShowBulkDeleteModal(false)}
+                className="px-3.5 py-2 rounded-lg border border-inherit font-medium opacity-80 hover:opacity-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSubmittingBulkDelete}
+                onClick={handleConfirmBulkDelete}
+                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold flex items-center gap-1.5 transition-colors shadow-xs"
+              >
+                {isSubmittingBulkDelete ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Permanently Delete ({selectedLeadIds.length})</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}
