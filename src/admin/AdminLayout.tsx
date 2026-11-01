@@ -49,6 +49,7 @@ export function AdminLayout({
     { id: 'support', label: 'Support Desk', path: '/admin/support', icon: LifeBuoy },
     { id: 'websites', label: 'Websites', path: '/admin/websites', icon: Globe },
     { id: 'billing', label: 'Billing', path: '/admin/billing', icon: Receipt },
+    { id: 'settings', label: 'Payment Settings', path: '/admin/settings/payments', icon: Settings },
   ];
 
   const handleSignOut = async () => {

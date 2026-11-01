@@ -9,6 +9,7 @@ import { AdminProjects } from './AdminProjects';
 import { AdminSupport } from './AdminSupport';
 import { AdminWebsites } from './AdminWebsites';
 import { AdminBilling } from './AdminBilling';
+import { AdminPaymentSettings } from './pages/AdminPaymentSettings';
 import { AdminLogin } from './AdminLogin';
 import { Loader2, ShieldAlert, ArrowRight, LogOut } from 'lucide-react';
 import { SEOHead } from '../components/SEOHead';
@@ -173,6 +174,19 @@ export function AdminPortal() {
         breadcrumb="Billing"
       >
         <AdminBilling />
+      </AdminLayout>
+    );
+  }
+
+  if (path === '/admin/settings/payments' || path === '/admin/settings') {
+    return (
+      <AdminLayout
+        activeTab="settings"
+        pageTitle="Payment Settings"
+        pageSubtitle="Manage your Yoco payment gateway connection, credentials, environment, and webhook configuration."
+        breadcrumb="Settings → Payments"
+      >
+        <AdminPaymentSettings />
       </AdminLayout>
     );
   }

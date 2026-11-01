@@ -21,7 +21,7 @@ async function runTest() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         email: 'netignite.space@gmail.com',
-        password: 'Admin2026!Secure',
+        password: process.env.ADMIN_PASSWORD || 'TestPass_NotHardcoded',
       }),
     });
 

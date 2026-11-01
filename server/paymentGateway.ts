@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { yocoConfigService, YocoEnvironment } from './yocoConfigService.js';
 
 export interface CheckoutSession {
   sessionId: string;
@@ -11,68 +12,58 @@ export interface CheckoutSession {
   checkoutUrl: string;
   expiresAt: string;
   status: 'open' | 'completed' | 'expired';
+  provider: 'yoco';
+  environment: YocoEnvironment;
+  yocoCheckoutId?: string;
 }
 
-export interface WebhookPayload {
-  eventId: string;
-  provider: 'paystack' | 'stripe' | 'yoco' | 'standard';
-  eventType: 'payment.success' | 'payment.failed' | 'charge.completed';
-  transactionId: string;
-  invoiceId: string;
-  amountCents: number;
-  currency: string;
-  customerEmail: string;
-  timestamp: string;
-  metadata?: Record<string, any>;
+export interface YocoWebhookPayload {
+  id: string;
+  type: string;
+  createdDate?: string;
+  payload?: {
+    id?: string;
+    amount?: number;
+    currency?: string;
+    status?: string;
+    metadata?: {
+      invoiceId?: string;
+      invoiceNumber?: string;
+      clientBusiness?: string;
+      clientEmail?: string;
+      [key: string]: any;
+    };
+    paymentMethodDetails?: {
+      type?: string;
+      card?: {
+        brand?: string;
+        last4?: string;
+        expiryMonth?: number;
+        expiryYear?: number;
+      };
+    };
+    [key: string]: any;
+  };
+  [key: string]: any;
 }
 
 export interface WebhookVerificationResult {
   valid: boolean;
   reason?: string;
-  provider?: string;
+  provider: string;
+  eventId?: string;
+  timestamp?: number;
 }
 
 class PaymentGatewayService {
   private activeSessions: Map<string, CheckoutSession> = new Map();
-  // Sandbox secret strictly restricted to explicit local testing
-  private static readonly SANDBOX_FALLBACK_SECRET = 'whsec_aviocloud_sandbox_key_2026';
+  // Sandbox secret strictly restricted to explicit local development
+  private static readonly SANDBOX_FALLBACK_SECRET = 'whsec_aviocloud_yoco_sandbox_2026';
 
   /**
-   * Resolve secret for a specific payment provider.
-   * Checks provider-specific environment variables first, then general GATEWAY_WEBHOOK_SECRET.
-   * In production, returns null if no valid secret is configured (fails closed).
+   * Create a Yoco hosted checkout session for an invoice
    */
-  public resolveWebhookSecret(provider: string): { secret: string | null; isSandboxFallback: boolean } {
-    const cleanProvider = (provider || '').toLowerCase().trim();
-    let configuredSecret: string | undefined;
-
-    if (cleanProvider === 'paystack') {
-      configuredSecret = process.env.PAYSTACK_WEBHOOK_SECRET || process.env.GATEWAY_WEBHOOK_SECRET;
-    } else if (cleanProvider === 'stripe') {
-      configuredSecret = process.env.STRIPE_WEBHOOK_SECRET || process.env.GATEWAY_WEBHOOK_SECRET;
-    } else if (cleanProvider === 'yoco') {
-      configuredSecret = process.env.YOCO_WEBHOOK_SECRET || process.env.GATEWAY_WEBHOOK_SECRET;
-    } else {
-      configuredSecret = process.env.GATEWAY_WEBHOOK_SECRET;
-    }
-
-    if (configuredSecret && configuredSecret.trim()) {
-      return { secret: configuredSecret.trim(), isSandboxFallback: false };
-    }
-
-    // In production, never fallback to a hardcoded sandbox secret
-    if (process.env.NODE_ENV === 'production') {
-      return { secret: null, isSandboxFallback: false };
-    }
-
-    // In non-production/test environments, allow the sandbox fallback
-    return { secret: PaymentGatewayService.SANDBOX_FALLBACK_SECRET, isSandboxFallback: true };
-  }
-
-  /**
-   * Create a hosted checkout session for an invoice
-   */
-  public createCheckoutSession(
+  public async createCheckoutSession(
     invoice: {
       id: string;
       invoiceNumber: string;
@@ -82,9 +73,76 @@ class PaymentGatewayService {
       currency?: string;
     },
     clientOrigin: string
-  ): CheckoutSession {
+  ): Promise<CheckoutSession> {
+    const creds = yocoConfigService.getActiveCredentials();
+
+    if (!creds.enabled) {
+      throw new Error('Online payments via Yoco are currently disabled by the administrator. Please pay via manual EFT.');
+    }
+
     const sessionId = `cs_${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const cleanOrigin = clientOrigin.replace(/\/$/, '');
+
+    const successUrl = `${cleanOrigin}/portal/billing?yoco_checkout=success&invoice_id=${invoice.id}&session_id=${sessionId}`;
+    const cancelUrl = `${cleanOrigin}/portal/billing?yoco_checkout=cancel&invoice_id=${invoice.id}`;
+    const failureUrl = `${cleanOrigin}/portal/billing?yoco_checkout=failure&invoice_id=${invoice.id}`;
+
+    let checkoutUrl = '';
+    let yocoCheckoutId: string | undefined = undefined;
+
+    // If an authentic secret key is configured, call the official Yoco Checkouts API
+    if (creds.secretKey && (creds.secretKey.startsWith('sk_test_') || creds.secretKey.startsWith('sk_live_'))) {
+      try {
+        const yocoResponse = await fetch('https://payments.yoco.com/api/checkouts', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${creds.secretKey}`,
+            'Content-Type': 'application/json',
+            'Idempotency-Key': sessionId,
+          },
+          body: JSON.stringify({
+            amount: invoice.remainingBalanceCents,
+            currency: invoice.currency || 'ZAR',
+            successUrl,
+            cancelUrl,
+            failureUrl,
+            metadata: {
+              invoiceId: invoice.id,
+              invoiceNumber: invoice.invoiceNumber,
+              clientBusiness: invoice.clientBusiness,
+              clientEmail: invoice.recipientEmail,
+              sessionId,
+            },
+          }),
+        });
+
+        if (yocoResponse.ok) {
+          const yocoData = await yocoResponse.json();
+          if (yocoData && yocoData.redirectUrl) {
+            checkoutUrl = yocoData.redirectUrl;
+            yocoCheckoutId = yocoData.id;
+          }
+        } else {
+          const errBody = await yocoResponse.text();
+          console.warn('Yoco Checkouts API returned non-200:', yocoResponse.status, errBody);
+          // If in live mode, fail closed
+          if (creds.environment === 'live') {
+            throw new Error(`Yoco live checkout error (${yocoResponse.status}). Please verify your Yoco API credentials.`);
+          }
+        }
+      } catch (yocoErr: any) {
+        if (creds.environment === 'live') {
+          throw new Error(`Unable to initialize Yoco live checkout: ${yocoErr.message || 'Connection error'}`);
+        }
+        console.warn('Notice calling Yoco API in test mode, using local test checkout:', yocoErr.message);
+      }
+    }
+
+    // If no external URL was returned (e.g., test mode with unconfigured test key or sandbox), route to portal test payment handler
+    if (!checkoutUrl) {
+      checkoutUrl = `${cleanOrigin}/portal/billing?yoco_checkout=test_pending&invoice_id=${invoice.id}&session_id=${sessionId}&amount=${invoice.remainingBalanceCents}`;
+    }
 
     const session: CheckoutSession = {
       sessionId,
@@ -94,9 +152,12 @@ class PaymentGatewayService {
       currency: invoice.currency || 'ZAR',
       clientEmail: invoice.recipientEmail,
       clientBusiness: invoice.clientBusiness,
-      checkoutUrl: `${clientOrigin}/portal/billing?checkout_session=${sessionId}&invoice_id=${invoice.id}`,
+      checkoutUrl,
       expiresAt,
       status: 'open',
+      provider: 'yoco',
+      environment: creds.environment,
+      yocoCheckoutId,
     };
 
     this.activeSessions.set(sessionId, session);
@@ -115,152 +176,202 @@ class PaymentGatewayService {
   }
 
   /**
-   * Verify HMAC-SHA256 signature for incoming webhooks with fail-closed production security
+   * Verify Yoco Standard Webhooks signature (HMAC-SHA256 over webhook-id + "." + webhook-timestamp + "." + rawBody)
+   * Official Standard Webhooks specification followed by Yoco.
+   */
+  public verifyYocoWebhook(
+    rawBody: Buffer | string,
+    headers: Record<string, string | string[] | undefined>
+  ): WebhookVerificationResult {
+    const creds = yocoConfigService.getActiveCredentials();
+    const webhookSecret = creds.webhookSecret || process.env.YOCO_WEBHOOK_SECRET || (
+      process.env.NODE_ENV !== 'production' ? PaymentGatewayService.SANDBOX_FALLBACK_SECRET : ''
+    );
+
+    if (!webhookSecret) {
+      return {
+        valid: false,
+        reason: 'Yoco webhook signing secret is not configured in Admin Settings or environment. Webhook verification fails closed.',
+        provider: 'yoco',
+      };
+    }
+
+    // Extract Standard Webhooks headers (case-insensitive)
+    const getHeader = (name: string): string | undefined => {
+      const target = name.toLowerCase();
+      for (const [k, v] of Object.entries(headers)) {
+        if (k.toLowerCase() === target) {
+          return Array.isArray(v) ? v[0] : v;
+        }
+      }
+      return undefined;
+    };
+
+    const webhookId = getHeader('webhook-id');
+    const webhookTimestamp = getHeader('webhook-timestamp');
+    const webhookSignature = getHeader('webhook-signature') || getHeader('x-yoco-signature') || getHeader('x-webhook-signature');
+
+    if (!webhookSignature) {
+      return {
+        valid: false,
+        reason: 'Missing webhook signature header (webhook-signature or x-yoco-signature).',
+        provider: 'yoco',
+      };
+    }
+
+    if (!rawBody || (typeof rawBody !== 'string' && !Buffer.isBuffer(rawBody))) {
+      return {
+        valid: false,
+        reason: 'Missing or unreadable raw request body for webhook verification.',
+        provider: 'yoco',
+      };
+    }
+
+    const rawBodyBuffer = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(rawBody, 'utf8');
+
+    // 1. Standard Webhooks verification if webhook-id and webhook-timestamp are present
+    if (webhookId && webhookTimestamp) {
+      // Replay attack prevention: verify timestamp within 5 minutes (300 seconds)
+      const tsNumber = parseInt(webhookTimestamp, 10);
+      if (isNaN(tsNumber)) {
+        return { valid: false, reason: 'Invalid non-numeric webhook timestamp header.', provider: 'yoco' };
+      }
+      const ageSeconds = Math.abs(Math.floor(Date.now() / 1000) - tsNumber);
+      if (ageSeconds > 300) {
+        return {
+          valid: false,
+          reason: `Webhook timestamp expired (${ageSeconds}s old, exceeds 300s tolerance window).`,
+          provider: 'yoco',
+        };
+      }
+
+      // Secret parsing: strip 'whsec_' prefix if present, then base64 decode if base64 encoded
+      let keyBytes: Buffer;
+      const cleanSecret = webhookSecret.replace(/^whsec_/, '').trim();
+      try {
+        // Standard Webhooks secrets are base64 encoded
+        keyBytes = Buffer.from(cleanSecret, 'base64');
+        if (keyBytes.length === 0) {
+          keyBytes = Buffer.from(webhookSecret, 'utf8');
+        }
+      } catch {
+        keyBytes = Buffer.from(webhookSecret, 'utf8');
+      }
+
+      const signedContent = `${webhookId}.${webhookTimestamp}.${rawBodyBuffer.toString('utf8')}`;
+      const computedBase64 = crypto.createHmac('sha256', keyBytes).update(signedContent).digest('base64');
+
+      // The signature header can contain space-delimited signatures, each prefixed with version e.g. "v1,abc..."
+      const signatures = webhookSignature.split(' ').map((s) => s.trim());
+      let matched = false;
+
+      for (const sig of signatures) {
+        const parts = sig.split(',');
+        const sigValue = parts.length > 1 ? parts[1] : parts[0];
+        if (sigValue && sigValue.length === computedBase64.length) {
+          if (crypto.timingSafeEqual(Buffer.from(computedBase64), Buffer.from(sigValue))) {
+            matched = true;
+            break;
+          }
+        }
+      }
+
+      if (matched) {
+        return {
+          valid: true,
+          provider: 'yoco',
+          eventId: webhookId,
+          timestamp: tsNumber,
+        };
+      }
+    }
+
+    // 2. Direct HMAC-SHA256 Hex comparison (fallback for custom/test webhook dispatchers)
+    try {
+      const cleanSecret = webhookSecret.replace(/^whsec_/, '').trim();
+      const hmacHex = crypto.createHmac('sha256', cleanSecret).update(rawBodyBuffer).digest('hex');
+      const cleanSig = webhookSignature.replace(/^sha256=/, '').replace(/^v1,/, '').trim();
+
+      if (cleanSig.length === hmacHex.length && crypto.timingSafeEqual(Buffer.from(hmacHex), Buffer.from(cleanSig))) {
+        return {
+          valid: true,
+          provider: 'yoco',
+          eventId: webhookId || `evt_${Date.now()}`,
+        };
+      }
+    } catch {
+      // Ignore
+    }
+
+    return {
+      valid: false,
+      reason: 'Yoco webhook signature verification failed. HMAC mismatch.',
+      provider: 'yoco',
+    };
+  }
+
+  /**
+   * Helper for tests and local simulation to generate a valid Standard Webhooks signature
+   */
+  public generateYocoWebhookHeaders(
+    rawBodyString: string,
+    secretOverride?: string
+  ): {
+    'webhook-id': string;
+    'webhook-timestamp': string;
+    'webhook-signature': string;
+  } {
+    const creds = yocoConfigService.getActiveCredentials();
+    const secret = secretOverride || creds.webhookSecret || PaymentGatewayService.SANDBOX_FALLBACK_SECRET;
+    const webhookId = `msg_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const webhookTimestamp = Math.floor(Date.now() / 1000).toString();
+
+    let keyBytes: Buffer;
+    const cleanSecret = secret.replace(/^whsec_/, '').trim();
+    try {
+      keyBytes = Buffer.from(cleanSecret, 'base64');
+      if (keyBytes.length === 0) keyBytes = Buffer.from(secret, 'utf8');
+    } catch {
+      keyBytes = Buffer.from(secret, 'utf8');
+    }
+
+    const signedContent = `${webhookId}.${webhookTimestamp}.${rawBodyString}`;
+    const signatureBase64 = crypto.createHmac('sha256', keyBytes).update(signedContent).digest('base64');
+
+    return {
+      'webhook-id': webhookId,
+      'webhook-timestamp': webhookTimestamp,
+      'webhook-signature': `v1,${signatureBase64}`,
+    };
+  }
+
+  /**
+   * Legacy wrapper preserved for test backward-compatibility
    */
   public verifyWebhookSignatureForProvider(
     provider: string,
     rawBody: Buffer | string,
     signatureHeader: string | undefined
   ): WebhookVerificationResult {
-    const supportedProviders = ['paystack', 'stripe', 'yoco', 'standard'];
-    const cleanProvider = (provider || '').toLowerCase().trim();
-
-    if (!supportedProviders.includes(cleanProvider)) {
-      return { valid: false, reason: `Unsupported payment gateway provider: ${cleanProvider}` };
+    const clean = (provider || '').toLowerCase().trim();
+    if (clean === 'yoco' || clean === 'standard') {
+      return this.verifyYocoWebhook(rawBody, { 'webhook-signature': signatureHeader });
     }
-
-    if (!signatureHeader || typeof signatureHeader !== 'string' || !signatureHeader.trim()) {
-      return { valid: false, reason: 'Missing webhook signature header.' };
-    }
-
-    if (!rawBody || (typeof rawBody !== 'string' && !Buffer.isBuffer(rawBody))) {
-      return { valid: false, reason: 'Missing or unreadable raw request body.' };
-    }
-
-    const { secret, isSandboxFallback } = this.resolveWebhookSecret(cleanProvider);
-
-    if (!secret) {
-      return {
-        valid: false,
-        reason: `Webhook verification failed: secret not configured for provider '${cleanProvider}'. Processing fails closed.`,
-      };
-    }
-
-    // In production, reject sandbox secret even if explicitly passed
-    if (process.env.NODE_ENV === 'production' && (isSandboxFallback || secret === PaymentGatewayService.SANDBOX_FALLBACK_SECRET)) {
-      return {
-        valid: false,
-        reason: 'Hardcoded sandbox secret is rejected in production environment.',
-      };
-    }
-
-    try {
-      const rawBodyBuffer = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(rawBody, 'utf8');
-      const cleanHeader = signatureHeader.replace(/^sha256=/, '').replace(/^sha512=/, '').trim();
-
-      // Official Provider Algorithm Support:
-      // 1. Paystack: HMAC-SHA512
-      if (cleanProvider === 'paystack') {
-        // If signature is 128 hex chars (SHA512) or standard paystack webhook
-        const algorithm = cleanHeader.length === 64 ? 'sha256' : 'sha512';
-        const computed = crypto.createHmac(algorithm, secret).update(rawBodyBuffer).digest('hex');
-        if (computed.length !== cleanHeader.length) {
-          return { valid: false, reason: 'Webhook signature length mismatch.' };
-        }
-        const isValid = crypto.timingSafeEqual(Buffer.from(computed, 'hex'), Buffer.from(cleanHeader, 'hex'));
-        return {
-          valid: isValid,
-          reason: isValid ? undefined : 'Paystack webhook signature verification failed.',
-          provider: cleanProvider,
-        };
-      }
-
-      // 2. Stripe: t=timestamp,v1=signature
-      if (cleanProvider === 'stripe' && signatureHeader.includes('t=')) {
-        const parts = signatureHeader.split(',').reduce<Record<string, string>>((acc, part) => {
-          const [k, v] = part.split('=');
-          if (k && v) acc[k.trim()] = v.trim();
-          return acc;
-        }, {});
-
-        const timestamp = parts['t'];
-        const signature = parts['v1'];
-
-        if (!timestamp || !signature) {
-          return { valid: false, reason: 'Malformed Stripe signature header (missing t or v1).' };
-        }
-
-        // Timestamp tolerance check (5 minutes = 300 seconds)
-        const timestampAgeSec = Math.abs(Date.now() / 1000 - Number(timestamp));
-        if (isNaN(timestampAgeSec) || timestampAgeSec > 300) {
-          return { valid: false, reason: 'Stripe webhook signature timestamp outside tolerance window.' };
-        }
-
-        const signedPayload = `${timestamp}.${rawBodyBuffer.toString('utf8')}`;
-        const computed = crypto.createHmac('sha256', secret).update(signedPayload).digest('hex');
-        if (computed.length !== signature.length) {
-          return { valid: false, reason: 'Stripe webhook signature length mismatch.' };
-        }
-        const isValid = crypto.timingSafeEqual(Buffer.from(computed, 'hex'), Buffer.from(signature, 'hex'));
-        return {
-          valid: isValid,
-          reason: isValid ? undefined : 'Stripe webhook signature verification failed.',
-          provider: cleanProvider,
-        };
-      }
-
-      // 3. Yoco / Standard Gateway / Sandbox: HMAC-SHA256
-      const hmac = crypto.createHmac('sha256', secret);
-      const computed = hmac.update(rawBodyBuffer).digest('hex');
-
-      if (computed.length !== cleanHeader.length) {
-        return { valid: false, reason: 'Webhook signature length mismatch.' };
-      }
-
-      const isValid = crypto.timingSafeEqual(Buffer.from(computed, 'hex'), Buffer.from(cleanHeader, 'hex'));
-      return {
-        valid: isValid,
-        reason: isValid ? undefined : 'Webhook signature verification failed.',
-        provider: cleanProvider,
-      };
-    } catch {
-      return { valid: false, reason: 'Error computing HMAC signature verification.' };
-    }
+    return {
+      valid: false,
+      reason: `Unsupported payment provider: ${clean}. AVIO CLOUD exclusively uses Yoco for all online payments.`,
+      provider: clean,
+    };
   }
 
   /**
-   * Preserved for backward compatibility
-   */
-  public verifyWebhookSignature(
-    rawBody: Buffer | string,
-    signatureHeader: string | undefined,
-    secret?: string
-  ): boolean {
-    if (secret) {
-      if (!signatureHeader) return false;
-      try {
-        const hmac = crypto.createHmac('sha256', secret);
-        const computed = hmac.update(rawBody).digest('hex');
-        const cleanHeader = signatureHeader.replace(/^sha256=/, '').trim();
-        if (computed.length !== cleanHeader.length) return false;
-        return crypto.timingSafeEqual(Buffer.from(computed, 'hex'), Buffer.from(cleanHeader, 'hex'));
-      } catch {
-        return false;
-      }
-    }
-    const result = this.verifyWebhookSignatureForProvider('standard', rawBody, signatureHeader);
-    return result.valid;
-  }
-
-  /**
-   * Generate signature for simulated sandbox webhooks
+   * Helper to generate HMAC-SHA256 sandbox signature for automated test scripts
    */
   public generateSandboxSignature(payloadString: string, secretOverride?: string): string {
-    const { secret } = secretOverride ? { secret: secretOverride } : this.resolveWebhookSecret('standard');
-    const keyToUse = secret || PaymentGatewayService.SANDBOX_FALLBACK_SECRET;
+    const creds = yocoConfigService.getActiveCredentials();
+    const keyToUse = secretOverride || creds.webhookSecret || PaymentGatewayService.SANDBOX_FALLBACK_SECRET;
     return crypto.createHmac('sha256', keyToUse).update(payloadString).digest('hex');
   }
 }
 
 export const paymentGatewayService = new PaymentGatewayService();
-

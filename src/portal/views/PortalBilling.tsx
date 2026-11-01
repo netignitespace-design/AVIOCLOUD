@@ -64,9 +64,29 @@ export function PortalBilling() {
 
   useEffect(() => {
     fetchBillingData();
+
+    // Check for Yoco redirect feedback in URL parameters
+    const params = new URLSearchParams(window.location.search);
+    const yocoStatus = params.get('yoco_checkout');
+    if (yocoStatus === 'success') {
+      setCheckoutNotice({
+        type: 'success',
+        message: 'Your payment was successfully submitted through Yoco. Financial statements and official receipts update upon verified webhook confirmation.',
+      });
+    } else if (yocoStatus === 'cancel') {
+      setCheckoutNotice({
+        type: 'error',
+        message: 'Yoco checkout was cancelled. No charges were incurred.',
+      });
+    } else if (yocoStatus === 'failure') {
+      setCheckoutNotice({
+        type: 'error',
+        message: 'Payment processing failed or was declined on Yoco. Please try another card or settle via manual EFT.',
+      });
+    }
   }, [token]);
 
-  // Initiate Online Gateway Payment Checkout
+  // Initiate Online Yoco Gateway Payment Checkout
   const handlePayOnline = async (invoice: ClientInvoice) => {
     if (!token) return;
     try {
@@ -84,22 +104,22 @@ export function PortalBilling() {
 
       const json = await res.json();
       if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to initialize payment gateway.');
+        throw new Error(json.error || 'Failed to initialize Yoco payment gateway.');
       }
 
       if (json.session?.checkoutUrl) {
         setCheckoutNotice({
           type: 'success',
-          message: `Gateway session created (${json.session.sessionId}). Proceeding to secure payment checkout...`,
+          message: `Yoco checkout session created (${json.session.sessionId}). Redirecting to secure hosted payment page...`,
         });
         setTimeout(() => {
           window.location.href = json.session.checkoutUrl;
-        }, 800);
+        }, 600);
       }
     } catch (err: any) {
       setCheckoutNotice({
         type: 'error',
-        message: err.message || 'Error processing online payment checkout.',
+        message: err.message || 'Error processing online payment checkout via Yoco.',
       });
     } finally {
       setIsCheckingOut(null);
@@ -194,8 +214,8 @@ export function PortalBilling() {
           <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
             Payment Methods
           </span>
-          <span className="text-xs font-semibold">Direct EFT (FNB) & Online Card Gateway</span>
-          <span className="text-[10px] font-mono opacity-60">Instant automated reconciliation</span>
+          <span className="text-xs font-semibold">Direct EFT (FNB) & Yoco Card Gateway</span>
+          <span className="text-[10px] font-mono opacity-60">Instant automated Yoco reconciliation</span>
         </div>
       </div>
 
@@ -311,14 +331,15 @@ export function PortalBilling() {
                               type="button"
                               onClick={() => handlePayOnline(inv)}
                               disabled={isCheckingOut === inv.id}
-                              className="px-3 py-1 rounded text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1 transition-colors disabled:opacity-50"
+                              className="px-3 py-1 rounded text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 transition-colors disabled:opacity-50 shadow-xs"
+                              title="Pay invoice online securely via Yoco"
                             >
                               {isCheckingOut === inv.id ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                               ) : (
                                 <CreditCard className="w-3.5 h-3.5" />
                               )}
-                              <span>Pay Online</span>
+                              <span>Pay Online — Yoco</span>
                             </button>
                           )}
                         </div>

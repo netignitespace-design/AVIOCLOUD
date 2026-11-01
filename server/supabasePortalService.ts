@@ -1772,3 +1772,187 @@ export async function getClientInvoicesFromSupabase(supabase: SupabaseClient, cl
     updatedAt: i.updated_at,
   }));
 }
+
+export async function getInvoiceByIdFromSupabase(supabase: SupabaseClient, id: string) {
+  const { data, error } = await supabase
+    .from('invoices')
+    .select('*, invoice_items(*), client_profiles(id, business_name, contact_name, email)')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error || !data) return null;
+
+  return {
+    id: data.id,
+    invoiceNumber: data.invoice_number,
+    clientId: data.client_id,
+    clientBusiness: data.client_profiles?.business_name || '',
+    clientContact: data.client_profiles?.contact_name || '',
+    recipientEmail: data.client_profiles?.email || '',
+    issueDate: data.issue_date,
+    dueDate: data.due_date,
+    currency: data.currency || 'ZAR',
+    subtotalCents: Number(data.subtotal_cents),
+    vatRatePercent: Number(data.vat_rate_percent),
+    vatAmountCents: Number(data.vat_amount_cents),
+    totalAmountCents: Number(data.total_amount_cents),
+    amountPaidCents: Number(data.amount_paid_cents),
+    remainingBalanceCents: Number(data.remaining_balance_cents),
+    status: data.status,
+    paymentTerms: data.payment_terms,
+    bankingDetails: data.banking_details,
+    sentAt: data.sent_at,
+    paidAt: data.paid_at,
+    paymentMethod: data.payment_method,
+    notes: data.notes,
+    items: (data.invoice_items || []).map((it: any) => ({
+      id: it.id,
+      description: it.description,
+      quantity: it.quantity,
+      unitPriceCents: Number(it.unit_price_cents),
+      totalCents: Number(it.total_cents),
+    })),
+    createdAt: data.created_at,
+    updatedAt: data.updated_at,
+  };
+}
+
+export async function processYocoPaymentInSupabase(
+  supabase: SupabaseClient,
+  data: {
+    eventId: string;
+    invoiceId: string;
+    amountCents: number;
+    transactionId: string;
+    customerEmail?: string;
+    paymentMethodDetails?: any;
+  }
+): Promise<{ success: boolean; duplicate?: boolean; payment?: any; error?: string }> {
+  // 1. Transaction Idempotency Check in Supabase payments table
+  if (data.transactionId) {
+    const { data: existingTxn } = await supabase
+      .from('payments')
+      .select('*, invoices(invoice_number), client_profiles(business_name)')
+      .eq('bank_reference', data.transactionId)
+      .maybeSingle();
+
+    if (existingTxn) {
+      if (existingTxn.invoice_id !== data.invoiceId || Number(existingTxn.amount_cents) !== data.amountCents) {
+        return {
+          success: false,
+          error: 'Idempotency conflict: transaction ID already recorded with differing invoice or amount.',
+        };
+      }
+      return { success: true, duplicate: true, payment: existingTxn };
+    }
+  }
+
+  // 2. Fetch target invoice from Supabase
+  const { data: invoice, error: invErr } = await supabase
+    .from('invoices')
+    .select('*, client_profiles(business_name, contact_name, email)')
+    .eq('id', data.invoiceId)
+    .single();
+
+  if (invErr || !invoice) {
+    return { success: false, error: `Invoice "${data.invoiceId}" not found in database.` };
+  }
+
+  if (invoice.status === 'Void') {
+    return { success: false, error: 'Cannot record payment on voided invoice.' };
+  }
+
+  const currentRemaining = Number(invoice.remaining_balance_cents);
+  if (currentRemaining <= 0) {
+    return { success: false, error: `Invoice ${invoice.invoice_number} is already settled in full.` };
+  }
+
+  if (data.amountCents <= 0) {
+    return { success: false, error: 'Payment amount must be greater than zero cents.' };
+  }
+
+  if (data.amountCents > currentRemaining) {
+    return {
+      success: false,
+      error: `Payment amount (R ${(data.amountCents / 100).toFixed(2)}) exceeds remaining balance (R ${(currentRemaining / 100).toFixed(2)}).`,
+    };
+  }
+
+  const paymentAmountCents = Math.round(data.amountCents);
+  const newAmountPaid = Number(invoice.amount_paid_cents) + paymentAmountCents;
+  const newRemaining = Math.max(0, currentRemaining - paymentAmountCents);
+  const newStatus = newRemaining === 0 ? 'Paid' : 'Partially Paid';
+
+  // 3. Sequential Receipt Numbering
+  const { count: payCount } = await supabase.from('payments').select('*', { count: 'exact', head: true });
+  const currentYear = new Date().getFullYear();
+  const receiptNumber = `RCT-${currentYear}-${String((payCount || 0) + 1).padStart(3, '0')}`;
+
+  // 4. Insert Verified Payment Record in Supabase
+  const { data: paymentRow, error: payErr } = await supabase
+    .from('payments')
+    .insert({
+      receipt_number: receiptNumber,
+      invoice_id: invoice.id,
+      client_id: invoice.client_id,
+      amount_cents: paymentAmountCents,
+      currency: 'ZAR',
+      payment_method: 'Yoco',
+      bank_reference: data.transactionId,
+      gateway_provider: 'yoco',
+      status: 'Completed',
+      recorded_by: 'Yoco Webhook',
+      previous_balance_cents: currentRemaining,
+      new_balance_cents: newRemaining,
+      notes: `Verified Yoco online card payment (Txn: ${data.transactionId})`,
+    })
+    .select('*, client_profiles(business_name), invoices(invoice_number)')
+    .single();
+
+  if (payErr) {
+    console.error('Error inserting Yoco payment record to Supabase:', payErr);
+    return { success: false, error: payErr.message };
+  }
+
+  // 5. Update Invoice Balance & Status in Supabase
+  const { error: updateErr } = await supabase
+    .from('invoices')
+    .update({
+      amount_paid_cents: newAmountPaid,
+      remaining_balance_cents: newRemaining,
+      status: newStatus,
+      paid_at: newRemaining === 0 ? new Date().toISOString() : invoice.paid_at,
+      payment_method: 'Yoco',
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', invoice.id);
+
+  if (updateErr) {
+    console.error('Error updating invoice status after Yoco payment:', updateErr);
+    return { success: false, error: updateErr.message };
+  }
+
+  return {
+    success: true,
+    payment: {
+      id: paymentRow.id,
+      receiptNumber: paymentRow.receipt_number,
+      invoiceId: paymentRow.invoice_id,
+      invoiceNumber: paymentRow.invoices?.invoice_number || invoice.invoice_number,
+      clientId: paymentRow.client_id,
+      clientBusiness: paymentRow.client_profiles?.business_name || '',
+      amountCents: Number(paymentRow.amount_cents),
+      currency: paymentRow.currency,
+      paymentMethod: paymentRow.payment_method,
+      bankReference: paymentRow.bank_reference,
+      gatewayProvider: paymentRow.gateway_provider,
+      status: paymentRow.status,
+      recordedBy: paymentRow.recorded_by,
+      recordedAt: paymentRow.recorded_at,
+      previousBalanceCents: Number(paymentRow.previous_balance_cents),
+      newBalanceCents: Number(paymentRow.new_balance_cents),
+      notes: paymentRow.notes,
+    },
+  };
+}
+

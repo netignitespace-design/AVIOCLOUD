@@ -525,30 +525,8 @@ export class DatabaseManager {
   }
 
   private getInitialSeedData(): DatabaseSchema {
-    const saltAdmin = generateSalt();
-    const hashAdmin = hashPassword('Admin2026!', saltAdmin);
-
-    const adminUser: UserProfile = {
-      id: 'usr_admin_1',
-      email: 'admin@aviocloud.co.za',
-      fullName: 'Alexander Wright',
-      businessName: 'AVIO CLOUD Operations',
-      phone: '+27 11 083 9100',
-      role: 'admin',
-      avatarInitials: 'AW',
-      notificationsEnabled: {
-        projectMilestones: true,
-        supportReplies: true,
-        invoices: true,
-        maintenanceNotices: true,
-      },
-      passwordHash: hashAdmin,
-      passwordSalt: saltAdmin,
-      createdAt: '2026-01-01T00:00:00Z',
-    };
-
     return this.migrateAndSanitize({
-      users: [adminUser],
+      users: [],
       clients: [],
       projects: [],
       tickets: [],
@@ -672,7 +650,8 @@ export class DatabaseManager {
     }
 
     const salt = generateSalt();
-    const hash = hashPassword(password || 'Admin2026!Secure', salt);
+    const finalPassword = password || crypto.randomBytes(32).toString('hex');
+    const hash = hashPassword(finalPassword, salt);
     const newAdmin: UserProfile = {
       id: `usr_${crypto.randomBytes(8).toString('hex')}`,
       email: cleanEmail,

@@ -8,7 +8,7 @@
  *   npx tsx scripts/provision-admin.ts [email] [password] [fullName]
  *
  * Example:
- *   npx tsx scripts/provision-admin.ts netignite.space@gmail.com Admin2026!Secure "AVIO Operations Admin"
+ *   npx tsx scripts/provision-admin.ts netignite.space@gmail.com <your-admin-password> "AVIO Operations Admin"
  */
 
 import dotenv from 'dotenv';
@@ -20,8 +20,11 @@ dotenv.config();
 async function main() {
   const args = process.argv.slice(2);
   const targetEmail = (args[0] || 'netignite.space@gmail.com').toLowerCase().trim();
-  const targetPassword = args[1] || 'Admin2026!Secure';
-  const targetFullName = args[2] || 'AVIO Operations Admin';
+  const targetPassword = args[1] || process.env.ADMIN_INITIAL_PASSWORD || '';
+  if (!targetPassword) {
+    console.error('❌ Error: Password argument is required. Usage: npx tsx scripts/provision-admin.ts <email> <password> [fullName]');
+    process.exit(1);
+  }
 
   console.log('====================================================');
   console.log('🚀 AVIO CLOUD — Administrator Account Provisioning');

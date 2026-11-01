@@ -28,6 +28,12 @@ export function createExpressApp() {
   // Mount Client Portal API endpoints
   app.use('/api/portal', portalRouter);
 
+  // Dedicated standard webhook route alias: /api/payments/webhook/yoco
+  app.post('/api/payments/webhook/yoco', (req, res, next) => {
+    req.url = '/payments/webhook/yoco';
+    return (portalRouter as any)(req, res, next);
+  });
+
   // Safe system configuration healthcheck (never returns sensitive values)
   app.get('/api/system/status', (_req, res) => {
     return res.status(200).json({
