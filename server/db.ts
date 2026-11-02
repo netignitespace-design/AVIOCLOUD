@@ -460,6 +460,51 @@ interface DatabaseSchema {
 }
 
 
+// --- Server-Side AES-256-GCM Banking Encryption Helpers ---
+function getEncryptionKey(): Buffer {
+  const secret = process.env.ENCRYPTION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'avio_cloud_secure_banking_vault_2026_key_32bytes!';
+  return crypto.createHash('sha256').update(secret).digest();
+}
+
+export function encryptBankAccountNumber(accountNumber: string): string {
+  const clean = accountNumber.trim();
+  if (!clean) return '';
+  if (clean.startsWith('enc:')) return clean; // Already encrypted
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', getEncryptionKey(), iv);
+  let encrypted = cipher.update(clean, 'utf8', 'hex');
+  encrypted += cipher.final('hex');
+  const authTag = cipher.getAuthTag().toString('hex');
+  return `enc:${iv.toString('hex')}:${authTag}:${encrypted}`;
+}
+
+export function decryptBankAccountNumber(encryptedString: string): string {
+  if (!encryptedString) return '';
+  if (!encryptedString.startsWith('enc:')) return encryptedString; // Unencrypted plain text
+  try {
+    const parts = encryptedString.split(':');
+    if (parts.length !== 4) return encryptedString;
+    const iv = Buffer.from(parts[1], 'hex');
+    const authTag = Buffer.from(parts[2], 'hex');
+    const encryptedText = parts[3];
+    const decipher = crypto.createDecipheriv('aes-256-gcm', getEncryptionKey(), iv);
+    decipher.setAuthTag(authTag);
+    let decrypted = decipher.update(encryptedText, 'hex', 'utf8');
+    decrypted += decipher.final('utf8');
+    return decrypted;
+  } catch (err) {
+    console.warn('Notice decrypting bank account number:', err);
+    return '••••••••';
+  }
+}
+
+export function maskBankAccountNumber(accountNumber: string): string {
+  const plain = decryptBankAccountNumber(accountNumber);
+  if (!plain) return '';
+  if (plain.length <= 4) return plain;
+  return `${'•'.repeat(Math.max(4, plain.length - 4))}${plain.slice(-4)}`;
+}
+
 // Standard banking details for AVIO CLOUD
 export const DEFAULT_BANKING_DETAILS = {
   bankName: 'First National Bank (FNB)',
@@ -3010,7 +3055,8 @@ export class DatabaseManager {
 
     affiliate.payoutBankName = details.bankName.trim();
     affiliate.payoutAccountHolder = details.accountHolder.trim();
-    affiliate.payoutAccountNumber = details.accountNumber.trim();
+    // Encrypt account number using AES-256-GCM before saving
+    affiliate.payoutAccountNumber = encryptBankAccountNumber(details.accountNumber);
     affiliate.payoutBranchCode = details.branchCode.trim();
     if (details.accountType) affiliate.payoutAccountType = details.accountType.trim();
     affiliate.updatedAt = new Date().toISOString();

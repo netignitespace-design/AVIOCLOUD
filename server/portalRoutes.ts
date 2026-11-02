@@ -1,6 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
-import { dbManager, UserProfile } from './db.js';
+import { dbManager, UserProfile, decryptBankAccountNumber, maskBankAccountNumber } from './db.js';
 import { paymentGatewayService } from './paymentGateway.js';
 import { getSupabaseAdmin, getSupabaseClient, isSupabasePrivilegedConfigured } from './supabase.js';
 import { authLoginLimiter, passwordResetLimiter } from './rateLimiter.js';
@@ -2064,12 +2064,12 @@ portalRouter.get('/affiliates/payout-details', requirePortalAuth, requireAffilia
       return res.status(404).json({ success: false, error: 'Affiliate not found.' });
     }
     const rawAcc = affiliate.payoutAccountNumber || '';
-    const maskedAcc = rawAcc.length >= 4 ? `${'•'.repeat(Math.max(0, rawAcc.length - 4))}${rawAcc.slice(-4)}` : rawAcc;
+    const maskedAcc = maskBankAccountNumber(rawAcc);
     const payoutDetails = affiliate.payoutBankName
       ? {
           bankName: affiliate.payoutBankName,
           accountHolder: affiliate.payoutAccountHolder,
-          accountNumber: rawAcc,
+          accountNumber: maskedAcc,
           accountNumberMasked: maskedAcc,
           branchCode: affiliate.payoutBranchCode,
           accountType: affiliate.payoutAccountType,

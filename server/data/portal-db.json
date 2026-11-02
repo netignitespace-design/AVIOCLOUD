@@ -37,6 +37,442 @@
   ],
   "managementLeads": [
     {
+      "id": "lead_1793651907856_890905",
+      "fullName": "Sipho Zulu",
+      "email": "acme.corp.1793651907854@acme.co.za",
+      "normalizedEmail": "acme.corp.1793651907854@acme.co.za",
+      "phone": "+27 83 111 2222",
+      "businessName": "Acme Logistics SA",
+      "requestedService": "Managed Hosting",
+      "requirements": "Enterprise SLA hosting for 4 production clusters.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/managed-hosting",
+      "leadType": "management",
+      "internalNotes": "",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:38:27.856Z",
+      "updatedAt": "2026-11-02T20:38:27.856Z"
+    },
+    {
+      "id": "lead_1793651529845_af2bbd",
+      "fullName": "Sipho Zulu",
+      "email": "acme.corp.1793651529842@acme.co.za",
+      "normalizedEmail": "acme.corp.1793651529842@acme.co.za",
+      "phone": "+27 83 111 2222",
+      "businessName": "Acme Logistics SA",
+      "requestedService": "Managed Hosting",
+      "requirements": "Enterprise SLA hosting for 4 production clusters.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/managed-hosting",
+      "leadType": "management",
+      "internalNotes": "",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:32:09.845Z",
+      "updatedAt": "2026-11-02T20:32:09.845Z"
+    },
+    {
+      "id": "lead_contact_1793651525087_cec39d",
+      "fullName": "Anika Pillay",
+      "email": "client.contact.1793651525085@techconsult.co.za",
+      "normalizedEmail": "client.contact.1793651525085@techconsult.co.za",
+      "phone": "+27 84 777 3333",
+      "requestedService": "Project discussion",
+      "requirements": "Requesting cloud infrastructure review and security audit.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: Project discussion submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:32:05.087Z",
+      "updatedAt": "2026-11-02T20:32:05.087Z"
+    },
+    {
+      "id": "lead_design_1793651525066_397c87",
+      "fullName": "Lars van der Merwe",
+      "email": "client.design.1793651525063@studios.co.za",
+      "normalizedEmail": "client.design.1793651525063@studios.co.za",
+      "phone": "+27 71 888 2222",
+      "businessName": "Van Der Merwe Architects",
+      "requestedService": "Bespoke Website Design",
+      "requirements": "Complete architectural portfolio redesign.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/website-design",
+      "leadType": "design",
+      "internalNotes": "Design Services inquiry submitted from /website-design",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:32:05.066Z",
+      "updatedAt": "2026-11-02T20:32:05.066Z"
+    },
+    {
+      "id": "lead_1793651525036_6e1c7f",
+      "fullName": "Nthabiseng Molefe",
+      "email": "client.managed.1793651525033@bizcorp.co.za",
+      "normalizedEmail": "client.managed.1793651525033@bizcorp.co.za",
+      "phone": "+27 82 999 1111",
+      "businessName": "Molefe Enterprises",
+      "requestedService": "Managed Hosting",
+      "requirements": "Enterprise hosting with 24/7 SLA monitoring.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/managed-hosting",
+      "leadType": "management",
+      "internalNotes": "",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:32:05.036Z",
+      "updatedAt": "2026-11-02T20:32:05.036Z"
+    },
+    {
+      "id": "lead_contact_1793651519573_bfc611",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.573Z",
+      "updatedAt": "2026-11-02T20:31:59.573Z"
+    },
+    {
+      "id": "lead_contact_1793651519558_eb796a",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.558Z",
+      "updatedAt": "2026-11-02T20:31:59.558Z"
+    },
+    {
+      "id": "lead_contact_1793651519545_d3ab1e",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.545Z",
+      "updatedAt": "2026-11-02T20:31:59.545Z"
+    },
+    {
+      "id": "lead_contact_1793651519532_074118",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.532Z",
+      "updatedAt": "2026-11-02T20:31:59.532Z"
+    },
+    {
+      "id": "lead_contact_1793651519519_d23b37",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.519Z",
+      "updatedAt": "2026-11-02T20:31:59.519Z"
+    },
+    {
+      "id": "lead_contact_1793651519506_1c269d",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.506Z",
+      "updatedAt": "2026-11-02T20:31:59.506Z"
+    },
+    {
+      "id": "lead_contact_1793651519487_df973e",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.487Z",
+      "updatedAt": "2026-11-02T20:31:59.487Z"
+    },
+    {
+      "id": "lead_contact_1793651519471_da74a0",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.471Z",
+      "updatedAt": "2026-11-02T20:31:59.471Z"
+    },
+    {
+      "id": "lead_contact_1793651519459_9106b4",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.459Z",
+      "updatedAt": "2026-11-02T20:31:59.459Z"
+    },
+    {
+      "id": "lead_contact_1793651519447_0d33eb",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.447Z",
+      "updatedAt": "2026-11-02T20:31:59.447Z"
+    },
+    {
+      "id": "lead_contact_1793651519430_a3c97b",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.430Z",
+      "updatedAt": "2026-11-02T20:31:59.430Z"
+    },
+    {
+      "id": "lead_contact_1793651519409_0b2e97",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.409Z",
+      "updatedAt": "2026-11-02T20:31:59.409Z"
+    },
+    {
+      "id": "lead_contact_1793651519394_6069ec",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.394Z",
+      "updatedAt": "2026-11-02T20:31:59.394Z"
+    },
+    {
+      "id": "lead_contact_1793651519383_b5e36e",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.383Z",
+      "updatedAt": "2026-11-02T20:31:59.383Z"
+    },
+    {
+      "id": "lead_contact_1793651519369_2d8247",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.369Z",
+      "updatedAt": "2026-11-02T20:31:59.369Z"
+    },
+    {
+      "id": "lead_contact_1793651519357_f13d88",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.357Z",
+      "updatedAt": "2026-11-02T20:31:59.357Z"
+    },
+    {
+      "id": "lead_contact_1793651519333_b43b9f",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.333Z",
+      "updatedAt": "2026-11-02T20:31:59.333Z"
+    },
+    {
+      "id": "lead_contact_1793651519320_53186a",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.320Z",
+      "updatedAt": "2026-11-02T20:31:59.320Z"
+    },
+    {
+      "id": "lead_contact_1793651519307_eb8525",
+      "fullName": "Repeated Submitter",
+      "email": "repeat@example.co.za",
+      "normalizedEmail": "repeat@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Testing rate limit threshold.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-02T20:31:59.307Z",
+      "updatedAt": "2026-11-02T20:31:59.307Z"
+    },
+    {
       "id": "lead_1793623426277_dd3c8c",
       "fullName": "Sipho Zulu",
       "email": "acme.corp.1793623426275@acme.co.za",
@@ -10024,7 +10460,7 @@
       "sentBy": "Alexander Wright",
       "notes": "Payment due within invoice terms via EFT transfer.",
       "createdAt": "2026-11-01T12:34:59.990Z",
-      "updatedAt": "2026-11-02T11:40:00.333Z",
+      "updatedAt": "2026-11-02T20:31:59.280Z",
       "subtotal": 2500,
       "vatAmount": 375,
       "totalAmount": 3000
@@ -10033,6 +10469,26 @@
   "payments": [],
   "documents": [],
   "notifications": [
+    {
+      "id": "notif_1793651519280",
+      "clientId": "cli_apex_law",
+      "title": "Online Payment Confirmed: INV-2026-102",
+      "message": "Your payment of R 1,000 has processed successfully. Receipt: RCT-2026-002.",
+      "type": "success",
+      "link": "/portal/billing",
+      "read": false,
+      "createdAt": "2026-11-02T20:31:59.280Z"
+    },
+    {
+      "id": "notif_1793651519225",
+      "clientId": "cli_apex_law",
+      "title": "Online Payment Confirmed: INV-2026-102",
+      "message": "Your payment of R 2,500 has processed successfully. Receipt: RCT-2026-001.",
+      "type": "success",
+      "link": "/portal/billing",
+      "read": false,
+      "createdAt": "2026-11-02T20:31:59.225Z"
+    },
     {
       "id": "notif_1793619600333",
       "clientId": "cli_apex_law",
@@ -10126,6 +10582,1030 @@
   ],
   "activities": [],
   "auditLogs": [
+    {
+      "id": "aud_1793651908089_84a869",
+      "timestamp": "2026-11-02T20:38:28.089Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "affiliate_settings",
+      "action": "AFFILIATE_SETTINGS_UPDATED",
+      "description": "Updated affiliate programme settings: Commission Rate 20%, Attribution Window 30 days, Enabled: true",
+      "metadata": {
+        "oldSettings": {
+          "commissionRate": 0.2,
+          "attributionWindowDays": 30,
+          "programmeEnabled": true
+        },
+        "newSettings": {
+          "commissionRate": 0.2,
+          "attributionWindowDays": 30,
+          "programmeEnabled": true
+        }
+      }
+    },
+    {
+      "id": "aud_1793651908059_03ba74",
+      "timestamp": "2026-11-02T20:38:28.060Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "payment",
+      "targetId": "comm_1793651908037_f08e04",
+      "action": "AFFILIATE_COMMISSION_REVERSED",
+      "description": "Reversed commission comm_1793651908037_f08e04 for payment pay_stage2_refund_1793651908037 (Previous status: Pending). Reason: Customer initiated full refund within 7-day money back window.",
+      "metadata": {
+        "commissionId": "comm_1793651908037_f08e04",
+        "paymentId": "pay_stage2_refund_1793651908037",
+        "affiliateId": "aff_5efd7b013f85",
+        "amountCents": 40000,
+        "previousStatus": "Pending",
+        "wasAlreadyPaid": false
+      }
+    },
+    {
+      "id": "aud_1793651908037_e119e7",
+      "timestamp": "2026-11-02T20:38:28.037Z",
+      "actorId": "commission_engine",
+      "actorName": "Commission Calculator",
+      "actorRole": "system",
+      "targetType": "payment",
+      "targetId": "comm_1793651908037_f08e04",
+      "action": "AFFILIATE_COMMISSION_GENERATED",
+      "description": "Generated 20% affiliate commission of R 400 for Thabo Mokoena",
+      "metadata": {
+        "affiliateId": "aff_5efd7b013f85",
+        "paymentId": "pay_stage2_refund_1793651908037",
+        "qualifyingAmountCents": 200000,
+        "commissionAmountCents": 40000
+      }
+    },
+    {
+      "id": "aud_1793651908018_8cbc21",
+      "timestamp": "2026-11-02T20:38:28.018Z",
+      "actorId": "admin_console",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "payment",
+      "targetId": "payout_1793651908018_d16d6d",
+      "action": "AFFILIATE_EFT_PAYOUT_PROCESSED",
+      "description": "Recorded manual EFT payout of R 2,400 for Thabo Mokoena (Ref: AVIO-EFT-202611-001)",
+      "metadata": {
+        "payoutReference": "PAYOUT-2026-010",
+        "affiliateId": "aff_5efd7b013f85",
+        "amountCents": 240000,
+        "commissionsCount": 2
+      }
+    },
+    {
+      "id": "aud_1793651908002_18d249",
+      "timestamp": "2026-11-02T20:38:28.002Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "payment",
+      "targetId": "comm_1793651907915_9d4cf2",
+      "action": "COMMISSION_STATUS_UPDATED",
+      "description": "Updated commission comm_1793651907915_9d4cf2 status from 'Pending' to 'Disputed'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Disputed",
+        "commissionAmountCents": 100000
+      }
+    },
+    {
+      "id": "aud_1793651907986_de627a",
+      "timestamp": "2026-11-02T20:38:27.986Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "payment",
+      "targetId": "comm_1793651907926_f9ab69",
+      "action": "COMMISSION_STATUS_UPDATED",
+      "description": "Updated commission comm_1793651907926_f9ab69 status from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "commissionAmountCents": 40000
+      }
+    },
+    {
+      "id": "aud_1793651907969_a28c4e",
+      "timestamp": "2026-11-02T20:38:27.969Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "payment",
+      "targetId": "comm_1793651907884_b76216",
+      "action": "COMMISSION_STATUS_UPDATED",
+      "description": "Updated commission comm_1793651907884_b76216 status from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "commissionAmountCents": 200000
+      }
+    },
+    {
+      "id": "aud_1793651907927_1c52dd",
+      "timestamp": "2026-11-02T20:38:27.927Z",
+      "actorId": "commission_engine",
+      "actorName": "Commission Calculator",
+      "actorRole": "system",
+      "targetType": "payment",
+      "targetId": "comm_1793651907926_f9ab69",
+      "action": "AFFILIATE_COMMISSION_GENERATED",
+      "description": "Generated 20% affiliate commission of R 400 for Thabo Mokoena",
+      "metadata": {
+        "affiliateId": "aff_5efd7b013f85",
+        "paymentId": "pay_stage2_recurring_1793651907926",
+        "qualifyingAmountCents": 200000,
+        "commissionAmountCents": 40000
+      }
+    },
+    {
+      "id": "aud_1793651907915_3ed0fc",
+      "timestamp": "2026-11-02T20:38:27.915Z",
+      "actorId": "commission_engine",
+      "actorName": "Commission Calculator",
+      "actorRole": "system",
+      "targetType": "payment",
+      "targetId": "comm_1793651907915_9d4cf2",
+      "action": "AFFILIATE_COMMISSION_GENERATED",
+      "description": "Generated 20% affiliate commission of R 1,000 for Thabo Mokoena",
+      "metadata": {
+        "affiliateId": "aff_5efd7b013f85",
+        "paymentId": "pay_stage2_partial_1793651907915",
+        "qualifyingAmountCents": 500000,
+        "commissionAmountCents": 100000
+      }
+    },
+    {
+      "id": "aud_1793651907902_c8d52e",
+      "timestamp": "2026-11-02T20:38:27.902Z",
+      "actorId": "commission_engine",
+      "actorName": "Commission Calculator",
+      "actorRole": "system",
+      "targetType": "payment",
+      "targetId": "comm_1793651907884_b76216",
+      "action": "AFFILIATE_COMMISSION_GENERATED",
+      "description": "Generated 20% affiliate commission of R 2,000 for Thabo Mokoena",
+      "metadata": {
+        "affiliateId": "aff_5efd7b013f85",
+        "paymentId": "pay_stage2_initial_1793651907883",
+        "qualifyingAmountCents": 1000000,
+        "commissionAmountCents": 200000
+      }
+    },
+    {
+      "id": "aud_1793651907868_8f0463",
+      "timestamp": "2026-11-02T20:38:27.868Z",
+      "actorId": "attribution_engine",
+      "actorName": "Referral Engine",
+      "actorRole": "system",
+      "targetType": "portal",
+      "targetId": "ref_1793651907868_98e3d7",
+      "action": "AFFILIATE_REFERRAL_LOCKED",
+      "description": "Inquiry from Sipho Zulu attributed and locked to affiliate Thabo Mokoena (AVIO-A7FE17)",
+      "metadata": {
+        "affiliateId": "aff_5efd7b013f85",
+        "referralCode": "AVIO-A7FE17",
+        "leadId": "lead_1793651907856_890905"
+      }
+    },
+    {
+      "id": "aud_1793651907857_aee519",
+      "timestamp": "2026-11-02T20:38:27.857Z",
+      "actorId": "public_visitor",
+      "actorName": "Sipho Zulu",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_1793651907856_890905",
+      "action": "MANAGEMENT_LEAD_SUBMITTED",
+      "description": "New Management inquiry submitted by Sipho Zulu for Managed Hosting",
+      "metadata": {
+        "requestedService": "Managed Hosting",
+        "businessName": "Acme Logistics SA"
+      }
+    },
+    {
+      "id": "aud_1793651907818_ab2f6c",
+      "timestamp": "2026-11-02T20:38:27.818Z",
+      "actorId": "aff_5efd7b013f85",
+      "actorName": "Thabo Mokoena",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_5efd7b013f85",
+      "action": "AFFILIATE_PAYOUT_DETAILS_UPDATED",
+      "description": "Affiliate Thabo Mokoena updated EFT banking details (First National Bank (FNB))"
+    },
+    {
+      "id": "aud_1793651907782_8f6864",
+      "timestamp": "2026-11-02T20:38:27.782Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Pending Applicant",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_d8c1511663f6",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Pending Applicant (pending.affiliate.1793651907767@example.co.za) for platform: Blog",
+      "metadata": {
+        "referralCode": "AVIO-D6E0B3",
+        "platform": "Blog"
+      }
+    },
+    {
+      "id": "aud_1793651907737_d00e14",
+      "timestamp": "2026-11-02T20:38:27.737Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_5efd7b013f85",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Thabo Mokoena from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-A7FE17"
+      }
+    },
+    {
+      "id": "aud_1793651907702_73a7fa",
+      "timestamp": "2026-11-02T20:38:27.702Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Thabo Mokoena",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_5efd7b013f85",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Thabo Mokoena (partner.stage2.1793651907644@digitalscale.co.za) for platform: Agency & Tech Consultancy",
+      "metadata": {
+        "referralCode": "AVIO-A7FE17",
+        "platform": "Agency & Tech Consultancy"
+      }
+    },
+    {
+      "id": "aud_1793651530017_66db56",
+      "timestamp": "2026-11-02T20:32:10.017Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "affiliate_settings",
+      "action": "AFFILIATE_SETTINGS_UPDATED",
+      "description": "Updated affiliate programme settings: Commission Rate 20%, Attribution Window 30 days, Enabled: true",
+      "metadata": {
+        "oldSettings": {
+          "commissionRate": 0.2,
+          "attributionWindowDays": 30,
+          "programmeEnabled": true
+        },
+        "newSettings": {
+          "commissionRate": 0.2,
+          "attributionWindowDays": 30,
+          "programmeEnabled": true
+        }
+      }
+    },
+    {
+      "id": "aud_1793651529999_99a05f",
+      "timestamp": "2026-11-02T20:32:09.999Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "payment",
+      "targetId": "comm_1793651529987_2af004",
+      "action": "AFFILIATE_COMMISSION_REVERSED",
+      "description": "Reversed commission comm_1793651529987_2af004 for payment pay_stage2_refund_1793651529987 (Previous status: Pending). Reason: Customer initiated full refund within 7-day money back window.",
+      "metadata": {
+        "commissionId": "comm_1793651529987_2af004",
+        "paymentId": "pay_stage2_refund_1793651529987",
+        "affiliateId": "aff_95fd80a4239b",
+        "amountCents": 40000,
+        "previousStatus": "Pending",
+        "wasAlreadyPaid": false
+      }
+    },
+    {
+      "id": "aud_1793651529987_d37123",
+      "timestamp": "2026-11-02T20:32:09.987Z",
+      "actorId": "commission_engine",
+      "actorName": "Commission Calculator",
+      "actorRole": "system",
+      "targetType": "payment",
+      "targetId": "comm_1793651529987_2af004",
+      "action": "AFFILIATE_COMMISSION_GENERATED",
+      "description": "Generated 20% affiliate commission of R 400 for Thabo Mokoena",
+      "metadata": {
+        "affiliateId": "aff_95fd80a4239b",
+        "paymentId": "pay_stage2_refund_1793651529987",
+        "qualifyingAmountCents": 200000,
+        "commissionAmountCents": 40000
+      }
+    },
+    {
+      "id": "aud_1793651529971_fe826e",
+      "timestamp": "2026-11-02T20:32:09.971Z",
+      "actorId": "admin_console",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "payment",
+      "targetId": "payout_1793651529971_e040f9",
+      "action": "AFFILIATE_EFT_PAYOUT_PROCESSED",
+      "description": "Recorded manual EFT payout of R 2,400 for Thabo Mokoena (Ref: AVIO-EFT-202611-001)",
+      "metadata": {
+        "payoutReference": "PAYOUT-2026-009",
+        "affiliateId": "aff_95fd80a4239b",
+        "amountCents": 240000,
+        "commissionsCount": 2
+      }
+    },
+    {
+      "id": "aud_1793651529954_d5ade4",
+      "timestamp": "2026-11-02T20:32:09.954Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "payment",
+      "targetId": "comm_1793651529899_9d9c61",
+      "action": "COMMISSION_STATUS_UPDATED",
+      "description": "Updated commission comm_1793651529899_9d9c61 status from 'Pending' to 'Disputed'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Disputed",
+        "commissionAmountCents": 100000
+      }
+    },
+    {
+      "id": "aud_1793651529942_f41a5f",
+      "timestamp": "2026-11-02T20:32:09.942Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "payment",
+      "targetId": "comm_1793651529913_288e8a",
+      "action": "COMMISSION_STATUS_UPDATED",
+      "description": "Updated commission comm_1793651529913_288e8a status from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "commissionAmountCents": 40000
+      }
+    },
+    {
+      "id": "aud_1793651529929_d572fa",
+      "timestamp": "2026-11-02T20:32:09.929Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "payment",
+      "targetId": "comm_1793651529871_b5a710",
+      "action": "COMMISSION_STATUS_UPDATED",
+      "description": "Updated commission comm_1793651529871_b5a710 status from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "commissionAmountCents": 200000
+      }
+    },
+    {
+      "id": "aud_1793651529913_d49eba",
+      "timestamp": "2026-11-02T20:32:09.913Z",
+      "actorId": "commission_engine",
+      "actorName": "Commission Calculator",
+      "actorRole": "system",
+      "targetType": "payment",
+      "targetId": "comm_1793651529913_288e8a",
+      "action": "AFFILIATE_COMMISSION_GENERATED",
+      "description": "Generated 20% affiliate commission of R 400 for Thabo Mokoena",
+      "metadata": {
+        "affiliateId": "aff_95fd80a4239b",
+        "paymentId": "pay_stage2_recurring_1793651529913",
+        "qualifyingAmountCents": 200000,
+        "commissionAmountCents": 40000
+      }
+    },
+    {
+      "id": "aud_1793651529900_26aeaa",
+      "timestamp": "2026-11-02T20:32:09.900Z",
+      "actorId": "commission_engine",
+      "actorName": "Commission Calculator",
+      "actorRole": "system",
+      "targetType": "payment",
+      "targetId": "comm_1793651529899_9d9c61",
+      "action": "AFFILIATE_COMMISSION_GENERATED",
+      "description": "Generated 20% affiliate commission of R 1,000 for Thabo Mokoena",
+      "metadata": {
+        "affiliateId": "aff_95fd80a4239b",
+        "paymentId": "pay_stage2_partial_1793651529899",
+        "qualifyingAmountCents": 500000,
+        "commissionAmountCents": 100000
+      }
+    },
+    {
+      "id": "aud_1793651529889_ec7ec5",
+      "timestamp": "2026-11-02T20:32:09.889Z",
+      "actorId": "commission_engine",
+      "actorName": "Commission Calculator",
+      "actorRole": "system",
+      "targetType": "payment",
+      "targetId": "comm_1793651529871_b5a710",
+      "action": "AFFILIATE_COMMISSION_GENERATED",
+      "description": "Generated 20% affiliate commission of R 2,000 for Thabo Mokoena",
+      "metadata": {
+        "affiliateId": "aff_95fd80a4239b",
+        "paymentId": "pay_stage2_initial_1793651529871",
+        "qualifyingAmountCents": 1000000,
+        "commissionAmountCents": 200000
+      }
+    },
+    {
+      "id": "aud_1793651529855_fb6075",
+      "timestamp": "2026-11-02T20:32:09.855Z",
+      "actorId": "attribution_engine",
+      "actorName": "Referral Engine",
+      "actorRole": "system",
+      "targetType": "portal",
+      "targetId": "ref_1793651529855_b9bf68",
+      "action": "AFFILIATE_REFERRAL_LOCKED",
+      "description": "Inquiry from Sipho Zulu attributed and locked to affiliate Thabo Mokoena (AVIO-1F8E22)",
+      "metadata": {
+        "affiliateId": "aff_95fd80a4239b",
+        "referralCode": "AVIO-1F8E22",
+        "leadId": "lead_1793651529845_af2bbd"
+      }
+    },
+    {
+      "id": "aud_1793651529845_2e5024",
+      "timestamp": "2026-11-02T20:32:09.845Z",
+      "actorId": "public_visitor",
+      "actorName": "Sipho Zulu",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_1793651529845_af2bbd",
+      "action": "MANAGEMENT_LEAD_SUBMITTED",
+      "description": "New Management inquiry submitted by Sipho Zulu for Managed Hosting",
+      "metadata": {
+        "requestedService": "Managed Hosting",
+        "businessName": "Acme Logistics SA"
+      }
+    },
+    {
+      "id": "aud_1793651529809_4d20fa",
+      "timestamp": "2026-11-02T20:32:09.809Z",
+      "actorId": "aff_95fd80a4239b",
+      "actorName": "Thabo Mokoena",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_95fd80a4239b",
+      "action": "AFFILIATE_PAYOUT_DETAILS_UPDATED",
+      "description": "Affiliate Thabo Mokoena updated EFT banking details (First National Bank (FNB))"
+    },
+    {
+      "id": "aud_1793651529784_7c49f5",
+      "timestamp": "2026-11-02T20:32:09.784Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Pending Applicant",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_f18d5eef2b61",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Pending Applicant (pending.affiliate.1793651529781@example.co.za) for platform: Blog",
+      "metadata": {
+        "referralCode": "AVIO-674953",
+        "platform": "Blog"
+      }
+    },
+    {
+      "id": "aud_1793651529756_205372",
+      "timestamp": "2026-11-02T20:32:09.757Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_95fd80a4239b",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Thabo Mokoena from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-1F8E22"
+      }
+    },
+    {
+      "id": "aud_1793651529723_eff5db",
+      "timestamp": "2026-11-02T20:32:09.723Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Thabo Mokoena",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_95fd80a4239b",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Thabo Mokoena (partner.stage2.1793651529670@digitalscale.co.za) for platform: Agency & Tech Consultancy",
+      "metadata": {
+        "referralCode": "AVIO-1F8E22",
+        "platform": "Agency & Tech Consultancy"
+      }
+    },
+    {
+      "id": "aud_1793651525130_19aa72",
+      "timestamp": "2026-11-02T20:32:05.130Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_5e84351279d2",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Kagiso Mabaso from 'Approved' to 'Suspended'",
+      "metadata": {
+        "oldStatus": "Approved",
+        "newStatus": "Suspended",
+        "referralCode": "AVIO-917419"
+      }
+    },
+    {
+      "id": "aud_1793651525118_fecd54",
+      "timestamp": "2026-11-02T20:32:05.118Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_3fd5748f768c",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Second Partner from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-D1F1EB"
+      }
+    },
+    {
+      "id": "aud_1793651525108_f638e0",
+      "timestamp": "2026-11-02T20:32:05.108Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Second Partner",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_3fd5748f768c",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Second Partner (second.affiliate.1793651525107@example.co.za) for platform: Agency",
+      "metadata": {
+        "referralCode": "AVIO-D1F1EB",
+        "platform": "Agency"
+      }
+    },
+    {
+      "id": "aud_1793651525096_49a505",
+      "timestamp": "2026-11-02T20:32:05.096Z",
+      "actorId": "attribution_engine",
+      "actorName": "Referral Engine",
+      "actorRole": "system",
+      "targetType": "portal",
+      "targetId": "ref_1793651525096_c906fb",
+      "action": "AFFILIATE_REFERRAL_LOCKED",
+      "description": "Inquiry from Anika Pillay attributed and locked to affiliate Kagiso Mabaso (AVIO-917419)",
+      "metadata": {
+        "affiliateId": "aff_5e84351279d2",
+        "referralCode": "AVIO-917419",
+        "leadId": "lead_contact_1793651525087_cec39d"
+      }
+    },
+    {
+      "id": "aud_1793651525087_166bdf",
+      "timestamp": "2026-11-02T20:32:05.087Z",
+      "actorId": "public_visitor",
+      "actorName": "Anika Pillay",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651525087_cec39d",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (Project discussion) from Anika Pillay",
+      "metadata": {
+        "enquiryType": "Project discussion",
+        "email": "client.contact.1793651525085@techconsult.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651525074_77e4bb",
+      "timestamp": "2026-11-02T20:32:05.074Z",
+      "actorId": "attribution_engine",
+      "actorName": "Referral Engine",
+      "actorRole": "system",
+      "targetType": "portal",
+      "targetId": "ref_1793651525074_c04dff",
+      "action": "AFFILIATE_REFERRAL_LOCKED",
+      "description": "Inquiry from Lars van der Merwe attributed and locked to affiliate Kagiso Mabaso (AVIO-917419)",
+      "metadata": {
+        "affiliateId": "aff_5e84351279d2",
+        "referralCode": "AVIO-917419",
+        "leadId": "lead_design_1793651525066_397c87"
+      }
+    },
+    {
+      "id": "aud_1793651525066_70fb61",
+      "timestamp": "2026-11-02T20:32:05.066Z",
+      "actorId": "public_visitor",
+      "actorName": "Lars van der Merwe",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_design_1793651525066_397c87",
+      "action": "DESIGN_LEAD_SUBMITTED",
+      "description": "New Design inquiry submitted by Lars van der Merwe for Bespoke Website Design",
+      "metadata": {
+        "requestedService": "Bespoke Website Design",
+        "businessName": "Van Der Merwe Architects",
+        "sourcePage": "/website-design"
+      }
+    },
+    {
+      "id": "aud_1793651525051_9ba87d",
+      "timestamp": "2026-11-02T20:32:05.051Z",
+      "actorId": "attribution_engine",
+      "actorName": "Referral Engine",
+      "actorRole": "system",
+      "targetType": "portal",
+      "targetId": "ref_1793651525050_00fd95",
+      "action": "AFFILIATE_REFERRAL_LOCKED",
+      "description": "Inquiry from Nthabiseng Molefe attributed and locked to affiliate Kagiso Mabaso (AVIO-917419)",
+      "metadata": {
+        "affiliateId": "aff_5e84351279d2",
+        "referralCode": "AVIO-917419",
+        "leadId": "lead_1793651525036_6e1c7f"
+      }
+    },
+    {
+      "id": "aud_1793651525036_fc74c5",
+      "timestamp": "2026-11-02T20:32:05.036Z",
+      "actorId": "public_visitor",
+      "actorName": "Nthabiseng Molefe",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_1793651525036_6e1c7f",
+      "action": "MANAGEMENT_LEAD_SUBMITTED",
+      "description": "New Management inquiry submitted by Nthabiseng Molefe for Managed Hosting",
+      "metadata": {
+        "requestedService": "Managed Hosting",
+        "businessName": "Molefe Enterprises"
+      }
+    },
+    {
+      "id": "aud_1793651525005_264bd6",
+      "timestamp": "2026-11-02T20:32:05.005Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_5e84351279d2",
+      "action": "AFFILIATE_NOTES_UPDATED",
+      "description": "Updated review notes for affiliate Kagiso Mabaso"
+    },
+    {
+      "id": "aud_1793651524990_ce94b1",
+      "timestamp": "2026-11-02T20:32:04.990Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_5e84351279d2",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Kagiso Mabaso from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-917419"
+      }
+    },
+    {
+      "id": "aud_1793651524912_89b4bc",
+      "timestamp": "2026-11-02T20:32:04.912Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Kagiso Mabaso",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_5e84351279d2",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Kagiso Mabaso (test.affiliate.1793651524865@example.co.za) for platform: Content Creator / Tech Blogger",
+      "metadata": {
+        "referralCode": "AVIO-917419",
+        "platform": "Content Creator / Tech Blogger"
+      }
+    },
+    {
+      "id": "aud_1793651519573_100bef",
+      "timestamp": "2026-11-02T20:31:59.573Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519573_bfc611",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519558_b467e8",
+      "timestamp": "2026-11-02T20:31:59.558Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519558_eb796a",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519546_d2a51b",
+      "timestamp": "2026-11-02T20:31:59.546Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519545_d3ab1e",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519532_1c84b7",
+      "timestamp": "2026-11-02T20:31:59.532Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519532_074118",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519519_7a9867",
+      "timestamp": "2026-11-02T20:31:59.519Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519519_d23b37",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519506_487d4f",
+      "timestamp": "2026-11-02T20:31:59.506Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519506_1c269d",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519487_ac3daf",
+      "timestamp": "2026-11-02T20:31:59.487Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519487_df973e",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519471_73eac2",
+      "timestamp": "2026-11-02T20:31:59.471Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519471_da74a0",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519459_2c6d05",
+      "timestamp": "2026-11-02T20:31:59.459Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519459_9106b4",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519447_75b0bb",
+      "timestamp": "2026-11-02T20:31:59.447Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519447_0d33eb",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519430_fe601d",
+      "timestamp": "2026-11-02T20:31:59.430Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519430_a3c97b",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519409_53ebdb",
+      "timestamp": "2026-11-02T20:31:59.409Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519409_0b2e97",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519394_257f82",
+      "timestamp": "2026-11-02T20:31:59.394Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519394_6069ec",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519383_e882ad",
+      "timestamp": "2026-11-02T20:31:59.383Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519383_b5e36e",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519370_77e784",
+      "timestamp": "2026-11-02T20:31:59.370Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519369_2d8247",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519358_dee15f",
+      "timestamp": "2026-11-02T20:31:59.358Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519357_f13d88",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519333_b4e7cc",
+      "timestamp": "2026-11-02T20:31:59.333Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519333_b43b9f",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519320_eca330",
+      "timestamp": "2026-11-02T20:31:59.321Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519320_53186a",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519308_51522a",
+      "timestamp": "2026-11-02T20:31:59.308Z",
+      "actorId": "public_visitor",
+      "actorName": "Repeated Submitter",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1793651519307_eb8525",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from Repeated Submitter",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "repeat@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1793651519280_44562e",
+      "timestamp": "2026-11-02T20:31:59.280Z",
+      "actorId": "system_gateway",
+      "actorName": "Gateway Webhook",
+      "actorRole": "system",
+      "targetType": "payment",
+      "targetId": "pay_1793651519280_f362fbf2",
+      "action": "GATEWAY_PAYMENT_RECONCILED",
+      "description": "Automated online payment of R 1,000 reconciled for INV-2026-102 (Txn: txn_concurrent_1793651519275)",
+      "metadata": {
+        "receiptNumber": "RCT-2026-002",
+        "eventId": "evt_concurrent_1793651519275"
+      }
+    },
+    {
+      "id": "aud_1793651519243_471f2a",
+      "timestamp": "2026-11-02T20:31:59.243Z",
+      "actorId": "system_gateway",
+      "actorName": "Gateway Webhook",
+      "actorRole": "system",
+      "targetType": "payment",
+      "targetId": "pay_1793651519225_fa85892f",
+      "action": "GATEWAY_PAYMENT_RECONCILED",
+      "description": "Automated online payment of R 2,500 reconciled for INV-2026-102 (Txn: txn_repeat_1793651519219)",
+      "metadata": {
+        "receiptNumber": "RCT-2026-001",
+        "eventId": "evt_repeat_1793651519219"
+      }
+    },
     {
       "id": "aud_1793623426451_b41a64",
       "timestamp": "2026-11-02T12:43:46.451Z",
@@ -21284,6 +22764,24 @@
   ],
   "webhookLogs": [
     {
+      "id": "wh_1793651519280",
+      "provider": "yoco",
+      "eventId": "evt_concurrent_1793651519275",
+      "receivedAt": "2026-11-02T20:31:59.280Z",
+      "status": "processed",
+      "invoiceId": "inv_apex_102",
+      "amountCents": 100000
+    },
+    {
+      "id": "wh_1793651519225",
+      "provider": "yoco",
+      "eventId": "evt_repeat_1793651519219",
+      "receivedAt": "2026-11-02T20:31:59.225Z",
+      "status": "processed",
+      "invoiceId": "inv_apex_102",
+      "amountCents": 250000
+    },
+    {
       "id": "wh_1793619600333",
       "provider": "yoco",
       "eventId": "evt_concurrent_1793619600326",
@@ -21622,6 +23120,130 @@
   ],
   "sessions": [],
   "affiliates": [
+    {
+      "id": "aff_d8c1511663f6",
+      "fullName": "Pending Applicant",
+      "email": "pending.affiliate.1793651907767@example.co.za",
+      "normalizedEmail": "pending.affiliate.1793651907767@example.co.za",
+      "whatsapp": "+27 82 000 0000",
+      "country": "South Africa",
+      "promotionalPlatform": "Blog",
+      "preferredContactMethod": "Email",
+      "termsAccepted": true,
+      "referralCode": "AVIO-D6E0B3",
+      "status": "Pending",
+      "createdAt": "2026-11-02T20:38:27.782Z",
+      "updatedAt": "2026-11-02T20:38:27.782Z"
+    },
+    {
+      "id": "aff_5efd7b013f85",
+      "fullName": "Thabo Mokoena",
+      "email": "partner.stage2.1793651907644@digitalscale.co.za",
+      "normalizedEmail": "partner.stage2.1793651907644@digitalscale.co.za",
+      "whatsapp": "+27 82 123 4567",
+      "country": "South Africa",
+      "businessName": "Scale Up Media SA",
+      "promotionalPlatform": "Agency & Tech Consultancy",
+      "promotionalUrl": "https://scaleupmedia.co.za",
+      "audienceSize": "25,000+ monthly business readers",
+      "promotionStrategy": "Enterprise cloud hosting and bespoke design referrals",
+      "preferredContactMethod": "Email",
+      "termsAccepted": true,
+      "referralCode": "AVIO-A7FE17",
+      "status": "Approved",
+      "createdAt": "2026-11-02T20:38:27.701Z",
+      "updatedAt": "2026-11-02T20:38:27.818Z",
+      "reviewNotes": "Verified agency profile. Approved for Stage 2 testing.",
+      "approvedAt": "2026-11-02T20:38:27.737Z",
+      "approvedBy": "AVIO Operations Admin",
+      "payoutBankName": "First National Bank (FNB)",
+      "payoutAccountHolder": "Scale Up Media SA (Pty) Ltd",
+      "payoutAccountNumber": "enc:97747eb9eee22f419eef385b:e780eec8152045cda3262585aad4a893:f27cd8c9212f8cf57abe28",
+      "payoutBranchCode": "250655",
+      "payoutAccountType": "Cheque / Current"
+    },
+    {
+      "id": "aff_f18d5eef2b61",
+      "fullName": "Pending Applicant",
+      "email": "pending.affiliate.1793651529781@example.co.za",
+      "normalizedEmail": "pending.affiliate.1793651529781@example.co.za",
+      "whatsapp": "+27 82 000 0000",
+      "country": "South Africa",
+      "promotionalPlatform": "Blog",
+      "preferredContactMethod": "Email",
+      "termsAccepted": true,
+      "referralCode": "AVIO-674953",
+      "status": "Pending",
+      "createdAt": "2026-11-02T20:32:09.783Z",
+      "updatedAt": "2026-11-02T20:32:09.783Z"
+    },
+    {
+      "id": "aff_95fd80a4239b",
+      "fullName": "Thabo Mokoena",
+      "email": "partner.stage2.1793651529670@digitalscale.co.za",
+      "normalizedEmail": "partner.stage2.1793651529670@digitalscale.co.za",
+      "whatsapp": "+27 82 123 4567",
+      "country": "South Africa",
+      "businessName": "Scale Up Media SA",
+      "promotionalPlatform": "Agency & Tech Consultancy",
+      "promotionalUrl": "https://scaleupmedia.co.za",
+      "audienceSize": "25,000+ monthly business readers",
+      "promotionStrategy": "Enterprise cloud hosting and bespoke design referrals",
+      "preferredContactMethod": "Email",
+      "termsAccepted": true,
+      "referralCode": "AVIO-1F8E22",
+      "status": "Approved",
+      "createdAt": "2026-11-02T20:32:09.723Z",
+      "updatedAt": "2026-11-02T20:32:09.809Z",
+      "reviewNotes": "Verified agency profile. Approved for Stage 2 testing.",
+      "approvedAt": "2026-11-02T20:32:09.756Z",
+      "approvedBy": "AVIO Operations Admin",
+      "payoutBankName": "First National Bank (FNB)",
+      "payoutAccountHolder": "Scale Up Media SA (Pty) Ltd",
+      "payoutAccountNumber": "62884910293",
+      "payoutBranchCode": "250655",
+      "payoutAccountType": "Cheque / Current"
+    },
+    {
+      "id": "aff_3fd5748f768c",
+      "fullName": "Second Partner",
+      "email": "second.affiliate.1793651525107@example.co.za",
+      "normalizedEmail": "second.affiliate.1793651525107@example.co.za",
+      "whatsapp": "+27 82 000 9999",
+      "country": "South Africa",
+      "promotionalPlatform": "Agency",
+      "preferredContactMethod": "Email",
+      "termsAccepted": true,
+      "referralCode": "AVIO-D1F1EB",
+      "status": "Approved",
+      "createdAt": "2026-11-02T20:32:05.108Z",
+      "updatedAt": "2026-11-02T20:32:05.118Z",
+      "reviewNotes": "Auto approved for test",
+      "approvedAt": "2026-11-02T20:32:05.118Z",
+      "approvedBy": "Administrator"
+    },
+    {
+      "id": "aff_5e84351279d2",
+      "fullName": "Kagiso Mabaso",
+      "email": "test.affiliate.1793651524865@example.co.za",
+      "normalizedEmail": "test.affiliate.1793651524865@example.co.za",
+      "whatsapp": "+27 83 555 1234",
+      "country": "South Africa",
+      "businessName": "Mabaso Digital Strategies",
+      "promotionalPlatform": "Content Creator / Tech Blogger",
+      "promotionalUrl": "https://mabaso.co.za",
+      "audienceSize": "10,000 – 50,000 monthly reach",
+      "promotionStrategy": "Referral links in monthly enterprise web development guides",
+      "preferredContactMethod": "Email",
+      "termsAccepted": true,
+      "referralCode": "AVIO-917419",
+      "status": "Suspended",
+      "createdAt": "2026-11-02T20:32:04.912Z",
+      "updatedAt": "2026-11-02T20:32:05.130Z",
+      "reviewNotes": "Suspended temporarily for partner compliance audit.",
+      "approvedAt": "2026-11-02T20:32:04.990Z",
+      "approvedBy": "AVIO Operations Admin"
+    },
     {
       "id": "aff_d26234998c6a",
       "fullName": "Pending Applicant",
@@ -22250,6 +23872,34 @@
   ],
   "affiliateClicks": [
     {
+      "id": "clk_1793651907836_b84692",
+      "affiliateId": "aff_5efd7b013f85",
+      "referralCode": "AVIO-A7FE17",
+      "landingPage": "/managed-hosting",
+      "ipHash": "12ca17b49af22894",
+      "attributionExpiry": "2026-12-02T20:38:27.836Z",
+      "createdAt": "2026-11-02T20:38:27.836Z"
+    },
+    {
+      "id": "clk_1793651529828_52378a",
+      "affiliateId": "aff_95fd80a4239b",
+      "referralCode": "AVIO-1F8E22",
+      "landingPage": "/managed-hosting",
+      "ipHash": "12ca17b49af22894",
+      "attributionExpiry": "2026-12-02T20:32:09.828Z",
+      "createdAt": "2026-11-02T20:32:09.828Z"
+    },
+    {
+      "id": "clk_1793651525020_28b1eb",
+      "affiliateId": "aff_5e84351279d2",
+      "referralCode": "AVIO-917419",
+      "landingPage": "/managed-hosting",
+      "sessionRef": "sess_test_12345",
+      "ipHash": "12ca17b49af22894",
+      "attributionExpiry": "2026-12-02T20:32:05.020Z",
+      "createdAt": "2026-11-02T20:32:05.020Z"
+    },
+    {
       "id": "clk_1793623426265_917f1d",
       "affiliateId": "aff_3d02fd4256f4",
       "referralCode": "AVIO-8E2BA1",
@@ -22352,6 +24002,73 @@
     }
   ],
   "affiliateReferrals": [
+    {
+      "id": "ref_1793651907868_98e3d7",
+      "affiliateId": "aff_5efd7b013f85",
+      "referralCode": "AVIO-A7FE17",
+      "leadId": "lead_1793651907856_890905",
+      "leadName": "Sipho Zulu",
+      "leadEmail": "acme.corp.1793651907854@acme.co.za",
+      "serviceRequested": "Managed Hosting",
+      "status": "Active Client",
+      "referredAt": "2026-11-02T20:38:27.867Z",
+      "createdAt": "2026-11-02T20:38:27.867Z",
+      "updatedAt": "2026-11-02T20:38:28.037Z",
+      "convertedAt": "2026-11-02T20:38:27.884Z"
+    },
+    {
+      "id": "ref_1793651529855_b9bf68",
+      "affiliateId": "aff_95fd80a4239b",
+      "referralCode": "AVIO-1F8E22",
+      "leadId": "lead_1793651529845_af2bbd",
+      "leadName": "Sipho Zulu",
+      "leadEmail": "acme.corp.1793651529842@acme.co.za",
+      "serviceRequested": "Managed Hosting",
+      "status": "Active Client",
+      "referredAt": "2026-11-02T20:32:09.855Z",
+      "createdAt": "2026-11-02T20:32:09.855Z",
+      "updatedAt": "2026-11-02T20:32:09.987Z",
+      "convertedAt": "2026-11-02T20:32:09.871Z"
+    },
+    {
+      "id": "ref_1793651525096_c906fb",
+      "affiliateId": "aff_5e84351279d2",
+      "referralCode": "AVIO-917419",
+      "leadId": "lead_contact_1793651525087_cec39d",
+      "leadName": "Anika Pillay",
+      "leadEmail": "client.contact.1793651525085@techconsult.co.za",
+      "serviceRequested": "Project discussion",
+      "status": "Lead",
+      "referredAt": "2026-11-02T20:32:05.096Z",
+      "createdAt": "2026-11-02T20:32:05.096Z",
+      "updatedAt": "2026-11-02T20:32:05.096Z"
+    },
+    {
+      "id": "ref_1793651525074_c04dff",
+      "affiliateId": "aff_5e84351279d2",
+      "referralCode": "AVIO-917419",
+      "leadId": "lead_design_1793651525066_397c87",
+      "leadName": "Lars van der Merwe",
+      "leadEmail": "client.design.1793651525063@studios.co.za",
+      "serviceRequested": "Bespoke Website Design",
+      "status": "Lead",
+      "referredAt": "2026-11-02T20:32:05.074Z",
+      "createdAt": "2026-11-02T20:32:05.074Z",
+      "updatedAt": "2026-11-02T20:32:05.074Z"
+    },
+    {
+      "id": "ref_1793651525050_00fd95",
+      "affiliateId": "aff_5e84351279d2",
+      "referralCode": "AVIO-917419",
+      "leadId": "lead_1793651525036_6e1c7f",
+      "leadName": "Nthabiseng Molefe",
+      "leadEmail": "client.managed.1793651525033@bizcorp.co.za",
+      "serviceRequested": "Managed Hosting",
+      "status": "Lead",
+      "referredAt": "2026-11-02T20:32:05.050Z",
+      "createdAt": "2026-11-02T20:32:05.050Z",
+      "updatedAt": "2026-11-02T20:32:05.050Z"
+    },
     {
       "id": "ref_1793623426287_ba3433",
       "affiliateId": "aff_3d02fd4256f4",
@@ -22557,6 +24274,162 @@
     }
   ],
   "affiliateCommissions": [
+    {
+      "id": "comm_1793651908037_f08e04",
+      "affiliateId": "aff_5efd7b013f85",
+      "referralId": "ref_1793651907868_98e3d7",
+      "paymentId": "pay_stage2_refund_1793651908037",
+      "invoiceId": "inv_stage2_reversal_test",
+      "invoiceNumber": "INV",
+      "qualifyingAmountCents": 200000,
+      "commissionRate": 0.2,
+      "commissionAmountCents": 40000,
+      "currency": "ZAR",
+      "status": "Reversed",
+      "createdAt": "2026-11-02T20:38:28.037Z",
+      "updatedAt": "2026-11-02T20:38:28.059Z",
+      "vatRatePercent": 15,
+      "commissionRatePercent": 20,
+      "disputeReason": "Customer initiated full refund within 7-day money back window."
+    },
+    {
+      "id": "comm_1793651907926_f9ab69",
+      "affiliateId": "aff_5efd7b013f85",
+      "referralId": "ref_1793651907868_98e3d7",
+      "paymentId": "pay_stage2_recurring_1793651907926",
+      "invoiceId": "inv_stage2_recurring_1793651907926",
+      "invoiceNumber": "INV",
+      "qualifyingAmountCents": 200000,
+      "commissionRate": 0.2,
+      "commissionAmountCents": 40000,
+      "currency": "ZAR",
+      "status": "Paid",
+      "createdAt": "2026-11-02T20:38:27.926Z",
+      "updatedAt": "2026-11-02T20:38:28.018Z",
+      "vatRatePercent": 15,
+      "commissionRatePercent": 20,
+      "approvedAt": "2026-11-02T20:38:27.986Z",
+      "approvedBy": "AVIO Operations Admin",
+      "payoutId": "payout_1793651908018_d16d6d",
+      "payoutReference": "AVIO-EFT-202611-001"
+    },
+    {
+      "id": "comm_1793651907915_9d4cf2",
+      "affiliateId": "aff_5efd7b013f85",
+      "referralId": "ref_1793651907868_98e3d7",
+      "paymentId": "pay_stage2_partial_1793651907915",
+      "invoiceId": "inv_stage2_initial_1793651907883",
+      "invoiceNumber": "INV",
+      "qualifyingAmountCents": 500000,
+      "commissionRate": 0.2,
+      "commissionAmountCents": 100000,
+      "currency": "ZAR",
+      "status": "Disputed",
+      "createdAt": "2026-11-02T20:38:27.915Z",
+      "updatedAt": "2026-11-02T20:38:28.002Z",
+      "vatRatePercent": 15,
+      "commissionRatePercent": 20,
+      "disputeReason": "Payment reversed by bank due to insufficient funds."
+    },
+    {
+      "id": "comm_1793651907884_b76216",
+      "affiliateId": "aff_5efd7b013f85",
+      "referralId": "ref_1793651907868_98e3d7",
+      "paymentId": "pay_stage2_initial_1793651907883",
+      "invoiceId": "inv_stage2_initial_1793651907883",
+      "invoiceNumber": "INV",
+      "qualifyingAmountCents": 1000000,
+      "commissionRate": 0.2,
+      "commissionAmountCents": 200000,
+      "currency": "ZAR",
+      "status": "Paid",
+      "createdAt": "2026-11-02T20:38:27.884Z",
+      "updatedAt": "2026-11-02T20:38:28.018Z",
+      "vatRatePercent": 15,
+      "commissionRatePercent": 20,
+      "approvedAt": "2026-11-02T20:38:27.969Z",
+      "approvedBy": "AVIO Operations Admin",
+      "payoutId": "payout_1793651908018_d16d6d",
+      "payoutReference": "AVIO-EFT-202611-001"
+    },
+    {
+      "id": "comm_1793651529987_2af004",
+      "affiliateId": "aff_95fd80a4239b",
+      "referralId": "ref_1793651529855_b9bf68",
+      "paymentId": "pay_stage2_refund_1793651529987",
+      "invoiceId": "inv_stage2_reversal_test",
+      "invoiceNumber": "INV",
+      "qualifyingAmountCents": 200000,
+      "commissionRate": 0.2,
+      "commissionAmountCents": 40000,
+      "currency": "ZAR",
+      "status": "Reversed",
+      "createdAt": "2026-11-02T20:32:09.987Z",
+      "updatedAt": "2026-11-02T20:32:09.999Z",
+      "vatRatePercent": 15,
+      "commissionRatePercent": 20,
+      "disputeReason": "Customer initiated full refund within 7-day money back window."
+    },
+    {
+      "id": "comm_1793651529913_288e8a",
+      "affiliateId": "aff_95fd80a4239b",
+      "referralId": "ref_1793651529855_b9bf68",
+      "paymentId": "pay_stage2_recurring_1793651529913",
+      "invoiceId": "inv_stage2_recurring_1793651529913",
+      "invoiceNumber": "INV",
+      "qualifyingAmountCents": 200000,
+      "commissionRate": 0.2,
+      "commissionAmountCents": 40000,
+      "currency": "ZAR",
+      "status": "Paid",
+      "createdAt": "2026-11-02T20:32:09.913Z",
+      "updatedAt": "2026-11-02T20:32:09.971Z",
+      "vatRatePercent": 15,
+      "commissionRatePercent": 20,
+      "approvedAt": "2026-11-02T20:32:09.942Z",
+      "approvedBy": "AVIO Operations Admin",
+      "payoutId": "payout_1793651529971_e040f9",
+      "payoutReference": "AVIO-EFT-202611-001"
+    },
+    {
+      "id": "comm_1793651529899_9d9c61",
+      "affiliateId": "aff_95fd80a4239b",
+      "referralId": "ref_1793651529855_b9bf68",
+      "paymentId": "pay_stage2_partial_1793651529899",
+      "invoiceId": "inv_stage2_initial_1793651529871",
+      "invoiceNumber": "INV",
+      "qualifyingAmountCents": 500000,
+      "commissionRate": 0.2,
+      "commissionAmountCents": 100000,
+      "currency": "ZAR",
+      "status": "Disputed",
+      "createdAt": "2026-11-02T20:32:09.899Z",
+      "updatedAt": "2026-11-02T20:32:09.953Z",
+      "vatRatePercent": 15,
+      "commissionRatePercent": 20,
+      "disputeReason": "Payment reversed by bank due to insufficient funds."
+    },
+    {
+      "id": "comm_1793651529871_b5a710",
+      "affiliateId": "aff_95fd80a4239b",
+      "referralId": "ref_1793651529855_b9bf68",
+      "paymentId": "pay_stage2_initial_1793651529871",
+      "invoiceId": "inv_stage2_initial_1793651529871",
+      "invoiceNumber": "INV",
+      "qualifyingAmountCents": 1000000,
+      "commissionRate": 0.2,
+      "commissionAmountCents": 200000,
+      "currency": "ZAR",
+      "status": "Paid",
+      "createdAt": "2026-11-02T20:32:09.871Z",
+      "updatedAt": "2026-11-02T20:32:09.971Z",
+      "vatRatePercent": 15,
+      "commissionRatePercent": 20,
+      "approvedAt": "2026-11-02T20:32:09.929Z",
+      "approvedBy": "AVIO Operations Admin",
+      "payoutId": "payout_1793651529971_e040f9",
+      "payoutReference": "AVIO-EFT-202611-001"
+    },
     {
       "id": "comm_1793623426419_b9249b",
       "affiliateId": "aff_3d02fd4256f4",
@@ -23143,6 +25016,38 @@
     }
   ],
   "affiliatePayouts": [
+    {
+      "id": "payout_1793651908018_d16d6d",
+      "affiliateId": "aff_5efd7b013f85",
+      "payoutReference": "PAYOUT-2026-010",
+      "amountCents": 240000,
+      "currency": "ZAR",
+      "payoutMethod": "EFT",
+      "payoutStatus": "Completed",
+      "bankReference": "AVIO-EFT-202611-001",
+      "bankName": "First National Bank (FNB)",
+      "accountNumberMasked": "***be28",
+      "paidAt": "2026-11-02T20:38:28.018Z",
+      "processedBy": "AVIO Operations Admin",
+      "notes": "Cleared via FNB Corporate Direct EFT payment batch.",
+      "createdAt": "2026-11-02T20:38:28.018Z"
+    },
+    {
+      "id": "payout_1793651529971_e040f9",
+      "affiliateId": "aff_95fd80a4239b",
+      "payoutReference": "PAYOUT-2026-009",
+      "amountCents": 240000,
+      "currency": "ZAR",
+      "payoutMethod": "EFT",
+      "payoutStatus": "Completed",
+      "bankReference": "AVIO-EFT-202611-001",
+      "bankName": "First National Bank (FNB)",
+      "accountNumberMasked": "***0293",
+      "paidAt": "2026-11-02T20:32:09.971Z",
+      "processedBy": "AVIO Operations Admin",
+      "notes": "Cleared via FNB Corporate Direct EFT payment batch.",
+      "createdAt": "2026-11-02T20:32:09.971Z"
+    },
     {
       "id": "payout_1793623426397_40d1c0",
       "affiliateId": "aff_3d02fd4256f4",
