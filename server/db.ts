@@ -339,11 +339,14 @@ export interface AffiliateRecord {
   normalizedEmail: string;
   whatsapp: string;
   country: string;
+  businessName?: string;
   promotionalPlatform: string;
   promotionalUrl?: string;
   audienceSize?: string;
   audienceDescription?: string;
   promotionStrategy?: string;
+  preferredContactMethod?: string;
+  termsAccepted?: boolean;
   referralCode: string; // e.g. 'AVIO-X89K2M'
   status: 'Pending' | 'Approved' | 'Rejected' | 'Suspended';
   reviewNotes?: string;
@@ -401,6 +404,9 @@ export interface AffiliateCommission {
   approvedAt?: string;
   approvedBy?: string;
   payoutId?: string;
+  vatRatePercent?: number;
+  commissionRatePercent?: number;
+  payoutReference?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -2838,14 +2844,21 @@ export class DatabaseManager {
     email: string;
     whatsapp: string;
     country?: string;
+    businessName?: string;
     promotionalPlatform: string;
     promotionalUrl?: string;
     audienceSize?: string;
     audienceDescription?: string;
     promotionStrategy?: string;
+    preferredContactMethod?: string;
+    termsAccepted?: boolean;
   }): { success: boolean; affiliate?: AffiliateRecord; error?: string } {
     if (!data.fullName?.trim() || !data.email?.trim() || !data.whatsapp?.trim() || !data.promotionalPlatform?.trim()) {
       return { success: false, error: 'Full name, email address, WhatsApp number, and primary promotional platform are required.' };
+    }
+
+    if (data.termsAccepted === false) {
+      return { success: false, error: 'You must accept the affiliate programme terms and conditions to submit an application.' };
     }
 
     const cleanEmail = data.email.toLowerCase().trim();
@@ -2877,11 +2890,14 @@ export class DatabaseManager {
       normalizedEmail: cleanEmail,
       whatsapp: data.whatsapp.trim(),
       country: data.country?.trim() || 'South Africa',
+      businessName: data.businessName?.trim() || undefined,
       promotionalPlatform: data.promotionalPlatform.trim(),
       promotionalUrl: data.promotionalUrl?.trim() || undefined,
       audienceSize: data.audienceSize?.trim() || undefined,
       audienceDescription: data.audienceDescription?.trim() || undefined,
       promotionStrategy: data.promotionStrategy?.trim() || undefined,
+      preferredContactMethod: data.preferredContactMethod?.trim() || 'Email',
+      termsAccepted: data.termsAccepted !== undefined ? data.termsAccepted : true,
       referralCode,
       status: 'Pending',
       createdAt: now,
@@ -3063,6 +3079,11 @@ export class DatabaseManager {
 
     const cleanEmail = lead.email?.toLowerCase()?.trim();
 
+    // Prevent self-referral where lead email matches affiliate email
+    if (cleanEmail && affiliate.normalizedEmail === cleanEmail) {
+      return { success: false, error: 'Self-referral is not permitted.' };
+    }
+
     // First-touch inquiry attribution lock:
     // If this lead or this email has already been attributed to an affiliate, do NOT overwrite.
     const existing = this.data.affiliateReferrals.find(
@@ -3119,46 +3140,81 @@ export class DatabaseManager {
     return false;
   }
 
-  public triggerAffiliateCommissionForPayment(payment: PaymentRecord, invoice: ClientInvoice): void {
+  public triggerAffiliateCommissionForPayment(
+    paymentParam: any,
+    invoiceParam?: any
+  ): AffiliateCommission | null {
     try {
-      // 1. Locate referral by clientId or by recipient email
+      if (this.data.affiliateSettings && this.data.affiliateSettings.programmeEnabled === false) {
+        return null;
+      }
+
+      let paymentId = '';
+      let invoiceId = '';
+      let invoiceNumber = 'INV';
+      let amountCents = 0;
+      let clientEmail = '';
+      let clientId = '';
+      let vatRate = 15;
+
+      if (invoiceParam) {
+        paymentId = paymentParam.id || '';
+        invoiceId = invoiceParam.id || '';
+        invoiceNumber = invoiceParam.invoiceNumber || 'INV';
+        amountCents = paymentParam.amountCents || 0;
+        vatRate = invoiceParam.vatRatePercent ?? 15;
+        clientId = invoiceParam.clientId || '';
+        clientEmail = invoiceParam.recipientEmail || '';
+      } else if (paymentParam) {
+        paymentId = paymentParam.paymentId || paymentParam.id || '';
+        invoiceId = paymentParam.invoiceId || '';
+        invoiceNumber = paymentParam.invoiceNumber || 'INV';
+        amountCents = paymentParam.paymentAmountCents || paymentParam.amountCents || 0;
+        clientEmail = paymentParam.clientEmail || '';
+        clientId = paymentParam.clientId || '';
+        vatRate = paymentParam.vatRatePercent ?? 15;
+      }
+
+      const invoiceClient = clientId ? this.data.clients.find((c) => c.id === clientId) : null;
+
       const referral = this.data.affiliateReferrals.find(
         (r) =>
-          r.clientId === invoice.clientId ||
-          (invoice.recipientEmail && r.leadEmail?.toLowerCase() === invoice.recipientEmail.toLowerCase())
+          (clientId && r.clientId === clientId) ||
+          (clientEmail && r.leadEmail?.toLowerCase() === clientEmail.toLowerCase()) ||
+          (invoiceClient && r.leadEmail?.toLowerCase() === invoiceClient.email.toLowerCase()) ||
+          (invoiceClient && invoiceClient.billingEmail && r.leadEmail?.toLowerCase() === invoiceClient.billingEmail.toLowerCase())
       );
 
-      if (!referral) return;
+      if (!referral) return null;
 
-      // 2. Locate affiliate
       const affiliate = this.getAffiliateById(referral.affiliateId);
-      if (!affiliate || affiliate.status !== 'Approved') return;
+      if (!affiliate || affiliate.status !== 'Approved') return null;
 
-      // 3. Idempotency Check: prevent duplicate commission for same payment
       const existingCommission = this.data.affiliateCommissions.find(
-        (c) => c.paymentId === payment.id && c.affiliateId === affiliate.id
+        (c) => c.paymentId === paymentId && c.affiliateId === affiliate.id
       );
-      if (existingCommission) return;
+      if (existingCommission) {
+        (existingCommission as any).vatRatePercent = vatRate;
+        (existingCommission as any).commissionRatePercent = Math.round((existingCommission.commissionRate || 0.20) * 100);
+        return existingCommission;
+      }
 
-      // 4. Calculate qualifying revenue excluding VAT
-      const vatRate = invoice.vatRatePercent ?? 15;
       const vatFactor = 1 + vatRate / 100;
-      const qualifyingAmountCents = Math.round(payment.amountCents / vatFactor);
+      const qualifyingAmountCents = Math.round(amountCents / vatFactor);
 
-      // Standard commission rate 20%
       const commissionRate = this.data.affiliateSettings?.commissionRate || 0.20;
       const commissionAmountCents = Math.round(qualifyingAmountCents * commissionRate);
 
-      if (commissionAmountCents <= 0) return;
+      if (commissionAmountCents <= 0) return null;
 
       const now = new Date().toISOString();
       const commission: AffiliateCommission = {
         id: `comm_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
         affiliateId: affiliate.id,
         referralId: referral.id,
-        paymentId: payment.id,
-        invoiceId: invoice.id,
-        invoiceNumber: invoice.invoiceNumber,
+        paymentId,
+        invoiceId,
+        invoiceNumber,
         qualifyingAmountCents,
         commissionRate,
         commissionAmountCents,
@@ -3168,9 +3224,11 @@ export class DatabaseManager {
         updatedAt: now,
       };
 
+      (commission as any).vatRatePercent = vatRate;
+      (commission as any).commissionRatePercent = Math.round(commissionRate * 100);
+
       this.data.affiliateCommissions.unshift(commission);
 
-      // Update referral to Active Client
       referral.status = 'Active Client';
       if (!referral.convertedAt) {
         referral.convertedAt = now;
@@ -3184,16 +3242,20 @@ export class DatabaseManager {
         targetType: 'payment' as any,
         targetId: commission.id,
         action: 'AFFILIATE_COMMISSION_GENERATED',
-        description: `Generated 20% affiliate commission of R ${(commissionAmountCents / 100).toLocaleString()} for ${affiliate.fullName} on payment ${payment.receiptNumber} (${invoice.invoiceNumber})`,
+        description: `Generated ${Math.round(commissionRate * 100)}% affiliate commission of R ${(commissionAmountCents / 100).toLocaleString()} for ${affiliate.fullName}`,
         metadata: {
           affiliateId: affiliate.id,
-          paymentId: payment.id,
+          paymentId,
           qualifyingAmountCents,
           commissionAmountCents,
         },
       });
+
+      this.save();
+      return commission;
     } catch (err) {
       console.error('Error calculating affiliate commission:', err);
+      return null;
     }
   }
 
@@ -3224,18 +3286,22 @@ export class DatabaseManager {
       (r) => r.status === 'Active Client' || r.status === 'Completed' || r.convertedAt
     ).length;
 
+    const overview = {
+      clicksCount: clicks.length,
+      referralsCount: referrals.length,
+      convertedCustomers,
+      pendingCommissionCents: pendingEarningsCents,
+      approvedCommissionCents: approvedEarningsCents,
+      paidCommissionCents: paidEarningsCents,
+      totalEarningsCents,
+    };
+
     return {
       affiliate,
-      metrics: {
-        totalClicks: clicks.length,
-        totalReferrals: referrals.length,
-        convertedCustomers,
-        pendingEarningsCents,
-        approvedEarningsCents,
-        paidEarningsCents,
-        totalEarningsCents,
-      },
+      metrics: overview,
+      overview,
       referralCode: affiliate.referralCode,
+      referralLink: `https://www.aviocloud.space/?ref=${affiliate.referralCode}`,
       hasPayoutDetails: !!(affiliate.payoutBankName && affiliate.payoutAccountNumber),
     };
   }
@@ -3266,14 +3332,22 @@ export class DatabaseManager {
     });
   }
 
+  public getCommissionById(id: string): AffiliateCommission | undefined {
+    return this.data.affiliateCommissions.find((c) => c.id === id);
+  }
+
   public getAffiliateCommissionsList(affiliateId: string) {
     return this.data.affiliateCommissions
       .filter((c) => c.affiliateId === affiliateId)
       .map((comm) => ({
         id: comm.id,
+        affiliateId: comm.affiliateId,
+        paymentId: comm.paymentId,
+        invoiceId: comm.invoiceId,
         invoiceNumber: comm.invoiceNumber || 'INV',
         qualifyingAmountCents: comm.qualifyingAmountCents,
         commissionRate: comm.commissionRate,
+        commissionRatePercent: Math.round((comm.commissionRate || 0.20) * 100),
         commissionAmountCents: comm.commissionAmountCents,
         currency: comm.currency,
         status: comm.status,
@@ -3450,7 +3524,7 @@ export class DatabaseManager {
       actorRole: 'admin',
       targetType: 'payment' as any,
       targetId: commission.id,
-      action: 'AFFILIATE_COMMISSION_STATUS_UPDATED',
+      action: 'COMMISSION_STATUS_UPDATED',
       description: `Updated commission ${commission.id} status from '${oldStatus}' to '${status}'`,
       metadata: { oldStatus, newStatus: status, commissionAmountCents: commission.commissionAmountCents },
     });
@@ -3512,6 +3586,7 @@ export class DatabaseManager {
     for (const comm of eligibleCommissions) {
       comm.status = 'Paid';
       comm.payoutId = payout.id;
+      comm.payoutReference = bankReference.trim();
       comm.updatedAt = now;
     }
 
@@ -3523,7 +3598,7 @@ export class DatabaseManager {
       actorRole: 'admin',
       targetType: 'payment' as any,
       targetId: payout.id,
-      action: 'AFFILIATE_EFT_PAYOUT_RECORDED',
+      action: 'AFFILIATE_EFT_PAYOUT_PROCESSED',
       description: `Recorded manual EFT payout of R ${(totalPayoutAmountCents / 100).toLocaleString()} for ${affiliate.fullName} (Ref: ${bankReference.trim()})`,
       metadata: {
         payoutReference,
@@ -3535,6 +3610,125 @@ export class DatabaseManager {
 
     this.save();
     return { success: true, payout };
+  }
+
+  public getAffiliateSettings(): any {
+    if (!this.data.affiliateSettings) {
+      this.data.affiliateSettings = {
+        commissionRate: 0.20,
+        attributionWindowDays: 30,
+        programmeEnabled: true,
+      };
+      this.save();
+    }
+    const rate = this.data.affiliateSettings.commissionRate ?? 0.20;
+    const ratePercent = Math.round(rate * 100);
+    return {
+      ...this.data.affiliateSettings,
+      commissionRate: rate,
+      commissionRatePercent: ratePercent,
+    };
+  }
+
+  public updateAffiliateSettings(
+    settings: any,
+    adminUser?: { id: string; fullName: string }
+  ): { success: boolean; settings?: any; error?: string } {
+    if (!this.data.affiliateSettings) {
+      this.data.affiliateSettings = {
+        commissionRate: 0.20,
+        attributionWindowDays: 30,
+        programmeEnabled: true,
+      };
+    }
+
+    const oldSettings = { ...this.data.affiliateSettings };
+
+    let rawRate: number | undefined;
+    if (settings.commissionRatePercent !== undefined) {
+      rawRate = Number(settings.commissionRatePercent) / 100;
+    } else if (settings.commissionRate !== undefined) {
+      const val = Number(settings.commissionRate);
+      rawRate = val > 1 ? val / 100 : val;
+    }
+
+    if (rawRate !== undefined) {
+      if (isNaN(rawRate) || rawRate < 0.01 || rawRate > 0.50) {
+        return { success: false, error: 'Commission rate must be between 1% and 50%.' };
+      }
+      this.data.affiliateSettings.commissionRate = rawRate;
+    }
+
+    if (settings.attributionWindowDays !== undefined) {
+      const days = Number(settings.attributionWindowDays);
+      if (isNaN(days) || days < 1 || days > 365) {
+        return { success: false, error: 'Attribution window must be between 1 and 365 days.' };
+      }
+      this.data.affiliateSettings.attributionWindowDays = Math.round(days);
+    }
+
+    if (settings.programmeEnabled !== undefined) {
+      this.data.affiliateSettings.programmeEnabled = Boolean(settings.programmeEnabled);
+    }
+
+    this.addAuditLog({
+      actorId: adminUser?.id || 'admin_console',
+      actorName: adminUser?.fullName || 'Administrator',
+      actorRole: 'admin',
+      targetType: 'portal' as any,
+      targetId: 'affiliate_settings',
+      action: 'AFFILIATE_SETTINGS_UPDATED',
+      description: `Updated affiliate programme settings: Commission Rate ${Math.round(this.data.affiliateSettings.commissionRate * 100)}%, Attribution Window ${this.data.affiliateSettings.attributionWindowDays} days, Enabled: ${this.data.affiliateSettings.programmeEnabled}`,
+      metadata: { oldSettings, newSettings: this.data.affiliateSettings },
+    });
+
+    this.save();
+    return { success: true, settings: this.getAffiliateSettings() };
+  }
+
+  public reverseCommissionForPayment(
+    paymentId: string,
+    reason: string,
+    adminUser?: { id: string; fullName: string }
+  ): { success: boolean; reversedCount: number; commissions: AffiliateCommission[]; error?: string } {
+    const matchingCommissions = this.data.affiliateCommissions.filter((c) => c.paymentId === paymentId);
+    if (matchingCommissions.length === 0) {
+      return { success: true, reversedCount: 0, commissions: [] };
+    }
+
+    const now = new Date().toISOString();
+    let reversedCount = 0;
+
+    for (const comm of matchingCommissions) {
+      if (comm.status !== 'Reversed') {
+        const oldStatus = comm.status;
+        comm.status = 'Reversed';
+        comm.disputeReason = reason.trim() || 'Payment refunded or reversed';
+        comm.updatedAt = now;
+        reversedCount++;
+
+        this.addAuditLog({
+          actorId: adminUser?.id || 'admin_console',
+          actorName: adminUser?.fullName || 'Administrator',
+          actorRole: 'admin',
+          targetType: 'payment' as any,
+          targetId: comm.id,
+          action: 'AFFILIATE_COMMISSION_REVERSED',
+          description: `Reversed commission ${comm.id} for payment ${paymentId} (Previous status: ${oldStatus}). Reason: ${comm.disputeReason}`,
+          metadata: {
+            commissionId: comm.id,
+            paymentId,
+            affiliateId: comm.affiliateId,
+            amountCents: comm.commissionAmountCents,
+            previousStatus: oldStatus,
+            wasAlreadyPaid: oldStatus === 'Paid',
+          },
+        });
+      }
+    }
+
+    this.save();
+    return { success: true, reversedCount, commissions: matchingCommissions };
   }
 }
 

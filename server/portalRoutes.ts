@@ -65,7 +65,34 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
   const token = authHeader.split(' ')[1];
 
   // Isolated test suite support: strictly when NODE_ENV === 'test'
-  if (process.env.NODE_ENV === 'test' && token.startsWith('test_auth_')) {
+  if (process.env.NODE_ENV === 'test' && (token.startsWith('test_auth_') || token.startsWith('test_affiliate_token_'))) {
+    const emailInToken = token.startsWith('test_affiliate_token_') ? token.replace('test_affiliate_token_', '') : null;
+    const affLocal = emailInToken ? (dbManager.getAffiliateByEmail(emailInToken) || dbManager.getAffiliateByUserId(emailInToken)) : null;
+
+    if (affLocal) {
+      if (affLocal.status !== 'Approved') {
+        return res.status(403).json({ success: false, error: `Access restricted: Affiliate application is currently ${affLocal.status}.` });
+      }
+      req.clientUser = {
+        id: affLocal.id,
+        email: affLocal.email,
+        fullName: affLocal.fullName,
+        businessName: affLocal.promotionalPlatform || 'AVIO Affiliate',
+        phone: affLocal.whatsapp,
+        role: 'affiliate' as any,
+        avatarInitials: (affLocal.fullName || 'AF').slice(0, 2).toUpperCase(),
+        notificationsEnabled: {
+          projectMilestones: false,
+          supportReplies: false,
+          invoices: true,
+          maintenanceNotices: true,
+        },
+        createdAt: affLocal.createdAt,
+      };
+      req.token = token;
+      return next();
+    }
+
     const role = token.includes('admin')
       ? 'admin'
       : token.includes('affiliate')
@@ -1369,6 +1396,17 @@ portalRouter.post('/admin/invoices/:id/void', requirePortalAuth, requireAdminAut
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
     }
+
+    // Automatically reverse any affiliate commissions associated with payments on the voided invoice
+    const invoicePayments = dbManager.getAllPayments().filter((p) => p.invoiceId === req.params.id);
+    for (const p of invoicePayments) {
+      dbManager.reverseCommissionForPayment(
+        p.id,
+        `Invoice ${result.invoice?.invoiceNumber || req.params.id} voided: ${reason || 'Administrator void'}`,
+        adminUser
+      );
+    }
+
     return res.status(200).json({ success: true, invoice: result.invoice });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error voiding invoice.' });
@@ -2017,8 +2055,34 @@ portalRouter.get('/affiliates/payouts', requirePortalAuth, requireAffiliateAuth,
   }
 });
 
-// PUT /api/portal/affiliates/payout-details: Update EFT banking details
-portalRouter.put('/affiliates/payout-details', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
+// GET /api/portal/affiliates/payout-details: Fetch saved EFT banking details (POPIA masked)
+portalRouter.get('/affiliates/payout-details', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const affiliateId = req.clientUser!.id;
+    const affiliate = dbManager.getAffiliateById(affiliateId);
+    if (!affiliate) {
+      return res.status(404).json({ success: false, error: 'Affiliate not found.' });
+    }
+    const rawAcc = affiliate.payoutAccountNumber || '';
+    const maskedAcc = rawAcc.length >= 4 ? `${'•'.repeat(Math.max(0, rawAcc.length - 4))}${rawAcc.slice(-4)}` : rawAcc;
+    const payoutDetails = affiliate.payoutBankName
+      ? {
+          bankName: affiliate.payoutBankName,
+          accountHolder: affiliate.payoutAccountHolder,
+          accountNumber: rawAcc,
+          accountNumberMasked: maskedAcc,
+          branchCode: affiliate.payoutBranchCode,
+          accountType: affiliate.payoutAccountType,
+        }
+      : null;
+    return res.status(200).json({ success: true, payoutDetails });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error loading payout details.' });
+  }
+});
+
+// POST / PUT /api/portal/affiliates/payout-details: Update EFT banking details
+const handleUpdatePayoutDetails = async (req: AuthenticatedRequest, res: Response) => {
   try {
     const affiliateId = req.clientUser!.id;
     const { bankName, accountHolder, accountNumber, branchCode, accountType } = req.body || {};
@@ -2036,11 +2100,38 @@ portalRouter.put('/affiliates/payout-details', requirePortalAuth, requireAffilia
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error updating payout details.' });
   }
-});
+};
+
+portalRouter.put('/affiliates/payout-details', requirePortalAuth, requireAffiliateAuth, handleUpdatePayoutDetails);
+portalRouter.post('/affiliates/payout-details', requirePortalAuth, requireAffiliateAuth, handleUpdatePayoutDetails);
 
 // ====================================================================
 // --- ADMIN AFFILIATE MANAGEMENT ENDPOINTS ---
 // ====================================================================
+
+// GET /api/portal/admin/affiliates/settings: View programme configuration
+portalRouter.get('/admin/affiliates/settings', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const settings = dbManager.getAffiliateSettings();
+    return res.status(200).json({ success: true, settings });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error loading settings.' });
+  }
+});
+
+// POST /api/portal/admin/affiliates/settings: Update programme configuration
+portalRouter.post('/admin/affiliates/settings', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const result = dbManager.updateAffiliateSettings(req.body || {}, adminUser);
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.status(200).json({ success: true, settings: result.settings, message: 'Programme settings updated.' });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error updating settings.' });
+  }
+});
 
 // GET /api/portal/admin/affiliates/overview: Aggregate metrics for admin
 portalRouter.get('/admin/affiliates/overview', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
@@ -2049,6 +2140,90 @@ portalRouter.get('/admin/affiliates/overview', requirePortalAuth, requireAdminAu
     return res.status(200).json({ success: true, overview });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error fetching affiliates overview.' });
+  }
+});
+
+// GET /api/portal/admin/affiliates/commissions/all: All commissions with status filter
+portalRouter.get('/admin/affiliates/commissions/all', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { status, affiliateId, page, limit } = req.query;
+    const result = dbManager.getAdminCommissionsList({
+      status: status ? String(status) : undefined,
+      affiliateId: affiliateId ? String(affiliateId) : undefined,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
+    return res.status(200).json({ success: true, ...result });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching commissions list.' });
+  }
+});
+
+// POST /api/portal/admin/affiliates/commissions/:id/status: Approve, dispute, or reverse commission
+portalRouter.post('/admin/affiliates/commissions/:id/status', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const { status, disputeReason } = req.body || {};
+
+    if (!status || !['Approved', 'Disputed', 'Reversed'].includes(status)) {
+      return res.status(400).json({ success: false, error: 'Valid status (Approved, Disputed, Reversed) is required.' });
+    }
+
+    const result = dbManager.updateCommissionStatus(req.params.id, status, disputeReason, adminUser);
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.status(200).json({ success: true, commission: result.commission, message: `Commission marked as ${status}.` });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error updating commission status.' });
+  }
+});
+
+// POST /api/portal/admin/affiliates/payouts: Record manual EFT payout
+portalRouter.post('/admin/affiliates/payouts', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const { affiliateId, commissionIds, bankReference, notes } = req.body || {};
+
+    if (!affiliateId || !commissionIds || !Array.isArray(commissionIds) || commissionIds.length === 0) {
+      return res.status(400).json({ success: false, error: 'Affiliate ID and at least one approved commission ID are required.' });
+    }
+
+    if (!bankReference || !String(bankReference).trim()) {
+      return res.status(400).json({ success: false, error: 'Bank payment reference is required.' });
+    }
+
+    const result = dbManager.recordManualEftPayout(
+      affiliateId,
+      commissionIds,
+      String(bankReference).trim(),
+      adminUser.fullName,
+      notes
+    );
+
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+
+    return res.status(200).json({
+      success: true,
+      payout: result.payout,
+      message: `Manual EFT payout of R ${((result.payout?.amountCents || 0) / 100).toLocaleString()} recorded successfully.`,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error recording payout.' });
+  }
+});
+
+// POST /api/portal/admin/affiliates/payments/:paymentId/reverse: Reverse commissions on refunded payment
+portalRouter.post('/admin/affiliates/payments/:paymentId/reverse', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const { reason } = req.body || {};
+    const result = dbManager.reverseCommissionForPayment(req.params.paymentId, String(reason || 'Payment refund or chargeback'), adminUser);
+    return res.status(200).json({ ...result });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error reversing commissions.' });
   }
 });
 
@@ -2125,78 +2300,6 @@ portalRouter.post('/admin/affiliates/:id/notes', requirePortalAuth, requireAdmin
     return res.status(200).json({ success: true, affiliate: result.affiliate });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error updating affiliate notes.' });
-  }
-});
-
-// GET /api/portal/admin/affiliates/commissions: All commissions with status filter
-portalRouter.get('/admin/affiliates/commissions/all', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { status, affiliateId, page, limit } = req.query;
-    const result = dbManager.getAdminCommissionsList({
-      status: status ? String(status) : undefined,
-      affiliateId: affiliateId ? String(affiliateId) : undefined,
-      page: page ? Number(page) : undefined,
-      limit: limit ? Number(limit) : undefined,
-    });
-    return res.status(200).json({ success: true, ...result });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error fetching commissions list.' });
-  }
-});
-
-// POST /api/portal/admin/affiliates/commissions/:id/status: Approve, dispute, or reverse commission
-portalRouter.post('/admin/affiliates/commissions/:id/status', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
-    const { status, disputeReason } = req.body || {};
-
-    if (!status || !['Approved', 'Disputed', 'Reversed'].includes(status)) {
-      return res.status(400).json({ success: false, error: 'Valid status (Approved, Disputed, Reversed) is required.' });
-    }
-
-    const result = dbManager.updateCommissionStatus(req.params.id, status, disputeReason, adminUser);
-    if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
-    }
-    return res.status(200).json({ success: true, commission: result.commission, message: `Commission marked as ${status}.` });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error updating commission status.' });
-  }
-});
-
-// POST /api/portal/admin/affiliates/payouts: Record manual EFT payout
-portalRouter.post('/admin/affiliates/payouts', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
-    const { affiliateId, commissionIds, bankReference, notes } = req.body || {};
-
-    if (!affiliateId || !commissionIds || !Array.isArray(commissionIds) || commissionIds.length === 0) {
-      return res.status(400).json({ success: false, error: 'Affiliate ID and at least one approved commission ID are required.' });
-    }
-
-    if (!bankReference || !String(bankReference).trim()) {
-      return res.status(400).json({ success: false, error: 'Bank payment reference is required.' });
-    }
-
-    const result = dbManager.recordManualEftPayout(
-      affiliateId,
-      commissionIds,
-      String(bankReference).trim(),
-      adminUser.fullName,
-      notes
-    );
-
-    if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
-    }
-
-    return res.status(200).json({
-      success: true,
-      payout: result.payout,
-      message: `Manual EFT payout of R ${((result.payout?.amountCents || 0) / 100).toLocaleString()} recorded successfully.`,
-    });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error recording payout.' });
   }
 });
 

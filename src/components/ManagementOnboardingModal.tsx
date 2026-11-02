@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from '../router/RouterContext';
 import { OnboardingModalShell, OnboardingConfirmation } from './OnboardingModalShell';
+import { getStoredReferralCode } from '../lib/referral';
 
 export interface ManagementOnboardingModalProps {
   isOpen: boolean;
@@ -251,6 +252,7 @@ export function ManagementOnboardingModal({
           requirements: requirements.trim(),
           preferredContactMethod,
           sourcePage: typeof window !== 'undefined' ? window.location.pathname : '/managed-hosting',
+          referralCode: getStoredReferralCode() || undefined,
           honeypot,
         }),
       });

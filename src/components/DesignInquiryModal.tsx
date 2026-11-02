@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from '../router/RouterContext';
 import { OnboardingModalShell, OnboardingConfirmation } from './OnboardingModalShell';
+import { getStoredReferralCode } from '../lib/referral';
 
 export interface DesignInquiryModalProps {
   isOpen: boolean;
@@ -249,6 +250,7 @@ export function DesignInquiryModal({
           requirements: requirements.trim(),
           preferredContactMethod: 'Email',
           sourcePage: typeof window !== 'undefined' ? window.location.pathname : '/website-design',
+          referralCode: getStoredReferralCode() || undefined,
           idempotencyKey,
           honeypot,
         }),

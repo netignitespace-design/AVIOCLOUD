@@ -17,12 +17,13 @@ import {
   ExternalLink,
   ShieldCheck,
   ChevronDown,
-  UserCheck
+  UserCheck,
+  Share2
 } from 'lucide-react';
 
 interface AdminLayoutProps {
   children: ReactNode;
-  activeTab: 'overview' | 'leads' | 'clients' | 'projects' | 'support' | 'websites' | 'billing' | 'settings';
+  activeTab: 'overview' | 'leads' | 'clients' | 'projects' | 'support' | 'websites' | 'billing' | 'affiliates' | 'settings';
   pageTitle: string;
   pageSubtitle?: string;
   breadcrumb?: string;
@@ -45,6 +46,7 @@ export function AdminLayout({
     { id: 'overview', label: 'Overview', path: '/admin/dashboard', icon: LayoutDashboard },
     { id: 'leads', label: 'Management Leads', path: '/admin/leads', icon: UserCheck },
     { id: 'clients', label: 'Clients', path: '/admin/clients', icon: Users },
+    { id: 'affiliates', label: 'Affiliates', path: '/admin/affiliates', icon: Share2 },
     { id: 'projects', label: 'Projects', path: '/admin/projects', icon: FolderGit2 },
     { id: 'support', label: 'Support Desk', path: '/admin/support', icon: LifeBuoy },
     { id: 'websites', label: 'Websites', path: '/admin/websites', icon: Globe },

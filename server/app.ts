@@ -55,11 +55,14 @@ export function createExpressApp() {
         email,
         whatsapp,
         country,
+        businessName,
         promotionalPlatform,
         promotionalUrl,
         audienceSize,
         audienceDescription,
         promotionStrategy,
+        preferredContactMethod,
+        termsAccepted,
         honeypot,
       } = req.body || {};
 
@@ -72,22 +75,26 @@ export function createExpressApp() {
         email,
         whatsapp,
         country,
+        businessName,
         promotionalPlatform,
         promotionalUrl,
         audienceSize,
         audienceDescription,
         promotionStrategy,
+        preferredContactMethod,
+        termsAccepted,
       });
 
       if (!result.success) {
         return res.status(400).json({ success: false, error: result.error });
       }
 
-      // If Supabase is configured with privileged service-role key, sync affiliate to Supabase
+      // If Supabase is configured with privileged service-role key, sync affiliate and application to Supabase
       if (isSupabasePrivilegedConfigured()) {
         try {
           const supabase = getSupabaseAdmin();
           if (supabase && result.affiliate) {
+            // Sync to affiliates table
             await supabase.from('affiliates').insert({
               id: result.affiliate.id,
               full_name: result.affiliate.fullName,
@@ -102,6 +109,24 @@ export function createExpressApp() {
               promotion_strategy: result.affiliate.promotionStrategy || null,
               referral_code: result.affiliate.referralCode,
               status: 'Pending',
+            });
+
+            // Sync to affiliate_applications table if table exists
+            await supabase.from('affiliate_applications').insert({
+              applicant_name: result.affiliate.fullName,
+              email: result.affiliate.email,
+              normalized_email: result.affiliate.normalizedEmail,
+              phone: result.affiliate.whatsapp,
+              business_name: result.affiliate.businessName || null,
+              promotional_platform: result.affiliate.promotionalPlatform,
+              promotional_url: result.affiliate.promotionalUrl || null,
+              audience_size: result.affiliate.audienceSize || null,
+              audience_description: result.affiliate.audienceDescription || null,
+              promotion_strategy: result.affiliate.promotionStrategy || null,
+              preferred_contact_method: result.affiliate.preferredContactMethod || 'Email',
+              terms_accepted: result.affiliate.termsAccepted !== false,
+              status: 'Pending',
+              affiliate_id: result.affiliate.id,
             });
           }
         } catch (sbErr) {
@@ -493,6 +518,7 @@ export function createExpressApp() {
         // Legacy compatibility
         service,
         description,
+        referralCode,
         honeypot,
       } = req.body || {};
 
@@ -542,6 +568,16 @@ export function createExpressApp() {
 
       if (!dbResult.success) {
         return res.status(400).json({ success: false, error: dbResult.error });
+      }
+
+      // Attribution lock if referralCode supplied
+      if (referralCode && dbResult.lead) {
+        dbManager.recordAffiliateReferral(String(referralCode), {
+          id: dbResult.lead.id,
+          name: dbResult.lead.fullName,
+          email: dbResult.lead.email,
+          service: dbResult.lead.requestedService,
+        });
       }
 
       // If Supabase is configured with privileged service-role key, sync lead to Supabase

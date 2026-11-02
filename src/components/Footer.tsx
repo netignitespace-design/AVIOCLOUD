@@ -62,6 +62,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/affiliates" className="text-emerald-600 dark:text-emerald-400 font-medium hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors">
+                  Become an Affiliate (20%)
+                </Link>
+              </li>
+              <li>
                 <Link href="/login" className="hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors">
                   Client Login
                 </Link>
@@ -96,6 +101,10 @@ export function Footer() {
           <p>© {currentYear} AVIO CLOUD. All rights reserved.</p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+            <Link href="/affiliates" className="hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors">
+              Affiliate Programme
+            </Link>
+            <span aria-hidden="true" className="text-[#D4D4D4] dark:text-[#404040]">·</span>
             <Link href="/privacy-policy" className="hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors">
               Privacy Policy
             </Link>

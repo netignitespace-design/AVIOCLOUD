@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useRouter, Link } from '../router/RouterContext';
 import { SEOHead } from '../components/SEOHead';
 import { EnquiryType } from '../types';
+import { getStoredReferralCode } from '../lib/referral';
 import {
   MessageSquare,
   Mail,
@@ -112,6 +113,7 @@ export function ContactPage() {
           phone: phone.trim() || undefined,
           enquiryType,
           message: message.trim(),
+          referralCode: getStoredReferralCode() || undefined,
           honeypot,
         }),
       });

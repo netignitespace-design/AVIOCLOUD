@@ -5,7 +5,7 @@ import { supabase, isClientSupabaseConfigured } from '../lib/supabase';
 interface LoginResult {
   success: boolean;
   error?: string;
-  role?: 'client' | 'admin' | 'pending';
+  role?: 'client' | 'admin' | 'pending' | 'affiliate';
 }
 
 interface ResetResult {

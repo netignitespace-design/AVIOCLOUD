@@ -9,6 +9,7 @@ import { AdminProjects } from './AdminProjects';
 import { AdminSupport } from './AdminSupport';
 import { AdminWebsites } from './AdminWebsites';
 import { AdminBilling } from './AdminBilling';
+import { AdminAffiliates } from './AdminAffiliates';
 import { AdminPaymentSettings } from './pages/AdminPaymentSettings';
 import { AdminLogin } from './AdminLogin';
 import { Loader2, ShieldAlert, ArrowRight, LogOut } from 'lucide-react';
@@ -122,6 +123,19 @@ export function AdminPortal() {
         breadcrumb="Clients"
       >
         <AdminClients />
+      </AdminLayout>
+    );
+  }
+
+  if (path === '/admin/affiliates') {
+    return (
+      <AdminLayout
+        activeTab="affiliates"
+        pageTitle="Affiliate Partner Programme"
+        pageSubtitle="Review incoming partner applications, verify promotional channels, approve referral codes, and audit lead attribution."
+        breadcrumb="Affiliates"
+      >
+        <AdminAffiliates />
       </AdminLayout>
     );
   }

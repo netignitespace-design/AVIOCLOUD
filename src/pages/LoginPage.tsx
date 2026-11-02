@@ -68,12 +68,17 @@ export function LoginPage() {
   }, [inviteToken]);
 
   // Helper to determine safe, role-verified redirect destination
-  const getSafeDestination = (role: 'client' | 'admin' | 'pending') => {
+  const getSafeDestination = (role: 'client' | 'admin' | 'pending' | 'affiliate') => {
     if (role === 'admin') {
       if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//')) {
         return returnUrl;
       }
       return '/admin/dashboard';
+    } else if (role === 'affiliate') {
+      if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//') && !returnUrl.startsWith('/admin')) {
+        return returnUrl;
+      }
+      return '/affiliate/dashboard';
     } else if (role === 'client') {
       if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//') && !returnUrl.startsWith('/admin')) {
         return returnUrl;

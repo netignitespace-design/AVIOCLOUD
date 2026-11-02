@@ -4,7 +4,7 @@ export interface ClientUser {
   fullName: string;
   businessName: string;
   phone: string;
-  role: 'client' | 'admin' | 'pending';
+  role: 'client' | 'admin' | 'pending' | 'affiliate';
   portalStatus?: 'Active' | 'Invited' | 'Not Invited' | 'Pending';
   statusMessage?: string;
   avatarInitials: string;

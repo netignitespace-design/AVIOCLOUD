@@ -11,20 +11,24 @@ import { OurWorkPage } from './pages/OurWorkPage';
 import { ContactPage } from './pages/ContactPage';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { TermsPage } from './pages/TermsPage';
+import { AffiliatePage } from './pages/AffiliatePage';
 import { LoginPage } from './pages/LoginPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { PendingActivationPage } from './pages/PendingActivationPage';
 import { PortalApp } from './portal/PortalApp';
+import { AffiliatePortalApp } from './affiliate/AffiliatePortalApp';
 import { AdminPortal } from './admin/AdminPortal';
+import { captureReferralCode } from './lib/referral';
 import { ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 function PageRouter() {
   const { path } = useRouter();
 
-  // Smooth scroll to top on page navigation
+  // Smooth scroll to top on page navigation & capture referral codes from URL
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    captureReferralCode();
   }, [path]);
 
   let Component = HomePage;
@@ -36,6 +40,8 @@ function PageRouter() {
     Component = OurWorkPage;
   } else if (path === '/contact' || path === '/start-project') {
     Component = ContactPage;
+  } else if (path === '/affiliates' || path === '/affiliate') {
+    Component = AffiliatePage;
   } else if (path === '/login') {
     return (
       <main className="flex-grow">
@@ -98,6 +104,11 @@ function AppContent() {
   // Client Portal Application
   if (path.startsWith('/portal')) {
     return <PortalApp />;
+  }
+
+  // Dedicated Affiliate Partner Portal
+  if (path.startsWith('/affiliate/')) {
+    return <AffiliatePortalApp />;
   }
 
   // Public Website Layout: Header -> Animated Page Content -> Footer
