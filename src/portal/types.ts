@@ -5,6 +5,10 @@ export interface ClientUser {
   businessName: string;
   phone: string;
   role: 'client' | 'admin' | 'pending' | 'affiliate';
+  isAffiliate?: boolean;
+  affiliateStatus?: 'Pending' | 'Approved' | 'Rejected' | 'Suspended' | 'Archived';
+  affiliateId?: string;
+  affiliateCode?: string;
   portalStatus?: 'Active' | 'Invited' | 'Not Invited' | 'Pending';
   statusMessage?: string;
   avatarInitials: string;

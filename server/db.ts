@@ -16,7 +16,11 @@ export interface UserProfile {
   fullName: string;
   businessName: string;
   phone: string;
-  role: 'client' | 'admin' | 'pending';
+  role: 'client' | 'admin' | 'pending' | 'affiliate';
+  isAffiliate?: boolean;
+  affiliateId?: string;
+  affiliateStatus?: 'Pending' | 'Approved' | 'Rejected' | 'Suspended' | 'Archived';
+  affiliateCode?: string;
   avatarInitials: string;
   notificationsEnabled: {
     projectMilestones: boolean;
@@ -348,7 +352,9 @@ export interface AffiliateRecord {
   preferredContactMethod?: string;
   termsAccepted?: boolean;
   referralCode: string; // e.g. 'AVIO-X89K2M'
-  status: 'Pending' | 'Approved' | 'Rejected' | 'Suspended';
+  status: 'Pending' | 'Approved' | 'Rejected' | 'Suspended' | 'Archived';
+  archived?: boolean;
+  archivedAt?: string;
   reviewNotes?: string;
   payoutBankName?: string;
   payoutAccountHolder?: string;
@@ -2884,6 +2890,17 @@ export class DatabaseManager {
     return this.data.affiliates.find((a) => a.userId === userId);
   }
 
+  public linkAffiliateUserId(affiliateId: string, userId: string): boolean {
+    const affiliate = this.getAffiliateById(affiliateId);
+    if (affiliate && (!affiliate.userId || affiliate.userId !== userId)) {
+      affiliate.userId = userId;
+      affiliate.updatedAt = new Date().toISOString();
+      this.save();
+      return true;
+    }
+    return false;
+  }
+
   public createAffiliateApplication(data: {
     fullName: string;
     email: string;
@@ -3496,6 +3513,274 @@ export class DatabaseManager {
       totalPages: Math.ceil(totalCount / limit),
       overview: this.getAdminAffiliatesOverview(),
     };
+  }
+
+  public bulkUpdateAffiliateStatus(
+    affiliateIds: string[],
+    status: 'Approved' | 'Rejected' | 'Suspended' | 'Pending' | 'Archived',
+    reviewNotes?: string,
+    adminUser?: { id: string; fullName: string }
+  ): { success: boolean; updatedCount: number; affiliates: AffiliateRecord[]; error?: string } {
+    if (!Array.isArray(affiliateIds) || affiliateIds.length === 0) {
+      return { success: false, updatedCount: 0, affiliates: [], error: 'No affiliate IDs provided.' };
+    }
+
+    const validStatuses = ['Approved', 'Rejected', 'Suspended', 'Pending', 'Archived'];
+    if (!validStatuses.includes(status)) {
+      return { success: false, updatedCount: 0, affiliates: [], error: `Invalid status '${status}'.` };
+    }
+
+    const now = new Date().toISOString();
+    const updatedAffiliates: AffiliateRecord[] = [];
+
+    for (const id of affiliateIds) {
+      const aff = this.data.affiliates.find((a) => a.id === id);
+      if (aff) {
+        const oldStatusStr: string = String(aff.status);
+        aff.status = status;
+        aff.updatedAt = now;
+        if (reviewNotes !== undefined && reviewNotes.trim()) {
+          aff.reviewNotes = reviewNotes.trim();
+        }
+
+        if (status === 'Approved') {
+          aff.approvedAt = aff.approvedAt || now;
+          aff.approvedBy = adminUser?.fullName || 'Administrator';
+        } else if (status === 'Archived') {
+          aff.archived = true;
+          aff.archivedAt = now;
+        } else if (oldStatusStr === 'Archived') {
+          aff.archived = false;
+          aff.archivedAt = undefined;
+        }
+
+        updatedAffiliates.push(aff);
+
+        this.addAuditLog({
+          actorId: adminUser?.id || 'admin_console',
+          actorName: adminUser?.fullName || 'Administrator',
+          actorRole: 'admin',
+          targetType: 'portal' as any,
+          targetId: aff.id,
+          action: `AFFILIATE_STATUS_${status.toUpperCase()}`,
+          description: `Bulk update: Changed partner ${aff.fullName} (${aff.email}) status from '${oldStatusStr}' to '${status}'`,
+          metadata: { oldStatus: oldStatusStr, newStatus: status, reviewNotes },
+        });
+      }
+    }
+
+    this.save();
+    return { success: true, updatedCount: updatedAffiliates.length, affiliates: updatedAffiliates };
+  }
+
+  public canDeleteAffiliate(affiliateId: string): {
+    canDelete: boolean;
+    reason?: string;
+    linkedReferralsCount: number;
+    linkedCommissionsCount: number;
+    linkedPayoutsCount: number;
+  } {
+    const linkedReferralsCount = this.data.affiliateReferrals.filter((r) => r.affiliateId === affiliateId).length;
+    const linkedCommissionsCount = this.data.affiliateCommissions.filter((c) => c.affiliateId === affiliateId).length;
+    const linkedPayoutsCount = this.data.affiliatePayouts.filter((p) => p.affiliateId === affiliateId).length;
+
+    const hasLinkedRecords = linkedReferralsCount > 0 || linkedCommissionsCount > 0 || linkedPayoutsCount > 0;
+
+    if (hasLinkedRecords) {
+      const details = [];
+      if (linkedReferralsCount > 0) details.push(`${linkedReferralsCount} referral(s)`);
+      if (linkedCommissionsCount > 0) details.push(`${linkedCommissionsCount} commission record(s)`);
+      if (linkedPayoutsCount > 0) details.push(`${linkedPayoutsCount} payout record(s)`);
+
+      return {
+        canDelete: false,
+        reason: `Cannot delete affiliate partner because they have linked ${details.join(', ')}. Permanent deletion is blocked to maintain financial audit integrity. Please archive this partner instead.`,
+        linkedReferralsCount,
+        linkedCommissionsCount,
+        linkedPayoutsCount,
+      };
+    }
+
+    return {
+      canDelete: true,
+      linkedReferralsCount: 0,
+      linkedCommissionsCount: 0,
+      linkedPayoutsCount: 0,
+    };
+  }
+
+  public archiveAffiliate(
+    affiliateId: string,
+    adminUser?: { id: string; fullName: string }
+  ): { success: boolean; affiliate?: AffiliateRecord; error?: string } {
+    const aff = this.data.affiliates.find((a) => a.id === affiliateId);
+    if (!aff) return { success: false, error: 'Affiliate partner not found.' };
+
+    const oldStatus = aff.status;
+    const now = new Date().toISOString();
+    aff.status = 'Archived';
+    aff.archived = true;
+    aff.archivedAt = now;
+    aff.updatedAt = now;
+
+    this.addAuditLog({
+      actorId: adminUser?.id || 'admin_console',
+      actorName: adminUser?.fullName || 'Administrator',
+      actorRole: 'admin',
+      targetType: 'portal' as any,
+      targetId: aff.id,
+      action: 'AFFILIATE_ARCHIVED',
+      description: `Archived affiliate partner ${aff.fullName} (${aff.email}). Previous status: '${oldStatus}'`,
+      metadata: { oldStatus, newStatus: 'Archived' },
+    });
+
+    this.save();
+    return { success: true, affiliate: aff };
+  }
+
+  public restoreAffiliate(
+    affiliateId: string,
+    adminUser?: { id: string; fullName: string }
+  ): { success: boolean; affiliate?: AffiliateRecord; error?: string } {
+    const aff = this.data.affiliates.find((a) => a.id === affiliateId);
+    if (!aff) return { success: false, error: 'Affiliate partner not found.' };
+
+    const now = new Date().toISOString();
+    const restoredStatus = aff.approvedAt ? 'Approved' : 'Pending';
+    aff.status = restoredStatus;
+    aff.archived = false;
+    aff.archivedAt = undefined;
+    aff.updatedAt = now;
+
+    this.addAuditLog({
+      actorId: adminUser?.id || 'admin_console',
+      actorName: adminUser?.fullName || 'Administrator',
+      actorRole: 'admin',
+      targetType: 'portal' as any,
+      targetId: aff.id,
+      action: 'AFFILIATE_RESTORED',
+      description: `Restored archived affiliate partner ${aff.fullName} (${aff.email}) to status '${restoredStatus}'`,
+      metadata: { restoredStatus },
+    });
+
+    this.save();
+    return { success: true, affiliate: aff };
+  }
+
+  public deleteAffiliateSafely(
+    affiliateId: string,
+    adminUser?: { id: string; fullName: string }
+  ): { success: boolean; message?: string; error?: string } {
+    const aff = this.data.affiliates.find((a) => a.id === affiliateId);
+    if (!aff) return { success: false, error: 'Affiliate partner not found.' };
+
+    const safety = this.canDeleteAffiliate(affiliateId);
+    if (!safety.canDelete) {
+      return { success: false, error: safety.reason };
+    }
+
+    this.data.affiliates = this.data.affiliates.filter((a) => a.id !== affiliateId);
+    this.data.affiliateClicks = this.data.affiliateClicks.filter((c) => c.affiliateId !== affiliateId);
+
+    this.addAuditLog({
+      actorId: adminUser?.id || 'admin_console',
+      actorName: adminUser?.fullName || 'Administrator',
+      actorRole: 'admin',
+      targetType: 'portal' as any,
+      targetId: affiliateId,
+      action: 'AFFILIATE_PERMANENTLY_DELETED',
+      description: `Permanently deleted affiliate partner ${aff.fullName} (${aff.email}) - zero financial/referral history verified`,
+      metadata: { deletedAffiliate: { id: aff.id, email: aff.email, code: aff.referralCode } },
+    });
+
+    this.save();
+    return { success: true, message: `Affiliate partner ${aff.fullName} deleted successfully.` };
+  }
+
+  public exportAffiliatesData(query?: { status?: string; search?: string }): {
+    csv: string;
+    filename: string;
+    data: any[];
+  } {
+    let list = [...this.data.affiliates];
+
+    if (query?.status && query.status !== 'All') {
+      list = list.filter((a) => a.status.toLowerCase() === query.status?.toLowerCase());
+    }
+
+    if (query?.search && query.search.trim()) {
+      const q = query.search.toLowerCase().trim();
+      list = list.filter(
+        (a) =>
+          a.fullName.toLowerCase().includes(q) ||
+          a.email.toLowerCase().includes(q) ||
+          (a.referralCode && a.referralCode.toLowerCase().includes(q))
+      );
+    }
+
+    const headers = [
+      'ID',
+      'Full Name',
+      'Email',
+      'WhatsApp',
+      'Country',
+      'Business Name',
+      'Referral Code',
+      'Status',
+      'Promotional Platform',
+      'Clicks',
+      'Referrals',
+      'Approved Unpaid (ZAR)',
+      'Total Paid (ZAR)',
+      'Created At',
+    ];
+
+    const sanitizeCsv = (val: string | undefined | null) => {
+      let str = String(val ?? '');
+      // Neutralize formula injection characters (=, +, -, @, \t, \r)
+      if (/^[=+\-@\t\r]/.test(str)) {
+        str = `'${str}`;
+      }
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+
+    const rows = list.map((aff) => {
+      const clicksCount = this.data.affiliateClicks.filter((c) => c.affiliateId === aff.id).length;
+      const referralsCount = this.data.affiliateReferrals.filter((r) => r.affiliateId === aff.id).length;
+      const commissions = this.data.affiliateCommissions.filter((c) => c.affiliateId === aff.id);
+      const approvedUnpaidZar = (
+        commissions
+          .filter((c) => c.status === 'Approved')
+          .reduce((sum, c) => sum + c.commissionAmountCents, 0) / 100
+      ).toFixed(2);
+      const totalPaidZar = (
+        commissions
+          .filter((c) => c.status === 'Paid')
+          .reduce((sum, c) => sum + c.commissionAmountCents, 0) / 100
+      ).toFixed(2);
+
+      return [
+        aff.id,
+        sanitizeCsv(aff.fullName),
+        sanitizeCsv(aff.email),
+        sanitizeCsv(aff.whatsapp),
+        sanitizeCsv(aff.country),
+        sanitizeCsv(aff.businessName),
+        aff.referralCode,
+        aff.status,
+        sanitizeCsv(aff.promotionalPlatform),
+        clicksCount,
+        referralsCount,
+        approvedUnpaidZar,
+        totalPaidZar,
+        aff.createdAt,
+      ];
+    });
+
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const filename = `avio-affiliates-export-${new Date().toISOString().slice(0, 10)}.csv`;
+
+    return { csv, filename, data: list };
   }
 
   public getAdminCommissionsList(query?: {

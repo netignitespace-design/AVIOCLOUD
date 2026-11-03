@@ -56,6 +56,180 @@ export interface AuthenticatedRequest extends Request {
   rawBody?: Buffer;
 }
 
+export function getTargetAffiliateId(clientUser: UserProfile): string {
+  if (clientUser.affiliateId) return clientUser.affiliateId;
+  const aff = dbManager.getAffiliateByUserId(clientUser.id) || dbManager.getAffiliateByEmail(clientUser.email);
+  if (aff) return aff.id;
+  return clientUser.id;
+}
+
+export async function resolvePortalUserProfile(
+  sbUser: { id: string; email?: string | null; created_at?: string; user_metadata?: Record<string, any>; app_metadata?: Record<string, any> },
+  supabase: any
+): Promise<UserProfile> {
+  const cleanEmail = (sbUser.email || '').toLowerCase().trim();
+
+  // 1. Verify administrator authorization strictly via trusted JWT app_metadata or authoritative admin_users table
+  let isAdmin = sbUser.app_metadata?.role === 'admin';
+  if (!isAdmin && supabase) {
+    try {
+      const { data: adminRecord } = await supabase
+        .from('admin_users')
+        .select('id, email')
+        .or(`user_id.eq.${sbUser.id},email.eq.${cleanEmail}`)
+        .maybeSingle();
+      if (adminRecord) {
+        isAdmin = true;
+      }
+    } catch {
+      // Ignore if admin_users query fails
+    }
+  }
+
+  if (isAdmin) {
+    return {
+      id: sbUser.id,
+      email: sbUser.email || cleanEmail,
+      fullName: (sbUser.user_metadata?.full_name as string) || 'AVIO Operations Admin',
+      businessName: 'AVIO CLOUD Engineering',
+      phone: '+27 (0) 11 000 0000',
+      role: 'admin',
+      avatarInitials: 'AC',
+      notificationsEnabled: {
+        projectMilestones: true,
+        supportReplies: true,
+        invoices: true,
+        maintenanceNotices: true,
+      },
+      createdAt: sbUser.created_at || new Date().toISOString(),
+    };
+  }
+
+  // 2. Query Client Profile from Supabase client_profiles
+  let clientProfile: any = null;
+  if (supabase) {
+    try {
+      const { data: dbProfile } = await supabase
+        .from('client_profiles')
+        .select('*')
+        .or(`user_id.eq.${sbUser.id},normalized_email.eq.${cleanEmail},email.eq.${cleanEmail}`)
+        .maybeSingle();
+      if (dbProfile) {
+        clientProfile = dbProfile;
+      }
+    } catch (profileErr) {
+      console.warn('Notice querying client_profiles:', profileErr);
+    }
+  }
+
+  // 3. Query Affiliate Profile from Supabase public.affiliates table and dbManager
+  let affSb: any = null;
+  if (supabase) {
+    try {
+      const { data: sbAffiliate } = await supabase
+        .from('affiliates')
+        .select('*')
+        .or(`user_id.eq.${sbUser.id},normalized_email.eq.${cleanEmail},email.eq.${cleanEmail}`)
+        .maybeSingle();
+      if (sbAffiliate) {
+        affSb = sbAffiliate;
+        // Auto-link authenticated Supabase UID if not yet linked
+        if (!sbAffiliate.user_id && sbUser.id) {
+          try {
+            await supabase.from('affiliates').update({ user_id: sbUser.id }).eq('id', sbAffiliate.id);
+          } catch {
+            // Ignore if update fails
+          }
+        }
+      }
+    } catch (affErr) {
+      console.warn('Notice querying Supabase affiliates:', affErr);
+    }
+  }
+
+  const affLocal = dbManager.getAffiliateByEmail(cleanEmail) || dbManager.getAffiliateByUserId(sbUser.id);
+  if (affLocal && sbUser.id && (!affLocal.userId || affLocal.userId !== sbUser.id)) {
+    dbManager.linkAffiliateUserId(affLocal.id, sbUser.id);
+  }
+
+  const hasAffiliate = Boolean(affSb || affLocal);
+  const affiliateStatus = (affSb?.status || affLocal?.status) as 'Pending' | 'Approved' | 'Rejected' | 'Suspended' | 'Archived' | undefined;
+  const affiliateId = affSb?.id || affLocal?.id;
+  const affiliateCode = affSb?.referral_code || affLocal?.referralCode;
+
+  // Case A: Has Client Profile (Client role or Dual role Client + Affiliate)
+  if (clientProfile) {
+    const isActive = clientProfile.status === 'Active' && clientProfile.portal_status === 'Active';
+    return {
+      id: clientProfile.id,
+      email: clientProfile.email || cleanEmail,
+      fullName: clientProfile.contact_name || affLocal?.fullName || (sbUser.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
+      businessName: clientProfile.business_name || 'Management Client',
+      phone: clientProfile.phone || affLocal?.whatsapp || '',
+      role: isActive ? 'client' : 'pending',
+      isAffiliate: hasAffiliate,
+      affiliateStatus,
+      affiliateId,
+      affiliateCode,
+      avatarInitials: (clientProfile.contact_name || cleanEmail).slice(0, 2).toUpperCase(),
+      notificationsEnabled: {
+        projectMilestones: true,
+        supportReplies: true,
+        invoices: true,
+        maintenanceNotices: true,
+      },
+      createdAt: clientProfile.created_at || sbUser.created_at || new Date().toISOString(),
+    };
+  }
+
+  // Case B: Pure Affiliate (No Client Profile)
+  if (hasAffiliate) {
+    const affName = affSb?.full_name || affLocal?.fullName || (sbUser.user_metadata?.full_name as string) || cleanEmail.split('@')[0];
+    const affBusiness = affLocal?.businessName || affLocal?.promotionalPlatform || 'AVIO Affiliate Partner';
+    const affPhone = affLocal?.whatsapp || '';
+
+    return {
+      id: affiliateId || sbUser.id,
+      email: sbUser.email || cleanEmail,
+      fullName: affName,
+      businessName: affBusiness,
+      phone: affPhone,
+      role: 'affiliate',
+      isAffiliate: true,
+      affiliateStatus,
+      affiliateId,
+      affiliateCode,
+      avatarInitials: affName.slice(0, 2).toUpperCase(),
+      notificationsEnabled: {
+        projectMilestones: false,
+        supportReplies: false,
+        invoices: true,
+        maintenanceNotices: true,
+      },
+      createdAt: affSb?.created_at || affLocal?.createdAt || sbUser.created_at || new Date().toISOString(),
+    };
+  }
+
+  // Case C: Authenticated user awaiting onboarding or unassigned
+  return {
+    id: sbUser.id,
+    email: sbUser.email || cleanEmail,
+    fullName: (sbUser.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
+    businessName: 'Unassigned Client',
+    phone: '',
+    role: 'pending',
+    isAffiliate: false,
+    avatarInitials: cleanEmail.slice(0, 2).toUpperCase(),
+    notificationsEnabled: {
+      projectMilestones: true,
+      supportReplies: true,
+      invoices: true,
+      maintenanceNotices: true,
+    },
+    createdAt: sbUser.created_at || new Date().toISOString(),
+  };
+}
+
 export async function requirePortalAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -152,120 +326,8 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
       return res.status(401).json({ success: false, error: 'Session expired or invalid. Please sign in again.' });
     }
 
-    const cleanEmail = sbUser.email.toLowerCase().trim();
-
-    // Verify administrator authorization strictly via trusted JWT app_metadata or authoritative admin_users table
-    let isAdmin = sbUser.app_metadata?.role === 'admin';
-
-    if (!isAdmin) {
-      try {
-        const { data: adminRecord } = await supabase
-          .from('admin_users')
-          .select('id, email')
-          .or(`user_id.eq.${sbUser.id},email.eq.${cleanEmail}`)
-          .maybeSingle();
-        if (adminRecord) {
-          isAdmin = true;
-        }
-      } catch {
-        // Ignore if admin_users query fails
-      }
-    }
-
-    if (isAdmin) {
-      req.clientUser = {
-        id: sbUser.id,
-        email: sbUser.email,
-        fullName: (sbUser.user_metadata?.full_name as string) || 'AVIO Operations Admin',
-        businessName: 'AVIO CLOUD Engineering',
-        phone: '+27 (0) 11 000 0000',
-        role: 'admin',
-        avatarInitials: 'AC',
-        notificationsEnabled: {
-          projectMilestones: true,
-          supportReplies: true,
-          invoices: true,
-          maintenanceNotices: true,
-        },
-        createdAt: sbUser.created_at || new Date().toISOString(),
-      };
-      req.token = token;
-      return next();
-    }
-
-    // Verify client profile strictly from Supabase client_profiles
-    try {
-      const { data: dbProfile } = await supabase
-        .from('client_profiles')
-        .select('*')
-        .or(`user_id.eq.${sbUser.id},normalized_email.eq.${cleanEmail},email.eq.${cleanEmail}`)
-        .maybeSingle();
-
-      if (dbProfile) {
-        const isActive = dbProfile.status === 'Active' && dbProfile.portal_status === 'Active';
-        req.clientUser = {
-          id: dbProfile.id,
-          email: dbProfile.email,
-          fullName: dbProfile.contact_name,
-          businessName: dbProfile.business_name,
-          phone: dbProfile.phone || '',
-          role: isActive ? 'client' : 'pending',
-          avatarInitials: (dbProfile.contact_name || 'CL').slice(0, 2).toUpperCase(),
-          notificationsEnabled: {
-            projectMilestones: true,
-            supportReplies: true,
-            invoices: true,
-            maintenanceNotices: true,
-          },
-          createdAt: dbProfile.created_at,
-        };
-        req.token = token;
-        return next();
-      }
-    } catch (profileErr) {
-      console.warn('Notice querying client_profiles:', profileErr);
-    }
-
-    // Verify affiliate profile
-    const affLocal = dbManager.getAffiliateByEmail(cleanEmail) || dbManager.getAffiliateByUserId(sbUser.id);
-    if (affLocal && affLocal.status === 'Approved') {
-      req.clientUser = {
-        id: affLocal.id,
-        email: affLocal.email,
-        fullName: affLocal.fullName,
-        businessName: affLocal.promotionalPlatform || 'AVIO Affiliate',
-        phone: affLocal.whatsapp,
-        role: 'affiliate' as any,
-        avatarInitials: (affLocal.fullName || 'AF').slice(0, 2).toUpperCase(),
-        notificationsEnabled: {
-          projectMilestones: false,
-          supportReplies: false,
-          invoices: true,
-          maintenanceNotices: true,
-        },
-        createdAt: affLocal.createdAt,
-      };
-      req.token = token;
-      return next();
-    }
-
-    // Authenticated user awaiting onboarding or client profile creation
-    req.clientUser = {
-      id: sbUser.id,
-      email: sbUser.email,
-      fullName: (sbUser.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
-      businessName: 'Unassigned Client',
-      phone: '',
-      role: 'pending',
-      avatarInitials: cleanEmail.slice(0, 2).toUpperCase(),
-      notificationsEnabled: {
-        projectMilestones: true,
-        supportReplies: true,
-        invoices: true,
-        maintenanceNotices: true,
-      },
-      createdAt: sbUser.created_at || new Date().toISOString(),
-    };
+    const userPayload = await resolvePortalUserProfile(sbUser, supabase);
+    req.clientUser = userPayload;
     req.token = token;
     return next();
   } catch (sbErr) {
@@ -285,10 +347,53 @@ export function requireAffiliateAuth(req: AuthenticatedRequest, res: Response, n
   if (!req.clientUser) {
     return res.status(401).json({ success: false, error: 'Unauthorized: Authentication required.' });
   }
-  if ((req.clientUser.role as string) !== 'affiliate' && req.clientUser.role !== 'admin') {
-    return res.status(403).json({ success: false, error: 'Access restricted: Approved affiliate account required.' });
+  if (req.clientUser.role === 'admin') {
+    return next();
   }
-  next();
+
+  const isApproved =
+    (req.clientUser.role === 'affiliate' && (req.clientUser.affiliateStatus === 'Approved' || !req.clientUser.affiliateStatus)) ||
+    (Boolean(req.clientUser.isAffiliate) && req.clientUser.affiliateStatus === 'Approved');
+
+  if (isApproved) {
+    return next();
+  }
+
+  const status = req.clientUser.affiliateStatus;
+  if (status === 'Pending') {
+    return res.status(403).json({
+      success: false,
+      error: 'Access restricted: Your affiliate partner application is currently under review by our executive partnerships team.',
+      affiliateStatus: 'Pending',
+    });
+  }
+  if (status === 'Rejected') {
+    return res.status(403).json({
+      success: false,
+      error: 'Access restricted: Your affiliate partner application was not approved.',
+      affiliateStatus: 'Rejected',
+    });
+  }
+  if (status === 'Suspended') {
+    return res.status(403).json({
+      success: false,
+      error: 'Access restricted: Your affiliate partner account is currently suspended. Please contact partnerships@aviocloud.co.za.',
+      affiliateStatus: 'Suspended',
+    });
+  }
+  if (status === 'Archived') {
+    return res.status(403).json({
+      success: false,
+      error: 'Access restricted: Your affiliate partner account has been archived.',
+      affiliateStatus: 'Archived',
+    });
+  }
+
+  return res.status(403).json({
+    success: false,
+    error: 'Access restricted: Approved affiliate account required. You do not currently hold an affiliate partner account.',
+    affiliateStatus: 'NonAffiliate',
+  });
 }
 
 export function requireActiveClientAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -349,85 +454,7 @@ portalRouter.post('/auth/login', authLoginLimiter, async (req: Request, res: Res
     }
 
     // Verify administrator authorization strictly via trusted JWT app_metadata or authoritative admin_users table
-    let isAdmin = authData.user.app_metadata?.role === 'admin';
-
-    if (!isAdmin) {
-      try {
-        const { data: adminRecord } = await supabase
-          .from('admin_users')
-          .select('id, email')
-          .or(`user_id.eq.${authData.user.id},email.eq.${cleanEmail}`)
-          .maybeSingle();
-        if (adminRecord) {
-          isAdmin = true;
-        }
-      } catch {
-        // Ignore if admin_users query fails
-      }
-    }
-
-    let userPayload: UserProfile;
-
-    if (isAdmin) {
-      userPayload = {
-        id: authData.user.id,
-        email: authData.user.email || cleanEmail,
-        fullName: (authData.user.user_metadata?.full_name as string) || 'AVIO Operations Admin',
-        businessName: 'AVIO CLOUD Engineering',
-        phone: '+27 (0) 11 000 0000',
-        role: 'admin',
-        avatarInitials: 'AC',
-        notificationsEnabled: {
-          projectMilestones: true,
-          supportReplies: true,
-          invoices: true,
-          maintenanceNotices: true,
-        },
-        createdAt: authData.user.created_at,
-      };
-    } else {
-      // Check client profile in Supabase
-      let clientData: any = null;
-      try {
-        const { data: dbProfile } = await supabase
-          .from('client_profiles')
-          .select('*')
-          .or(`user_id.eq.${authData.user.id},email.eq.${cleanEmail},normalized_email.eq.${cleanEmail}`)
-          .maybeSingle();
-        if (dbProfile) {
-          clientData = {
-            id: dbProfile.id,
-            email: dbProfile.email || cleanEmail,
-            contactName: dbProfile.contact_name,
-            businessName: dbProfile.business_name,
-            phone: dbProfile.phone || '',
-            status: dbProfile.status,
-            portalStatus: dbProfile.portal_status,
-            createdAt: dbProfile.created_at,
-          };
-        }
-      } catch {
-        // Ignore if client_profiles query fails
-      }
-
-      const isActive = clientData?.status === 'Active' && clientData?.portalStatus === 'Active';
-      userPayload = {
-        id: clientData?.id || authData.user.id,
-        email: authData.user.email || cleanEmail,
-        fullName: clientData?.contactName || (authData.user.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
-        businessName: clientData?.businessName || 'Management Client',
-        phone: clientData?.phone || '',
-        role: isActive ? 'client' : 'pending',
-        avatarInitials: (clientData?.contactName || cleanEmail).slice(0, 2).toUpperCase(),
-        notificationsEnabled: {
-          projectMilestones: true,
-          supportReplies: true,
-          invoices: true,
-          maintenanceNotices: true,
-        },
-        createdAt: clientData?.createdAt || authData.user.created_at,
-      };
-    }
+    const userPayload = await resolvePortalUserProfile(authData.user, supabase);
 
     return res.status(200).json({
       success: true,
@@ -1997,8 +2024,8 @@ portalRouter.post('/admin/payments/gateway-webhook-simulate', requirePortalAuth,
 // GET /api/portal/affiliates/me: Profile of authenticated affiliate
 portalRouter.get('/affiliates/me', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const affiliateId = req.clientUser!.id;
-    const affiliate = dbManager.getAffiliateById(affiliateId);
+    const affiliateId = getTargetAffiliateId(req.clientUser!);
+    const affiliate = dbManager.getAffiliateById(affiliateId) || dbManager.getAffiliateByUserId(req.clientUser!.id);
     if (!affiliate) {
       return res.status(404).json({ success: false, error: 'Affiliate profile not found.' });
     }
@@ -2011,7 +2038,7 @@ portalRouter.get('/affiliates/me', requirePortalAuth, requireAffiliateAuth, asyn
 // GET /api/portal/affiliates/overview: 4 key metrics, earnings breakdown, referral link
 portalRouter.get('/affiliates/overview', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const affiliateId = req.clientUser!.id;
+    const affiliateId = getTargetAffiliateId(req.clientUser!);
     const overview = dbManager.getAffiliatePortalOverview(affiliateId);
     if (!overview) {
       return res.status(404).json({ success: false, error: 'Affiliate not found.' });
@@ -2025,7 +2052,7 @@ portalRouter.get('/affiliates/overview', requirePortalAuth, requireAffiliateAuth
 // GET /api/portal/affiliates/referrals: List of customer referrals (strictly masked for client privacy)
 portalRouter.get('/affiliates/referrals', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const affiliateId = req.clientUser!.id;
+    const affiliateId = getTargetAffiliateId(req.clientUser!);
     const referrals = dbManager.getAffiliateReferralsList(affiliateId);
     return res.status(200).json({ success: true, referrals });
   } catch (err: any) {
@@ -2036,7 +2063,7 @@ portalRouter.get('/affiliates/referrals', requirePortalAuth, requireAffiliateAut
 // GET /api/portal/affiliates/commissions: List of commissions
 portalRouter.get('/affiliates/commissions', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const affiliateId = req.clientUser!.id;
+    const affiliateId = getTargetAffiliateId(req.clientUser!);
     const commissions = dbManager.getAffiliateCommissionsList(affiliateId);
     return res.status(200).json({ success: true, commissions });
   } catch (err: any) {
@@ -2047,7 +2074,7 @@ portalRouter.get('/affiliates/commissions', requirePortalAuth, requireAffiliateA
 // GET /api/portal/affiliates/payouts: List of EFT payout records
 portalRouter.get('/affiliates/payouts', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const affiliateId = req.clientUser!.id;
+    const affiliateId = getTargetAffiliateId(req.clientUser!);
     const payouts = dbManager.getAffiliatePayoutsList(affiliateId);
     return res.status(200).json({ success: true, payouts });
   } catch (err: any) {
@@ -2058,8 +2085,8 @@ portalRouter.get('/affiliates/payouts', requirePortalAuth, requireAffiliateAuth,
 // GET /api/portal/affiliates/payout-details: Fetch saved EFT banking details (POPIA masked)
 portalRouter.get('/affiliates/payout-details', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const affiliateId = req.clientUser!.id;
-    const affiliate = dbManager.getAffiliateById(affiliateId);
+    const affiliateId = getTargetAffiliateId(req.clientUser!);
+    const affiliate = dbManager.getAffiliateById(affiliateId) || dbManager.getAffiliateByUserId(req.clientUser!.id);
     if (!affiliate) {
       return res.status(404).json({ success: false, error: 'Affiliate not found.' });
     }
@@ -2084,7 +2111,7 @@ portalRouter.get('/affiliates/payout-details', requirePortalAuth, requireAffilia
 // POST / PUT /api/portal/affiliates/payout-details: Update EFT banking details
 const handleUpdatePayoutDetails = async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const affiliateId = req.clientUser!.id;
+    const affiliateId = getTargetAffiliateId(req.clientUser!);
     const { bankName, accountHolder, accountNumber, branchCode, accountType } = req.body || {};
     const result = dbManager.updateAffiliatePayoutDetails(affiliateId, {
       bankName,
@@ -2227,6 +2254,53 @@ portalRouter.post('/admin/affiliates/payments/:paymentId/reverse', requirePortal
   }
 });
 
+// POST /api/portal/admin/affiliates/bulk-status: Bulk approve, reject, suspend, or archive affiliates
+portalRouter.post('/admin/affiliates/bulk-status', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const { affiliateIds, status, reviewNotes } = req.body || {};
+
+    if (!Array.isArray(affiliateIds) || affiliateIds.length === 0) {
+      return res.status(400).json({ success: false, error: 'Please select at least one affiliate partner.' });
+    }
+
+    if (!status || !['Approved', 'Rejected', 'Suspended', 'Pending', 'Archived'].includes(status)) {
+      return res.status(400).json({ success: false, error: 'Valid status (Approved, Rejected, Suspended, Pending, Archived) is required.' });
+    }
+
+    const result = dbManager.bulkUpdateAffiliateStatus(affiliateIds, status, reviewNotes, adminUser);
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+
+    return res.status(200).json({
+      success: true,
+      updatedCount: result.updatedCount,
+      affiliates: result.affiliates,
+      message: `Successfully updated ${result.updatedCount} partner(s) to ${status}.`,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error executing bulk status update.' });
+  }
+});
+
+// GET /api/portal/admin/affiliates/export: Clean CSV export of affiliate partner database
+portalRouter.get('/admin/affiliates/export', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { search, status } = req.query;
+    const result = dbManager.exportAffiliatesData({
+      search: search ? String(search) : undefined,
+      status: status ? String(status) : undefined,
+    });
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    return res.status(200).send(result.csv);
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error exporting affiliate data.' });
+  }
+});
+
 // GET /api/portal/admin/affiliates: Filterable and paginated affiliates list
 portalRouter.get('/admin/affiliates', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -2284,6 +2358,48 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
     return res.status(200).json({ success: true, affiliate: result.affiliate, message: `Affiliate marked as ${status}.` });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error updating affiliate status.' });
+  }
+});
+
+// POST /api/portal/admin/affiliates/:id/archive: Archive an affiliate partner
+portalRouter.post('/admin/affiliates/:id/archive', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const result = dbManager.archiveAffiliate(req.params.id, adminUser);
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.status(200).json({ success: true, affiliate: result.affiliate, message: 'Partner account archived successfully.' });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error archiving partner.' });
+  }
+});
+
+// POST /api/portal/admin/affiliates/:id/restore: Restore an archived affiliate partner
+portalRouter.post('/admin/affiliates/:id/restore', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const result = dbManager.restoreAffiliate(req.params.id, adminUser);
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.status(200).json({ success: true, affiliate: result.affiliate, message: 'Archived partner account restored successfully.' });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error restoring partner.' });
+  }
+});
+
+// DELETE /api/portal/admin/affiliates/:id: Safe permanent deletion (blocks if linked financial history exists)
+portalRouter.delete('/admin/affiliates/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const result = dbManager.deleteAffiliateSafely(req.params.id, adminUser);
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.status(200).json({ success: true, message: result.message });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error deleting partner.' });
   }
 });
 

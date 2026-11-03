@@ -138,26 +138,65 @@ export function Header() {
         <div className="hidden md:flex items-center gap-3 shrink-0">
           <ThemeToggle />
 
-          {user && user.role === 'client' ? (
-            <Link
-              href="/portal"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold tracking-wide bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] transition-all shadow-xs"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>
-              <span>Client Portal</span>
-            </Link>
-          ) : (
-            <Link
-              href="/login"
-              className={`inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-semibold tracking-wide transition-all duration-200 whitespace-nowrap shrink-0 border ${
-                isActive('/login')
-                  ? 'bg-[#171717] dark:bg-[#202020] text-[#F5F5F5] border-[#171717] dark:border-[#F5F5F5]'
-                  : 'bg-[#FFFFFF] dark:bg-[#141414] hover:bg-[#F1F1F1] dark:hover:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] shadow-xs'
-              }`}
-            >
-              <span>Login</span>
-            </Link>
-          )}
+          {(() => {
+            const isAffiliateRoute = path === '/affiliates' || path.startsWith('/affiliate');
+            if (isAffiliateRoute) {
+              const isApprovedAffiliate = Boolean(
+                user &&
+                  (user.role === 'admin' ||
+                    (user.role === 'affiliate' && (user.affiliateStatus === 'Approved' || !user.affiliateStatus)) ||
+                    (user.isAffiliate && user.affiliateStatus === 'Approved'))
+              );
+              if (isApprovedAffiliate) {
+                return (
+                  <Link
+                    href="/affiliate/dashboard"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold tracking-wide bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] transition-all shadow-xs"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>
+                    <span>Affiliate Portal</span>
+                  </Link>
+                );
+              }
+              return (
+                <Link
+                  href="/affiliate/login"
+                  className={`inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-semibold tracking-wide transition-all duration-200 whitespace-nowrap shrink-0 border ${
+                    isActive('/affiliate/login') || isActive('/affiliate')
+                      ? 'bg-[#171717] dark:bg-[#202020] text-[#F5F5F5] border-[#171717] dark:border-[#F5F5F5]'
+                      : 'bg-[#FFFFFF] dark:bg-[#141414] hover:bg-[#F1F1F1] dark:hover:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] shadow-xs'
+                  }`}
+                >
+                  <span>Affiliate Login</span>
+                </Link>
+              );
+            }
+
+            if (user && user.role === 'client') {
+              return (
+                <Link
+                  href="/portal"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold tracking-wide bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] transition-all shadow-xs"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>
+                  <span>Client Portal</span>
+                </Link>
+              );
+            }
+
+            return (
+              <Link
+                href="/login"
+                className={`inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-semibold tracking-wide transition-all duration-200 whitespace-nowrap shrink-0 border ${
+                  isActive('/login')
+                    ? 'bg-[#171717] dark:bg-[#202020] text-[#F5F5F5] border-[#171717] dark:border-[#F5F5F5]'
+                    : 'bg-[#FFFFFF] dark:bg-[#141414] hover:bg-[#F1F1F1] dark:hover:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] shadow-xs'
+                }`}
+              >
+                <span>Client Login</span>
+              </Link>
+            );
+          })()}
         </div>
 
         {/* Mobile Header: Theme Toggle + Hamburger Button */}
@@ -221,24 +260,61 @@ export function Header() {
                 <ThemeToggle showLabel={true} />
               </div>
 
-              {user && user.role === 'client' ? (
-                <Link
-                  href="/portal"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] text-sm font-bold tracking-wide transition-colors shadow-xs"
-                >
-                  <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
-                  <span>Open Client Portal</span>
-                </Link>
-              ) : (
-                <Link
-                  href="/login"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="w-full flex items-center justify-center py-3.5 rounded-xl bg-[#171717] dark:bg-[#141414] hover:bg-[#303030] dark:hover:bg-[#202020] text-[#F5F5F5] text-sm font-semibold tracking-wide border border-[#171717] dark:border-[#303030] transition-colors"
-                >
-                  <span>Login</span>
-                </Link>
-              )}
+              {(() => {
+                const isAffiliateRoute = path === '/affiliates' || path.startsWith('/affiliate');
+                if (isAffiliateRoute) {
+                  const isApprovedAffiliate = Boolean(
+                    user &&
+                      (user.role === 'admin' ||
+                        (user.role === 'affiliate' && (user.affiliateStatus === 'Approved' || !user.affiliateStatus)) ||
+                        (user.isAffiliate && user.affiliateStatus === 'Approved'))
+                  );
+                  if (isApprovedAffiliate) {
+                    return (
+                      <Link
+                        href="/affiliate/dashboard"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] text-sm font-bold tracking-wide transition-colors shadow-xs"
+                      >
+                        <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
+                        <span>Open Affiliate Portal</span>
+                      </Link>
+                    );
+                  }
+                  return (
+                    <Link
+                      href="/affiliate/login"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="w-full flex items-center justify-center py-3.5 rounded-xl bg-[#171717] dark:bg-[#141414] hover:bg-[#303030] dark:hover:bg-[#202020] text-[#F5F5F5] text-sm font-semibold tracking-wide border border-[#171717] dark:border-[#303030] transition-colors"
+                    >
+                      <span>Affiliate Login</span>
+                    </Link>
+                  );
+                }
+
+                if (user && user.role === 'client') {
+                  return (
+                    <Link
+                      href="/portal"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] text-sm font-bold tracking-wide transition-colors shadow-xs"
+                    >
+                      <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
+                      <span>Open Client Portal</span>
+                    </Link>
+                  );
+                }
+
+                return (
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="w-full flex items-center justify-center py-3.5 rounded-xl bg-[#171717] dark:bg-[#141414] hover:bg-[#303030] dark:hover:bg-[#202020] text-[#F5F5F5] text-sm font-semibold tracking-wide border border-[#171717] dark:border-[#303030] transition-colors"
+                  >
+                    <span>Client Login</span>
+                  </Link>
+                );
+              })()}
             </div>
           </div>,
           document.body

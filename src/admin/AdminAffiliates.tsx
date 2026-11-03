@@ -3,7 +3,6 @@ import { usePortalAuth } from '../context/PortalAuthContext';
 import { useTheme } from '../context/ThemeContext';
 import {
   Search,
-  Filter,
   CheckCircle2,
   XCircle,
   AlertCircle,
@@ -15,24 +14,29 @@ import {
   Copy,
   Check,
   X,
-  Share2,
   ShieldCheck,
   UserCheck,
   Clock,
-  Sparkles,
   RefreshCw,
   Ban,
   Percent,
   TrendingUp,
-  FileText,
   DollarSign,
   CreditCard,
   Settings,
-  ArrowUpRight,
   CheckSquare,
   Square,
-  ChevronRight,
   AlertTriangle,
+  Archive,
+  RotateCcw,
+  Trash2,
+  Download,
+  MoreVertical,
+  Eye,
+  ChevronDown,
+  Layers,
+  History,
+  FileSpreadsheet,
 } from 'lucide-react';
 
 export interface AffiliateItem {
@@ -51,11 +55,15 @@ export interface AffiliateItem {
   preferredContactMethod?: string;
   termsAccepted?: boolean;
   referralCode: string;
-  status: 'Pending' | 'Approved' | 'Rejected' | 'Suspended';
+  status: 'Pending' | 'Approved' | 'Rejected' | 'Suspended' | 'Archived';
+  archived?: boolean;
+  archivedAt?: string;
   reviewNotes?: string;
   clicksCount?: number;
   referralsCount?: number;
   convertedCount?: number;
+  approvedUnpaidCents?: number;
+  totalPaidCents?: number;
   createdAt: string;
   updatedAt: string;
   approvedAt?: string;
@@ -86,7 +94,7 @@ export interface CommissionItem {
   affiliateId: string;
   affiliateName?: string;
   affiliateEmail?: string;
-  referralId: string;
+  referralId?: string;
   paymentId?: string;
   invoiceId?: string;
   paymentAmountCents: number;
@@ -128,10 +136,10 @@ export interface ProgrammeSettings {
 }
 
 export function AdminAffiliates() {
-  const { token, user } = usePortalAuth();
+  const { token } = usePortalAuth();
   const { isDark } = useTheme();
 
-  // Active top-level subtab
+  // Subtabs
   const [activeTab, setActiveTab] = useState<'partners' | 'commissions' | 'payouts' | 'settings'>('partners');
 
   // Overview metrics
@@ -151,14 +159,31 @@ export function AdminAffiliates() {
   const [isLoadingPartners, setIsLoadingPartners] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [selectedAffiliateIds, setSelectedAffiliateIds] = useState<string[]>([]);
+  
+  // Single Affiliate Dossier Modal state
   const [selectedAffiliate, setSelectedAffiliate] = useState<AffiliateItem | null>(null);
+  const [dossierTab, setDossierTab] = useState<'overview' | 'referrals' | 'commissions' | 'payouts' | 'audit'>('overview');
   const [detailReferrals, setDetailReferrals] = useState<any[]>([]);
+  const [detailCommissions, setDetailCommissions] = useState<any[]>([]);
+  const [detailPayouts, setDetailPayouts] = useState<any[]>([]);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
-  const [copiedLink, setCopiedLink] = useState<string | null>(null);
-  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  
+  // Review notes state
   const [editNotes, setEditNotes] = useState('');
   const [isSavingNotes, setIsSavingNotes] = useState(false);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+
+  // Bulk action modals & inputs
+  const [bulkNotesModalOpen, setBulkNotesModalOpen] = useState(false);
+  const [bulkActionTargetStatus, setBulkActionTargetStatus] = useState<'Approved' | 'Rejected' | 'Suspended' | 'Archived'>('Approved');
+  const [bulkNotesInput, setBulkNotesInput] = useState('');
+  const [isExecutingBulk, setIsExecutingBulk] = useState(false);
+
+  // Deletion modal state
+  const [deleteTargetAffiliate, setDeleteTargetAffiliate] = useState<AffiliateItem | null>(null);
+  const [isDeletingAffiliate, setIsDeletingAffiliate] = useState(false);
+  const [deletionBlockedReason, setDeletionBlockedReason] = useState<string | null>(null);
 
   // Commissions state
   const [commissions, setCommissions] = useState<CommissionItem[]>([]);
@@ -175,7 +200,6 @@ export function AdminAffiliates() {
   const [bankReferenceInput, setBankReferenceInput] = useState('');
   const [payoutNotesInput, setPayoutNotesInput] = useState('');
   const [isExecutingPayout, setIsExecutingPayout] = useState(false);
-  const [recentPayouts, setRecentPayouts] = useState<PayoutRecord[]>([]);
 
   // Settings state
   const [settings, setSettings] = useState<ProgrammeSettings>({
@@ -188,7 +212,11 @@ export function AdminAffiliates() {
   const [isLoadingSettings, setIsLoadingSettings] = useState(false);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
 
-  // Global notification notices
+  // Clipboard copy helpers
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
+
+  // Global notifications
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
 
@@ -291,13 +319,72 @@ export function AdminAffiliates() {
     }
   }, [activeTab, commissionStatusFilter]);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    fetchAffiliates();
+  // Bulk selection logic
+  const handleToggleSelectAll = () => {
+    if (selectedAffiliateIds.length === affiliates.length && affiliates.length > 0) {
+      setSelectedAffiliateIds([]);
+    } else {
+      setSelectedAffiliateIds(affiliates.map((a) => a.id));
+    }
   };
 
-  const openAffiliateDetail = async (aff: AffiliateItem) => {
+  const handleToggleSelectRow = (id: string) => {
+    if (selectedAffiliateIds.includes(id)) {
+      setSelectedAffiliateIds(selectedAffiliateIds.filter((item) => item !== id));
+    } else {
+      setSelectedAffiliateIds([...selectedAffiliateIds, id]);
+    }
+  };
+
+  const handleExecuteBulkStatusUpdate = async (status: 'Approved' | 'Rejected' | 'Suspended' | 'Archived', notes?: string) => {
+    if (selectedAffiliateIds.length === 0) return;
+    setIsExecutingBulk(true);
+    setSuccessNotice(null);
+    setErrorNotice(null);
+
+    try {
+      const res = await fetch('/api/portal/admin/affiliates/bulk-status', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          affiliateIds: selectedAffiliateIds,
+          status,
+          reviewNotes: notes?.trim() || undefined,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to update partner statuses in bulk.');
+      }
+
+      setSuccessNotice(`Updated ${data.updatedCount} partner(s) to status '${status}'.`);
+      setSelectedAffiliateIds([]);
+      setBulkNotesModalOpen(false);
+      setBulkNotesInput('');
+      fetchAffiliates();
+      fetchOverview();
+    } catch (err: any) {
+      setErrorNotice(err.message || 'Error processing bulk action.');
+    } finally {
+      setIsExecutingBulk(false);
+    }
+  };
+
+  const handleExportData = () => {
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.append('search', searchQuery.trim());
+    if (statusFilter !== 'All') params.append('status', statusFilter);
+
+    window.open(`/api/portal/admin/affiliates/export?${params.toString()}`, '_blank');
+  };
+
+  const openAffiliateDetail = async (aff: AffiliateItem, defaultTab: 'overview' | 'referrals' | 'commissions' | 'payouts' | 'audit' = 'overview') => {
     setSelectedAffiliate(aff);
+    setDossierTab(defaultTab);
     setEditNotes(aff.reviewNotes || '');
     setLoadingDetail(true);
     setSuccessNotice(null);
@@ -310,23 +397,24 @@ export function AdminAffiliates() {
       const data = await res.json();
       if (res.ok && data.success) {
         setDetailReferrals(data.referrals || []);
+        setDetailCommissions(data.commissions || []);
+        setDetailPayouts(data.payouts || []);
         if (data.affiliate) setSelectedAffiliate(data.affiliate);
       }
     } catch (err) {
-      console.warn('Error fetching affiliate detail referrals:', err);
+      console.warn('Error fetching affiliate detail dossier:', err);
     } finally {
       setLoadingDetail(false);
     }
   };
 
-  const handleUpdateStatus = async (newStatus: 'Approved' | 'Rejected' | 'Suspended') => {
-    if (!selectedAffiliate) return;
+  const handleUpdateSingleStatus = async (affId: string, newStatus: 'Approved' | 'Rejected' | 'Suspended') => {
     setIsUpdatingStatus(true);
     setSuccessNotice(null);
     setErrorNotice(null);
 
     try {
-      const res = await fetch(`/api/portal/admin/affiliates/${selectedAffiliate.id}/status`, {
+      const res = await fetch(`/api/portal/admin/affiliates/${affId}/status`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -340,17 +428,113 @@ export function AdminAffiliates() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to update affiliate status.');
+        throw new Error(data.error || 'Failed to update partner status.');
       }
 
-      setSuccessNotice(`Affiliate status updated to ${newStatus}.`);
-      setSelectedAffiliate(data.affiliate);
+      setSuccessNotice(`Partner status updated to '${newStatus}'.`);
+      if (selectedAffiliate && selectedAffiliate.id === affId) {
+        setSelectedAffiliate(data.affiliate);
+      }
       fetchAffiliates();
       fetchOverview();
     } catch (err: any) {
-      setErrorNotice(err.message || 'Error updating affiliate status.');
+      setErrorNotice(err.message || 'Error updating status.');
     } finally {
       setIsUpdatingStatus(false);
+    }
+  };
+
+  const handleArchiveSingle = async (affId: string) => {
+    setIsUpdatingStatus(true);
+    setSuccessNotice(null);
+    setErrorNotice(null);
+
+    try {
+      const res = await fetch(`/api/portal/admin/affiliates/${affId}/archive`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to archive partner.');
+      }
+
+      setSuccessNotice('Partner archived successfully.');
+      if (selectedAffiliate && selectedAffiliate.id === affId) {
+        setSelectedAffiliate(data.affiliate);
+      }
+      fetchAffiliates();
+      fetchOverview();
+    } catch (err: any) {
+      setErrorNotice(err.message || 'Error archiving partner.');
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
+  const handleRestoreSingle = async (affId: string) => {
+    setIsUpdatingStatus(true);
+    setSuccessNotice(null);
+    setErrorNotice(null);
+
+    try {
+      const res = await fetch(`/api/portal/admin/affiliates/${affId}/restore`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to restore partner.');
+      }
+
+      setSuccessNotice('Archived partner restored successfully.');
+      if (selectedAffiliate && selectedAffiliate.id === affId) {
+        setSelectedAffiliate(data.affiliate);
+      }
+      fetchAffiliates();
+      fetchOverview();
+    } catch (err: any) {
+      setErrorNotice(err.message || 'Error restoring partner.');
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
+  const handleDeleteSingle = async (aff: AffiliateItem) => {
+    setDeleteTargetAffiliate(aff);
+    setDeletionBlockedReason(null);
+  };
+
+  const confirmDeleteSingle = async () => {
+    if (!deleteTargetAffiliate) return;
+    setIsDeletingAffiliate(true);
+    setDeletionBlockedReason(null);
+
+    try {
+      const res = await fetch(`/api/portal/admin/affiliates/${deleteTargetAffiliate.id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setDeletionBlockedReason(data.error || 'Cannot delete affiliate due to linked records.');
+        return;
+      }
+
+      setSuccessNotice(`Partner ${deleteTargetAffiliate.fullName} permanently deleted.`);
+      if (selectedAffiliate?.id === deleteTargetAffiliate.id) {
+        setSelectedAffiliate(null);
+      }
+      setDeleteTargetAffiliate(null);
+      fetchAffiliates();
+      fetchOverview();
+    } catch (err: any) {
+      setDeletionBlockedReason(err.message || 'Error deleting partner.');
+    } finally {
+      setIsDeletingAffiliate(false);
     }
   };
 
@@ -367,14 +551,12 @@ export function AdminAffiliates() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          notes: editNotes.trim(),
-        }),
+        body: JSON.stringify({ notes: editNotes.trim() }),
       });
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to save review notes.');
+        throw new Error(data.error || 'Failed to save notes.');
       }
 
       setSuccessNotice('Internal review notes saved.');
@@ -505,7 +687,6 @@ export function AdminAffiliates() {
     }
   };
 
-  // Settings save action
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSavingSettings(true);
@@ -553,21 +734,21 @@ export function AdminAffiliates() {
     switch (status) {
       case 'Approved':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-            <CheckCircle2 className="w-3 h-3" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
             Approved
           </span>
         );
       case 'Pending':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-            <Clock className="w-3 h-3" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
             Pending Review
           </span>
         );
       case 'Paid':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
             <Check className="w-3 h-3" />
             Paid
           </span>
@@ -575,28 +756,35 @@ export function AdminAffiliates() {
       case 'Rejected':
       case 'Disputed':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
             <XCircle className="w-3 h-3" />
             {status}
           </span>
         );
       case 'Reversed':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-500/10 text-neutral-600 dark:text-neutral-400 border border-neutral-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-500/10 text-neutral-600 dark:text-neutral-400 border border-neutral-500/20">
             <Ban className="w-3 h-3" />
             Reversed
           </span>
         );
       case 'Suspended':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
             <Ban className="w-3 h-3" />
             Suspended
           </span>
         );
+      case 'Archived':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-500/10 text-neutral-500 dark:text-neutral-400 border border-neutral-500/20">
+            <Archive className="w-3 h-3" />
+            Archived
+          </span>
+        );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-500/10 text-neutral-600 dark:text-neutral-400">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-500/10 text-neutral-600 dark:text-neutral-400">
             {status}
           </span>
         );
@@ -743,10 +931,78 @@ export function AdminAffiliates() {
       {/* TAB 1: PARTNERS & APPLICATIONS */}
       {activeTab === 'partners' && (
         <div className="space-y-4">
+          {/* Floating / Sticky Bulk Action Toolbar */}
+          {selectedAffiliateIds.length > 0 && (
+            <div className="p-3 px-4 rounded-2xl bg-[#171717] dark:bg-[#1E1E1E] text-white shadow-lg flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-200 border border-[#303030]">
+              <div className="flex items-center gap-3">
+                <span className="px-2.5 py-1 rounded-lg bg-[#303030] text-xs font-mono font-bold">
+                  {selectedAffiliateIds.length} partner{selectedAffiliateIds.length > 1 ? 's' : ''} selected
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedAffiliateIds([])}
+                  className="text-xs text-[#A3A3A3] hover:text-white underline cursor-pointer"
+                >
+                  Deselect All
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleExecuteBulkStatusUpdate('Approved')}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Approve Selected</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBulkActionTargetStatus('Rejected');
+                    setBulkNotesModalOpen(true);
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-red-600/80 hover:bg-red-600 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <XCircle className="w-3.5 h-3.5" />
+                  <span>Reject Selected</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleExecuteBulkStatusUpdate('Suspended')}
+                  className="px-3 py-1.5 rounded-xl bg-purple-600/80 hover:bg-purple-600 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Ban className="w-3.5 h-3.5" />
+                  <span>Suspend Selected</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleExecuteBulkStatusUpdate('Archived')}
+                  className="px-3 py-1.5 rounded-xl bg-neutral-700 hover:bg-neutral-600 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Archive className="w-3.5 h-3.5" />
+                  <span>Archive Selected</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExportData}
+                  className="px-3 py-1.5 rounded-xl border border-[#404040] hover:bg-[#303030] text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export Selected</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Filter Bar */}
           <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-1.5">
-              {(['All', 'Pending', 'Approved', 'Rejected', 'Suspended'] as const).map((tab) => (
+              {(['All', 'Pending', 'Approved', 'Rejected', 'Suspended', 'Archived'] as const).map((tab) => (
                 <button
                   key={tab}
                   type="button"
@@ -768,7 +1024,7 @@ export function AdminAffiliates() {
             </div>
 
             <div className="flex items-center gap-2">
-              <form onSubmit={handleSearchSubmit} className="relative flex-1 sm:w-64">
+              <div className="relative flex-1 sm:w-64">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#858585]" />
                 <input
                   type="text"
@@ -777,7 +1033,16 @@ export function AdminAffiliates() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#FAFAFA] dark:bg-[#1E1E1E] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
                 />
-              </form>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleExportData}
+                title="Export Data CSV"
+                className="p-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#1E1E1E] text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5] cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+              </button>
 
               <button
                 type="button"
@@ -790,7 +1055,7 @@ export function AdminAffiliates() {
             </div>
           </div>
 
-          {/* Partners Table */}
+          {/* Compact Table */}
           <div className="rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-xs overflow-hidden">
             {isLoadingPartners ? (
               <div className="p-12 text-center flex flex-col items-center justify-center gap-2 text-[#858585]">
@@ -812,106 +1077,191 @@ export function AdminAffiliates() {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#FAFAFA] dark:bg-[#1A1A1A] border-b border-[#E2E2E2] dark:border-[#303030] text-[#858585] dark:text-[#737373] font-mono uppercase tracking-wider text-[11px]">
                     <tr>
-                      <th className="py-3 px-4 font-semibold">Applicant</th>
-                      <th className="py-3 px-4 font-semibold">Channel & Platform</th>
-                      <th className="py-3 px-4 font-semibold">Referral Code</th>
+                      <th className="py-3 px-3 w-10 text-center">
+                        <button
+                          type="button"
+                          onClick={handleToggleSelectAll}
+                          className="text-[#858585] hover:text-[#171717] dark:hover:text-white cursor-pointer"
+                        >
+                          {selectedAffiliateIds.length === affiliates.length && affiliates.length > 0 ? (
+                            <CheckSquare className="w-4 h-4 text-emerald-500" />
+                          ) : (
+                            <Square className="w-4 h-4" />
+                          )}
+                        </button>
+                      </th>
+                      <th className="py-3 px-4 font-semibold">Partner & Contact</th>
+                      <th className="py-3 px-4 font-semibold">Channel & Code</th>
                       <th className="py-3 px-4 font-semibold">Status</th>
                       <th className="py-3 px-4 font-semibold">Performance</th>
-                      <th className="py-3 px-4 font-semibold">Applied</th>
-                      <th className="py-3 px-4 text-right font-semibold">Action</th>
+                      <th className="py-3 px-4 text-right font-semibold">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E2E2] dark:divide-[#303030] text-[#171717] dark:text-[#F5F5F5]">
                     {affiliates.map((aff) => {
-                      const refLink = `https://www.aviocloud.space/?ref=${aff.referralCode}`;
+                      const isSelected = selectedAffiliateIds.includes(aff.id);
                       return (
                         <tr
                           key={aff.id}
-                          className="hover:bg-[#FAFAFA] dark:hover:bg-[#1A1A1A] transition-colors"
+                          className={`hover:bg-[#FAFAFA] dark:hover:bg-[#1A1A1A] transition-colors ${
+                            isSelected ? 'bg-[#171717]/5 dark:bg-[#F5F5F5]/5' : ''
+                          }`}
                         >
+                          <td className="py-3.5 px-3 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleSelectRow(aff.id)}
+                              className="text-[#858585] hover:text-[#171717] dark:hover:text-white cursor-pointer"
+                            >
+                              {isSelected ? (
+                                <CheckSquare className="w-4 h-4 text-emerald-500" />
+                              ) : (
+                                <Square className="w-4 h-4" />
+                              )}
+                            </button>
+                          </td>
+
                           <td className="py-3.5 px-4">
-                            <div className="font-semibold text-xs sm:text-sm">{aff.fullName}</div>
-                            <div className="text-[11px] text-[#858585] dark:text-[#737373] flex items-center gap-2 mt-0.5">
-                              <span className="font-mono">{aff.email}</span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => openAffiliateDetail(aff, 'overview')}
+                                className="font-semibold text-xs sm:text-sm hover:underline text-left cursor-pointer text-[#171717] dark:text-[#F5F5F5]"
+                              >
+                                {aff.fullName}
+                              </button>
+                              {aff.businessName && (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-[#858585]">
+                                  {aff.businessName}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-[#858585] dark:text-[#737373] flex items-center gap-2 mt-0.5 font-mono">
+                              <span>{aff.email}</span>
                               <span>·</span>
                               <span>{aff.whatsapp}</span>
                             </div>
-                            {aff.businessName && (
-                              <div className="text-[11px] text-[#666666] dark:text-[#A3A3A3] mt-0.5">
-                                {aff.businessName}
-                              </div>
-                            )}
                           </td>
+
                           <td className="py-3.5 px-4">
-                            <div className="font-medium text-xs">{aff.promotionalPlatform}</div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium text-xs text-[#171717] dark:text-[#F5F5F5]">
+                                {aff.promotionalPlatform}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-md bg-[#FAFAFA] dark:bg-[#1E1E1E] border border-[#E2E2E2] dark:border-[#303030] font-mono font-bold text-[11px]">
+                                {aff.referralCode}
+                              </span>
+                            </div>
                             {aff.promotionalUrl && (
                               <a
                                 href={aff.promotionalUrl.startsWith('http') ? aff.promotionalUrl : `https://${aff.promotionalUrl}`}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 mt-0.5 truncate max-w-[200px]"
+                                className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 mt-0.5 truncate max-w-[180px]"
                               >
                                 <span className="truncate">{aff.promotionalUrl}</span>
                                 <ExternalLink className="w-3 h-3 shrink-0" />
                               </a>
                             )}
-                            {aff.audienceSize && (
-                              <div className="text-[10px] text-[#858585] mt-0.5">
-                                Audience: {aff.audienceSize}
-                              </div>
-                            )}
                           </td>
-                          <td className="py-3.5 px-4 font-mono">
-                            <div className="flex items-center gap-1.5">
-                              <span className="px-2 py-0.5 rounded-md bg-[#FAFAFA] dark:bg-[#1E1E1E] border border-[#E2E2E2] dark:border-[#303030] text-xs font-bold text-[#171717] dark:text-[#F5F5F5]">
-                                {aff.referralCode}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => copyToClipboard(aff.referralCode, 'code')}
-                                title="Copy Referral Code"
-                                className="p-1 rounded text-[#858585] hover:text-[#171717] dark:hover:text-[#F5F5F5] cursor-pointer"
-                              >
-                                {copiedCode === aff.referralCode ? (
-                                  <Check className="w-3.5 h-3.5 text-emerald-500" />
-                                ) : (
-                                  <Copy className="w-3.5 h-3.5" />
-                                )}
-                              </button>
-                            </div>
-                          </td>
+
                           <td className="py-3.5 px-4">
                             {getStatusBadge(aff.status)}
                           </td>
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-3 text-[11px] font-mono">
+
+                          <td className="py-3.5 px-4 font-mono text-[11px]">
+                            <div className="flex items-center gap-3">
                               <div>
-                                <span className="text-[#858585] dark:text-[#737373]">Clicks: </span>
+                                <span className="text-[#858585]">Clicks: </span>
                                 <span className="font-semibold">{aff.clicksCount || 0}</span>
                               </div>
                               <div>
-                                <span className="text-[#858585] dark:text-[#737373]">Leads: </span>
+                                <span className="text-[#858585]">Leads: </span>
                                 <span className="font-semibold">{aff.referralsCount || 0}</span>
                               </div>
                               <div>
-                                <span className="text-[#858585] dark:text-[#737373]">Won: </span>
+                                <span className="text-[#858585]">Won: </span>
                                 <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                                   {aff.convertedCount || 0}
                                 </span>
                               </div>
                             </div>
                           </td>
-                          <td className="py-3.5 px-4 text-[#858585] dark:text-[#737373] text-[11px] font-mono whitespace-nowrap">
-                            {new Date(aff.createdAt).toLocaleDateString()}
-                          </td>
+
                           <td className="py-3.5 px-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => openAffiliateDetail(aff)}
-                              className="px-3 py-1.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#1E1E1E] text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] hover:bg-[#FAFAFA] dark:hover:bg-[#252525] transition-colors cursor-pointer"
-                            >
-                              Review
-                            </button>
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openAffiliateDetail(aff, 'overview')}
+                                title="View Dossier"
+                                className="px-2.5 py-1.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#1E1E1E] text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] hover:bg-[#FAFAFA] dark:hover:bg-[#252525] transition-colors cursor-pointer flex items-center gap-1"
+                              >
+                                <Eye className="w-3.5 h-3.5 text-[#858585]" />
+                                <span>Dossier</span>
+                              </button>
+
+                              {aff.status === 'Pending' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateSingleStatus(aff.id, 'Approved')}
+                                  title="Approve Partner"
+                                  className="p-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                                >
+                                  <CheckCircle2 className="w-4 h-4" />
+                                </button>
+                              )}
+
+                              {aff.status === 'Approved' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateSingleStatus(aff.id, 'Suspended')}
+                                  title="Suspend Partner"
+                                  className="p-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/20 cursor-pointer"
+                                >
+                                  <Ban className="w-4 h-4" />
+                                </button>
+                              )}
+
+                              {aff.status === 'Suspended' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateSingleStatus(aff.id, 'Approved')}
+                                  title="Reactivate Partner"
+                                  className="p-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 cursor-pointer"
+                                >
+                                  <RotateCcw className="w-4 h-4" />
+                                </button>
+                              )}
+
+                              {aff.status !== 'Archived' ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleArchiveSingle(aff.id)}
+                                  title="Archive Partner"
+                                  className="p-1.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-[#858585] hover:text-[#171717] dark:hover:text-white cursor-pointer"
+                                >
+                                  <Archive className="w-4 h-4" />
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRestoreSingle(aff.id)}
+                                  title="Restore Partner"
+                                  className="p-1.5 rounded-xl border border-blue-500/20 text-blue-600 hover:bg-blue-500/10 cursor-pointer"
+                                >
+                                  <RotateCcw className="w-4 h-4" />
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteSingle(aff)}
+                                title="Delete Partner"
+                                className="p-1.5 rounded-xl border border-red-500/20 text-red-600 hover:bg-red-500/10 cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1360,12 +1710,6 @@ export function AdminAffiliates() {
               </div>
             </div>
 
-            {/* Payout Schedule Note */}
-            <div className="p-4 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#858585] space-y-1">
-              <div className="font-semibold text-[#171717] dark:text-[#F5F5F5]">Settlement Method</div>
-              <div>South African EFT direct bank transfer with mandatory bank transaction reference logging.</div>
-            </div>
-
             <div className="pt-2 flex justify-end">
               <button
                 type="submit"
@@ -1389,178 +1733,553 @@ export function AdminAffiliates() {
         </div>
       )}
 
-      {/* MODAL: APPLICANT REVIEW DETAIL */}
+      {/* MODAL: DETAILED AFFILIATE PROFILE & DOSSIER (5 TABS) */}
       {selectedAffiliate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[90vh] rounded-3xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+          <div className="w-full max-w-3xl max-h-[90vh] rounded-3xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             {/* Modal Header */}
-            <div className="p-6 border-b border-[#E2E2E2] dark:border-[#303030] flex items-center justify-between">
+            <div className="p-6 border-b border-[#E2E2E2] dark:border-[#303030] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <span className="text-xs font-mono uppercase tracking-wider text-[#858585] dark:text-[#737373]">
-                  Affiliate Partner Dossier
-                </span>
-                <h3 className="text-lg font-bold text-[#171717] dark:text-[#F5F5F5]">
-                  {selectedAffiliate.fullName}
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono uppercase tracking-wider text-[#858585] dark:text-[#737373]">
+                    Partner Dossier
+                  </span>
+                  {getStatusBadge(selectedAffiliate.status)}
+                </div>
+                <h3 className="text-xl font-bold text-[#171717] dark:text-[#F5F5F5] mt-1 flex items-center gap-2">
+                  <span>{selectedAffiliate.fullName}</span>
+                  {selectedAffiliate.businessName && (
+                    <span className="text-xs font-normal text-[#858585]">
+                      ({selectedAffiliate.businessName})
+                    </span>
+                  )}
                 </h3>
               </div>
+
+              <div className="flex items-center gap-2">
+                {selectedAffiliate.status !== 'Approved' && (
+                  <button
+                    type="button"
+                    disabled={isUpdatingStatus}
+                    onClick={() => handleUpdateSingleStatus(selectedAffiliate.id, 'Approved')}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    Approve
+                  </button>
+                )}
+
+                {selectedAffiliate.status === 'Approved' && (
+                  <button
+                    type="button"
+                    disabled={isUpdatingStatus}
+                    onClick={() => handleUpdateSingleStatus(selectedAffiliate.id, 'Suspended')}
+                    className="px-3 py-1.5 rounded-xl bg-purple-600/10 hover:bg-purple-600/20 text-purple-600 dark:text-purple-400 border border-purple-500/20 text-xs font-semibold cursor-pointer"
+                  >
+                    Suspend
+                  </button>
+                )}
+
+                {selectedAffiliate.status !== 'Archived' ? (
+                  <button
+                    type="button"
+                    onClick={() => handleArchiveSingle(selectedAffiliate.id)}
+                    className="px-3 py-1.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs font-semibold text-[#858585] hover:text-[#171717] dark:hover:text-white cursor-pointer"
+                  >
+                    Archive
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleRestoreSingle(selectedAffiliate.id)}
+                    className="px-3 py-1.5 rounded-xl border border-blue-500/20 text-xs font-semibold text-blue-600 hover:bg-blue-500/10 cursor-pointer"
+                  >
+                    Restore
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedAffiliate(null)}
+                  className="p-2 rounded-xl text-[#858585] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-[#FAFAFA] dark:hover:bg-[#1E1E1E] transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Dossier Tabs */}
+            <div className="flex border-b border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#1A1A1A] px-6 overflow-x-auto">
               <button
                 type="button"
-                onClick={() => setSelectedAffiliate(null)}
-                className="p-2 rounded-xl text-[#858585] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-[#FAFAFA] dark:hover:bg-[#1E1E1E] transition-colors cursor-pointer"
+                onClick={() => setDossierTab('overview')}
+                className={`py-3 px-4 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer shrink-0 ${
+                  dossierTab === 'overview'
+                    ? 'border-[#171717] dark:border-[#F5F5F5] text-[#171717] dark:text-[#F5F5F5]'
+                    : 'border-transparent text-[#858585] hover:text-[#171717] dark:hover:text-white'
+                }`}
               >
-                <X className="w-5 h-5" />
+                Overview & Application
+              </button>
+              <button
+                type="button"
+                onClick={() => setDossierTab('referrals')}
+                className={`py-3 px-4 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer shrink-0 ${
+                  dossierTab === 'referrals'
+                    ? 'border-[#171717] dark:border-[#F5F5F5] text-[#171717] dark:text-[#F5F5F5]'
+                    : 'border-transparent text-[#858585] hover:text-[#171717] dark:hover:text-white'
+                }`}
+              >
+                Referral Pipeline ({detailReferrals.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setDossierTab('commissions')}
+                className={`py-3 px-4 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer shrink-0 ${
+                  dossierTab === 'commissions'
+                    ? 'border-[#171717] dark:border-[#F5F5F5] text-[#171717] dark:text-[#F5F5F5]'
+                    : 'border-transparent text-[#858585] hover:text-[#171717] dark:hover:text-white'
+                }`}
+              >
+                Commissions ({detailCommissions.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setDossierTab('payouts')}
+                className={`py-3 px-4 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer shrink-0 ${
+                  dossierTab === 'payouts'
+                    ? 'border-[#171717] dark:border-[#F5F5F5] text-[#171717] dark:text-[#F5F5F5]'
+                    : 'border-transparent text-[#858585] hover:text-[#171717] dark:hover:text-white'
+                }`}
+              >
+                Payout Info & Bank
+              </button>
+              <button
+                type="button"
+                onClick={() => setDossierTab('audit')}
+                className={`py-3 px-4 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer shrink-0 ${
+                  dossierTab === 'audit'
+                    ? 'border-[#171717] dark:border-[#F5F5F5] text-[#171717] dark:text-[#F5F5F5]'
+                    : 'border-transparent text-[#858585] hover:text-[#171717] dark:hover:text-white'
+                }`}
+              >
+                Audit Trail
               </button>
             </div>
 
-            {/* Modal Body */}
-            <div className="p-6 overflow-y-auto space-y-6">
-              {/* Partner Overview Card */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs">
-                <div>
-                  <span className="text-[#858585] dark:text-[#737373] text-[10px] font-mono uppercase block">Email</span>
-                  <span className="font-semibold">{selectedAffiliate.email}</span>
-                </div>
-                <div>
-                  <span className="text-[#858585] dark:text-[#737373] text-[10px] font-mono uppercase block">WhatsApp / Phone</span>
-                  <span className="font-semibold">{selectedAffiliate.whatsapp}</span>
-                </div>
-                <div>
-                  <span className="text-[#858585] dark:text-[#737373] text-[10px] font-mono uppercase block">Country</span>
-                  <span className="font-semibold">{selectedAffiliate.country}</span>
-                </div>
-                <div>
-                  <span className="text-[#858585] dark:text-[#737373] text-[10px] font-mono uppercase block">Referral Code</span>
-                  <span className="font-mono font-bold">{selectedAffiliate.referralCode}</span>
-                </div>
-                <div>
-                  <span className="text-[#858585] dark:text-[#737373] text-[10px] font-mono uppercase block">Audience Size</span>
-                  <span className="font-semibold">{selectedAffiliate.audienceSize || 'Not specified'}</span>
-                </div>
-                <div>
-                  <span className="text-[#858585] dark:text-[#737373] text-[10px] font-mono uppercase block">Current Status</span>
-                  {getStatusBadge(selectedAffiliate.status)}
-                </div>
-              </div>
+            {/* Modal Body Tab Contents */}
+            <div className="p-6 overflow-y-auto space-y-6 flex-1">
+              {dossierTab === 'overview' && (
+                <div className="space-y-6">
+                  {/* Contact & Profile Grid */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs">
+                    <div>
+                      <span className="text-[#858585] text-[10px] font-mono uppercase block">Email Address</span>
+                      <span className="font-semibold">{selectedAffiliate.email}</span>
+                    </div>
+                    <div>
+                      <span className="text-[#858585] text-[10px] font-mono uppercase block">WhatsApp / Phone</span>
+                      <span className="font-semibold">{selectedAffiliate.whatsapp}</span>
+                    </div>
+                    <div>
+                      <span className="text-[#858585] text-[10px] font-mono uppercase block">Country</span>
+                      <span className="font-semibold">{selectedAffiliate.country}</span>
+                    </div>
+                    <div>
+                      <span className="text-[#858585] text-[10px] font-mono uppercase block">Referral Code</span>
+                      <span className="font-mono font-bold text-[#171717] dark:text-[#F5F5F5]">
+                        {selectedAffiliate.referralCode}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[#858585] text-[10px] font-mono uppercase block">Audience Size</span>
+                      <span className="font-semibold">{selectedAffiliate.audienceSize || 'Not specified'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[#858585] text-[10px] font-mono uppercase block">Applied Date</span>
+                      <span className="font-mono">{new Date(selectedAffiliate.createdAt).toLocaleDateString()}</span>
+                    </div>
+                  </div>
 
-              {/* Promotional Strategy */}
-              {selectedAffiliate.promotionStrategy && (
-                <div className="space-y-1">
-                  <div className="text-xs font-mono uppercase font-bold text-[#858585]">Promotion Strategy</div>
-                  <p className="text-xs text-[#666666] dark:text-[#A3A3A3] p-3 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030]">
-                    {selectedAffiliate.promotionStrategy}
-                  </p>
+                  {/* Promotional Details */}
+                  <div className="space-y-3">
+                    <h4 className="text-xs font-mono uppercase font-bold text-[#858585]">Promotional Channel</h4>
+                    <div className="p-4 rounded-2xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold">{selectedAffiliate.promotionalPlatform}</span>
+                        {selectedAffiliate.promotionalUrl && (
+                          <a
+                            href={selectedAffiliate.promotionalUrl.startsWith('http') ? selectedAffiliate.promotionalUrl : `https://${selectedAffiliate.promotionalUrl}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-mono"
+                          >
+                            <span>{selectedAffiliate.promotionalUrl}</span>
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                      </div>
+                      {selectedAffiliate.audienceDescription && (
+                        <p className="text-[#666666] dark:text-[#A3A3A3] text-xs border-t border-[#E2E2E2] dark:border-[#303030] pt-2">
+                          <span className="font-semibold text-[#171717] dark:text-[#F5F5F5]">Audience: </span>
+                          {selectedAffiliate.audienceDescription}
+                        </p>
+                      )}
+                      {selectedAffiliate.promotionStrategy && (
+                        <p className="text-[#666666] dark:text-[#A3A3A3] text-xs border-t border-[#E2E2E2] dark:border-[#303030] pt-2">
+                          <span className="font-semibold text-[#171717] dark:text-[#F5F5F5]">Strategy: </span>
+                          {selectedAffiliate.promotionStrategy}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Review Notes */}
+                  <div className="space-y-3">
+                    <h4 className="text-xs font-mono uppercase font-bold text-[#858585]">Internal Operations Notes</h4>
+                    <textarea
+                      rows={3}
+                      value={editNotes}
+                      onChange={(e) => setEditNotes(e.target.value)}
+                      placeholder="Record review notes..."
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] focus:outline-none"
+                    />
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={isSavingNotes}
+                        onClick={handleSaveNotes}
+                        className="px-4 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs font-semibold hover:bg-[#FAFAFA] dark:hover:bg-[#202020] cursor-pointer"
+                      >
+                        {isSavingNotes ? 'Saving...' : 'Save Internal Notes'}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
 
-              {/* Attributed Referrals Pipeline */}
-              <div className="space-y-3">
-                <h4 className="text-xs font-mono uppercase font-bold text-[#858585] dark:text-[#737373]">
-                  Attributed Inquiries & Leads ({detailReferrals.length})
-                </h4>
-                {loadingDetail ? (
-                  <div className="p-4 text-center text-xs text-[#858585]">
-                    <Loader2 className="w-4 h-4 animate-spin inline mr-2" />
-                    Loading leads...
-                  </div>
-                ) : detailReferrals.length === 0 ? (
-                  <div className="p-4 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#858585] text-center">
-                    No client inquiries attributed to this referral code yet.
-                  </div>
-                ) : (
-                  <div className="space-y-2 max-h-48 overflow-y-auto">
-                    {detailReferrals.map((ref) => (
-                      <div
-                        key={ref.id}
-                        className="p-3 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs flex items-center justify-between"
+              {dossierTab === 'referrals' && (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-2xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs space-y-2">
+                    <div className="text-xs font-mono uppercase font-bold text-[#858585]">Partner Referral Link</div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        readOnly
+                        value={`https://www.aviocloud.space/?ref=${selectedAffiliate.referralCode}`}
+                        className="flex-1 px-3 py-1.5 rounded-lg bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] font-mono text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(`https://www.aviocloud.space/?ref=${selectedAffiliate.referralCode}`, 'link')}
+                        className="px-3 py-1.5 rounded-lg bg-[#171717] text-white dark:bg-[#F5F5F5] dark:text-[#090909] font-semibold text-xs cursor-pointer"
                       >
-                        <div>
-                          <div className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                            {ref.maskedReference || 'Attributed Customer Inquiry'}
+                        {copiedLink === `https://www.aviocloud.space/?ref=${selectedAffiliate.referralCode}` ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-mono uppercase font-bold text-[#858585]">
+                      Attributed Customer Inquiries & Leads ({detailReferrals.length})
+                    </h4>
+                    {detailReferrals.length === 0 ? (
+                      <div className="p-6 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#858585] text-center">
+                        No client inquiries attributed to this partner yet.
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {detailReferrals.map((ref) => (
+                          <div
+                            key={ref.id}
+                            className="p-3.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs flex items-center justify-between"
+                          >
+                            <div>
+                              <div className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                                {ref.leadName || ref.maskedReference || 'Attributed Customer Inquiry'}
+                              </div>
+                              <div className="text-[11px] text-[#858585] font-mono mt-0.5">
+                                Referred on {new Date(ref.referredAt).toLocaleDateString()}
+                              </div>
+                            </div>
+                            <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                              {ref.status}
+                            </span>
                           </div>
-                          <div className="text-[11px] text-[#858585] dark:text-[#737373]">
-                            Referred on {new Date(ref.referredAt).toLocaleDateString()}
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {dossierTab === 'commissions' && (
+                <div className="space-y-4">
+                  <h4 className="text-xs font-mono uppercase font-bold text-[#858585]">
+                    Commission History ({detailCommissions.length})
+                  </h4>
+                  {detailCommissions.length === 0 ? (
+                    <div className="p-6 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#858585] text-center">
+                      No commissions calculated for this partner yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                      {detailCommissions.map((comm) => (
+                        <div
+                          key={comm.id}
+                          className="p-3.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs flex items-center justify-between"
+                        >
+                          <div>
+                            <div className="font-bold text-[#171717] dark:text-[#F5F5F5]">
+                              R {(comm.commissionAmountCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })} Net Commission
+                            </div>
+                            <div className="text-[11px] text-[#858585] font-mono mt-0.5">
+                              Qualifying Net: R {(comm.qualifyingAmountCents / 100).toLocaleString()} (20% rate)
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            {getStatusBadge(comm.status)}
+                            <div className="text-[10px] text-[#858585] font-mono mt-1">
+                              {new Date(comm.createdAt).toLocaleDateString()}
+                            </div>
                           </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                          {ref.status}
-                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {dossierTab === 'payouts' && (
+                <div className="space-y-6">
+                  <div className="p-4 rounded-2xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs space-y-2">
+                    <div className="text-xs font-mono uppercase font-bold text-[#858585]">
+                      Saved EFT Banking Credentials (POPIA Compliant)
+                    </div>
+                    {selectedAffiliate.payoutDetails?.bankName ? (
+                      <div className="space-y-1 pt-1">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-sm">{selectedAffiliate.payoutDetails.bankName}</span>
+                          <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono text-[10px]">
+                            {selectedAffiliate.payoutDetails.accountType}
+                          </span>
+                        </div>
+                        <div className="text-[#858585] flex items-center justify-between">
+                          <span>Holder: {selectedAffiliate.payoutDetails.accountHolder}</span>
+                          <span>Branch Code: {selectedAffiliate.payoutDetails.branchCode}</span>
+                        </div>
+                        <div className="font-mono text-[#171717] dark:text-[#F5F5F5] font-bold pt-1">
+                          Account Number: {selectedAffiliate.payoutDetails.accountNumberMasked || selectedAffiliate.payoutDetails.accountNumber}
+                        </div>
                       </div>
-                    ))}
+                    ) : (
+                      <div className="text-[#858585]">No EFT banking details saved yet by partner.</div>
+                    )}
                   </div>
-                )}
-              </div>
 
-              {/* Internal Review Notes */}
-              <div className="space-y-3">
-                <h4 className="text-xs font-mono uppercase font-bold text-[#858585] dark:text-[#737373]">
-                  Internal Operations Notes
-                </h4>
-                <div className="space-y-2">
-                  <textarea
-                    rows={3}
-                    value={editNotes}
-                    onChange={(e) => setEditNotes(e.target.value)}
-                    placeholder="Record notes on applicant background, platform verification, or review rationale..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
-                  />
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      disabled={isSavingNotes}
-                      onClick={handleSaveNotes}
-                      className="px-4 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#1E1E1E] text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] hover:bg-[#FAFAFA] dark:hover:bg-[#252525] transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      {isSavingNotes ? 'Saving Notes...' : 'Save Internal Notes'}
-                    </button>
+                  <div className="space-y-3">
+                    <h4 className="text-xs font-mono uppercase font-bold text-[#858585]">
+                      EFT Payout History ({detailPayouts.length})
+                    </h4>
+                    {detailPayouts.length === 0 ? (
+                      <div className="p-6 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#858585] text-center">
+                        No EFT payouts issued yet.
+                      </div>
+                    ) : (
+                      <div className="space-y-2 max-h-48 overflow-y-auto">
+                        {detailPayouts.map((p) => (
+                          <div
+                            key={p.id}
+                            className="p-3.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs flex items-center justify-between"
+                          >
+                            <div>
+                              <div className="font-bold text-[#171717] dark:text-[#F5F5F5]">
+                                R {(p.amountCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              </div>
+                              <div className="text-[11px] text-[#858585] font-mono mt-0.5">
+                                Bank Ref: {p.bankReference} · {p.payoutReference}
+                              </div>
+                            </div>
+                            <div className="text-right font-mono text-[11px] text-[#858585]">
+                              {new Date(p.paidAt || p.createdAt).toLocaleDateString()}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
-              </div>
+              )}
 
-              {/* Status Action Buttons */}
-              <div className="pt-4 border-t border-[#E2E2E2] dark:border-[#303030] flex flex-wrap items-center justify-between gap-3">
-                <div className="text-xs text-[#858585]">
-                  Status transitions automatically write audit log entries.
+              {dossierTab === 'audit' && (
+                <div className="space-y-3">
+                  <h4 className="text-xs font-mono uppercase font-bold text-[#858585]">
+                    Account Event Timeline
+                  </h4>
+                  <div className="space-y-3 p-4 rounded-2xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs">
+                    <div className="flex items-start gap-3">
+                      <div className="w-2 h-2 rounded-full bg-blue-500 mt-1.5 shrink-0"></div>
+                      <div>
+                        <div className="font-semibold">Application Submitted</div>
+                        <div className="text-[11px] text-[#858585] font-mono">
+                          {new Date(selectedAffiliate.createdAt).toLocaleString()}
+                        </div>
+                      </div>
+                    </div>
+
+                    {selectedAffiliate.approvedAt && (
+                      <div className="flex items-start gap-3">
+                        <div className="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0"></div>
+                        <div>
+                          <div className="font-semibold">Partner Application Approved</div>
+                          <div className="text-[11px] text-[#858585] font-mono">
+                            {new Date(selectedAffiliate.approvedAt).toLocaleString()} by {selectedAffiliate.approvedBy || 'Administrator'}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {selectedAffiliate.archived && (
+                      <div className="flex items-start gap-3">
+                        <div className="w-2 h-2 rounded-full bg-neutral-500 mt-1.5 shrink-0"></div>
+                        <div>
+                          <div className="font-semibold">Account Archived</div>
+                          <div className="text-[11px] text-[#858585] font-mono">
+                            {selectedAffiliate.archivedAt ? new Date(selectedAffiliate.archivedAt).toLocaleString() : 'Archived'}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {selectedAffiliate.status !== 'Approved' && (
-                    <button
-                      type="button"
-                      disabled={isUpdatingStatus}
-                      onClick={() => handleUpdateStatus('Approved')}
-                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Approve Application</span>
-                    </button>
-                  )}
-
-                  {selectedAffiliate.status !== 'Rejected' && (
-                    <button
-                      type="button"
-                      disabled={isUpdatingStatus}
-                      onClick={() => handleUpdateStatus('Rejected')}
-                      className="px-4 py-2 rounded-xl bg-red-600/10 hover:bg-red-600/20 text-red-600 dark:text-red-400 border border-red-500/20 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                      <XCircle className="w-4 h-4" />
-                      <span>Reject Application</span>
-                    </button>
-                  )}
-
-                  {selectedAffiliate.status === 'Approved' && (
-                    <button
-                      type="button"
-                      disabled={isUpdatingStatus}
-                      onClick={() => handleUpdateStatus('Suspended')}
-                      className="px-4 py-2 rounded-xl bg-purple-600/10 hover:bg-purple-600/20 text-purple-600 dark:text-purple-400 border border-purple-500/20 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                      <Ban className="w-4 h-4" />
-                      <span>Suspend Partner</span>
-                    </button>
-                  )}
-                </div>
-              </div>
+              )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: BULK REJECT NOTES */}
+      {bulkNotesModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-2xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#171717] dark:text-[#F5F5F5]">
+                Bulk Reject Rationale
+              </h3>
+              <button
+                type="button"
+                onClick={() => setBulkNotesModalOpen(false)}
+                className="text-[#858585] hover:text-[#171717] dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-[#666666] dark:text-[#A3A3A3]">
+              Optionally provide review notes for rejecting the selected {selectedAffiliateIds.length} partner application(s).
+            </p>
+
+            <textarea
+              rows={3}
+              value={bulkNotesInput}
+              onChange={(e) => setBulkNotesInput(e.target.value)}
+              placeholder="e.g. Ineligible promotional channel / Incomplete application details."
+              className="w-full px-3 py-2 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] focus:outline-none"
+            />
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setBulkNotesModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isExecutingBulk}
+                onClick={() => handleExecuteBulkStatusUpdate('Rejected', bulkNotesInput)}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isExecutingBulk ? 'Processing...' : 'Confirm Bulk Rejection'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: DELETE AFFILIATE SAFETY GUARD */}
+      {deleteTargetAffiliate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-2xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-red-600 dark:text-red-400 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4" />
+                <span>Delete Partner Account</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDeleteTargetAffiliate(null)}
+                className="text-[#858585] hover:text-[#171717] dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {deletionBlockedReason ? (
+              <div className="space-y-4">
+                <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-700 dark:text-red-300 leading-relaxed">
+                  {deletionBlockedReason}
+                </div>
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTargetAffiliate(null)}
+                    className="px-4 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs font-semibold cursor-pointer"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const affId = deleteTargetAffiliate.id;
+                      setDeleteTargetAffiliate(null);
+                      handleArchiveSingle(affId);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    Archive Partner Instead
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <p className="text-xs text-[#666666] dark:text-[#A3A3A3]">
+                  Are you sure you want to permanently delete partner <span className="font-bold text-[#171717] dark:text-white">{deleteTargetAffiliate.fullName}</span> ({deleteTargetAffiliate.email})?
+                </p>
+                <p className="text-[11px] text-[#858585]">
+                  This action will fail if linked referral, commission, or payout records exist to protect financial audit integrity.
+                </p>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTargetAffiliate(null)}
+                    className="px-4 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isDeletingAffiliate}
+                    onClick={confirmDeleteSingle}
+                    className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {isDeletingAffiliate ? 'Verifying & Deleting...' : 'Confirm Permanent Deletion'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1587,8 +2306,8 @@ export function AdminAffiliates() {
 
             <p className="text-xs text-[#666666] dark:text-[#A3A3A3]">
               {commissionActionModal === 'dispute'
-                ? 'Provide the reason for rejecting or disputing this commission item. The affiliate will see the reason in their ledger.'
-                : 'Reversing this commission will mark it as reversed and deduct it from the partner’s payable balance. Applicable on refunds or cancellations.'}
+                ? 'Provide the reason for rejecting or disputing this commission item.'
+                : 'Reversing this commission will mark it as reversed.'}
             </p>
 
             <div>
@@ -1599,7 +2318,7 @@ export function AdminAffiliates() {
                 rows={3}
                 value={disputeReasonInput}
                 onChange={(e) => setDisputeReasonInput(e.target.value)}
-                placeholder="e.g. Client requested a full refund / Chargeback initiated / Ineligible referral."
+                placeholder="e.g. Client requested a full refund."
                 className="w-full px-3 py-2 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] focus:outline-none"
               />
             </div>
