@@ -6,7 +6,7 @@ import { Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Shield, Info } from 'l
 import { isClientSupabaseConfigured } from '../lib/supabase';
 
 export function LoginPage() {
-  const { user, login, updateUser, requestPasswordReset, isLoading: authLoading } = usePortalAuth();
+  const { user, login, logout, updateUser, requestPasswordReset, isLoading: authLoading } = usePortalAuth();
   const { navigate, getSearchParam } = useRouter();
 
   const returnUrl = getSearchParam('redirect');
@@ -69,32 +69,26 @@ export function LoginPage() {
 
   // Helper to determine safe, role-verified redirect destination
   const getSafeDestination = (role: 'client' | 'admin' | 'pending' | 'affiliate') => {
-    if (role === 'admin') {
-      if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//')) {
-        return returnUrl;
-      }
-      return '/admin/dashboard';
-    } else if (role === 'affiliate') {
-      if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//') && !returnUrl.startsWith('/admin')) {
-        return returnUrl;
-      }
-      return '/affiliate/dashboard';
-    } else if (role === 'client') {
-      if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//') && !returnUrl.startsWith('/admin')) {
+    if (role === 'client') {
+      if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//') && !returnUrl.startsWith('/admin') && !returnUrl.startsWith('/affiliate')) {
         return returnUrl;
       }
       return '/portal';
     } else {
-      return '/pending-activation';
+      return '/login';
     }
   };
 
-  // If already logged in, redirect to the matching destination
+  // If already logged in, redirect if client, otherwise sign out
   useEffect(() => {
     if (user && !authLoading) {
-      navigate(getSafeDestination(user.role));
+      if (user.role === 'client') {
+        navigate(getSafeDestination(user.role));
+      } else {
+        logout();
+      }
     }
-  }, [user, authLoading, navigate]);
+  }, [user, authLoading, logout, navigate]);
 
   const handleActivateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -167,8 +161,14 @@ export function LoginPage() {
       const res = await login(cleanEmail, password);
 
       if (res.success) {
-        const dest = getSafeDestination(res.role || 'client');
-        navigate(dest);
+        if (res.role === 'client') {
+          const dest = getSafeDestination(res.role || 'client');
+          navigate(dest);
+        } else {
+          // Admin or affiliate attempting client login -> reject!
+          await logout();
+          setErrorMessage('Your account does not have permission to access the Client Portal. Please use the correct login page.');
+        }
       } else {
         setErrorMessage(res.error || 'Invalid email address or password.');
       }

@@ -8,19 +8,17 @@ import { PortalSupport } from './views/PortalSupport';
 import { PortalWebsite } from './views/PortalWebsite';
 import { PortalBilling } from './views/PortalBilling';
 import { PortalSettings } from './views/PortalSettings';
-import { Loader2 } from 'lucide-react';
+import { Loader2, ShieldAlert, LogOut } from 'lucide-react';
 
 export function PortalApp() {
   const { path, navigate } = useRouter();
-  const { user, isLoading } = usePortalAuth();
+  const { user, isLoading, logout } = usePortalAuth();
 
   // Route protection
   useEffect(() => {
     if (!isLoading) {
       if (!user) {
         navigate(`/login?redirect=${encodeURIComponent(path)}`);
-      } else if (user.role === 'affiliate') {
-        navigate('/affiliate/dashboard');
       } else if (user.role === 'pending') {
         navigate('/pending-activation');
       }
@@ -38,8 +36,49 @@ export function PortalApp() {
     );
   }
 
-  if (!user || user.role === 'pending') {
+  if (!user) {
     return null; // Will redirect via useEffect
+  }
+
+  if (user.role === 'pending') {
+    return null; // Will redirect via useEffect
+  }
+
+  // Strict Role Guard: Only client role allowed in Client Portal. Admins & Affiliates must be rejected with Access Denied.
+  if (user.role !== 'client') {
+    return (
+      <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] flex flex-col items-center justify-center p-4">
+        <div className="max-w-md w-full p-8 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-sm text-center flex flex-col items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-500 flex items-center justify-center">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <div>
+            <span className="text-[10px] font-mono uppercase font-bold tracking-wider text-red-600 dark:text-red-400 block mb-1">
+              ACCESS RESTRICTED
+            </span>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
+              Client Portal Access Denied
+            </h1>
+            <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] mt-2 leading-relaxed">
+              Your account (<span className="font-mono text-[#171717] dark:text-[#F5F5F5]">{user.email}</span>) does not have permission to access the Client Portal. Please use the correct login page.
+            </p>
+          </div>
+          <div className="pt-2 w-full flex flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={async () => {
+                await logout();
+                navigate('/login');
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-black text-xs font-bold uppercase tracking-wider cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign Out & Use Correct Account</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   // Determine active view based on path

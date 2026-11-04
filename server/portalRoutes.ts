@@ -352,8 +352,8 @@ export function requireAffiliateAuth(req: AuthenticatedRequest, res: Response, n
   if (!req.clientUser) {
     return res.status(401).json({ success: false, error: 'Unauthorized: Authentication required.' });
   }
-  if (req.clientUser.role === 'admin') {
-    return next();
+  if (req.clientUser.role === 'admin' || req.clientUser.role === 'client') {
+    return res.status(403).json({ success: false, error: 'Access restricted: Administrator or client accounts cannot access affiliate partner endpoints.' });
   }
 
   const isApproved =
@@ -405,10 +405,10 @@ export function requireActiveClientAuth(req: AuthenticatedRequest, res: Response
   if (!req.clientUser) {
     return res.status(401).json({ success: false, error: 'Unauthorized: Authentication required.' });
   }
-  if (req.clientUser.role !== 'client' && req.clientUser.role !== 'admin') {
+  if (req.clientUser.role !== 'client') {
     return res.status(403).json({
       success: false,
-      error: 'Access restricted: Account is awaiting management activation.',
+      error: 'Access restricted: Client account required. Administrator or affiliate accounts cannot access client endpoints.',
       role: req.clientUser.role,
     });
   }
