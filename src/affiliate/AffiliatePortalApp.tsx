@@ -15,11 +15,6 @@ export function AffiliatePortalApp() {
   const { path, navigate } = useRouter();
   const { user, isLoading, logout } = usePortalAuth();
 
-  // If path is /affiliate/login, render dedicated AffiliateLogin component
-  if (path === '/affiliate/login') {
-    return <AffiliateLogin />;
-  }
-
   // Route protection: unauthenticated users redirected to /affiliate/login
   useEffect(() => {
     if (!isLoading && !user) {

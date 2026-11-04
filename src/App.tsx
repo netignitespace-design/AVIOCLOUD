@@ -13,6 +13,7 @@ import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { TermsPage } from './pages/TermsPage';
 import { AffiliatePage } from './pages/AffiliatePage';
 import { LoginPage } from './pages/LoginPage';
+import { AffiliateLogin } from './affiliate/AffiliateLogin';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { PendingActivationPage } from './pages/PendingActivationPage';
 import { PortalApp } from './portal/PortalApp';
@@ -42,10 +43,10 @@ function PageRouter() {
     Component = ContactPage;
   } else if (path === '/affiliates' || path === '/affiliate') {
     Component = AffiliatePage;
-  } else if (path === '/login') {
+  } else if (path === '/login' || path === '/affiliate/login') {
     return (
       <main className="flex-grow">
-        <LoginPage />
+        {path === '/affiliate/login' ? <AffiliateLogin /> : <LoginPage />}
       </main>
     );
   } else if (path === '/reset-password') {
@@ -106,8 +107,8 @@ function AppContent() {
     return <PortalApp />;
   }
 
-  // Dedicated Affiliate Partner Portal
-  if (path.startsWith('/affiliate/')) {
+  // Dedicated Affiliate Partner Portal (excluding login which renders with global header/footer)
+  if (path.startsWith('/affiliate/') && path !== '/affiliate/login') {
     return <AffiliatePortalApp />;
   }
 
@@ -143,5 +144,3 @@ export default function App() {
     </ThemeProvider>
   );
 }
-
-
