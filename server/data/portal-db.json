@@ -16414,6 +16414,234 @@
   "activities": [],
   "auditLogs": [
     {
+      "id": "aud_1793756684489_c3f289",
+      "timestamp": "2026-11-04T01:44:44.489Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_d50b75ee488b",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Michael Vance Partner from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-E26F8F"
+      }
+    },
+    {
+      "id": "aud_1793756684469_f11de4",
+      "timestamp": "2026-11-04T01:44:44.469Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Michael Vance Partner",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_d50b75ee488b",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Michael Vance Partner (dual.partner.client_1793756684354@apexlaw.co.za) for platform: Legal Tech Network",
+      "metadata": {
+        "referralCode": "AVIO-E26F8F",
+        "platform": "Legal Tech Network"
+      }
+    },
+    {
+      "id": "aud_1793756684437_e254a2",
+      "timestamp": "2026-11-04T01:44:44.437Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_72e2515ac8d4",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Elena Rostova from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-3ACE2B"
+      }
+    },
+    {
+      "id": "aud_1793756684416_701cad",
+      "timestamp": "2026-11-04T01:44:44.416Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Elena Rostova",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_72e2515ac8d4",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Elena Rostova (elena.partner_1793756684354@aviocloud-affiliate.co.za) for platform: FinTech Newsletter",
+      "metadata": {
+        "referralCode": "AVIO-3ACE2B",
+        "platform": "FinTech Newsletter"
+      }
+    },
+    {
+      "id": "aud_1793756684388_8d5e88",
+      "timestamp": "2026-11-04T01:44:44.388Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_5c41fc81f2a0",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Pending Applicant from 'Pending' to 'Suspended'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Suspended",
+        "referralCode": "AVIO-671B16"
+      }
+    },
+    {
+      "id": "aud_1793756684355_7e5ea2",
+      "timestamp": "2026-11-04T01:44:44.355Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Pending Applicant",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_5c41fc81f2a0",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Pending Applicant (pending_aff_1793756684354@example.com) for platform: LinkedIn Tech Influencer",
+      "metadata": {
+        "referralCode": "AVIO-671B16",
+        "platform": "LinkedIn Tech Influencer"
+      }
+    },
+    {
+      "id": "aud_1793756682840_821be3",
+      "timestamp": "2026-11-04T01:44:42.840Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_8ac0e610ae21",
+      "action": "AFFILIATE_PERMANENTLY_DELETED",
+      "description": "Permanently deleted partner Linked Financial Partner (linked.partner.1793756682625@example.co.za) - zero financial/active client history verified. Cleaned up 0 click(s) and 0 unlinked lead(s).",
+      "metadata": {
+        "deletedAffiliate": {
+          "id": "aff_8ac0e610ae21",
+          "email": "linked.partner.1793756682625@example.co.za",
+          "code": "AVIO-792B71"
+        },
+        "removedClicks": 0,
+        "removedReferrals": 0
+      }
+    },
+    {
+      "id": "aud_1793756682812_c3d7e3",
+      "timestamp": "2026-11-04T01:44:42.812Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_b69320713248",
+      "action": "AFFILIATE_PERMANENTLY_DELETED",
+      "description": "Bulk permanent deletion: Deleted partner Bulk Clean Partner (bulk.clean.1793756682625@example.co.za)",
+      "metadata": {
+        "deletedAffiliate": {
+          "id": "aff_b69320713248",
+          "email": "bulk.clean.1793756682625@example.co.za",
+          "code": "AVIO-AD0BBA"
+        }
+      }
+    },
+    {
+      "id": "aud_1793756682786_9eb780",
+      "timestamp": "2026-11-04T01:44:42.787Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Bulk Clean Partner",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_b69320713248",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Bulk Clean Partner (bulk.clean.1793756682625@example.co.za) for platform: YouTube",
+      "metadata": {
+        "referralCode": "AVIO-AD0BBA",
+        "platform": "YouTube"
+      }
+    },
+    {
+      "id": "aud_1793756682761_1c4d81",
+      "timestamp": "2026-11-04T01:44:42.761Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_d3c50b8598e0",
+      "action": "AFFILIATE_PERMANENTLY_DELETED",
+      "description": "Permanently deleted partner Clean Test Partner (clean.partner.1793756682625@example.co.za) - zero financial/active client history verified. Cleaned up 0 click(s) and 0 unlinked lead(s).",
+      "metadata": {
+        "deletedAffiliate": {
+          "id": "aff_d3c50b8598e0",
+          "email": "clean.partner.1793756682625@example.co.za",
+          "code": "AVIO-D2350C"
+        },
+        "removedClicks": 0,
+        "removedReferrals": 0
+      }
+    },
+    {
+      "id": "aud_1793756682707_00816f",
+      "timestamp": "2026-11-04T01:44:42.708Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_8ac0e610ae21",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Linked Financial Partner from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-792B71"
+      }
+    },
+    {
+      "id": "aud_1793756682687_a34216",
+      "timestamp": "2026-11-04T01:44:42.687Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_d3c50b8598e0",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Clean Test Partner from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-D2350C"
+      }
+    },
+    {
+      "id": "aud_1793756682656_27d9cb",
+      "timestamp": "2026-11-04T01:44:42.657Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Linked Financial Partner",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_8ac0e610ae21",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Linked Financial Partner (linked.partner.1793756682625@example.co.za) for platform: Podcast",
+      "metadata": {
+        "referralCode": "AVIO-792B71",
+        "platform": "Podcast"
+      }
+    },
+    {
+      "id": "aud_1793756682626_de00c5",
+      "timestamp": "2026-11-04T01:44:42.626Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Clean Test Partner",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_d3c50b8598e0",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Clean Test Partner (clean.partner.1793756682625@example.co.za) for platform: Blog",
+      "metadata": {
+        "referralCode": "AVIO-D2350C",
+        "platform": "Blog"
+      }
+    },
+    {
       "id": "aud_1793756004223_5c9b0b",
       "timestamp": "2026-11-04T01:33:24.223Z",
       "actorId": "admin_console",
@@ -47210,9 +47438,69 @@
       "role": "affiliate",
       "createdAt": "2026-11-04T01:33:23.940Z",
       "expiresAt": "2026-11-04T02:33:23.940Z"
+    },
+    {
+      "token": "test_auth_admin_cleanup_suite",
+      "userId": "usr_ebf64a1ab5ee4bcc",
+      "role": "admin",
+      "createdAt": "2026-11-04T01:44:42.532Z",
+      "expiresAt": "2026-11-04T02:44:42.532Z"
     }
   ],
   "affiliates": [
+    {
+      "id": "aff_d50b75ee488b",
+      "fullName": "Michael Vance Partner",
+      "email": "dual.partner.client_1793756684354@apexlaw.co.za",
+      "normalizedEmail": "dual.partner.client_1793756684354@apexlaw.co.za",
+      "whatsapp": "+27 11 000 0000",
+      "country": "South Africa",
+      "promotionalPlatform": "Legal Tech Network",
+      "preferredContactMethod": "Email",
+      "termsAccepted": true,
+      "referralCode": "AVIO-E26F8F",
+      "status": "Approved",
+      "createdAt": "2026-11-04T01:44:44.468Z",
+      "updatedAt": "2026-11-04T01:44:44.489Z",
+      "reviewNotes": "Dual role approved",
+      "approvedAt": "2026-11-04T01:44:44.489Z",
+      "approvedBy": "Administrator"
+    },
+    {
+      "id": "aff_72e2515ac8d4",
+      "fullName": "Elena Rostova",
+      "email": "elena.partner_1793756684354@aviocloud-affiliate.co.za",
+      "normalizedEmail": "elena.partner_1793756684354@aviocloud-affiliate.co.za",
+      "whatsapp": "+27 71 888 9999",
+      "country": "South Africa",
+      "promotionalPlatform": "FinTech Newsletter",
+      "preferredContactMethod": "Email",
+      "termsAccepted": true,
+      "referralCode": "AVIO-3ACE2B",
+      "status": "Approved",
+      "createdAt": "2026-11-04T01:44:44.416Z",
+      "updatedAt": "2026-11-04T01:44:44.512Z",
+      "reviewNotes": "Verified verified partner",
+      "approvedAt": "2026-11-04T01:44:44.437Z",
+      "approvedBy": "Administrator",
+      "userId": "usr_sb_auth_99182a"
+    },
+    {
+      "id": "aff_5c41fc81f2a0",
+      "fullName": "Pending Applicant",
+      "email": "pending_aff_1793756684354@example.com",
+      "normalizedEmail": "pending_aff_1793756684354@example.com",
+      "whatsapp": "+27 82 111 2222",
+      "country": "South Africa",
+      "promotionalPlatform": "LinkedIn Tech Influencer",
+      "preferredContactMethod": "Email",
+      "termsAccepted": true,
+      "referralCode": "AVIO-671B16",
+      "status": "Suspended",
+      "createdAt": "2026-11-04T01:44:44.354Z",
+      "updatedAt": "2026-11-04T01:44:44.388Z",
+      "reviewNotes": "Policy violation"
+    },
     {
       "id": "aff_c966ec245fbe",
       "fullName": "Michael Vance Partner",

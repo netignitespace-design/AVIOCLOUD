@@ -15,7 +15,6 @@ import {
   LogOut,
   Menu,
   X,
-  ExternalLink,
   ChevronDown,
   CheckCircle2,
   Clock,
@@ -35,7 +34,6 @@ export function PortalLayout({
   activeTab,
   pageTitle,
   pageSubtitle,
-  breadcrumb,
 }: PortalLayoutProps) {
   const { user, token, logout } = usePortalAuth();
   const { isDark } = useTheme();
@@ -155,7 +153,7 @@ export function PortalLayout({
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className={`p-1.5 rounded-lg border transition-colors ${
+            className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
               isDark
                 ? 'bg-[#14141A] border-white/10 text-[#F4F4F5]'
                 : 'bg-white border-[#E2E8F0] text-[#18181B]'
@@ -183,7 +181,7 @@ export function PortalLayout({
           <button
             type="button"
             onClick={() => setNotificationsOpen(!notificationsOpen)}
-            className={`relative p-1.5 rounded-lg border transition-colors ${
+            className={`relative p-1.5 rounded-lg border transition-colors cursor-pointer ${
               isDark
                 ? 'bg-[#18181B] border-[#27272A] text-[#A1A1AA]'
                 : 'bg-[#FFFFFF] border-[#E4E4E7] text-[#71717A]'
@@ -213,35 +211,132 @@ export function PortalLayout({
         </div>
       </header>
 
-      {/* Main Container */}
+      {/* Desktop Sticky Unified Header Row (Edge-to-Edge Continuous with Page Title aligned at Sidebar Edge) */}
+      <div
+        className={`hidden lg:flex h-14 sticky top-0 z-30 transition-colors backdrop-blur-md border-b items-center ${
+          isDark
+            ? 'bg-[#0E0E14]/90 border-white/[0.08]'
+            : 'bg-white/90 border-[#E2E8F0]'
+        }`}
+      >
+        {/* Left Brand Header Box (exact width w-60 with right border aligning with sidebar) */}
+        <div className="w-60 shrink-0 px-5 flex items-center justify-between border-r border-inherit">
+          <div className="flex flex-col gap-0.5">
+            <div className="flex items-center gap-2">
+              <span className="font-extrabold text-sm tracking-tight">AVIOCLOUD</span>
+              <span
+                className={`text-[9px] uppercase font-mono px-1.5 py-0.5 rounded font-medium ${
+                  isDark ? 'bg-white/10 text-[#D4D4D8]' : 'bg-[#E2E8F0] text-[#475569]'
+                }`}
+              >
+                Portal
+              </span>
+            </div>
+            <span className={`text-[11px] truncate max-w-[170px] ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}>
+              {user?.businessName || 'Client Workspace'}
+            </span>
+          </div>
+        </div>
+
+        {/* Right Header Section: Page Title starting right at sidebar edge, continuing right */}
+        <div className="flex-1 flex items-center justify-between px-8">
+          <div className="flex items-center gap-3 min-w-0">
+            <h1 className="text-sm sm:text-base font-bold tracking-tight truncate">
+              {pageTitle}
+            </h1>
+            {pageSubtitle && (
+              <span className={`hidden xl:inline text-xs truncate ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}>
+                — {pageSubtitle}
+              </span>
+            )}
+          </div>
+
+          {/* Right Tools: Theme Toggle & Notifications */}
+          <div className="flex items-center gap-3 shrink-0">
+            <ThemeToggle />
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotificationsOpen(!notificationsOpen)}
+                className={`relative p-2 rounded-lg border transition-colors cursor-pointer ${
+                  isDark
+                    ? 'bg-[#14141A] border-white/[0.08] text-[#A1A1AA] hover:text-[#FFFFFF]'
+                    : 'bg-white border-[#E2E8F0] text-[#64748B] hover:text-[#0F172A] shadow-2xs'
+                }`}
+                aria-label="View notifications"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span
+                    className={`absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full text-[9px] font-bold flex items-center justify-center ${
+                      isDark ? 'bg-[#FFFFFF] text-[#0A0A0A]' : 'bg-[#18181B] text-[#FFFFFF]'
+                    }`}
+                  >
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Notifications Dropdown */}
+              {notificationsOpen && (
+                <div
+                  className={`absolute right-0 mt-2 w-80 rounded-xl border shadow-xl p-3 z-50 flex flex-col gap-2 ${
+                    isDark ? 'bg-[#14141A] border-white/10' : 'bg-white border-[#E2E8F0]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between pb-2 border-b border-inherit">
+                    <span className="text-xs font-bold uppercase tracking-wider">
+                      Notifications
+                    </span>
+                    {unreadCount > 0 && (
+                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-inherit opacity-70">
+                        {unreadCount} unread
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="max-h-60 overflow-y-auto space-y-1.5">
+                    {notifications.length === 0 ? (
+                      <div className="py-6 text-center text-xs opacity-60">
+                        No notifications.
+                      </div>
+                    ) : (
+                      notifications.map((notif) => (
+                        <div
+                          key={notif.id}
+                          onClick={() => handleMarkRead(notif.id, notif.link)}
+                          className={`p-2.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                            notif.read
+                              ? 'opacity-60 border-transparent'
+                              : isDark
+                              ? 'bg-[#1A1A22] border-white/10'
+                              : 'bg-[#F8FAFC] border-[#E2E8F0]'
+                          }`}
+                        >
+                          <span className="font-semibold block">{notif.title}</span>
+                          <span className="text-[11px] opacity-75">{notif.message}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Body Container */}
       <div className="flex-1 flex w-full">
-        {/* Desktop Sidebar */}
+        {/* Desktop Sticky Sidebar */}
         <aside
-          className={`hidden lg:flex flex-col w-60 border-r shrink-0 sticky top-0 h-screen select-none transition-colors ${
+          className={`hidden lg:flex flex-col w-60 border-r shrink-0 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto select-none transition-colors ${
             isDark
               ? 'bg-gradient-to-b from-[#111116] via-[#0E0E13] to-[#0A0A0D] border-white/[0.08]'
               : 'bg-gradient-to-b from-white via-[#F9FAFB] to-[#F1F5F9] border-[#E2E8F0]'
           }`}
         >
-          {/* Brand Header */}
-          <div className="p-5 border-b border-inherit flex items-center justify-between">
-            <div className="flex flex-col gap-0.5">
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-sm tracking-tight">AVIOCLOUD</span>
-                <span
-                  className={`text-[9px] uppercase font-mono px-1.5 py-0.5 rounded font-medium ${
-                    isDark ? 'bg-white/10 text-[#D4D4D8]' : 'bg-[#E2E8F0] text-[#475569]'
-                  }`}
-                >
-                  Portal
-                </span>
-              </div>
-              <span className={`text-[11px] truncate max-w-[170px] ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}>
-                {user?.businessName || 'Client Workspace'}
-              </span>
-            </div>
-          </div>
-
           {/* Nav Items */}
           <nav className="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
             {navItems.map((item) => {
@@ -252,7 +347,7 @@ export function PortalLayout({
                   key={item.id}
                   type="button"
                   onClick={() => navigate(item.path)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
                     isActive
                       ? isDark
                         ? 'bg-white/10 text-[#FFFFFF] font-semibold shadow-xs border border-white/10'
@@ -271,23 +366,12 @@ export function PortalLayout({
 
           {/* Sidebar Footer */}
           <div className="p-3 border-t border-inherit flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={() => navigate('/')}
-              className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] transition-colors ${
-                isDark ? 'text-[#71717A] hover:text-[#D4D4D8]' : 'text-[#A1A1AA] hover:text-[#52525B]'
-              }`}
-            >
-              <span>Public Website</span>
-              <ExternalLink className="w-3 h-3" />
-            </button>
-
             {/* User Pill */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setUserMenuOpen(!userMenuOpen)}
-                className={`w-full flex items-center justify-between p-2 rounded-xl border transition-colors ${
+                className={`w-full flex items-center justify-between p-2 rounded-xl border transition-colors cursor-pointer ${
                   isDark
                     ? 'bg-[#14141A] border-white/[0.08] hover:border-white/20'
                     : 'bg-white border-[#E2E8F0] hover:border-[#CBD5E1] shadow-2xs'
@@ -325,7 +409,7 @@ export function PortalLayout({
                       setUserMenuOpen(false);
                       navigate('/portal/settings');
                     }}
-                    className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-left transition-colors ${
+                    className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-left transition-colors cursor-pointer ${
                       isDark ? 'text-[#A1A1AA] hover:text-[#FFFFFF] hover:bg-white/10' : 'text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9]'
                     }`}
                   >
@@ -338,7 +422,7 @@ export function PortalLayout({
                       setUserMenuOpen(false);
                       handleSignOut();
                     }}
-                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#EF4444] hover:bg-[#EF4444]/10 transition-colors text-left"
+                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#EF4444] hover:bg-[#EF4444]/10 transition-colors text-left cursor-pointer"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                     <span>Sign Out</span>
@@ -365,7 +449,7 @@ export function PortalLayout({
                 <div className="flex items-center gap-2">
                   <span className="font-extrabold text-sm tracking-tight">AVIOCLOUD</span>
                   <span
-                    className={`text-[9px] uppercase font-mono px-1.5 py-0.5 rounded ${
+                    className={`text-[9px] uppercase font-mono px-1.5 py-0.2 rounded ${
                       isDark ? 'bg-[#27272A] text-[#A1A1AA]' : 'bg-[#F4F4F5] text-[#71717A]'
                     }`}
                   >
@@ -375,7 +459,7 @@ export function PortalLayout({
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="p-1 rounded-md opacity-70 hover:opacity-100"
+                  className="p-1 rounded-md opacity-70 hover:opacity-100 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -393,7 +477,7 @@ export function PortalLayout({
                         setMobileMenuOpen(false);
                         navigate(item.path);
                       }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
                         isActive
                           ? isDark
                             ? 'bg-[#27272A] text-[#FFFFFF] font-semibold'
@@ -414,7 +498,7 @@ export function PortalLayout({
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-[#EF4444] bg-[#EF4444]/10"
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-[#EF4444] bg-[#EF4444]/10 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Sign Out</span>
@@ -424,125 +508,8 @@ export function PortalLayout({
           </div>
         )}
 
-        {/* Main Content Area */}
+        {/* Main Content Area (Clean body without redundant title banner) */}
         <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-          {/* Top Desktop Bar */}
-          <header
-            className={`hidden lg:flex items-center justify-between px-8 py-3.5 border-b sticky top-0 z-30 transition-colors backdrop-blur-md ${
-              isDark
-                ? 'bg-[#0E0E14]/85 border-white/[0.08]'
-                : 'bg-white/85 border-[#E2E8F0]'
-            }`}
-          >
-            {/* Breadcrumb */}
-            <div className="flex items-center gap-2 text-xs">
-              <span className={`font-mono text-[11px] uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-                Portal
-              </span>
-              {breadcrumb && (
-                <>
-                  <span className="opacity-40">/</span>
-                  <span className="font-medium">{breadcrumb}</span>
-                </>
-              )}
-            </div>
-
-            {/* Right Tools: Theme Toggle & Notifications */}
-            <div className="flex items-center gap-3">
-              <ThemeToggle />
-
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setNotificationsOpen(!notificationsOpen)}
-                  className={`relative p-2 rounded-lg border transition-colors ${
-                    isDark
-                      ? 'bg-[#14141A] border-white/[0.08] text-[#A1A1AA] hover:text-[#FFFFFF]'
-                      : 'bg-white border-[#E2E8F0] text-[#64748B] hover:text-[#0F172A] shadow-2xs'
-                  }`}
-                  aria-label="View notifications"
-                >
-                  <Bell className="w-4 h-4" />
-                  {unreadCount > 0 && (
-                    <span
-                      className={`absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full text-[9px] font-bold flex items-center justify-center ${
-                        isDark ? 'bg-[#FFFFFF] text-[#0A0A0A]' : 'bg-[#18181B] text-[#FFFFFF]'
-                      }`}
-                    >
-                      {unreadCount}
-                    </span>
-                  )}
-                </button>
-
-                {/* Notifications Dropdown */}
-                {notificationsOpen && (
-                  <div
-                    className={`absolute right-0 mt-2 w-80 rounded-xl border shadow-xl p-3 z-50 flex flex-col gap-2 ${
-                      isDark ? 'bg-[#14141A] border-white/10' : 'bg-white border-[#E2E8F0]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between pb-2 border-b border-inherit">
-                      <span className="text-xs font-bold uppercase tracking-wider">
-                        Notifications
-                      </span>
-                      {unreadCount > 0 && (
-                        <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-inherit opacity-70">
-                          {unreadCount} unread
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="max-h-60 overflow-y-auto space-y-1.5">
-                      {notifications.length === 0 ? (
-                        <div className="py-6 text-center text-xs opacity-60">
-                          No notifications.
-                        </div>
-                      ) : (
-                        notifications.map((notif) => (
-                          <div
-                            key={notif.id}
-                            onClick={() => handleMarkRead(notif.id, notif.link)}
-                            className={`p-2.5 rounded-lg border text-xs cursor-pointer transition-colors ${
-                              notif.read
-                                ? 'opacity-60 border-transparent'
-                                : isDark
-                                ? 'bg-[#1A1A22] border-white/10'
-                                : 'bg-[#F8FAFC] border-[#E2E8F0]'
-                            }`}
-                          >
-                            <span className="font-semibold block">{notif.title}</span>
-                            <span className="text-[11px] opacity-75">{notif.message}</span>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </header>
-
-          {/* Page Heading Section (restrained) */}
-          <div
-            className={`px-6 sm:px-8 py-6 border-b transition-colors ${
-              isDark
-                ? 'bg-gradient-to-r from-[#111116] via-[#14141A] to-[#0E0E13] border-white/[0.08]'
-                : 'bg-gradient-to-r from-white via-[#F8FAFC] to-[#F1F5F9] border-[#E2E8F0]'
-            }`}
-          >
-            <div className="max-w-6xl mx-auto flex flex-col gap-1">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-                {pageTitle}
-              </h1>
-              {pageSubtitle && (
-                <p className={`text-xs max-w-2xl leading-relaxed ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}>
-                  {pageSubtitle}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Main Body */}
           <div className="flex-1 px-6 sm:px-8 py-6 sm:py-8">
             <div className="max-w-6xl mx-auto">
               {children}
