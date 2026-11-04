@@ -16414,6 +16414,293 @@
   "activities": [],
   "auditLogs": [
     {
+      "id": "aud_1793798650424_b2c806",
+      "timestamp": "2026-11-04T13:24:10.424Z",
+      "actorId": "usr_admin_test",
+      "actorName": "System Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_5b4e494894f3",
+      "action": "AFFILIATE_PERMANENTLY_DELETED",
+      "description": "Permanently deleted partner Test Bulk Partner Two (bulk2_1793798650094@example.com) - zero financial/active client history verified. Cleaned up 0 click(s) and 0 unlinked lead(s).",
+      "metadata": {
+        "deletedAffiliate": {
+          "id": "aff_5b4e494894f3",
+          "email": "bulk2_1793798650094@example.com",
+          "code": "AVIO-641C4E"
+        },
+        "removedClicks": 0,
+        "removedReferrals": 0
+      }
+    },
+    {
+      "id": "aud_1793798650383_38d77b",
+      "timestamp": "2026-11-04T13:24:10.383Z",
+      "actorId": "usr_admin_test",
+      "actorName": "System Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_7263b510e7bb",
+      "action": "AFFILIATE_PERMANENTLY_DELETED",
+      "description": "Permanently deleted partner Test Bulk Partner One (bulk1_1793798650094@example.com) - zero financial/active client history verified. Cleaned up 0 click(s) and 0 unlinked lead(s).",
+      "metadata": {
+        "deletedAffiliate": {
+          "id": "aff_7263b510e7bb",
+          "email": "bulk1_1793798650094@example.com",
+          "code": "AVIO-F8227F"
+        },
+        "removedClicks": 0,
+        "removedReferrals": 0
+      }
+    },
+    {
+      "id": "aud_1793798650357_a7f103",
+      "timestamp": "2026-11-04T13:24:10.357Z",
+      "actorId": "attribution_engine",
+      "actorName": "Referral Engine",
+      "actorRole": "system",
+      "targetType": "portal",
+      "targetId": "ref_1793798650357_83ccc1",
+      "action": "AFFILIATE_REFERRAL_LOCKED",
+      "description": "Inquiry from Acme Corp attributed and locked to affiliate Test Linked Partner Three (AVIO-DBB386)",
+      "metadata": {
+        "affiliateId": "aff_2cec03149e64",
+        "referralCode": "AVIO-DBB386",
+        "leadId": "lead_test_1793798650094"
+      }
+    },
+    {
+      "id": "aud_1793798650333_718e50",
+      "timestamp": "2026-11-04T13:24:10.334Z",
+      "actorId": "usr_admin_test",
+      "actorName": "System Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_2cec03149e64",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Test Linked Partner Three from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-DBB386"
+      }
+    },
+    {
+      "id": "aud_1793798650297_3c939c",
+      "timestamp": "2026-11-04T13:24:10.297Z",
+      "actorId": "usr_admin_test",
+      "actorName": "System Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_5b4e494894f3",
+      "action": "AFFILIATE_RESTORED",
+      "description": "Restored archived affiliate partner Test Bulk Partner Two (bulk2_1793798650094@example.com) to status 'Approved'",
+      "metadata": {
+        "restoredStatus": "Approved"
+      }
+    },
+    {
+      "id": "aud_1793798650273_66e4e0",
+      "timestamp": "2026-11-04T13:24:10.274Z",
+      "actorId": "usr_admin_test",
+      "actorName": "System Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_5b4e494894f3",
+      "action": "AFFILIATE_ARCHIVED",
+      "description": "Archived affiliate partner Test Bulk Partner Two (bulk2_1793798650094@example.com). Previous status: 'Approved'",
+      "metadata": {
+        "oldStatus": "Approved",
+        "newStatus": "Archived"
+      }
+    },
+    {
+      "id": "aud_1793798650252_b7f387",
+      "timestamp": "2026-11-04T13:24:10.252Z",
+      "actorId": "usr_admin_test",
+      "actorName": "System Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_7263b510e7bb",
+      "action": "AFFILIATE_STATUS_REJECTED",
+      "description": "Bulk update: Changed partner Test Bulk Partner One (bulk1_1793798650094@example.com) status from 'Approved' to 'Rejected'",
+      "metadata": {
+        "oldStatus": "Approved",
+        "newStatus": "Rejected",
+        "reviewNotes": "Unverified promotional channel URL"
+      }
+    },
+    {
+      "id": "aud_1793798650227_8d7f43",
+      "timestamp": "2026-11-04T13:24:10.227Z",
+      "actorId": "usr_admin_test",
+      "actorName": "System Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_5b4e494894f3",
+      "action": "AFFILIATE_STATUS_APPROVED",
+      "description": "Bulk update: Changed partner Test Bulk Partner Two (bulk2_1793798650094@example.com) status from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "reviewNotes": "Batch onboarding approval"
+      }
+    },
+    {
+      "id": "aud_1793798650226_e20e57",
+      "timestamp": "2026-11-04T13:24:10.227Z",
+      "actorId": "usr_admin_test",
+      "actorName": "System Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_7263b510e7bb",
+      "action": "AFFILIATE_STATUS_APPROVED",
+      "description": "Bulk update: Changed partner Test Bulk Partner One (bulk1_1793798650094@example.com) status from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "reviewNotes": "Batch onboarding approval"
+      }
+    },
+    {
+      "id": "aud_1793798650198_286075",
+      "timestamp": "2026-11-04T13:24:10.199Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Test Linked Partner Three",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_2cec03149e64",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Test Linked Partner Three (linked3_1793798650094@example.com) for platform: LinkedIn",
+      "metadata": {
+        "referralCode": "AVIO-DBB386",
+        "platform": "LinkedIn"
+      }
+    },
+    {
+      "id": "aud_1793798650149_dba897",
+      "timestamp": "2026-11-04T13:24:10.149Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Test Bulk Partner Two",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_5b4e494894f3",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Test Bulk Partner Two (bulk2_1793798650094@example.com) for platform: Tech Blog",
+      "metadata": {
+        "referralCode": "AVIO-641C4E",
+        "platform": "Tech Blog"
+      }
+    },
+    {
+      "id": "aud_1793798650096_694dc6",
+      "timestamp": "2026-11-04T13:24:10.096Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Test Bulk Partner One",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_7263b510e7bb",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Test Bulk Partner One (bulk1_1793798650094@example.com) for platform: YouTube Channel",
+      "metadata": {
+        "referralCode": "AVIO-F8227F",
+        "platform": "YouTube Channel"
+      }
+    },
+    {
+      "id": "aud_1793798648259_b1d6f3",
+      "timestamp": "2026-11-04T13:24:08.259Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_78cf6cb0292d",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Michael Vance Partner from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-31EA03"
+      }
+    },
+    {
+      "id": "aud_1793798648219_a63349",
+      "timestamp": "2026-11-04T13:24:08.219Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Michael Vance Partner",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_78cf6cb0292d",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Michael Vance Partner (dual.partner.client_1793798648048@apexlaw.co.za) for platform: Legal Tech Network",
+      "metadata": {
+        "referralCode": "AVIO-31EA03",
+        "platform": "Legal Tech Network"
+      }
+    },
+    {
+      "id": "aud_1793798648177_8055b9",
+      "timestamp": "2026-11-04T13:24:08.177Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_ae368b9bfced",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Elena Rostova from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-2B643E"
+      }
+    },
+    {
+      "id": "aud_1793798648143_9c4379",
+      "timestamp": "2026-11-04T13:24:08.143Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Elena Rostova",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_ae368b9bfced",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Elena Rostova (elena.partner_1793798648048@aviocloud-affiliate.co.za) for platform: FinTech Newsletter",
+      "metadata": {
+        "referralCode": "AVIO-2B643E",
+        "platform": "FinTech Newsletter"
+      }
+    },
+    {
+      "id": "aud_1793798648095_d898d5",
+      "timestamp": "2026-11-04T13:24:08.096Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_6a66265be728",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Pending Applicant from 'Pending' to 'Suspended'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Suspended",
+        "referralCode": "AVIO-4B4222"
+      }
+    },
+    {
+      "id": "aud_1793798648049_1e0934",
+      "timestamp": "2026-11-04T13:24:08.049Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Pending Applicant",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_6a66265be728",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Pending Applicant (pending_aff_1793798648048@example.com) for platform: LinkedIn Tech Influencer",
+      "metadata": {
+        "referralCode": "AVIO-4B4222",
+        "platform": "LinkedIn Tech Influencer"
+      }
+    },
+    {
       "id": "aud_1793759486320_7bcd95",
       "timestamp": "2026-11-04T02:31:26.320Z",
       "actorId": "usr_admin_test",
@@ -48504,6 +48791,77 @@
   ],
   "affiliates": [
     {
+      "id": "aff_2cec03149e64",
+      "fullName": "Test Linked Partner Three",
+      "email": "linked3_1793798650094@example.com",
+      "normalizedEmail": "linked3_1793798650094@example.com",
+      "whatsapp": "+27820000003",
+      "country": "South Africa",
+      "promotionalPlatform": "LinkedIn",
+      "preferredContactMethod": "Email",
+      "termsAccepted": true,
+      "referralCode": "AVIO-DBB386",
+      "status": "Approved",
+      "createdAt": "2026-11-04T13:24:10.198Z",
+      "updatedAt": "2026-11-04T13:24:10.333Z",
+      "reviewNotes": "Approved for safety test",
+      "approvedAt": "2026-11-04T13:24:10.333Z",
+      "approvedBy": "System Administrator"
+    },
+    {
+      "id": "aff_78cf6cb0292d",
+      "fullName": "Michael Vance Partner",
+      "email": "dual.partner.client_1793798648048@apexlaw.co.za",
+      "normalizedEmail": "dual.partner.client_1793798648048@apexlaw.co.za",
+      "whatsapp": "+27 11 000 0000",
+      "country": "South Africa",
+      "promotionalPlatform": "Legal Tech Network",
+      "preferredContactMethod": "Email",
+      "termsAccepted": true,
+      "referralCode": "AVIO-31EA03",
+      "status": "Approved",
+      "createdAt": "2026-11-04T13:24:08.219Z",
+      "updatedAt": "2026-11-04T13:24:08.259Z",
+      "reviewNotes": "Dual role approved",
+      "approvedAt": "2026-11-04T13:24:08.259Z",
+      "approvedBy": "Administrator"
+    },
+    {
+      "id": "aff_ae368b9bfced",
+      "fullName": "Elena Rostova",
+      "email": "elena.partner_1793798648048@aviocloud-affiliate.co.za",
+      "normalizedEmail": "elena.partner_1793798648048@aviocloud-affiliate.co.za",
+      "whatsapp": "+27 71 888 9999",
+      "country": "South Africa",
+      "promotionalPlatform": "FinTech Newsletter",
+      "preferredContactMethod": "Email",
+      "termsAccepted": true,
+      "referralCode": "AVIO-2B643E",
+      "status": "Approved",
+      "createdAt": "2026-11-04T13:24:08.142Z",
+      "updatedAt": "2026-11-04T13:24:08.290Z",
+      "reviewNotes": "Verified verified partner",
+      "approvedAt": "2026-11-04T13:24:08.177Z",
+      "approvedBy": "Administrator",
+      "userId": "usr_sb_auth_99182a"
+    },
+    {
+      "id": "aff_6a66265be728",
+      "fullName": "Pending Applicant",
+      "email": "pending_aff_1793798648048@example.com",
+      "normalizedEmail": "pending_aff_1793798648048@example.com",
+      "whatsapp": "+27 82 111 2222",
+      "country": "South Africa",
+      "promotionalPlatform": "LinkedIn Tech Influencer",
+      "preferredContactMethod": "Email",
+      "termsAccepted": true,
+      "referralCode": "AVIO-4B4222",
+      "status": "Suspended",
+      "createdAt": "2026-11-04T13:24:08.049Z",
+      "updatedAt": "2026-11-04T13:24:08.095Z",
+      "reviewNotes": "Policy violation"
+    },
+    {
       "id": "aff_e280e695507b",
       "fullName": "Test Linked Partner Three",
       "email": "linked3_1793759486096@example.com",
@@ -52192,6 +52550,19 @@
   ],
   "affiliateReferrals": [
     {
+      "id": "ref_1793798650357_83ccc1",
+      "affiliateId": "aff_2cec03149e64",
+      "referralCode": "AVIO-DBB386",
+      "leadId": "lead_test_1793798650094",
+      "leadName": "Acme Corp",
+      "leadEmail": "lead3_1793798650094@example.com",
+      "serviceRequested": "Managed Hosting",
+      "status": "Lead",
+      "referredAt": "2026-11-04T13:24:10.357Z",
+      "createdAt": "2026-11-04T13:24:10.357Z",
+      "updatedAt": "2026-11-04T13:24:10.357Z"
+    },
+    {
       "id": "ref_1793759486275_e9197a",
       "affiliateId": "aff_e280e695507b",
       "referralCode": "AVIO-3F2184",
@@ -55515,6 +55886,20 @@
       "status": "Approved",
       "createdAt": "2026-11-04T02:31:26.295Z",
       "updatedAt": "2026-11-04T02:31:26.295Z"
+    },
+    {
+      "id": "comm_safety_1793798650094",
+      "affiliateId": "aff_2cec03149e64",
+      "paymentId": "pay_safety_1793798650094",
+      "invoiceId": "inv_safety_1793798650094",
+      "invoiceNumber": "INV-SAFE-01",
+      "qualifyingAmountCents": 100000,
+      "commissionRate": 0.2,
+      "commissionAmountCents": 20000,
+      "currency": "ZAR",
+      "status": "Approved",
+      "createdAt": "2026-11-04T13:24:10.381Z",
+      "updatedAt": "2026-11-04T13:24:10.382Z"
     }
   ],
   "affiliatePayouts": [

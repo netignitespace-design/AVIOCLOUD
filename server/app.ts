@@ -89,14 +89,27 @@ export function createExpressApp() {
         return res.status(400).json({ success: false, error: result.error });
       }
 
-      // If Supabase is configured with privileged service-role key, sync affiliate and application to Supabase
+      // If Supabase is configured with privileged service-role key, sync affiliate to Supabase authoritatively
       if (isSupabasePrivilegedConfigured()) {
         try {
           const supabase = getSupabaseAdmin();
           if (supabase && result.affiliate) {
-            // Sync to affiliates table
-            await supabase.from('affiliates').insert({
-              id: result.affiliate.id,
+            // Check if email already exists in Supabase
+            const { data: existing } = await supabase
+              .from('affiliates')
+              .select('id')
+              .eq('normalized_email', result.affiliate.normalizedEmail)
+              .maybeSingle();
+
+            if (existing) {
+              return res.status(400).json({
+                success: false,
+                error: 'An affiliate application or account with this email address already exists. Please sign in or contact operations.',
+              });
+            }
+
+            // Insert into affiliates table (omit custom string ID so Supabase generates a valid UUID via gen_random_uuid())
+            const { data: sbInserted, error: sbError } = await supabase.from('affiliates').insert({
               full_name: result.affiliate.fullName,
               email: result.affiliate.email,
               normalized_email: result.affiliate.normalizedEmail,
@@ -109,28 +122,26 @@ export function createExpressApp() {
               promotion_strategy: result.affiliate.promotionStrategy || null,
               referral_code: result.affiliate.referralCode,
               status: 'Pending',
-            });
+            }).select('id').single();
 
-            // Sync to affiliate_applications table if table exists
-            await supabase.from('affiliate_applications').insert({
-              applicant_name: result.affiliate.fullName,
-              email: result.affiliate.email,
-              normalized_email: result.affiliate.normalizedEmail,
-              phone: result.affiliate.whatsapp,
-              business_name: result.affiliate.businessName || null,
-              promotional_platform: result.affiliate.promotionalPlatform,
-              promotional_url: result.affiliate.promotionalUrl || null,
-              audience_size: result.affiliate.audienceSize || null,
-              audience_description: result.affiliate.audienceDescription || null,
-              promotion_strategy: result.affiliate.promotionStrategy || null,
-              preferred_contact_method: result.affiliate.preferredContactMethod || 'Email',
-              terms_accepted: result.affiliate.termsAccepted !== false,
-              status: 'Pending',
-              affiliate_id: result.affiliate.id,
-            });
+            if (sbError) {
+              console.error('Supabase affiliate application insert error:', sbError.message);
+              return res.status(500).json({
+                success: false,
+                error: `Unable to save affiliate application to database: ${sbError.message}`,
+              });
+            }
+
+            if (sbInserted?.id) {
+              result.affiliate.id = sbInserted.id;
+            }
           }
-        } catch (sbErr) {
-          console.warn('Notice syncing affiliate application to Supabase:', sbErr);
+        } catch (sbErr: any) {
+          console.error('Supabase affiliate sync error:', sbErr.message);
+          return res.status(500).json({
+            success: false,
+            error: sbErr.message || 'Error saving affiliate application to database.',
+          });
         }
       }
 
