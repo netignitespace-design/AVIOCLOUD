@@ -1956,3 +1956,286 @@ export async function processYocoPaymentInSupabase(
   };
 }
 
+// ==========================================
+// 8. Authoritative Supabase Affiliate Services
+// ==========================================
+
+export async function getAdminAffiliatesOverviewFromSupabase(supabase: SupabaseClient) {
+  const [
+    { count: totalCount, error: totalErr },
+    { count: activeCount, error: activeErr },
+    { count: pendingCount, error: pendingErr },
+    { count: suspendedCount, error: suspendedErr },
+    { count: archivedCount, error: archivedErr },
+    { count: totalReferralsCount, error: refErr },
+    { count: convertedReferralsCount, error: convErr },
+    { data: commissions, error: commsErr },
+    { data: payouts, error: payoutsErr },
+  ] = await Promise.all([
+    supabase.from('affiliates').select('*', { count: 'exact', head: true }),
+    supabase.from('affiliates').select('*', { count: 'exact', head: true }).eq('status', 'Approved').not('status', 'eq', 'Archived'),
+    supabase.from('affiliates').select('*', { count: 'exact', head: true }).eq('status', 'Pending'),
+    supabase.from('affiliates').select('*', { count: 'exact', head: true }).eq('status', 'Suspended'),
+    supabase.from('affiliates').select('*', { count: 'exact', head: true }).or('status.eq.Archived,is_archived.eq.true'),
+    supabase.from('affiliate_referrals').select('*', { count: 'exact', head: true }),
+    supabase.from('affiliate_referrals').select('*', { count: 'exact', head: true }).or('status.eq.Active Client,converted_at.not.is.null'),
+    supabase.from('affiliate_commissions').select('status, qualifying_amount_cents, commission_amount_cents'),
+    supabase.from('affiliate_payouts').select('amount_cents'),
+  ]);
+
+  if (totalErr || commsErr || payoutsErr) {
+    const firstErr = totalErr || commsErr || payoutsErr || activeErr || pendingErr || suspendedErr || archivedErr || refErr || convErr;
+    throw new Error(firstErr?.message || 'Database error querying affiliate overview metrics');
+  }
+
+  const commList = commissions || [];
+  const nonReversed = commList.filter((c: any) => c.status !== 'Reversed');
+  const totalRevenueAttributedCents = nonReversed.reduce((sum: number, c: any) => sum + (Number(c.qualifying_amount_cents) || 0), 0);
+
+  const pendingCommissionCents = commList
+    .filter((c: any) => c.status === 'Pending')
+    .reduce((sum: number, c: any) => sum + (Number(c.commission_amount_cents) || 0), 0);
+
+  const approvedCommissionCents = commList
+    .filter((c: any) => c.status === 'Approved')
+    .reduce((sum: number, c: any) => sum + (Number(c.commission_amount_cents) || 0), 0);
+
+  const paidCommissionCents = commList
+    .filter((c: any) => c.status === 'Paid')
+    .reduce((sum: number, c: any) => sum + (Number(c.commission_amount_cents) || 0), 0);
+
+  const reversedCommissionCents = commList
+    .filter((c: any) => c.status === 'Reversed')
+    .reduce((sum: number, c: any) => sum + (Number(c.commission_amount_cents) || 0), 0);
+
+  const totalPaidOutCents = (payouts || []).reduce((sum: number, p: any) => sum + (Number(p.amount_cents) || 0), 0);
+
+  return {
+    totalAffiliates: totalCount || 0,
+    pendingApplications: pendingCount || 0,
+    activeAffiliates: activeCount || 0,
+    suspendedAffiliates: suspendedCount || 0,
+    archivedAffiliates: archivedCount || 0,
+    totalReferrals: totalReferralsCount || 0,
+    convertedReferrals: convertedReferralsCount || 0,
+    totalRevenueAttributedCents,
+    pendingCommissionCents,
+    approvedCommissionCents,
+    paidCommissionCents,
+    reversedCommissionCents,
+    totalPaidOutCents,
+  };
+}
+
+export async function getAdminAffiliatesListFromSupabase(
+  supabase: SupabaseClient,
+  query?: { search?: string; status?: string; page?: number; limit?: number }
+) {
+  let queryBuilder = supabase.from('affiliates').select('*', { count: 'exact' });
+
+  if (query?.status && query.status !== 'All') {
+    if (query.status.toLowerCase() === 'archived') {
+      queryBuilder = queryBuilder.or('status.eq.Archived,is_archived.eq.true');
+    } else {
+      queryBuilder = queryBuilder.eq('status', query.status);
+    }
+  }
+
+  if (query?.search && query.search.trim()) {
+    const s = query.search.trim();
+    queryBuilder = queryBuilder.or(`full_name.ilike.%${s}%,email.ilike.%${s}%,referral_code.ilike.%${s}%,promotional_platform.ilike.%${s}%`);
+  }
+
+  const page = Math.max(1, query?.page || 1);
+  const limit = Math.max(1, query?.limit || 20);
+  const from = (page - 1) * limit;
+  const to = from + limit - 1;
+
+  queryBuilder = queryBuilder.order('created_at', { ascending: false }).range(from, to);
+
+  const { data: rows, count, error } = await queryBuilder;
+  if (error) {
+    throw new Error(error.message || 'Error fetching affiliates list');
+  }
+
+  const affIds = (rows || []).map((r: any) => r.id);
+
+  // Fetch linked aggregate statistics in parallel
+  const [clicksRes, refsRes, commsRes] = await Promise.all([
+    affIds.length ? supabase.from('affiliate_clicks').select('affiliate_id') : { data: [] },
+    affIds.length ? supabase.from('affiliate_referrals').select('affiliate_id, status, converted_at') : { data: [] },
+    affIds.length ? supabase.from('affiliate_commissions').select('affiliate_id, status, commission_amount_cents') : { data: [] },
+  ]);
+
+  const clicks = (clicksRes as any).data || [];
+  const referrals = (refsRes as any).data || [];
+  const commissions = (commsRes as any).data || [];
+
+  const enriched = (rows || []).map((aff: any) => {
+    const aClicks = clicks.filter((c: any) => c.affiliate_id === aff.id).length;
+    const aRefs = referrals.filter((r: any) => r.affiliate_id === aff.id);
+    const aComms = commissions.filter((c: any) => c.affiliate_id === aff.id);
+
+    const approvedUnpaidCents = aComms
+      .filter((c: any) => c.status === 'Approved')
+      .reduce((sum: number, c: any) => sum + (Number(c.commission_amount_cents) || 0), 0);
+
+    const totalPaidCents = aComms
+      .filter((c: any) => c.status === 'Paid')
+      .reduce((sum: number, c: any) => sum + (Number(c.commission_amount_cents) || 0), 0);
+
+    return {
+      id: aff.id,
+      fullName: aff.full_name,
+      email: aff.email,
+      normalizedEmail: aff.normalized_email,
+      whatsapp: aff.whatsapp,
+      country: aff.country,
+      businessName: aff.business_name,
+      promotionalPlatform: aff.promotional_platform,
+      promotionalUrl: aff.promotional_url,
+      audienceSize: aff.audience_size,
+      audienceDescription: aff.audience_description,
+      promotionStrategy: aff.promotion_strategy,
+      preferredContactMethod: aff.preferred_contact_method || 'Email',
+      termsAccepted: aff.terms_accepted ?? true,
+      referralCode: aff.referral_code,
+      status: aff.status,
+      archived: aff.is_archived || aff.status === 'Archived',
+      archivedAt: aff.archived_at,
+      reviewNotes: aff.review_notes,
+      clicksCount: aClicks,
+      referralsCount: aRefs.length,
+      convertedCount: aRefs.filter((r: any) => r.status === 'Active Client' || !!r.converted_at).length,
+      approvedUnpaidCents,
+      totalPaidCents,
+      createdAt: aff.created_at,
+      updatedAt: aff.updated_at,
+      approvedAt: aff.approved_at,
+      approvedBy: aff.approved_by,
+      payoutDetails: aff.payout_bank_name ? {
+        bankName: aff.payout_bank_name,
+        accountHolder: aff.payout_account_holder,
+        accountNumber: aff.payout_account_number,
+        branchCode: aff.payout_branch_code,
+        accountType: aff.payout_account_type,
+      } : undefined,
+    };
+  });
+
+  const overview = await getAdminAffiliatesOverviewFromSupabase(supabase);
+
+  return {
+    affiliates: enriched,
+    totalCount: count || 0,
+    page,
+    totalPages: Math.ceil((count || 0) / limit),
+    overview,
+  };
+}
+
+export async function canDeleteAffiliateInSupabase(supabase: SupabaseClient, affiliateId: string) {
+  const [
+    { data: affiliate, error: affErr },
+    { data: commissions, error: commsErr },
+    { data: payouts, error: payoutsErr },
+    { data: referrals, error: refsErr },
+  ] = await Promise.all([
+    supabase.from('affiliates').select('id, full_name, email').eq('id', affiliateId).maybeSingle(),
+    supabase.from('affiliate_commissions').select('id, status').eq('affiliate_id', affiliateId),
+    supabase.from('affiliate_payouts').select('id').eq('affiliate_id', affiliateId),
+    supabase.from('affiliate_referrals').select('id, client_id, status').eq('affiliate_id', affiliateId),
+  ]);
+
+  if (affErr || !affiliate) {
+    return { canDelete: false, reason: 'Affiliate partner not found.', linkedReferralsCount: 0, linkedCommissionsCount: 0, linkedPayoutsCount: 0 };
+  }
+
+  const commList = commissions || [];
+  const payoutList = payouts || [];
+  const refList = referrals || [];
+  const convertedReferrals = refList.filter((r: any) => !!r.client_id || r.status === 'Active Client' || r.status === 'Completed');
+
+  const hasFinancialRecords = commList.length > 0 || payoutList.length > 0;
+  const hasActiveClients = convertedReferrals.length > 0;
+
+  if (hasFinancialRecords || hasActiveClients) {
+    const details = [];
+    if (commList.length > 0) details.push(`${commList.length} commission record(s)`);
+    if (payoutList.length > 0) details.push(`${payoutList.length} payout record(s)`);
+    if (convertedReferrals.length > 0) details.push(`${convertedReferrals.length} active client contract(s)`);
+
+    return {
+      canDelete: false,
+      reason: `Cannot delete partner ${affiliate.full_name}: linked to ${details.join(', ')}. Permanent deletion is blocked to protect financial audit and client contract integrity. Please archive this partner instead.`,
+      linkedReferralsCount: refList.length,
+      linkedCommissionsCount: commList.length,
+      linkedPayoutsCount: payoutList.length,
+      hasActiveClientReferrals: hasActiveClients,
+    };
+  }
+
+  return {
+    canDelete: true,
+    linkedReferralsCount: refList.length,
+    linkedCommissionsCount: 0,
+    linkedPayoutsCount: 0,
+    hasActiveClientReferrals: false,
+  };
+}
+
+export async function deleteAffiliateSafelyInSupabase(
+  supabase: SupabaseClient,
+  affiliateId: string
+) {
+  const { data, error } = await supabase.rpc('delete_affiliate_safely', {
+    target_id: affiliateId,
+  });
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  if (data && typeof data === 'object') {
+    return data;
+  }
+
+  return { success: true, message: 'Affiliate partner permanently deleted.' };
+}
+
+export async function bulkDeleteAffiliatesInSupabase(
+  supabase: SupabaseClient,
+  affiliateIds: string[]
+) {
+  if (!Array.isArray(affiliateIds) || affiliateIds.length === 0) {
+    return { success: false, deletedCount: 0, deleted: [], blockedCount: 0, blocked: [] };
+  }
+
+  const deleted: { id: string; name: string; email: string }[] = [];
+  const blocked: { id: string; name: string; email: string; reason: string }[] = [];
+
+  for (const id of affiliateIds) {
+    const { data: a } = await supabase.from('affiliates').select('full_name, email').eq('id', id).maybeSingle();
+    const result = await deleteAffiliateSafelyInSupabase(supabase, id);
+
+    if (result && result.success) {
+      deleted.push({ id, name: a?.full_name || id, email: a?.email || '' });
+    } else {
+      blocked.push({
+        id,
+        name: a?.full_name || id,
+        email: a?.email || '',
+        reason: result?.error || 'Blocked due to linked financial history.',
+      });
+    }
+  }
+
+  return {
+    success: true,
+    deletedCount: deleted.length,
+    deleted,
+    blockedCount: blocked.length,
+    blocked,
+  };
+}
+

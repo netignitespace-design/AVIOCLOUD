@@ -44,6 +44,11 @@ import {
   bulkDeleteManagementLeadsInSupabase,
   getInvoiceByIdFromSupabase,
   processYocoPaymentInSupabase,
+  getAdminAffiliatesOverviewFromSupabase,
+  getAdminAffiliatesListFromSupabase,
+  canDeleteAffiliateInSupabase,
+  deleteAffiliateSafelyInSupabase,
+  bulkDeleteAffiliatesInSupabase,
 } from './supabasePortalService.js';
 import { yocoConfigService } from './yocoConfigService.js';
 
@@ -2163,6 +2168,15 @@ portalRouter.post('/admin/affiliates/settings', requirePortalAuth, requireAdminA
 // GET /api/portal/admin/affiliates/overview: Aggregate metrics for admin
 portalRouter.get('/admin/affiliates/overview', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
   try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const overview = await getAdminAffiliatesOverviewFromSupabase(supabase);
+        return res.status(200).json({ success: true, overview });
+      } catch (sbErr: any) {
+        console.warn('[Supabase Sync Warning] Affiliates query failed (schema migration pending in Supabase). Falling back to operational database:', sbErr.message);
+      }
+    }
     const overview = dbManager.getAdminAffiliatesOverview();
     return res.status(200).json({ success: true, overview });
   } catch (err: any) {
@@ -2304,6 +2318,15 @@ portalRouter.get('/admin/affiliates/export', requirePortalAuth, requireAdminAuth
 // GET /api/portal/admin/affiliates: Filterable and paginated affiliates list
 portalRouter.get('/admin/affiliates', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const result = await getAdminAffiliatesListFromSupabase(supabase, req.query as any);
+        return res.status(200).json({ success: true, ...result });
+      } catch (sbErr: any) {
+        console.warn('[Supabase Sync Warning] Affiliates list query failed (schema migration pending in Supabase). Falling back to operational database:', sbErr.message);
+      }
+    }
     const { search, status, page, limit } = req.query;
     const result = dbManager.getAdminAffiliatesList({
       search: search ? String(search) : undefined,
@@ -2314,6 +2337,83 @@ portalRouter.get('/admin/affiliates', requirePortalAuth, requireAdminAuth, async
     return res.status(200).json({ success: true, ...result });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error fetching affiliates list.' });
+  }
+});
+
+// POST /api/portal/admin/affiliates/check-deletion: Pre-flight check before individual or bulk deletion
+portalRouter.post('/admin/affiliates/check-deletion', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { affiliateIds } = req.body || {};
+    if (!Array.isArray(affiliateIds) || affiliateIds.length === 0) {
+      return res.status(400).json({ success: false, error: 'Array of affiliate IDs is required.' });
+    }
+
+    const supabase = getSupabaseAdmin();
+    const evaluations = [];
+
+    for (const id of affiliateIds) {
+      let check: any = null;
+      if (supabase) {
+        try {
+          check = await canDeleteAffiliateInSupabase(supabase, id);
+        } catch {
+          check = dbManager.canDeleteAffiliate(id);
+        }
+      } else {
+        check = dbManager.canDeleteAffiliate(id);
+      }
+
+      const aff = dbManager.getAffiliateById(id);
+      evaluations.push({
+        id,
+        name: aff?.fullName || id,
+        email: aff?.email || '',
+        ...check,
+      });
+    }
+
+    const eligibleCount = evaluations.filter((e) => e.canDelete).length;
+    const blockedCount = evaluations.filter((e) => !e.canDelete).length;
+
+    return res.status(200).json({
+      success: true,
+      eligibleCount,
+      blockedCount,
+      evaluations,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error evaluating affiliate deletion eligibility.' });
+  }
+});
+
+// POST /api/portal/admin/affiliates/bulk-delete: Safely delete multiple affiliates
+portalRouter.post('/admin/affiliates/bulk-delete', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const { affiliateIds } = req.body || {};
+
+    if (!Array.isArray(affiliateIds) || affiliateIds.length === 0) {
+      return res.status(400).json({ success: false, error: 'Please select at least one affiliate partner to delete.' });
+    }
+
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const result = await bulkDeleteAffiliatesInSupabase(supabase, affiliateIds);
+        return res.status(200).json(result);
+      } catch (sbErr: any) {
+        return res.status(500).json({
+          success: false,
+          error: `Supabase bulk deletion failed: ${sbErr.message || 'Database write error'}. Transaction aborted.`,
+        });
+      }
+    }
+
+    // Isolated offline development fallback when Supabase is not provisioned
+    const result = dbManager.bulkDeleteAffiliates(affiliateIds, adminUser);
+    return res.status(200).json(result);
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error performing bulk affiliate deletion.' });
   }
 });
 
@@ -2393,6 +2493,23 @@ portalRouter.post('/admin/affiliates/:id/restore', requirePortalAuth, requireAdm
 portalRouter.delete('/admin/affiliates/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const result = await deleteAffiliateSafelyInSupabase(supabase, req.params.id);
+        if (!result.success) {
+          return res.status(400).json({ success: false, error: result.error });
+        }
+        return res.status(200).json({ success: true, message: result.message });
+      } catch (sbErr: any) {
+        return res.status(500).json({
+          success: false,
+          error: `Supabase permanent deletion failed: ${sbErr.message || 'Database write error'}. Transaction aborted.`,
+        });
+      }
+    }
+
+    // Isolated offline development fallback when Supabase is not provisioned
     const result = dbManager.deleteAffiliateSafely(req.params.id, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });

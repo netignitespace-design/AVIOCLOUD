@@ -3427,8 +3427,14 @@ export class DatabaseManager {
   public getAdminAffiliatesOverview() {
     const totalAffiliates = this.data.affiliates.length;
     const pendingApplications = this.data.affiliates.filter((a) => a.status === 'Pending').length;
-    const activeAffiliates = this.data.affiliates.filter((a) => a.status === 'Approved').length;
+    const activeAffiliates = this.data.affiliates.filter((a) => a.status === 'Approved' && !a.archived).length;
     const suspendedAffiliates = this.data.affiliates.filter((a) => a.status === 'Suspended').length;
+    const archivedAffiliates = this.data.affiliates.filter((a) => a.archived || a.status === 'Archived').length;
+
+    const totalReferrals = this.data.affiliateReferrals.length;
+    const convertedReferrals = this.data.affiliateReferrals.filter(
+      (r) => r.status === 'Active Client' || !!r.convertedAt
+    ).length;
 
     const nonReversedCommissions = this.data.affiliateCommissions.filter((c) => c.status !== 'Reversed');
     const totalRevenueAttributedCents = nonReversedCommissions.reduce((sum, c) => sum + c.qualifyingAmountCents, 0);
@@ -3441,6 +3447,14 @@ export class DatabaseManager {
       .filter((c) => c.status === 'Approved')
       .reduce((sum, c) => sum + c.commissionAmountCents, 0);
 
+    const paidCommissionCents = this.data.affiliateCommissions
+      .filter((c) => c.status === 'Paid')
+      .reduce((sum, c) => sum + c.commissionAmountCents, 0);
+
+    const reversedCommissionCents = this.data.affiliateCommissions
+      .filter((c) => c.status === 'Reversed')
+      .reduce((sum, c) => sum + c.commissionAmountCents, 0);
+
     const totalPaidOutCents = this.data.affiliatePayouts.reduce((sum, p) => sum + p.amountCents, 0);
 
     return {
@@ -3448,9 +3462,14 @@ export class DatabaseManager {
       pendingApplications,
       activeAffiliates,
       suspendedAffiliates,
+      archivedAffiliates,
+      totalReferrals,
+      convertedReferrals,
       totalRevenueAttributedCents,
       pendingCommissionCents,
       approvedCommissionCents,
+      paidCommissionCents,
+      reversedCommissionCents,
       totalPaidOutCents,
     };
   }
@@ -3579,33 +3598,52 @@ export class DatabaseManager {
     linkedReferralsCount: number;
     linkedCommissionsCount: number;
     linkedPayoutsCount: number;
+    hasActiveClientReferrals: boolean;
   } {
-    const linkedReferralsCount = this.data.affiliateReferrals.filter((r) => r.affiliateId === affiliateId).length;
-    const linkedCommissionsCount = this.data.affiliateCommissions.filter((c) => c.affiliateId === affiliateId).length;
-    const linkedPayoutsCount = this.data.affiliatePayouts.filter((p) => p.affiliateId === affiliateId).length;
+    const affiliate = this.data.affiliates.find((a) => a.id === affiliateId);
+    if (!affiliate) {
+      return {
+        canDelete: false,
+        reason: 'Affiliate partner not found.',
+        linkedReferralsCount: 0,
+        linkedCommissionsCount: 0,
+        linkedPayoutsCount: 0,
+        hasActiveClientReferrals: false,
+      };
+    }
 
-    const hasLinkedRecords = linkedReferralsCount > 0 || linkedCommissionsCount > 0 || linkedPayoutsCount > 0;
+    const linkedCommissions = this.data.affiliateCommissions.filter((c) => c.affiliateId === affiliateId);
+    const linkedPayouts = this.data.affiliatePayouts.filter((p) => p.affiliateId === affiliateId);
+    const allReferrals = this.data.affiliateReferrals.filter((r) => r.affiliateId === affiliateId);
+    const convertedReferrals = allReferrals.filter(
+      (r) => !!r.clientId || r.status === 'Active Client' || r.status === 'Completed'
+    );
 
-    if (hasLinkedRecords) {
+    const hasFinancialRecords = linkedCommissions.length > 0 || linkedPayouts.length > 0;
+    const hasActiveClients = convertedReferrals.length > 0;
+
+    if (hasFinancialRecords || hasActiveClients) {
       const details = [];
-      if (linkedReferralsCount > 0) details.push(`${linkedReferralsCount} referral(s)`);
-      if (linkedCommissionsCount > 0) details.push(`${linkedCommissionsCount} commission record(s)`);
-      if (linkedPayoutsCount > 0) details.push(`${linkedPayoutsCount} payout record(s)`);
+      if (linkedCommissions.length > 0) details.push(`${linkedCommissions.length} commission record(s)`);
+      if (linkedPayouts.length > 0) details.push(`${linkedPayouts.length} payout record(s)`);
+      if (convertedReferrals.length > 0) details.push(`${convertedReferrals.length} active client contract(s)`);
 
       return {
         canDelete: false,
-        reason: `Cannot delete affiliate partner because they have linked ${details.join(', ')}. Permanent deletion is blocked to maintain financial audit integrity. Please archive this partner instead.`,
-        linkedReferralsCount,
-        linkedCommissionsCount,
-        linkedPayoutsCount,
+        reason: `Cannot delete partner ${affiliate.fullName}: linked to ${details.join(', ')}. Permanent deletion is blocked to protect financial audit and client contract integrity. Please archive this partner instead.`,
+        linkedReferralsCount: allReferrals.length,
+        linkedCommissionsCount: linkedCommissions.length,
+        linkedPayoutsCount: linkedPayouts.length,
+        hasActiveClientReferrals: hasActiveClients,
       };
     }
 
     return {
       canDelete: true,
-      linkedReferralsCount: 0,
+      linkedReferralsCount: allReferrals.length,
       linkedCommissionsCount: 0,
       linkedPayoutsCount: 0,
+      hasActiveClientReferrals: false,
     };
   }
 
@@ -3679,8 +3717,25 @@ export class DatabaseManager {
       return { success: false, error: safety.reason };
     }
 
-    this.data.affiliates = this.data.affiliates.filter((a) => a.id !== affiliateId);
+    // Cascade unconverted test leads and test clicks
+    const removedClicks = this.data.affiliateClicks.filter((c) => c.affiliateId === affiliateId).length;
     this.data.affiliateClicks = this.data.affiliateClicks.filter((c) => c.affiliateId !== affiliateId);
+
+    const removedReferrals = this.data.affiliateReferrals.filter((r) => r.affiliateId === affiliateId).length;
+    this.data.affiliateReferrals = this.data.affiliateReferrals.filter((r) => r.affiliateId !== affiliateId);
+
+    // If affiliate was linked to a user profile, cleanly disassociate without destroying client account
+    if (aff.userId) {
+      const user = this.data.users.find((u) => u.id === aff.userId);
+      if (user) {
+        user.isAffiliate = false;
+        user.affiliateId = undefined;
+        user.affiliateStatus = undefined;
+        user.affiliateCode = undefined;
+      }
+    }
+
+    this.data.affiliates = this.data.affiliates.filter((a) => a.id !== affiliateId);
 
     this.addAuditLog({
       actorId: adminUser?.id || 'admin_console',
@@ -3689,12 +3744,93 @@ export class DatabaseManager {
       targetType: 'portal' as any,
       targetId: affiliateId,
       action: 'AFFILIATE_PERMANENTLY_DELETED',
-      description: `Permanently deleted affiliate partner ${aff.fullName} (${aff.email}) - zero financial/referral history verified`,
-      metadata: { deletedAffiliate: { id: aff.id, email: aff.email, code: aff.referralCode } },
+      description: `Permanently deleted partner ${aff.fullName} (${aff.email}) - zero financial/active client history verified. Cleaned up ${removedClicks} click(s) and ${removedReferrals} unlinked lead(s).`,
+      metadata: {
+        deletedAffiliate: { id: aff.id, email: aff.email, code: aff.referralCode },
+        removedClicks,
+        removedReferrals,
+      },
     });
 
     this.save();
-    return { success: true, message: `Affiliate partner ${aff.fullName} deleted successfully.` };
+    return {
+      success: true,
+      message: `Affiliate partner ${aff.fullName} (${aff.email}) deleted permanently.`,
+    };
+  }
+
+  public bulkDeleteAffiliates(
+    affiliateIds: string[],
+    adminUser?: { id: string; fullName: string }
+  ): {
+    success: boolean;
+    deletedCount: number;
+    deleted: { id: string; name: string; email: string }[];
+    blockedCount: number;
+    blocked: { id: string; name: string; email: string; reason: string }[];
+  } {
+    if (!Array.isArray(affiliateIds) || affiliateIds.length === 0) {
+      return { success: false, deletedCount: 0, deleted: [], blockedCount: 0, blocked: [] };
+    }
+
+    const deleted: { id: string; name: string; email: string }[] = [];
+    const blocked: { id: string; name: string; email: string; reason: string }[] = [];
+
+    for (const affId of affiliateIds) {
+      const aff = this.data.affiliates.find((a) => a.id === affId);
+      if (!aff) continue;
+
+      const safety = this.canDeleteAffiliate(affId);
+      if (!safety.canDelete) {
+        blocked.push({
+          id: aff.id,
+          name: aff.fullName,
+          email: aff.email,
+          reason: safety.reason || 'Blocked due to linked financial history.',
+        });
+        continue;
+      }
+
+      // Safe to cascade and remove
+      this.data.affiliateClicks = this.data.affiliateClicks.filter((c) => c.affiliateId !== affId);
+      this.data.affiliateReferrals = this.data.affiliateReferrals.filter((r) => r.affiliateId !== affId);
+
+      if (aff.userId) {
+        const user = this.data.users.find((u) => u.id === aff.userId);
+        if (user) {
+          user.isAffiliate = false;
+          user.affiliateId = undefined;
+          user.affiliateStatus = undefined;
+          user.affiliateCode = undefined;
+        }
+      }
+
+      this.data.affiliates = this.data.affiliates.filter((a) => a.id !== affId);
+      deleted.push({ id: aff.id, name: aff.fullName, email: aff.email });
+
+      this.addAuditLog({
+        actorId: adminUser?.id || 'admin_console',
+        actorName: adminUser?.fullName || 'Administrator',
+        actorRole: 'admin',
+        targetType: 'portal' as any,
+        targetId: affId,
+        action: 'AFFILIATE_PERMANENTLY_DELETED',
+        description: `Bulk permanent deletion: Deleted partner ${aff.fullName} (${aff.email})`,
+        metadata: { deletedAffiliate: { id: aff.id, email: aff.email, code: aff.referralCode } },
+      });
+    }
+
+    if (deleted.length > 0) {
+      this.save();
+    }
+
+    return {
+      success: true,
+      deletedCount: deleted.length,
+      deleted,
+      blockedCount: blocked.length,
+      blocked,
+    };
   }
 
   public exportAffiliatesData(query?: { status?: string; search?: string }): {
@@ -4020,7 +4156,8 @@ export class DatabaseManager {
   public reverseCommissionForPayment(
     paymentId: string,
     reason: string,
-    adminUser?: { id: string; fullName: string }
+    adminUser?: { id: string; fullName: string },
+    refundAmountCents?: number
   ): { success: boolean; reversedCount: number; commissions: AffiliateCommission[]; error?: string } {
     const matchingCommissions = this.data.affiliateCommissions.filter((c) => c.paymentId === paymentId);
     if (matchingCommissions.length === 0) {
@@ -4033,6 +4170,34 @@ export class DatabaseManager {
     for (const comm of matchingCommissions) {
       if (comm.status !== 'Reversed') {
         const oldStatus = comm.status;
+
+        if (refundAmountCents !== undefined && refundAmountCents > 0) {
+          const vatFactor = 1.15;
+          const refundNetCents = Math.round(refundAmountCents / vatFactor);
+          if (refundNetCents < comm.qualifyingAmountCents) {
+            // Proportional reduction for partial refund
+            const remainingQualifyingCents = comm.qualifyingAmountCents - refundNetCents;
+            comm.qualifyingAmountCents = remainingQualifyingCents;
+            comm.commissionAmountCents = Math.round(remainingQualifyingCents * comm.commissionRate);
+            comm.disputeReason = `Partial refund of R ${(refundAmountCents / 100).toFixed(2)} applied. ${reason.trim()}`;
+            comm.updatedAt = now;
+            reversedCount++;
+
+            this.addAuditLog({
+              actorId: adminUser?.id || 'admin_console',
+              actorName: adminUser?.fullName || 'Administrator',
+              actorRole: 'admin',
+              targetType: 'payment' as any,
+              targetId: comm.id,
+              action: 'COMMISSION_PARTIAL_REFUND_ADJUSTED',
+              description: `Adjusted commission ${comm.id} for partial refund of R ${(refundAmountCents / 100).toFixed(2)}: New Net R ${(remainingQualifyingCents / 100).toFixed(2)}`,
+              metadata: { paymentId, refundAmountCents, remainingQualifyingCents, commissionAmountCents: comm.commissionAmountCents },
+            });
+            continue;
+          }
+        }
+
+        // Full refund or chargeback -> Full reversal
         comm.status = 'Reversed';
         comm.disputeReason = reason.trim() || 'Payment refunded or reversed';
         comm.updatedAt = now;
@@ -4044,16 +4209,9 @@ export class DatabaseManager {
           actorRole: 'admin',
           targetType: 'payment' as any,
           targetId: comm.id,
-          action: 'AFFILIATE_COMMISSION_REVERSED',
-          description: `Reversed commission ${comm.id} for payment ${paymentId} (Previous status: ${oldStatus}). Reason: ${comm.disputeReason}`,
-          metadata: {
-            commissionId: comm.id,
-            paymentId,
-            affiliateId: comm.affiliateId,
-            amountCents: comm.commissionAmountCents,
-            previousStatus: oldStatus,
-            wasAlreadyPaid: oldStatus === 'Paid',
-          },
+          action: 'COMMISSION_REVERSED',
+          description: `Reversed commission ${comm.id} on refunded/reversed payment ${paymentId}`,
+          metadata: { oldStatus, newStatus: 'Reversed', paymentId, reason },
         });
       }
     }

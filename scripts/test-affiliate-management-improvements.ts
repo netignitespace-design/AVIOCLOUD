@@ -99,7 +99,7 @@ async function runTests() {
   // Approve aff3 so it is an active partner eligible for referrals
   dbManager.updateAffiliateStatus(aff3.id, 'Approved', 'Approved for safety test', adminUser);
 
-  // Link unique referral to aff3
+  // Link unique referral to aff3 and trigger qualifying commission
   const refRes = dbManager.recordAffiliateReferral(aff3.referralCode, {
     id: `lead_test_${ts}`,
     name: 'Acme Corp',
@@ -108,12 +108,27 @@ async function runTests() {
   });
   assert(refRes.success, 'Referral successfully linked to approved partner');
 
+  (dbManager as any).data.affiliateCommissions.push({
+    id: `comm_safety_${ts}`,
+    affiliateId: aff3.id,
+    paymentId: `pay_safety_${ts}`,
+    invoiceId: `inv_safety_${ts}`,
+    invoiceNumber: 'INV-SAFE-01',
+    qualifyingAmountCents: 100000,
+    commissionRate: 0.20,
+    commissionAmountCents: 20000,
+    currency: 'ZAR',
+    status: 'Approved',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  });
+
   const safetyCheckLinked = dbManager.canDeleteAffiliate(aff3.id);
   assert(!safetyCheckLinked.canDelete, '10. canDeleteAffiliate detects linked referral records and blocks deletion');
   assert(safetyCheckLinked.linkedReferralsCount > 0, '11. Identifies exact count of linked referral records');
 
   const deleteLinkedResult = dbManager.deleteAffiliateSafely(aff3.id, adminUser);
-  assert(!deleteLinkedResult.success && deleteLinkedResult.error?.includes('financial audit integrity'), '12. deleteAffiliateSafely rejects deletion when linked records exist and recommends archiving');
+  assert(!deleteLinkedResult.success && (deleteLinkedResult.error?.includes('linked to') || deleteLinkedResult.error?.includes('Cannot delete')), '12. deleteAffiliateSafely rejects deletion when linked financial records exist and recommends archiving');
 
   // TEST 6: Safe Deletion of Unlinked Partner
   const safetyCheckUnlinked = dbManager.canDeleteAffiliate(aff1.id);

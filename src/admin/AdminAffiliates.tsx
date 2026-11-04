@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { supabase, isClientSupabaseConfigured } from '../lib/supabase';
 import {
   Search,
   CheckCircle2,
@@ -318,6 +319,121 @@ export function AdminAffiliates() {
       fetchSettings();
     }
   }, [activeTab, commissionStatusFilter]);
+
+  // Realtime updates subscription for live dashboard
+  useEffect(() => {
+    if (!isClientSupabaseConfigured || !supabase) return;
+    const sb = supabase;
+
+    const channel = sb
+      .channel('admin-affiliates-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'affiliates' },
+        () => {
+          fetchOverview();
+          fetchAffiliates();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'affiliate_referrals' },
+        () => {
+          fetchOverview();
+          fetchAffiliates();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'affiliate_commissions' },
+        () => {
+          fetchOverview();
+          fetchCommissions();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      sb.removeChannel(channel);
+    };
+  }, [token]);
+
+  // Bulk Delete state & actions
+  const [bulkDeleteModalOpen, setBulkDeleteModalOpen] = useState(false);
+  const [isEvaluatingBulkDelete, setIsEvaluatingBulkDelete] = useState(false);
+  const [isExecutingBulkDelete, setIsExecutingBulkDelete] = useState(false);
+  const [bulkDeleteEvaluation, setBulkDeleteEvaluation] = useState<{
+    eligibleCount: number;
+    blockedCount: number;
+    evaluations: any[];
+  } | null>(null);
+
+  const openBulkDeleteModal = async () => {
+    if (selectedAffiliateIds.length === 0) return;
+    setBulkDeleteModalOpen(true);
+    setIsEvaluatingBulkDelete(true);
+    setBulkDeleteEvaluation(null);
+
+    try {
+      const res = await fetch('/api/portal/admin/affiliates/check-deletion', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ affiliateIds: selectedAffiliateIds }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setBulkDeleteEvaluation({
+          eligibleCount: data.eligibleCount || 0,
+          blockedCount: data.blockedCount || 0,
+          evaluations: data.evaluations || [],
+        });
+      }
+    } catch (err) {
+      console.warn('Error checking bulk deletion eligibility:', err);
+    } finally {
+      setIsEvaluatingBulkDelete(false);
+    }
+  };
+
+  const confirmExecuteBulkDelete = async () => {
+    if (selectedAffiliateIds.length === 0) return;
+    setIsExecutingBulkDelete(true);
+    setSuccessNotice(null);
+    setErrorNotice(null);
+
+    try {
+      const res = await fetch('/api/portal/admin/affiliates/bulk-delete', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ affiliateIds: selectedAffiliateIds }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to execute bulk deletion.');
+      }
+
+      setBulkDeleteModalOpen(false);
+      setSelectedAffiliateIds([]);
+      let msg = `Permanently deleted ${data.deletedCount} partner(s).`;
+      if (data.blockedCount > 0) {
+        msg += ` (${data.blockedCount} partner(s) blocked to maintain financial audit integrity).`;
+      }
+      setSuccessNotice(msg);
+      fetchOverview();
+      fetchAffiliates();
+    } catch (err: any) {
+      setErrorNotice(err.message || 'Error deleting selected partners.');
+    } finally {
+      setIsExecutingBulkDelete(false);
+    }
+  };
 
   // Bulk selection logic
   const handleToggleSelectAll = () => {
@@ -985,6 +1101,15 @@ export function AdminAffiliates() {
                 >
                   <Archive className="w-3.5 h-3.5" />
                   <span>Archive Selected</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={openBulkDeleteModal}
+                  className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete Permanently</span>
                 </button>
 
                 <button
@@ -2347,6 +2472,115 @@ export function AdminAffiliates() {
                 className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
               >
                 {isProcessingCommissionAction ? 'Processing...' : 'Confirm Action'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* MODAL: BULK DELETE REVIEW & CONFIRMATION */}
+      {bulkDeleteModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-2xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between shrink-0">
+              <h3 className="text-sm font-bold text-red-600 dark:text-red-400 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4" />
+                <span>Bulk Permanent Deletion Review</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setBulkDeleteModalOpen(false)}
+                className="text-[#858585] hover:text-[#171717] dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {isEvaluatingBulkDelete ? (
+              <div className="py-12 flex flex-col items-center justify-center gap-2 text-[#858585]">
+                <Loader2 className="w-6 h-6 animate-spin" />
+                <span className="text-xs font-mono uppercase tracking-wider">Evaluating Deletion Safety...</span>
+              </div>
+            ) : bulkDeleteEvaluation ? (
+              <div className="space-y-4 overflow-y-auto pr-1 flex-1">
+                <div className="p-3.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs space-y-1">
+                  <div className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                    Selected Partners: {selectedAffiliateIds.length}
+                  </div>
+                  <div className="flex items-center gap-4 text-[11px] text-[#858585]">
+                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                      Eligible: {bulkDeleteEvaluation.eligibleCount}
+                    </span>
+                    <span className="text-amber-600 dark:text-amber-400 font-semibold">
+                      Blocked: {bulkDeleteEvaluation.blockedCount}
+                    </span>
+                  </div>
+                </div>
+
+                {/* List of Blocked Partners if any */}
+                {bulkDeleteEvaluation.blockedCount > 0 && (
+                  <div className="space-y-2">
+                    <span className="text-xs font-mono uppercase font-bold text-amber-600 dark:text-amber-400 block">
+                      Blocked Partners (Financial History)
+                    </span>
+                    <div className="max-h-40 overflow-y-auto divide-y divide-[#E2E2E2] dark:divide-[#303030] border border-amber-500/20 rounded-xl bg-amber-500/5 p-2 text-xs">
+                      {bulkDeleteEvaluation.evaluations
+                        .filter((e) => !e.canDelete)
+                        .map((item) => (
+                          <div key={item.id} className="py-1.5 px-1 space-y-0.5">
+                            <div className="font-bold text-[#171717] dark:text-[#F5F5F5]">
+                              {item.name || item.id} ({item.email || 'No email'})
+                            </div>
+                            <div className="text-[11px] text-amber-700 dark:text-amber-300">
+                              {item.reason}
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* List of Eligible Partners if any */}
+                {bulkDeleteEvaluation.eligibleCount > 0 && (
+                  <div className="space-y-2">
+                    <span className="text-xs font-mono uppercase font-bold text-emerald-600 dark:text-emerald-400 block">
+                      Eligible for Permanent Deletion
+                    </span>
+                    <div className="max-h-32 overflow-y-auto divide-y divide-[#E2E2E2] dark:divide-[#303030] border border-emerald-500/20 rounded-xl bg-emerald-500/5 p-2 text-xs">
+                      {bulkDeleteEvaluation.evaluations
+                        .filter((e) => e.canDelete)
+                        .map((item) => (
+                          <div key={item.id} className="py-1 px-1 flex items-center justify-between text-[#171717] dark:text-[#F5F5F5]">
+                            <span>{item.name || item.id} ({item.email})</span>
+                            <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">Ready</span>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+
+                <p className="text-[11px] text-[#858585] leading-relaxed">
+                  Permanent deletion completely removes partner accounts and associated test clicks/leads. Blocked accounts will be skipped to protect financial audit integrity.
+                </p>
+              </div>
+            ) : null}
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E2E2] dark:border-[#303030] shrink-0">
+              <button
+                type="button"
+                onClick={() => setBulkDeleteModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isExecutingBulkDelete || !bulkDeleteEvaluation || bulkDeleteEvaluation.eligibleCount === 0}
+                onClick={confirmExecuteBulkDelete}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isExecutingBulkDelete
+                  ? 'Deleting...'
+                  : `Confirm Delete (${bulkDeleteEvaluation?.eligibleCount || 0} Eligible)`}
               </button>
             </div>
           </div>
