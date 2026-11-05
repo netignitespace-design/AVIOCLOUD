@@ -101,13 +101,13 @@ export function AdminPortal() {
   }
 
   // 3. Authenticated Administrator -> Render requested administrative route
-  if (path === '/admin/leads') {
+  if (path === '/admin/crm' || path === '/admin/leads') {
     return (
       <AdminLayout
-        activeTab="leads"
-        pageTitle="Management Leads & Onboarding"
-        pageSubtitle="Review incoming website management inquiries, approve onboarding, and dispatch secure portal access."
-        breadcrumb="Leads"
+        activeTab="crm"
+        pageTitle="CRM & Sales Pipeline"
+        pageSubtitle="Centralized customer lifecycle management, sales pipeline, follow-ups, and client profiles."
+        breadcrumb="CRM"
       >
         <AdminLeads />
       </AdminLayout>
@@ -117,10 +117,10 @@ export function AdminPortal() {
   if (path === '/admin/clients') {
     return (
       <AdminLayout
-        activeTab="clients"
+        activeTab="crm"
         pageTitle="Client Accounts"
         pageSubtitle="Registered business accounts, primary contacts, and environment links."
-        breadcrumb="Clients"
+        breadcrumb="CRM → Clients"
       >
         <AdminClients />
       </AdminLayout>
@@ -166,39 +166,39 @@ export function AdminPortal() {
     );
   }
 
-  if (path === '/admin/websites') {
+  if (path === '/admin/services' || path === '/admin/websites') {
     return (
       <AdminLayout
-        activeTab="websites"
-        pageTitle="Managed Environments"
-        pageSubtitle="All client production web instances, SSL encryption status, and automated backup schedules."
-        breadcrumb="Websites"
+        activeTab="services"
+        pageTitle="Services & Subscriptions"
+        pageSubtitle="All managed client environments, hosting plans, recurring subscriptions, and SSL status."
+        breadcrumb="Services"
       >
         <AdminWebsites />
       </AdminLayout>
     );
   }
 
-  if (path === '/admin/billing') {
+  if (path === '/admin/finance' || path === '/admin/billing') {
     return (
       <AdminLayout
-        activeTab="billing"
-        pageTitle="Financial Statements"
-        pageSubtitle="All issued milestone invoices, settlement statuses, and EFT payment records."
-        breadcrumb="Billing"
+        activeTab="finance"
+        pageTitle="Finance & Accounting"
+        pageSubtitle="All issued milestone invoices, settlement statuses, and verified EFT payment records."
+        breadcrumb="Finance"
       >
         <AdminBilling />
       </AdminLayout>
     );
   }
 
-  if (path === '/admin/settings/payments' || path === '/admin/settings') {
+  if (path.startsWith('/admin/settings')) {
     return (
       <AdminLayout
         activeTab="settings"
-        pageTitle="Payment Settings"
+        pageTitle="System & Payment Settings"
         pageSubtitle="Manage your Yoco payment gateway connection, credentials, environment, and webhook configuration."
-        breadcrumb="Settings → Payments"
+        breadcrumb="Settings"
       >
         <AdminPaymentSettings />
       </AdminLayout>

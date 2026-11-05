@@ -22,7 +22,7 @@ import {
 
 interface AdminLayoutProps {
   children: ReactNode;
-  activeTab: 'overview' | 'leads' | 'clients' | 'projects' | 'support' | 'websites' | 'billing' | 'affiliates' | 'settings';
+  activeTab: 'overview' | 'crm' | 'leads' | 'clients' | 'projects' | 'services' | 'websites' | 'finance' | 'billing' | 'support' | 'affiliates' | 'settings';
   pageTitle: string;
   pageSubtitle?: string;
   breadcrumb?: string;
@@ -40,16 +40,25 @@ export function AdminLayout({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
-  const navItems = [
-    { id: 'overview', label: 'Overview', path: '/admin/dashboard', icon: LayoutDashboard },
-    { id: 'leads', label: 'Management Leads', path: '/admin/leads', icon: UserCheck },
-    { id: 'clients', label: 'Clients', path: '/admin/clients', icon: Users },
-    { id: 'affiliates', label: 'Affiliates', path: '/admin/affiliates', icon: Share2 },
-    { id: 'projects', label: 'Projects', path: '/admin/projects', icon: FolderGit2 },
-    { id: 'support', label: 'Support Desk', path: '/admin/support', icon: LifeBuoy },
-    { id: 'websites', label: 'Websites', path: '/admin/websites', icon: Globe },
-    { id: 'billing', label: 'Billing', path: '/admin/billing', icon: Receipt },
-    { id: 'settings', label: 'Payment Settings', path: '/admin/settings/payments', icon: Settings },
+  const navSections = [
+    {
+      title: 'WORKSPACE',
+      items: [
+        { id: 'overview', label: 'Overview', path: '/admin/dashboard', icon: LayoutDashboard },
+        { id: 'crm', label: 'CRM', path: '/admin/crm', icon: Users, aliases: ['leads', 'clients'] },
+        { id: 'projects', label: 'Projects', path: '/admin/projects', icon: FolderGit2 },
+        { id: 'services', label: 'Services & Subscriptions', path: '/admin/services', icon: Globe, aliases: ['websites'] },
+        { id: 'finance', label: 'Finance', path: '/admin/finance', icon: Receipt, aliases: ['billing'] },
+        { id: 'support', label: 'Support Desk', path: '/admin/support', icon: LifeBuoy },
+        { id: 'affiliates', label: 'Affiliates', path: '/admin/affiliates', icon: Share2 },
+      ],
+    },
+    {
+      title: 'ADMINISTRATION',
+      items: [
+        { id: 'settings', label: 'Settings', path: '/admin/settings', icon: Settings },
+      ],
+    },
   ];
 
   const handleSignOut = async () => {
@@ -104,7 +113,7 @@ export function AdminLayout({
         </div>
       </header>
 
-      {/* Desktop Sticky Unified Header Row (Edge-to-Edge Continuous with Page Title aligned at Sidebar Edge) */}
+      {/* Desktop Sticky Unified Header Row */}
       <div
         className={`hidden lg:flex h-14 sticky top-0 z-30 transition-colors backdrop-blur-md border-b items-center ${
           isDark
@@ -112,7 +121,6 @@ export function AdminLayout({
             : 'bg-white/90 border-[#E2E8F0]'
         }`}
       >
-        {/* Left Brand Header Box (exact width w-60 with right border aligning with sidebar) */}
         <div className="w-60 shrink-0 px-5 flex items-center justify-between border-r border-inherit">
           <div className="flex flex-col gap-0.5">
             <div className="flex items-center gap-2">
@@ -127,7 +135,6 @@ export function AdminLayout({
           </div>
         </div>
 
-        {/* Right Header Section: Page Title starting right at sidebar edge, continuing right */}
         <div className="flex-1 flex items-center justify-between px-8">
           <div className="flex items-center gap-3 min-w-0">
             <h1 className="text-sm sm:text-base font-bold tracking-tight truncate">
@@ -157,30 +164,37 @@ export function AdminLayout({
           }`}
         >
           {/* Navigation */}
-          <nav className="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => navigate(item.path)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-                    isActive
-                      ? isDark
-                        ? 'bg-white/10 text-[#FFFFFF] font-semibold shadow-xs border border-white/10'
-                        : 'bg-white text-zinc-900 font-semibold shadow-xs border border-[#E2E8F0]'
-                      : isDark
-                      ? 'text-[#A1A1AA] hover:text-[#FFFFFF] hover:bg-white/[0.05]'
-                      : 'text-[#64748B] hover:text-[#0F172A] hover:bg-white/60'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
+          <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
+            {navSections.map((sec) => (
+              <div key={sec.title} className="space-y-1">
+                <span className={`px-3 text-[10px] font-mono font-bold tracking-wider uppercase ${isDark ? 'text-[#71717A]' : 'text-[#94A3B8]'}`}>
+                  {sec.title}
+                </span>
+                {sec.items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id || (item.aliases && item.aliases.includes(activeTab));
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => navigate(item.path)}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                        isActive
+                          ? isDark
+                            ? 'bg-white/10 text-[#FFFFFF] font-semibold shadow-xs border border-white/10'
+                            : 'bg-white text-zinc-900 font-semibold shadow-xs border border-[#E2E8F0]'
+                          : isDark
+                          ? 'text-[#A1A1AA] hover:text-[#FFFFFF] hover:bg-white/[0.05]'
+                          : 'text-[#64748B] hover:text-[#0F172A] hover:bg-white/60'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
 
           {/* Footer */}
@@ -252,33 +266,40 @@ export function AdminLayout({
                 </button>
               </div>
 
-              <nav className="flex-1 py-4 space-y-1 overflow-y-auto">
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        navigate(item.path);
-                      }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-                        isActive
-                          ? isDark
-                            ? 'bg-white/10 text-[#FFFFFF] font-semibold'
-                            : 'bg-[#F1F5F9] text-[#18181B] font-semibold'
-                          : isDark
-                          ? 'text-[#A1A1AA] hover:text-[#FFFFFF]'
-                          : 'text-[#64748B] hover:text-[#18181B]'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
+              <nav className="flex-1 py-4 space-y-4 overflow-y-auto">
+                {navSections.map((sec) => (
+                  <div key={sec.title} className="space-y-1">
+                    <span className={`px-3 text-[10px] font-mono font-bold tracking-wider uppercase ${isDark ? 'text-[#71717A]' : 'text-[#94A3B8]'}`}>
+                      {sec.title}
+                    </span>
+                    {sec.items.map((item) => {
+                      const Icon = item.icon;
+                      const isActive = activeTab === item.id || (item.aliases && item.aliases.includes(activeTab));
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setMobileMenuOpen(false);
+                            navigate(item.path);
+                          }}
+                          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                            isActive
+                              ? isDark
+                                ? 'bg-white/10 text-[#FFFFFF] font-semibold'
+                                : 'bg-[#F1F5F9] text-[#18181B] font-semibold'
+                              : isDark
+                              ? 'text-[#A1A1AA] hover:text-[#FFFFFF]'
+                              : 'text-[#64748B] hover:text-[#18181B]'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4" />
+                          <span>{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
               </nav>
 
               <div className="pt-3 border-t border-inherit flex flex-col gap-2">

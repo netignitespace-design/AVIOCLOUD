@@ -54,6 +54,18 @@ export function AdminLeads() {
   const [actionSuccessNotice, setActionSuccessNotice] = useState<string | null>(null);
   const [actionErrorNotice, setActionErrorNotice] = useState<string | null>(null);
 
+  // CRM View Modes
+  const [crmView, setCrmView] = useState<'pipeline' | 'all' | 'active_clients' | 'followups' | 'closed'>('pipeline');
+
+  // Follow-ups & Activities State
+  const [followups, setFollowups] = useState<any[]>([]);
+  const [activities, setActivities] = useState<any[]>([]);
+  const [newFollowupTitle, setNewFollowupTitle] = useState('');
+  const [newFollowupDate, setNewFollowupDate] = useState('');
+  const [newFollowupLeadId, setNewFollowupLeadId] = useState('');
+  const [newFollowupNotes, setNewFollowupNotes] = useState('');
+  const [isCreatingFollowup, setIsCreatingFollowup] = useState(false);
+
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -123,7 +135,7 @@ export function AdminLeads() {
         sortBy,
         sortOrder,
         page: page.toString(),
-        limit: '15',
+        limit: '50',
       });
 
       const res = await fetch(`/api/portal/admin/management-leads?${params.toString()}`, {
@@ -145,9 +157,108 @@ export function AdminLeads() {
     }
   };
 
+  const loadCrmExtraData = async () => {
+    if (!token) return;
+    try {
+      const [folRes, actRes] = await Promise.all([
+        fetch('/api/portal/admin/crm/followups', { headers: { Authorization: `Bearer ${token}` } }),
+        fetch('/api/portal/admin/crm/activities', { headers: { Authorization: `Bearer ${token}` } }),
+      ]);
+      if (folRes.ok) {
+        const json = await folRes.json();
+        if (json.success) setFollowups(json.followups || []);
+      }
+      if (actRes.ok) {
+        const json = await actRes.json();
+        if (json.success) setActivities(json.activities || []);
+      }
+    } catch (e) {
+      console.error('Error loading CRM extra data:', e);
+    }
+  };
+
   useEffect(() => {
     loadLeads();
+    loadCrmExtraData();
   }, [token, searchQuery, statusFilter, sourceFilter, sortBy, sortOrder, page]);
+
+  const handleUpdateLeadStatus = async (leadId: string, newStatus: ManagementLeadStatus) => {
+    if (!token) return;
+    try {
+      const res = await fetch(`/api/portal/admin/management-leads/${leadId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setActionSuccessNotice(`Lead stage updated to ${newStatus.replace('_', ' ')}.`);
+        loadLeads();
+        if (selectedLeadId === leadId) loadLeadDetail(leadId);
+      }
+    } catch (err: any) {
+      setActionErrorNotice(err.message || 'Error updating status');
+    }
+  };
+
+  const handleCreateFollowup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !newFollowupTitle || !newFollowupDate) return;
+    try {
+      setIsCreatingFollowup(true);
+      const targetLead = leads.find((l) => l.id === newFollowupLeadId);
+      const res = await fetch('/api/portal/admin/crm/followups', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          leadId: newFollowupLeadId || undefined,
+          leadName: targetLead ? `${targetLead.fullName} (${targetLead.businessName || targetLead.email})` : undefined,
+          title: newFollowupTitle,
+          scheduledAt: newFollowupDate,
+          notes: newFollowupNotes,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setActionSuccessNotice('Follow-up scheduled.');
+        setNewFollowupTitle('');
+        setNewFollowupDate('');
+        setNewFollowupNotes('');
+        setNewFollowupLeadId('');
+        loadCrmExtraData();
+      }
+    } catch (err: any) {
+      setActionErrorNotice(err.message || 'Error creating follow-up');
+    } finally {
+      setIsCreatingFollowup(false);
+    }
+  };
+
+  const handleToggleFollowupComplete = async (folId: string, currentStatus: boolean) => {
+    if (!token) return;
+    try {
+      const res = await fetch(`/api/portal/admin/crm/followups/${folId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ completed: !currentStatus }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        loadCrmExtraData();
+      }
+    } catch (err: any) {
+      console.error(err);
+    }
+  };
 
   // Load Lead Detail
   const loadLeadDetail = async (id: string) => {
@@ -507,6 +618,65 @@ export function AdminLeads() {
 
   return (
     <div className="flex flex-col gap-6">
+      {/* CRM Navigation Sub-Tabs */}
+      <div className={`p-1.5 rounded-2xl border flex items-center gap-1 overflow-x-auto ${isDark ? 'bg-[#141418] border-[#27272A]' : 'bg-[#F8FAFC] border-[#E2E8F0]'}`}>
+        <button
+          type="button"
+          onClick={() => setCrmView('pipeline')}
+          className={`px-4 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+            crmView === 'pipeline'
+              ? isDark ? 'bg-white/10 text-white shadow-xs' : 'bg-white text-zinc-900 shadow-xs border border-[#E2E8F0]'
+              : 'opacity-60 hover:opacity-100'
+          }`}
+        >
+          Sales Pipeline
+        </button>
+        <button
+          type="button"
+          onClick={() => setCrmView('all')}
+          className={`px-4 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+            crmView === 'all'
+              ? isDark ? 'bg-white/10 text-white shadow-xs' : 'bg-white text-zinc-900 shadow-xs border border-[#E2E8F0]'
+              : 'opacity-60 hover:opacity-100'
+          }`}
+        >
+          All Leads & Contacts ({metrics.totalLeads})
+        </button>
+        <button
+          type="button"
+          onClick={() => setCrmView('active_clients')}
+          className={`px-4 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+            crmView === 'active_clients'
+              ? isDark ? 'bg-white/10 text-white shadow-xs' : 'bg-white text-zinc-900 shadow-xs border border-[#E2E8F0]'
+              : 'opacity-60 hover:opacity-100'
+          }`}
+        >
+          Active Clients ({metrics.activeClients})
+        </button>
+        <button
+          type="button"
+          onClick={() => setCrmView('followups')}
+          className={`px-4 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+            crmView === 'followups'
+              ? isDark ? 'bg-white/10 text-white shadow-xs' : 'bg-white text-zinc-900 shadow-xs border border-[#E2E8F0]'
+              : 'opacity-60 hover:opacity-100'
+          }`}
+        >
+          Follow-ups & Activities ({followups.filter((f) => !f.completed).length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setCrmView('closed')}
+          className={`px-4 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+            crmView === 'closed'
+              ? isDark ? 'bg-white/10 text-white shadow-xs' : 'bg-white text-zinc-900 shadow-xs border border-[#E2E8F0]'
+              : 'opacity-60 hover:opacity-100'
+          }`}
+        >
+          Closed / Archived
+        </button>
+      </div>
+
       {/* Metrics Row */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
         <div className={`p-4 rounded-xl border flex flex-col gap-1 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
@@ -535,40 +705,399 @@ export function AdminLeads() {
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 opacity-40" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Search leads by name, business, email, phone, or requirements..."
-            className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-inherit bg-transparent focus:outline-none focus:ring-1 focus:ring-current"
-          />
-        </div>
+      {/* 1. SALES PIPELINE KANBAN VIEW */}
+      {crmView === 'pipeline' && (
+        <div className="overflow-x-auto pb-4">
+          <div className="flex gap-4 min-w-[1400px]">
+            {[
+              { key: 'new', title: '1. New Lead', color: 'border-blue-500/40 bg-blue-500/5' },
+              { key: 'contacted', title: '2. Contacted', color: 'border-purple-500/40 bg-purple-500/5' },
+              { key: 'discussion', title: '3. Qualified', color: 'border-amber-500/40 bg-amber-500/5' },
+              { key: 'awaiting_agreement', title: '4. Proposal Sent', color: 'border-orange-500/40 bg-orange-500/5' },
+              { key: 'approved', title: '5. Awaiting Decision', color: 'border-emerald-500/40 bg-emerald-500/5' },
+              { key: 'invitation_sent', title: '6. Awaiting Payment', color: 'border-indigo-500/40 bg-indigo-500/5' },
+              { key: 'active_client', title: '7. Won (Client)', color: 'border-green-500/40 bg-green-500/5' },
+              { key: 'not_proceeding', title: '8. Lost / Archived', color: 'border-zinc-500/40 bg-zinc-500/5' },
+            ].map((col) => {
+              const stageLeads = leads.filter((l) => l.status === col.key);
+              return (
+                <div
+                  key={col.key}
+                  className={`w-72 shrink-0 rounded-2xl border p-3 flex flex-col gap-3 ${col.color} ${
+                    isDark ? 'bg-[#14141A]' : 'bg-white'
+                  }`}
+                >
+                  <div className="flex items-center justify-between pb-2 border-b border-inherit">
+                    <span className="text-xs font-bold tracking-tight">{col.title}</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white/10 border border-inherit">
+                      {stageLeads.length}
+                    </span>
+                  </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <span className="opacity-60 text-[11px] font-mono">Source:</span>
-            <select
-              value={sourceFilter}
-              onChange={(e) => {
-                setSourceFilter(e.target.value as any);
-                setPage(1);
-              }}
-              className="text-xs px-2.5 py-1.5 rounded-lg border border-inherit bg-transparent focus:outline-none"
-            >
-              <option value="all">All Sources</option>
-              <option value="direct">Direct Inquiries</option>
-              <option value="affiliate">Affiliate Referred</option>
-            </select>
+                  <div className="flex flex-col gap-2.5 max-h-[600px] overflow-y-auto pr-1">
+                    {stageLeads.length === 0 ? (
+                      <div className="py-8 text-center text-[11px] opacity-40">No leads in stage</div>
+                    ) : (
+                      stageLeads.map((lead) => (
+                        <div
+                          key={lead.id}
+                          onClick={() => loadLeadDetail(lead.id)}
+                          className={`p-3 rounded-xl border flex flex-col gap-2 cursor-pointer transition-all hover:scale-[1.01] ${
+                            isDark ? 'bg-[#181820] border-white/10 hover:border-white/20' : 'bg-white border-[#E2E8F0] hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-1">
+                            <span className="text-xs font-bold truncate">{lead.fullName}</span>
+                            <span className="text-[10px] font-mono opacity-50 shrink-0">
+                              {new Date(lead.createdAt).toLocaleDateString()}
+                            </span>
+                          </div>
+
+                          {lead.businessName && (
+                            <span className="text-[11px] opacity-70 font-medium truncate">{lead.businessName}</span>
+                          )}
+
+                          <div className="flex items-center justify-between gap-1 pt-1">
+                            <span className="px-2 py-0.5 rounded text-[9px] font-mono bg-white/5 border border-inherit">
+                              {lead.requestedService}
+                            </span>
+                            {lead.source === 'affiliate' ? (
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-purple-500/15 text-purple-600 dark:text-purple-400">
+                                Ref: {lead.referralCode || 'AFF'}
+                              </span>
+                            ) : (
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-mono opacity-50">Direct</span>
+                            )}
+                          </div>
+
+                          <div className="pt-2 border-t border-inherit flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
+                            <span className="text-[10px] opacity-50">Move stage:</span>
+                            <select
+                              value={lead.status}
+                              onChange={(e) => handleUpdateLeadStatus(lead.id, e.target.value as ManagementLeadStatus)}
+                              className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-transparent border border-inherit focus:outline-none cursor-pointer"
+                            >
+                              <option value="new">New Lead</option>
+                              <option value="contacted">Contacted</option>
+                              <option value="discussion">Qualified</option>
+                              <option value="awaiting_agreement">Proposal Sent</option>
+                              <option value="approved">Awaiting Decision</option>
+                              <option value="invitation_sent">Awaiting Payment</option>
+                              <option value="active_client">Won</option>
+                              <option value="not_proceeding">Lost</option>
+                            </select>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 2. FOLLOW-UPS & CUSTOMER ACTIVITY TIMELINE */}
+      {crmView === 'followups' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-6 flex flex-col gap-6">
+            <div className={`p-5 rounded-2xl border ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-white border-[#E4E4E7]'}`}>
+              <h3 className="text-sm font-bold mb-3 flex items-center gap-2">
+                <Clock className="w-4 h-4 text-blue-500" />
+                <span>Schedule New Follow-up Task</span>
+              </h3>
+              <form onSubmit={handleCreateFollowup} className="flex flex-col gap-3 text-xs">
+                <div>
+                  <label className="block text-[10px] font-mono uppercase opacity-60 mb-1">Target Lead / Customer</label>
+                  <select
+                    value={newFollowupLeadId}
+                    onChange={(e) => setNewFollowupLeadId(e.target.value)}
+                    className="w-full p-2.5 rounded-xl border border-inherit bg-transparent focus:outline-none"
+                  >
+                    <option value="">General Task / Unassigned Lead</option>
+                    {leads.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.fullName} — {l.businessName || l.email} ({l.requestedService})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-mono uppercase opacity-60 mb-1">Follow-up Goal / Title *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newFollowupTitle}
+                    onChange={(e) => setNewFollowupTitle(e.target.value)}
+                    placeholder="e.g. Call John to confirm Managed Hosting migration details..."
+                    className="w-full p-2.5 rounded-xl border border-inherit bg-transparent focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase opacity-60 mb-1">Scheduled Date & Time *</label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={newFollowupDate}
+                      onChange={(e) => setNewFollowupDate(e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-inherit bg-transparent focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase opacity-60 mb-1">Internal Notes</label>
+                    <input
+                      type="text"
+                      value={newFollowupNotes}
+                      onChange={(e) => setNewFollowupNotes(e.target.value)}
+                      placeholder="Optional notes or details..."
+                      className="w-full p-2.5 rounded-xl border border-inherit bg-transparent focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isCreatingFollowup}
+                  className="mt-1 w-full py-2.5 px-4 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 font-bold text-xs hover:opacity-90 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  {isCreatingFollowup && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Schedule Follow-up</span>
+                </button>
+              </form>
+            </div>
+
+            <div className={`p-5 rounded-2xl border ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-white border-[#E4E4E7]'}`}>
+              <h3 className="text-sm font-bold mb-3 flex items-center justify-between">
+                <span>Scheduled Follow-ups ({followups.length})</span>
+                <span className="text-[10px] font-mono opacity-50">
+                  {followups.filter((f) => !f.completed).length} Pending
+                </span>
+              </h3>
+
+              <div className="flex flex-col gap-2.5">
+                {followups.length === 0 ? (
+                  <p className="text-xs opacity-50 text-center py-6">No follow-ups scheduled.</p>
+                ) : (
+                  followups.map((fol) => {
+                    const isOverdue = new Date(fol.scheduledAt) < new Date() && !fol.completed;
+                    return (
+                      <div
+                        key={fol.id}
+                        className={`p-3 rounded-xl border flex items-start gap-3 transition-colors ${
+                          fol.completed
+                            ? 'opacity-50 line-through'
+                            : isOverdue
+                            ? 'border-red-500/40 bg-red-500/5'
+                            : isDark
+                            ? 'bg-[#14141A] border-white/10'
+                            : 'bg-[#F8FAFC] border-[#E2E8F0]'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={fol.completed}
+                          onChange={() => handleToggleFollowupComplete(fol.id, fol.completed)}
+                          className="mt-1 w-4 h-4 rounded border-gray-300 cursor-pointer"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold truncate">{fol.title}</span>
+                            {isOverdue && (
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-red-500/20 text-red-600 dark:text-red-400">
+                                OVERDUE
+                              </span>
+                            )}
+                          </div>
+                          {fol.leadName && <span className="text-[11px] opacity-70 block">{fol.leadName}</span>}
+                          <div className="flex items-center gap-2 mt-1 text-[10px] font-mono opacity-50">
+                            <Clock className="w-3 h-3" />
+                            <span>{new Date(fol.scheduledAt).toLocaleString()}</span>
+                          </div>
+                          {fol.notes && <p className="text-[11px] opacity-80 mt-1">{fol.notes}</p>}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className={`lg:col-span-6 p-5 rounded-2xl border ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-white border-[#E4E4E7]'}`}>
+            <h3 className="text-sm font-bold mb-4 flex items-center justify-between">
+              <span>Customer Activity Timeline</span>
+              <span className="text-[10px] font-mono opacity-50">Live Event Feed</span>
+            </h3>
+
+            <div className="flex flex-col gap-4 relative pl-4 border-l border-inherit">
+              {activities.length === 0 ? (
+                <p className="text-xs opacity-50 text-center py-6">No recent activity logged.</p>
+              ) : (
+                activities.map((act) => (
+                  <div key={act.id} className="relative flex flex-col gap-1">
+                    <div className="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-blue-500 ring-4 ring-inherit" />
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-blue-600 dark:text-blue-400">{act.action}</span>
+                      <span className="text-[10px] font-mono opacity-50">{new Date(act.timestamp).toLocaleString()}</span>
+                    </div>
+                    <p className="text-xs opacity-80">{act.description}</p>
+                    <span className="text-[10px] font-mono opacity-40">Actor: {act.actorName}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. ACTIVE CLIENTS DIRECTORY */}
+      {crmView === 'active_clients' && (
+        <div className={`p-5 rounded-2xl border ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-white border-[#E4E4E7]'}`}>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-bold">Converted Active Clients ({leads.filter((l) => l.status === 'active_client' || l.convertedClientId).length})</h3>
+            <span className="text-[10px] font-mono opacity-50">Authorized Portal Accounts</span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {leads.filter((l) => l.status === 'active_client' || l.convertedClientId).length === 0 ? (
+              <div className="col-span-full py-12 text-center text-xs opacity-60">
+                No active clients converted yet. Approved leads become active clients once onboarding payment is verified.
+              </div>
+            ) : (
+              leads
+                .filter((l) => l.status === 'active_client' || l.convertedClientId)
+                .map((clientLead) => (
+                  <div
+                    key={clientLead.id}
+                    className={`p-4 rounded-xl border flex flex-col gap-2.5 ${
+                      isDark ? 'bg-[#14141A] border-white/10' : 'bg-[#F8FAFC] border-[#E2E8F0]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-bold">{clientLead.fullName}</h4>
+                        {clientLead.businessName && (
+                          <span className="text-[11px] opacity-70 block">{clientLead.businessName}</span>
+                        )}
+                      </div>
+                      <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold bg-green-500/15 text-green-600 dark:text-green-400">
+                        ACTIVE CLIENT
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col gap-1 text-[11px] opacity-80 font-mono">
+                      <span>Email: {clientLead.email}</span>
+                      <span>Phone: {clientLead.phone}</span>
+                      <span>Service: {clientLead.requestedService}</span>
+                      {clientLead.referralCode && <span>Affiliate Ref: {clientLead.referralCode}</span>}
+                    </div>
+
+                    <div className="pt-2 border-t border-inherit flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => loadLeadDetail(clientLead.id)}
+                        className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                      >
+                        View Full Profile →
+                      </button>
+                    </div>
+                  </div>
+                ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 4. CLOSED / ARCHIVED OPPORTUNITIES */}
+      {crmView === 'closed' && (
+        <div className={`p-5 rounded-2xl border ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-white border-[#E4E4E7]'}`}>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-bold">Closed / Lost Opportunities ({leads.filter((l) => l.status === 'not_proceeding').length})</h3>
+            <span className="text-[10px] font-mono opacity-50">Historical Records Preserved</span>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            {leads.filter((l) => l.status === 'not_proceeding').length === 0 ? (
+              <p className="text-xs opacity-50 text-center py-12">No closed or lost opportunities.</p>
+            ) : (
+              leads
+                .filter((l) => l.status === 'not_proceeding')
+                .map((lostLead) => (
+                  <div
+                    key={lostLead.id}
+                    className={`p-4 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+                      isDark ? 'bg-[#14141A] border-white/10' : 'bg-[#F8FAFC] border-[#E2E8F0]'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold">{lostLead.fullName}</span>
+                        {lostLead.businessName && <span className="text-xs opacity-60">({lostLead.businessName})</span>}
+                        <span className="px-2 py-0.5 rounded text-[9px] font-mono bg-zinc-500/15 text-zinc-500">
+                          CLOSED / LOST
+                        </span>
+                      </div>
+                      <p className="text-[11px] opacity-70 mt-1">
+                        Service: {lostLead.requestedService} · Email: {lostLead.email} · Phone: {lostLead.phone}
+                      </p>
+                      {lostLead.internalNotes && (
+                        <p className="text-[11px] opacity-80 mt-1 italic">Reason: "{lostLead.internalNotes}"</p>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateLeadStatus(lostLead.id, 'new')}
+                      className="px-3 py-1.5 rounded-lg border border-blue-500/40 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 text-xs font-semibold shrink-0 cursor-pointer"
+                    >
+                      Reopen Opportunity
+                    </button>
+                  </div>
+                ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Filter and Search Bar (For All Leads view) */}
+      {(crmView === 'all' || crmView === 'pipeline') && (
+        <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 opacity-40" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search leads by name, business, email, phone, or requirements..."
+              className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-inherit bg-transparent focus:outline-none focus:ring-1 focus:ring-current"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1.5">
+              <span className="opacity-60 text-[11px] font-mono">Source:</span>
+              <select
+                value={sourceFilter}
+                onChange={(e) => {
+                  setSourceFilter(e.target.value as any);
+                  setPage(1);
+                }}
+                className="text-xs px-2.5 py-1.5 rounded-lg border border-inherit bg-transparent focus:outline-none"
+              >
+                <option value="all">All Sources</option>
+                <option value="direct">Direct Inquiries</option>
+                <option value="affiliate">Affiliate Referred</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
             <Filter className="w-3.5 h-3.5 opacity-50" />
             <span className="opacity-60 text-[11px] font-mono">Status:</span>
             <select
@@ -592,6 +1121,7 @@ export function AdminLeads() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Action Feedback Alerts */}
       {actionSuccessNotice && (

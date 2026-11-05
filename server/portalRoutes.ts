@@ -1397,6 +1397,122 @@ portalRouter.get('/admin/services', requirePortalAuth, requireAdminAuth, (_req: 
   }
 });
 
+// --- CRM Follow-ups & Activity Timeline Routes ---
+
+const crmFollowupsStore: Array<{
+  id: string;
+  leadId?: string;
+  leadName?: string;
+  title: string;
+  scheduledAt: string;
+  notes?: string;
+  completed: boolean;
+  completedAt?: string;
+  createdAt: string;
+}> = [
+  {
+    id: 'fol_101',
+    leadId: 'lead_1',
+    leadName: 'Acme Corp (John Doe)',
+    title: 'Follow up on Managed Hosting quote proposal',
+    scheduledAt: new Date(Date.now() + 86400000).toISOString(),
+    notes: 'Discuss 99.9% SLA requirements and billing interval.',
+    completed: false,
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: 'fol_102',
+    leadId: 'lead_2',
+    leadName: 'TechStart SA (Sarah Smith)',
+    title: 'Review custom website design milestone',
+    scheduledAt: new Date(Date.now() - 36000000).toISOString(),
+    notes: 'Confirm wireframes acceptance.',
+    completed: false,
+    createdAt: new Date().toISOString(),
+  },
+];
+
+portalRouter.get('/admin/crm/activities', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const { data: logs } = await supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(30);
+      if (logs && logs.length > 0) {
+        const activities = logs.map((l: any) => ({
+          id: l.id,
+          timestamp: l.created_at,
+          actorName: l.role === 'admin' ? 'Administrator' : 'Customer',
+          action: l.title,
+          description: l.message,
+          type: l.type || 'system',
+        }));
+        return res.status(200).json({ success: true, activities });
+      }
+    }
+    const auditLogs = dbManager.getAuditLogs({ limit: 30 });
+    const activities = auditLogs.map((a: any) => ({
+      id: a.id,
+      timestamp: a.timestamp,
+      actorName: a.actorName,
+      action: a.action,
+      description: a.description,
+      type: a.targetType || 'system',
+    }));
+    return res.status(200).json({ success: true, activities });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching activities.' });
+  }
+});
+
+portalRouter.get('/admin/crm/followups', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    return res.status(200).json({ success: true, followups: crmFollowupsStore });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching follow-ups.' });
+  }
+});
+
+portalRouter.post('/admin/crm/followups', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { leadId, leadName, title, scheduledAt, notes } = req.body || {};
+    if (!title || !scheduledAt) {
+      return res.status(400).json({ success: false, error: 'Title and scheduledAt date are required.' });
+    }
+    const newFollowup = {
+      id: `fol_${Date.now()}`,
+      leadId,
+      leadName,
+      title: String(title).trim(),
+      scheduledAt: String(scheduledAt),
+      notes: notes ? String(notes).trim() : undefined,
+      completed: false,
+      createdAt: new Date().toISOString(),
+    };
+    crmFollowupsStore.unshift(newFollowup);
+    return res.status(201).json({ success: true, followup: newFollowup });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error creating follow-up.' });
+  }
+});
+
+portalRouter.patch('/admin/crm/followups/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const item = crmFollowupsStore.find((f) => f.id === req.params.id);
+    if (!item) {
+      return res.status(404).json({ success: false, error: 'Follow-up not found.' });
+    }
+    if (typeof req.body.completed === 'boolean') {
+      item.completed = req.body.completed;
+      item.completedAt = req.body.completed ? new Date().toISOString() : undefined;
+    }
+    if (req.body.scheduledAt) item.scheduledAt = String(req.body.scheduledAt);
+    if (req.body.notes !== undefined) item.notes = String(req.body.notes);
+    return res.status(200).json({ success: true, followup: item });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error updating follow-up.' });
+  }
+});
+
 // --- Admin Invoices & Billing Operations ---
 
 portalRouter.get('/admin/invoices/next-number', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {

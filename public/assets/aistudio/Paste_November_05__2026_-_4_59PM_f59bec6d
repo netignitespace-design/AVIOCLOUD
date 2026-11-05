@@ -1,0 +1,1100 @@
+# AVIO CLOUD — COMPLETE ADMIN PORTAL, CRM & CUSTOMER LIFECYCLE INTEGRATION
+
+## MASTER IMPLEMENTATION INSTRUCTION
+
+You are working on the existing AVIO CLOUD application.
+
+This application is already built, has an established UI/UX, existing functionality, backend services, API routes, Supabase database, authentication and four connected application areas:
+
+1. Public Website
+2. Admin Portal
+3. Client Portal
+4. Affiliate Portal
+
+The application is already deployed through Vercel, and Supabase is the intended authoritative database.
+
+Your task is to upgrade and integrate the existing application into a fully connected business management platform.
+
+**You are NOT building a new application. You are improving the existing application while preserving its working functionality.**
+
+The objective is to reorganise the Admin Portal, introduce a complete CRM and customer lifecycle, connect existing modules, improve the database structure where necessary and ensure that all workflows operate correctly.
+
+All implementation phases below must be planned and executed as one coordinated upgrade in this single run.
+
+Do not stop after producing an audit. Do not leave important integration work for a future prompt. Complete all safe and authorised implementation, database changes, integration and testing before finishing.
+
+---
+
+# NON-NEGOTIABLE IMPLEMENTATION RULES
+
+Before making changes, follow these rules:
+
+1. Inspect the entire existing codebase and understand its current architecture.
+2. Inspect the existing Admin Portal sidebar and identify every existing tab, sub-tab, component, route and function.
+3. Inspect the Client Portal and Affiliate Portal to understand their current dependencies.
+4. Inspect the existing Supabase schema, relationships, migrations, RLS policies, triggers and database functions.
+5. Inspect existing backend services, API routes, authentication and payment integrations.
+6. Reuse working components, functions, database tables and services wherever possible.
+7. Do not create duplicate functionality or duplicate customer records.
+8. Do not replace working implementations with simplified alternatives.
+9. Do not remove features simply because they do not fit the new navigation structure.
+10. Do not change the existing brand identity, UI design language or established user experience unnecessarily.
+11. Preserve existing light/dark modes, responsiveness, navigation behaviour and portal functionality.
+12. Supabase must remain the single authoritative source of operational data.
+13. Do not use mock data, local storage or in-memory databases as production data sources.
+14. Do not silently fall back to local or in-memory storage when Supabase is unavailable.
+15. All important writes must be persisted and verified.
+16. All portal permissions must be enforced server-side and through appropriate database security policies.
+17. All status changes, financial operations and important customer events must be traceable.
+18. Existing production records must be preserved.
+
+If an existing implementation already performs a required function correctly, integrate it instead of rebuilding it.
+
+If a required database field is missing, introduce a safe migration.
+
+If a field or table already exists, reuse it.
+
+Never assume that a migration has been applied merely because its SQL file exists.
+
+---
+
+# PHASE 1 — COMPLETE EXISTING APPLICATION AUDIT
+
+Before implementation, map the actual existing application.
+
+Inspect:
+
+- Admin Portal navigation.
+- CRM / Management Leads.
+- Client Management.
+- Project Management.
+- Finance.
+- Invoices.
+- Payments.
+- Support Tickets.
+- Affiliate Management.
+- Notifications.
+- Settings.
+- Client Portal.
+- Affiliate Portal.
+- Public Website enquiry forms.
+
+Identify all existing functionality and its dependencies.
+
+For each existing sidebar tab, document:
+
+- Its current purpose.
+- Its existing components.
+- Its routes and API endpoints.
+- Its database tables.
+- Its related modules.
+- Whether it is functional, partially functional or disconnected.
+
+Identify overlapping functionality and determine which module should own each operation.
+
+Do not delete or rename database tables simply to make them match the proposed interface.
+
+Create a dependency map showing how the existing modules communicate.
+
+Use this audit to determine the implementation plan, but continue directly into implementation.
+
+---
+
+# PHASE 2 — REORGANISE THE ADMIN PORTAL SIDEBAR
+
+Cleanly reorganise the existing Admin Portal sidebar into the following structure.
+
+## WORKSPACE
+
+### 1. Overview
+Purpose: Overall business dashboard.
+
+Display:
+- Total leads.
+- New enquiries.
+- Leads in progress.
+- Awaiting payment.
+- Active clients.
+- Closed opportunities.
+- Total revenue.
+- Outstanding invoices.
+- Monthly recurring revenue.
+- Active services.
+- Project progress.
+- Support ticket activity.
+- Affiliate performance.
+
+All figures must come from real Supabase data.
+
+Do not use hardcoded numbers.
+
+### 2. CRM
+Replace the existing "Management Leads" navigation label with "CRM".
+
+The CRM becomes the central customer relationship and sales management module.
+
+Its internal views should be:
+
+- Sales Pipeline.
+- All Leads & Contacts.
+- Active Clients.
+- Follow-ups & Activities.
+- Closed / Archived.
+
+Do not create a separate duplicate customer management module if the existing Client Management functionality already handles these records.
+
+Integrate that functionality into the CRM's Active Clients view or provide a connected view of the existing client records.
+
+### 3. Projects
+Purpose: Project execution and delivery.
+
+Retain and improve existing project management functionality.
+
+Projects must link to:
+- Customer.
+- Customer profile.
+- Purchased service.
+- Relevant quotation or invoice.
+- Deliverables.
+- Project status.
+- Assigned team member, where supported.
+- Project activity history.
+
+### 4. Services & Subscriptions
+Purpose: Management of services purchased by customers.
+
+Manage:
+- Managed Hosting.
+- Website Management.
+- Website Design.
+- Custom Development.
+- Internal Platforms.
+- Other services already supported by AVIO CLOUD.
+
+Each service must belong to a customer profile.
+
+Track:
+- Service type.
+- Customer.
+- Start date.
+- Billing frequency.
+- Agreed price.
+- Billing status.
+- Next billing date.
+- Provisioning status.
+- Service lifecycle status.
+- Cancellation date, if applicable.
+
+Support multiple services per customer.
+
+### 5. Finance
+
+Keep financial management separate from CRM.
+
+Organise existing financial functionality into:
+
+- Financial Overview.
+- Invoices.
+- Payments.
+
+Preserve existing invoice creation, Yoco integration and manual EFT functionality.
+
+Ensure all financial records link to the correct customer, service and relevant project.
+
+### 6. Support Desk
+
+Retain the existing support ticket functionality.
+
+Support:
+- New tickets.
+- Open tickets.
+- In-progress tickets.
+- Resolved tickets.
+- Closed tickets.
+- Customer replies.
+- Administrator replies.
+- Priority.
+- Assignment, where supported.
+
+Every ticket must be linked to the correct customer.
+
+### 7. Affiliates
+
+Retain the existing affiliate programme.
+
+Organise its internal views into:
+
+- Applications.
+- Affiliate Accounts.
+- Commissions & Payouts.
+- Programme Settings.
+
+Preserve the existing referral attribution and commission functionality.
+
+Affiliate records must remain connected to CRM leads and converted clients.
+
+## ADMINISTRATION
+
+### 8. Settings
+
+Retain existing settings and organise them appropriately.
+
+Include relevant:
+- Account settings.
+- Business settings.
+- Service configuration.
+- Payment configuration.
+- Affiliate programme settings.
+- Notification settings.
+- User and permission management.
+
+Do not introduce duplicate settings or break existing configuration.
+
+## SIDEBAR REQUIREMENTS
+
+- Keep the existing responsive sidebar design.
+- Preserve collapse/expand functionality if it already exists.
+- Keep active navigation states accurate.
+- Use consistent icons.
+- Maintain the existing visual design.
+- Use clear grouping and appropriate spacing.
+- Avoid unnecessary nested navigation.
+- Ensure every navigation destination works.
+- Do not leave empty pages or placeholder sections.
+- Do not remove existing features when reorganising their navigation.
+
+---
+
+# PHASE 3 — TRANSFORM MANAGEMENT LEADS INTO A COMPLETE CRM
+
+The existing Management Leads functionality must evolve into a complete CRM without losing existing records or working enquiry workflows.
+
+The CRM must manage the entire customer relationship from first enquiry through conversion and ongoing customer management.
+
+## A. Sales Pipeline
+
+Implement these stages:
+
+1. New Lead
+2. Contacted
+3. Qualified
+4. Proposal Sent
+5. Awaiting Decision
+6. Awaiting Payment
+7. Won
+8. Lost
+
+The administrator must be able to:
+
+- View all leads.
+- Open lead details.
+- Change lead status.
+- Assign a responsible administrator if supported.
+- Add notes.
+- Record communication.
+- Schedule follow-ups.
+- Record customer requirements.
+- Create quotations.
+- Create invoices.
+- View the complete activity history.
+- Close an opportunity.
+- Reopen an eligible closed opportunity.
+
+Each stage must have an appropriate status transition and validation.
+
+Do not allow invalid transitions to silently occur.
+
+For example, a lead must not become Won simply because an invoice was generated.
+
+## B. Lead sources
+
+Support the existing and relevant sources:
+
+- Website.
+- WhatsApp.
+- Direct.
+- Affiliate.
+- Referral.
+- Manual Admin Entry.
+- Other existing sources.
+
+Preserve the existing affiliate attribution logic.
+
+For affiliate leads, display:
+- Affiliate name.
+- Affiliate ID.
+- Referral code.
+- Attribution date.
+- Attribution status.
+
+Direct leads must remain correctly classified.
+
+## C. Lead details
+
+Every lead must have a detailed profile containing:
+
+**Customer Information**
+- Name.
+- Business name.
+- Email.
+- Phone.
+- Contact details.
+
+**Enquiry Information**
+- Requested service.
+- Description.
+- Requirements.
+- Budget, where provided.
+- Expected value.
+
+**Sales Information**
+- Current stage.
+- Source.
+- Responsible administrator.
+- Creation date.
+- Last activity.
+- Next follow-up.
+
+**Financial Information**
+- Quotations.
+- Invoices.
+- Payment status.
+- Outstanding balances.
+
+**Activity**
+- Calls.
+- WhatsApp interactions.
+- Emails.
+- Meetings.
+- Notes.
+- Status changes.
+- Follow-up records.
+
+## D. Follow-up management
+
+Implement functional follow-ups.
+
+An administrator must be able to:
+- Create a follow-up.
+- Select a date.
+- Add a description.
+- Mark it complete.
+- Reschedule it.
+- View overdue follow-ups.
+- View upcoming follow-ups.
+
+Display follow-ups in the CRM and Overview where appropriate.
+
+Do not build reminders that claim to send WhatsApp messages automatically unless an actual WhatsApp integration exists.
+
+Email reminders must use the configured email provider.
+
+---
+
+# PHASE 4 — CENTRAL CUSTOMER IDENTITY AND RECORD INTEGRITY
+
+This is one of the most important parts of the implementation.
+
+AVIO CLOUD must have one central customer identity.
+
+A customer may submit multiple enquiries, purchase multiple services and receive multiple invoices, but should not have multiple duplicate client profiles simply because they interact with different modules.
+
+Inspect and reuse the existing:
+
+- `management_leads`
+- `client_profiles`
+
+And all other existing customer-related tables.
+
+Implement the appropriate relationships.
+
+A customer profile should be linked to:
+- Leads.
+- Services.
+- Projects.
+- Invoices.
+- Payments.
+- Support tickets.
+- Notifications.
+- Client Portal account, where applicable.
+
+Where an existing customer submits another enquiry:
+
+1. Identify the existing customer safely.
+2. Link the new enquiry to the existing customer profile.
+3. Preserve the new enquiry as a separate opportunity when appropriate.
+4. Avoid duplicating the client profile.
+5. Preserve historical records.
+
+Do not merge customers based on an uncertain name match.
+
+Use reliable identity matching, such as authenticated customer ID or validated contact details, and require administrator review for ambiguous matches.
+
+Maintain affiliate attribution separately for each eligible opportunity while preserving the agreed attribution lock rules.
+
+---
+
+# PHASE 5 — CUSTOMER CONVERSION AND ACTIVATION
+
+Implement a proper conversion process.
+
+The journey is:
+
+Public enquiry → CRM lead → Contacted → Qualified → Proposal → Awaiting Decision → Awaiting Payment → Payment Confirmed → Won → Active Client.
+
+## Conversion rules
+
+1. Submitting an enquiry creates a lead.
+2. Contacting a prospect does not create an active client.
+3. Sending a quotation does not create an active client.
+4. Creating an invoice does not create an active client.
+5. An unpaid invoice does not create an active client.
+6. A verified qualifying first payment triggers the agreed conversion process.
+7. A partially paid invoice must follow the configured activation policy.
+8. A refund or chargeback must not silently erase historical customer conversion records.
+
+Use the existing financial and payment records as the source of truth.
+
+When a customer becomes eligible for activation:
+
+- Convert the CRM lead into a Won opportunity.
+- Create or link the correct client profile.
+- Preserve all customer information.
+- Preserve affiliate attribution.
+- Create the relevant purchased service record.
+- Link relevant invoices and payments.
+- Create a Client Portal invitation only if the customer is eligible for portal access.
+- Record the conversion event.
+- Update the CRM.
+- Notify the administrator.
+
+The conversion process must be idempotent.
+
+Repeated payment webhooks or repeated conversion requests must not create duplicate clients, services, invitations or financial records.
+
+## Manual administrative conversion
+
+Provide an authorised manual conversion mechanism for exceptional cases.
+
+It must:
+- Require a reason.
+- Record the administrator.
+- Record the date.
+- Preserve payment status accurately.
+- Never falsely mark an invoice as paid.
+
+A manual activation override must not fabricate a payment record.
+
+---
+
+# PHASE 6 — CLIENT LIFECYCLE MANAGEMENT
+
+Keep customer status separate from individual service status.
+
+## Client statuses
+
+- Pending Activation.
+- Active.
+- Suspended.
+- Inactive.
+- Archived.
+
+## Service statuses
+
+- Pending Setup.
+- Provisioning.
+- Active.
+- On Hold.
+- Suspended.
+- Cancelled.
+- Expired.
+
+A customer may be Active while an individual service is being configured.
+
+A customer may also have several services with different statuses.
+
+The CRM Active Clients view must display:
+- Customer status.
+- Services.
+- Monthly recurring revenue.
+- Outstanding invoices.
+- Projects.
+- Support activity.
+- Client Portal access status.
+
+Do not automatically suspend or deactivate a customer simply because one invoice becomes overdue unless the existing business rules explicitly require it.
+
+Implement appropriate suspension and reactivation workflows with audit history.
+
+---
+
+# PHASE 7 — SERVICES & SUBSCRIPTIONS INTEGRATION
+
+Build this module around existing service functionality where available.
+
+Each service record must reference:
+- Client profile.
+- Service type.
+- Original CRM opportunity.
+- Relevant quotation.
+- Invoice records.
+- Payment history.
+
+For recurring services, support:
+- Monthly billing.
+- Annual billing where applicable.
+- Billing start date.
+- Next billing date.
+- Renewal status.
+- Cancellation.
+- Suspension.
+- Reactivation.
+
+Keep billing records in Finance.
+
+Services & Subscriptions must manage the service agreement and lifecycle, not duplicate invoice and payment records.
+
+## Managed Hosting
+
+Ensure the existing Managed Hosting enquiry and signup process continues working.
+
+A customer must be able to:
+- Submit an enquiry.
+- Enter their business and contact information.
+- Request Managed Hosting.
+- Receive proper confirmation.
+- Appear in CRM.
+- Progress through the sales pipeline.
+- Receive a quotation or invoice.
+- Pay.
+- Become an active client.
+- Have a Managed Hosting service record created.
+- Receive Client Portal access if eligible.
+
+Affiliate attribution must work for both direct and referred enquiries.
+
+---
+
+# PHASE 8 — FINANCE INTEGRATION
+
+Preserve existing Finance functionality.
+
+Ensure invoices and payments are properly linked to the customer identity and relevant services.
+
+## Invoices
+
+Support:
+- Draft.
+- Issued.
+- Partially Paid.
+- Paid.
+- Overdue.
+- Cancelled.
+
+Use existing supported statuses where appropriate.
+
+## Payments
+
+Support:
+- Yoco.
+- Manual EFT.
+- Partial payments.
+- Payment references.
+- Payment dates.
+- Verified payment status.
+- Refunds and reversals where supported.
+
+The payment record must be the source of truth for actual collected revenue.
+
+Do not mark invoices as paid from frontend success redirects.
+
+Preserve Yoco webhook signature verification and idempotency.
+
+Ensure manual EFT entries require administrator verification.
+
+## CRM integration
+
+The CRM must display financial information from actual invoice and payment records.
+
+Do not maintain duplicate invoice balances or payment histories in CRM.
+
+---
+
+# PHASE 9 — PROJECTS, SUPPORT AND CLIENT PORTAL INTEGRATION
+
+## Projects
+
+Every project must link to a customer and, where applicable, a purchased service and original opportunity.
+
+The CRM customer profile must show related projects.
+
+Project changes must appear in the relevant customer activity history.
+
+## Support Desk
+
+Every support ticket must link to the correct customer.
+
+The CRM profile should display:
+- Open tickets.
+- Pending tickets.
+- Resolved tickets.
+- Recent support activity.
+
+Do not duplicate support ticket records.
+
+## Client Portal
+
+Preserve the existing Client Portal.
+
+Verify that it displays real data from the same underlying records used by Admin.
+
+Clients must only access their own:
+- Profile.
+- Services.
+- Projects.
+- Deliverables.
+- Invoices.
+- Payments.
+- Support tickets.
+- Notifications.
+
+Management clients receive portal access according to the existing onboarding policy.
+
+One-off Design and Custom Development customers do not automatically require a Client Portal account.
+
+However, they must still exist in CRM and remain linked to their projects, quotations, invoices and payments.
+
+A one-off customer who later purchases ongoing Management must be able to receive portal access without creating a duplicate client profile.
+
+---
+
+# PHASE 10 — AFFILIATE INTEGRATION
+
+Preserve the existing affiliate programme and all established attribution and commission rules.
+
+The CRM must display affiliate attribution on relevant leads and converted clients.
+
+The Affiliates module remains responsible for:
+- Applications.
+- Approval.
+- Invitations.
+- Activation.
+- Affiliate account management.
+- Referral reporting.
+- Commission management.
+- Payouts.
+- Programme settings.
+
+Do not move commission calculations into CRM.
+
+The CRM must display the relevant affiliate relationship without duplicating affiliate financial records.
+
+Verify the existing last-click attribution model:
+- 30-day attribution window.
+- Last eligible affiliate click.
+- Lock attribution at enquiry submission.
+- Preserve attribution through lead conversion.
+
+Preserve the existing 20% commission rate, VAT-exclusive calculation and payment-based commission generation.
+
+Do not change established commission rules without explicit approval.
+
+---
+
+# PHASE 11 — CUSTOMER ACTIVITY TIMELINE
+
+Introduce a unified customer activity timeline.
+
+It must display important events from the existing modules without creating duplicate operational records.
+
+Examples:
+
+- Enquiry submitted.
+- Lead created.
+- Lead contacted.
+- Qualification completed.
+- Quotation created.
+- Quotation sent.
+- Invoice issued.
+- Payment received.
+- Client converted.
+- Client activated.
+- Service created.
+- Service renewed.
+- Project updated.
+- Project completed.
+- Support ticket created.
+- Support ticket resolved.
+- Client suspended.
+- Client reactivated.
+
+Each event should include:
+- Event type.
+- Date and time.
+- Related record.
+- Relevant actor.
+- Description.
+
+Where practical, use a central activity/event model referencing the original records.
+
+Do not make the timeline the source of truth for financial or operational data.
+
+Important events must remain traceable and should not disappear when a lead or service changes status.
+
+---
+
+# PHASE 12 — DATABASE AND BACKEND IMPLEMENTATION
+
+Inspect the live database schema before changing it.
+
+Identify missing relationships, columns, indexes, constraints, triggers, policies and functions.
+
+Potential logical entities include:
+
+- Existing leads.
+- Existing client profiles.
+- CRM activities.
+- Follow-ups.
+- Existing projects.
+- Client services.
+- Existing invoices.
+- Existing payments.
+- Existing support tickets.
+- Existing affiliate records.
+- Existing notifications.
+
+These are logical responsibilities, not instructions to create duplicate tables.
+
+Reuse existing database objects wherever possible.
+
+## Database requirements
+
+- Correct primary and foreign keys.
+- Appropriate nullable relationships.
+- Unique constraints where necessary.
+- Indexes for frequently queried relationships.
+- Consistent timestamps.
+- Safe status constraints.
+- Transaction-safe conversion logic.
+- Idempotent event processing.
+- Appropriate audit history.
+- Correct RLS policies.
+- Realtime publication where required.
+
+Use migrations that preserve production records.
+
+Do not silently drop, rename or overwrite existing columns.
+
+Do not create duplicate foreign keys or indexes.
+
+Do not assume migrations have been applied. Verify the actual database.
+
+## Backend requirements
+
+Keep business logic on the server.
+
+The frontend must not directly determine:
+- Payment success.
+- Commission generation.
+- Customer activation eligibility.
+- Affiliate attribution locking.
+- Role permissions.
+- Financial balances.
+
+Use appropriate server-side services and database transactions.
+
+Handle errors accurately and never display false success messages.
+
+---
+
+# PHASE 13 — UI/UX IMPLEMENTATION
+
+Preserve AVIO CLOUD's existing visual identity.
+
+Use the existing:
+- Apple/Tesla-inspired minimal design.
+- Monochrome palette.
+- Typography.
+- Spacing.
+- Components.
+- Light and dark modes.
+- Responsive layouts.
+
+Do not redesign the entire Admin Portal.
+
+Focus on improving structure, usability and consistency.
+
+## CRM interface
+
+Provide:
+- Pipeline view.
+- Table view.
+- Search.
+- Filters.
+- Status indicators.
+- Source indicators.
+- Customer detail views.
+- Related records.
+- Activity timeline.
+- Follow-up management.
+
+The pipeline should be easy to understand at a glance.
+
+## Customer profile
+
+Provide a central customer profile with clear sections:
+
+- Overview.
+- Opportunities.
+- Services.
+- Projects.
+- Finance.
+- Support.
+- Activity.
+
+All sections must display actual connected data.
+
+Avoid duplicating entire modules inside customer profiles. Provide contextual summaries and links to the relevant records.
+
+## General interface requirements
+
+- All buttons must work.
+- All forms must validate.
+- All actions must persist.
+- All loading states must be accurate.
+- All empty states must be useful.
+- All errors must be understandable.
+- All modal layouts must fit the screen.
+- All tables and filters must work.
+- No placeholder actions.
+- No fake data.
+- No dead navigation links.
+
+---
+
+# PHASE 14 — NOTIFICATIONS AND REALTIME
+
+Preserve the existing notification infrastructure and improve it where necessary.
+
+Relevant events should generate notifications for the correct recipients.
+
+Examples:
+- New enquiry.
+- Follow-up due.
+- Quotation sent.
+- Payment received.
+- Client activated.
+- Project update.
+- Support ticket update.
+- Subscription renewal.
+- Affiliate application.
+- Affiliate commission.
+
+Verify notification persistence and recipient access.
+
+Use Supabase Realtime for live updates where appropriate.
+
+Do not create duplicate notifications when events are retried.
+
+Ensure that notifications do not expose another customer's information.
+
+---
+
+# PHASE 15 — COMPLETE END-TO-END TESTING
+
+After implementation, test the entire application.
+
+Do not limit testing to individual UI components.
+
+Test the complete customer journey:
+
+### Workflow A — Direct Management Customer
+
+1. Customer submits Managed Hosting enquiry.
+2. Lead is created in CRM.
+3. Administrator sees the enquiry.
+4. Administrator contacts and qualifies the lead.
+5. Administrator creates and sends a quotation.
+6. Customer accepts.
+7. Invoice is generated.
+8. Customer pays.
+9. Payment is verified.
+10. CRM opportunity becomes Won.
+11. Client profile is created or linked.
+12. Managed Hosting service is created.
+13. Client invitation is sent.
+14. Customer activates their account.
+15. Customer accesses Client Portal.
+16. Administrator sees the customer and service in the correct modules.
+
+### Workflow B — Affiliate-Referred Customer
+
+Repeat the complete process using an affiliate referral link.
+
+Verify:
+- Last-click attribution.
+- Referral code.
+- Affiliate ID.
+- Attribution lock.
+- Lead conversion.
+- Payment.
+- Commission generation.
+- Correct affiliate dashboard information.
+
+### Workflow C — One-Off Design Customer
+
+1. Customer submits Design enquiry.
+2. Lead appears in CRM.
+3. Administrator prepares quotation.
+4. Invoice is created.
+5. Customer pays.
+6. Customer is converted into a client.
+7. Project is created and linked.
+8. Customer is visible in CRM and Projects.
+9. No unnecessary Client Portal invitation is generated.
+
+### Workflow D — Existing Customer Purchases Another Service
+
+1. Existing customer submits a new enquiry.
+2. The new enquiry is linked to the existing customer profile.
+3. A new opportunity is created.
+4. A new quotation and invoice are linked.
+5. Payment is verified.
+6. A new service record is created.
+7. The original customer identity remains unchanged.
+
+### Workflow E — Recurring Service
+
+1. Active Management service reaches its next billing date.
+2. The configured recurring billing process generates the appropriate invoice.
+3. Customer sees the invoice in Client Portal where eligible.
+4. Payment is recorded.
+5. Invoice status updates.
+6. Service status remains accurate.
+7. Financial history is preserved.
+
+### Workflow F — Customer Closure
+
+1. An opportunity is marked Lost with a reason.
+2. Its activity history remains available.
+3. A customer with an active service can have that service cancelled independently.
+4. Cancelling one service does not automatically cancel other services.
+5. Client status is updated only according to the applicable business rules.
+6. Historical invoices, payments, projects and customer information remain intact.
+
+Also test:
+- Invalid status transitions.
+- Duplicate conversion attempts.
+- Duplicate payment events.
+- Partial payments.
+- Failed Supabase connections.
+- Invalid permissions.
+- Cross-customer access.
+- Direct URL access.
+- Notification persistence.
+- Realtime updates.
+- Email failures.
+
+Use isolated test accounts and safe test transactions. Never create real charges or payouts during tests.
+
+Distinguish real integration tests from mocks and simulations.
+
+---
+
+# PHASE 16 — PRODUCTION READINESS AND DEPLOYMENT
+
+Verify:
+
+- Production Supabase connection.
+- Vercel environment variables.
+- API routes.
+- Database migrations.
+- Authentication.
+- RLS.
+- Realtime.
+- Email integration.
+- Payment integration.
+- Error handling.
+- Logging.
+- Rate limits.
+- Build success.
+- TypeScript checks.
+- Existing functionality.
+
+If a production database migration is needed, prepare and apply it only through an authorised supported mechanism.
+
+If production access is unavailable, do not pretend the migration was applied.
+
+Do not deploy automatically if the available tooling does not provide authorised deployment access.
+
+Provide the exact outstanding deployment or configuration action instead.
+
+Preserve existing production data and ensure the application remains compatible with the existing Vercel deployment.
+
+---
+
+# PHASE 17 — FINAL IMPLEMENTATION REPORT
+
+Generate:
+
+`AVIO_CLOUD_CRM_AND_PLATFORM_INTEGRATION_REPORT.md`
+
+Include:
+
+1. Original sidebar structure and final sidebar structure.
+2. Existing features preserved.
+3. New functionality implemented.
+4. Database tables reused.
+5. Database changes and migrations.
+6. Foreign-key relationships.
+7. RLS changes.
+8. Backend and API changes.
+9. CRM workflow.
+10. Customer conversion workflow.
+11. Services and subscriptions integration.
+12. Finance integration.
+13. Projects and Support integration.
+14. Client Portal integration.
+15. Affiliate integration.
+16. Realtime and notifications.
+17. End-to-end test results.
+18. Production deployment status.
+19. Remaining blockers, if any.
+
+Use these test statuses:
+
+- PASS: Actually verified.
+- FAIL: Tested and failed.
+- BLOCKED: Could not execute due to missing access or credentials.
+- NOT VERIFIED: Insufficient evidence.
+- SIMULATED: Tested using mock data or a simulation.
+
+Include relevant file names, functions, API endpoints and database objects.
+
+Do not claim that all functions work if any critical workflow remains unverified.
+
+---
+
+# FINAL ACCEPTANCE CRITERIA
+
+The implementation is complete only when:
+
+1. The existing application remains intact.
+2. The sidebar is cleanly organised.
+3. Management Leads has become a complete CRM.
+4. The CRM manages the complete sales pipeline.
+5. Customer records are centralised and not duplicated.
+6. Finance is connected to CRM.
+7. Verified payments trigger the correct conversion workflow.
+8. Services and subscriptions are properly connected.
+9. Projects and Support are connected to customer records.
+10. Affiliate attribution and commissions remain functional.
+11. The Client Portal displays the correct live customer information.
+12. The Affiliate Portal retains its existing functionality.
+13. Supabase is the authoritative source of operational data.
+14. Permissions are enforced correctly.
+15. All important changes are traceable.
+16. All critical workflows have been tested.
+17. No existing working functionality has been broken.
+
+**Execute the complete upgrade in one coordinated implementation. Do not rebuild the application, do not introduce unnecessary duplicate structures, and do not leave disconnected UI features. Every new interface, database relationship, backend function and workflow must be connected and tested before the implementation is considered complete.**
