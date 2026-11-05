@@ -89,16 +89,17 @@ export function Header() {
   };
 
   return (
-    <header
-      className={`sticky top-0 z-50 w-full transition-all duration-300 ease-out ${
-        mobileMenuOpen
-          ? 'bg-[#FFFFFF] dark:bg-[#090909] border-b border-[#E2E2E2] dark:border-[#303030] shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.4)]'
-          : scrolled
-          ? 'bg-[#FFFFFF]/85 dark:bg-[#090909]/85 backdrop-blur-xl border-b border-[#E2E2E2] dark:border-[#303030] shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.4)] header-scrolled-fallback'
-          : 'bg-transparent border-b border-transparent'
-      }`}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+    <header className="fixed top-4 z-50 w-full px-4 sm:px-6 lg:px-8">
+      <div
+        className={`max-w-7xl mx-auto rounded-full transition-all duration-300 ease-out border backdrop-blur-xl ${
+          mobileMenuOpen
+            ? 'bg-[#FFFFFF]/70 dark:bg-[#090909]/70 border-[#E2E2E2] dark:border-[#303030] shadow-xl'
+            : scrolled
+            ? 'bg-[#FFFFFF]/50 dark:bg-[#090909]/50 border-[#E2E2E2]/30 dark:border-[#303030]/30 shadow-lg'
+            : 'bg-[#FFFFFF]/30 dark:bg-[#090909]/30 border-transparent'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-8 h-16 px-6">
         {/* Zone 1: Brand Wordmark (links strictly to /) */}
         <Link
           href="/"
@@ -318,8 +319,8 @@ export function Header() {
             </div>
           </div>,
           document.body
-        )
-      }
+        )}
+      </div>
     </header>
   );
 }

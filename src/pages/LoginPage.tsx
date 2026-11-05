@@ -208,10 +208,10 @@ export function LoginPage() {
         path="/login"
       />
 
-      <section className="py-6 sm:py-8 md:py-10 bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] flex-grow flex items-center justify-center px-4 transition-colors duration-200">
+      <section className="pt-32 pb-12 sm:pb-16 bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] flex-grow flex items-center justify-center px-4 transition-colors duration-200">
         <div className="w-full max-w-md mx-auto">
           {/* Main Card Container */}
-          <div className="p-6 sm:p-7 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-[0_8px_30px_rgba(0,0,0,0.04)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.4)] relative">
+          <div className="p-8 sm:p-10 rounded-3xl bg-[#FFFFFF]/50 dark:bg-[#141414]/50 backdrop-blur-xl border border-[#E2E2E2]/30 dark:border-[#303030]/30 shadow-[0_8px_30px_rgba(0,0,0,0.04)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.4)] relative">
             
             {/* INVITATION MODE */}
             {inviteToken ? (
@@ -258,7 +258,7 @@ export function LoginPage() {
                 ) : invitationInfo ? (
                   <div>
                     {/* Header: Activation */}
-                    <div className="flex flex-col gap-1.5 mb-6 text-center sm:text-left">
+                    <div className="flex flex-col gap-1.5 mb-6 text-center">
                       <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#666666] dark:text-[#A3A3A3]">
                         CLIENT PORTAL ONBOARDING
                       </span>
@@ -324,7 +324,7 @@ export function LoginPage() {
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="w-full mt-2 py-3.5 px-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] font-bold text-xs uppercase tracking-wider transition-colors shadow-sm disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
+                        className="w-full mt-2 py-3.5 px-4 rounded-full bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] font-bold text-xs uppercase tracking-wider transition-colors shadow-sm disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
                       >
                         {isSubmitting ? (
                           <>
@@ -342,7 +342,7 @@ export function LoginPage() {
             ) : (
               <div>
                 {/* Standard Login Header */}
-                <div className="flex flex-col gap-1.5 mb-5 text-center sm:text-left">
+                <div className="flex flex-col gap-1.5 mb-5 text-center">
                   <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
                     Welcome back
                   </h1>
@@ -442,7 +442,7 @@ export function LoginPage() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full mt-1.5 py-3 px-4 rounded-xl font-bold text-xs uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#202020] dark:hover:bg-[#FFFFFF] text-[#FFFFFF] dark:text-[#171717] transition-all duration-200 flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
+                    className="w-full mt-1.5 py-3 px-4 rounded-full font-bold text-xs uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#202020] dark:hover:bg-[#FFFFFF] text-[#FFFFFF] dark:text-[#171717] transition-all duration-200 flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
                   >
                     {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FFFFFF] dark:text-[#171717]" />}
                     <span>{isSubmitting ? 'Authenticating...' : 'Sign in'}</span>
@@ -505,7 +505,7 @@ export function LoginPage() {
                   <button
                     type="submit"
                     disabled={resetSubmitting}
-                    className="px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#202020] dark:hover:bg-[#FFFFFF] text-[#FFFFFF] dark:text-[#171717] transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                    className="px-4 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#202020] dark:hover:bg-[#FFFFFF] text-[#FFFFFF] dark:text-[#171717] transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                   >
                     {resetSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <span>{resetSubmitting ? 'Sending...' : 'Send reset instructions'}</span>
@@ -517,7 +517,7 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setResetModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-black cursor-pointer"
+                  className="px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-black cursor-pointer"
                 >
                   Close
                 </button>

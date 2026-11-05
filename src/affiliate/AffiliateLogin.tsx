@@ -160,7 +160,7 @@ export function AffiliateLogin() {
           description="Approved affiliate partner status required."
           path="/affiliate/login"
         />
-        <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] flex flex-col items-center justify-center p-4 sm:p-6 transition-colors duration-200">
+        <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] flex flex-col items-center pt-28 pb-12 px-4 sm:px-6 transition-colors duration-200">
           <div className="max-w-md w-full p-8 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-[0_8px_30px_rgba(0,0,0,0.04)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.4)] text-center flex flex-col items-center gap-4">
             <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center">
               <ShieldAlert className="w-6 h-6" />
@@ -222,19 +222,16 @@ export function AffiliateLogin() {
         path="/affiliate/login"
       />
 
-      <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] flex flex-col items-center justify-center p-4 sm:p-6 transition-colors duration-200">
+      <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] flex flex-col items-center pt-28 pb-12 px-4 sm:px-6 transition-colors duration-200">
         <div className="w-full max-w-md mx-auto">
           {/* Card Container */}
-          <div className="p-7 sm:p-9 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-[0_8px_30px_rgba(0,0,0,0.04)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.4)] relative">
+          <div className="p-8 sm:p-10 rounded-3xl bg-[#FFFFFF]/50 dark:bg-[#141414]/50 backdrop-blur-xl border border-[#E2E2E2]/30 dark:border-[#303030]/30 shadow-[0_8px_30px_rgba(0,0,0,0.04)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.4)] relative">
             
             {/* Header */}
-            <div className="flex flex-col gap-2 mb-6">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+            <div className="flex flex-col gap-2 mb-8 text-center">
+              <div>
+                <span className="text-xs font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5] uppercase">
                   AVIOCLOUD
-                </span>
-                <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                  PARTNER
                 </span>
               </div>
 
@@ -337,7 +334,7 @@ export function AffiliateLogin() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full mt-2 py-3 px-4 rounded-xl font-bold text-xs uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#202020] dark:hover:bg-[#FFFFFF] text-[#FFFFFF] dark:text-[#171717] transition-all duration-200 flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
+                className="w-full mt-2 py-3 px-4 rounded-full font-bold text-xs uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#202020] dark:hover:bg-[#FFFFFF] text-[#FFFFFF] dark:text-[#171717] transition-all duration-200 flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
               >
                 {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FFFFFF] dark:text-[#171717]" />}
                 <span>{isSubmitting ? 'Authenticating...' : 'Sign In to Partner Portal'}</span>
@@ -354,16 +351,6 @@ export function AffiliateLogin() {
                   className="font-semibold text-[#171717] dark:text-[#F5F5F5] hover:underline cursor-pointer"
                 >
                   Apply now
-                </button>
-              </div>
-              <div>
-                Looking for client management?{' '}
-                <button
-                  type="button"
-                  onClick={() => navigate('/login')}
-                  className="font-semibold text-[#171717] dark:text-[#F5F5F5] hover:underline cursor-pointer"
-                >
-                  Client Sign In
                 </button>
               </div>
             </div>
@@ -390,7 +377,7 @@ export function AffiliateLogin() {
                   <button
                     type="button"
                     onClick={() => setResetModalOpen(false)}
-                    className="w-full py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] text-xs font-bold uppercase tracking-wider text-white dark:text-black mt-2 cursor-pointer"
+                    className="w-full py-2.5 rounded-full bg-[#171717] dark:bg-[#F5F5F5] text-xs font-bold uppercase tracking-wider text-white dark:text-black mt-2 cursor-pointer"
                   >
                     Close
                   </button>
@@ -424,7 +411,7 @@ export function AffiliateLogin() {
                     <button
                       type="submit"
                       disabled={resetSubmitting}
-                      className="flex-1 py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] text-xs font-bold uppercase tracking-wider text-white dark:text-black disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="flex-1 py-2.5 rounded-full bg-[#171717] dark:bg-[#F5F5F5] text-xs font-bold uppercase tracking-wider text-white dark:text-black disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       {resetSubmitting && <Loader2 className="w-3 h-3 animate-spin" />}
                       <span>{resetSubmitting ? 'Sending...' : 'Send Link'}</span>

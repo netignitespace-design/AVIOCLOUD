@@ -2390,7 +2390,7 @@ export class DatabaseManager {
     if (updates.contactedAt) lead.contactedAt = updates.contactedAt;
     lead.updatedAt = now;
 
-    if (updates.status === 'active_client' || updates.status === 'won') {
+    if (updates.status === 'active_client') {
       const cleanEmail = lead.email.toLowerCase().trim();
       let client = this.data.clients.find((c) => c.email.toLowerCase() === cleanEmail);
       if (!client) {

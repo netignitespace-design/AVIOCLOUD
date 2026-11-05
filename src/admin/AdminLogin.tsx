@@ -108,56 +108,44 @@ export function AdminLogin() {
         path="/admin"
       />
 
-      <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] flex flex-col items-center justify-center p-4 sm:p-6 transition-colors duration-200">
+      <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] flex flex-col items-center pt-28 pb-12 px-4 sm:px-6 transition-colors duration-200">
         <div className="w-full max-w-md mx-auto">
-          {/* Card Container */}
-          <div className="p-7 sm:p-9 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-[0_8px_30px_rgba(0,0,0,0.04)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.4)] relative">
-            
-            {/* Header */}
-            <div className="flex flex-col gap-2 mb-6">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
-                  AVIO CLOUD
-                </span>
-                <span className="text-[10px] font-mono uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full bg-[#171717]/5 dark:bg-[#F5F5F5]/10 text-[#666666] dark:text-[#A3A3A3] flex items-center gap-1">
-                  <Shield className="w-3 h-3" />
-                  <span>Internal</span>
-                </span>
+            {/* Card Container */}
+            <div className="p-8 sm:p-10 rounded-3xl bg-[#FFFFFF]/50 dark:bg-[#141414]/50 backdrop-blur-xl border border-[#E2E2E2]/30 dark:border-[#303030]/30 shadow-[0_8px_30px_rgba(0,0,0,0.04)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.4)] relative">
+              {/* Header */}
+              <div className="flex flex-col gap-2 mb-8 text-center">
+                <div className="flex items-center justify-center">
+                  <span className="text-[10px] font-mono uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full bg-[#171717]/5 dark:bg-[#F5F5F5]/10 text-[#666666] dark:text-[#A3A3A3] flex items-center gap-1">
+                    <Shield className="w-3 h-3" />
+                    <span>Admin Console</span>
+                  </span>
+                </div>
+
+                <div>
+                  <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+                    Sign In
+                  </h1>
+                  <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] mt-1 leading-relaxed">
+                    Enter your credentials to access operations.
+                  </p>
+                </div>
               </div>
 
-              <div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
-                  Administrator Access
-                </h1>
-                <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] mt-1 leading-relaxed">
-                  Enter your credentials to access the operations console.
-                </p>
-              </div>
-            </div>
+              {/* Error Message */}
+              {errorMessage && (
+                <div
+                  className="mb-6 p-3.5 rounded-full text-xs flex items-center justify-center gap-2.5 bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400"
+                  role="alert"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span className="leading-relaxed">{errorMessage}</span>
+                </div>
+              )}
 
-
-
-            {/* Error Message */}
-            {errorMessage && (
-              <div
-                className="mb-5 p-3.5 rounded-xl text-xs flex items-start gap-2.5 bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400"
-                role="alert"
-              >
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
-                <span className="leading-relaxed">{errorMessage}</span>
-              </div>
-            )}
-
-            {/* Login Form */}
-            <form onSubmit={handleSubmit} noValidate className="space-y-4">
+              {/* Login Form */}
+              <form onSubmit={handleSubmit} noValidate className="space-y-4">
               {/* Field 1: Email Address */}
               <div>
-                <label
-                  htmlFor="admin-email"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5"
-                >
-                  Administrator Email
-                </label>
                 <input
                   id="admin-email"
                   type="email"
@@ -169,20 +157,38 @@ export function AdminLogin() {
                     if (errorMessage) setErrorMessage(null);
                   }}
                   required
-                  placeholder="admin@aviocloud.co.za"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] transition-colors disabled:opacity-60"
+                  placeholder="Administrator Email"
+                  className="w-full px-4 py-3 rounded-full border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] transition-colors disabled:opacity-60"
                 />
               </div>
 
               {/* Field 2: Password */}
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="admin-password"
-                    className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]"
+                <div className="relative">
+                  <input
+                    id="admin-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    disabled={isSubmitting}
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (errorMessage) setErrorMessage(null);
+                    }}
+                    required
+                    placeholder="Password"
+                    className="w-full px-4 py-3 rounded-full border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] transition-colors disabled:opacity-60"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 p-1 text-[#858585] dark:text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors focus:outline-none cursor-pointer"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
-                    Password
-                  </label>
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                <div className="flex justify-end mt-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -196,30 +202,6 @@ export function AdminLogin() {
                     Forgot password?
                   </button>
                 </div>
-                <div className="relative">
-                  <input
-                    id="admin-password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    disabled={isSubmitting}
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      if (errorMessage) setErrorMessage(null);
-                    }}
-                    required
-                    placeholder="••••••••••••"
-                    className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] transition-colors disabled:opacity-60"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#858585] dark:text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors focus:outline-none cursor-pointer"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
               </div>
 
               {/* Submit Button */}
@@ -227,7 +209,7 @@ export function AdminLogin() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-3 px-4 rounded-xl font-bold text-xs uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#FFFFFF] dark:text-[#090909] transition-all shadow-sm disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full py-3 px-4 rounded-full font-bold text-xs uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#FFFFFF] dark:text-[#090909] transition-all shadow-sm disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? (
                     <>
@@ -235,22 +217,22 @@ export function AdminLogin() {
                       <span>Authenticating...</span>
                     </>
                   ) : (
-                    <span>Sign In to Console</span>
+                    <span>Sign In</span>
                   )}
                 </button>
               </div>
             </form>
-          </div>
+            </div>
         </div>
 
         {/* Password Reset Modal */}
         {resetModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="w-full max-w-sm rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] p-6 shadow-xl relative">
+            <div className="w-full max-w-sm rounded-3xl bg-[#FFFFFF]/90 dark:bg-[#141414]/90 backdrop-blur-xl border border-[#E2E2E2] dark:border-[#303030] p-8 shadow-xl relative text-center">
               <h3 className="text-lg font-bold text-[#171717] dark:text-[#F5F5F5] mb-2">
                 Password Recovery
               </h3>
-              <p className="text-xs text-[#666666] dark:text-[#A3A3A3] mb-4 leading-relaxed">
+              <p className="text-xs text-[#666666] dark:text-[#A3A3A3] mb-6 leading-relaxed">
                 Enter your verified administrator email address to receive secure reset instructions.
               </p>
 
@@ -265,7 +247,7 @@ export function AdminLogin() {
                   <button
                     type="button"
                     onClick={() => setResetModalOpen(false)}
-                    className="w-full py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] text-xs font-bold uppercase tracking-wider text-white dark:text-black mt-2"
+                    className="w-full py-3 rounded-full bg-[#171717] dark:bg-[#F5F5F5] text-xs font-bold uppercase tracking-wider text-white dark:text-black mt-2 cursor-pointer"
                   >
                     Done
                   </button>
@@ -273,35 +255,32 @@ export function AdminLogin() {
               ) : (
                 <form onSubmit={handleResetSubmit} className="space-y-4">
                   {resetError && (
-                    <div className="p-3 rounded-xl text-xs bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400">
+                    <div className="p-3 rounded-full text-xs bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400">
                       {resetError}
                     </div>
                   )}
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1">
-                      Email address
-                    </label>
                     <input
                       type="email"
                       required
                       value={resetEmail}
                       onChange={(e) => setResetEmail(e.target.value)}
                       placeholder="admin@aviocloud.co.za"
-                      className="w-full px-3.5 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
+                      className="w-full px-4 py-3 rounded-full border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
                     />
                   </div>
                   <div className="flex gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => setResetModalOpen(false)}
-                      className="flex-1 py-2.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs font-semibold text-[#666666] dark:text-[#A3A3A3]"
+                      className="flex-1 py-3 rounded-full border border-[#E2E2E2] dark:border-[#303030] text-xs font-semibold text-[#666666] dark:text-[#A3A3A3] cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={resetSubmitting}
-                      className="flex-1 py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] text-xs font-bold uppercase tracking-wider text-white dark:text-black flex items-center justify-center gap-1.5"
+                      className="flex-1 py-3 rounded-full bg-[#171717] dark:bg-[#F5F5F5] text-xs font-bold uppercase tracking-wider text-white dark:text-black flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       {resetSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <span>Send Link</span>}
                     </button>
