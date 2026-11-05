@@ -153,8 +153,8 @@ export function AdminLeads() {
       });
       if (res.ok) {
         const json = await res.json();
-        if (json.success && json.data) {
-          setFollowups(json.data);
+        if (json.success) {
+          setFollowups(json.followups || json.data || []);
         }
       }
     } catch (err) {

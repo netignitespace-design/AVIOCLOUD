@@ -21,9 +21,9 @@
     "status": "received"
   },
   "lastPaymentActivity": {
-    "timestamp": "2026-11-05T16:12:25.940Z",
+    "timestamp": "2026-11-05T16:18:36.505Z",
     "amountCents": 1150000,
-    "invoiceNumber": "INV-2026-9992",
+    "invoiceNumber": "INV-2026-9994",
     "status": "Completed"
   },
   "updatedAt": "2026-11-01T12:03:45.309Z"

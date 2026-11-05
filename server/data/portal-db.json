@@ -35,6 +35,21 @@
   ],
   "clients": [
     {
+      "id": "cli_dec7b539a7d2",
+      "businessName": "Khumalo Tech Solutions",
+      "contactName": "Zanele Khumalo",
+      "email": "zanele_1793895521081@khumalo-tech.co.za",
+      "billingEmail": "zanele_1793895521081@khumalo-tech.co.za",
+      "phone": "+27 83 222 3333",
+      "status": "Active",
+      "portalStatus": "Invited",
+      "internalNotes": "Converted from management lead (Website Care).",
+      "createdAt": "2026-11-05T16:18:41.381Z",
+      "updatedAt": "2026-11-05T16:18:41.407Z",
+      "portalInviteToken": "inv_85c03143b3b5d170725722bb80c873ea515c794921540e92",
+      "portalInviteSentAt": "2026-11-05T16:18:41.407Z"
+    },
+    {
       "id": "cli_102ee6d48e06",
       "businessName": "Khumalo Tech Solutions",
       "contactName": "Zanele Khumalo",
@@ -90,9 +105,9 @@
       "portalStatus": "Invited",
       "internalNotes": "Converted from management lead (Systems Management).",
       "createdAt": "2026-11-04T16:15:06.778Z",
-      "updatedAt": "2026-11-05T16:12:25.807Z",
-      "portalInviteToken": "inv_c54841e2558df9085254637b6c2f9d24509f04bb4a8ca658",
-      "portalInviteSentAt": "2026-11-05T16:12:25.807Z"
+      "updatedAt": "2026-11-05T16:18:36.391Z",
+      "portalInviteToken": "inv_c357d697ed78051dd54d78a5ec29bdad8fb276cb220f96f9",
+      "portalInviteSentAt": "2026-11-05T16:18:36.391Z"
     },
     {
       "id": "cli_93171ba4d207",
@@ -105,9 +120,9 @@
       "portalStatus": "Active",
       "internalNotes": "Converted from management lead (Managed Hosting).",
       "createdAt": "2026-11-04T16:14:26.112Z",
-      "updatedAt": "2026-11-05T16:12:25.678Z",
-      "portalInviteToken": "inv_bd228d0078ed33ff2a4389abd6664d23c998e6bee5b13f6f",
-      "portalInviteSentAt": "2026-11-05T16:12:25.650Z",
+      "updatedAt": "2026-11-05T16:18:36.252Z",
+      "portalInviteToken": "inv_a29f4e5ff2f47ca1db7283d2703ec78d50587b98282770c7",
+      "portalInviteSentAt": "2026-11-05T16:18:36.224Z",
       "userId": "usr_54dbab513877"
     },
     {
@@ -128,6 +143,163 @@
     }
   ],
   "managementLeads": [
+    {
+      "id": "lead_1793895873961_dae4ac",
+      "fullName": "Concurrent Test Prospect",
+      "email": "concurrent_test_1793895873944@testavio.co.za",
+      "normalizedEmail": "concurrent_test_1793895873944@testavio.co.za",
+      "phone": "0820009988",
+      "businessName": "Concurrent Dynamics Ltd",
+      "requestedService": "Managed Hosting",
+      "requirements": "Managed hosting cloud server setup and migration",
+      "preferredContactMethod": "Email",
+      "status": "active_client",
+      "sourcePage": "/managed-hosting",
+      "leadType": "management",
+      "internalNotes": "",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "source": "direct",
+      "createdAt": "2026-11-05T16:24:33.961Z",
+      "updatedAt": "2026-11-05T16:24:34.042Z"
+    },
+    {
+      "id": "lead_1793895844853_96d08d",
+      "fullName": "Concurrent Test Prospect",
+      "email": "concurrent_test_1793895844835@testavio.co.za",
+      "normalizedEmail": "concurrent_test_1793895844835@testavio.co.za",
+      "phone": "0820009988",
+      "businessName": "Concurrent Dynamics Ltd",
+      "requestedService": "Managed Hosting",
+      "requirements": "Managed hosting cloud server setup and migration",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/managed-hosting",
+      "leadType": "management",
+      "internalNotes": "",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "source": "direct",
+      "createdAt": "2026-11-05T16:24:04.853Z",
+      "updatedAt": "2026-11-05T16:24:04.853Z"
+    },
+    {
+      "id": "lead_1793895831388_ff9757",
+      "fullName": "Concurrent Test Prospect",
+      "email": "concurrent_test_1793895831367@testavio.co.za",
+      "normalizedEmail": "concurrent_test_1793895831367@testavio.co.za",
+      "phone": "0820009988",
+      "businessName": "Concurrent Dynamics Ltd",
+      "requestedService": "Managed Hosting",
+      "requirements": "Managed hosting cloud server setup and migration",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/managed-hosting",
+      "leadType": "management",
+      "internalNotes": "",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "source": "direct",
+      "createdAt": "2026-11-05T16:23:51.388Z",
+      "updatedAt": "2026-11-05T16:23:51.388Z"
+    },
+    {
+      "id": "lead_1793895521296_ef0e85",
+      "fullName": "Kagiso Ndlovu",
+      "email": "kagiso_1793895521293@ndlovu-media.co.za",
+      "normalizedEmail": "kagiso_1793895521293@ndlovu-media.co.za",
+      "phone": "+27 82 555 7777",
+      "businessName": "Ndlovu Media Works",
+      "requestedService": "Systems Management",
+      "requirements": "DevSecOps and managed database cluster.",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/managed-hosting",
+      "leadType": "management",
+      "internalNotes": "",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "referralCode": "AVIO-E1F093",
+      "source": "affiliate",
+      "createdAt": "2026-11-05T16:18:41.296Z",
+      "updatedAt": "2026-11-05T16:18:41.296Z",
+      "affiliateId": "aff_92058ad67fab",
+      "affiliateName": "Sipho Dlamini",
+      "attributionLockedAt": "2026-11-05T16:18:41.313Z"
+    },
+    {
+      "id": "lead_1793895521154_ff9765",
+      "fullName": "Zanele Khumalo",
+      "email": "zanele_1793895521081@khumalo-tech.co.za",
+      "normalizedEmail": "zanele_1793895521081@khumalo-tech.co.za",
+      "phone": "+27 83 222 3333",
+      "businessName": "Khumalo Tech Solutions",
+      "requestedService": "Website Care",
+      "requirements": "Full security auditing and weekly backup management.",
+      "preferredContactMethod": "Email",
+      "status": "invitation_sent",
+      "sourcePage": "/managed-hosting",
+      "leadType": "management",
+      "internalNotes": "",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "source": "direct",
+      "createdAt": "2026-11-05T16:18:41.154Z",
+      "updatedAt": "2026-11-05T16:18:41.407Z",
+      "approvedAt": "2026-11-05T16:18:41.357Z",
+      "approvedBy": "AVIO Operations Admin",
+      "convertedClientId": "cli_dec7b539a7d2",
+      "invitationSentAt": "2026-11-05T16:18:41.407Z"
+    },
+    {
+      "id": "lead_1793895516348_e8434f",
+      "fullName": "Nomsa Sithole",
+      "email": "nomsa@apexdesign.co.za",
+      "normalizedEmail": "nomsa@apexdesign.co.za",
+      "phone": "+27 84 555 4444",
+      "businessName": "Apex Creative Studio",
+      "requestedService": "Systems Management",
+      "requirements": "Cloud cluster migration and database performance optimization.",
+      "preferredContactMethod": "Email",
+      "status": "invitation_sent",
+      "sourcePage": "/managed-hosting",
+      "leadType": "management",
+      "internalNotes": "",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "referralCode": "AVIO-919BE2",
+      "source": "affiliate",
+      "createdAt": "2026-11-05T16:18:36.348Z",
+      "updatedAt": "2026-11-05T16:18:36.391Z",
+      "approvedAt": "2026-11-05T16:18:36.372Z",
+      "approvedBy": "AVIO Operations Admin",
+      "convertedClientId": "cli_bbd5350baab9",
+      "invitationSentAt": "2026-11-05T16:18:36.391Z"
+    },
+    {
+      "id": "lead_1793895516127_c217a8",
+      "fullName": "Thabo Mokoena",
+      "email": "thabo@mokoena-logistics.co.za",
+      "normalizedEmail": "thabo@mokoena-logistics.co.za",
+      "phone": "+27 82 111 2222",
+      "businessName": "Mokoena Logistics",
+      "requestedService": "Managed Hosting",
+      "requirements": "Enterprise managed WordPress cloud cluster with SSL and automated backups.",
+      "preferredContactMethod": "Email",
+      "status": "active_client",
+      "sourcePage": "/managed-hosting",
+      "leadType": "management",
+      "internalNotes": "",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "source": "direct",
+      "createdAt": "2026-11-05T16:18:36.127Z",
+      "updatedAt": "2026-11-05T16:18:36.252Z",
+      "approvedAt": "2026-11-05T16:18:36.186Z",
+      "approvedBy": "AVIO Operations Admin",
+      "convertedClientId": "cli_93171ba4d207",
+      "invitationSentAt": "2026-11-05T16:18:36.224Z"
+    },
     {
       "id": "lead_1793895151839_09726c",
       "fullName": "Kagiso Ndlovu",
@@ -18524,6 +18696,31 @@
   ],
   "managementServices": [
     {
+      "id": "srv_1793895521520_fa45a6",
+      "clientId": "cli_dec7b539a7d2",
+      "serviceType": "Managed Hosting",
+      "serviceStatus": "active",
+      "agreedPriceCents": 20000,
+      "billingInterval": "monthly",
+      "domain": "production-app.co.za",
+      "scopeNotes": "High availability AWS cluster with daily snapshots",
+      "startDate": "2026-11-05",
+      "createdAt": "2026-11-05T16:18:41.520Z",
+      "updatedAt": "2026-11-05T16:18:41.520Z"
+    },
+    {
+      "id": "srv_750f737efb30",
+      "clientId": "cli_dec7b539a7d2",
+      "leadId": "lead_1793895521154_ff9765",
+      "serviceType": "Website Care",
+      "serviceStatus": "pending_activation",
+      "agreedPriceCents": 100000,
+      "billingInterval": "monthly",
+      "scopeNotes": "Full security auditing and weekly backup management.",
+      "createdAt": "2026-11-05T16:18:41.381Z",
+      "updatedAt": "2026-11-05T16:18:41.381Z"
+    },
+    {
       "id": "srv_1793895152048_7703a0",
       "clientId": "cli_102ee6d48e06",
       "serviceType": "Managed Hosting",
@@ -18652,6 +18849,51 @@
     }
   ],
   "invitations": [
+    {
+      "id": "inv_rec_1793895521407_30d65f",
+      "leadId": "lead_1793895521154_ff9765",
+      "clientId": "cli_dec7b539a7d2",
+      "email": "zanele_1793895521081@khumalo-tech.co.za",
+      "inviteToken": "inv_85c03143b3b5d170725722bb80c873ea515c794921540e92",
+      "status": "pending",
+      "expiresAt": "2026-11-12T16:18:41.407Z",
+      "createdBy": "AVIO Operations Admin",
+      "createdAt": "2026-11-05T16:18:41.407Z"
+    },
+    {
+      "id": "inv_rec_1793895521382_d87537",
+      "leadId": "lead_1793895521154_ff9765",
+      "clientId": "cli_dec7b539a7d2",
+      "email": "zanele_1793895521081@khumalo-tech.co.za",
+      "inviteToken": "inv_1330ca60dc2d2def8706379dbcbedae734fc1cb8569d33c0",
+      "status": "pending",
+      "expiresAt": "2026-11-12T16:18:41.382Z",
+      "createdBy": "AVIO Operations Admin",
+      "createdAt": "2026-11-05T16:18:41.381Z"
+    },
+    {
+      "id": "inv_rec_1793895516391_7f3fd7",
+      "leadId": "lead_1793895516348_e8434f",
+      "clientId": "cli_bbd5350baab9",
+      "email": "nomsa@apexdesign.co.za",
+      "inviteToken": "inv_c357d697ed78051dd54d78a5ec29bdad8fb276cb220f96f9",
+      "status": "pending",
+      "expiresAt": "2026-11-12T16:18:36.391Z",
+      "createdBy": "AVIO Operations Admin",
+      "createdAt": "2026-11-05T16:18:36.391Z"
+    },
+    {
+      "id": "inv_rec_1793895516225_4ee3bf",
+      "leadId": "lead_1793895516127_c217a8",
+      "clientId": "cli_93171ba4d207",
+      "email": "thabo@mokoena-logistics.co.za",
+      "inviteToken": "inv_a29f4e5ff2f47ca1db7283d2703ec78d50587b98282770c7",
+      "status": "accepted",
+      "expiresAt": "2026-11-12T16:18:36.225Z",
+      "createdBy": "AVIO Operations Admin",
+      "createdAt": "2026-11-05T16:18:36.224Z",
+      "acceptedAt": "2026-11-05T16:18:36.252Z"
+    },
     {
       "id": "inv_rec_1793895151941_22984b",
       "leadId": "lead_1793895151698_55d848",
@@ -19517,6 +19759,36 @@
   "projects": [],
   "tickets": [
     {
+      "id": "tkt_1793895521540",
+      "clientId": "cli_apex_law",
+      "ticketNumber": "AC-4077",
+      "category": "Technical Issue",
+      "priority": "High",
+      "status": "Waiting for Client",
+      "subject": "Database connection pool optimization",
+      "description": "Need to configure max connections for holiday traffic spike.",
+      "createdAt": "2026-11-05T16:18:41.540Z",
+      "updatedAt": "2026-11-05T16:18:41.560Z",
+      "messages": [
+        {
+          "id": "msg_1793895521540",
+          "senderId": "cli_apex_law",
+          "senderName": "Michael Vance",
+          "senderRole": "client",
+          "message": "Need to configure max connections for holiday traffic spike.",
+          "timestamp": "2026-11-05T16:18:41.540Z"
+        },
+        {
+          "id": "msg_1793895521560",
+          "senderId": "usr_admin",
+          "senderName": "AVIO Operations Admin",
+          "senderRole": "support",
+          "message": "Connection pool limits increased to 100 on primary read-replica.",
+          "timestamp": "2026-11-05T16:18:41.560Z"
+        }
+      ]
+    },
+    {
       "id": "tkt_1793895152067",
       "clientId": "cli_apex_law",
       "ticketNumber": "AC-8323",
@@ -19610,6 +19882,162 @@
   "websites": [],
   "invoices": [
     {
+      "id": "inv_1793895521438_001b3a49",
+      "clientId": "cli_dec7b539a7d2",
+      "clientBusiness": "Khumalo Tech Solutions",
+      "clientContact": "Zanele Khumalo",
+      "recipientEmail": "zanele_1793895521081@khumalo-tech.co.za",
+      "invoiceNumber": "INV-2026-1436",
+      "issueDate": "2026-11-05",
+      "dueDate": "2026-11-20",
+      "currency": "ZAR",
+      "items": [
+        {
+          "id": "item_1793895521438_0",
+          "description": "Enterprise Cloud Infrastructure Management",
+          "quantity": 1,
+          "unitPriceCents": 1000000,
+          "totalCents": 1000000,
+          "unitPrice": 10000,
+          "total": 10000
+        }
+      ],
+      "subtotalCents": 1000000,
+      "vatRatePercent": 15,
+      "vatAmountCents": 150000,
+      "totalAmountCents": 1150000,
+      "amountPaidCents": 1150000,
+      "remainingBalanceCents": 0,
+      "status": "Paid",
+      "paymentTerms": "Net 15 Days",
+      "bankingDetails": {
+        "bankName": "First National Bank (FNB)",
+        "accountHolder": "AVIO CLOUD (PTY) LTD",
+        "accountNumber": "62849102914",
+        "branchCode": "250655",
+        "accountType": "Commercial Cheque Account",
+        "paymentReference": "INV-2026-1436"
+      },
+      "sentAt": "2026-11-05T09:00:00Z",
+      "sentBy": "Alexander Wright",
+      "paidAt": "2026-11-05T16:18:41.500Z",
+      "paymentMethod": "EFT Transfer (EFT-FINAL-102)",
+      "notes": "Tax Invoice with compliant 15% South African VAT.",
+      "internalNotes": "",
+      "createdAt": "2026-11-05T16:18:41.438Z",
+      "updatedAt": "2026-11-05T16:18:41.500Z",
+      "subtotal": 10000,
+      "vatAmount": 1500,
+      "totalAmount": 11500
+    },
+    {
+      "id": "inv_1793895516510_a0a56199",
+      "clientId": "cli_bbd5350baab9",
+      "clientBusiness": "Apex Creative Studio",
+      "clientContact": "Nomsa Sithole",
+      "recipientEmail": "nomsa@apexdesign.co.za",
+      "invoiceNumber": "INV-2026-9995",
+      "issueDate": "2026-11-05",
+      "dueDate": "2026-11-12T16:18:36.508Z",
+      "currency": "ZAR",
+      "items": [
+        {
+          "id": "item_1793895516510_0",
+          "description": "Custom Infrastructure Setup",
+          "quantity": 1,
+          "unitPriceCents": 500000,
+          "totalCents": 500000,
+          "unitPrice": 5000,
+          "total": 5000
+        }
+      ],
+      "subtotalCents": 500000,
+      "vatRatePercent": 15,
+      "vatAmountCents": 75000,
+      "totalAmountCents": 575000,
+      "amountPaidCents": 575000,
+      "remainingBalanceCents": 0,
+      "status": "Paid",
+      "paymentTerms": "Net 15 Days",
+      "bankingDetails": {
+        "bankName": "First National Bank (FNB)",
+        "accountHolder": "AVIO CLOUD (PTY) LTD",
+        "accountNumber": "62849102914",
+        "branchCode": "250655",
+        "accountType": "Commercial Cheque Account",
+        "paymentReference": "INV-2026-9995"
+      },
+      "sentAt": "2026-11-05T09:00:00Z",
+      "sentBy": "Alexander Wright",
+      "paidAt": "2026-11-05T16:18:36.532Z",
+      "paymentMethod": "EFT Transfer (EFT-FNB-998822)",
+      "notes": "One-off setup invoice",
+      "internalNotes": "",
+      "createdAt": "2026-11-05T16:18:36.510Z",
+      "updatedAt": "2026-11-05T16:18:36.532Z",
+      "subtotal": 5000,
+      "vatAmount": 750,
+      "totalAmount": 5750
+    },
+    {
+      "id": "inv_1793895516416_9c49e32d",
+      "clientId": "cli_bbd5350baab9",
+      "clientBusiness": "Apex Creative Studio",
+      "clientContact": "Nomsa Sithole",
+      "recipientEmail": "nomsa@apexdesign.co.za",
+      "invoiceNumber": "INV-2026-9994",
+      "issueDate": "2026-11-05",
+      "dueDate": "2026-11-19T16:18:36.414Z",
+      "currency": "ZAR",
+      "items": [
+        {
+          "id": "item_1793895516416_0",
+          "description": "Enterprise Managed Hosting & Care",
+          "quantity": 1,
+          "unitPriceCents": 1000000,
+          "totalCents": 1000000,
+          "unitPrice": 10000,
+          "total": 10000
+        },
+        {
+          "id": "item_1793895516416_1",
+          "description": "South African VAT (15%)",
+          "quantity": 1,
+          "unitPriceCents": 150000,
+          "totalCents": 150000,
+          "unitPrice": 1500,
+          "total": 1500
+        }
+      ],
+      "subtotalCents": 1000000,
+      "vatRatePercent": 15,
+      "vatAmountCents": 150000,
+      "totalAmountCents": 1150000,
+      "amountPaidCents": 1150000,
+      "remainingBalanceCents": 0,
+      "status": "Paid",
+      "paymentTerms": "Net 15 Days",
+      "bankingDetails": {
+        "bankName": "First National Bank (FNB)",
+        "accountHolder": "AVIO CLOUD (PTY) LTD",
+        "accountNumber": "62849102914",
+        "branchCode": "250655",
+        "accountType": "Commercial Cheque Account",
+        "paymentReference": "INV-2026-9994"
+      },
+      "sentAt": "2026-11-05T16:18:36.452Z",
+      "sentBy": "AVIO Operations Admin",
+      "paidAt": "2026-11-05T16:18:36.471Z",
+      "paymentMethod": "Online Gateway (yoco_sim_c9aa7b807c9e)",
+      "notes": "Monthly enterprise hosting retainer",
+      "internalNotes": "",
+      "createdAt": "2026-11-05T16:18:36.416Z",
+      "updatedAt": "2026-11-05T16:18:36.471Z",
+      "subtotal": 10000,
+      "vatAmount": 1500,
+      "totalAmount": 11500
+    },
+    {
       "id": "inv_1793895151963_4b77558b",
       "clientId": "cli_102ee6d48e06",
       "clientBusiness": "Khumalo Tech Solutions",
@@ -19646,15 +20074,17 @@
         "accountType": "Commercial Cheque Account",
         "paymentReference": "INV-2026-1962"
       },
+      "sentAt": "2026-11-05T09:00:00Z",
+      "sentBy": "Alexander Wright",
+      "paidAt": "2026-11-05T16:12:32.026Z",
+      "paymentMethod": "EFT Transfer (EFT-FINAL-102)",
       "notes": "Tax Invoice with compliant 15% South African VAT.",
       "internalNotes": "",
       "createdAt": "2026-11-05T16:12:31.963Z",
       "updatedAt": "2026-11-05T16:12:32.026Z",
       "subtotal": 10000,
       "vatAmount": 1500,
-      "totalAmount": 11500,
-      "paidAt": "2026-11-05T16:12:32.026Z",
-      "paymentMethod": "EFT Transfer (EFT-FINAL-102)"
+      "totalAmount": 11500
     },
     {
       "id": "inv_1793895145946_8d36e8ab",
@@ -23079,6 +23509,79 @@
   ],
   "payments": [
     {
+      "id": "pay_1793895521500_bbf73088",
+      "receiptNumber": "RCT-2026-064",
+      "invoiceId": "inv_1793895521438_001b3a49",
+      "invoiceNumber": "INV-2026-1436",
+      "clientId": "cli_dec7b539a7d2",
+      "clientBusiness": "Khumalo Tech Solutions",
+      "amountCents": 650000,
+      "currency": "ZAR",
+      "paymentMethod": "EFT",
+      "bankReference": "EFT-FINAL-102",
+      "status": "Completed",
+      "notes": "Direct EFT payment reconciled with FNB bank statement.",
+      "recordedBy": "AVIO Operations Admin",
+      "recordedAt": "2026-11-05T16:18:41.500Z",
+      "previousBalanceCents": 650000,
+      "newBalanceCents": 0
+    },
+    {
+      "id": "pay_1793895521477_32e0c829",
+      "receiptNumber": "RCT-2026-063",
+      "invoiceId": "inv_1793895521438_001b3a49",
+      "invoiceNumber": "INV-2026-1436",
+      "clientId": "cli_dec7b539a7d2",
+      "clientBusiness": "Khumalo Tech Solutions",
+      "amountCents": 500000,
+      "currency": "ZAR",
+      "paymentMethod": "EFT",
+      "bankReference": "EFT-PARTIAL-101",
+      "status": "Completed",
+      "notes": "Direct EFT payment reconciled with FNB bank statement.",
+      "recordedBy": "AVIO Operations Admin",
+      "recordedAt": "2026-11-05T16:18:41.477Z",
+      "previousBalanceCents": 1150000,
+      "newBalanceCents": 650000
+    },
+    {
+      "id": "pay_1793895516532_b9f0759d",
+      "receiptNumber": "RCT-2026-062",
+      "invoiceId": "inv_1793895516510_a0a56199",
+      "invoiceNumber": "INV-2026-9995",
+      "clientId": "cli_bbd5350baab9",
+      "clientBusiness": "Apex Creative Studio",
+      "amountCents": 575000,
+      "currency": "ZAR",
+      "paymentMethod": "EFT",
+      "bankReference": "EFT-FNB-998822",
+      "status": "Completed",
+      "notes": "Direct EFT payment reconciled with FNB bank statement.",
+      "recordedBy": "AVIO Operations Admin",
+      "recordedAt": "2026-11-05T16:18:36.532Z",
+      "previousBalanceCents": 575000,
+      "newBalanceCents": 0
+    },
+    {
+      "id": "pay_1793895516471_4111cb52",
+      "receiptNumber": "RCT-2026-061",
+      "invoiceId": "inv_1793895516416_9c49e32d",
+      "invoiceNumber": "INV-2026-9994",
+      "clientId": "cli_bbd5350baab9",
+      "clientBusiness": "Apex Creative Studio",
+      "amountCents": 1150000,
+      "currency": "ZAR",
+      "paymentMethod": "Online Gateway",
+      "gatewayProvider": "Yoco",
+      "gatewayTransactionId": "yoco_sim_c9aa7b807c9e",
+      "status": "Completed",
+      "notes": "Automated instant gateway reconciliation (Txn: yoco_sim_c9aa7b807c9e).",
+      "recordedBy": "Gateway Webhook",
+      "recordedAt": "2026-11-05T16:18:36.471Z",
+      "previousBalanceCents": 1150000,
+      "newBalanceCents": 0
+    },
+    {
       "id": "pay_1793895152026_16dd4669",
       "receiptNumber": "RCT-2026-060",
       "invoiceId": "inv_1793895151963_4b77558b",
@@ -24188,6 +24691,36 @@
   ],
   "documents": [
     {
+      "id": "doc_RCT-2026-064",
+      "clientId": "cli_dec7b539a7d2",
+      "title": "Official Receipt: RCT-2026-064 (INV-2026-1436)",
+      "type": "Receipt",
+      "fileFormat": "PDF",
+      "fileSize": "180 KB",
+      "uploadDate": "2026-11-05",
+      "downloadUrl": "#receipt-RCT-2026-064"
+    },
+    {
+      "id": "doc_RCT-2026-063",
+      "clientId": "cli_dec7b539a7d2",
+      "title": "Official Receipt: RCT-2026-063 (INV-2026-1436)",
+      "type": "Receipt",
+      "fileFormat": "PDF",
+      "fileSize": "180 KB",
+      "uploadDate": "2026-11-05",
+      "downloadUrl": "#receipt-RCT-2026-063"
+    },
+    {
+      "id": "doc_RCT-2026-062",
+      "clientId": "cli_bbd5350baab9",
+      "title": "Official Receipt: RCT-2026-062 (INV-2026-9995)",
+      "type": "Receipt",
+      "fileFormat": "PDF",
+      "fileSize": "180 KB",
+      "uploadDate": "2026-11-05",
+      "downloadUrl": "#receipt-RCT-2026-062"
+    },
+    {
       "id": "doc_RCT-2026-060",
       "clientId": "cli_102ee6d48e06",
       "title": "Official Receipt: RCT-2026-060 (INV-2026-1962)",
@@ -24519,6 +25052,56 @@
     }
   ],
   "notifications": [
+    {
+      "id": "notif_1793895521500",
+      "clientId": "cli_dec7b539a7d2",
+      "title": "Payment Reconciled: RCT-2026-064",
+      "message": "Your payment of R 6,500 for INV-2026-1436 has cleared. Remaining balance: R 0.",
+      "type": "success",
+      "link": "/portal/billing",
+      "read": false,
+      "createdAt": "2026-11-05T16:18:41.500Z"
+    },
+    {
+      "id": "notif_1793895521477",
+      "clientId": "cli_dec7b539a7d2",
+      "title": "Payment Reconciled: RCT-2026-063",
+      "message": "Your payment of R 5,000 for INV-2026-1436 has cleared. Remaining balance: R 6,500.",
+      "type": "success",
+      "link": "/portal/billing",
+      "read": false,
+      "createdAt": "2026-11-05T16:18:41.477Z"
+    },
+    {
+      "id": "notif_1793895516532",
+      "clientId": "cli_bbd5350baab9",
+      "title": "Payment Reconciled: RCT-2026-062",
+      "message": "Your payment of R 5,750 for INV-2026-9995 has cleared. Remaining balance: R 0.",
+      "type": "success",
+      "link": "/portal/billing",
+      "read": false,
+      "createdAt": "2026-11-05T16:18:36.532Z"
+    },
+    {
+      "id": "notif_1793895516471",
+      "clientId": "cli_bbd5350baab9",
+      "title": "Online Payment Confirmed: INV-2026-9994",
+      "message": "Your payment of R 11,500 has processed successfully. Receipt: RCT-2026-061.",
+      "type": "success",
+      "link": "/portal/billing",
+      "read": false,
+      "createdAt": "2026-11-05T16:18:36.471Z"
+    },
+    {
+      "id": "notif_1793895516453",
+      "clientId": "cli_bbd5350baab9",
+      "title": "New Invoice Issued: INV-2026-9994",
+      "message": "Invoice INV-2026-9994 for R 11,500 is ready for settlement. Due date: 2026-11-19T16:18:36.414Z.",
+      "type": "info",
+      "link": "/portal/billing",
+      "read": false,
+      "createdAt": "2026-11-05T16:18:36.453Z"
+    },
     {
       "id": "notif_1793895152026",
       "clientId": "cli_102ee6d48e06",
@@ -25802,6 +26385,54 @@
   ],
   "activities": [
     {
+      "id": "act_1793895521560",
+      "clientId": "cli_apex_law",
+      "action": "Engineer Replied",
+      "description": "AVIO Support replied to ticket #AC-4077",
+      "timestamp": "2026-11-05T16:18:41.560Z",
+      "type": "ticket"
+    },
+    {
+      "id": "act_1793895521540",
+      "clientId": "cli_apex_law",
+      "action": "Support Ticket Created",
+      "description": "Created ticket #AC-4077: Database connection pool optimization",
+      "timestamp": "2026-11-05T16:18:41.540Z",
+      "type": "ticket"
+    },
+    {
+      "id": "act_1793895521500",
+      "clientId": "cli_dec7b539a7d2",
+      "action": "Payment Reconciled",
+      "description": "Reconciled EFT payment of R 6,500 against invoice #INV-2026-1436",
+      "timestamp": "2026-11-05T16:18:41.500Z",
+      "type": "payment"
+    },
+    {
+      "id": "act_1793895521477",
+      "clientId": "cli_dec7b539a7d2",
+      "action": "Payment Reconciled",
+      "description": "Reconciled EFT payment of R 5,000 against invoice #INV-2026-1436",
+      "timestamp": "2026-11-05T16:18:41.477Z",
+      "type": "payment"
+    },
+    {
+      "id": "act_1793895516532",
+      "clientId": "cli_bbd5350baab9",
+      "action": "Payment Reconciled",
+      "description": "Reconciled EFT payment of R 5,750 against invoice #INV-2026-9995",
+      "timestamp": "2026-11-05T16:18:36.532Z",
+      "type": "payment"
+    },
+    {
+      "id": "act_1793895516453",
+      "clientId": "cli_bbd5350baab9",
+      "action": "Invoice Issued",
+      "description": "Invoice #INV-2026-9994 dispatched for R 11,500",
+      "timestamp": "2026-11-05T16:18:36.453Z",
+      "type": "invoice"
+    },
+    {
       "id": "act_1793895152088",
       "clientId": "cli_apex_law",
       "action": "Engineer Replied",
@@ -26347,6 +26978,501 @@
     }
   ],
   "auditLogs": [
+    {
+      "id": "aud_1793895874005_3a3cf9",
+      "timestamp": "2026-11-05T16:24:34.005Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "lead",
+      "targetId": "lead_1793895873961_dae4ac",
+      "action": "LEAD_STATUS_UPDATED",
+      "description": "Updated status for Concurrent Test Prospect from 'new' to 'active_client'",
+      "metadata": {
+        "oldStatus": "new",
+        "newStatus": "active_client"
+      }
+    },
+    {
+      "id": "aud_1793895873962_6c45e0",
+      "timestamp": "2026-11-05T16:24:33.962Z",
+      "actorId": "public_visitor",
+      "actorName": "Concurrent Test Prospect",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_1793895873961_dae4ac",
+      "action": "MANAGEMENT_LEAD_SUBMITTED",
+      "description": "New Management inquiry submitted by Concurrent Test Prospect for Managed Hosting",
+      "metadata": {
+        "requestedService": "Managed Hosting",
+        "businessName": "Concurrent Dynamics Ltd"
+      }
+    },
+    {
+      "id": "aud_1793895844853_840e8f",
+      "timestamp": "2026-11-05T16:24:04.853Z",
+      "actorId": "public_visitor",
+      "actorName": "Concurrent Test Prospect",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_1793895844853_96d08d",
+      "action": "MANAGEMENT_LEAD_SUBMITTED",
+      "description": "New Management inquiry submitted by Concurrent Test Prospect for Managed Hosting",
+      "metadata": {
+        "requestedService": "Managed Hosting",
+        "businessName": "Concurrent Dynamics Ltd"
+      }
+    },
+    {
+      "id": "aud_1793895831388_303dcd",
+      "timestamp": "2026-11-05T16:23:51.388Z",
+      "actorId": "public_visitor",
+      "actorName": "Concurrent Test Prospect",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_1793895831388_ff9757",
+      "action": "MANAGEMENT_LEAD_SUBMITTED",
+      "description": "New Management inquiry submitted by Concurrent Test Prospect for Managed Hosting",
+      "metadata": {
+        "requestedService": "Managed Hosting",
+        "businessName": "Concurrent Dynamics Ltd"
+      }
+    },
+    {
+      "id": "aud_1793895521520_f8f9e7",
+      "timestamp": "2026-11-05T16:18:41.520Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "service",
+      "targetId": "srv_1793895521520_fa45a6",
+      "action": "MANAGEMENT_SERVICE_ADDED",
+      "description": "Configured Managed Hosting (R 200/monthly) for Khumalo Tech Solutions"
+    },
+    {
+      "id": "aud_1793895521500_636959",
+      "timestamp": "2026-11-05T16:18:41.500Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "payment",
+      "targetId": "pay_1793895521500_bbf73088",
+      "action": "EFT_PAYMENT_RECONCILED",
+      "description": "Reconciled EFT payment of R 6,500 for INV-2026-1436 (Ref: EFT-FINAL-102)",
+      "metadata": {
+        "receiptNumber": "RCT-2026-064",
+        "invoiceNumber": "INV-2026-1436",
+        "amountCents": 650000,
+        "previousBalanceCents": 650000,
+        "newBalanceCents": 0
+      }
+    },
+    {
+      "id": "aud_1793895521477_281bc2",
+      "timestamp": "2026-11-05T16:18:41.477Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "payment",
+      "targetId": "pay_1793895521477_32e0c829",
+      "action": "EFT_PAYMENT_RECONCILED",
+      "description": "Reconciled EFT payment of R 5,000 for INV-2026-1436 (Ref: EFT-PARTIAL-101)",
+      "metadata": {
+        "receiptNumber": "RCT-2026-063",
+        "invoiceNumber": "INV-2026-1436",
+        "amountCents": 500000,
+        "previousBalanceCents": 1150000,
+        "newBalanceCents": 650000
+      }
+    },
+    {
+      "id": "aud_1793895521452_3e987b",
+      "timestamp": "2026-11-05T16:18:41.452Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "invoice",
+      "targetId": "inv_1793895521438_001b3a49",
+      "action": "INVOICE_CREATED_DRAFT",
+      "description": "Created Draft invoice INV-2026-1436 for Khumalo Tech Solutions (R 11,500)"
+    },
+    {
+      "id": "aud_1793895521407_001322",
+      "timestamp": "2026-11-05T16:18:41.407Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "invitation",
+      "targetId": "inv_rec_1793895521407_30d65f",
+      "action": "CLIENT_INVITATION_ISSUED",
+      "description": "Issued secure portal invitation to zanele_1793895521081@khumalo-tech.co.za for client Khumalo Tech Solutions",
+      "metadata": {
+        "inviteToken": "inv_85c03143b3b5d170725722bb80c873ea515c794921540e92",
+        "expiresAt": "2026-11-12T16:18:41.407Z",
+        "leadId": "lead_1793895521154_ff9765",
+        "clientId": "cli_dec7b539a7d2"
+      }
+    },
+    {
+      "id": "aud_1793895521382_b22af0",
+      "timestamp": "2026-11-05T16:18:41.382Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "invitation",
+      "targetId": "inv_rec_1793895521382_d87537",
+      "action": "CLIENT_INVITATION_ISSUED",
+      "description": "Issued secure portal invitation to zanele_1793895521081@khumalo-tech.co.za for client Khumalo Tech Solutions",
+      "metadata": {
+        "inviteToken": "inv_1330ca60dc2d2def8706379dbcbedae734fc1cb8569d33c0",
+        "expiresAt": "2026-11-12T16:18:41.382Z",
+        "leadId": "lead_1793895521154_ff9765",
+        "clientId": "cli_dec7b539a7d2"
+      }
+    },
+    {
+      "id": "aud_1793895521357_0c1074",
+      "timestamp": "2026-11-05T16:18:41.357Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "lead",
+      "targetId": "lead_1793895521154_ff9765",
+      "action": "LEAD_APPROVED",
+      "description": "Administrator AVIO Operations Admin approved onboarding for Zanele Khumalo (Khumalo Tech Solutions)",
+      "metadata": {
+        "leadId": "lead_1793895521154_ff9765",
+        "requestedService": "Website Care"
+      }
+    },
+    {
+      "id": "aud_1793895521337_a69112",
+      "timestamp": "2026-11-05T16:18:41.337Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "lead",
+      "targetId": "lead_1793895521154_ff9765",
+      "action": "LEAD_STATUS_UPDATED",
+      "description": "Updated status for Zanele Khumalo from 'new' to 'contacted'",
+      "metadata": {
+        "oldStatus": "new",
+        "newStatus": "contacted"
+      }
+    },
+    {
+      "id": "aud_1793895521313_92ff22",
+      "timestamp": "2026-11-05T16:18:41.313Z",
+      "actorId": "attribution_engine",
+      "actorName": "Referral Engine",
+      "actorRole": "system",
+      "targetType": "portal",
+      "targetId": "ref_1793895521313_9bc474",
+      "action": "AFFILIATE_REFERRAL_LOCKED",
+      "description": "Inquiry from Kagiso Ndlovu attributed and locked to affiliate Sipho Dlamini (AVIO-E1F093)",
+      "metadata": {
+        "affiliateId": "aff_92058ad67fab",
+        "referralCode": "AVIO-E1F093",
+        "leadId": "lead_1793895521296_ef0e85"
+      }
+    },
+    {
+      "id": "aud_1793895521296_cb8a30",
+      "timestamp": "2026-11-05T16:18:41.296Z",
+      "actorId": "public_visitor",
+      "actorName": "Kagiso Ndlovu",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_1793895521296_ef0e85",
+      "action": "MANAGEMENT_LEAD_SUBMITTED",
+      "description": "New Management inquiry submitted by Kagiso Ndlovu for Systems Management",
+      "metadata": {
+        "requestedService": "Systems Management",
+        "businessName": "Ndlovu Media Works"
+      }
+    },
+    {
+      "id": "aud_1793895521251_f21b9f",
+      "timestamp": "2026-11-05T16:18:41.252Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_92058ad67fab",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Sipho Dlamini from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-E1F093"
+      }
+    },
+    {
+      "id": "aud_1793895521204_e22d3d",
+      "timestamp": "2026-11-05T16:18:41.204Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Sipho Dlamini",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_92058ad67fab",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Sipho Dlamini (affiliate_1793895521202@digitalgrowth.co.za) for platform: Tech Blog & YouTube",
+      "metadata": {
+        "referralCode": "AVIO-E1F093",
+        "platform": "Tech Blog & YouTube"
+      }
+    },
+    {
+      "id": "aud_1793895521154_52579f",
+      "timestamp": "2026-11-05T16:18:41.154Z",
+      "actorId": "public_visitor",
+      "actorName": "Zanele Khumalo",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_1793895521154_ff9765",
+      "action": "MANAGEMENT_LEAD_SUBMITTED",
+      "description": "New Management inquiry submitted by Zanele Khumalo for Website Care",
+      "metadata": {
+        "requestedService": "Website Care",
+        "businessName": "Khumalo Tech Solutions"
+      }
+    },
+    {
+      "id": "aud_1793895516532_2827e4",
+      "timestamp": "2026-11-05T16:18:36.532Z",
+      "actorId": "commission_engine",
+      "actorName": "Commission Calculator",
+      "actorRole": "system",
+      "targetType": "payment",
+      "targetId": "comm_1793895516532_612bf1",
+      "action": "AFFILIATE_COMMISSION_GENERATED",
+      "description": "Generated 20% affiliate commission of R 1,000 for Test Partner",
+      "metadata": {
+        "affiliateId": "aff_ae1e035f744b",
+        "paymentId": "pay_1793895516532_b9f0759d",
+        "qualifyingAmountCents": 500000,
+        "commissionAmountCents": 100000
+      }
+    },
+    {
+      "id": "aud_1793895516532_029c28",
+      "timestamp": "2026-11-05T16:18:36.532Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "payment",
+      "targetId": "pay_1793895516532_b9f0759d",
+      "action": "EFT_PAYMENT_RECONCILED",
+      "description": "Reconciled EFT payment of R 5,750 for INV-2026-9995 (Ref: EFT-FNB-998822)",
+      "metadata": {
+        "receiptNumber": "RCT-2026-062",
+        "invoiceNumber": "INV-2026-9995",
+        "amountCents": 575000,
+        "previousBalanceCents": 575000,
+        "newBalanceCents": 0
+      }
+    },
+    {
+      "id": "aud_1793895516510_894b9a",
+      "timestamp": "2026-11-05T16:18:36.510Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "invoice",
+      "targetId": "inv_1793895516510_a0a56199",
+      "action": "INVOICE_CREATED_DRAFT",
+      "description": "Created Draft invoice INV-2026-9995 for Apex Creative Studio (R 5,750)"
+    },
+    {
+      "id": "aud_1793895516472_429769",
+      "timestamp": "2026-11-05T16:18:36.472Z",
+      "actorId": "commission_engine",
+      "actorName": "Commission Calculator",
+      "actorRole": "system",
+      "targetType": "payment",
+      "targetId": "comm_1793895516472_5d028b",
+      "action": "AFFILIATE_COMMISSION_GENERATED",
+      "description": "Generated 20% affiliate commission of R 2,000 for Test Partner",
+      "metadata": {
+        "affiliateId": "aff_ae1e035f744b",
+        "paymentId": "pay_1793895516471_4111cb52",
+        "qualifyingAmountCents": 1000000,
+        "commissionAmountCents": 200000
+      }
+    },
+    {
+      "id": "aud_1793895516471_c9305a",
+      "timestamp": "2026-11-05T16:18:36.471Z",
+      "actorId": "system_gateway",
+      "actorName": "Gateway Webhook",
+      "actorRole": "system",
+      "targetType": "payment",
+      "targetId": "pay_1793895516471_4111cb52",
+      "action": "GATEWAY_PAYMENT_RECONCILED",
+      "description": "Automated online payment of R 11,500 reconciled for INV-2026-9994 (Txn: yoco_sim_c9aa7b807c9e)",
+      "metadata": {
+        "receiptNumber": "RCT-2026-061",
+        "eventId": "evt_yoco_sim_1793895516471"
+      }
+    },
+    {
+      "id": "aud_1793895516453_bccf92",
+      "timestamp": "2026-11-05T16:18:36.453Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "invoice",
+      "targetId": "inv_1793895516416_9c49e32d",
+      "action": "INVOICE_SENT",
+      "description": "Dispatched invoice INV-2026-9994 to nomsa@apexdesign.co.za (Amount: R 11,500)"
+    },
+    {
+      "id": "aud_1793895516428_b2858b",
+      "timestamp": "2026-11-05T16:18:36.428Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "invoice",
+      "targetId": "inv_1793895516416_9c49e32d",
+      "action": "INVOICE_CREATED_DRAFT",
+      "description": "Created Draft invoice INV-2026-9994 for Apex Creative Studio (R 11,500)"
+    },
+    {
+      "id": "aud_1793895516391_0768fb",
+      "timestamp": "2026-11-05T16:18:36.392Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "invitation",
+      "targetId": "inv_rec_1793895516391_7f3fd7",
+      "action": "CLIENT_INVITATION_ISSUED",
+      "description": "Issued secure portal invitation to nomsa@apexdesign.co.za for client Apex Creative Studio",
+      "metadata": {
+        "inviteToken": "inv_c357d697ed78051dd54d78a5ec29bdad8fb276cb220f96f9",
+        "expiresAt": "2026-11-12T16:18:36.391Z",
+        "leadId": "lead_1793895516348_e8434f",
+        "clientId": "cli_bbd5350baab9"
+      }
+    },
+    {
+      "id": "aud_1793895516372_8fcf4f",
+      "timestamp": "2026-11-05T16:18:36.372Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "lead",
+      "targetId": "lead_1793895516348_e8434f",
+      "action": "LEAD_APPROVED",
+      "description": "Administrator AVIO Operations Admin approved onboarding for Nomsa Sithole (Apex Creative Studio)",
+      "metadata": {
+        "leadId": "lead_1793895516348_e8434f",
+        "requestedService": "Systems Management"
+      }
+    },
+    {
+      "id": "aud_1793895516348_b58e5c",
+      "timestamp": "2026-11-05T16:18:36.348Z",
+      "actorId": "public_visitor",
+      "actorName": "Nomsa Sithole",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_1793895516348_e8434f",
+      "action": "MANAGEMENT_LEAD_SUBMITTED",
+      "description": "New Management inquiry submitted by Nomsa Sithole for Systems Management",
+      "metadata": {
+        "requestedService": "Systems Management",
+        "businessName": "Apex Creative Studio"
+      }
+    },
+    {
+      "id": "aud_1793895516303_2abc05",
+      "timestamp": "2026-11-05T16:18:36.303Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_0492bb27dbb7",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Lerato Khumalo from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-919BE2"
+      }
+    },
+    {
+      "id": "aud_1793895516273_5c5217",
+      "timestamp": "2026-11-05T16:18:36.273Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Lerato Khumalo",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_0492bb27dbb7",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Lerato Khumalo (affiliate_1793895516271@digitalscale.co.za) for platform: YouTube & Tech Newsletter",
+      "metadata": {
+        "referralCode": "AVIO-919BE2",
+        "platform": "YouTube & Tech Newsletter"
+      }
+    },
+    {
+      "id": "aud_1793895516253_8ad533",
+      "timestamp": "2026-11-05T16:18:36.253Z",
+      "actorId": "usr_54dbab513877",
+      "actorName": "Thabo Mokoena",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "cli_93171ba4d207",
+      "action": "PORTAL_ACCOUNT_ACTIVATED",
+      "description": "Client Thabo Mokoena (Mokoena Logistics) completed account activation via invitation token"
+    },
+    {
+      "id": "aud_1793895516225_fcea6c",
+      "timestamp": "2026-11-05T16:18:36.225Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "invitation",
+      "targetId": "inv_rec_1793895516225_4ee3bf",
+      "action": "CLIENT_INVITATION_ISSUED",
+      "description": "Issued secure portal invitation to thabo@mokoena-logistics.co.za for client Mokoena Logistics",
+      "metadata": {
+        "inviteToken": "inv_a29f4e5ff2f47ca1db7283d2703ec78d50587b98282770c7",
+        "expiresAt": "2026-11-12T16:18:36.225Z",
+        "leadId": "lead_1793895516127_c217a8",
+        "clientId": "cli_93171ba4d207"
+      }
+    },
+    {
+      "id": "aud_1793895516186_c2011f",
+      "timestamp": "2026-11-05T16:18:36.187Z",
+      "actorId": "usr_test_admin",
+      "actorName": "AVIO Operations Admin",
+      "actorRole": "admin",
+      "targetType": "lead",
+      "targetId": "lead_1793895516127_c217a8",
+      "action": "LEAD_APPROVED",
+      "description": "Administrator AVIO Operations Admin approved onboarding for Thabo Mokoena (Mokoena Logistics)",
+      "metadata": {
+        "leadId": "lead_1793895516127_c217a8",
+        "requestedService": "Managed Hosting"
+      }
+    },
+    {
+      "id": "aud_1793895516128_22a5b1",
+      "timestamp": "2026-11-05T16:18:36.128Z",
+      "actorId": "public_visitor",
+      "actorName": "Thabo Mokoena",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_1793895516127_c217a8",
+      "action": "MANAGEMENT_LEAD_SUBMITTED",
+      "description": "New Management inquiry submitted by Thabo Mokoena for Managed Hosting",
+      "metadata": {
+        "requestedService": "Managed Hosting",
+        "businessName": "Mokoena Logistics"
+      }
+    },
     {
       "id": "aud_1793895152048_c0b491",
       "timestamp": "2026-11-05T16:12:32.048Z",
@@ -67260,6 +68386,15 @@
   ],
   "webhookLogs": [
     {
+      "id": "wh_1793895516471",
+      "provider": "yoco",
+      "eventId": "evt_yoco_sim_1793895516471",
+      "receivedAt": "2026-11-05T16:18:36.471Z",
+      "status": "processed",
+      "invoiceId": "inv_1793895516416_9c49e32d",
+      "amountCents": 1150000
+    },
+    {
       "id": "wh_1793895145893",
       "provider": "yoco",
       "eventId": "evt_yoco_sim_1793895145893",
@@ -68546,9 +69681,52 @@
       "token": "tok_7a68339085744f763fc636a07429f9de0c56092943d9e2167a09b02c57100033",
       "userId": "usr_54dbab513877",
       "expiresAt": 1794499945678
+    },
+    {
+      "token": "tok_14073785edb4f258d4addbe3ffc7ffc9972af340a3bf45c3c3f808c59c27b778",
+      "userId": "usr_54dbab513877",
+      "expiresAt": 1794500316253
     }
   ],
   "affiliates": [
+    {
+      "id": "aff_92058ad67fab",
+      "fullName": "Sipho Dlamini",
+      "email": "affiliate_1793895521202@digitalgrowth.co.za",
+      "normalizedEmail": "affiliate_1793895521202@digitalgrowth.co.za",
+      "whatsapp": "+27 82 888 7777",
+      "country": "South Africa",
+      "promotionalPlatform": "Tech Blog & YouTube",
+      "preferredContactMethod": "Email",
+      "termsAccepted": true,
+      "referralCode": "AVIO-E1F093",
+      "status": "Approved",
+      "createdAt": "2026-11-05T16:18:41.204Z",
+      "updatedAt": "2026-11-05T16:18:41.251Z",
+      "reviewNotes": "Verified audience credentials.",
+      "approvedAt": "2026-11-05T16:18:41.251Z",
+      "approvedBy": "AVIO Operations Admin"
+    },
+    {
+      "id": "aff_0492bb27dbb7",
+      "fullName": "Lerato Khumalo",
+      "email": "affiliate_1793895516271@digitalscale.co.za",
+      "normalizedEmail": "affiliate_1793895516271@digitalscale.co.za",
+      "whatsapp": "+27 83 999 8888",
+      "country": "South Africa",
+      "promotionalPlatform": "YouTube & Tech Newsletter",
+      "audienceSize": "15000",
+      "promotionStrategy": "Reviewing SaaS infrastructure providers and managed hosting",
+      "preferredContactMethod": "Email",
+      "termsAccepted": true,
+      "referralCode": "AVIO-919BE2",
+      "status": "Approved",
+      "createdAt": "2026-11-05T16:18:36.273Z",
+      "updatedAt": "2026-11-05T16:18:36.303Z",
+      "reviewNotes": "Verified audience credentials and approved partner.",
+      "approvedAt": "2026-11-05T16:18:36.303Z",
+      "approvedBy": "AVIO Operations Admin"
+    },
     {
       "id": "aff_5b79a3f2a964",
       "fullName": "Sipho Dlamini",
@@ -72709,6 +73887,24 @@
   ],
   "affiliateClicks": [
     {
+      "id": "clk_1793895521274_c359dc",
+      "affiliateId": "aff_92058ad67fab",
+      "referralCode": "AVIO-E1F093",
+      "landingPage": "/managed-hosting",
+      "ipHash": "3e48ef9d22e096da",
+      "attributionExpiry": "2026-12-05T16:18:41.274Z",
+      "createdAt": "2026-11-05T16:18:41.274Z"
+    },
+    {
+      "id": "clk_1793895516326_0f2edc",
+      "affiliateId": "aff_0492bb27dbb7",
+      "referralCode": "AVIO-919BE2",
+      "landingPage": "/managed-hosting",
+      "ipHash": "3e48ef9d22e096da",
+      "attributionExpiry": "2026-12-05T16:18:36.326Z",
+      "createdAt": "2026-11-05T16:18:36.326Z"
+    },
+    {
       "id": "clk_1793895151818_a3a4e1",
       "affiliateId": "aff_5b79a3f2a964",
       "referralCode": "AVIO-A65693",
@@ -73468,6 +74664,19 @@
   ],
   "affiliateReferrals": [
     {
+      "id": "ref_1793895521313_9bc474",
+      "affiliateId": "aff_92058ad67fab",
+      "referralCode": "AVIO-E1F093",
+      "leadId": "lead_1793895521296_ef0e85",
+      "leadName": "Kagiso Ndlovu",
+      "leadEmail": "kagiso_1793895521293@ndlovu-media.co.za",
+      "serviceRequested": "Systems Management",
+      "status": "Lead",
+      "referredAt": "2026-11-05T16:18:41.313Z",
+      "createdAt": "2026-11-05T16:18:41.313Z",
+      "updatedAt": "2026-11-05T16:18:41.313Z"
+    },
+    {
       "id": "ref_1793895151858_f6e2ed",
       "affiliateId": "aff_5b79a3f2a964",
       "referralCode": "AVIO-A65693",
@@ -73517,7 +74726,7 @@
       "status": "Active Client",
       "referredAt": "2026-11-04T16:15:06.702Z",
       "createdAt": "2026-11-04T16:15:06.702Z",
-      "updatedAt": "2026-11-05T16:12:25.966Z",
+      "updatedAt": "2026-11-05T16:18:36.532Z",
       "convertedAt": "2026-11-04T16:17:57.308Z"
     },
     {
@@ -74861,6 +76070,40 @@
     }
   ],
   "affiliateCommissions": [
+    {
+      "id": "comm_1793895516532_612bf1",
+      "affiliateId": "aff_ae1e035f744b",
+      "referralId": "ref_1793808906702_b01d98",
+      "paymentId": "pay_1793895516532_b9f0759d",
+      "invoiceId": "inv_1793895516510_a0a56199",
+      "invoiceNumber": "INV-2026-9995",
+      "qualifyingAmountCents": 500000,
+      "commissionRate": 0.2,
+      "commissionAmountCents": 100000,
+      "currency": "ZAR",
+      "status": "Pending",
+      "createdAt": "2026-11-05T16:18:36.532Z",
+      "updatedAt": "2026-11-05T16:18:36.532Z",
+      "vatRatePercent": 15,
+      "commissionRatePercent": 20
+    },
+    {
+      "id": "comm_1793895516472_5d028b",
+      "affiliateId": "aff_ae1e035f744b",
+      "referralId": "ref_1793808906702_b01d98",
+      "paymentId": "pay_1793895516471_4111cb52",
+      "invoiceId": "inv_1793895516416_9c49e32d",
+      "invoiceNumber": "INV-2026-9994",
+      "qualifyingAmountCents": 1000000,
+      "commissionRate": 0.2,
+      "commissionAmountCents": 200000,
+      "currency": "ZAR",
+      "status": "Pending",
+      "createdAt": "2026-11-05T16:18:36.472Z",
+      "updatedAt": "2026-11-05T16:18:36.472Z",
+      "vatRatePercent": 15,
+      "commissionRatePercent": 20
+    },
     {
       "id": "comm_1793895145966_30f254",
       "affiliateId": "aff_ae1e035f744b",

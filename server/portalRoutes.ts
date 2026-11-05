@@ -1632,16 +1632,18 @@ portalRouter.get('/admin/crm/followups', requirePortalAuth, requireAdminAuth, as
           notes: r.notes,
           completed: r.completed,
           completedAt: r.completed_at,
+          assignedAdminId: r.assigned_admin_id,
+          assignedAdminName: r.assigned_admin_name,
           createdAt: r.created_at,
         }));
-        return res.status(200).json({ success: true, followups });
+        return res.status(200).json({ success: true, followups, data: followups });
       }
     }
     const filtered = crmFollowupsStore.filter((f) => {
       if (leadId && f.leadId !== leadId) return false;
       return true;
     });
-    return res.status(200).json({ success: true, followups: filtered });
+    return res.status(200).json({ success: true, followups: filtered, data: filtered });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error fetching follow-ups.' });
   }
@@ -1649,7 +1651,7 @@ portalRouter.get('/admin/crm/followups', requirePortalAuth, requireAdminAuth, as
 
 portalRouter.post('/admin/crm/followups', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { leadId, clientId, leadName, title, scheduledAt, notes } = req.body || {};
+    const { leadId, clientId, leadName, title, scheduledAt, notes, assignedAdminId, assignedAdminName } = req.body || {};
     if (!title || !scheduledAt) {
       return res.status(400).json({ success: false, error: 'Title and scheduledAt date are required.' });
     }
@@ -1667,7 +1669,8 @@ portalRouter.post('/admin/crm/followups', requirePortalAuth, requireAdminAuth, a
             scheduled_at: new Date(scheduledAt).toISOString(),
             notes: notes ? String(notes).trim() : null,
             completed: false,
-            assigned_admin_name: req.clientUser?.fullName || 'AVIO Operations',
+            assigned_admin_id: assignedAdminId || req.clientUser?.id || null,
+            assigned_admin_name: assignedAdminName || req.clientUser?.fullName || 'AVIO Operations',
           })
           .select()
           .single();

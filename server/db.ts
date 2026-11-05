@@ -2390,6 +2390,29 @@ export class DatabaseManager {
     if (updates.contactedAt) lead.contactedAt = updates.contactedAt;
     lead.updatedAt = now;
 
+    if (updates.status === 'active_client' || updates.status === 'won') {
+      const cleanEmail = lead.email.toLowerCase().trim();
+      let client = this.data.clients.find((c) => c.email.toLowerCase() === cleanEmail);
+      if (!client) {
+        const clientId = `cli_${crypto.randomBytes(6).toString('hex')}`;
+        client = {
+          id: clientId,
+          businessName: lead.businessName || lead.fullName,
+          contactName: lead.fullName,
+          email: cleanEmail,
+          billingEmail: cleanEmail,
+          phone: lead.phone,
+          status: 'Active',
+          portalStatus: 'Not Invited',
+          internalNotes: `Converted from management lead (${lead.requestedService}). ${lead.internalNotes || ''}`.trim(),
+          createdAt: now,
+          updatedAt: now,
+        };
+        this.data.clients.unshift(client);
+      }
+      lead.convertedClientId = client.id;
+    }
+
     if (updates.status && updates.status !== oldStatus) {
       this.addAuditLog({
         actorId: adminUser.id,

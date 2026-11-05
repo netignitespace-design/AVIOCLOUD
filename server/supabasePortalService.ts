@@ -343,6 +343,7 @@ export async function updateManagementLeadInSupabase(
     try {
       await supabase.from('crm_stage_history').insert({
         lead_id: id,
+        lead_name: data.full_name || data.business_name || 'Lead',
         previous_stage: existingLead.status,
         new_stage: updates.status,
         actor_id: actorId,
@@ -378,21 +379,22 @@ export async function updateManagementLeadInSupabase(
       try {
         let clientId = data.converted_client_id;
         if (!clientId) {
+          const cleanEmail = data.email.toLowerCase().trim();
           const { data: existingClient } = await supabase
             .from('client_profiles')
             .select('id')
-            .eq('email', data.email.toLowerCase().trim())
+            .eq('email', cleanEmail)
             .maybeSingle();
 
           if (existingClient) {
             clientId = existingClient.id;
           } else {
-            const { data: newClient } = await supabase
+            const { data: newClient, error: insErr } = await supabase
               .from('client_profiles')
               .insert({
                 business_name: data.business_name || data.full_name,
                 contact_name: data.full_name,
-                email: data.email.toLowerCase().trim(),
+                email: cleanEmail,
                 phone: data.phone || '',
                 status: 'Active',
                 portal_status: 'Not Invited',
@@ -403,7 +405,17 @@ export async function updateManagementLeadInSupabase(
               .select('id')
               .single();
 
-            if (newClient) clientId = newClient.id;
+            if (newClient) {
+              clientId = newClient.id;
+            } else if (insErr) {
+              // Catch concurrent race condition where another request created the client profile milliseconds prior
+              const { data: raceClient } = await supabase
+                .from('client_profiles')
+                .select('id')
+                .eq('email', cleanEmail)
+                .maybeSingle();
+              if (raceClient) clientId = raceClient.id;
+            }
           }
 
           if (clientId) {

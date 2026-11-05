@@ -423,6 +423,8 @@ export function createExpressApp() {
 
       return res.status(200).json({
         success: true,
+        leadId: result.lead?.id,
+        lead: result.lead,
         message: "Your request has been received. We'll review your requirements and contact you to discuss the next steps.",
       });
     } catch (err: any) {
