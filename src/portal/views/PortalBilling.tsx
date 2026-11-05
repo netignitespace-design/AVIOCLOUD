@@ -382,9 +382,27 @@ export function PortalBilling() {
               <a
                 href={doc.downloadUrl || '#'}
                 onClick={(e) => {
-                  e.preventDefault();
-                  alert(`Document record: ${doc.title} (${doc.fileSize})`);
+                  if (!doc.downloadUrl || doc.downloadUrl === '#') {
+                    e.preventDefault();
+                    // Generate downloadable document metadata text file
+                    const blob = new Blob([
+                      `AVIO CLOUD LEGAL & SPECIFICATION RECORD\n` +
+                      `Title: ${doc.title}\n` +
+                      `Type: ${doc.type}\n` +
+                      `Date: ${doc.uploadDate}\n` +
+                      `File Size: ${doc.fileSize}\n` +
+                      `Status: Executed & Verified on File\n`
+                    ], { type: 'text/plain' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `${doc.title.toLowerCase().replace(/\s+/g, '_')}.txt`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }
                 }}
+                target={doc.downloadUrl && doc.downloadUrl !== '#' ? '_blank' : undefined}
+                rel="noreferrer"
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
                   isDark
                     ? 'bg-[#1F1F23] border-[#2E2E33] hover:border-[#404046]'

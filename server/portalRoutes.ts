@@ -1321,9 +1321,65 @@ portalRouter.delete('/admin/management-leads/:id', requirePortalAuth, requireAdm
   }
 });
 
-portalRouter.post('/admin/management-leads/:id/services', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/admin/management-leads/:id/services', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const supabase = getSupabaseAdmin();
+
+    if (supabase) {
+      const { data: lead, error: leadErr } = await supabase.from('management_leads').select('*').eq('id', req.params.id).maybeSingle();
+      if (leadErr || !lead) {
+        return res.status(404).json({ success: false, error: 'Lead not found in Supabase.' });
+      }
+
+      let clientId = lead.converted_client_id;
+      if (!clientId) {
+        const { data: client } = await supabase.from('client_profiles').select('id').eq('email', lead.email.toLowerCase().trim()).maybeSingle();
+        if (client) clientId = client.id;
+      }
+
+      if (!clientId) {
+        return res.status(400).json({ success: false, error: 'Lead must be converted to a client before attaching management services.' });
+      }
+
+      const { serviceType, agreedPriceCents, billingInterval, domain, scopeNotes, startDate } = req.body || {};
+      const { data: newSrv, error: srvErr } = await supabase
+        .from('management_services')
+        .insert({
+          client_id: clientId,
+          lead_id: lead.id,
+          service_type: serviceType || lead.requested_service || 'Managed Hosting',
+          agreed_price_cents: Number(agreedPriceCents) || 20000,
+          billing_interval: billingInterval || 'monthly',
+          domain: domain || lead.website_url || null,
+          scope_notes: scopeNotes || '',
+          start_date: startDate ? startDate.split('T')[0] : new Date().toISOString().split('T')[0],
+          service_status: 'active',
+        })
+        .select()
+        .single();
+
+      if (srvErr) throw srvErr;
+
+      return res.status(201).json({
+        success: true,
+        service: {
+          id: newSrv.id,
+          clientId: newSrv.client_id,
+          leadId: newSrv.lead_id,
+          serviceType: newSrv.service_type,
+          serviceStatus: newSrv.service_status,
+          agreedPriceCents: newSrv.agreed_price_cents,
+          billingInterval: newSrv.billing_interval,
+          domain: newSrv.domain,
+          scopeNotes: newSrv.scope_notes,
+          startDate: newSrv.start_date,
+          createdAt: newSrv.created_at,
+          updatedAt: newSrv.updated_at,
+        },
+      });
+    }
+
     const leadDetail = dbManager.getManagementLead(req.params.id);
     if (!leadDetail) {
       return res.status(404).json({ success: false, error: 'Lead not found.' });
@@ -1356,12 +1412,50 @@ portalRouter.post('/admin/management-leads/:id/services', requirePortalAuth, req
   }
 });
 
-portalRouter.post('/admin/services', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/admin/services', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
     const { clientId, serviceType, agreedPriceCents, billingInterval, domain, scopeNotes, startDate, serviceStatus } = req.body || {};
     if (!clientId) {
       return res.status(400).json({ success: false, error: 'Client ID is required.' });
+    }
+
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const { data: newSrv, error: srvErr } = await supabase
+        .from('management_services')
+        .insert({
+          client_id: clientId,
+          service_type: serviceType || 'Systems Management',
+          agreed_price_cents: Number(agreedPriceCents) || 500000,
+          billing_interval: billingInterval || 'monthly',
+          domain: domain || null,
+          scope_notes: scopeNotes || '',
+          start_date: startDate ? startDate.split('T')[0] : new Date().toISOString().split('T')[0],
+          service_status: serviceStatus || 'active',
+        })
+        .select()
+        .single();
+
+      if (srvErr) throw srvErr;
+
+      return res.status(201).json({
+        success: true,
+        service: {
+          id: newSrv.id,
+          clientId: newSrv.client_id,
+          leadId: newSrv.lead_id,
+          serviceType: newSrv.service_type,
+          serviceStatus: newSrv.service_status,
+          agreedPriceCents: newSrv.agreed_price_cents,
+          billingInterval: newSrv.billing_interval,
+          domain: newSrv.domain,
+          scopeNotes: newSrv.scope_notes,
+          startDate: newSrv.start_date,
+          createdAt: newSrv.created_at,
+          updatedAt: newSrv.updated_at,
+        },
+      });
     }
 
     const result = dbManager.addManagementService(
@@ -1388,8 +1482,35 @@ portalRouter.post('/admin/services', requirePortalAuth, requireAdminAuth, (req: 
   }
 });
 
-portalRouter.get('/admin/services', requirePortalAuth, requireAdminAuth, (_req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/admin/services', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
   try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const { data: rows, error: fetchErr } = await supabase
+        .from('management_services')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!fetchErr && rows && rows.length > 0) {
+        const services = rows.map((s: any) => ({
+          id: s.id,
+          clientId: s.client_id,
+          leadId: s.lead_id,
+          serviceType: s.service_type,
+          serviceStatus: s.service_status,
+          agreedPriceCents: s.agreed_price_cents,
+          billingInterval: s.billing_interval,
+          domain: s.domain,
+          scopeNotes: s.scope_notes,
+          startDate: s.start_date,
+          endDate: s.end_date,
+          createdAt: s.created_at,
+          updatedAt: s.updated_at,
+        }));
+        return res.status(200).json({ success: true, services });
+      }
+    }
+
     const services = (dbManager as any).data.managementServices || [];
     return res.status(200).json({ success: true, services });
   } catch (err: any) {

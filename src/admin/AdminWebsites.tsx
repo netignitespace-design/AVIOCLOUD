@@ -90,7 +90,7 @@ export function AdminWebsites() {
       setScopeNotes('');
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Error attaching service');
+      setNotice(`Error attaching service: ${err.message || 'Unknown error'}`);
     } finally {
       setIsSubmitting(false);
     }

@@ -38,12 +38,15 @@ export function AdminSupport() {
     loadTickets();
   }, [token]);
 
+  const [replyError, setReplyError] = useState<string | null>(null);
+
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token || !selectedTicket || !replyText.trim()) return;
 
     try {
       setIsReplying(true);
+      setReplyError(null);
       const res = await fetch(`/api/portal/admin/tickets/${selectedTicket.id}/reply`, {
         method: 'POST',
         headers: {
@@ -60,7 +63,7 @@ export function AdminSupport() {
       setTickets((prev) => prev.map((t) => (t.id === json.ticket.id ? json.ticket : t)));
       setReplyText('');
     } catch (err: any) {
-      alert(err.message || 'Error submitting reply');
+      setReplyError(err.message || 'Error submitting reply');
     } finally {
       setIsReplying(false);
     }
@@ -174,6 +177,12 @@ export function AdminSupport() {
             </div>
 
             <form onSubmit={handleSendReply} className="pt-3 border-t border-inherit flex flex-col gap-2.5">
+              {replyError && (
+                <div className="p-2.5 rounded-lg text-xs bg-red-500/15 border border-red-500/30 text-red-600 dark:text-red-400 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{replyError}</span>
+                </div>
+              )}
               <textarea
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}

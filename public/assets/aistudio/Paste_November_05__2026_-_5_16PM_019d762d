@@ -1,0 +1,957 @@
+# AVIO CLOUD — FINAL PRODUCTION HARDENING, FUNCTIONAL INTEGRATION & INTERACTION AUDIT
+
+## MASTER IMPLEMENTATION INSTRUCTION
+
+You are acting as the senior full-stack engineering team responsible for completing and hardening the existing AVIO CLOUD production application.
+
+This is an existing application. It has already undergone a major CRM, Admin Portal, Client Portal, Affiliate Portal and database integration upgrade.
+
+**DO NOT rebuild the application. DO NOT replace the existing design. DO NOT remove working functionality.**
+
+Your responsibility is to inspect the current implementation, identify incomplete or incorrectly connected functionality, correct it, and make the entire application function as one integrated system.
+
+Implement all phases below in one coordinated execution. Do not stop after producing an audit or recommendations. Complete the work wherever the existing architecture, available credentials and environment allow.
+
+---
+
+# PHASE 1 — INSPECT THE EXISTING APPLICATION BEFORE CHANGING ANYTHING
+
+Perform a complete technical inspection of the current codebase.
+
+Inspect:
+
+- Public website and all public-facing pages.
+- Admin Portal and all sidebar sections.
+- Client Portal and all available pages.
+- Affiliate Portal and all available pages.
+- Existing CRM and customer lifecycle implementation.
+- All existing React components, routes, hooks and state management.
+- All backend routes, controllers, middleware and services.
+- Supabase database tables, columns, relationships, indexes and constraints.
+- Existing Supabase migrations.
+- Authentication and authorization.
+- Row Level Security policies.
+- Notifications and realtime subscriptions.
+- Finance, invoicing and payment workflows.
+- Affiliate attribution and commission workflows.
+- Projects, services and subscriptions.
+- Email and invitation workflows.
+- Vercel deployment configuration and environment variable usage.
+
+Trace the actual implementation rather than relying on documentation or assumptions.
+
+Identify:
+
+1. Fully functional features.
+2. Partially functional features.
+3. Buttons and links that have no meaningful action.
+4. Forms that do not save or retrieve real data.
+5. Actions that only update frontend state without persisting changes.
+6. Backend endpoints that are incomplete or disconnected.
+7. Database relationships that are missing or incorrectly implemented.
+8. Security and authorization weaknesses.
+9. Features that use placeholder, mock or hardcoded production data.
+10. Broken or inconsistent navigation.
+
+Create an internal implementation checklist and use it throughout the work.
+
+Do not unnecessarily change the existing application structure.
+
+---
+
+# PHASE 2 — ESTABLISH NON-NEGOTIABLE SYSTEM RULES
+
+The following rules apply throughout the application.
+
+### 2.1 Supabase is the operational source of truth
+
+- All production operational data must be stored and retrieved through Supabase PostgreSQL.
+- No production writes to local JSON files.
+- No production in-memory database fallback.
+- No silent fallback to mock data when Supabase is unavailable.
+- Do not display fabricated success messages when a database operation fails.
+- Show useful error messages and log technical details securely.
+- Keep test fixtures and mocks isolated from production execution.
+
+If Supabase is unavailable, fail safely and explain that the operation could not be completed.
+
+### 2.2 Preserve customer and financial records
+
+- Do not delete historical financial transactions.
+- Use reversals, adjustments or cancellation records where appropriate.
+- Avoid duplicate customer profiles.
+- Avoid duplicate invoices, payments, commissions or services.
+- Use database transactions where multiple related operations must succeed together.
+- Implement idempotency for operations that may be retried.
+- Maintain an audit trail for important changes.
+
+### 2.3 Preserve the existing design
+
+Retain the existing AVIO CLOUD design language:
+
+- Minimal Apple/Tesla-inspired layout.
+- Monochrome black, white and grey with existing blue accents.
+- Existing light and dark mode support.
+- Existing responsive behaviour.
+- Existing typography, spacing and component patterns.
+
+Only make visual changes where required to improve usability, fix broken layouts or make a newly completed function understandable.
+
+Do not introduce unnecessary design changes.
+
+---
+
+# PHASE 3 — COMPLETE THE ENTIRE APPLICATION'S BUTTON AND LINK FUNCTIONALITY
+
+This is a major priority.
+
+Audit every interactive element across the public website, Admin Portal, Client Portal and Affiliate Portal.
+
+Do not limit this audit to buttons. Include:
+
+- Navigation links.
+- Sidebar items.
+- Header actions.
+- Footer links.
+- Primary and secondary CTAs.
+- Form submission buttons.
+- Table action menus.
+- Dropdown options.
+- Tabs.
+- Modals and modal actions.
+- Cards that appear clickable.
+- Search and filter controls.
+- Pagination.
+- Status controls.
+- Notification items.
+- Download and export actions.
+- Copy buttons.
+- Back and close controls.
+- Empty-state actions.
+- Confirmation actions.
+- Authentication and invitation links.
+
+### 3.1 Create a complete interaction inventory
+
+For every interactive element, establish:
+
+| Property | Requirement |
+|---|---|
+| Element | Actual button, link or control |
+| Location | Page and section |
+| Purpose | What the user should accomplish |
+| Action | What happens when activated |
+| Backend | Relevant API or database operation |
+| Permission | Which user roles can perform it |
+| Result | What the user sees after success |
+| Failure | What happens when the operation fails |
+
+Use this inventory to guide implementation and testing.
+
+### 3.2 Functional requirements
+
+Every interactive element must have a meaningful outcome.
+
+Examples:
+
+- Save must persist the changes.
+- Cancel must close or discard the correct operation.
+- Delete must use a safe confirmation and appropriate archive or deletion policy.
+- Edit must open the correct record with existing information populated.
+- View must open the correct record.
+- Download must generate or retrieve the actual file.
+- Export must produce the requested dataset.
+- Search must query the relevant records.
+- Filters must change the displayed results.
+- Pagination must load the correct page.
+- Copy must copy the intended information.
+- Status controls must update the database and reflect the new state.
+- Notification clicks must open the relevant record or action.
+- Navigation links must lead to the correct destination.
+- Form submissions must validate, save and display an accurate result.
+
+No dead buttons, placeholder links, empty event handlers or decorative controls pretending to be functional.
+
+### 3.3 Interaction states
+
+Implement consistent states for every asynchronous action:
+
+1. Idle.
+2. Loading.
+3. Success.
+4. Validation error.
+5. Permission error.
+6. Server or database error.
+
+Prevent accidental duplicate submissions.
+
+Use appropriate confirmation dialogs for sensitive actions.
+
+Do not use browser alerts as a substitute for the existing application notification and modal system.
+
+### 3.4 Navigation validation
+
+Verify that every route:
+
+- Opens correctly.
+- Displays the intended page.
+- Works after refreshing the browser.
+- Handles unauthorized access.
+- Handles unknown routes.
+- Preserves the correct portal layout.
+- Does not expose one portal's private navigation inside another.
+
+Do not create links to pages that do not exist. If a feature is not implemented, either complete it or clearly mark it as unavailable rather than presenting a false working destination.
+
+---
+
+# PHASE 4 — COMPLETE THE CRM AND CUSTOMER LIFECYCLE
+
+Use the existing CRM implementation. Do not create a second CRM.
+
+### 4.1 Sales pipeline
+
+Retain the agreed stages:
+
+1. New Lead.
+2. Contacted.
+3. Qualified.
+4. Proposal Sent.
+5. Awaiting Decision.
+6. Awaiting Payment.
+7. Won.
+8. Lost.
+
+Every stage transition must persist to Supabase.
+
+Record:
+
+- Previous stage.
+- New stage.
+- User who made the change.
+- Date and time.
+- Optional reason or note.
+
+### 4.2 Correct conversion logic
+
+A lead reaching Won should trigger customer conversion, not automatic financial activation.
+
+Implement this distinction:
+
+1. Lead is marked Won.
+2. CRM creates or links the correct customer profile.
+3. Existing customer identity is reused where appropriate.
+4. Invoice is created or linked.
+5. Payment is verified independently.
+6. Client activation follows the agreed payment policy.
+7. Service provisioning happens independently.
+
+Do not automatically activate a customer or grant portal access simply because a lead is marked Won.
+
+Make the conversion operation idempotent so repeated actions cannot create duplicate customers.
+
+### 4.3 Customer records
+
+A customer may purchase multiple services.
+
+Keep these separate:
+
+- Customer identity.
+- Client account status.
+- Individual service status.
+- Invoice status.
+- Project status.
+- Portal access status.
+
+Do not make one status control all the others.
+
+### 4.4 CRM record actions
+
+Ensure the following work:
+
+- Create lead.
+- View lead.
+- Edit lead.
+- Assign lead.
+- Change stage.
+- Add notes.
+- Schedule follow-up.
+- Complete follow-up.
+- View activity history.
+- Convert to customer.
+- Create or link a quote.
+- Create or link an invoice.
+- Attach a service.
+- View affiliate attribution.
+- Archive or close a lead.
+- Restore an archived record where permitted.
+
+All actions must be linked to the correct underlying records.
+
+---
+
+# PHASE 5 — COMPLETE FINANCE AND PAYMENT READINESS
+
+Inspect and complete the existing Finance module.
+
+The Finance module must be able to manage:
+
+- Customers.
+- Quotes.
+- Invoices.
+- Invoice line items.
+- VAT.
+- Payments.
+- Partial payments.
+- Outstanding balances.
+- Payment reconciliation.
+- Refunds and reversals.
+- Payment history.
+- Financial reporting.
+
+### 5.1 Invoice functions
+
+Verify that administrators can:
+
+- Create an invoice.
+- Edit an eligible draft invoice.
+- View invoice details.
+- Send or download an invoice.
+- Record an EFT payment.
+- Record a partial EFT payment.
+- Verify an EFT payment.
+- View outstanding balances.
+- Mark an invoice cancelled where appropriate.
+- View payment history.
+- Process a refund or adjustment through the correct financial workflow.
+
+Use the existing South African VAT configuration of 15%, with appropriate configuration rather than scattering hardcoded tax calculations throughout the application.
+
+### 5.2 Manual EFT
+
+Manual EFT must be fully functional independently of Yoco.
+
+The workflow should be:
+
+1. Invoice is issued.
+2. Customer pays by EFT.
+3. Administrator reviews proof or payment information.
+4. Administrator records the amount and payment reference.
+5. Administrator confirms the payment.
+6. Invoice balance is recalculated.
+7. Invoice status updates to Unpaid, Partially Paid or Paid.
+8. Eligible affiliate commission is generated.
+9. Relevant customer and admin notifications are generated.
+
+Do not treat an uploaded proof of payment as automatic payment confirmation.
+
+Maintain the identity of the administrator who verified the EFT.
+
+### 5.3 Yoco integration — DO NOT CONNECT ACCOUNT DETAILS YET
+
+Important: The owner has not supplied or connected Yoco account credentials. This will happen at the final integration stage.
+
+Therefore:
+
+- Do not request, invent or generate Yoco credentials.
+- Do not attempt to connect a live Yoco account.
+- Do not claim that live payments are operational.
+- Do not create fake successful live transactions.
+- Do not expose secret keys in frontend code.
+- Do not hardcode credentials.
+
+Prepare the architecture for future Yoco integration:
+
+- Secure server-side payment initiation.
+- Server-side webhook endpoint.
+- Signature verification using the official provider requirements.
+- Idempotent webhook processing.
+- Transaction-to-invoice reconciliation.
+- Payment status handling.
+- Error handling.
+- Refund and reversal support where supported.
+- Secure environment-variable configuration.
+- Clear separation between test/sandbox and live modes.
+
+If Yoco sandbox functionality can be implemented without account credentials, use it only as an isolated test environment.
+
+Label simulated or sandbox transactions clearly.
+
+The production payment provider must display an accurate state such as:
+
+- Not configured.
+- Sandbox configured.
+- Live configured.
+
+Do not mark the provider as live until real credentials and the required verification process have been completed.
+
+The manual EFT workflow must continue to function normally while Yoco remains unconfigured.
+
+---
+
+# PHASE 6 — COMPLETE THE AFFILIATE SYSTEM
+
+Preserve the existing affiliate programme rules.
+
+### 6.1 Registration and approval
+
+Verify the complete process:
+
+1. Applicant registers.
+2. Application is stored.
+3. Application appears in the Admin Portal.
+4. Administrator approves or rejects it.
+5. Approved applicant receives a secure invitation.
+6. Applicant sets their own password.
+7. Account activates only after successful invitation acceptance.
+8. Referral code is generated and assigned.
+9. Affiliate gains access to the Affiliate Portal.
+
+Do not generate shared passwords or overwrite existing authentication roles.
+
+### 6.2 Attribution
+
+Preserve:
+
+- 30-day referral window.
+- Last eligible affiliate click wins.
+- Attribution locks when an enquiry is submitted.
+- Attribution survives CRM conversion.
+- Self-referrals are prevented.
+- Direct enquiries remain direct.
+- Existing attribution cannot be silently discarded.
+
+If affiliate attribution cannot be persisted, fail safely and log the issue.
+
+### 6.3 Commission calculations
+
+Preserve the agreed 20% commission on qualifying collected revenue excluding VAT.
+
+For standard 15% VAT-inclusive payments:
+
+Net revenue = Gross collected amount / 1.15
+
+Commission = Net revenue × 20%
+
+Support:
+
+- Initial qualifying payments.
+- Eligible recurring payments.
+- Partial payments.
+- Proportional commissions.
+- Refund reversals.
+- Chargeback reversals.
+- Duplicate event protection.
+- Historical commission rate snapshots.
+- Manual EFT commission triggers after verification.
+
+Do not generate commissions from unpaid invoices.
+
+### 6.4 Affiliate Portal functions
+
+Verify that affiliates can:
+
+- View their dashboard.
+- View referral link.
+- Copy referral link.
+- View referral code.
+- View attributed leads.
+- View conversion statuses.
+- View commission history.
+- View pending and approved earnings.
+- View payout history.
+- Update permitted profile details.
+- View programme terms.
+
+Affiliate users must not see another affiliate's records or private customer information.
+
+### 6.5 Admin affiliate functions
+
+Verify:
+
+- Review applications.
+- Approve applications.
+- Reject applications.
+- Suspend or reactivate an account.
+- View affiliate performance.
+- View attributed leads.
+- View commission records.
+- Review payout requests.
+- Record manual EFT payouts.
+- View payout history.
+- Configure permitted programme settings.
+
+Financial records must be preserved.
+
+---
+
+# PHASE 7 — COMPLETE THE CLIENT PORTAL
+
+The existing Client Portal must remain part of the integrated system.
+
+Verify and complete:
+
+### Dashboard
+- Accurate customer overview.
+- Active services.
+- Project progress.
+- Outstanding invoices.
+- Recent activity.
+- Notifications.
+
+### Projects
+- View assigned projects.
+- View project status.
+- View milestones.
+- View deliverables.
+- View relevant updates.
+
+### Services
+- View purchased services.
+- View service status.
+- View relevant service information.
+- Submit permitted service requests.
+- View renewal information where applicable.
+
+### Finance
+- View invoices.
+- View invoice details.
+- Download invoices.
+- View payment history.
+- View outstanding balances.
+- Access payment instructions.
+- Submit proof of EFT where supported.
+
+### Support
+- Create a support ticket.
+- View existing tickets.
+- Reply to a ticket.
+- Upload relevant attachments.
+- View ticket status.
+- Receive notifications.
+
+### Profile and security
+- View and update permitted personal details.
+- Change password through secure authentication flows.
+- Manage notification preferences where supported.
+- Sign out securely.
+
+Only eligible, approved customers should have Client Portal access.
+
+Do not grant portal access to one-off design customers automatically unless the agreed account policy specifically allows it.
+
+---
+
+# PHASE 8 — COMPLETE PROJECTS, SERVICES AND SUBSCRIPTIONS
+
+### Projects
+
+Verify that administrators can:
+
+- Create a project.
+- Link it to an existing customer.
+- Link it to the correct service or opportunity.
+- Assign internal responsibility.
+- Set deadlines.
+- Create milestones.
+- Update progress.
+- Upload deliverables.
+- Record internal notes.
+- Share relevant updates with the customer.
+- Complete or archive projects.
+
+Customers must only see projects linked to their account.
+
+### Services and subscriptions
+
+Verify:
+
+- Create service.
+- Attach service to customer.
+- Edit service.
+- View service history.
+- Change service status.
+- Configure renewal dates.
+- Manage recurring charges.
+- Suspend service.
+- Reactivate service.
+- Cancel service.
+- Link service to invoices and projects.
+
+Do not duplicate customer records when attaching additional services.
+
+Do not confuse an active customer with an active service.
+
+Ensure managed hosting and website management services are represented accurately.
+
+---
+
+# PHASE 9 — COMPLETE THE SUPPORT DESK
+
+Ensure the support system is connected to the correct customer records.
+
+Administrators should be able to:
+
+- View all support tickets.
+- Filter tickets.
+- Assign tickets.
+- Change priority.
+- Change status.
+- Reply.
+- Add internal notes.
+- Attach files.
+- Close tickets.
+- Reopen tickets where permitted.
+
+Clients should be able to:
+
+- Create tickets.
+- View their own tickets.
+- Reply.
+- Upload attachments.
+- View updates and status.
+
+Every ticket must belong to the correct customer.
+
+Internal notes must never appear in the Client Portal.
+
+---
+
+# PHASE 10 — NOTIFICATIONS, EMAIL AND REALTIME
+
+Inspect and complete the notification infrastructure.
+
+Notifications must:
+
+- Be persisted in Supabase.
+- Belong to the correct recipient.
+- Respect role-based access.
+- Support read and unread states.
+- Update correctly.
+- Link to the relevant record or page.
+- Avoid duplicate notifications from repeated events.
+
+Implement and verify Realtime subscriptions where appropriate.
+
+For email:
+
+- Inspect the existing email provider integration.
+- Verify invitation and notification templates.
+- Verify secure invitation links.
+- Handle failed delivery.
+- Do not report an email as delivered unless the provider confirms the appropriate result.
+- Do not invent email credentials or claim a provider is configured when it is not.
+
+If email credentials are missing, prepare the integration and clearly identify what remains to be configured.
+
+---
+
+# PHASE 11 — DATABASE, BACKEND AND SECURITY HARDENING
+
+Review the entire Supabase and backend implementation.
+
+### Database
+
+- Inspect existing tables before changing them.
+- Reuse existing tables and relationships.
+- Avoid duplicate or redundant schemas.
+- Add missing columns, constraints, indexes and relationships through safe migrations.
+- Ensure migrations are repeatable where appropriate.
+- Preserve existing records.
+- Add appropriate timestamps and audit fields.
+- Ensure foreign keys reference the correct primary key types.
+- Verify all production tables are in the correct schema.
+
+### RLS and permissions
+
+Test both API authorization and direct Supabase access.
+
+Verify:
+
+- Admin-only data is inaccessible to clients and affiliates.
+- Client data is isolated by customer identity.
+- Affiliate data is isolated by affiliate identity.
+- Clients cannot access another client's invoices, projects, services or tickets.
+- Affiliates cannot access another affiliate's leads or earnings.
+- Sensitive administrative actions require the correct role.
+- Service-role credentials remain server-side only.
+
+Do not rely exclusively on frontend route protection.
+
+### Backend
+
+Inspect all endpoints for:
+
+- Authentication.
+- Authorization.
+- Input validation.
+- Error handling.
+- Rate limiting.
+- Idempotency.
+- Secure logging.
+- Data consistency.
+- Correct status codes.
+
+Remove unsafe production fallbacks.
+
+In particular, inspect `safeInsertManagementLead` and ensure it cannot silently discard `affiliate_id`, `referral_code` or other attribution information from referred enquiries.
+
+Direct enquiries should still be saved with null attribution.
+
+---
+
+# PHASE 12 — CROSS-PORTAL INTEGRATION
+
+Test the complete journey across all four application areas.
+
+### Scenario A: Direct management customer
+
+Public website → Management enquiry → CRM → Contact → Proposal → Won → Customer record → Invoice → Verified payment → Client activation → Service provisioning → Client Portal.
+
+### Scenario B: Affiliate-referred customer
+
+Affiliate link → Referral tracking → Management enquiry → Locked attribution → CRM → Customer conversion → Invoice → Verified payment → Commission creation → Affiliate dashboard update → Client activation.
+
+### Scenario C: One-off design customer
+
+Public website → Design enquiry → CRM → Project → Quote/invoice → Payment → Project delivery → CRM customer record.
+
+Do not automatically create a Client Portal account.
+
+### Scenario D: Existing customer buys another service
+
+Existing customer → New enquiry → CRM links existing customer → New service → New invoice → Payment → Service activation.
+
+No duplicate customer profile.
+
+### Scenario E: Recurring managed hosting
+
+Existing customer → Active managed hosting service → Recurring billing → Payment reconciliation → Commission where eligible → Renewal or suspension workflow.
+
+### Scenario F: Support workflow
+
+Client creates ticket → Admin receives notification → Admin responds → Client receives notification → Client replies → Admin resolves → Ticket history retained.
+
+All scenarios must use the correct real application components, APIs and database relationships.
+
+---
+
+# PHASE 13 — USER EXPERIENCE AND FUNCTIONAL QUALITY
+
+Review the entire application for usability issues.
+
+Check:
+
+- Mobile responsiveness.
+- Tablet responsiveness.
+- Desktop layout.
+- Sidebar behaviour.
+- Modal sizing.
+- Scroll behaviour.
+- Form validation.
+- Loading states.
+- Empty states.
+- Error messages.
+- Success feedback.
+- Table readability.
+- Dropdown positioning.
+- Accessibility labels.
+- Keyboard interaction.
+- Confirmation flows.
+
+Avoid adding unnecessary dashboard cards or decorative features.
+
+Keep information clear and relevant to the user’s role.
+
+Do not expose internal technical information to customers.
+
+---
+
+# PHASE 14 — AUTOMATED AND MANUAL TESTING
+
+Do not rely only on the previous 26 passing tests.
+
+Expand the test suite to cover the actual functionality implemented.
+
+### Required tests
+
+1. Direct enquiry submission.
+2. Affiliate enquiry submission.
+3. Attribution persistence.
+4. Attribution locking.
+5. CRM stage changes.
+6. Lead conversion.
+7. Duplicate conversion prevention.
+8. Customer profile reuse.
+9. Invoice creation.
+10. VAT calculations.
+11. Partial payment reconciliation.
+12. Full payment reconciliation.
+13. EFT verification.
+14. Duplicate payment prevention.
+15. Refund and commission reversal.
+16. Chargeback handling where supported.
+17. Affiliate commission calculation.
+18. Recurring commission handling.
+19. Client invitation and acceptance.
+20. Affiliate invitation and acceptance.
+21. Client Portal access isolation.
+22. Affiliate Portal access isolation.
+23. Admin Portal access isolation.
+24. Supabase RLS checks.
+25. Project creation and updates.
+26. Service creation and provisioning.
+27. Support ticket lifecycle.
+28. Notification persistence.
+29. Realtime notification delivery.
+30. Email delivery or clearly identified provider configuration limitation.
+31. Button and link functionality across all portals.
+32. Route refresh and authorization.
+33. Database failure handling.
+34. Missing configuration handling.
+35. Production build and type checking.
+
+Test failures must be investigated and corrected where possible.
+
+Do not change tests merely to make them pass.
+
+Clearly distinguish between:
+
+- Real Supabase integration tests.
+- Isolated mock tests.
+- Sandbox payment tests.
+- Simulated tests.
+- Manual verification.
+- Tests that could not be completed because external credentials are unavailable.
+
+---
+
+# PHASE 15 — PRODUCTION CONFIGURATION AND DEPLOYMENT READINESS
+
+Inspect:
+
+- Vercel build settings.
+- Production environment variables.
+- Supabase URL and keys.
+- Server-side secret handling.
+- API routing.
+- Authentication redirect URLs.
+- CORS.
+- Webhook routing.
+- Database migration status.
+- Production logging.
+- Error reporting.
+- Rate limiting.
+
+Do not overwrite working production environment settings.
+
+Do not expose or print secrets in reports.
+
+Do not deploy destructive migrations.
+
+If a deployment is not available from the current environment, prepare the changes and clearly state which deployment steps remain.
+
+Do not claim that production has been updated unless it has actually been deployed and verified.
+
+---
+
+# PHASE 16 — Yoco FINAL CONNECTION CHECKLIST
+
+Do not connect Yoco during this implementation.
+
+Prepare a clearly documented final setup process requiring the owner to supply the appropriate credentials through secure Vercel environment variables or the supported secure configuration method.
+
+Document:
+
+- Required credentials and environment variable names.
+- Sandbox configuration.
+- Live configuration.
+- Webhook URL.
+- Webhook verification requirements.
+- Test transaction procedure.
+- Payment reconciliation procedure.
+- Refund procedure.
+- Live activation checklist.
+
+Never ask the owner to paste secret credentials into application source code or a public prompt.
+
+Until credentials are configured, the Finance module must continue operating through manual EFT.
+
+---
+
+# PHASE 17 — FINAL IMPLEMENTATION REPORT
+
+Create or update:
+
+`AVIO_CLOUD_FINAL_PRODUCTION_HARDENING_REPORT.md`
+
+The report must include:
+
+1. Original system architecture inspected.
+2. Features already working and preserved.
+3. Features corrected.
+4. Features newly completed.
+5. All buttons and links audited.
+6. Any buttons or links still unavailable, with reasons.
+7. Database changes and migration filenames.
+8. Backend routes changed.
+9. Security and RLS verification.
+10. CRM and customer lifecycle verification.
+11. Client Portal verification.
+12. Affiliate Portal verification.
+13. Finance and EFT verification.
+14. Yoco readiness and outstanding owner configuration.
+15. Notifications and email verification.
+16. Test results with actual counts.
+17. Real versus mocked test distinction.
+18. Build and deployment status.
+19. Known limitations.
+20. Exact remaining actions required from the owner.
+
+Do not report a feature as complete merely because a component exists or a test was written.
+
+A feature is complete only when its expected action, backend operation, database persistence, permissions and resulting user experience have been verified.
+
+---
+
+# FINAL ACCEPTANCE CRITERIA
+
+The implementation is only considered complete when:
+
+- The existing AVIO CLOUD application remains intact.
+- Public Website, Admin Portal, Client Portal and Affiliate Portal work together.
+- Every visible interactive element has a defined and functional purpose.
+- CRM correctly manages the customer relationship.
+- Customer conversion does not automatically imply payment or activation.
+- Financial records are accurate and protected.
+- Manual EFT works without Yoco.
+- Affiliate attribution is never silently discarded.
+- Affiliate commissions follow the agreed rules.
+- Supabase is the production source of truth.
+- RLS and backend authorization are both verified.
+- Notifications and email behave accurately.
+- No production mock-data or in-memory database fallback is used.
+- Existing working functionality has not been broken.
+- The build passes.
+- Tests provide evidence of the actual workflows.
+- All outstanding external configuration is clearly documented.
+
+## EXECUTION INSTRUCTION
+
+Work through all phases in sequence within this implementation task.
+
+First inspect, then plan the required changes, then implement, migrate, test and verify.
+
+Do not stop after the audit.
+
+Do not rebuild the application.
+
+Do not remove existing functionality to simplify implementation.
+
+Do not introduce unnecessary dependencies or duplicate modules.
+
+Do not claim successful verification without evidence.
+
+If a required external service is not configured, complete everything that can safely be completed without it and document the exact remaining setup.
+
+**The objective is to make AVIO CLOUD a coherent, reliable, production-ready business platform — not simply an application with more pages and buttons.**

@@ -59,11 +59,14 @@ export function PortalProjects() {
     loadProjects();
   }, [token]);
 
+  const [actionErrorMessage, setActionErrorMessage] = useState<string | null>(null);
+
   const handleApprove = async () => {
     if (!token || !selectedProject || !activeDeliverable) return;
 
     try {
       setIsSubmittingAction(true);
+      setActionErrorMessage(null);
       const res = await fetch(
         `/api/portal/projects/${selectedProject.id}/deliverables/${activeDeliverable.id}/approve`,
         {
@@ -108,7 +111,7 @@ export function PortalProjects() {
       setActionType(null);
       setActiveDeliverable(null);
     } catch (err: any) {
-      alert(err.message || 'Error approving deliverable');
+      setActionErrorMessage(err.message || 'Error approving deliverable');
     } finally {
       setIsSubmittingAction(false);
     }
@@ -120,6 +123,7 @@ export function PortalProjects() {
 
     try {
       setIsSubmittingAction(true);
+      setActionErrorMessage(null);
       const res = await fetch(
         `/api/portal/projects/${selectedProject.id}/deliverables/${activeDeliverable.id}/feedback`,
         {
@@ -165,7 +169,7 @@ export function PortalProjects() {
       setActiveDeliverable(null);
       setFeedbackText('');
     } catch (err: any) {
-      alert(err.message || 'Error submitting feedback');
+      setActionErrorMessage(err.message || 'Error submitting feedback');
     } finally {
       setIsSubmittingAction(false);
     }
@@ -210,6 +214,28 @@ export function PortalProjects() {
           <button
             type="button"
             onClick={() => setActionSuccessMessage(null)}
+            className="opacity-70 hover:opacity-100"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {actionErrorMessage && (
+        <div
+          className={`p-3.5 rounded-xl border text-xs flex items-center justify-between ${
+            isDark
+              ? 'bg-red-500/15 border-red-500/30 text-red-400'
+              : 'bg-red-50 border-red-200 text-red-700'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{actionErrorMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionErrorMessage(null)}
             className="opacity-70 hover:opacity-100"
           >
             <X className="w-4 h-4" />

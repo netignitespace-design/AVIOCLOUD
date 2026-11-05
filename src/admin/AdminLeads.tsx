@@ -485,7 +485,7 @@ export function AdminLeads() {
       loadLeadDetail(selectedLeadId);
       loadLeads();
     } catch (err: any) {
-      alert(err.message || 'Error updating lead');
+      setActionErrorNotice(err.message || 'Error updating lead');
     } finally {
       setIsSavingLead(false);
     }
@@ -493,13 +493,10 @@ export function AdminLeads() {
 
   const handleApproveLead = async () => {
     if (!token || !selectedLeadId) return;
-    const confirmed = window.confirm(
-      'Approve this lead for onboarding? This verifies that their requirements have been reviewed and authorizes invitation generation.'
-    );
-    if (!confirmed) return;
 
     try {
       setIsApproving(true);
+      setActionErrorNotice(null);
       const res = await fetch(`/api/portal/admin/management-leads/${selectedLeadId}/approve`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
@@ -514,7 +511,7 @@ export function AdminLeads() {
       loadLeadDetail(selectedLeadId);
       loadLeads();
     } catch (err: any) {
-      alert(err.message || 'Error approving lead');
+      setActionErrorNotice(err.message || 'Error approving lead');
     } finally {
       setIsApproving(false);
     }
@@ -524,6 +521,7 @@ export function AdminLeads() {
     if (!token || !selectedLeadId) return;
     try {
       setIsInviting(true);
+      setActionErrorNotice(null);
       const res = await fetch(`/api/portal/admin/management-leads/${selectedLeadId}/invite`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
@@ -543,7 +541,7 @@ export function AdminLeads() {
       loadLeadDetail(selectedLeadId);
       loadLeads();
     } catch (err: any) {
-      alert(err.message || 'Error creating invitation');
+      setActionErrorNotice(err.message || 'Error creating invitation');
     } finally {
       setIsInviting(false);
     }
@@ -555,6 +553,7 @@ export function AdminLeads() {
 
     try {
       setIsAddingService(true);
+      setActionErrorNotice(null);
       const priceCents = Math.round(parseFloat(newServicePriceRands || '0') * 100);
 
       const res = await fetch(`/api/portal/admin/management-leads/${selectedLeadId}/services`, {
@@ -581,7 +580,7 @@ export function AdminLeads() {
       setActionSuccessNotice('Management service attached to client profile.');
       loadLeadDetail(selectedLeadId);
     } catch (err: any) {
-      alert(err.message || 'Error attaching service');
+      setActionErrorNotice(err.message || 'Error attaching service');
     } finally {
       setIsAddingService(false);
     }

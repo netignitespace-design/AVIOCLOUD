@@ -52,12 +52,16 @@ export function PortalSupport() {
     loadTickets();
   }, [token]);
 
+  const [formError, setFormError] = useState<string | null>(null);
+  const [replyError, setReplyError] = useState<string | null>(null);
+
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token || !newSubject.trim() || !newDescription.trim()) return;
 
     try {
       setIsCreating(true);
+      setFormError(null);
       const res = await fetch('/api/portal/tickets', {
         method: 'POST',
         headers: {
@@ -81,7 +85,7 @@ export function PortalSupport() {
       setNewSubject('');
       setNewDescription('');
     } catch (err: any) {
-      alert(err.message || 'Error creating ticket');
+      setFormError(err.message || 'Error creating ticket');
     } finally {
       setIsCreating(false);
     }
@@ -93,6 +97,7 @@ export function PortalSupport() {
 
     try {
       setIsReplying(true);
+      setReplyError(null);
       const res = await fetch(`/api/portal/tickets/${selectedTicket.id}/reply`, {
         method: 'POST',
         headers: {
@@ -109,7 +114,7 @@ export function PortalSupport() {
       setTickets((prev) => prev.map((t) => (t.id === json.ticket.id ? json.ticket : t)));
       setReplyText('');
     } catch (err: any) {
-      alert(err.message || 'Error submitting reply');
+      setReplyError(err.message || 'Error submitting reply');
     } finally {
       setIsReplying(false);
     }
@@ -248,6 +253,12 @@ export function PortalSupport() {
               {/* Reply Box */}
               {selectedTicket.status !== 'Completed' ? (
                 <form onSubmit={handleSendReply} className="pt-3 border-t border-inherit flex flex-col gap-2.5">
+                  {replyError && (
+                    <div className="p-2.5 rounded-lg text-xs bg-red-500/15 border border-red-500/30 text-red-600 dark:text-red-400 flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{replyError}</span>
+                    </div>
+                  )}
                   <textarea
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
@@ -302,6 +313,12 @@ export function PortalSupport() {
             </div>
 
             <form onSubmit={handleCreateTicket} className="flex flex-col gap-3">
+              {formError && (
+                <div className="p-2.5 rounded-lg text-xs bg-red-500/15 border border-red-500/30 text-red-600 dark:text-red-400 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-semibold opacity-80">Category</label>
