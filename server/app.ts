@@ -44,6 +44,58 @@ export function createExpressApp() {
     });
   });
 
+  // Resilient Supabase Management Leads Insertion with Auto-Fallback for Schema Cache & Missing Columns
+  async function safeInsertManagementLead(supabase: any, payload: any) {
+    const insertPayload = { ...payload };
+    let { data: sbInserted, error: sbError } = await supabase
+      .from('management_leads')
+      .insert(insertPayload)
+      .select('id')
+      .single();
+
+    if (sbError && sbError.message) {
+      const msg = sbError.message.toLowerCase();
+      if (
+        msg.includes('affiliate_id') ||
+        msg.includes('referral_code') ||
+        msg.includes('attribution_locked_at') ||
+        msg.includes('source') ||
+        msg.includes('lead_type') ||
+        msg.includes('schema cache')
+      ) {
+        console.warn('Supabase management_leads schema column or cache issue, retrying with column fallbacks:', sbError.message);
+
+        if (msg.includes('affiliate_id') || msg.includes('schema cache')) {
+          delete insertPayload.affiliate_id;
+          delete insertPayload.referral_code;
+          delete insertPayload.attribution_locked_at;
+          delete insertPayload.source;
+        }
+        if (msg.includes('lead_type')) {
+          delete insertPayload.lead_type;
+        }
+
+        const retry = await supabase.from('management_leads').insert(insertPayload).select('id').single();
+        sbError = retry.error;
+        sbInserted = retry.data;
+
+        if (sbError && sbError.message) {
+          delete insertPayload.affiliate_id;
+          delete insertPayload.referral_code;
+          delete insertPayload.attribution_locked_at;
+          delete insertPayload.source;
+          delete insertPayload.lead_type;
+
+          const finalRetry = await supabase.from('management_leads').insert(insertPayload).select('id').single();
+          sbError = finalRetry.error;
+          sbInserted = finalRetry.data;
+        }
+      }
+    }
+
+    return { data: sbInserted, error: sbError };
+  }
+
   // ====================================================================
   // Public Affiliate Programme Endpoints
   // ====================================================================
@@ -291,26 +343,23 @@ export function createExpressApp() {
             }
 
             const now = new Date().toISOString();
-            const { data: sbLead, error: sbError } = await supabase
-              .from('management_leads')
-              .insert({
-                full_name: fullName.trim(),
-                email: emailTrim,
-                phone: phone.trim(),
-                business_name: businessName?.trim() || null,
-                requested_service: requestedService.trim(),
-                website_url: websiteUrl?.trim() || null,
-                requirements: requirements.trim(),
-                preferred_contact_method: preferredContactMethod || 'Email',
-                source_page: sourcePage || '/managed-hosting',
-                status: 'new',
-                affiliate_id: affId,
-                referral_code: affCode,
-                attribution_locked_at: affId ? now : null,
-                source: affId ? 'affiliate' : 'direct',
-              })
-              .select('id')
-              .single();
+            const { data: sbLead, error: sbError } = await safeInsertManagementLead(supabase, {
+              full_name: fullName.trim(),
+              email: emailTrim,
+              phone: phone.trim(),
+              business_name: businessName?.trim() || null,
+              requested_service: requestedService.trim(),
+              website_url: websiteUrl?.trim() || null,
+              requirements: requirements.trim(),
+              preferred_contact_method: preferredContactMethod || 'Email',
+              source_page: sourcePage || '/managed-hosting',
+              status: 'new',
+              lead_type: 'management',
+              affiliate_id: affId,
+              referral_code: affCode,
+              attribution_locked_at: affId ? now : null,
+              source: affId ? 'affiliate' : 'direct',
+            });
 
             if (sbError) {
               console.error('Supabase lead write error:', sbError.message);
@@ -528,14 +577,7 @@ export function createExpressApp() {
               source: affId ? 'affiliate' : 'direct',
             };
 
-            let { data: sbInserted, error: sbError } = await supabase.from('management_leads').insert(insertPayload).select('id').single();
-            // If lead_type column does not exist yet on Supabase instance, retry without it
-            if (sbError && sbError.message && sbError.message.includes('lead_type')) {
-              delete insertPayload.lead_type;
-              const retry = await supabase.from('management_leads').insert(insertPayload).select('id').single();
-              sbError = retry.error;
-              sbInserted = retry.data;
-            }
+            let { data: sbInserted, error: sbError } = await safeInsertManagementLead(supabase, insertPayload);
 
             if (sbError) {
               console.error('Supabase lead write error:', sbError.message);
@@ -737,14 +779,7 @@ export function createExpressApp() {
               source: affId ? 'affiliate' : 'direct',
             };
 
-            let { data: sbInserted, error: sbError } = await supabase.from('management_leads').insert(insertPayload).select('id').single();
-            // If lead_type column does not exist yet on Supabase instance, retry without it
-            if (sbError && sbError.message && sbError.message.includes('lead_type')) {
-              delete insertPayload.lead_type;
-              const retry = await supabase.from('management_leads').insert(insertPayload).select('id').single();
-              sbError = retry.error;
-              sbInserted = retry.data;
-            }
+            let { data: sbInserted, error: sbError } = await safeInsertManagementLead(supabase, insertPayload);
 
             if (sbError) {
               console.error('Supabase contact lead write error:', sbError.message);
