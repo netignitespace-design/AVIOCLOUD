@@ -1,0 +1,5 @@
+{
+  "summary": "The AVIO CLOUD SaaS platform has undergone a comprehensive production-grade upgrade. This includes the migration to Supabase PostgreSQL as the primary source of truth, a unified CRM with advanced affiliate attribution, an automated 20% net commission engine, and a persistent notification system for all user roles. The upgrade is verified by a complete E2E integration test suite covering 26 critical workflows.",
+  "updatedAt": "2026-11-04T17:21:25.001882427Z",
+  "userFacing": true
+}

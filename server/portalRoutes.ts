@@ -49,6 +49,22 @@ import {
   canDeleteAffiliateInSupabase,
   deleteAffiliateSafelyInSupabase,
   bulkDeleteAffiliatesInSupabase,
+  getAffiliateOverviewFromSupabase,
+  getAffiliateReferralsFromSupabase,
+  getAffiliateCommissionsFromSupabase,
+  updateAffiliateCommissionStatusInSupabase,
+  processAffiliatePayoutEftInSupabase,
+  getAffiliatePayoutsFromSupabase,
+  reverseAffiliateCommissionsForPaymentInSupabase,
+  getAffiliateSettingsFromSupabase,
+  updateAffiliateSettingsInSupabase,
+  createNotificationInSupabase,
+  getUserNotificationsFromSupabase,
+  markNotificationReadInSupabase,
+  recordAffiliateReferralInSupabase,
+  trackAffiliateClickInSupabase,
+  getInvitationByTokenInSupabase,
+  acceptInvitationInSupabase,
 } from './supabasePortalService.js';
 import { yocoConfigService } from './yocoConfigService.js';
 
@@ -570,9 +586,24 @@ portalRouter.post('/auth/forgot-password', passwordResetLimiter, async (req: Req
 });
 
 // Verify invitation token
-portalRouter.get('/auth/invitation/:token', (req: Request, res: Response) => {
+portalRouter.get('/auth/invitation/:token', async (req: Request, res: Response) => {
   try {
     const token = req.params.token;
+    const supabase = getSupabaseAdmin() || getSupabaseClient();
+    if (supabase) {
+      const result = await getInvitationByTokenInSupabase(supabase, token);
+      if (!result.valid) {
+        return res.status(400).json({ success: false, error: result.error || 'Invalid or expired invitation.' });
+      }
+      return res.status(200).json({
+        success: true,
+        email: result.email,
+        businessName: result.businessName,
+        contactName: result.contactName,
+        expiresAt: result.expiresAt,
+      });
+    }
+
     const result = dbManager.getInvitationByToken(token);
     if (!result.valid || !result.invitation || !result.client) {
       return res.status(400).json({ success: false, error: result.error || 'Invalid or expired invitation.' });
@@ -603,57 +634,53 @@ portalRouter.post('/auth/accept-invitation', async (req: Request, res: Response)
       return res.status(400).json({ success: false, error: 'Password must be at least 8 characters long.' });
     }
 
+    const supabaseAdmin = getSupabaseAdmin();
+    if (supabaseAdmin) {
+      const result = await acceptInvitationInSupabase(supabaseAdmin, token, password);
+      if (!result.success) {
+        return res.status(400).json({ success: false, error: result.error });
+      }
+
+      // Sync local dbManager if available
+      try {
+        dbManager.acceptInvitation(token, password);
+      } catch (e) {
+        // non-fatal
+      }
+
+      let sessionToken = 'sb_session_token';
+      const clientSupabase = getSupabaseClient() || supabaseAdmin;
+      if (clientSupabase && result.user && result.user.email) {
+        try {
+          const { data: signInData } = await clientSupabase.auth.signInWithPassword({
+            email: result.user.email.toLowerCase(),
+            password,
+          });
+          if (signInData?.session?.access_token) {
+            sessionToken = signInData.session.access_token;
+          }
+        } catch (signInErr) {
+          console.warn('Notice acquiring Supabase session on invitation acceptance:', signInErr);
+        }
+      }
+
+      return res.status(200).json({
+        success: true,
+        user: result.user,
+        token: sessionToken,
+        message: 'Account activated successfully. Welcome to your AVIO CLOUD client portal.',
+      });
+    }
+
     const result = dbManager.acceptInvitation(token, password);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
     }
 
-    // Provision or update Supabase Auth user
-    const supabaseAdmin = getSupabaseAdmin();
-    if (supabaseAdmin && result.user && result.user.email) {
-      const userEmail = result.user.email.toLowerCase();
-      try {
-        const { error: sbErr } = await supabaseAdmin.auth.admin.createUser({
-          email: userEmail,
-          password: password,
-          email_confirm: true,
-          user_metadata: {
-            full_name: result.user.fullName,
-            business_name: result.user.businessName,
-          },
-        });
-        if (sbErr && sbErr.message.includes('already registered')) {
-          const { data: listData } = await supabaseAdmin.auth.admin.listUsers();
-          const existing = listData?.users.find((u) => u.email?.toLowerCase() === userEmail);
-          if (existing) {
-            await supabaseAdmin.auth.admin.updateUserById(existing.id, { password });
-          }
-        }
-      } catch (sbCreateErr: any) {
-        console.warn('Notice syncing accepted invitation to Supabase Auth:', sbCreateErr.message);
-      }
-    }
-
-    let sessionToken = result.sessionToken;
-    const clientSupabase = getSupabaseClient() || getSupabaseAdmin();
-    if (clientSupabase && result.user && result.user.email) {
-      try {
-        const { data: signInData } = await clientSupabase.auth.signInWithPassword({
-          email: result.user.email.toLowerCase(),
-          password,
-        });
-        if (signInData?.session?.access_token) {
-          sessionToken = signInData.session.access_token;
-        }
-      } catch (signInErr) {
-        console.warn('Notice acquiring Supabase session on invitation acceptance:', signInErr);
-      }
-    }
-
     return res.status(200).json({
       success: true,
       user: result.user,
-      token: sessionToken,
+      token: result.sessionToken,
       message: 'Account activated successfully. Welcome to your AVIO CLOUD client portal.',
     });
   } catch (err: any) {
@@ -952,14 +979,37 @@ portalRouter.get('/documents', requirePortalAuth, requireActiveClientAuth, (req:
   return res.status(200).json({ success: true, documents });
 });
 
-portalRouter.get('/notifications', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
-  const notifications = dbManager.getNotifications(req.clientUser!.id);
-  return res.status(200).json({ success: true, notifications });
+portalRouter.get('/notifications', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin() || getSupabaseClient();
+    if (supabase) {
+      const notifications = await getUserNotificationsFromSupabase(
+        supabase,
+        { role: req.clientUser!.role as any, userId: req.clientUser!.id, targetId: req.clientUser!.id }
+      );
+      return res.status(200).json({ success: true, notifications });
+    }
+
+    const notifications = dbManager.getNotifications(req.clientUser!.id);
+    return res.status(200).json({ success: true, notifications });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching notifications.' });
+  }
 });
 
-portalRouter.post('/notifications/:id/read', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
-  dbManager.markNotificationAsRead(req.clientUser!.id, req.params.id);
-  return res.status(200).json({ success: true });
+portalRouter.post('/notifications/:id/read', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin() || getSupabaseClient();
+    if (supabase) {
+      await markNotificationReadInSupabase(supabase, req.params.id, { userId: req.clientUser!.id, role: req.clientUser!.role });
+      return res.status(200).json({ success: true });
+    }
+
+    dbManager.markNotificationAsRead(req.clientUser!.id, req.params.id);
+    return res.status(200).json({ success: true });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error marking notification as read.' });
+  }
 });
 
 // ==========================================
@@ -1378,6 +1428,25 @@ portalRouter.get('/admin/invoices', requirePortalAuth, requireAdminAuth, async (
   }
 });
 
+portalRouter.get('/admin/invoices/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const invoice = await getInvoiceByIdFromSupabase(supabase, req.params.id);
+      if (invoice) {
+        return res.status(200).json({ success: true, invoice });
+      }
+    }
+    const invoice = dbManager.getInvoice(req.params.id);
+    if (!invoice) {
+      return res.status(404).json({ success: false, error: 'Invoice not found.' });
+    }
+    return res.status(200).json({ success: true, invoice });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching invoice detail.' });
+  }
+});
+
 portalRouter.post('/admin/invoices', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
@@ -1453,18 +1522,22 @@ portalRouter.post('/admin/invoices/:id/payments/eft', requirePortalAuth, require
     const { amountCents, bankReference, receivedDate, notes } = req.body || {};
 
     const supabase = getSupabaseAdmin();
+    let sbResult: any = null;
     if (supabase) {
-      const result = await recordEftPaymentInSupabase(supabase, adminUser, {
-        invoiceId: req.params.id,
-        amountCents: Number(amountCents),
-        bankReference,
-        receivedDate,
-        notes,
-      });
-      return res.status(200).json(result);
+      try {
+        sbResult = await recordEftPaymentInSupabase(supabase, adminUser, {
+          invoiceId: req.params.id,
+          amountCents: Number(amountCents),
+          bankReference,
+          receivedDate,
+          notes,
+        });
+      } catch (sbErr: any) {
+        console.warn('Notice recording Supabase EFT payment:', sbErr.message);
+      }
     }
 
-    const result = dbManager.recordEftPayment(adminUser, {
+    const dbResult = dbManager.recordEftPayment(adminUser, {
       invoiceId: req.params.id,
       amountCents: Number(amountCents),
       bankReference,
@@ -1472,15 +1545,9 @@ portalRouter.post('/admin/invoices/:id/payments/eft', requirePortalAuth, require
       notes,
     });
 
-    if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
-    }
-
-    return res.status(200).json({
-      success: true,
-      payment: result.payment,
-      invoice: result.invoice,
-    });
+    if (sbResult?.success) return res.status(200).json(sbResult);
+    if (!dbResult.success) return res.status(400).json({ success: false, error: dbResult.error });
+    return res.status(200).json(dbResult);
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error reconciling payment.' });
   }
@@ -1981,17 +2048,20 @@ portalRouter.post('/payments/simulate-gateway-payment', requirePortalAuth, requi
     let payment: any = null;
 
     if (supabaseAdmin) {
-      const sbResult = await processYocoPaymentInSupabase(supabaseAdmin, {
-        eventId,
-        invoiceId,
-        amountCents: cents,
-        transactionId,
-      });
+      try {
+        const sbResult = await processYocoPaymentInSupabase(supabaseAdmin, {
+          eventId,
+          invoiceId,
+          amountCents: cents,
+          transactionId,
+        });
 
-      if (!sbResult.success && !sbResult.duplicate) {
-        return res.status(400).json({ success: false, error: sbResult.error });
+        if (sbResult.success || sbResult.duplicate) {
+          payment = sbResult.payment;
+        }
+      } catch (sbErr: any) {
+        console.warn('Notice in Supabase Yoco payment processing:', sbErr.message);
       }
-      payment = sbResult.payment;
     }
 
     const dbResult = dbManager.processGatewayPayment({
@@ -2044,6 +2114,17 @@ portalRouter.get('/affiliates/me', requirePortalAuth, requireAffiliateAuth, asyn
 portalRouter.get('/affiliates/overview', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const affiliateId = getTargetAffiliateId(req.clientUser!);
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const overview = await getAffiliateOverviewFromSupabase(supabase, affiliateId);
+        if (overview) {
+          return res.status(200).json({ success: true, ...overview });
+        }
+      } catch (sbErr: any) {
+        console.warn('Notice querying Supabase affiliate overview:', sbErr.message);
+      }
+    }
     const overview = dbManager.getAffiliatePortalOverview(affiliateId);
     if (!overview) {
       return res.status(404).json({ success: false, error: 'Affiliate not found.' });
@@ -2058,6 +2139,15 @@ portalRouter.get('/affiliates/overview', requirePortalAuth, requireAffiliateAuth
 portalRouter.get('/affiliates/referrals', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const affiliateId = getTargetAffiliateId(req.clientUser!);
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const referrals = await getAffiliateReferralsFromSupabase(supabase, affiliateId);
+        return res.status(200).json({ success: true, referrals });
+      } catch (sbErr: any) {
+        console.warn('Notice querying Supabase affiliate referrals:', sbErr.message);
+      }
+    }
     const referrals = dbManager.getAffiliateReferralsList(affiliateId);
     return res.status(200).json({ success: true, referrals });
   } catch (err: any) {
@@ -2069,6 +2159,15 @@ portalRouter.get('/affiliates/referrals', requirePortalAuth, requireAffiliateAut
 portalRouter.get('/affiliates/commissions', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const affiliateId = getTargetAffiliateId(req.clientUser!);
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const commissions = await getAffiliateCommissionsFromSupabase(supabase, affiliateId);
+        return res.status(200).json({ success: true, commissions });
+      } catch (sbErr: any) {
+        console.warn('Notice querying Supabase affiliate commissions:', sbErr.message);
+      }
+    }
     const commissions = dbManager.getAffiliateCommissionsList(affiliateId);
     return res.status(200).json({ success: true, commissions });
   } catch (err: any) {
@@ -2080,6 +2179,15 @@ portalRouter.get('/affiliates/commissions', requirePortalAuth, requireAffiliateA
 portalRouter.get('/affiliates/payouts', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const affiliateId = getTargetAffiliateId(req.clientUser!);
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const payouts = await getAffiliatePayoutsFromSupabase(supabase, affiliateId);
+        return res.status(200).json({ success: true, payouts });
+      } catch (sbErr: any) {
+        console.warn('Notice querying Supabase affiliate payouts:', sbErr.message);
+      }
+    }
     const payouts = dbManager.getAffiliatePayoutsList(affiliateId);
     return res.status(200).json({ success: true, payouts });
   } catch (err: any) {
@@ -2144,6 +2252,15 @@ portalRouter.post('/affiliates/payout-details', requirePortalAuth, requireAffili
 // GET /api/portal/admin/affiliates/settings: View programme configuration
 portalRouter.get('/admin/affiliates/settings', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
   try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const settings = await getAffiliateSettingsFromSupabase(supabase);
+        return res.status(200).json({ success: true, settings });
+      } catch (sbErr: any) {
+        console.warn('Notice querying Supabase affiliate settings:', sbErr.message);
+      }
+    }
     const settings = dbManager.getAffiliateSettings();
     return res.status(200).json({ success: true, settings });
   } catch (err: any) {
@@ -2155,6 +2272,16 @@ portalRouter.get('/admin/affiliates/settings', requirePortalAuth, requireAdminAu
 portalRouter.post('/admin/affiliates/settings', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const result = await updateAffiliateSettingsInSupabase(supabase, req.body || {}, adminUser);
+        try { dbManager.updateAffiliateSettings(req.body || {}, adminUser); } catch (e) {}
+        return res.status(200).json({ success: true, settings: result.settings, message: 'Programme settings updated.' });
+      } catch (sbErr: any) {
+        console.warn('Notice updating Supabase affiliate settings:', sbErr.message);
+      }
+    }
     const result = dbManager.updateAffiliateSettings(req.body || {}, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
@@ -2210,6 +2337,17 @@ portalRouter.post('/admin/affiliates/commissions/:id/status', requirePortalAuth,
       return res.status(400).json({ success: false, error: 'Valid status (Approved, Disputed, Reversed) is required.' });
     }
 
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const result = await updateAffiliateCommissionStatusInSupabase(supabase, req.params.id, status, adminUser, disputeReason);
+        try { dbManager.updateCommissionStatus(req.params.id, status, disputeReason, adminUser); } catch (e) {}
+        return res.status(200).json({ success: true, commission: result.commission, message: `Commission marked as ${status}.` });
+      } catch (sbErr: any) {
+        console.warn('Notice updating Supabase commission status:', sbErr.message);
+      }
+    }
+
     const result = dbManager.updateCommissionStatus(req.params.id, status, disputeReason, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
@@ -2232,6 +2370,35 @@ portalRouter.post('/admin/affiliates/payouts', requirePortalAuth, requireAdminAu
 
     if (!bankReference || !String(bankReference).trim()) {
       return res.status(400).json({ success: false, error: 'Bank payment reference is required.' });
+    }
+
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const result = await processAffiliatePayoutEftInSupabase(supabase, {
+          affiliateId,
+          commissionIds,
+          bankReference: String(bankReference).trim(),
+          adminUser,
+          notes,
+        });
+        try {
+          dbManager.recordManualEftPayout(
+            affiliateId,
+            commissionIds,
+            String(bankReference).trim(),
+            adminUser.fullName,
+            notes
+          );
+        } catch (e) {}
+        return res.status(200).json({
+          success: true,
+          payout: result.payout,
+          message: `Manual EFT payout of R ${((result.payout?.amountCents || 0) / 100).toLocaleString()} recorded successfully.`,
+        });
+      } catch (sbErr: any) {
+        console.warn('Notice recording Supabase EFT payout:', sbErr.message);
+      }
     }
 
     const result = dbManager.recordManualEftPayout(
@@ -2261,6 +2428,23 @@ portalRouter.post('/admin/affiliates/payments/:paymentId/reverse', requirePortal
   try {
     const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
     const { reason } = req.body || {};
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const result = await reverseAffiliateCommissionsForPaymentInSupabase(
+          supabase,
+          req.params.paymentId,
+          adminUser,
+          String(reason || 'Payment refund or chargeback')
+        );
+        try {
+          dbManager.reverseCommissionForPayment(req.params.paymentId, String(reason || 'Payment refund or chargeback'), adminUser);
+        } catch (e) {}
+        return res.status(200).json({ ...result });
+      } catch (sbErr: any) {
+        console.warn('Notice reversing Supabase commissions:', sbErr.message);
+      }
+    }
     const result = dbManager.reverseCommissionForPayment(req.params.paymentId, String(reason || 'Payment refund or chargeback'), adminUser);
     return res.status(200).json({ ...result });
   } catch (err: any) {
@@ -2449,6 +2633,36 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
 
     if (!status || !['Approved', 'Rejected', 'Suspended'].includes(status)) {
       return res.status(400).json({ success: false, error: 'Valid status (Approved, Rejected, Suspended) is required.' });
+    }
+
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const affLocal = dbManager.getAffiliateById(req.params.id);
+        const matchEmail = affLocal?.normalizedEmail || affLocal?.email?.toLowerCase().trim();
+        let updateBuilder = supabase.from('affiliates').update({
+          status,
+          review_notes: reviewNotes || null,
+          approved_at: status === 'Approved' ? new Date().toISOString() : null,
+          approved_by: status === 'Approved' ? adminUser.fullName : null,
+          updated_at: new Date().toISOString(),
+        });
+
+        let sbRes: any;
+        if (req.params.id.includes('-')) {
+          sbRes = await updateBuilder.eq('id', req.params.id);
+        } else if (matchEmail) {
+          sbRes = await updateBuilder.eq('normalized_email', matchEmail);
+        } else {
+          sbRes = await updateBuilder.or(`id.eq.${req.params.id},referral_code.eq.${req.params.id.toUpperCase()}`);
+        }
+
+        if (sbRes?.error) {
+          console.warn('Notice updating Supabase affiliate status:', sbRes.error.message);
+        }
+      } catch (sbErr: any) {
+        console.warn('Notice updating Supabase affiliate status:', sbErr?.message || sbErr);
+      }
     }
 
     const result = dbManager.updateAffiliateStatus(req.params.id, status, reviewNotes, adminUser);

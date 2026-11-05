@@ -45,6 +45,9 @@ export interface ClientRecord {
   outstandingBalanceCents?: number;
   outstandingBalanceRands?: number;
   lastActivityDate?: string;
+  affiliateId?: string;
+  referralCode?: string;
+  referredAt?: string;
 }
 
 export interface ProjectMilestone {
@@ -316,6 +319,11 @@ export interface ManagementLead {
   approvedBy?: string;
   invitationSentAt?: string;
   convertedClientId?: string;
+  affiliateId?: string;
+  referralCode?: string;
+  affiliateName?: string;
+  attributionLockedAt?: string;
+  source?: string;
   createdAt: string;
   updatedAt: string;
 }

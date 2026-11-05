@@ -1,0 +1,753 @@
+# AVIO CLOUD — LIVE PRODUCTION AUDIT, VERIFICATION & TARGETED CORRECTION
+
+You are working on the existing, deployed AVIO CLOUD platform.
+
+The application is already deployed on Vercel, and the Supabase database migration has already been applied.
+
+Your task is to perform a complete **live production audit, integration verification, targeted correction and end-to-end validation** of the existing platform.
+
+This is NOT a rebuild. Do not replace the application, redesign the interface, or unnecessarily restructure working features.
+
+The objective is to establish whether the deployed platform is genuinely connected, secure, consistent and operational using its actual production infrastructure.
+
+## CORE INSTRUCTIONS
+
+1. Inspect the existing codebase, Supabase schema, database migrations, server routes, authentication, integrations and frontend connections before making changes.
+2. Treat the existing Supabase production database as the authoritative operational data source.
+3. Verify the actual deployed implementation, not merely local code or simulated test results.
+4. Do not assume that a feature works because a function, endpoint or UI component exists.
+5. Do not report a test as successful unless it has actually executed and its result has been verified.
+6. Clearly distinguish between:
+   - Production-tested functionality.
+   - Sandbox-tested functionality.
+   - Local automated tests.
+   - Simulated functionality.
+   - Functionality that could not be verified.
+7. Never expose secrets, API keys, service-role credentials, authentication tokens or private customer information in logs or reports.
+8. Do not make destructive production database changes, delete customer records, create real financial transactions or initiate actual affiliate payouts during testing.
+9. Preserve the existing UI, design, navigation and user experience.
+10. Do not create duplicate tables, services, APIs or migrations where existing implementations can be corrected.
+
+Complete all phases continuously in one implementation process. Do not stop after the audit and leave the necessary corrections for a separate task.
+
+---
+
+# PHASE 1 — LIVE ENVIRONMENT AND ARCHITECTURE AUDIT
+
+Inspect the actual production configuration and establish:
+
+- The Vercel deployment and active application version.
+- The production API and backend configuration.
+- The Supabase project connection.
+- The active database schema and applied migrations.
+- Authentication configuration and redirect URLs.
+- Environment variables and their availability.
+- Server-side versus client-side responsibilities.
+- Existing database services, repositories and API routes.
+
+Verify that the deployed application is using the intended production Supabase project and not a development or preview project.
+
+Check for:
+
+- Missing environment variables.
+- Incorrect production URLs.
+- Incorrect authentication callback URLs.
+- Broken API endpoints.
+- Incorrect database references.
+- Unused or duplicate services.
+- Stale code paths.
+- Incorrect development/production environment detection.
+
+Do not print secret values.
+
+Produce a clear architecture map showing how the Public Website, Admin Portal, Client Portal and Affiliate Portal communicate with the backend and Supabase.
+
+## Critical issue: DatabaseManager fallback
+
+The previous implementation report explicitly mentioned an in-memory `DatabaseManager` fallback in `server/db.ts`, alongside Supabase.
+
+Investigate this thoroughly.
+
+Determine whether the fallback is being used for:
+
+- Operational reads.
+- Operational writes.
+- CRM records.
+- Client records.
+- Affiliate records.
+- Invoices and payments.
+- Commissions.
+- Notifications.
+- Projects and support tickets.
+
+The production application must not silently switch to an in-memory database when Supabase fails.
+
+If Supabase is unavailable, the application must return an appropriate error, log the failure safely and avoid pretending that a write succeeded.
+
+Remove or isolate the in-memory operational fallback from production execution.
+
+Local mocks may remain strictly within isolated development and test environments, provided they cannot be activated accidentally in production.
+
+Do not remove legitimate caching or temporary processing mechanisms that do not act as an alternative source of truth.
+
+Verify that all successful production writes are persisted in Supabase and that subsequent reads retrieve the persisted records.
+
+---
+
+# PHASE 2 — DATABASE INTEGRITY AND SUPABASE SECURITY
+
+Inspect the actual production database, not just the migration files.
+
+Review:
+
+- Tables and relationships.
+- Foreign keys.
+- Unique constraints.
+- Indexes.
+- Check constraints.
+- Database functions.
+- Triggers.
+- RLS policies.
+- Realtime publication.
+- Migration history.
+
+Pay particular attention to the existing structures:
+
+- `management_leads`
+- `client_profiles`
+- `affiliates`
+- `affiliate_referrals`
+- `portal_invitations`
+- `notifications`
+
+Also identify the actual invoice, payment, commission, payout, project and support-ticket tables used by the application.
+
+Reuse existing tables wherever possible.
+
+Verify that records maintain consistent relationships across the entire lifecycle.
+
+For example:
+
+Public enquiry → CRM lead → client conversion → client profile → portal invitation → client authentication → client portal.
+
+Affiliate application → approval → invitation → activation → referral attribution → converted customer → qualifying payment → commission → payout.
+
+Check for orphaned records, duplicate identities, invalid foreign keys and missing relationships.
+
+## RLS verification
+
+Test actual authenticated database access using different user roles.
+
+Verify that:
+
+- Administrators can access authorised administrative records.
+- Clients can access only their own records.
+- Affiliates can access only their own affiliate profile, referral statistics, earnings and payout history.
+- Clients cannot access affiliate financial records.
+- Affiliates cannot access the central CRM.
+- Unauthenticated users cannot access protected records.
+- Users cannot change their own role or elevate their permissions.
+
+Do not rely only on frontend restrictions or API endpoint tests.
+
+Test the actual Supabase RLS policies using appropriately isolated test accounts.
+
+Correct missing or overly permissive policies.
+
+---
+
+# PHASE 3 — AFFILIATE APPLICATION, INVITATION AND ACTIVATION
+
+The previous report verified affiliate application submission and administrator approval, but did not demonstrate the complete invitation and activation process.
+
+Verify the complete workflow.
+
+1. A visitor submits an affiliate application.
+2. The application is saved in Supabase with Pending status.
+3. The administrator sees it in the Affiliate Management section.
+4. The administrator reviews and approves the application.
+5. The system generates or assigns a unique affiliate referral code.
+6. The system creates a secure invitation.
+7. The applicant receives an invitation email.
+8. The applicant opens the invitation.
+9. The invitation token is validated securely.
+10. The applicant sets their own password.
+11. The account is linked to the correct Supabase Auth UUID and affiliate record.
+12. The affiliate becomes Active only after successful acceptance.
+13. The affiliate can log in to the Affiliate Portal.
+14. The affiliate sees their own dashboard and referral information.
+
+Check invitation expiration, token reuse, duplicate invitations, expired links and resend functionality.
+
+Existing Supabase Auth users must be handled safely. Never overwrite an existing user's password, role or unrelated profile.
+
+If email credentials or production email delivery cannot be verified, report this honestly and test using the available email provider's sandbox or test environment.
+
+Verify rejection, suspension, reactivation and archived status as well.
+
+---
+
+# PHASE 4 — AFFILIATE ATTRIBUTION VERIFICATION
+
+The agreed attribution model is:
+
+- Last eligible affiliate click.
+- 30-day attribution window.
+- Attribution is locked when the enquiry is submitted.
+- The customer retains their affiliate attribution when converted from a lead into a client.
+
+Test the following scenarios:
+
+**Scenario A: Single affiliate**
+
+A visitor clicks an affiliate link and submits an enquiry within 30 days. The correct affiliate must receive attribution.
+
+**Scenario B: Last-click attribution**
+
+A visitor clicks Affiliate A's link, then Affiliate B's link, and submits an enquiry within 30 days.
+
+Affiliate B must receive attribution.
+
+**Scenario C: Expired attribution**
+
+A visitor clicks an affiliate link but submits an enquiry after the 30-day attribution window.
+
+The expired affiliate must not receive attribution.
+
+**Scenario D: Attribution locking**
+
+Once the enquiry is submitted, later affiliate clicks must not change the lead's locked attribution.
+
+**Scenario E: Customer conversion**
+
+Convert an attributed lead into a client. Verify that the original affiliate ID, referral code and attribution history remain intact.
+
+**Scenario F: Direct enquiry**
+
+Submit an enquiry without eligible affiliate attribution. The CRM must identify it as Direct.
+
+Verify that attribution decisions are enforced server-side and cannot be manipulated by modifying frontend requests.
+
+---
+
+# PHASE 5 — COMMISSION ENGINE AND FINANCIAL ACCURACY
+
+The agreed commission structure is:
+
+- Commission rate: 20%.
+- Commission calculated on qualifying revenue excluding VAT.
+- South African VAT assumption: 15%.
+- VAT-inclusive revenue must be converted to its VAT-exclusive amount before commission calculation.
+- Initial and recurring qualifying payments are eligible according to programme settings.
+- Partial payments earn proportional commission.
+- Refunds and chargebacks reverse the corresponding commission proportionally.
+- Duplicate payment events must never generate duplicate commissions.
+- Historical commission records must retain the applicable commission-rate snapshot.
+
+Formula:
+
+VAT-exclusive revenue = VAT-inclusive payment ÷ 1.15
+
+Commission = VAT-exclusive qualifying revenue × 20%
+
+Use these test examples:
+
+| Payment | VAT-exclusive amount | Commission |
+|---|---:|---:|
+| R11,500 | R10,000 | R2,000 |
+| R5,750 | R5,000 | R1,000 |
+| R2,875 | R2,500 | R500 |
+| R1,150 | R1,000 | R200 |
+
+Verify the actual commission records saved in Supabase.
+
+Do not simply verify that an invoice was marked paid.
+
+Test:
+
+1. Initial full payment.
+2. Recurring payment.
+3. Partial payment.
+4. Multiple partial payments against one invoice.
+5. Duplicate payment event.
+6. Refund.
+7. Partial refund.
+8. Chargeback.
+9. Commission reversal.
+10. Changes to commission settings after historical commissions have already been created.
+
+Confirm that commission records are generated only after verified qualifying payments.
+
+Verify that invoices alone never generate commissions.
+
+Ensure that self-referrals are prevented.
+
+Check that commission records cannot be duplicated by retries, repeated webhook deliveries or simultaneous payment processing.
+
+Financial history must be preserved. Use reversals and adjustments rather than deleting historical financial records.
+
+---
+
+# PHASE 6 — ACTUAL YOCO PAYMENT INTEGRATION
+
+The previous report referenced a simulated payment endpoint:
+
+`POST /api/portal/payments/simulate-gateway-payment`
+
+This does not prove that the actual Yoco integration works.
+
+Inspect the real Yoco implementation.
+
+Verify:
+
+- Actual checkout session creation.
+- Correct amount and currency.
+- Correct invoice reference.
+- Secure payment confirmation.
+- Webhook endpoint.
+- Webhook signature verification.
+- Webhook event validation.
+- Idempotency.
+- Payment reconciliation.
+- Database persistence.
+- Invoice status updates.
+- Commission generation.
+
+A frontend redirect or success page must never be accepted as proof of payment.
+
+The backend must independently verify payment confirmation through the trusted Yoco integration.
+
+Test duplicate webhook deliveries and invalid signatures.
+
+Where available, use Yoco sandbox/test credentials and actual sandbox webhook events.
+
+Do not initiate real customer charges during testing.
+
+If the application currently uses only simulated gateway payments, correct the implementation where possible, but do not claim live Yoco processing works without valid credentials and a verified real integration.
+
+Clearly document the difference between simulated, sandbox and live payment verification.
+
+---
+
+# PHASE 7 — MANUAL EFT PAYMENT VERIFICATION
+
+Verify the complete manual EFT process.
+
+An administrator must be able to record:
+
+- Invoice.
+- Customer.
+- Amount received.
+- Payment date.
+- EFT reference.
+- Payment method.
+- Internal verification status.
+
+Support partial payments.
+
+Ensure that:
+
+- Payment amounts cannot exceed the outstanding balance without an explicitly supported overpayment process.
+- Duplicate EFT entries are prevented or flagged.
+- Invoice balances update correctly.
+- Payment history remains available.
+- Commissions are generated only from verified qualifying amounts.
+- Commission calculations use the actual collected qualifying revenue.
+
+Test a partial EFT payment followed by a second payment that settles the remaining invoice balance.
+
+Do not create actual payouts during testing.
+
+---
+
+# PHASE 8 — NOTIFICATIONS, EMAIL AND REALTIME
+
+Inspect the actual notification architecture.
+
+The previous migration created `public.notifications` and enabled RLS, but the supplied report did not demonstrate complete recipient-specific access policies.
+
+Verify the recipient model for:
+
+- Administrators.
+- Clients.
+- Affiliates.
+
+Ensure every notification is associated with the correct recipient and cannot be viewed by another user.
+
+Verify the notification lifecycle:
+
+- Notification creation.
+- Database persistence.
+- Recipient access.
+- Read/unread status.
+- Mark as read.
+- Notification updates.
+- Realtime delivery.
+- Correct navigation destination.
+
+Test important events:
+
+- New customer enquiry.
+- New affiliate application.
+- Affiliate approval.
+- Affiliate invitation.
+- Affiliate activation.
+- New invoice.
+- Payment received.
+- Project update.
+- New support ticket.
+- Support ticket response.
+- Commission generated.
+- Commission approved.
+- Affiliate payout recorded.
+
+Verify actual email delivery using the configured provider, including Resend if that is the active provider.
+
+Check delivery errors, failed sends, retries and duplicate notification prevention.
+
+Do not mark an email as successfully delivered merely because an email-sending function returned without an error. Distinguish queued, accepted, delivered, bounced and failed states where supported.
+
+Verify that Supabase Realtime subscriptions are active in the actual portals and that data updates without requiring manual page refreshes.
+
+---
+
+# PHASE 9 — COMPLETE PORTAL WORKFLOW VERIFICATION
+
+Test all four application areas together.
+
+## Public Website
+
+Verify that:
+
+- Enquiries submit successfully.
+- Records are saved in Supabase.
+- CRM receives the correct information.
+- Affiliate attribution is correctly captured.
+- Forms provide accurate success and failure feedback.
+- No fake submission success is displayed.
+
+## Admin Portal
+
+Verify that administrators can:
+
+- View and manage CRM leads.
+- Convert leads into clients.
+- Manage clients.
+- Manage projects.
+- Manage invoices.
+- Record EFT payments.
+- View payment history.
+- Manage affiliate applications.
+- Approve and invite affiliates.
+- Suspend and reactivate affiliates.
+- View commissions.
+- Manage commission approvals.
+- Record affiliate payouts.
+- Manage support tickets.
+- View relevant notifications.
+
+Ensure that all changes persist in Supabase.
+
+## Client Portal
+
+This portal must receive particular attention.
+
+Verify that an authenticated client can:
+
+- Log in securely.
+- View their own dashboard.
+- View their project and project progress.
+- View relevant deliverables and updates.
+- View invoices.
+- View payment history.
+- Make payments through the configured payment integration.
+- View and submit support tickets.
+- Receive notifications.
+- Update permitted profile information.
+- Log out securely.
+
+Verify that the client cannot access another client's data by changing URL parameters, IDs or API request values.
+
+## Affiliate Portal
+
+Verify that an active affiliate can:
+
+- Log in securely.
+- View their profile.
+- Access their referral link and code.
+- View clicks.
+- View referred enquiries.
+- View conversions.
+- View conversion rate.
+- View earned commissions.
+- View pending and approved commissions.
+- View payout history.
+- Update permitted payment details.
+- Receive notifications.
+
+Ensure that an affiliate cannot access the CRM, another affiliate's information or unnecessary customer personal information.
+
+---
+
+# PHASE 10 — AUTHENTICATION AND ROLE ISOLATION
+
+Verify all authentication paths against the real production configuration.
+
+Roles:
+
+- Admin.
+- Client.
+- Affiliate.
+
+Access rules:
+
+- Admin accounts access only the Admin Portal.
+- Active client accounts access the Client Portal.
+- Approved and activated affiliate accounts access the Affiliate Portal.
+- Pending, rejected, suspended or archived affiliates cannot access the active Affiliate Portal.
+- Unauthenticated users cannot access protected portal data.
+
+Test:
+
+- Login.
+- Logout.
+- Session persistence.
+- Session expiration.
+- Password reset.
+- Invitation acceptance.
+- Expired invitation.
+- Invalid token.
+- Direct URL access.
+- API access.
+- Role manipulation attempts.
+- Cross-portal access attempts.
+
+Enforce authorization on the backend and through Supabase RLS.
+
+Do not rely on hiding navigation links or redirecting users in React.
+
+Do not give administrators automatic access to client or affiliate portals.
+
+---
+
+# PHASE 11 — LIVE PRODUCTION RELIABILITY AND ERROR HANDLING
+
+Inspect and correct:
+
+- API error handling.
+- Database connection failures.
+- Authentication failures.
+- Invalid request handling.
+- Rate limiting.
+- Input validation.
+- Duplicate requests.
+- Concurrent updates.
+- Logging.
+- Sensitive-data exposure.
+- Server-side authorization.
+- Database transaction consistency.
+
+Ensure the application fails safely.
+
+Examples:
+
+If Supabase is unavailable, a user must not see a false success message.
+
+If payment confirmation fails, the invoice must not be marked paid.
+
+If an affiliate invitation fails to send, the application must remain in a recoverable state.
+
+If commission processing fails, the payment record must remain accurate and commission processing must be safely retryable.
+
+Use idempotent processing and appropriate database transactions where needed.
+
+Do not introduce unnecessary infrastructure or paid services without a clear requirement.
+
+---
+
+# PHASE 12 — AUTOMATED END-TO-END TESTING
+
+Create or update a comprehensive test suite covering the actual workflows.
+
+The tests must verify real outcomes, including database records and authorization decisions.
+
+At minimum, include:
+
+1. Public enquiry submission.
+2. CRM lead creation.
+3. Direct lead classification.
+4. Affiliate application.
+5. Affiliate approval.
+6. Affiliate invitation.
+7. Invitation acceptance.
+8. Affiliate activation.
+9. Affiliate login.
+10. Last-click attribution.
+11. Attribution expiry.
+12. Attribution locking.
+13. Lead-to-client conversion.
+14. Client invitation and activation.
+15. Client login.
+16. Client data isolation.
+17. Affiliate data isolation.
+18. Admin access restrictions.
+19. Invoice creation.
+20. Actual Yoco sandbox payment confirmation.
+21. Duplicate Yoco webhook.
+22. Invalid webhook signature.
+23. Manual EFT recording.
+24. Partial payments.
+25. Commission calculation.
+26. Commission idempotency.
+27. Refund and reversal.
+28. Affiliate payout recording.
+29. Notification persistence.
+30. Realtime notification delivery.
+31. Email delivery.
+32. Client project updates.
+33. Support ticket workflow.
+34. Supabase failure handling.
+
+Use isolated test records and test accounts.
+
+Do not modify genuine customer financial history or create real payouts.
+
+Tests that cannot run because credentials, provider access or production permissions are unavailable must be marked BLOCKED or NOT VERIFIED, not PASS.
+
+Do not inflate test counts by counting multiple assertions as separate completed workflows.
+
+---
+
+# PHASE 13 — CORRECT CONFIRMED ISSUES
+
+After completing the inspection:
+
+1. List every confirmed issue.
+2. Identify the affected file, function, API endpoint, database table or RLS policy.
+3. Correct the issues directly where safe.
+4. Create additional migrations only where necessary.
+5. Ensure migrations are safe and compatible with existing production data.
+6. Preserve existing functionality.
+7. Run relevant tests after each correction.
+8. Verify that corrections are actually reflected in the deployed application.
+
+Do not blindly reapply migrations that have already been applied.
+
+Do not overwrite production data.
+
+If a production change requires an approval, external credential, DNS change or manual action that you cannot perform, identify it precisely and explain what is needed.
+
+Do not claim that a Vercel deployment, database migration or external configuration has been updated unless you have actually verified the operation.
+
+---
+
+# PHASE 14 — FINAL PRODUCTION ACCEPTANCE REPORT
+
+At completion, generate a detailed report named:
+
+`AVIO_CLOUD_LIVE_PRODUCTION_VERIFICATION_REPORT.md`
+
+The report must include:
+
+### 1. Environment verification
+- Vercel deployment verified.
+- Production Supabase connection verified.
+- Active schema verified.
+- Environment configuration status.
+- Deployment/version information where available.
+
+### 2. Architecture verification
+- Actual data flow.
+- Database source of truth.
+- DatabaseManager fallback findings.
+- Backend and frontend connection status.
+
+### 3. Security verification
+- RLS results.
+- Role isolation.
+- Authentication results.
+- API authorization results.
+- Security issues found and corrected.
+
+### 4. Financial verification
+- Yoco integration status.
+- EFT workflow status.
+- Commission calculation results.
+- Partial payment results.
+- Refund and reversal results.
+- Idempotency results.
+- Payout workflow status.
+
+### 5. Affiliate verification
+- Application.
+- Approval.
+- Invitation.
+- Activation.
+- Login.
+- Attribution.
+- Commission visibility.
+
+### 6. Client Portal verification
+- Authentication.
+- Client isolation.
+- Projects.
+- Invoices.
+- Payments.
+- Support.
+- Notifications.
+
+### 7. Realtime and email verification
+- Supabase Realtime.
+- Notification persistence.
+- Email provider.
+- Actual delivery results.
+
+### 8. Test results
+
+Use these statuses:
+
+- PASS — verified successfully.
+- FAIL — tested and failed.
+- BLOCKED — could not execute due to access, credentials or environment restrictions.
+- NOT VERIFIED — insufficient evidence.
+- SIMULATED — tested using a mock or simulation only.
+
+Include the test name, environment, actual result and relevant evidence.
+
+### 9. Corrections made
+List every corrected issue with the affected files, functions, endpoints or database objects.
+
+### 10. Remaining actions
+List only genuine outstanding issues or external actions required.
+
+### 11. Final assessment
+
+Choose exactly one:
+
+- PRODUCTION READY — all critical workflows and integrations have been verified.
+- CONDITIONALLY READY — core workflows work, but clearly identified non-critical items remain.
+- NOT PRODUCTION READY — one or more critical workflows, integrations or security requirements remain unverified or broken.
+
+Explain the decision using evidence.
+
+---
+
+# FINAL EXECUTION RULE
+
+Do not simply generate another implementation report based on assumptions.
+
+Inspect the existing application and production connections, execute the verification, fix confirmed issues, and rerun the relevant tests.
+
+The goal is one properly integrated AVIO CLOUD platform where:
+
+- The Public Website creates real records.
+- The Admin Portal manages the business.
+- The Client Portal gives customers access to their own live information.
+- The Affiliate Portal manages affiliate activity and earnings.
+- Supabase remains the authoritative source of operational data.
+- Payments are verified before invoices and commissions are updated.
+- Affiliate commissions are accurate and traceable.
+- Notifications and updates sync correctly.
+- Authentication and permissions are enforced at every layer.
+
+**Preserve the current design and working functionality. Do not rebuild the platform. Complete the entire audit and all safe, authorised corrections in one continuous process.**

@@ -302,6 +302,9 @@ export interface ManagementLead {
   approvedBy?: string;
   invitationSentAt?: string;
   convertedClientId?: string;
+  referralCode?: string;
+  source?: string;
+  affiliateId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -1155,10 +1158,10 @@ export class DatabaseManager {
       };
     });
 
-    const subtotalCents = lineItems.reduce((sum, it) => sum + it.totalCents, 0);
+    const subtotalCents = (data as any).subtotalCents !== undefined ? Number((data as any).subtotalCents) : lineItems.reduce((sum, it) => sum + it.totalCents, 0);
     const vatRate = data.vatRatePercent ?? 15;
-    const vatAmountCents = Math.round((subtotalCents * vatRate) / 100);
-    const totalAmountCents = subtotalCents + vatAmountCents;
+    const vatAmountCents = (data as any).vatCents !== undefined ? Number((data as any).vatCents) : Math.round((subtotalCents * vatRate) / 100);
+    const totalAmountCents = (data as any).totalCents !== undefined ? Number((data as any).totalCents) : (subtotalCents + vatAmountCents);
 
     const now = new Date().toISOString();
     const today = now.split('T')[0];
@@ -1222,12 +1225,17 @@ export class DatabaseManager {
     return { success: true, invoice: newInvoice };
   }
 
+  public getInvoice(id: string): ClientInvoice | undefined {
+    if (!id) return undefined;
+    return this.data.invoices.find((i) => i.id === id || i.invoiceNumber === id);
+  }
+
   public sendInvoice(
     invoiceId: string,
     adminUser: { id: string; fullName: string },
     recipientEmail?: string
   ): { success: boolean; invoice?: ClientInvoice; error?: string } {
-    const invoice = this.data.invoices.find((i) => i.id === invoiceId);
+    const invoice = this.getInvoice(invoiceId);
     if (!invoice) return { success: false, error: 'Invoice not found.' };
 
     if (invoice.status === 'Void') {
@@ -1293,7 +1301,7 @@ export class DatabaseManager {
     adminUser: { id: string; fullName: string },
     reason?: string
   ): { success: boolean; invoice?: ClientInvoice; error?: string } {
-    const invoice = this.data.invoices.find((i) => i.id === invoiceId);
+    const invoice = this.getInvoice(invoiceId);
     if (!invoice) return { success: false, error: 'Invoice not found.' };
 
     if (invoice.amountPaidCents > 0) {
@@ -1331,7 +1339,7 @@ export class DatabaseManager {
       notes?: string;
     }
   ): { success: boolean; payment?: PaymentRecord; invoice?: ClientInvoice; error?: string } {
-    const invoice = this.data.invoices.find((i) => i.id === data.invoiceId);
+    const invoice = this.getInvoice(data.invoiceId);
     if (!invoice) return { success: false, error: 'Invoice not found.' };
 
     if (invoice.status === 'Void') {
@@ -1490,7 +1498,7 @@ export class DatabaseManager {
       }
     }
 
-    const invoice = this.data.invoices.find((i) => i.id === data.invoiceId);
+    const invoice = this.getInvoice(data.invoiceId);
     if (!invoice) {
       this.data.webhookLogs.unshift({
         id: `wh_${Date.now()}`,
@@ -1867,7 +1875,7 @@ export class DatabaseManager {
     return this.data.invoices.filter((i) => matchingIds.includes(i.clientId) && i.status !== 'Void');
   }
 
-  public getInvoice(clientId: string, invoiceId: string): ClientInvoice | null {
+  public getClientInvoiceById(clientId: string, invoiceId: string): ClientInvoice | null {
     const invoices = this.getInvoices(clientId);
     return invoices.find((i) => i.id === invoiceId) || null;
   }
@@ -2082,6 +2090,7 @@ export class DatabaseManager {
     preferredContactMethod?: string;
     sourcePage?: string;
     leadType?: 'management' | 'design' | 'project';
+    referralCode?: string;
   }): { success: boolean; lead?: ManagementLead; error?: string } {
     if (!data.fullName?.trim() || !data.email?.trim() || !data.phone?.trim() || !data.requestedService?.trim() || !data.requirements?.trim()) {
       return { success: false, error: 'Full name, email address, phone/WhatsApp, service, and requirements are mandatory.' };
@@ -2094,6 +2103,7 @@ export class DatabaseManager {
 
     const now = new Date().toISOString();
     const leadId = `lead_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+    const cleanRefCode = data.referralCode ? String(data.referralCode).toUpperCase().trim() : undefined;
 
     const newLead: ManagementLead = {
       id: leadId,
@@ -2112,6 +2122,8 @@ export class DatabaseManager {
       internalNotes: '',
       agreementStatus: 'none',
       paymentStatus: 'none',
+      referralCode: cleanRefCode,
+      source: cleanRefCode ? 'affiliate' : 'direct',
       createdAt: now,
       updatedAt: now,
     };
@@ -2289,6 +2301,12 @@ export class DatabaseManager {
       leads = leads.filter((l) => l.status === query.status);
     }
 
+    if ((query as any)?.source === 'affiliate') {
+      leads = leads.filter((l) => Boolean((l as any).affiliateId || (l as any).referralCode));
+    } else if ((query as any)?.source === 'direct') {
+      leads = leads.filter((l) => !(l as any).affiliateId && !(l as any).referralCode);
+    }
+
     const sortBy = query?.sortBy || 'createdAt';
     const sortOrder = query?.sortOrder === 'asc' ? 1 : -1;
 
@@ -2303,7 +2321,18 @@ export class DatabaseManager {
     const limit = Math.max(1, query?.limit || 20);
     const totalCount = leads.length;
     const startIndex = (page - 1) * limit;
-    const paginated = leads.slice(startIndex, startIndex + limit);
+    const paginated = leads.slice(startIndex, startIndex + limit).map((l: any) => {
+      let affName = l.affiliateName;
+      if (!affName && l.affiliateId) {
+        const aff = this.data.affiliates.find((a) => a.id === l.affiliateId);
+        if (aff) affName = aff.fullName;
+      }
+      return {
+        ...l,
+        affiliateName: affName || null,
+        source: (l.affiliateId || l.referralCode || l.source === 'affiliate') ? 'affiliate' : 'direct',
+      };
+    });
 
     return {
       leads: paginated,
@@ -2873,7 +2902,15 @@ export class DatabaseManager {
   // ====================================================================
 
   public getAffiliateById(id: string): AffiliateRecord | undefined {
-    return this.data.affiliates.find((a) => a.id === id);
+    if (!id) return undefined;
+    const clean = id.toLowerCase().trim();
+    return this.data.affiliates.find(
+      (a) =>
+        a.id === id ||
+        a.normalizedEmail === clean ||
+        (a.email && a.email.toLowerCase() === clean) ||
+        (a.referralCode && a.referralCode.toLowerCase() === clean)
+    );
   }
 
   public getAffiliateByEmail(email: string): AffiliateRecord | undefined {
@@ -3172,6 +3209,18 @@ export class DatabaseManager {
     };
 
     this.data.affiliateReferrals.unshift(referral);
+
+    // Lock attribution directly on the management lead in operational memory
+    const targetLead = this.data.managementLeads.find(
+      (l) => (lead.id && l.id === lead.id) || (cleanEmail && l.normalizedEmail === cleanEmail)
+    );
+    if (targetLead) {
+      (targetLead as any).affiliateId = affiliate.id;
+      (targetLead as any).referralCode = affiliate.referralCode;
+      (targetLead as any).affiliateName = affiliate.fullName;
+      (targetLead as any).attributionLockedAt = now;
+      (targetLead as any).source = 'affiliate';
+    }
 
     this.addAuditLog({
       actorId: 'attribution_engine',

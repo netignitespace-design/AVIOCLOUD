@@ -122,12 +122,18 @@ export async function getAdminOverviewFromSupabase(supabase: SupabaseClient) {
 
 export async function getAllManagementLeadsFromSupabase(
   supabase: SupabaseClient,
-  query: { search?: string; status?: string; sortBy?: string; sortOrder?: 'asc' | 'desc'; page?: number; limit?: number }
+  query: { search?: string; status?: string; source?: string; sortBy?: string; sortOrder?: 'asc' | 'desc'; page?: number; limit?: number }
 ) {
   let dbQuery = supabase.from('management_leads').select('*', { count: 'exact' });
 
   if (query.status && query.status !== 'all') {
     dbQuery = dbQuery.eq('status', query.status);
+  }
+
+  if (query.source === 'affiliate') {
+    dbQuery = dbQuery.not('affiliate_id', 'is', null);
+  } else if (query.source === 'direct') {
+    dbQuery = dbQuery.is('affiliate_id', null);
   }
 
   if (query.search) {
@@ -148,6 +154,14 @@ export async function getAllManagementLeadsFromSupabase(
   const { data: rows, count: totalCount, error } = await dbQuery;
   if (error) throw error;
 
+  // Fetch linked affiliates in batch for names
+  const affIds = Array.from(new Set((rows || []).map((r: any) => r.affiliate_id).filter(Boolean)));
+  let affMap = new Map<string, { full_name: string; referral_code: string }>();
+  if (affIds.length > 0) {
+    const { data: affs } = await supabase.from('affiliates').select('id, full_name, referral_code').in('id', affIds);
+    (affs || []).forEach((a: any) => affMap.set(a.id, a));
+  }
+
   // Compute metrics across all leads
   const { data: allStatuses } = await supabase.from('management_leads').select('status');
   const metrics = {
@@ -158,32 +172,40 @@ export async function getAllManagementLeadsFromSupabase(
     activeClients: allStatuses?.filter((l: any) => l.status === 'active_client').length || 0,
   };
 
-  const leads = (rows || []).map((row: any) => ({
-    id: row.id,
-    fullName: row.full_name,
-    email: row.email,
-    normalizedEmail: row.normalized_email || row.email.toLowerCase(),
-    phone: row.phone || '',
-    businessName: row.business_name || '',
-    requestedService: row.requested_service,
-    websiteUrl: row.website_url || '',
-    requirements: row.requirements,
-    preferredContactMethod: row.preferred_contact_method || 'Email',
-    status: row.status,
-    sourcePage: row.source_page || '/managed-hosting',
-    leadType: row.lead_type || 'management',
-    assignedAdminId: row.assigned_admin_id,
-    internalNotes: row.internal_notes || '',
-    agreementStatus: row.agreement_status || 'none',
-    paymentStatus: row.payment_status || 'none',
-    contactedAt: row.contacted_at,
-    approvedAt: row.approved_at,
-    approvedBy: row.approved_by,
-    invitationSentAt: row.invitation_sent_at,
-    convertedClientId: row.converted_client_id,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }));
+  const leads = (rows || []).map((row: any) => {
+    const aff = row.affiliate_id ? affMap.get(row.affiliate_id) : undefined;
+    return {
+      id: row.id,
+      fullName: row.full_name,
+      email: row.email,
+      normalizedEmail: row.normalized_email || row.email.toLowerCase(),
+      phone: row.phone || '',
+      businessName: row.business_name || '',
+      requestedService: row.requested_service,
+      websiteUrl: row.website_url || '',
+      requirements: row.requirements,
+      preferredContactMethod: row.preferred_contact_method || 'Email',
+      status: row.status,
+      sourcePage: row.source_page || '/managed-hosting',
+      leadType: row.lead_type || 'management',
+      assignedAdminId: row.assigned_admin_id,
+      internalNotes: row.internal_notes || '',
+      agreementStatus: row.agreement_status || 'none',
+      paymentStatus: row.payment_status || 'none',
+      contactedAt: row.contacted_at,
+      approvedAt: row.approved_at,
+      approvedBy: row.approved_by,
+      invitationSentAt: row.invitation_sent_at,
+      convertedClientId: row.converted_client_id,
+      affiliateId: row.affiliate_id || null,
+      referralCode: row.referral_code || aff?.referral_code || null,
+      affiliateName: aff?.full_name || null,
+      attributionLockedAt: row.attribution_locked_at || null,
+      source: row.source || (row.affiliate_id ? 'affiliate' : 'direct'),
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  });
 
   return {
     leads,
@@ -198,6 +220,12 @@ export async function getManagementLeadFromSupabase(supabase: SupabaseClient, id
   const { data: lead, error } = await supabase.from('management_leads').select('*').eq('id', id).maybeSingle();
   if (error) throw error;
   if (!lead) return null;
+
+  let affiliateName: string | null = null;
+  if (lead.affiliate_id) {
+    const { data: aff } = await supabase.from('affiliates').select('full_name').eq('id', lead.affiliate_id).maybeSingle();
+    if (aff) affiliateName = aff.full_name;
+  }
 
   return {
     lead: {
@@ -223,6 +251,11 @@ export async function getManagementLeadFromSupabase(supabase: SupabaseClient, id
       approvedBy: lead.approved_by,
       invitationSentAt: lead.invitation_sent_at,
       convertedClientId: lead.converted_client_id,
+      affiliateId: lead.affiliate_id || null,
+      referralCode: lead.referral_code || null,
+      affiliateName,
+      attributionLockedAt: lead.attribution_locked_at || null,
+      source: lead.source || (lead.affiliate_id ? 'affiliate' : 'direct'),
       createdAt: lead.created_at,
       updatedAt: lead.updated_at,
     },
@@ -273,17 +306,44 @@ export async function inviteManagementLeadInSupabase(supabase: SupabaseClient, i
   const { data: lead, error: fetchErr } = await supabase.from('management_leads').select('*').eq('id', id).single();
   if (fetchErr || !lead) throw new Error('Lead not found');
 
+  // Check if lead was referred by an affiliate (either via column or affiliate_referrals table)
+  let affiliateId = lead.affiliate_id || null;
+  let referralCode = lead.referral_code || null;
+
+  if (!affiliateId) {
+    const { data: refRecord } = await supabase
+      .from('affiliate_referrals')
+      .select('affiliate_id, referral_code')
+      .or(`lead_id.eq.${lead.id},lead_email.eq.${lead.email.toLowerCase().trim()}`)
+      .maybeSingle();
+    if (refRecord) {
+      affiliateId = refRecord.affiliate_id;
+      referralCode = refRecord.referral_code;
+    }
+  }
+
   let clientId = lead.converted_client_id;
   if (!clientId) {
     // Check if client_profiles already has this email
     const { data: existingClient } = await supabase
       .from('client_profiles')
-      .select('id')
+      .select('id, affiliate_id, referral_code')
       .eq('email', lead.email.toLowerCase().trim())
       .maybeSingle();
 
     if (existingClient) {
       clientId = existingClient.id;
+      // If client didn't have affiliate linked yet, preserve it
+      if (affiliateId && !existingClient.affiliate_id) {
+        await supabase
+          .from('client_profiles')
+          .update({
+            affiliate_id: affiliateId,
+            referral_code: referralCode,
+            referred_at: lead.created_at || new Date().toISOString(),
+          })
+          .eq('id', clientId);
+      }
     } else {
       const { data: newClient, error: clientErr } = await supabase
         .from('client_profiles')
@@ -294,6 +354,9 @@ export async function inviteManagementLeadInSupabase(supabase: SupabaseClient, i
           phone: lead.phone || '',
           status: 'Active',
           portal_status: 'Invited',
+          affiliate_id: affiliateId,
+          referral_code: referralCode,
+          referred_at: affiliateId ? (lead.created_at || new Date().toISOString()) : null,
         })
         .select('id')
         .single();
@@ -303,7 +366,23 @@ export async function inviteManagementLeadInSupabase(supabase: SupabaseClient, i
     }
   }
 
+  // Update affiliate_referrals to link the converted client_id
+  if (affiliateId) {
+    await supabase
+      .from('affiliate_referrals')
+      .update({
+        client_id: clientId,
+        status: 'Active Client',
+        converted_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .or(`lead_id.eq.${lead.id},lead_email.eq.${lead.email.toLowerCase().trim()}`);
+  }
+
   const token = `inv_${crypto.randomBytes(24).toString('hex')}`;
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+  // Insert into portal_invitations
   await supabase.from('portal_invitations').insert({
     client_id: clientId,
     email: lead.email.toLowerCase().trim(),
@@ -311,19 +390,74 @@ export async function inviteManagementLeadInSupabase(supabase: SupabaseClient, i
     status: 'pending',
   });
 
+  // Also insert into client_invitations table for compatibility
+  try {
+    await supabase.from('client_invitations').insert({
+      lead_id: lead.id,
+      client_id: clientId,
+      email: lead.email.toLowerCase().trim(),
+      invite_token: token,
+      status: 'pending',
+      expires_at: expiresAt,
+      created_by: 'Operations Admin',
+    });
+  } catch (invErr) {
+    // client_invitations optional table fallback
+  }
+
   await supabase
     .from('management_leads')
     .update({
       status: 'invitation_sent',
       invitation_sent_at: new Date().toISOString(),
       converted_client_id: clientId,
+      affiliate_id: affiliateId,
+      referral_code: referralCode,
       updated_at: new Date().toISOString(),
     })
     .eq('id', id);
 
+  const inviteLink = `/login?invite_token=${token}`;
+
+  // Dispatch invitation email via Resend if API key is present
+  const resendApiKey = process.env.RESEND_API_KEY;
+  if (resendApiKey) {
+    try {
+      const appUrl = process.env.APP_URL || 'https://aviocloud.co.za';
+      await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${resendApiKey}`,
+        },
+        body: JSON.stringify({
+          from: 'AVIO CLOUD Operations <onboarding@resend.dev>',
+          to: [lead.email.toLowerCase().trim()],
+          subject: 'Activate Your AVIO CLOUD Client Portal Account',
+          text: `Welcome to AVIO CLOUD, ${lead.full_name}!\n\nYour management client account for ${lead.business_name || 'your business'} has been approved.\n\nPlease activate your client portal account by setting your password using this secure link:\n${appUrl}${inviteLink}\n\nThis single-use invitation is valid for 7 days.\n\nAVIO CLOUD Engineering`,
+        }),
+      });
+    } catch (mailErr) {
+      console.warn('Notice sending client invitation email via Resend:', mailErr);
+    }
+  }
+
+  // Create persistent notification for admin
+  try {
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'lead',
+      title: 'Client Invitation Dispatched',
+      message: `Issued secure onboarding invitation to ${lead.email} for client ${lead.business_name || lead.full_name}.`,
+      link: '/admin/clients',
+    });
+  } catch (notifErr) {
+    console.warn('Notice creating admin notification in Supabase:', notifErr);
+  }
+
   return {
     success: true,
-    inviteLink: `/login?invitation=${token}`,
+    inviteLink,
     token,
     clientId,
   };
@@ -1029,7 +1163,7 @@ export async function createInvoiceInSupabase(
   }
 
   const { count } = await supabase.from('invoices').select('*', { count: 'exact', head: true });
-  const nextNum = `INV-2026-${String((count || 0) + 1).padStart(3, '0')}`;
+  const nextNum = data.invoiceNumber || data.number || `INV-2026-${String((count || 0) + 1).padStart(3, '0')}`;
 
   const rawItems = Array.isArray(data.items) && data.items.length > 0 ? data.items : [];
   const items = rawItems.map((it: any) => {
@@ -1051,10 +1185,10 @@ export async function createInvoiceInSupabase(
     throw new Error('At least one valid line item is required.');
   }
 
-  const subtotalCents = items.reduce((s: number, it: any) => s + it.totalCents, 0);
+  const subtotalCents = data.subtotalCents !== undefined ? Number(data.subtotalCents) : items.reduce((s: number, it: any) => s + it.totalCents, 0);
   const vatRatePercent = data.vatRatePercent !== undefined ? Number(data.vatRatePercent) : 15;
-  const vatAmountCents = Math.round((subtotalCents * vatRatePercent) / 100);
-  const totalAmountCents = subtotalCents + vatAmountCents;
+  const vatAmountCents = data.vatCents !== undefined ? Number(data.vatCents) : Math.round((subtotalCents * vatRatePercent) / 100);
+  const totalAmountCents = data.totalCents !== undefined ? Number(data.totalCents) : (subtotalCents + vatAmountCents);
   const remainingBalanceCents = totalAmountCents;
   const amountPaidCents = 0;
 
@@ -1255,6 +1389,34 @@ export async function recordEftPaymentInSupabase(
     .single();
 
   if (updateErr) throw updateErr;
+
+  // Trigger affiliate commission calculation in Supabase (20% of collected revenue excl. VAT)
+  try {
+    await triggerAffiliateCommissionInSupabase(supabase, paymentRow, updatedInvoice);
+  } catch (commErr) {
+    console.warn('Notice calculating affiliate commission on EFT payment:', commErr);
+  }
+
+  // Create persistent notifications for admin and client
+  try {
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'payment',
+      title: 'Payment Received',
+      message: `EFT payment of R ${(amountCents / 100).toFixed(2)} recorded on invoice ${invoice.invoice_number}.`,
+      link: '/admin/billing',
+    });
+    await createNotificationInSupabase(supabase, {
+      clientId: invoice.client_id,
+      role: 'client',
+      type: 'payment',
+      title: 'Payment Confirmed',
+      message: `Your payment of R ${(amountCents / 100).toFixed(2)} on invoice ${invoice.invoice_number} has been confirmed.`,
+      link: '/portal/billing',
+    });
+  } catch (notifErr) {
+    console.warn('Notice creating payment notification in Supabase:', notifErr);
+  }
 
   return {
     success: true,
@@ -1774,11 +1936,21 @@ export async function getClientInvoicesFromSupabase(supabase: SupabaseClient, cl
 }
 
 export async function getInvoiceByIdFromSupabase(supabase: SupabaseClient, id: string) {
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('invoices')
-    .select('*, invoice_items(*), client_profiles(id, business_name, contact_name, email)')
+    .select('*, invoice_items(*), client_profiles(business_name, contact_name, email)')
     .eq('id', id)
     .maybeSingle();
+
+  if (!data) {
+    const res = await supabase
+      .from('invoices')
+      .select('*, invoice_items(*), client_profiles(business_name, contact_name, email)')
+      .eq('invoice_number', id)
+      .maybeSingle();
+    data = res.data;
+    error = res.error;
+  }
 
   if (error || !data) return null;
 
@@ -1848,11 +2020,18 @@ export async function processYocoPaymentInSupabase(
   }
 
   // 2. Fetch target invoice from Supabase
-  const { data: invoice, error: invErr } = await supabase
+  const isInvoiceUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.invoiceId);
+  let invQuery = supabase
     .from('invoices')
-    .select('*, client_profiles(business_name, contact_name, email)')
-    .eq('id', data.invoiceId)
-    .single();
+    .select('*, client_profiles(business_name, contact_name, email)');
+
+  if (isInvoiceUuid) {
+    invQuery = invQuery.or(`id.eq.${data.invoiceId},invoice_number.eq.${data.invoiceId}`);
+  } else {
+    invQuery = invQuery.eq('invoice_number', data.invoiceId);
+  }
+
+  const { data: invoice, error: invErr } = await invQuery.maybeSingle();
 
   if (invErr || !invoice) {
     return { success: false, error: `Invoice "${data.invoiceId}" not found in database.` };
@@ -1915,7 +2094,7 @@ export async function processYocoPaymentInSupabase(
   }
 
   // 5. Update Invoice Balance & Status in Supabase
-  const { error: updateErr } = await supabase
+  const { data: updatedInvoice, error: updateErr } = await supabase
     .from('invoices')
     .update({
       amount_paid_cents: newAmountPaid,
@@ -1925,11 +2104,41 @@ export async function processYocoPaymentInSupabase(
       payment_method: 'Yoco',
       updated_at: new Date().toISOString(),
     })
-    .eq('id', invoice.id);
+    .eq('id', invoice.id)
+    .select('*, client_profiles(business_name, contact_name, email)')
+    .single();
 
   if (updateErr) {
     console.error('Error updating invoice status after Yoco payment:', updateErr);
     return { success: false, error: updateErr.message };
+  }
+
+  // Trigger affiliate commission calculation in Supabase
+  try {
+    await triggerAffiliateCommissionInSupabase(supabase, paymentRow, updatedInvoice || invoice);
+  } catch (commErr) {
+    console.warn('Notice calculating affiliate commission on Yoco payment:', commErr);
+  }
+
+  // Create persistent notifications for admin and client
+  try {
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'payment',
+      title: 'Online Payment Reconciled',
+      message: `Yoco payment of R ${(paymentAmountCents / 100).toFixed(2)} received on invoice ${invoice.invoice_number}.`,
+      link: '/admin/billing',
+    });
+    await createNotificationInSupabase(supabase, {
+      clientId: invoice.client_id,
+      role: 'client',
+      type: 'payment',
+      title: 'Payment Successful',
+      message: `Your payment of R ${(paymentAmountCents / 100).toFixed(2)} on invoice ${invoice.invoice_number} has been received.`,
+      link: '/portal/billing',
+    });
+  } catch (notifErr) {
+    console.warn('Notice creating Yoco payment notification in Supabase:', notifErr);
   }
 
   return {
@@ -2238,4 +2447,1007 @@ export async function bulkDeleteAffiliatesInSupabase(
     blocked,
   };
 }
+
+// ====================================================================
+// 10. Persistent Supabase Notifications & Live Synchronization
+// ====================================================================
+
+export async function createNotificationInSupabase(
+  supabase: SupabaseClient,
+  params: {
+    userId?: string;
+    clientId?: string;
+    affiliateId?: string;
+    role: 'admin' | 'client' | 'affiliate';
+    type: string;
+    title: string;
+    message: string;
+    link?: string;
+    metadata?: Record<string, any>;
+  }
+) {
+  try {
+    const { data, error } = await supabase
+      .from('notifications')
+      .insert({
+        user_id: params.userId || null,
+        client_id: params.clientId || null,
+        affiliate_id: params.affiliateId || null,
+        role: params.role,
+        type: params.type,
+        title: params.title,
+        message: params.message,
+        link: params.link || null,
+        metadata: params.metadata || {},
+        read: false,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      console.warn('Notice creating persistent notification in Supabase:', error.message);
+      return null;
+    }
+    return data;
+  } catch (err) {
+    console.warn('Notice: notification creation skipped:', err);
+    return null;
+  }
+}
+
+export async function getUserNotificationsFromSupabase(
+  supabase: SupabaseClient,
+  query: { role: 'admin' | 'client' | 'affiliate'; userId?: string; targetId?: string; limit?: number }
+) {
+  let dbQuery = supabase.from('notifications').select('*').order('created_at', { ascending: false });
+
+  if (query.role === 'admin') {
+    dbQuery = dbQuery.eq('role', 'admin');
+  } else if (query.role === 'client') {
+    if (query.targetId && query.userId) {
+      dbQuery = dbQuery.or(`client_id.eq.${query.targetId},user_id.eq.${query.userId}`);
+    } else if (query.targetId) {
+      dbQuery = dbQuery.eq('client_id', query.targetId);
+    } else if (query.userId) {
+      dbQuery = dbQuery.eq('user_id', query.userId);
+    }
+  } else if (query.role === 'affiliate') {
+    if (query.targetId && query.userId) {
+      dbQuery = dbQuery.or(`affiliate_id.eq.${query.targetId},user_id.eq.${query.userId}`);
+    } else if (query.targetId) {
+      dbQuery = dbQuery.eq('affiliate_id', query.targetId);
+    } else if (query.userId) {
+      dbQuery = dbQuery.eq('user_id', query.userId);
+    }
+  }
+
+  const { data, error } = await dbQuery.limit(query.limit || 30);
+  if (error) throw error;
+  return data || [];
+}
+
+export async function markNotificationReadInSupabase(
+  supabase: SupabaseClient,
+  notificationId: string,
+  userCheck?: { userId?: string; clientId?: string; affiliateId?: string; role?: string }
+) {
+  let updateQuery = supabase
+    .from('notifications')
+    .update({
+      read: true,
+      read_at: new Date().toISOString(),
+    })
+    .eq('id', notificationId);
+
+  const { data, error } = await updateQuery.select().single();
+  if (error) throw error;
+  return { success: true, notification: data };
+}
+
+// ====================================================================
+// 11. Authoritative Affiliate Commission Engine (20% Net Revenue)
+// ====================================================================
+
+export async function triggerAffiliateCommissionInSupabase(
+  supabase: SupabaseClient,
+  payment: any,
+  invoice: any
+) {
+  try {
+    const paymentId = String(payment.id || payment.paymentId || '');
+    const invoiceId = String(invoice.id || '');
+    const invoiceNumber = invoice.invoice_number || invoice.invoiceNumber || 'INV';
+    const amountCents = Number(payment.amount_cents || payment.amountCents || 0);
+    const clientId = String(invoice.client_id || payment.client_id || '');
+    const vatRate = Number(invoice.vat_rate_percent ?? invoice.vatRatePercent ?? 15);
+
+    if (!paymentId || amountCents <= 0) return null;
+
+    // Check if programme is enabled in settings
+    const { data: settings } = await supabase
+      .from('affiliate_settings')
+      .select('commission_rate, programme_enabled')
+      .maybeSingle();
+
+    if (settings && settings.programme_enabled === false) {
+      return null;
+    }
+
+    // Lookup affiliate referral for this client
+    let referral: any = null;
+    if (clientId) {
+      const { data: refByClient } = await supabase
+        .from('affiliate_referrals')
+        .select('*')
+        .eq('client_id', clientId)
+        .maybeSingle();
+      referral = refByClient;
+    }
+
+    if (!referral) {
+      // Check client_profiles for affiliate_id or email
+      const { data: client } = await supabase
+        .from('client_profiles')
+        .select('id, email, affiliate_id, referral_code')
+        .eq('id', clientId)
+        .maybeSingle();
+
+      if (client?.affiliate_id) {
+        const { data: refByAff } = await supabase
+          .from('affiliate_referrals')
+          .select('*')
+          .eq('affiliate_id', client.affiliate_id)
+          .eq('client_id', clientId)
+          .maybeSingle();
+        referral = refByAff;
+        if (!referral) {
+          const { data: refByEmail } = await supabase
+            .from('affiliate_referrals')
+            .select('*')
+            .eq('lead_email', client.email.toLowerCase().trim())
+            .maybeSingle();
+          referral = refByEmail;
+        }
+      } else if (client?.email) {
+        const { data: refByEmail } = await supabase
+          .from('affiliate_referrals')
+          .select('*')
+          .eq('lead_email', client.email.toLowerCase().trim())
+          .maybeSingle();
+        referral = refByEmail;
+      }
+    }
+
+    if (!referral) return null;
+
+    // Check if affiliate is approved
+    const { data: affiliate } = await supabase
+      .from('affiliates')
+      .select('id, full_name, email, status, referral_code')
+      .eq('id', referral.affiliate_id)
+      .maybeSingle();
+
+    if (!affiliate || affiliate.status !== 'Approved') return null;
+
+    // Idempotency: check if commission already recorded for (affiliate_id, payment_id)
+    const { data: existingComm } = await supabase
+      .from('affiliate_commissions')
+      .select('*')
+      .eq('affiliate_id', affiliate.id)
+      .eq('payment_id', paymentId)
+      .maybeSingle();
+
+    if (existingComm) {
+      return existingComm;
+    }
+
+    // Exact VAT Math: Net revenue = Gross collected / 1.15
+    const vatFactor = 1 + vatRate / 100;
+    const qualifyingAmountCents = Math.round(amountCents / vatFactor);
+    const commissionRate = Number(settings?.commission_rate || 0.20);
+    const commissionAmountCents = Math.round(qualifyingAmountCents * commissionRate);
+
+    if (commissionAmountCents <= 0) return null;
+
+    const { data: newCommission, error: commErr } = await supabase
+      .from('affiliate_commissions')
+      .insert({
+        affiliate_id: affiliate.id,
+        referral_id: referral.id,
+        payment_id: paymentId,
+        invoice_id: invoiceId,
+        invoice_number: invoiceNumber,
+        qualifying_amount_cents: qualifyingAmountCents,
+        commission_rate: commissionRate,
+        commission_amount_cents: commissionAmountCents,
+        currency: 'ZAR',
+        status: 'Pending',
+      })
+      .select()
+      .single();
+
+    if (commErr) {
+      console.error('Error inserting affiliate commission into Supabase:', commErr);
+      return null;
+    }
+
+    // Update referral status to Active Client and converted_at
+    await supabase
+      .from('affiliate_referrals')
+      .update({
+        status: 'Active Client',
+        client_id: clientId,
+        converted_at: referral.converted_at || new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', referral.id);
+
+    // Audit log
+    await supabase.from('audit_logs').insert({
+      actor_name: 'Commission Engine',
+      actor_role: 'system',
+      target_type: 'payment',
+      target_id: newCommission.id,
+      action: 'AFFILIATE_COMMISSION_GENERATED',
+      description: `Generated ${Math.round(commissionRate * 100)}% affiliate commission of R ${(commissionAmountCents / 100).toFixed(2)} for ${affiliate.full_name}`,
+      metadata: {
+        affiliateId: affiliate.id,
+        paymentId,
+        invoiceId,
+        qualifyingAmountCents,
+        commissionAmountCents,
+        vatRate,
+      },
+    });
+
+    // Persistent notification for affiliate
+    await createNotificationInSupabase(supabase, {
+      affiliateId: affiliate.id,
+      role: 'affiliate',
+      type: 'commission',
+      title: 'New Commission Earned',
+      message: `You earned R ${(commissionAmountCents / 100).toFixed(2)} on client invoice ${invoiceNumber} (Pending review).`,
+      link: '/affiliate/commissions',
+    });
+
+    return newCommission;
+  } catch (err: any) {
+    console.error('Error in triggerAffiliateCommissionInSupabase:', err);
+    return null;
+  }
+}
+
+// 12. Affiliate Referral & Click Attribution Engine
+
+export async function recordAffiliateReferralInSupabase(
+  supabase: SupabaseClient,
+  referralCode: string,
+  lead: { id?: string; name: string; email: string; service: string }
+) {
+  const cleanCode = referralCode?.toUpperCase()?.trim();
+  if (!cleanCode) return { success: false, error: 'Missing referral code.' };
+
+  const { data: affiliate } = await supabase
+    .from('affiliates')
+    .select('id, full_name, email, normalized_email, status, referral_code')
+    .eq('referral_code', cleanCode)
+    .maybeSingle();
+
+  if (!affiliate || affiliate.status !== 'Approved') {
+    return { success: false, error: 'Invalid or inactive referral code.' };
+  }
+
+  const cleanEmail = lead.email?.toLowerCase()?.trim();
+  if (cleanEmail && affiliate.normalized_email === cleanEmail) {
+    return { success: false, error: 'Self-referral is not permitted.' };
+  }
+
+  // Check if this lead or this email has already been locked in affiliate_referrals
+  const { data: existingRef } = await supabase
+    .from('affiliate_referrals')
+    .select('*')
+    .or(`lead_id.eq.${lead.id || 'none'},lead_email.eq.${cleanEmail}`)
+    .maybeSingle();
+
+  if (existingRef) {
+    return { success: true, referral: existingRef, locked: true };
+  }
+
+  const now = new Date().toISOString();
+  const { data: newRef, error: refErr } = await supabase
+    .from('affiliate_referrals')
+    .insert({
+      affiliate_id: affiliate.id,
+      referral_code: affiliate.referral_code,
+      lead_id: lead.id || null,
+      lead_name: lead.name,
+      lead_email: cleanEmail,
+      service_requested: lead.service,
+      status: 'Lead',
+      referred_at: now,
+    })
+    .select()
+    .single();
+
+  if (refErr) {
+    console.error('Error recording affiliate referral in Supabase:', refErr);
+    return { success: false, error: refErr.message };
+  }
+
+  // Also update management_leads to record affiliate attribution
+  if (lead.id) {
+    await supabase
+      .from('management_leads')
+      .update({
+        affiliate_id: affiliate.id,
+        referral_code: affiliate.referral_code,
+        attribution_locked_at: now,
+        source: 'affiliate',
+      })
+      .eq('id', lead.id);
+  }
+
+  return { success: true, referral: newRef };
+}
+
+export async function trackAffiliateClickInSupabase(
+  supabase: SupabaseClient,
+  referralCode: string,
+  landingPage: string = '/',
+  sessionRef?: string,
+  ip?: string
+) {
+  const cleanCode = referralCode?.toUpperCase()?.trim();
+  if (!cleanCode) return { success: false, error: 'Missing referral code.' };
+
+  const { data: affiliate } = await supabase
+    .from('affiliates')
+    .select('id, referral_code, status')
+    .eq('referral_code', cleanCode)
+    .maybeSingle();
+
+  if (!affiliate || affiliate.status !== 'Approved') {
+    return { success: false, error: 'Invalid or inactive referral code.' };
+  }
+
+  const now = new Date();
+  const attributionExpiry = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  const ipHash = ip ? crypto.createHash('sha256').update(ip).digest('hex').substring(0, 16) : undefined;
+
+  const { data: click, error: clkErr } = await supabase
+    .from('affiliate_clicks')
+    .insert({
+      affiliate_id: affiliate.id,
+      referral_code: affiliate.referral_code,
+      landing_page: landingPage || '/',
+      session_ref: sessionRef || null,
+      ip_hash: ipHash || null,
+      attribution_expiry: attributionExpiry,
+    })
+    .select()
+    .single();
+
+  if (clkErr) {
+    console.warn('Notice saving affiliate click to Supabase:', clkErr.message);
+  }
+
+  return { success: true, affiliateId: affiliate.id };
+}
+
+// 13. Affiliate Portal Live Data Functions
+
+export async function getAffiliateOverviewFromSupabase(
+  supabase: SupabaseClient,
+  affiliateId: string
+) {
+  const [
+    { data: affiliate, error: affErr },
+    { count: clicksCount, error: clkErr },
+    { data: referrals, error: refErr },
+    { data: commissions, error: comErr },
+    { data: payouts, error: payErr },
+  ] = await Promise.all([
+    supabase.from('affiliates').select('*').eq('id', affiliateId).single(),
+    supabase.from('affiliate_clicks').select('*', { count: 'exact', head: true }).eq('affiliate_id', affiliateId),
+    supabase.from('affiliate_referrals').select('*').eq('affiliate_id', affiliateId),
+    supabase.from('affiliate_commissions').select('*').eq('affiliate_id', affiliateId),
+    supabase.from('affiliate_payouts').select('*').eq('affiliate_id', affiliateId),
+  ]);
+
+  if (affErr || !affiliate) throw new Error('Affiliate record not found.');
+
+  const refList = referrals || [];
+  const comList = commissions || [];
+  const payList = payouts || [];
+
+  const totalReferrals = refList.length;
+  const convertedCount = refList.filter((r) => r.status === 'Active Client' || r.status === 'Completed').length;
+  const conversionRate = totalReferrals > 0 ? ((convertedCount / totalReferrals) * 100).toFixed(1) : '0.0';
+
+  const pendingCents = comList.filter((c) => c.status === 'Pending').reduce((s, c) => s + (Number(c.commission_amount_cents) || 0), 0);
+  const approvedCents = comList.filter((c) => c.status === 'Approved').reduce((s, c) => s + (Number(c.commission_amount_cents) || 0), 0);
+  const paidCents = comList.filter((c) => c.status === 'Paid').reduce((s, c) => s + (Number(c.commission_amount_cents) || 0), 0);
+  const totalEarnedCents = approvedCents + paidCents;
+
+  return {
+    affiliate: {
+      id: affiliate.id,
+      fullName: affiliate.full_name,
+      email: affiliate.email,
+      referralCode: affiliate.referral_code,
+      status: affiliate.status,
+    },
+    metrics: {
+      totalClicks: clicksCount || 0,
+      totalReferrals,
+      conversions: convertedCount,
+      conversionRate: `${conversionRate}%`,
+      availableBalanceCents: approvedCents,
+      availableBalanceRands: (approvedCents / 100).toFixed(2),
+      pendingCommissionCents: pendingCents,
+      pendingCommissionRands: (pendingCents / 100).toFixed(2),
+      paidCommissionCents: paidCents,
+      paidCommissionRands: (paidCents / 100).toFixed(2),
+      totalEarnedCents,
+      totalEarnedRands: (totalEarnedCents / 100).toFixed(2),
+    },
+    recentReferrals: refList.slice(0, 5).map((r, idx) => ({
+      id: r.id,
+      referralMasked: `Client Inquiry #${String(idx + 1).padStart(3, '0')}`,
+      serviceRequested: r.service_requested,
+      status: r.status,
+      referredAt: r.referred_at,
+    })),
+    recentCommissions: comList.slice(0, 5).map((c) => ({
+      id: c.id,
+      invoiceNumber: c.invoice_number,
+      qualifyingAmountCents: Number(c.qualifying_amount_cents),
+      commissionAmountCents: Number(c.commission_amount_cents),
+      status: c.status,
+      createdAt: c.created_at,
+    })),
+  };
+}
+
+export async function getAffiliateReferralsFromSupabase(
+  supabase: SupabaseClient,
+  affiliateId: string
+) {
+  const { data, error } = await supabase
+    .from('affiliate_referrals')
+    .select('*')
+    .eq('affiliate_id', affiliateId)
+    .order('referred_at', { ascending: false });
+
+  if (error) throw error;
+
+  return (data || []).map((r, idx) => ({
+    id: r.id,
+    referralCode: r.referral_code,
+    maskedClient: `Customer #${String(idx + 1).padStart(3, '0')} · ${r.service_requested || 'Service'}`,
+    serviceRequested: r.service_requested,
+    status: r.status,
+    referredAt: r.referred_at,
+    convertedAt: r.converted_at,
+  }));
+}
+
+export async function getAffiliateCommissionsFromSupabase(
+  supabase: SupabaseClient,
+  affiliateId?: string
+) {
+  let dbQuery = supabase
+    .from('affiliate_commissions')
+    .select('*, affiliates(full_name, email, referral_code)')
+    .order('created_at', { ascending: false });
+
+  if (affiliateId) {
+    dbQuery = dbQuery.eq('affiliate_id', affiliateId);
+  }
+
+  const { data, error } = await dbQuery;
+  if (error) throw error;
+
+  return (data || []).map((c: any) => ({
+    id: c.id,
+    affiliateId: c.affiliate_id,
+    affiliateName: c.affiliates?.full_name || 'Affiliate Partner',
+    referralCode: c.affiliates?.referral_code || '',
+    invoiceId: c.invoice_id,
+    invoiceNumber: c.invoice_number,
+    paymentId: c.payment_id,
+    qualifyingAmountCents: Number(c.qualifying_amount_cents),
+    commissionRate: Number(c.commission_rate),
+    commissionAmountCents: Number(c.commission_amount_cents),
+    currency: c.currency,
+    status: c.status,
+    disputeReason: c.dispute_reason,
+    approvedAt: c.approved_at,
+    payoutId: c.payout_id,
+    createdAt: c.created_at,
+  }));
+}
+
+export async function updateAffiliateCommissionStatusInSupabase(
+  supabase: SupabaseClient,
+  commissionId: string,
+  status: 'Approved' | 'Disputed' | 'Reversed',
+  adminUser: { fullName: string },
+  reason?: string
+) {
+  const updatePayload: any = {
+    status,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (status === 'Approved') {
+    updatePayload.approved_at = new Date().toISOString();
+    updatePayload.approved_by = adminUser.fullName;
+  } else if (reason) {
+    updatePayload.dispute_reason = reason.trim();
+  }
+
+  const { data, error } = await supabase
+    .from('affiliate_commissions')
+    .update(updatePayload)
+    .eq('id', commissionId)
+    .select()
+    .single();
+
+  if (error) throw error;
+
+  // Log in audit logs
+  await supabase.from('audit_logs').insert({
+    actor_name: adminUser.fullName,
+    actor_role: 'admin',
+    target_type: 'commission',
+    target_id: commissionId,
+    action: 'COMMISSION_STATUS_UPDATED',
+    description: `Admin ${adminUser.fullName} updated commission status to ${status}${reason ? ` (${reason})` : ''}`,
+    metadata: { commissionId, status, reason },
+  });
+
+  return { success: true, commission: data };
+}
+
+export async function processAffiliatePayoutEftInSupabase(
+  supabase: SupabaseClient,
+  data: {
+    affiliateId: string;
+    commissionIds: string[];
+    bankReference: string;
+    adminUser: { id: string; fullName: string };
+    notes?: string;
+  }
+) {
+  const { affiliateId, commissionIds, bankReference, adminUser, notes } = data;
+
+  if (!commissionIds || !Array.isArray(commissionIds) || commissionIds.length === 0) {
+    throw new Error('At least one commission must be selected for payout.');
+  }
+
+  if (!bankReference || !bankReference.trim()) {
+    throw new Error('Bank payment reference is required to record manual EFT settlement.');
+  }
+
+  // Fetch affiliate & banking details
+  const { data: affiliate, error: affErr } = await supabase
+    .from('affiliates')
+    .select('*')
+    .eq('id', affiliateId)
+    .single();
+
+  if (affErr || !affiliate) throw new Error('Affiliate partner not found.');
+
+  // Fetch approved commissions
+  const { data: commissions, error: comErr } = await supabase
+    .from('affiliate_commissions')
+    .select('*')
+    .in('id', commissionIds)
+    .eq('affiliate_id', affiliateId);
+
+  if (comErr) throw comErr;
+
+  const validCommissions = (commissions || []).filter((c) => c.status === 'Approved');
+  if (validCommissions.length === 0) {
+    throw new Error('None of the selected commissions are in Approved status for payout.');
+  }
+
+  const totalPayoutCents = validCommissions.reduce((sum, c) => sum + Number(c.commission_amount_cents), 0);
+  const payoutRef = `PAY-EFT-${Date.now().toString().slice(-6)}`;
+
+  // Insert payout record in Supabase
+  const { data: payoutRecord, error: payErr } = await supabase
+    .from('affiliate_payouts')
+    .insert({
+      affiliate_id: affiliateId,
+      payout_reference: payoutRef,
+      amount_cents: totalPayoutCents,
+      currency: 'ZAR',
+      payout_method: 'EFT',
+      payout_status: 'Completed',
+      bank_reference: bankReference.trim(),
+      bank_name: affiliate.payout_bank_name || 'Standard Bank',
+      account_number_masked: affiliate.payout_account_number ? '••••••••' : '••••',
+      processed_by: adminUser.fullName,
+      notes: notes?.trim() || null,
+    })
+    .select()
+    .single();
+
+  if (payErr) throw payErr;
+
+  // Mark all settled commissions as Paid and link payout_id
+  const { error: updateCommErr } = await supabase
+    .from('affiliate_commissions')
+    .update({
+      status: 'Paid',
+      payout_id: payoutRecord.id,
+      updated_at: new Date().toISOString(),
+    })
+    .in('id', validCommissions.map((c) => c.id));
+
+  if (updateCommErr) throw updateCommErr;
+
+  // Audit log
+  await supabase.from('audit_logs').insert({
+    actor_name: adminUser.fullName,
+    actor_role: 'admin',
+    target_type: 'payout',
+    target_id: payoutRecord.id,
+    action: 'AFFILIATE_EFT_PAYOUT_PROCESSED',
+    description: `Processed EFT payout of R ${(totalPayoutCents / 100).toFixed(2)} for ${affiliate.full_name} (Ref: ${bankReference.trim()})`,
+    metadata: {
+      affiliateId,
+      payoutId: payoutRecord.id,
+      bankReference: bankReference.trim(),
+      commissionIds: validCommissions.map((c) => c.id),
+      totalPayoutCents,
+    },
+  });
+
+  // Persistent notification for affiliate
+  await createNotificationInSupabase(supabase, {
+    affiliateId,
+    role: 'affiliate',
+    type: 'payout',
+    title: 'Payout Dispatched',
+    message: `Your EFT payout of R ${(totalPayoutCents / 100).toFixed(2)} has been processed (Bank Ref: ${bankReference.trim()}).`,
+    link: '/affiliate/payouts',
+  });
+
+  return {
+    success: true,
+    payout: payoutRecord,
+    paidCommissionsCount: validCommissions.length,
+    totalPayoutCents,
+  };
+}
+
+export async function getAffiliatePayoutsFromSupabase(
+  supabase: SupabaseClient,
+  affiliateId?: string
+) {
+  let dbQuery = supabase
+    .from('affiliate_payouts')
+    .select('*')
+    .order('paid_at', { ascending: false });
+
+  if (affiliateId) {
+    dbQuery = dbQuery.eq('affiliate_id', affiliateId);
+  }
+
+  const { data, error } = await dbQuery;
+  if (error) throw error;
+  return data || [];
+}
+
+export async function reverseAffiliateCommissionsForPaymentInSupabase(
+  supabase: SupabaseClient,
+  paymentId: string,
+  adminUser: { fullName: string },
+  reason?: string
+) {
+  const { data: comms, error: fetchErr } = await supabase
+    .from('affiliate_commissions')
+    .select('*')
+    .eq('payment_id', paymentId);
+
+  if (fetchErr) throw fetchErr;
+
+  if (!comms || comms.length === 0) {
+    return { success: true, count: 0, message: 'No commissions associated with this payment.' };
+  }
+
+  const disputeReason = reason?.trim() || 'Payment refunded or chargeback applied.';
+  const { error: updateErr } = await supabase
+    .from('affiliate_commissions')
+    .update({
+      status: 'Reversed',
+      dispute_reason: disputeReason,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('payment_id', paymentId);
+
+  if (updateErr) throw updateErr;
+
+  // Log in audit logs
+  await supabase.from('audit_logs').insert({
+    actor_name: adminUser.fullName,
+    actor_role: 'admin',
+    target_type: 'commission',
+    target_id: paymentId,
+    action: 'COMMISSION_REVERSED_ON_REFUND',
+    description: `Reversed ${comms.length} commission(s) associated with payment ${paymentId}: ${disputeReason}`,
+    metadata: { paymentId, count: comms.length, reason: disputeReason },
+  });
+
+  return { success: true, count: comms.length };
+}
+
+export async function getAffiliateSettingsFromSupabase(supabase: SupabaseClient) {
+  const { data, error } = await supabase
+    .from('affiliate_settings')
+    .select('*')
+    .maybeSingle();
+
+  if (error) throw error;
+  if (data) {
+    return {
+      commissionRate: Number(data.commission_rate),
+      attributionWindowDays: Number(data.attribution_window_days),
+      programmeEnabled: Boolean(data.programme_enabled),
+    };
+  }
+  return {
+    commissionRate: 0.20,
+    attributionWindowDays: 30,
+    programmeEnabled: true,
+  };
+}
+
+export async function updateAffiliateSettingsInSupabase(
+  supabase: SupabaseClient,
+  settings: { commissionRate?: number; attributionWindowDays?: number; programmeEnabled?: boolean },
+  adminUser: { fullName: string }
+) {
+  const rate = settings.commissionRate !== undefined ? Number(settings.commissionRate) : 0.20;
+  const windowDays = settings.attributionWindowDays !== undefined ? Number(settings.attributionWindowDays) : 30;
+
+  if (rate < 0 || rate > 0.50) {
+    throw new Error('Commission rate must be between 0% and 50%.');
+  }
+
+  if (windowDays < 1 || windowDays > 365) {
+    throw new Error('Attribution window must be between 1 and 365 days.');
+  }
+
+  const { data: existing } = await supabase.from('affiliate_settings').select('id').maybeSingle();
+
+  let resData;
+  if (existing) {
+    const { data, error } = await supabase
+      .from('affiliate_settings')
+      .update({
+        commission_rate: rate,
+        attribution_window_days: windowDays,
+        programme_enabled: settings.programmeEnabled !== undefined ? settings.programmeEnabled : true,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', existing.id)
+      .select()
+      .single();
+    if (error) throw error;
+    resData = data;
+  } else {
+    const { data, error } = await supabase
+      .from('affiliate_settings')
+      .insert({
+        commission_rate: rate,
+        attribution_window_days: windowDays,
+        programme_enabled: settings.programmeEnabled !== undefined ? settings.programmeEnabled : true,
+      })
+      .select()
+      .single();
+    if (error) throw error;
+    resData = data;
+  }
+
+  // Log in audit logs
+  await supabase.from('audit_logs').insert({
+    actor_name: adminUser.fullName,
+    actor_role: 'admin',
+    target_type: 'settings',
+    target_id: 'affiliate_settings',
+    action: 'AFFILIATE_SETTINGS_UPDATED',
+    description: `Updated affiliate programme settings: Commission ${Math.round(rate * 100)}%, Attribution Window ${windowDays} days`,
+    metadata: { commissionRate: rate, attributionWindowDays: windowDays },
+  });
+
+  return {
+    success: true,
+    settings: {
+      commissionRate: Number(resData.commission_rate),
+      attributionWindowDays: Number(resData.attribution_window_days),
+      programmeEnabled: Boolean(resData.programme_enabled),
+    },
+  };
+}
+
+export async function getInvitationByTokenInSupabase(supabase: SupabaseClient, token: string) {
+  if (!token || typeof token !== 'string') {
+    return { valid: false, error: 'Token is required.' };
+  }
+
+  // 1. Try portal_invitations
+  let invRecord: any = null;
+  const { data: pInv } = await supabase
+    .from('portal_invitations')
+    .select('*')
+    .eq('token', token.trim())
+    .maybeSingle();
+
+  if (pInv) {
+    invRecord = pInv;
+  } else {
+    // Try client_invitations
+    const { data: cInv } = await supabase
+      .from('client_invitations')
+      .select('*')
+      .eq('invite_token', token.trim())
+      .maybeSingle();
+    if (cInv) {
+      invRecord = {
+        ...cInv,
+        token: cInv.invite_token,
+      };
+    }
+  }
+
+  if (!invRecord) {
+    return { valid: false, error: 'Invitation not found or link has expired.' };
+  }
+
+  if (invRecord.status === 'accepted') {
+    return { valid: false, error: 'This invitation has already been accepted. Please sign in.' };
+  }
+
+  if (invRecord.expires_at && new Date(invRecord.expires_at).getTime() < Date.now()) {
+    return { valid: false, error: 'This invitation link has expired. Please contact support for a new invitation.' };
+  }
+
+  // Fetch client profile
+  let clientProfile: any = null;
+  if (invRecord.client_id) {
+    const { data: client } = await supabase
+      .from('client_profiles')
+      .select('id, business_name, contact_name, email, phone')
+      .eq('id', invRecord.client_id)
+      .maybeSingle();
+    clientProfile = client;
+  }
+
+  return {
+    valid: true,
+    email: invRecord.email,
+    businessName: clientProfile?.business_name || 'AVIO CLOUD Client',
+    contactName: clientProfile?.contact_name || '',
+    expiresAt: invRecord.expires_at || null,
+    clientId: invRecord.client_id,
+  };
+}
+
+export async function acceptInvitationInSupabase(supabase: SupabaseClient, token: string, password: string) {
+  const inv = await getInvitationByTokenInSupabase(supabase, token);
+  if (!inv.valid) {
+    return { success: false, error: inv.error };
+  }
+
+  const emailClean = inv.email.toLowerCase().trim();
+  const now = new Date().toISOString();
+
+  // 1. Mark invitation accepted in portal_invitations & client_invitations
+  await supabase
+    .from('portal_invitations')
+    .update({ status: 'accepted', updated_at: now })
+    .eq('token', token.trim());
+
+  try {
+    await supabase
+      .from('client_invitations')
+      .update({ status: 'accepted', accepted_at: now })
+      .eq('invite_token', token.trim());
+  } catch (e) {
+    // non-fatal
+  }
+
+  // 2. Update client_profiles
+  if (inv.clientId) {
+    await supabase
+      .from('client_profiles')
+      .update({
+        status: 'Active',
+        portal_status: 'Active',
+        updated_at: now,
+      })
+      .eq('id', inv.clientId);
+  }
+
+  // 3. Update management_leads if linked
+  await supabase
+    .from('management_leads')
+    .update({
+      status: 'closed_won',
+      updated_at: now,
+    })
+    .or(`converted_client_id.eq.${inv.clientId},email.eq.${emailClean}`);
+
+  // 4. Create or update user in Supabase Auth
+  let authUserId: string | null = null;
+  try {
+    const { data: createData, error: createErr } = await supabase.auth.admin.createUser({
+      email: emailClean,
+      password: password,
+      email_confirm: true,
+      user_metadata: {
+        full_name: inv.contactName || inv.businessName,
+        business_name: inv.businessName,
+        role: 'client',
+      },
+    });
+
+    if (createErr && createErr.message.includes('already registered')) {
+      const { data: listData } = await supabase.auth.admin.listUsers();
+      const existing = listData?.users.find((u) => u.email?.toLowerCase() === emailClean);
+      if (existing) {
+        authUserId = existing.id;
+        await supabase.auth.admin.updateUserById(existing.id, {
+          password,
+          user_metadata: {
+            full_name: inv.contactName || inv.businessName,
+            business_name: inv.businessName,
+            role: 'client',
+          },
+        });
+      }
+    } else if (createData?.user) {
+      authUserId = createData.user.id;
+    }
+  } catch (authErr: any) {
+    console.warn('Notice in acceptInvitationInSupabase Auth user provisioning:', authErr.message);
+  }
+
+  // If authUserId created and client_profiles has user_id column, link it
+  if (authUserId && inv.clientId) {
+    try {
+      await supabase
+        .from('client_profiles')
+        .update({ user_id: authUserId })
+        .eq('id', inv.clientId);
+    } catch (e) {
+      // non-fatal
+    }
+  }
+
+  // 5. Create persistent notification for admin
+  await createNotificationInSupabase(supabase, {
+    role: 'admin',
+    type: 'client',
+    title: 'Client Portal Activated',
+    message: `${inv.contactName || inv.businessName} (${emailClean}) has accepted their invitation and activated their portal account.`,
+    link: '/admin/clients',
+  });
+
+  return {
+    success: true,
+    user: {
+      id: inv.clientId || authUserId,
+      email: emailClean,
+      fullName: inv.contactName || inv.businessName,
+      businessName: inv.businessName,
+      role: 'client',
+    },
+  };
+}
+
 

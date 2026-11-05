@@ -57,6 +57,7 @@ export function AdminLeads() {
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'direct' | 'affiliate'>('all');
   const [sortBy, setSortBy] = useState<string>('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
@@ -118,6 +119,7 @@ export function AdminLeads() {
       const params = new URLSearchParams({
         search: searchQuery,
         status: statusFilter,
+        source: sourceFilter,
         sortBy,
         sortOrder,
         page: page.toString(),
@@ -145,7 +147,7 @@ export function AdminLeads() {
 
   useEffect(() => {
     loadLeads();
-  }, [token, searchQuery, statusFilter, sortBy, sortOrder, page]);
+  }, [token, searchQuery, statusFilter, sourceFilter, sortBy, sortOrder, page]);
 
   // Load Lead Detail
   const loadLeadDetail = async (id: string) => {
@@ -549,29 +551,45 @@ export function AdminLeads() {
           />
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 text-xs">
-            <Filter className="w-3.5 h-3.5 opacity-50" />
-            <span className="opacity-60 text-[11px]">Status:</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <span className="opacity-60 text-[11px] font-mono">Source:</span>
+            <select
+              value={sourceFilter}
+              onChange={(e) => {
+                setSourceFilter(e.target.value as any);
+                setPage(1);
+              }}
+              className="text-xs px-2.5 py-1.5 rounded-lg border border-inherit bg-transparent focus:outline-none"
+            >
+              <option value="all">All Sources</option>
+              <option value="direct">Direct Inquiries</option>
+              <option value="affiliate">Affiliate Referred</option>
+            </select>
           </div>
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
-            className="text-xs px-2.5 py-1.5 rounded-lg border border-inherit bg-transparent focus:outline-none"
-          >
-            <option value="all">All Statuses</option>
-            <option value="new">New Inquiry</option>
-            <option value="contacted">Contacted</option>
-            <option value="discussion">In Discussion</option>
-            <option value="awaiting_agreement">Awaiting Agreement</option>
-            <option value="approved">Approved</option>
-            <option value="invitation_sent">Invitation Sent</option>
-            <option value="active_client">Active Client</option>
-            <option value="not_proceeding">Not Proceeding</option>
-          </select>
+
+          <div className="flex items-center gap-1.5">
+            <Filter className="w-3.5 h-3.5 opacity-50" />
+            <span className="opacity-60 text-[11px] font-mono">Status:</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
+              className="text-xs px-2.5 py-1.5 rounded-lg border border-inherit bg-transparent focus:outline-none"
+            >
+              <option value="all">All Statuses</option>
+              <option value="new">New Inquiry</option>
+              <option value="contacted">Contacted</option>
+              <option value="discussion">In Discussion</option>
+              <option value="awaiting_agreement">Awaiting Agreement</option>
+              <option value="approved">Approved</option>
+              <option value="invitation_sent">Invitation Sent</option>
+              <option value="active_client">Active Client</option>
+              <option value="not_proceeding">Not Proceeding</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -729,10 +747,15 @@ export function AdminLeads() {
                           </td>
 
                           <td className="py-3.5 px-4">
-                            <div className="flex flex-col">
+                            <div className="flex flex-col gap-0.5">
                               <span className="font-bold text-sm text-[#171717] dark:text-[#F5F5F5]">{l.fullName}</span>
                               <span className="text-[11px] opacity-70">{l.businessName || 'Individual Setup'}</span>
                               <span className="text-[10px] font-mono opacity-50">{l.email}</span>
+                              {(l.source === 'affiliate' || l.affiliateId || l.referralCode) && (
+                                <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 w-fit">
+                                  REF: {l.referralCode || 'AFFILIATE'}{l.affiliateName ? ` (${l.affiliateName})` : ''}
+                                </span>
+                              )}
                             </div>
                           </td>
 
@@ -971,6 +994,45 @@ export function AdminLeads() {
                       </p>
                     </div>
                   </div>
+
+                  {/* Affiliate Referral Attribution Section */}
+                  {(leadDetail.lead.source === 'affiliate' || leadDetail.lead.affiliateId || leadDetail.lead.referralCode) && (
+                    <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-amber-700 dark:text-amber-400">
+                          Affiliate Referral Attribution
+                        </span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                          Attribution Locked
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+                        <div>
+                          <span className="text-[10px] opacity-60 block font-mono">Referral Code</span>
+                          <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                            {leadDetail.lead.referralCode || 'N/A'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] opacity-60 block font-mono">Partner Name</span>
+                          <span className="font-medium text-[#171717] dark:text-[#F5F5F5]">
+                            {leadDetail.lead.affiliateName || 'Affiliate Partner'}
+                          </span>
+                        </div>
+                        {leadDetail.lead.attributionLockedAt && (
+                          <div className="col-span-2">
+                            <span className="text-[10px] opacity-60 block font-mono">Attribution Locked At</span>
+                            <span className="font-mono text-[10px]">
+                              {new Date(leadDetail.lead.attributionLockedAt).toLocaleString()}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-amber-700/80 dark:text-amber-300/80 pt-1 leading-normal">
+                        Lead is attributed to this partner. Converted client payments will calculate 20% Net commission (VAT exclusive).
+                      </p>
+                    </div>
+                  )}
 
                   {/* Status, Agreement & Payment Controls */}
                   <div className="grid grid-cols-3 gap-2.5">
