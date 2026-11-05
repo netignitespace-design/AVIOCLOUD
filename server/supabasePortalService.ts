@@ -222,9 +222,45 @@ export async function getManagementLeadFromSupabase(supabase: SupabaseClient, id
   if (!lead) return null;
 
   let affiliateName: string | null = null;
+  let affiliateData: any = null;
   if (lead.affiliate_id) {
-    const { data: aff } = await supabase.from('affiliates').select('full_name').eq('id', lead.affiliate_id).maybeSingle();
-    if (aff) affiliateName = aff.full_name;
+    const { data: aff } = await supabase.from('affiliates').select('*').eq('id', lead.affiliate_id).maybeSingle();
+    if (aff) {
+      affiliateName = aff.full_name;
+      affiliateData = aff;
+    }
+  }
+
+  // Related stage history
+  const { data: stageHistory } = await supabase
+    .from('crm_stage_history')
+    .select('*')
+    .eq('lead_id', id)
+    .order('created_at', { ascending: false });
+
+  // Related follow-ups
+  const { data: followups } = await supabase
+    .from('crm_followups')
+    .select('*')
+    .eq('lead_id', id)
+    .order('scheduled_at', { ascending: true });
+
+  // Associated client profile
+  let clientProfile: any = null;
+  if (lead.converted_client_id) {
+    const { data: c } = await supabase.from('client_profiles').select('*').eq('id', lead.converted_client_id).maybeSingle();
+    clientProfile = c;
+  }
+  if (!clientProfile && lead.email) {
+    const { data: c } = await supabase.from('client_profiles').select('*').eq('email', lead.email.toLowerCase()).maybeSingle();
+    clientProfile = c;
+  }
+
+  // Associated invoices
+  let invoices: any[] = [];
+  if (clientProfile?.id) {
+    const { data: invs } = await supabase.from('invoices').select('*, invoice_items(*)').eq('client_id', clientProfile.id).order('created_at', { ascending: false });
+    if (invs) invoices = invs;
   }
 
   return {
@@ -259,13 +295,29 @@ export async function getManagementLeadFromSupabase(supabase: SupabaseClient, id
       createdAt: lead.created_at,
       updatedAt: lead.updated_at,
     },
+    client: clientProfile,
+    stageHistory: stageHistory || [],
+    followups: followups || [],
+    invoices: invoices || [],
+    affiliate: affiliateData,
     agreement: null,
     invitation: null,
-    client: null,
   };
 }
 
-export async function updateManagementLeadInSupabase(supabase: SupabaseClient, id: string, updates: any) {
+export async function updateManagementLeadInSupabase(
+  supabase: SupabaseClient,
+  id: string,
+  updates: any,
+  adminUser?: { id: string; fullName: string }
+) {
+  // Fetch existing lead state to detect stage transition
+  const { data: existingLead } = await supabase
+    .from('management_leads')
+    .select('*')
+    .eq('id', id)
+    .maybeSingle();
+
   const payload: any = { updated_at: new Date().toISOString() };
   if (updates.status) payload.status = updates.status;
   if (updates.internalNotes !== undefined) payload.internal_notes = updates.internalNotes;
@@ -282,6 +334,95 @@ export async function updateManagementLeadInSupabase(supabase: SupabaseClient, i
     .single();
 
   if (error) throw error;
+
+  const actorName = adminUser?.fullName || 'Administrator';
+  const actorId = adminUser?.id || 'admin_sys';
+
+  // 1. Record Stage History if status changed
+  if (existingLead && updates.status && updates.status !== existingLead.status) {
+    try {
+      await supabase.from('crm_stage_history').insert({
+        lead_id: id,
+        previous_stage: existingLead.status,
+        new_stage: updates.status,
+        actor_id: actorId,
+        actor_name: actorName,
+        reason: updates.reason || updates.internalNotes || null,
+      });
+    } catch {
+      // Non-blocking fallback if crm_stage_history table is in transition
+    }
+
+    try {
+      await supabase.from('audit_events').insert({
+        actor_id: actorId,
+        actor_name: actorName,
+        actor_role: 'admin',
+        target_type: 'lead',
+        target_id: id,
+        action: 'LEAD_STAGE_UPDATED',
+        description: `Lead "${data.full_name}" moved from "${existingLead.status}" to "${updates.status}"${updates.reason ? ` (Reason: ${updates.reason})` : ''}`,
+        metadata: {
+          leadId: id,
+          previousStage: existingLead.status,
+          newStage: updates.status,
+          reason: updates.reason || null,
+        },
+      });
+    } catch {
+      // Non-blocking
+    }
+
+    // 2. Won Stage Special Rule: Convert or link to customer profile idempotently
+    if (updates.status === 'active_client' || updates.status === 'won') {
+      try {
+        let clientId = data.converted_client_id;
+        if (!clientId) {
+          const { data: existingClient } = await supabase
+            .from('client_profiles')
+            .select('id')
+            .eq('email', data.email.toLowerCase().trim())
+            .maybeSingle();
+
+          if (existingClient) {
+            clientId = existingClient.id;
+          } else {
+            const { data: newClient } = await supabase
+              .from('client_profiles')
+              .insert({
+                business_name: data.business_name || data.full_name,
+                contact_name: data.full_name,
+                email: data.email.toLowerCase().trim(),
+                phone: data.phone || '',
+                status: 'Active',
+                portal_status: 'Not Invited',
+                affiliate_id: data.affiliate_id || null,
+                referral_code: data.referral_code || null,
+                referred_at: data.attribution_locked_at || data.created_at || new Date().toISOString(),
+              })
+              .select('id')
+              .single();
+
+            if (newClient) clientId = newClient.id;
+          }
+
+          if (clientId) {
+            await supabase
+              .from('management_leads')
+              .update({
+                converted_client_id: clientId,
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', id);
+            data.converted_client_id = clientId;
+          }
+        }
+      } catch (convErr) {
+        console.warn('Notice linking client profile upon won stage:', convErr);
+      }
+    }
+  }
+
   return { success: true, lead: data };
 }
 
@@ -919,6 +1060,60 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
 
   if (cErr || !client) return null;
 
+  // Query affiliate attribution if present
+  let affiliateData: any = null;
+  if (client.affiliate_id) {
+    const { data: aff } = await supabase.from('affiliates').select('*').eq('id', client.affiliate_id).maybeSingle();
+    if (aff) affiliateData = aff;
+  }
+  if (!affiliateData && client.email) {
+    const { data: lead } = await supabase.from('management_leads').select('affiliate_id, referral_code').eq('email', client.email.toLowerCase()).maybeSingle();
+    if (lead?.affiliate_id) {
+      const { data: aff } = await supabase.from('affiliates').select('*').eq('id', lead.affiliate_id).maybeSingle();
+      if (aff) affiliateData = { ...aff, referralCode: lead.referral_code };
+    }
+  }
+
+  // Related audit events / activity
+  const { data: auditEvents } = await supabase
+    .from('audit_events')
+    .select('*')
+    .or(`target_id.eq.${id},actor_id.eq.${id}`)
+    .order('created_at', { ascending: false })
+    .limit(30);
+
+  const mappedActivities = (auditEvents || []).map((ev: any) => ({
+    id: ev.id,
+    clientId: id,
+    action: ev.action,
+    description: ev.details ? (typeof ev.details === 'string' ? ev.details : JSON.stringify(ev.details)) : ev.action,
+    actorName: ev.actor_name || 'System Admin',
+    timestamp: ev.created_at,
+  }));
+
+  const mappedInvoices = (invoices || []).map((inv: any) => ({
+    id: inv.id,
+    clientId: inv.client_id,
+    invoiceNumber: inv.invoice_number,
+    issueDate: inv.issue_date,
+    dueDate: inv.due_date,
+    totalAmountCents: inv.total_cents ?? inv.total_amount_cents ?? 0,
+    paidAmountCents: inv.paid_cents ?? inv.paid_amount_cents ?? 0,
+    remainingBalanceCents: (inv.total_cents ?? inv.total_amount_cents ?? 0) - (inv.paid_cents ?? inv.paid_amount_cents ?? 0),
+    status: inv.status,
+    notes: inv.notes,
+    items: inv.invoice_items || [],
+  }));
+
+  const totalInvoicedCents = mappedInvoices
+    .filter((i: any) => i.status !== 'Void')
+    .reduce((sum: number, inv: any) => sum + (inv.totalAmountCents || 0), 0);
+  const totalPaidCents = mappedInvoices
+    .reduce((sum: number, inv: any) => sum + (inv.paidAmountCents || 0), 0);
+  const outstandingBalanceCents = mappedInvoices
+    .filter((i: any) => i.status !== 'Void' && i.status !== 'Paid')
+    .reduce((sum: number, inv: any) => sum + (inv.remainingBalanceCents || 0), 0);
+
   return {
     client: {
       id: client.id,
@@ -931,14 +1126,28 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
       status: client.status,
       portalStatus: client.portal_status,
       vatNumber: client.vat_number,
+      internalNotes: client.internal_notes || '',
+      billingAddress: client.billing_address || '',
       createdAt: client.created_at,
       updatedAt: client.updated_at,
     },
     projects: projects || [],
     websites: websites || [],
-    invoices: invoices || [],
+    invoices: mappedInvoices,
+    payments: [],
     tickets: tickets || [],
-    services: [],
+    documents: [],
+    activities: mappedActivities,
+    metrics: {
+      totalInvoicedCents,
+      totalPaidCents,
+      outstandingBalanceCents,
+      activeProjectsCount: (projects || []).filter((p: any) => p.stage !== 'Live / Completed').length,
+      managedWebsitesCount: (websites || []).length,
+      openTicketsCount: (tickets || []).filter((t: any) => t.status !== 'Resolved' && t.status !== 'Closed').length,
+    },
+    affiliate: affiliateData,
+    services: websites || [],
   };
 }
 

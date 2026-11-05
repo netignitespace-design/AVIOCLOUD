@@ -1219,12 +1219,12 @@ portalRouter.get('/admin/management-leads/:id', requirePortalAuth, requireAdminA
 
 portalRouter.patch('/admin/management-leads/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
     const supabase = getSupabaseAdmin();
     if (supabase) {
-      const result = await updateManagementLeadInSupabase(supabase, req.params.id, req.body);
+      const result = await updateManagementLeadInSupabase(supabase, req.params.id, req.body, adminUser);
       return res.status(200).json({ success: true, lead: result.lead });
     }
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
     const result = dbManager.updateManagementLead(req.params.id, req.body, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
@@ -1553,11 +1553,36 @@ const crmFollowupsStore: Array<{
   },
 ];
 
-portalRouter.get('/admin/crm/activities', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/admin/crm/activities', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const leadId = req.query.leadId as string | undefined;
+    const clientId = req.query.clientId as string | undefined;
     const supabase = getSupabaseAdmin();
     if (supabase) {
-      const { data: logs } = await supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(30);
+      let query = supabase.from('audit_events').select('*').order('created_at', { ascending: false }).limit(40);
+      if (leadId) {
+        query = query.or(`target_id.eq.${leadId},metadata->>leadId.eq.${leadId}`);
+      } else if (clientId) {
+        query = query.or(`target_id.eq.${clientId},metadata->>clientId.eq.${clientId}`);
+      }
+
+      const { data: events, error: evErr } = await query;
+      if (!evErr && events && events.length > 0) {
+        const activities = events.map((a: any) => ({
+          id: a.id,
+          timestamp: a.created_at,
+          actorName: a.actor_name || 'Administrator',
+          action: a.action,
+          description: a.description,
+          type: a.target_type || 'crm',
+        }));
+        return res.status(200).json({ success: true, activities });
+      }
+
+      // If no audit events found, check notifications
+      let notifQuery = supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(30);
+      if (clientId) notifQuery = notifQuery.eq('client_id', clientId);
+      const { data: logs } = await notifQuery;
       if (logs && logs.length > 0) {
         const activities = logs.map((l: any) => ({
           id: l.id,
@@ -1570,7 +1595,8 @@ portalRouter.get('/admin/crm/activities', requirePortalAuth, requireAdminAuth, a
         return res.status(200).json({ success: true, activities });
       }
     }
-    const auditLogs = dbManager.getAuditLogs({ limit: 30 });
+
+    const auditLogs = dbManager.getAuditLogs({ limit: 40 });
     const activities = auditLogs.map((a: any) => ({
       id: a.id,
       timestamp: a.timestamp,
@@ -1585,9 +1611,37 @@ portalRouter.get('/admin/crm/activities', requirePortalAuth, requireAdminAuth, a
   }
 });
 
-portalRouter.get('/admin/crm/followups', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/admin/crm/followups', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    return res.status(200).json({ success: true, followups: crmFollowupsStore });
+    const leadId = req.query.leadId as string | undefined;
+    const clientId = req.query.clientId as string | undefined;
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      let query = supabase.from('crm_followups').select('*').order('scheduled_at', { ascending: true });
+      if (leadId) query = query.eq('lead_id', leadId);
+      if (clientId) query = query.eq('client_id', clientId);
+      const { data: rows, error: fErr } = await query;
+      if (!fErr && rows) {
+        const followups = rows.map((r: any) => ({
+          id: r.id,
+          leadId: r.lead_id,
+          clientId: r.client_id,
+          leadName: r.lead_name,
+          title: r.title,
+          scheduledAt: r.scheduled_at,
+          notes: r.notes,
+          completed: r.completed,
+          completedAt: r.completed_at,
+          createdAt: r.created_at,
+        }));
+        return res.status(200).json({ success: true, followups });
+      }
+    }
+    const filtered = crmFollowupsStore.filter((f) => {
+      if (leadId && f.leadId !== leadId) return false;
+      return true;
+    });
+    return res.status(200).json({ success: true, followups: filtered });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error fetching follow-ups.' });
   }
@@ -1595,13 +1649,66 @@ portalRouter.get('/admin/crm/followups', requirePortalAuth, requireAdminAuth, as
 
 portalRouter.post('/admin/crm/followups', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { leadId, leadName, title, scheduledAt, notes } = req.body || {};
+    const { leadId, clientId, leadName, title, scheduledAt, notes } = req.body || {};
     if (!title || !scheduledAt) {
       return res.status(400).json({ success: false, error: 'Title and scheduledAt date are required.' });
     }
+
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const { data: row, error: insErr } = await supabase
+          .from('crm_followups')
+          .insert({
+            lead_id: leadId || null,
+            client_id: clientId || null,
+            lead_name: leadName || null,
+            title: String(title).trim(),
+            scheduled_at: new Date(scheduledAt).toISOString(),
+            notes: notes ? String(notes).trim() : null,
+            completed: false,
+            assigned_admin_name: req.clientUser?.fullName || 'AVIO Operations',
+          })
+          .select()
+          .single();
+
+        if (!insErr && row) {
+          // Log audit activity
+          await supabase.from('audit_events').insert({
+            actor_id: req.clientUser?.id || 'admin_sys',
+            actor_name: req.clientUser?.fullName || 'Administrator',
+            actor_role: 'admin',
+            target_type: leadId ? 'lead' : 'client',
+            target_id: (leadId || clientId || row.id) as string,
+            action: 'FOLLOWUP_SCHEDULED',
+            description: `Scheduled follow-up: "${title}" for ${new Date(scheduledAt).toLocaleDateString()}`,
+            metadata: { followupId: row.id, leadId, clientId, scheduledAt },
+          });
+
+          return res.status(201).json({
+            success: true,
+            followup: {
+              id: row.id,
+              leadId: row.lead_id,
+              clientId: row.client_id,
+              leadName: row.lead_name,
+              title: row.title,
+              scheduledAt: row.scheduled_at,
+              notes: row.notes,
+              completed: row.completed,
+              createdAt: row.created_at,
+            },
+          });
+        }
+      } catch (sbErr) {
+        console.warn('Fallback to memory for follow-up insert:', sbErr);
+      }
+    }
+
     const newFollowup = {
       id: `fol_${Date.now()}`,
       leadId,
+      clientId,
       leadName,
       title: String(title).trim(),
       scheduledAt: String(scheduledAt),
@@ -1618,6 +1725,59 @@ portalRouter.post('/admin/crm/followups', requirePortalAuth, requireAdminAuth, a
 
 portalRouter.patch('/admin/crm/followups/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const payload: any = { updated_at: new Date().toISOString() };
+        if (typeof req.body.completed === 'boolean') {
+          payload.completed = req.body.completed;
+          payload.completed_at = req.body.completed ? new Date().toISOString() : null;
+        }
+        if (req.body.scheduledAt) payload.scheduled_at = new Date(req.body.scheduledAt).toISOString();
+        if (req.body.notes !== undefined) payload.notes = String(req.body.notes).trim();
+
+        const { data: updated, error: updErr } = await supabase
+          .from('crm_followups')
+          .update(payload)
+          .eq('id', req.params.id)
+          .select()
+          .single();
+
+        if (!updErr && updated) {
+          if (payload.completed) {
+            await supabase.from('audit_events').insert({
+              actor_id: req.clientUser?.id || 'admin_sys',
+              actor_name: req.clientUser?.fullName || 'Administrator',
+              actor_role: 'admin',
+              target_type: updated.lead_id ? 'lead' : 'client',
+              target_id: (updated.lead_id || updated.client_id || updated.id) as string,
+              action: 'FOLLOWUP_COMPLETED',
+              description: `Completed follow-up task: "${updated.title}"`,
+              metadata: { followupId: updated.id },
+            });
+          }
+
+          return res.status(200).json({
+            success: true,
+            followup: {
+              id: updated.id,
+              leadId: updated.lead_id,
+              clientId: updated.client_id,
+              leadName: updated.lead_name,
+              title: updated.title,
+              scheduledAt: updated.scheduled_at,
+              notes: updated.notes,
+              completed: updated.completed,
+              completedAt: updated.completed_at,
+              createdAt: updated.created_at,
+            },
+          });
+        }
+      } catch (sbErr) {
+        console.warn('Fallback to memory for follow-up update:', sbErr);
+      }
+    }
+
     const item = crmFollowupsStore.find((f) => f.id === req.params.id);
     if (!item) {
       return res.status(404).json({ success: false, error: 'Follow-up not found.' });

@@ -33,6 +33,7 @@ import {
   ExternalLink,
   Printer,
   Copy,
+  Share2,
 } from 'lucide-react';
 import { PrintableInvoiceModal } from '../components/PrintableInvoiceModal';
 import { PrintableReceiptModal } from '../components/PrintableReceiptModal';
@@ -51,7 +52,7 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
   const { navigate } = useRouter();
 
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'projects' | 'billing' | 'websites' | 'support' | 'documents' | 'activity'
+    'overview' | 'activity' | 'services' | 'finance' | 'projects' | 'support' | 'affiliate' | 'billing' | 'websites' | 'documents'
   >('overview');
 
   const [data, setData] = useState<{
@@ -71,6 +72,7 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
       managedWebsitesCount: number;
       openTicketsCount: number;
     };
+    affiliate?: any;
   } | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
@@ -312,22 +314,25 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
       {/* Tabs Navigation */}
       <div className="flex items-center gap-1.5 border-b border-inherit overflow-x-auto pb-2 scrollbar-none text-xs font-semibold">
         {[
-          { key: 'overview', label: 'Overview', icon: Building2 },
-          { key: 'projects', label: `Projects (${projects.length})`, icon: Globe },
-          { key: 'billing', label: `Invoices & Payments (${invoices.length})`, icon: Receipt },
-          { key: 'websites', label: `Websites (${websites.length})`, icon: Globe },
-          { key: 'support', label: `Support Desk (${tickets.length})`, icon: LifeBuoy },
-          { key: 'documents', label: `Documents (${documents.length})`, icon: FileText },
-          { key: 'activity', label: 'Activity & Audit', icon: Clock },
+          { key: 'overview', label: '1. Overview', icon: Building2 },
+          { key: 'activity', label: '2. Activity', icon: Clock },
+          { key: 'services', label: `3. Services (${websites.length})`, icon: Globe },
+          { key: 'finance', label: `4. Finance (${invoices.length})`, icon: Receipt },
+          { key: 'projects', label: `5. Projects (${projects.length})`, icon: FileText },
+          { key: 'support', label: `6. Support (${tickets.length})`, icon: LifeBuoy },
+          { key: 'affiliate', label: '7. Affiliate', icon: Share2 },
         ].map((tab) => {
           const Icon = tab.icon;
-          const isActive = activeTab === tab.key;
+          const isActive =
+            activeTab === tab.key ||
+            (tab.key === 'services' && activeTab === 'websites') ||
+            (tab.key === 'finance' && activeTab === 'billing');
           return (
             <button
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key as any)}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                 isActive
                   ? isDark
                     ? 'bg-[#27272A] text-white'
@@ -549,9 +554,9 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
       )}
 
       {/* ==================================================== */}
-      {/* TAB 3: INVOICES & PAYMENTS */}
+      {/* TAB 4: FINANCE / INVOICES & PAYMENTS */}
       {/* ==================================================== */}
-      {activeTab === 'billing' && (
+      {(activeTab === 'finance' || activeTab === 'billing') && (
         <div className="flex flex-col gap-6">
           {/* Action Row */}
           <div className="flex items-center justify-between">
@@ -729,9 +734,9 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
       )}
 
       {/* ==================================================== */}
-      {/* TAB 4: WEBSITES */}
+      {/* TAB 3: SERVICES & MANAGED ENVIRONMENTS */}
       {/* ==================================================== */}
-      {activeTab === 'websites' && (
+      {(activeTab === 'services' || activeTab === 'websites') && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {websites.length === 0 ? (
             <div
@@ -899,6 +904,96 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
               ))
             )}
           </div>
+        </div>
+      )}
+
+      {/* ==================================================== */}
+      {/* TAB 7: AFFILIATE PARTNER ATTRIBUTION */}
+      {/* ==================================================== */}
+      {activeTab === 'affiliate' && (
+        <div
+          className={`p-6 rounded-2xl border flex flex-col gap-6 ${
+            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold flex items-center gap-2">
+              <Share2 className="w-4 h-4 text-purple-500" />
+              <span>Affiliate Partner Attribution & Commissions</span>
+            </h3>
+            <span className="text-[10px] font-mono opacity-50">Authoritative Ledger</span>
+          </div>
+
+          {data.affiliate ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div
+                className={`p-5 rounded-xl border flex flex-col gap-3 ${
+                  isDark ? 'bg-[#14141A] border-white/5' : 'bg-[#F8FAFC] border-[#E2E8F0]'
+                }`}
+              >
+                <span className="text-xs font-mono uppercase tracking-wider text-purple-500 font-bold">
+                  Attributed Partner Profile
+                </span>
+                <div className="flex flex-col gap-2 text-xs">
+                  <div>
+                    <span className="opacity-50 block text-[10px] font-mono">Partner Name</span>
+                    <span className="font-bold text-sm">{data.affiliate.full_name || data.affiliate.fullName}</span>
+                  </div>
+                  <div>
+                    <span className="opacity-50 block text-[10px] font-mono">Referral Code</span>
+                    <span className="font-mono font-bold text-purple-600 dark:text-purple-400">
+                      {data.affiliate.referral_code || data.affiliate.referralCode || 'Partner Link'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="opacity-50 block text-[10px] font-mono">Partner Email</span>
+                    <span className="font-mono">{data.affiliate.email}</span>
+                  </div>
+                  <div>
+                    <span className="opacity-50 block text-[10px] font-mono">Affiliate ID</span>
+                    <span className="font-mono text-[11px] opacity-70">{data.affiliate.id}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className={`p-5 rounded-xl border flex flex-col gap-3 ${
+                  isDark ? 'bg-[#14141A] border-white/5' : 'bg-[#F8FAFC] border-[#E2E8F0]'
+                }`}
+              >
+                <span className="text-xs font-mono uppercase tracking-wider text-emerald-500 font-bold">
+                  Commission History & Status
+                </span>
+                <div className="flex flex-col gap-2 text-xs">
+                  <div>
+                    <span className="opacity-50 block text-[10px] font-mono">Commission Rate</span>
+                    <span className="font-bold">
+                      {data.affiliate.commission_rate_percent || data.affiliate.commissionRatePercent || 10}% Recurring
+                    </span>
+                  </div>
+                  <div>
+                    <span className="opacity-50 block text-[10px] font-mono">Settlement Status</span>
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      Active (Accrues on verified invoice settlements)
+                    </span>
+                  </div>
+                  <div>
+                    <span className="opacity-50 block text-[10px] font-mono">Lifetime Commissionable Invoices</span>
+                    <span className="font-mono">
+                      {invoices.filter((i) => i.status === 'Paid').length} Paid Invoices
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="p-8 rounded-xl border border-dashed border-inherit text-center flex flex-col items-center gap-2">
+              <span className="text-xs font-bold">Direct Customer — No Affiliate Referral</span>
+              <p className="text-xs opacity-50 max-w-sm">
+                This customer account was registered directly without an associated affiliate referral code.
+              </p>
+            </div>
+          )}
         </div>
       )}
 

@@ -11,6 +11,8 @@ import { AdminWebsites } from './AdminWebsites';
 import { AdminBilling } from './AdminBilling';
 import { AdminAffiliates } from './AdminAffiliates';
 import { AdminPaymentSettings } from './pages/AdminPaymentSettings';
+import { LeadDetailView } from './pages/LeadDetailView';
+import { ClientDetailView } from './pages/ClientDetailView';
 import { AdminLogin } from './AdminLogin';
 import { Loader2, ShieldAlert, ArrowRight, LogOut } from 'lucide-react';
 import { SEOHead } from '../components/SEOHead';
@@ -55,7 +57,7 @@ export function AdminPortal() {
           path="/admin"
         />
         <div className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] transition-colors">
-          <div className="max-w-md w-full p-8 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-sm text-center flex flex-col items-center gap-4">
+          <div className="max-w-md w-full p-8 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E8F0] dark:border-[#303030] shadow-sm text-center flex flex-col items-center gap-4">
             <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center">
               <ShieldAlert className="w-6 h-6" />
             </div>
@@ -100,8 +102,38 @@ export function AdminPortal() {
     );
   }
 
-  // 3. Authenticated Administrator -> Render requested administrative route
-  if (path === '/admin/crm' || path === '/admin/leads') {
+  // 3. Authenticated Administrator -> Dedicated Lead Profile Route
+  if (path.startsWith('/admin/crm/leads/')) {
+    const leadId = path.replace('/admin/crm/leads/', '').split('?')[0];
+    return (
+      <AdminLayout
+        activeTab="crm"
+        pageTitle="Lead Profile"
+        pageSubtitle="Complete prospective customer dossier, engagement timeline, and sales stage."
+        breadcrumb="CRM → Lead Profile"
+      >
+        <LeadDetailView leadId={leadId} onBack={() => navigate('/admin/crm')} />
+      </AdminLayout>
+    );
+  }
+
+  // 4. Authenticated Administrator -> Dedicated Client Profile Route
+  if (path.startsWith('/admin/crm/clients/')) {
+    const clientId = path.replace('/admin/crm/clients/', '').split('?')[0];
+    return (
+      <AdminLayout
+        activeTab="crm"
+        pageTitle="Client Profile"
+        pageSubtitle="Complete account dossier, financial history, managed environments, and projects."
+        breadcrumb="CRM → Client Profile"
+      >
+        <ClientDetailView clientId={clientId} onBack={() => navigate('/admin/crm/clients')} />
+      </AdminLayout>
+    );
+  }
+
+  // 5. Authenticated Administrator -> Main CRM Workspace (/admin/crm, /admin/crm/*, /admin/leads)
+  if (path === '/admin/crm' || path === '/admin/leads' || path.startsWith('/admin/crm/')) {
     return (
       <AdminLayout
         activeTab="crm"
