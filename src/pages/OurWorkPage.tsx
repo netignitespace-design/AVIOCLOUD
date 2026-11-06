@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from '../router/RouterContext';
 import { SEOHead } from '../components/SEOHead';
 import { PORTFOLIO_PROJECTS } from '../data/portfolio';
-import { ArrowRight, ArrowUpRight, X, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, X, CheckCircle2, ExternalLink } from 'lucide-react';
 
 export function OurWorkPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -26,7 +26,7 @@ export function OurWorkPage() {
     <>
       <SEOHead
         title="Portfolio | AVIO CLOUD"
-        description="Explore AVIO CLOUD's portfolio of website designs, custom applications, and concept demonstrations crafted for South African businesses."
+        description="Explore AVIO CLOUD's portfolio of website designs, custom applications, and live client projects crafted for South African businesses."
         path="/work"
       />
 
@@ -46,7 +46,7 @@ export function OurWorkPage() {
 
             {/* Centralized Supporting Copy */}
             <p className="text-base sm:text-lg text-[#666666] dark:text-[#A3A3A3] leading-relaxed max-w-2xl text-center text-balance">
-              We build digital experiences with visual restraint, crisp typography, and responsive precision. The work below illustrates our capabilities across business websites, bespoke interfaces, and performance redesigns.
+              We build digital experiences with visual restraint, crisp typography, and responsive precision. The work below illustrates our completed live client projects, business websites, and concept explorations.
             </p>
           </div>
         </div>
@@ -84,15 +84,20 @@ export function OurWorkPage() {
                   <img
                     src={project.image}
                     alt={project.title}
-                    className="w-full h-full object-cover monochrome-media group-hover:scale-105 transition-transform duration-500"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     referrerPolicy="no-referrer"
                     onError={(e) => {
                       e.currentTarget.style.display = 'none';
                     }}
                   />
-                  {project.isConcept && (
+                  {project.isConcept ? (
                     <div className="absolute top-4 left-4 bg-[#171717]/85 dark:bg-[#090909]/90 backdrop-blur-md px-3 py-1 rounded-full text-[11px] font-semibold text-white border border-white/[0.15]">
                       Concept Design
+                    </div>
+                  ) : (
+                    <div className="absolute top-4 left-4 bg-emerald-600/90 dark:bg-emerald-500/90 backdrop-blur-md px-3 py-1 rounded-full text-[11px] font-semibold text-white border border-white/[0.15] flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+                      <span>Live Client Project</span>
                     </div>
                   )}
                 </div>
@@ -110,7 +115,7 @@ export function OurWorkPage() {
                     </p>
                   </div>
 
-                  <div className="pt-4 border-t border-[#E2E2E2] dark:border-[#303030] flex items-center justify-between">
+                  <div className="pt-4 border-t border-[#E2E2E2] dark:border-[#303030] flex items-center justify-between gap-4">
                     <button
                       type="button"
                       onClick={() => setActiveProjectModal(project.id)}
@@ -119,12 +124,25 @@ export function OurWorkPage() {
                       <span>View Specifications</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </button>
-                    <Link
-                      href="/contact"
-                      className="text-xs text-[#858585] dark:text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors"
-                    >
-                      Enquire Similar
-                    </Link>
+
+                    {project.liveUrl ? (
+                      <a
+                        href={project.liveUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] text-xs font-bold uppercase tracking-wider transition-all shadow-xs cursor-pointer"
+                      >
+                        <span>View Live Project</span>
+                        <ExternalLink className="w-3 h-3 text-current" />
+                      </a>
+                    ) : (
+                      <Link
+                        href="/contact"
+                        className="text-xs text-[#858585] dark:text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors"
+                      >
+                        Enquire Similar
+                      </Link>
+                    )}
                   </div>
                 </div>
               </div>
@@ -201,11 +219,25 @@ export function OurWorkPage() {
                   ))}
                 </ul>
               </div>
+
+              {selectedModalProject.liveUrl && (
+                <div className="pt-3">
+                  <a
+                    href={selectedModalProject.liveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] hover:underline"
+                  >
+                    <span>Visit Live Website</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              )}
             </div>
 
             <div className="pt-6 border-t border-[#E2E2E2] dark:border-[#303030] flex items-center justify-between gap-4">
               <span className="text-xs text-[#858585] dark:text-[#737373]">
-                {selectedModalProject.isConcept ? 'Studio Concept Exploration' : 'Verified Deliverable'}
+                {selectedModalProject.isConcept ? 'Studio Concept Exploration' : 'Verified Live Deliverable'}
               </span>
               <Link
                 href="/contact"

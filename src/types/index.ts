@@ -17,6 +17,7 @@ export interface PortfolioProject {
   image: string;
   fallbackGradient: string;
   keyHighlights: string[];
+  liveUrl?: string;
 }
 
 export interface PricingPlan {

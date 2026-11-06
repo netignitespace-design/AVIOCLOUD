@@ -2,67 +2,71 @@ import { PortfolioProject } from '../types';
 
 export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
   {
-    id: 'studio-nor-architecture',
-    title: 'Studio Nør Architectural Practice',
+    id: 'mc-projects',
+    title: 'MC Projects',
     category: 'Business Websites',
-    shortDescription: 'Monochrome editorial portfolio structure developed for a boutique design and architectural studio.',
-    scopeSummary: 'Custom portfolio layout emphasizing visual restraint, architectural project galleries, responsive typography, and project enquiry routing.',
-    isConcept: true,
-    image: '/src/assets/images/concept_arch_studio_1792588935468.jpg',
+    shortDescription: 'Professional construction, building, and project management services showcase for South African property developments.',
+    scopeSummary: 'A robust corporate business website featuring service breakdown, project galleries, and professional client engagement inquiry flow.',
+    isConcept: false,
+    image: '/portfolio-previews/MC Projects.png',
     fallbackGradient: 'from-neutral-900 to-black',
     keyHighlights: [
-      'Clean typography and generous whitespace',
-      'High-resolution architectural showcase grids',
-      'Frictionless client consultation inquiry flow',
-      'Mobile-optimized touch navigation'
-    ]
+      'Comprehensive construction service portfolio',
+      'High-impact project imagery and case studies',
+      'Responsive mobile-first layout design',
+      'Direct client project inquiry routing'
+    ],
+    liveUrl: 'https://mc-projects-psi.vercel.app/'
   },
   {
-    id: 'fintech-analytics-portal',
-    title: 'Fintech Operations & Analytics Portal',
-    category: 'Custom Development',
-    shortDescription: 'Custom web portal interface designed for internal asset tracking, metrics visualization, and data review.',
-    scopeSummary: 'A purpose-built web application concept demonstrating secure state handling, data tables with tabular numerals, and responsive dashboard modules.',
-    isConcept: true,
-    image: '/src/assets/images/concept_fintech_portal_1792588935247.jpg',
+    id: 'ladyd',
+    title: 'LadyD',
+    category: 'Landing Pages',
+    shortDescription: 'Thoughtfully made, beautifully knitted handmade garments and artisanal knitwear showcase.',
+    scopeSummary: 'An elegant brand presentation and product showcase highlighting hand-crafted knitwear collections and direct customer orders.',
+    isConcept: false,
+    image: '/portfolio-previews/LadyD.png',
+    fallbackGradient: 'from-neutral-900 to-black',
+    keyHighlights: [
+      'Warm artisanal brand storytelling',
+      'Curated knitwear collection gallery',
+      'Optimized mobile shopping experience',
+      'Direct customer order enquiry flow'
+    ],
+    liveUrl: 'https://ladyd.vercel.app/'
+  },
+  {
+    id: 'shirzz-iphones',
+    title: 'Shirzz iPhones',
+    category: 'Business Websites',
+    shortDescription: 'Reliable mobile technology retailer offering premium pre-owned and new iPhones in South Africa.',
+    scopeSummary: 'A streamlined ecommerce product showcase and store front connecting buyers with verified mobile devices and transparent pricing.',
+    isConcept: false,
+    image: '/portfolio-previews/Shirzz Online.png',
     fallbackGradient: 'from-neutral-900 to-neutral-950',
     keyHighlights: [
-      'Tailored responsive dashboard components',
-      'Tabular data tables with clear typography',
-      'Clean modular interface structure',
-      'Custom filtering and operational status views'
-    ]
+      'Clear device catalog and specification pricing',
+      'Secure buyer inquiry and support contact channels',
+      'Fast loading responsive catalog grids',
+      'Trust-building warranty and verification details'
+    ],
+    liveUrl: 'https://shirzz-seven.vercel.app/'
   },
   {
-    id: 'fields-grain-roasters',
-    title: 'Fields & Grain Specialty Roasters',
-    category: 'Landing Pages',
-    shortDescription: 'Product presentation and direct-order digital showcase for a regional artisanal coffee roastery.',
-    scopeSummary: 'Editorial product presentation concept balancing brand storytelling, transparent origin details, and focused order enquiry paths.',
-    isConcept: true,
-    image: '/src/assets/images/concept_retail_brand_1792588935335.jpg',
+    id: 'accounting-buddy',
+    title: 'Accounting Buddy',
+    category: 'Custom Development',
+    shortDescription: 'Professional accounting and tax services providing financial clarity and compliance for growing businesses.',
+    scopeSummary: 'A professional advisory website structured to communicate tax accounting expertise, compliance solutions, and consultation bookings.',
+    isConcept: false,
+    image: '/portfolio-previews/Accounting Buddy.png',
     fallbackGradient: 'from-neutral-900 to-black',
     keyHighlights: [
-      'Warm editorial aesthetic with product storytelling',
-      'Clear catalog showcase and specification notes',
-      'Optimised fast loading image grids',
-      'Direct order enquiry capture flow'
-    ]
-  },
-  {
-    id: 'meridian-logistics-redesign',
-    title: 'Meridian Supply & Distribution',
-    category: 'Redesign Concepts',
-    shortDescription: 'Modernization concept for a regional B2B freight forwarding and warehouse distribution company.',
-    scopeSummary: 'Structural website overhaul concept transforming outdated multi-tier navigation into a streamlined service architecture with quote calculation enquiry.',
-    isConcept: true,
-    image: '/src/assets/images/hero_digital_craft_1792588934157.jpg',
-    fallbackGradient: 'from-neutral-900 to-black',
-    keyHighlights: [
-      'Clarified service hierarchy and capabilities',
-      'Streamlined quote request flow',
-      'WCAG AA accessible contrast throughout',
-      'Fast responsive page loading'
-    ]
+      'Clear corporate advisory service structure',
+      'Financial clarity and tax compliance guidance',
+      'Frictionless consultation booking and contact flow',
+      'WCAG AA accessible financial presentation'
+    ],
+    liveUrl: 'https://accountingbuddy.co.za/'
   }
 ];
