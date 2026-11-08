@@ -21,25 +21,19 @@ import {
 } from 'lucide-react';
 
 interface YocoPublicConfig {
-  environment: 'test' | 'live';
+  environment: 'live';
   enabled: boolean;
   status: 'connected' | 'not_configured' | 'error' | 'disconnected';
-  testSecretKeyMasked: string;
-  testPublicKeyMasked: string;
-  testWebhookSecretMasked: string;
   liveSecretKeyMasked: string;
   livePublicKeyMasked: string;
   liveWebhookSecretMasked: string;
-  hasTestSecretKey: boolean;
-  hasTestPublicKey: boolean;
-  hasTestWebhookSecret: boolean;
   hasLiveSecretKey: boolean;
   hasLivePublicKey: boolean;
   hasLiveWebhookSecret: boolean;
   lastConnectionTest: {
     timestamp: string;
     success: boolean;
-    environment: 'test' | 'live';
+    environment: 'live';
     httpStatus?: number;
     message: string;
   } | null;
@@ -69,20 +63,13 @@ export function AdminPaymentSettings() {
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [showDisconnectModal, setShowDisconnectModal] = useState(false);
 
-  // Form Fields
-  const [environment, setEnvironment] = useState<'test' | 'live'>('test');
-  const [testSecretKey, setTestSecretKey] = useState('');
-  const [testPublicKey, setTestPublicKey] = useState('');
-  const [testWebhookSecret, setTestWebhookSecret] = useState('');
-
+  // Live Form Fields
   const [liveSecretKey, setLiveSecretKey] = useState('');
   const [livePublicKey, setLivePublicKey] = useState('');
   const [liveWebhookSecret, setLiveWebhookSecret] = useState('');
 
   // Edit toggles for masked fields
-  const [isEditingTestSecret, setIsEditingTestSecret] = useState(false);
   const [isEditingLiveSecret, setIsEditingLiveSecret] = useState(false);
-  const [isEditingTestWebhook, setIsEditingTestWebhook] = useState(false);
   const [isEditingLiveWebhook, setIsEditingLiveWebhook] = useState(false);
 
   // Alerts
@@ -98,8 +85,10 @@ export function AdminPaymentSettings() {
       });
       const data = await res.json();
       if (res.ok && data.success && data.config) {
-        setConfig(data.config);
-        setEnvironment(data.config.environment);
+        setConfig({
+          ...data.config,
+          environment: 'live',
+        });
       }
     } catch (err: any) {
       console.error('Failed to load Yoco settings:', err);
@@ -121,19 +110,13 @@ export function AdminPaymentSettings() {
       setFeedback(null);
 
       const payload: any = {
-        environment,
+        environment: 'live',
         enabled: true,
       };
 
-      if (environment === 'test') {
-        if (isEditingTestSecret || !config?.hasTestSecretKey) payload.testSecretKey = testSecretKey;
-        if (testPublicKey.trim()) payload.testPublicKey = testPublicKey;
-        if (isEditingTestWebhook || !config?.hasTestWebhookSecret) payload.testWebhookSecret = testWebhookSecret;
-      } else {
-        if (isEditingLiveSecret || !config?.hasLiveSecretKey) payload.liveSecretKey = liveSecretKey;
-        if (livePublicKey.trim()) payload.livePublicKey = livePublicKey;
-        if (isEditingLiveWebhook || !config?.hasLiveWebhookSecret) payload.liveWebhookSecret = liveWebhookSecret;
-      }
+      if (isEditingLiveSecret || !config?.hasLiveSecretKey) payload.liveSecretKey = liveSecretKey;
+      if (livePublicKey.trim()) payload.livePublicKey = livePublicKey;
+      if (isEditingLiveWebhook || !config?.hasLiveWebhookSecret) payload.liveWebhookSecret = liveWebhookSecret;
 
       const res = await fetch('/api/portal/admin/settings/yoco', {
         method: 'POST',
@@ -146,18 +129,17 @@ export function AdminPaymentSettings() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to save Yoco settings');
+        throw new Error(data.error || 'Failed to save Yoco live settings');
       }
 
-      setConfig(data.config);
-      setFeedback({ type: 'success', message: 'Yoco payment settings updated and validated successfully.' });
-      setIsEditingTestSecret(false);
+      setConfig({
+        ...data.config,
+        environment: 'live',
+      });
+      setFeedback({ type: 'success', message: 'Yoco Live production payment credentials updated and saved successfully.' });
       setIsEditingLiveSecret(false);
-      setIsEditingTestWebhook(false);
       setIsEditingLiveWebhook(false);
-      setTestSecretKey('');
       setLiveSecretKey('');
-      setTestWebhookSecret('');
       setLiveWebhookSecret('');
     } catch (err: any) {
       setFeedback({ type: 'error', message: err.message || 'Error saving settings.' });
@@ -186,12 +168,12 @@ export function AdminPaymentSettings() {
       if (testResult.success) {
         setFeedback({
           type: 'success',
-          message: `Connection Verified: ${testResult.message} (${testResult.environment.toUpperCase()} Mode)`,
+          message: `Live Connection Verified: ${testResult.message}`,
         });
       } else {
         setFeedback({
           type: 'error',
-          message: `Connection Failed: ${testResult.message}`,
+          message: `Live Connection Failed: ${testResult.message}`,
         });
       }
 
@@ -214,7 +196,10 @@ export function AdminPaymentSettings() {
 
       const data = await res.json();
       if (res.ok && data.success) {
-        setConfig(data.config);
+        setConfig({
+          ...data.config,
+          environment: 'live',
+        });
         setShowDisconnectModal(false);
         setFeedback({
           type: 'success',
@@ -241,16 +226,15 @@ export function AdminPaymentSettings() {
     return (
       <div className="py-24 flex flex-col items-center justify-center gap-3 opacity-60">
         <Loader2 className="w-6 h-6 animate-spin" />
-        <span className="text-xs font-mono uppercase tracking-wider">Loading Yoco Gateway Settings...</span>
+        <span className="text-xs font-mono uppercase tracking-wider">Loading Yoco Live Gateway Settings...</span>
       </div>
     );
   }
 
-  const isLive = environment === 'live';
-  const hasSecret = isLive ? config?.hasLiveSecretKey : config?.hasTestSecretKey;
-  const maskedSecret = isLive ? config?.liveSecretKeyMasked : config?.testSecretKeyMasked;
-  const hasWebhook = isLive ? config?.hasLiveWebhookSecret : config?.hasTestWebhookSecret;
-  const maskedWebhook = isLive ? config?.liveWebhookSecretMasked : config?.testWebhookSecretMasked;
+  const hasSecret = config?.hasLiveSecretKey;
+  const maskedSecret = config?.liveSecretKeyMasked;
+  const hasWebhook = config?.hasLiveWebhookSecret;
+  const maskedWebhook = config?.liveWebhookSecretMasked;
 
   return (
     <div className="flex flex-col gap-6 max-w-4xl">
@@ -294,7 +278,7 @@ export function AdminPaymentSettings() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold">Yoco Payment Gateway</h3>
+                <h3 className="text-base font-bold">Yoco Live Production Gateway</h3>
                 <span
                   className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
                     config?.status === 'connected'
@@ -310,18 +294,12 @@ export function AdminPaymentSettings() {
                     ? 'Disconnected'
                     : 'Configuration Required'}
                 </span>
-                <span
-                  className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
-                    config?.environment === 'live'
-                      ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
-                      : 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-400'
-                  }`}
-                >
-                  {config?.environment === 'live' ? 'Live Mode' : 'Test Mode'}
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-blue-500/15 text-blue-600 dark:text-blue-400">
+                  Live Mode
                 </span>
               </div>
               <p className="text-xs opacity-60 mt-0.5">
-                Sole supported online card gateway for client invoice checkouts and automated settlements.
+                Primary card processing gateway for client invoice checkouts and automated settlements in ZAR.
               </p>
             </div>
           </div>
@@ -331,8 +309,8 @@ export function AdminPaymentSettings() {
               type="button"
               onClick={handleTestConnection}
               disabled={isTesting || !hasSecret}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-inherit bg-inherit hover:bg-black/5 dark:hover:bg-white/5 flex items-center gap-1.5 transition-colors disabled:opacity-40"
-              title="Test connection using active Yoco API secret key"
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-inherit bg-inherit hover:bg-black/5 dark:hover:bg-white/5 flex items-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer"
+              title="Test connection using active Yoco live API secret key"
             >
               {isTesting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
               <span>Test Connection</span>
@@ -342,7 +320,7 @@ export function AdminPaymentSettings() {
               <button
                 type="button"
                 onClick={() => setShowDisconnectModal(true)}
-                className="px-3 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-500/10 flex items-center gap-1.5 transition-colors"
+                className="px-3 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-500/10 flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="Disconnect gateway"
               >
                 <Power className="w-3.5 h-3.5" />
@@ -367,7 +345,7 @@ export function AdminPaymentSettings() {
                   <span className={config.lastConnectionTest.success ? 'text-emerald-500' : 'text-red-500'}>
                     {config.lastConnectionTest.success ? 'Verified' : 'Failed'}
                   </span>
-                  <span className="text-[10px] opacity-60">({config.lastConnectionTest.environment.toUpperCase()})</span>
+                  <span className="text-[10px] opacity-60">(LIVE)</span>
                 </div>
                 <span className="text-[10px] opacity-50">
                   {new Date(config.lastConnectionTest.timestamp).toLocaleString('en-ZA')}
@@ -421,76 +399,12 @@ export function AdminPaymentSettings() {
 
       {/* Configuration Form */}
       <form onSubmit={handleSaveSettings} className="flex flex-col gap-6">
-        {/* Environment Selection */}
-        <div
-          className={`p-6 rounded-2xl border flex flex-col gap-4 ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-          }`}
-        >
-          <div>
-            <h4 className="font-bold text-sm">Operating Environment</h4>
-            <p className="text-xs opacity-60 mt-0.5">
-              Select whether online checkouts operate in sandbox test mode or live card processing mode.
-            </p>
+        {/* Live Mode Notice */}
+        <div className="p-4 rounded-2xl border border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300 text-xs flex items-start gap-3">
+          <ShieldCheck className="w-5 h-5 shrink-0 mt-0.5 text-blue-500" />
+          <div className="leading-relaxed">
+            <strong>Yoco Live Production Configuration:</strong> Insert your official Yoco live production API credentials below. Test mode has been removed; all connected checkouts will process live South African Rands (ZAR).
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label
-              className={`p-4 rounded-xl border cursor-pointer transition-all flex items-start gap-3 ${
-                environment === 'test'
-                  ? 'border-blue-500 bg-blue-500/10'
-                  : 'border-inherit hover:bg-neutral-500/5 opacity-70'
-              }`}
-            >
-              <input
-                type="radio"
-                name="environment"
-                value="test"
-                checked={environment === 'test'}
-                onChange={() => setEnvironment('test')}
-                className="mt-0.5 cursor-pointer"
-              />
-              <div className="flex flex-col">
-                <span className="font-bold text-xs">Test Mode (Sandbox)</span>
-                <span className="text-[11px] opacity-70 mt-0.5">
-                  Safe testing environment. Use Yoco test card numbers to verify checkout and webhook callbacks.
-                </span>
-              </div>
-            </label>
-
-            <label
-              className={`p-4 rounded-xl border cursor-pointer transition-all flex items-start gap-3 ${
-                environment === 'live'
-                  ? 'border-blue-500 bg-blue-500/10'
-                  : 'border-inherit hover:bg-neutral-500/5 opacity-70'
-              }`}
-            >
-              <input
-                type="radio"
-                name="environment"
-                value="live"
-                checked={environment === 'live'}
-                onChange={() => setEnvironment('live')}
-                className="mt-0.5 cursor-pointer"
-              />
-              <div className="flex flex-col">
-                <span className="font-bold text-xs">Live Mode (Production)</span>
-                <span className="text-[11px] opacity-70 mt-0.5">
-                  Active production environment. Processes real bank cards and deposits settled funds into your FNB bank account.
-                </span>
-              </div>
-            </label>
-          </div>
-
-          {/* Live Mode Warning Notice */}
-          {environment === 'live' && (
-            <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div className="leading-relaxed">
-                <strong>Live Mode Warning:</strong> You are configuring production Yoco credentials. All client invoice checkouts will charge real credit/debit cards in South African Rands (ZAR).
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Credential Inputs */}
@@ -500,9 +414,7 @@ export function AdminPaymentSettings() {
           }`}
         >
           <div>
-            <h4 className="font-bold text-sm">
-              {environment === 'live' ? 'Live Production Credentials' : 'Test Sandbox Credentials'}
-            </h4>
+            <h4 className="font-bold text-sm">Live Production API Credentials</h4>
             <p className="text-xs opacity-60 mt-0.5">
               Obtained from your Yoco Developer Portal (<a href="https://portal.yoco.com" target="_blank" rel="noreferrer" className="underline hover:opacity-100">portal.yoco.com</a>).
             </p>
@@ -513,23 +425,20 @@ export function AdminPaymentSettings() {
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
                 <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">
-                  Secret Key ({environment === 'live' ? 'sk_live_...' : 'sk_test_...'})
+                  Live Secret Key (sk_live_...)
                 </label>
-                {hasSecret && !(isLive ? isEditingLiveSecret : isEditingTestSecret) && (
+                {hasSecret && !isEditingLiveSecret && (
                   <button
                     type="button"
-                    onClick={() => {
-                      if (isLive) setIsEditingLiveSecret(true);
-                      else setIsEditingTestSecret(true);
-                    }}
-                    className="text-[10px] text-blue-500 hover:underline"
+                    onClick={() => setIsEditingLiveSecret(true)}
+                    className="text-[10px] text-blue-500 hover:underline cursor-pointer"
                   >
                     Replace Key
                   </button>
                 )}
               </div>
 
-              {hasSecret && !(isLive ? isEditingLiveSecret : isEditingTestSecret) ? (
+              {hasSecret && !isEditingLiveSecret ? (
                 <div className="p-2.5 rounded-xl border border-inherit bg-neutral-500/5 font-mono text-xs flex items-center justify-between">
                   <span className="opacity-80">{maskedSecret}</span>
                   <span className="text-[10px] text-emerald-500 font-semibold uppercase">Configured</span>
@@ -537,12 +446,9 @@ export function AdminPaymentSettings() {
               ) : (
                 <input
                   type="password"
-                  value={isLive ? liveSecretKey : testSecretKey}
-                  onChange={(e) => {
-                    if (isLive) setLiveSecretKey(e.target.value);
-                    else setTestSecretKey(e.target.value);
-                  }}
-                  placeholder={environment === 'live' ? 'sk_live_...' : 'sk_test_...'}
+                  value={liveSecretKey}
+                  onChange={(e) => setLiveSecretKey(e.target.value)}
+                  placeholder="sk_live_..."
                   className={`w-full p-2.5 rounded-xl border font-mono text-xs focus:outline-hidden ${
                     isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
                   }`}
@@ -556,16 +462,13 @@ export function AdminPaymentSettings() {
             {/* Public Key */}
             <div className="flex flex-col gap-1.5">
               <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">
-                Public Key ({environment === 'live' ? 'pk_live_...' : 'pk_test_...'})
+                Live Public Key (pk_live_...)
               </label>
               <input
                 type="text"
-                value={isLive ? livePublicKey : testPublicKey}
-                onChange={(e) => {
-                  if (isLive) setLivePublicKey(e.target.value);
-                  else setTestPublicKey(e.target.value);
-                }}
-                placeholder={isLive ? (config?.livePublicKeyMasked || 'pk_live_...') : (config?.testPublicKeyMasked || 'pk_test_...')}
+                value={livePublicKey}
+                onChange={(e) => setLivePublicKey(e.target.value)}
+                placeholder={config?.livePublicKeyMasked || 'pk_live_...'}
                 className={`w-full p-2.5 rounded-xl border font-mono text-xs focus:outline-hidden ${
                   isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
                 }`}
@@ -581,21 +484,18 @@ export function AdminPaymentSettings() {
                 <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">
                   Webhook Secret (whsec_...)
                 </label>
-                {hasWebhook && !(isLive ? isEditingLiveWebhook : isEditingTestWebhook) && (
+                {hasWebhook && !isEditingLiveWebhook && (
                   <button
                     type="button"
-                    onClick={() => {
-                      if (isLive) setIsEditingLiveWebhook(true);
-                      else setIsEditingTestWebhook(true);
-                    }}
-                    className="text-[10px] text-blue-500 hover:underline"
+                    onClick={() => setIsEditingLiveWebhook(true)}
+                    className="text-[10px] text-blue-500 hover:underline cursor-pointer"
                   >
                     Replace Secret
                   </button>
                 )}
               </div>
 
-              {hasWebhook && !(isLive ? isEditingLiveWebhook : isEditingTestWebhook) ? (
+              {hasWebhook && !isEditingLiveWebhook ? (
                 <div className="p-2.5 rounded-xl border border-inherit bg-neutral-500/5 font-mono text-xs flex items-center justify-between">
                   <span className="opacity-80">{maskedWebhook}</span>
                   <span className="text-[10px] text-emerald-500 font-semibold uppercase">Configured</span>
@@ -603,11 +503,8 @@ export function AdminPaymentSettings() {
               ) : (
                 <input
                   type="password"
-                  value={isLive ? liveWebhookSecret : testWebhookSecret}
-                  onChange={(e) => {
-                    if (isLive) setLiveWebhookSecret(e.target.value);
-                    else setTestWebhookSecret(e.target.value);
-                  }}
+                  value={liveWebhookSecret}
+                  onChange={(e) => setLiveWebhookSecret(e.target.value)}
                   placeholder="whsec_..."
                   className={`w-full p-2.5 rounded-xl border font-mono text-xs focus:outline-hidden ${
                     isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
@@ -640,7 +537,7 @@ export function AdminPaymentSettings() {
             <button
               type="button"
               onClick={copyWebhookUrl}
-              className="p-1.5 rounded-lg border border-inherit hover:bg-neutral-500/10 text-xs shrink-0 flex items-center gap-1 transition-colors"
+              className="p-1.5 rounded-lg border border-inherit hover:bg-neutral-500/10 text-xs shrink-0 flex items-center gap-1 transition-colors cursor-pointer"
               title="Copy Webhook URL"
             >
               {copiedWebhook ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
@@ -654,17 +551,17 @@ export function AdminPaymentSettings() {
           <button
             type="submit"
             disabled={isSaving}
-            className="px-6 py-2.5 rounded-xl font-semibold bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-black text-xs uppercase tracking-wider flex items-center gap-2 transition-colors disabled:opacity-50 shadow-xs"
+            className="px-6 py-2.5 rounded-xl font-semibold bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-black text-xs uppercase tracking-wider flex items-center gap-2 transition-colors disabled:opacity-50 shadow-xs cursor-pointer"
           >
             {isSaving ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Saving Configuration...</span>
+                <span>Saving Live Credentials...</span>
               </>
             ) : (
               <>
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Save Settings</span>
+                <span>Save Live Settings</span>
               </>
             )}
           </button>
@@ -699,7 +596,7 @@ export function AdminPaymentSettings() {
                 type="button"
                 disabled={isDisconnecting}
                 onClick={() => setShowDisconnectModal(false)}
-                className="px-3.5 py-2 rounded-lg border border-inherit font-medium opacity-80 hover:opacity-100"
+                className="px-3.5 py-2 rounded-lg border border-inherit font-medium opacity-80 hover:opacity-100 cursor-pointer"
               >
                 Cancel
               </button>
@@ -707,7 +604,7 @@ export function AdminPaymentSettings() {
                 type="button"
                 disabled={isDisconnecting}
                 onClick={handleDisconnect}
-                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold flex items-center gap-1.5 transition-colors shadow-xs"
+                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
               >
                 {isDisconnecting ? (
                   <>

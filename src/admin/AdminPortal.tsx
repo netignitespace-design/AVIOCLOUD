@@ -11,6 +11,7 @@ import { AdminWebsites } from './AdminWebsites';
 import { AdminBilling } from './AdminBilling';
 import { AdminAffiliates } from './AdminAffiliates';
 import { AdminPaymentSettings } from './pages/AdminPaymentSettings';
+import { AdminSettingsHub } from './pages/AdminSettingsHub';
 import { LeadDetailView } from './pages/LeadDetailView';
 import { ClientDetailView } from './pages/ClientDetailView';
 import { AdminLogin } from './AdminLogin';
@@ -228,11 +229,11 @@ export function AdminPortal() {
     return (
       <AdminLayout
         activeTab="settings"
-        pageTitle="System & Payment Settings"
-        pageSubtitle="Manage your Yoco payment gateway connection, credentials, environment, and webhook configuration."
+        pageTitle="Administration & Settings Hub"
+        pageSubtitle="Manage your company profile, invoicing details, Yoco payment gateways, alerts, and security policies."
         breadcrumb="Settings"
       >
-        <AdminPaymentSettings />
+        <AdminSettingsHub />
       </AdminLayout>
     );
   }
