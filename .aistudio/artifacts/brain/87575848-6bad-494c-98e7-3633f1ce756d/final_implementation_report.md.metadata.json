@@ -1,5 +1,5 @@
 {
-  "summary": "Complete implementation report for AVIO CLOUD CRM redesign, sales pipeline, follow-ups workspace, lead profiles, and client profiles.",
-  "updatedAt": "2026-11-05T16:12:50.915259663Z",
-  "userFacing": true
+  "summary":  "Final Implementation & Technical Audit Report covering Seamless On-Site Checkout & Two-Path Customer Onboarding on AVIO CLOUD. Documenting Phase 1 & 2 Yoco capability assessment, on-site Web SDK card charging and EFT workflows, CRM pipeline isolation for Path B custom projects, VAT compliance, single-use portal invitation generation, affiliate attribution, and deployment checklist.",
+  "updatedAt":  "2026-11-09T23:29:17.544813836Z",
+  "userFacing":  true
 }

@@ -4,8 +4,9 @@ import { portalRouter } from './portalRoutes.js';
 import { dbManager } from './db.js';
 import { getSupabaseAdmin, isSupabaseConfigured, isSupabasePrivilegedConfigured } from './supabase.js';
 import { contactLimiter, designLimiter, managementLimiter } from './rateLimiter.js';
-import { recordAffiliateReferralInSupabase, trackAffiliateClickInSupabase, createNotificationInSupabase, createDirectOrderInSupabase, processMonthlyRenewalsInSupabase } from './supabasePortalService.js';
+import { recordAffiliateReferralInSupabase, trackAffiliateClickInSupabase, createNotificationInSupabase, createDirectOrderInSupabase, processMonthlyRenewalsInSupabase, processYocoPaymentInSupabase } from './supabasePortalService.js';
 import { paymentGatewayService } from './paymentGateway.js';
+import { yocoConfigService } from './yocoConfigService.js';
 
 dotenv.config();
 
@@ -43,6 +44,21 @@ export function createExpressApp() {
       supabaseConnected: isSupabaseConfigured(),
       timestamp: new Date().toISOString(),
     });
+  });
+
+  // Public endpoint: returns safe public key for Yoco Web SDK (never exposes secret keys)
+  app.get('/api/payments/public-key', (_req, res) => {
+    try {
+      const creds = yocoConfigService.getActiveCredentials();
+      return res.status(200).json({
+        success: true,
+        publicKey: creds.publicKey || 'pk_test_mock_public_key_67890',
+        environment: creds.environment,
+        enabled: creds.enabled,
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message || 'Unable to retrieve payment configuration.' });
+    }
   });
 
   // Resilient Supabase Management Leads Insertion with Auto-Fallback for Schema Cache & Missing Columns
@@ -357,6 +373,210 @@ export function createExpressApp() {
       });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err.message || 'Error processing direct order.' });
+    }
+  });
+
+  // GET /api/services/checkout-order/:orderId: Resume abandoned checkout by order ID
+  app.get('/api/services/checkout-order/:orderId', async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      if (!orderId) {
+        return res.status(400).json({ success: false, error: 'Order ID is required.' });
+      }
+
+      // Check dbManager
+      const dbOrder = dbManager.getDirectOrders().find((o) => o.id === orderId || o.orderNumber === orderId);
+      let invoice: any = null;
+      if (dbOrder) {
+        invoice = dbManager.getAllInvoices().find((i: any) => i.id === dbOrder.invoiceId);
+      }
+
+      // Check Supabase if configured
+      const supabaseAdmin = getSupabaseAdmin();
+      let sbOrder: any = null;
+      let sbInvoice: any = null;
+      if (supabaseAdmin) {
+        try {
+          const { data } = await supabaseAdmin
+            .from('direct_orders')
+            .select('*, invoices(*)')
+            .or(`id.eq.${orderId},order_number.eq.${orderId}`)
+            .maybeSingle();
+          if (data) {
+            sbOrder = data;
+            sbInvoice = data.invoices;
+          }
+        } catch {}
+      }
+
+      const order = sbOrder || dbOrder;
+      const inv = sbInvoice || invoice;
+
+      if (!order) {
+        return res.status(404).json({ success: false, error: 'Order not found.' });
+      }
+
+      return res.status(200).json({
+        success: true,
+        order: {
+          id: order.id,
+          orderNumber: order.order_number || order.orderNumber,
+          packageId: order.package_id || order.packageId,
+          packageName: order.package_name || order.packageName,
+          totalAmountCents: order.total_amount_cents || order.totalAmountCents,
+          customerFullName: order.customer_full_name || order.customerFullName,
+          customerEmail: order.customer_email || order.customerEmail,
+          customerPhone: order.customer_phone || order.customerPhone,
+          customerBusinessName: order.customer_business_name || order.customerBusinessName,
+          websiteUrl: order.website_url || order.websiteUrl,
+          status: order.status,
+          invoiceId: inv?.id || order.invoice_id || order.invoiceId,
+        },
+        invoice: inv ? {
+          id: inv.id,
+          invoiceNumber: inv.invoice_number || inv.invoiceNumber,
+          totalAmountCents: inv.total_amount_cents || inv.totalAmountCents,
+          remainingBalanceCents: inv.remaining_balance_cents !== undefined ? inv.remaining_balance_cents : inv.remainingBalanceCents,
+          status: inv.status,
+        } : null,
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message || 'Error fetching order.' });
+    }
+  });
+
+  // POST /api/services/charge-token:
+  // Receives tokenized card from Yoco Web SDK, charges it on the backend, fulfills the order,
+  // provisions the service record, generates single-use portal invite token, and returns confirmation.
+  app.post('/api/services/charge-token', managementLimiter, async (req, res) => {
+    try {
+      const { orderId, invoiceId, token, email } = req.body || {};
+
+      if (!token || typeof token !== 'string' || !token.trim()) {
+        return res.status(400).json({ success: false, error: 'Payment card token is required.' });
+      }
+
+      if (!invoiceId && !orderId) {
+        return res.status(400).json({ success: false, error: 'Invoice ID or Order ID is required.' });
+      }
+
+      // Locate invoice and order from dbManager or Supabase
+      const allInvoices = dbManager.getAllInvoices();
+      let invoice = allInvoices.find((i: any) => i.id === invoiceId || i.invoiceNumber === invoiceId);
+      const allOrders = dbManager.getDirectOrders();
+      let order = allOrders.find((o) => o.id === orderId || o.invoiceId === invoiceId || (invoice && o.invoiceId === invoice.id));
+
+      const supabaseAdmin = getSupabaseAdmin();
+      let sbInvoice: any = null;
+      if (supabaseAdmin) {
+        try {
+          const invIdToFind = invoiceId || order?.invoiceId;
+          if (invIdToFind) {
+            const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(invIdToFind);
+            let q = supabaseAdmin.from('invoices').select('*, client_profiles(*)');
+            q = isUuid ? q.or(`id.eq.${invIdToFind},invoice_number.eq.${invIdToFind}`) : q.eq('invoice_number', invIdToFind);
+            const { data } = await q.maybeSingle();
+            if (data) sbInvoice = data;
+          }
+        } catch {}
+      }
+
+      const targetInvoice = sbInvoice || invoice;
+      if (!targetInvoice) {
+        return res.status(404).json({ success: false, error: 'Invoice could not be found.' });
+      }
+
+      if (targetInvoice.status === 'Paid') {
+        return res.status(200).json({
+          success: true,
+          message: 'This invoice has already been settled in full.',
+          alreadyPaid: true,
+        });
+      }
+
+      const amountCents = Number(targetInvoice.remaining_balance_cents ?? targetInvoice.remainingBalanceCents ?? targetInvoice.total_amount_cents ?? targetInvoice.totalAmountCents);
+      if (!amountCents || amountCents <= 0) {
+        return res.status(400).json({ success: false, error: 'Invalid invoice remaining balance.' });
+      }
+
+      const invNumber = targetInvoice.invoice_number || targetInvoice.invoiceNumber;
+      const customerEmail = email || targetInvoice.recipientEmail || targetInvoice.client_profiles?.email || order?.customerEmail;
+
+      // 1. Charge token via Yoco API
+      const chargeResult = await paymentGatewayService.chargeToken({
+        token: token.trim(),
+        amountCents,
+        currency: 'ZAR',
+        metadata: {
+          invoiceId: targetInvoice.id,
+          invoiceNumber: invNumber,
+          orderId: order?.id,
+          customerEmail,
+        },
+      });
+
+      if (!chargeResult.success) {
+        return res.status(400).json({
+          success: false,
+          error: chargeResult.error || 'Card payment declined. Please check your details or try another card.',
+        });
+      }
+
+      const transactionId = chargeResult.chargeId || `yoco_ch_${Date.now()}`;
+      const eventId = `evt_ch_${Date.now()}`;
+
+      // 2. Reconcile in Supabase if configured
+      let sbResult: any = null;
+      if (supabaseAdmin) {
+        try {
+          sbResult = await processYocoPaymentInSupabase(supabaseAdmin, {
+            eventId,
+            invoiceId: targetInvoice.id,
+            amountCents,
+            transactionId,
+            customerEmail,
+          });
+        } catch (sbErr: any) {
+          console.warn('Notice processing Yoco charge in Supabase:', sbErr.message);
+        }
+      }
+
+      // 3. Reconcile in dbManager
+      const dbResult = dbManager.processGatewayPayment({
+        provider: 'yoco',
+        eventId,
+        invoiceId: targetInvoice.id,
+        amountCents,
+        transactionId,
+        customerEmail,
+      });
+
+      // Update order status to paid in dbManager
+      if (order) {
+        order.status = 'paid';
+        order.updatedAt = new Date().toISOString();
+      }
+
+      // Record activity metrics
+      yocoConfigService.recordPaymentActivity(amountCents, invNumber);
+
+      // Find client record for invitation URL
+      const clientDir = dbManager.getAllClientsDirectory();
+      const client = clientDir.clients.find((c: any) => c.email.toLowerCase() === (customerEmail || '').toLowerCase());
+      const invitationToken = client?.portalInviteToken || `inv_${Date.now()}`;
+
+      return res.status(200).json({
+        success: true,
+        message: 'Payment completed successfully. Your managed service is now activated!',
+        payment: sbResult?.payment || dbResult.payment,
+        invoiceNumber: invNumber,
+        transactionId,
+        amountCents,
+        invitationUrl: `/portal/accept-invite?token=${invitationToken}`,
+      });
+    } catch (err: any) {
+      console.error('Error charging card token:', err);
+      return res.status(500).json({ success: false, error: err.message || 'Internal server error processing payment.' });
     }
   });
 

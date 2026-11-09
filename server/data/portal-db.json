@@ -17,20 +17,215 @@
       "createdAt": "2026-10-26T10:43:47.971Z"
     }
   ],
-  "clients": [],
+  "clients": [
+    {
+      "id": "cli_406f7f932241",
+      "businessName": "Test Client",
+      "contactName": "Test Client",
+      "email": "testclient@example.co.za",
+      "phone": "+27821234567",
+      "status": "Active",
+      "portalStatus": "Invited",
+      "portalInviteToken": "inv_550af77f1aa2575c41c54fa75f9f0a21",
+      "portalInviteSentAt": "2026-11-09T23:28:28.682Z",
+      "internalNotes": "Acquired via Path A Direct Managed Services Order ORD-2026-0001",
+      "createdAt": "2026-11-09T23:28:28.682Z",
+      "updatedAt": "2026-11-09T23:28:28.682Z"
+    }
+  ],
   "managementLeads": [],
-  "managementServices": [],
-  "invitations": [],
+  "managementServices": [
+    {
+      "id": "srv_1794266908682_f9f4b2",
+      "clientId": "cli_406f7f932241",
+      "serviceType": "Managed Hosting Essential",
+      "serviceStatus": "active",
+      "agreedPriceCents": 20000,
+      "billingInterval": "monthly",
+      "domain": "testclient.co.za",
+      "startDate": "2026-11-09",
+      "createdAt": "2026-11-09T23:28:28.682Z",
+      "updatedAt": "2026-11-09T23:28:28.682Z"
+    }
+  ],
+  "invitations": [
+    {
+      "id": "inv_rec_1794266908682",
+      "clientId": "cli_406f7f932241",
+      "email": "testclient@example.co.za",
+      "inviteToken": "inv_550af77f1aa2575c41c54fa75f9f0a21",
+      "status": "pending",
+      "expiresAt": "2026-11-23T23:28:28.682Z",
+      "createdBy": "Path A Direct Order Engine",
+      "createdAt": "2026-11-09T23:28:28.682Z"
+    }
+  ],
   "projects": [],
   "tickets": [],
-  "websites": [],
-  "invoices": [],
-  "payments": [],
+  "websites": [
+    {
+      "id": "web_1794266908682",
+      "clientId": "cli_406f7f932241",
+      "domain": "testclient.co.za",
+      "websiteName": "Test Client",
+      "url": "https://testclient.co.za",
+      "hostingPlan": "Managed Hosting Essential",
+      "maintenancePlan": "Managed Hosting Essential",
+      "sslStatus": "Active & Verified",
+      "sslProvider": "Let's Encrypt",
+      "backupFrequency": "Daily Automated (Offsite)",
+      "lastBackupDate": "2026-11-09",
+      "phpOrRuntimeVersion": "PHP 8.3 / Node.js 20",
+      "status": "Active",
+      "nextRenewalDate": "2026-12-09",
+      "maintenanceNotes": "Provisioned via Path A Direct Order Engine",
+      "isMonitoredManually": false
+    }
+  ],
+  "invoices": [
+    {
+      "id": "inv_1794266899486_623fc284",
+      "clientId": "cli_406f7f932241",
+      "clientBusiness": "Test Client",
+      "clientContact": "Test Client",
+      "recipientEmail": "testclient@example.co.za",
+      "invoiceNumber": "INV-2026-0001",
+      "issueDate": "2026-11-09",
+      "dueDate": "2026-11-16",
+      "currency": "ZAR",
+      "items": [
+        {
+          "id": "item_1794266899486_1",
+          "description": "First Month — Managed Hosting Essential (testclient.co.za)",
+          "quantity": 1,
+          "unitPriceCents": 20000,
+          "totalCents": 20000
+        }
+      ],
+      "subtotal": 200,
+      "vatAmount": 30,
+      "totalAmount": 230,
+      "subtotalCents": 20000,
+      "vatRatePercent": 15,
+      "vatAmountCents": 3000,
+      "totalAmountCents": 23000,
+      "amountPaidCents": 23000,
+      "remainingBalanceCents": 0,
+      "status": "Paid",
+      "paymentTerms": "Due on Receipt",
+      "bankingDetails": {
+        "bankName": "First National Bank (FNB)",
+        "accountHolder": "AVIO CLOUD (PTY) LTD",
+        "accountNumber": "62849102914",
+        "branchCode": "250655",
+        "accountType": "Commercial Cheque Account",
+        "paymentReference": "INV-XXXXXX"
+      },
+      "createdAt": "2026-11-09T23:28:19.486Z",
+      "updatedAt": "2026-11-09T23:28:28.660Z",
+      "paidAt": "2026-11-09T23:28:28.660Z",
+      "paymentMethod": "Online Gateway (ch_test_1794266908332_4752f659)"
+    }
+  ],
+  "payments": [
+    {
+      "id": "pay_1794266908660_901ffc21",
+      "receiptNumber": "RCT-2026-001",
+      "invoiceId": "inv_1794266899486_623fc284",
+      "invoiceNumber": "INV-2026-0001",
+      "clientId": "cli_temp_321de60f",
+      "clientBusiness": "Test Client",
+      "amountCents": 23000,
+      "currency": "ZAR",
+      "paymentMethod": "Online Gateway",
+      "gatewayProvider": "Yoco",
+      "gatewayTransactionId": "ch_test_1794266908332_4752f659",
+      "status": "Completed",
+      "notes": "Automated instant gateway reconciliation (Txn: ch_test_1794266908332_4752f659).",
+      "recordedBy": "Gateway Webhook",
+      "recordedAt": "2026-11-09T23:28:28.660Z",
+      "previousBalanceCents": 23000,
+      "newBalanceCents": 0
+    }
+  ],
   "documents": [],
-  "notifications": [],
+  "notifications": [
+    {
+      "id": "notif_1794266908682_2",
+      "clientId": "admin",
+      "title": "New Direct Managed Service Purchase",
+      "message": "Test Client (Client) purchased Managed Hosting Essential via direct online checkout.",
+      "type": "info",
+      "link": "/admin/services",
+      "read": false,
+      "createdAt": "2026-11-09T23:28:28.682Z"
+    },
+    {
+      "id": "notif_1794266908682_1",
+      "clientId": "cli_406f7f932241",
+      "title": "Managed Service Activated!",
+      "message": "Your Managed Hosting Essential service has been activated. Welcome to AVIO CLOUD!",
+      "type": "success",
+      "link": "/portal/website",
+      "read": false,
+      "createdAt": "2026-11-09T23:28:28.682Z"
+    },
+    {
+      "id": "notif_1794266908660",
+      "clientId": "cli_temp_321de60f",
+      "title": "Online Payment Confirmed: INV-2026-0001",
+      "message": "Your payment of R 230 has processed successfully. Receipt: RCT-2026-001.",
+      "type": "success",
+      "link": "/portal/billing",
+      "read": false,
+      "createdAt": "2026-11-09T23:28:28.660Z"
+    }
+  ],
   "activities": [],
-  "auditLogs": [],
-  "webhookLogs": [],
+  "auditLogs": [
+    {
+      "id": "aud_1794266908681_1a7abd",
+      "timestamp": "2026-11-09T23:28:28.681Z",
+      "actorId": "system_gateway",
+      "actorName": "Gateway Webhook",
+      "actorRole": "system",
+      "targetType": "payment",
+      "targetId": "pay_1794266908660_901ffc21",
+      "action": "GATEWAY_PAYMENT_RECONCILED",
+      "description": "Automated online payment of R 230 reconciled for INV-2026-0001 (Txn: ch_test_1794266908332_4752f659)",
+      "metadata": {
+        "receiptNumber": "RCT-2026-001",
+        "eventId": "evt_ch_1794266908332"
+      }
+    },
+    {
+      "id": "aud_1794266899486_8c5f90",
+      "timestamp": "2026-11-09T23:28:19.486Z",
+      "actorId": "public_customer",
+      "actorName": "Test Client",
+      "actorRole": "client",
+      "targetType": "order",
+      "targetId": "ord_1794266899486_fc143b56",
+      "action": "DIRECT_ORDER_CREATED",
+      "description": "Direct Managed Services order ORD-2026-0001 created for Managed Hosting Essential (Invoice: INV-2026-0001)",
+      "metadata": {
+        "orderNumber": "ORD-2026-0001",
+        "packageName": "Managed Hosting Essential",
+        "totalAmountCents": 23000
+      }
+    }
+  ],
+  "webhookLogs": [
+    {
+      "id": "wh_1794266908660",
+      "provider": "yoco",
+      "eventId": "evt_ch_1794266908332",
+      "receivedAt": "2026-11-09T23:28:28.660Z",
+      "status": "processed",
+      "invoiceId": "inv_1794266899486_623fc284",
+      "amountCents": 23000
+    }
+  ],
   "sessions": [],
   "affiliates": [],
   "affiliateClicks": [],
@@ -42,5 +237,25 @@
     "attributionWindowDays": 30,
     "programmeEnabled": true
   },
-  "directOrders": []
+  "directOrders": [
+    {
+      "id": "ord_1794266899486_fc143b56",
+      "orderNumber": "ORD-2026-0001",
+      "packageId": "hosting-essential",
+      "packageName": "Managed Hosting Essential",
+      "packagePriceCents": 20000,
+      "vatAmountCents": 3000,
+      "totalAmountCents": 23000,
+      "customerFullName": "Test Client",
+      "customerEmail": "testclient@example.co.za",
+      "customerPhone": "+27821234567",
+      "websiteUrl": "testclient.co.za",
+      "status": "paid",
+      "invoiceId": "inv_1794266899486_623fc284",
+      "clientId": "cli_406f7f932241",
+      "createdAt": "2026-11-09T23:28:19.486Z",
+      "updatedAt": "2026-11-09T23:28:28.682Z",
+      "serviceId": "srv_1794266908682_f9f4b2"
+    }
+  ]
 }
