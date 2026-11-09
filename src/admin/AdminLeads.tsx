@@ -244,10 +244,15 @@ export function AdminLeads() {
     try {
       setIsSubmittingFollowup(true);
       const isClientTarget = clients.some((c) => c.id === newFollowupTargetId);
+      const targetClient = clients.find((c) => c.id === newFollowupTargetId);
+      const targetLead = leads.find((l) => l.id === newFollowupTargetId);
+      const leadName = targetClient ? (targetClient.businessName || targetClient.contactName) : targetLead ? (targetLead.fullName || targetLead.businessName) : undefined;
+
       const payload: any = {
         title: `[${newFollowupType}] ${newFollowupTitle}`,
         scheduledAt: newFollowupDate,
         notes: newFollowupNotes,
+        leadName,
       };
       if (isClientTarget) {
         payload.clientId = newFollowupTargetId;

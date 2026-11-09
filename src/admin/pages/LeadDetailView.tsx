@@ -201,6 +201,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
         },
         body: JSON.stringify({
           leadId,
+          leadName: leadData.lead.fullName || leadData.lead.businessName || 'Lead',
           title: `[${followupType}] ${followupTitle}`,
           scheduledAt: followupDate,
           notes: followupNotes,

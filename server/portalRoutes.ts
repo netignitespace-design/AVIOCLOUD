@@ -1636,55 +1636,94 @@ portalRouter.post('/admin/crm/followups', requirePortalAuth, requireAdminAuth, a
       return res.status(400).json({ success: false, error: 'Title and scheduledAt date are required.' });
     }
 
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const validLeadId = (leadId && typeof leadId === 'string' && uuidRegex.test(leadId.trim())) ? leadId.trim() : null;
+    const validClientId = (clientId && typeof clientId === 'string' && uuidRegex.test(clientId.trim())) ? clientId.trim() : null;
+    const validAdminId = (assignedAdminId && typeof assignedAdminId === 'string' && uuidRegex.test(assignedAdminId.trim())) ? assignedAdminId.trim() : null;
+
     const supabase = getSupabaseAdmin();
     if (supabase) {
-      try {
-        const { data: row, error: insErr } = await supabase
-          .from('crm_followups')
-          .insert({
-            lead_id: leadId || null,
-            client_id: clientId || null,
-            lead_name: leadName || null,
-            title: String(title).trim(),
-            scheduled_at: new Date(scheduledAt).toISOString(),
-            notes: notes ? String(notes).trim() : null,
-            completed: false,
-            assigned_admin_id: assignedAdminId || req.clientUser?.id || null,
-            assigned_admin_name: assignedAdminName || req.clientUser?.fullName || 'AVIO Operations',
-          })
-          .select()
-          .single();
+      // Auto-resolve lead_name if missing
+      let finalLeadName = leadName ? String(leadName).trim() : null;
+      if (!finalLeadName && validLeadId) {
+        try {
+          const { data: leadRow } = await supabase.from('management_leads').select('full_name, business_name').eq('id', validLeadId).maybeSingle();
+          if (leadRow) finalLeadName = leadRow.full_name || leadRow.business_name;
+        } catch {
+          // ignore lookup error
+        }
+      }
+      if (!finalLeadName && validClientId) {
+        try {
+          const { data: clientRow } = await supabase.from('client_profiles').select('contact_name, business_name').eq('id', validClientId).maybeSingle();
+          if (clientRow) finalLeadName = clientRow.contact_name || clientRow.business_name;
+        } catch {
+          // ignore lookup error
+        }
+      }
+      if (!finalLeadName) {
+        finalLeadName = 'General Follow-up';
+      }
 
-        if (!insErr && row) {
-          // Log audit activity
+      const insertPayload: any = {
+        lead_id: validLeadId,
+        client_id: validClientId,
+        lead_name: finalLeadName,
+        title: String(title).trim(),
+        scheduled_at: new Date(scheduledAt).toISOString(),
+        notes: notes ? String(notes).trim() : null,
+        completed: false,
+        assigned_admin_name: assignedAdminName || req.clientUser?.fullName || 'AVIO Operations',
+      };
+      if (validAdminId) {
+        insertPayload.assigned_admin_id = validAdminId;
+      }
+
+      const { data: row, error: insErr } = await supabase
+        .from('crm_followups')
+        .insert(insertPayload)
+        .select()
+        .single();
+
+      if (insErr) {
+        console.error('Supabase follow-up insert error:', insErr);
+        return res.status(500).json({
+          success: false,
+          error: `Unable to save follow-up to database: ${insErr.message}`,
+        });
+      }
+
+      if (row) {
+        // Log audit activity
+        try {
           await supabase.from('audit_events').insert({
-            actor_id: req.clientUser?.id || 'admin_sys',
+            actor_id: (req.clientUser?.id && uuidRegex.test(req.clientUser.id)) ? req.clientUser.id : null,
             actor_name: req.clientUser?.fullName || 'Administrator',
             actor_role: 'admin',
-            target_type: leadId ? 'lead' : 'client',
-            target_id: (leadId || clientId || row.id) as string,
+            target_type: validLeadId ? 'lead' : 'client',
+            target_id: String(validLeadId || validClientId || row.id),
             action: 'FOLLOWUP_SCHEDULED',
             description: `Scheduled follow-up: "${title}" for ${new Date(scheduledAt).toLocaleDateString()}`,
-            metadata: { followupId: row.id, leadId, clientId, scheduledAt },
+            metadata: { followupId: row.id, leadId: validLeadId, clientId: validClientId, scheduledAt },
           });
-
-          return res.status(201).json({
-            success: true,
-            followup: {
-              id: row.id,
-              leadId: row.lead_id,
-              clientId: row.client_id,
-              leadName: row.lead_name,
-              title: row.title,
-              scheduledAt: row.scheduled_at,
-              notes: row.notes,
-              completed: row.completed,
-              createdAt: row.created_at,
-            },
-          });
+        } catch (audErr) {
+          console.warn('Notice writing audit event for follow-up:', audErr);
         }
-      } catch (sbErr) {
-        console.warn('Fallback to memory for follow-up insert:', sbErr);
+
+        return res.status(201).json({
+          success: true,
+          followup: {
+            id: row.id,
+            leadId: row.lead_id,
+            clientId: row.client_id,
+            leadName: row.lead_name,
+            title: row.title,
+            scheduledAt: row.scheduled_at,
+            notes: row.notes,
+            completed: row.completed,
+            createdAt: row.created_at,
+          },
+        });
       }
     }
 
@@ -1692,7 +1731,7 @@ portalRouter.post('/admin/crm/followups', requirePortalAuth, requireAdminAuth, a
       id: `fol_${Date.now()}`,
       leadId,
       clientId,
-      leadName,
+      leadName: leadName || 'General Follow-up',
       title: String(title).trim(),
       scheduledAt: String(scheduledAt),
       notes: notes ? String(notes).trim() : undefined,
@@ -1709,55 +1748,62 @@ portalRouter.post('/admin/crm/followups', requirePortalAuth, requireAdminAuth, a
 portalRouter.patch('/admin/crm/followups/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const supabase = getSupabaseAdmin();
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
     if (supabase) {
-      try {
-        const payload: any = { updated_at: new Date().toISOString() };
-        if (typeof req.body.completed === 'boolean') {
-          payload.completed = req.body.completed;
-          payload.completed_at = req.body.completed ? new Date().toISOString() : null;
-        }
-        if (req.body.scheduledAt) payload.scheduled_at = new Date(req.body.scheduledAt).toISOString();
-        if (req.body.notes !== undefined) payload.notes = String(req.body.notes).trim();
+      const payload: any = { updated_at: new Date().toISOString() };
+      if (typeof req.body.completed === 'boolean') {
+        payload.completed = req.body.completed;
+        payload.completed_at = req.body.completed ? new Date().toISOString() : null;
+      }
+      if (req.body.scheduledAt) payload.scheduled_at = new Date(req.body.scheduledAt).toISOString();
+      if (req.body.notes !== undefined) payload.notes = String(req.body.notes).trim();
 
-        const { data: updated, error: updErr } = await supabase
-          .from('crm_followups')
-          .update(payload)
-          .eq('id', req.params.id)
-          .select()
-          .single();
+      const { data: updated, error: updErr } = await supabase
+        .from('crm_followups')
+        .update(payload)
+        .eq('id', req.params.id)
+        .select()
+        .single();
 
-        if (!updErr && updated) {
-          if (payload.completed) {
+      if (updErr) {
+        console.error('Supabase follow-up update error:', updErr);
+        return res.status(500).json({ success: false, error: `Unable to update follow-up: ${updErr.message}` });
+      }
+
+      if (updated) {
+        if (payload.completed) {
+          try {
             await supabase.from('audit_events').insert({
-              actor_id: req.clientUser?.id || 'admin_sys',
+              actor_id: (req.clientUser?.id && uuidRegex.test(req.clientUser.id)) ? req.clientUser.id : null,
               actor_name: req.clientUser?.fullName || 'Administrator',
               actor_role: 'admin',
               target_type: updated.lead_id ? 'lead' : 'client',
-              target_id: (updated.lead_id || updated.client_id || updated.id) as string,
+              target_id: String(updated.lead_id || updated.client_id || updated.id),
               action: 'FOLLOWUP_COMPLETED',
               description: `Completed follow-up task: "${updated.title}"`,
               metadata: { followupId: updated.id },
             });
+          } catch (audErr) {
+            console.warn('Notice writing audit event for completed follow-up:', audErr);
           }
-
-          return res.status(200).json({
-            success: true,
-            followup: {
-              id: updated.id,
-              leadId: updated.lead_id,
-              clientId: updated.client_id,
-              leadName: updated.lead_name,
-              title: updated.title,
-              scheduledAt: updated.scheduled_at,
-              notes: updated.notes,
-              completed: updated.completed,
-              completedAt: updated.completed_at,
-              createdAt: updated.created_at,
-            },
-          });
         }
-      } catch (sbErr) {
-        console.warn('Fallback to memory for follow-up update:', sbErr);
+
+        return res.status(200).json({
+          success: true,
+          followup: {
+            id: updated.id,
+            leadId: updated.lead_id,
+            clientId: updated.client_id,
+            leadName: updated.lead_name,
+            title: updated.title,
+            scheduledAt: updated.scheduled_at,
+            notes: updated.notes,
+            completed: updated.completed,
+            completedAt: updated.completed_at,
+            createdAt: updated.created_at,
+          },
+        });
       }
     }
 
