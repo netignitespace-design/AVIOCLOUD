@@ -1531,28 +1531,7 @@ const crmFollowupsStore: Array<{
   completed: boolean;
   completedAt?: string;
   createdAt: string;
-}> = [
-  {
-    id: 'fol_101',
-    leadId: 'lead_1',
-    leadName: 'Acme Corp (John Doe)',
-    title: 'Follow up on Managed Hosting quote proposal',
-    scheduledAt: new Date(Date.now() + 86400000).toISOString(),
-    notes: 'Discuss 99.9% SLA requirements and billing interval.',
-    completed: false,
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'fol_102',
-    leadId: 'lead_2',
-    leadName: 'TechStart SA (Sarah Smith)',
-    title: 'Review custom website design milestone',
-    scheduledAt: new Date(Date.now() - 36000000).toISOString(),
-    notes: 'Confirm wireframes acceptance.',
-    completed: false,
-    createdAt: new Date().toISOString(),
-  },
-];
+}> = [];
 
 portalRouter.get('/admin/crm/activities', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
