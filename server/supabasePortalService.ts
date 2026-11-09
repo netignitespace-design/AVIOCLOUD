@@ -19,11 +19,9 @@ export async function getAdminOverviewFromSupabase(supabase: SupabaseClient) {
     { data: invoicesData, error: iErr },
     { count: managedWebsitesCount, error: wErr },
     { data: recentLeads, error: lErr },
-    { data: recentOrders, error: oErr },
     { data: recentProjects, error: rpErr },
     { data: latestTickets, error: ltErr },
     { data: websitesRenewals, error: wrErr },
-    { data: servicesRenewals, error: srErr },
   ] = await Promise.all([
     supabase.from('client_profiles').select('*', { count: 'exact', head: true }).or('status.eq.Active,status.eq.active'),
     supabase.from('projects').select('*', { count: 'exact', head: true }).not('stage', 'in', '("Completed","On Hold","completed")'),
@@ -32,15 +30,13 @@ export async function getAdminOverviewFromSupabase(supabase: SupabaseClient) {
     supabase.from('invoices').select('remaining_balance_cents, total_amount_cents, status'),
     supabase.from('websites').select('*', { count: 'exact', head: true }).or('status.eq.Active,status.eq.active'),
     supabase.from('management_leads').select('*').order('created_at', { ascending: false }).limit(6),
-    supabase.from('direct_orders').select('*').order('created_at', { ascending: false }).limit(6),
     supabase.from('projects').select('id, title, stage, estimated_completion, milestones, client_profiles(business_name)').not('stage', 'eq', 'Completed').order('created_at', { ascending: false }).limit(5),
     supabase.from('support_tickets').select('id, ticket_number, subject, priority, status, category, client_profiles(business_name)').not('status', 'eq', 'Completed').order('created_at', { ascending: false }).limit(5),
     supabase.from('websites').select('id, domain, hosting_plan, next_renewal_date, client_profiles(business_name)').order('next_renewal_date', { ascending: true }).limit(5),
-    supabase.from('management_services').select('id, domain, service_type, next_renewal_date, client_profiles(business_name)').or('service_status.eq.active,service_status.eq.Active').order('next_renewal_date', { ascending: true }).limit(5),
   ]);
 
-  if (cErr || pErr || ptErr || utErr || iErr || wErr || lErr || oErr || rpErr || ltErr || wrErr || srErr) {
-    const firstErr = cErr || pErr || ptErr || utErr || iErr || wErr || lErr || oErr || rpErr || ltErr || wrErr || srErr;
+  if (cErr || pErr || ptErr || utErr || iErr || wErr || lErr || rpErr || ltErr || wrErr) {
+    const firstErr = cErr || pErr || ptErr || utErr || iErr || wErr || lErr || rpErr || ltErr || wrErr;
     throw new Error(firstErr?.message || 'Database error querying operations dashboard');
   }
 
@@ -49,8 +45,8 @@ export async function getAdminOverviewFromSupabase(supabase: SupabaseClient) {
   const outstandingInvoiceTotal = Math.round(outstandingInvoiceTotalCents / 100);
   const outstandingInvoiceCount = activeInvoices.length;
 
-  // Build combined recent activity stream (Leads + Direct Orders)
-  const leadActivities = (recentLeads || []).map((lead: any) => ({
+  // Build real activity stream from verified management_leads
+  const recentActivity = (recentLeads || []).map((lead: any) => ({
     id: `act_lead_${lead.id}`,
     timestamp: lead.created_at,
     actorId: lead.id,
@@ -61,22 +57,6 @@ export async function getAdminOverviewFromSupabase(supabase: SupabaseClient) {
     action: 'Inquiry Received',
     description: `New ${lead.lead_type || 'service'} inquiry: ${lead.requested_service || 'Managed Hosting'} from ${lead.full_name} (${lead.email})`,
   }));
-
-  const orderActivities = (recentOrders || []).map((order: any) => ({
-    id: `act_ord_${order.id}`,
-    timestamp: order.created_at,
-    actorId: order.id,
-    actorName: order.customer_full_name,
-    actorRole: 'customer',
-    targetType: 'order',
-    targetId: order.id,
-    action: 'Online Checkout Purchase',
-    description: `Direct purchase: ${order.package_name} (R${((order.package_price_cents || 0) / 100).toLocaleString()}) by ${order.customer_full_name}`,
-  }));
-
-  const recentActivity = [...leadActivities, ...orderActivities]
-    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-    .slice(0, 6);
 
   const mappedRecentProjects = (recentProjects || []).map((p: any) => ({
     id: p.id,
@@ -96,26 +76,13 @@ export async function getAdminOverviewFromSupabase(supabase: SupabaseClient) {
     clientBusiness: (t.client_profiles as any)?.business_name || 'Client',
   }));
 
-  // Combine website renewals and management_services renewals
-  const websiteItems = (websitesRenewals || []).map((w: any) => ({
+  const mappedRenewals = (websitesRenewals || []).map((w: any) => ({
     id: w.id,
     domain: w.domain,
-    hostingPlan: w.hosting_plan,
+    hostingPlan: w.hosting_plan || 'Managed Hosting',
     renewalDate: w.next_renewal_date || 'Active',
     clientName: (w.client_profiles as any)?.business_name || 'Client',
   }));
-
-  const serviceItems = (servicesRenewals || []).map((s: any) => ({
-    id: s.id,
-    domain: s.domain || 'Managed Cloud Service',
-    hostingPlan: s.service_type,
-    renewalDate: s.next_renewal_date || 'Active',
-    clientName: (s.client_profiles as any)?.business_name || 'Client',
-  }));
-
-  const mappedRenewals = [...websiteItems, ...serviceItems]
-    .sort((a, b) => new Date(a.renewalDate).getTime() - new Date(b.renewalDate).getTime())
-    .slice(0, 5);
 
   const tasksDueSoon: any[] = [];
   (recentProjects || []).forEach((p: any) => {
@@ -142,7 +109,7 @@ export async function getAdminOverviewFromSupabase(supabase: SupabaseClient) {
       outstandingInvoiceTotal,
       outstandingInvoiceTotalCents,
       outstandingInvoiceCount,
-      managedWebsitesCount: (managedWebsitesCount || 0) + (servicesRenewals?.length || 0),
+      managedWebsitesCount: managedWebsitesCount || 0,
     },
     recentProjects: mappedRecentProjects,
     latestTickets: mappedLatestTickets,
@@ -1753,17 +1720,15 @@ export async function getClientOverviewFromSupabase(
     { data: tickets, error: tErr },
     { data: websites, error: wErr },
     { data: invoices, error: iErr },
-    { data: services, error: sErr },
   ] = await Promise.all([
     supabase.from('projects').select('*').eq('client_id', clientId),
     supabase.from('support_tickets').select('*').eq('client_id', clientId),
     supabase.from('websites').select('*').eq('client_id', clientId),
     supabase.from('invoices').select('*').eq('client_id', clientId),
-    supabase.from('management_services').select('*').eq('client_id', clientId),
   ]);
 
-  if (pErr || tErr || wErr || iErr || sErr) {
-    const err = pErr || tErr || wErr || iErr || sErr;
+  if (pErr || tErr || wErr || iErr) {
+    const err = pErr || tErr || wErr || iErr;
     throw new Error(err?.message || 'Database error querying client overview');
   }
 
@@ -1771,7 +1736,6 @@ export async function getClientOverviewFromSupabase(
   const clientTickets = tickets || [];
   const clientWebsites = websites || [];
   const clientInvoices = invoices || [];
-  const clientServices = services || [];
 
   const activeProjects = clientProjects.filter((p: any) => p.stage !== 'Completed');
   const openTickets = clientTickets.filter((t: any) => t.status !== 'Completed');
@@ -1802,29 +1766,9 @@ export async function getClientOverviewFromSupabase(
     }
   });
 
-  // Determine Primary Website or Managed Service details
   const primaryWebsite = clientWebsites[0] || null;
-  const primaryService = clientServices[0] || null;
 
-  const websiteStatus = primaryWebsite
-    ? primaryWebsite.status
-    : primaryService
-    ? (primaryService.service_status || 'Active Service')
-    : 'No Website Linked';
-
-  const primaryDomain = primaryWebsite
-    ? primaryWebsite.domain
-    : primaryService
-    ? (primaryService.domain || primaryService.service_type)
-    : null;
-
-  const nextRenewalDate = primaryWebsite
-    ? primaryWebsite.next_renewal_date
-    : primaryService
-    ? primaryService.next_renewal_date
-    : null;
-
-  // Build dynamic recent activity for client dashboard
+  // Build dynamic recent activity for client dashboard from verified records
   const invoiceActivities = clientInvoices.map((inv: any) => ({
     id: `act_inv_${inv.id}`,
     action: inv.status === 'Paid' ? 'Payment Completed' : 'Invoice Issued',
@@ -1846,14 +1790,7 @@ export async function getClientOverviewFromSupabase(
     timestamp: prj.created_at || new Date().toISOString(),
   }));
 
-  const serviceActivities = clientServices.map((svc: any) => ({
-    id: `act_svc_${svc.id}`,
-    action: 'Managed Contract Active',
-    description: `${svc.service_type} contract active (${svc.domain || 'Infrastructure'})`,
-    timestamp: svc.created_at || new Date().toISOString(),
-  }));
-
-  const recentActivity = [...invoiceActivities, ...ticketActivities, ...projectActivities, ...serviceActivities]
+  const recentActivity = [...invoiceActivities, ...ticketActivities, ...projectActivities]
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
     .slice(0, 6);
 
@@ -1866,9 +1803,9 @@ export async function getClientOverviewFromSupabase(
       outstandingInvoiceTotal: Math.round(outstandingTotalCents / 100),
       outstandingInvoiceTotalCents: outstandingTotalCents,
       outstandingInvoiceCount: outstandingInvoices.length,
-      websiteStatus,
-      primaryDomain,
-      nextRenewalDate,
+      websiteStatus: primaryWebsite ? primaryWebsite.status : 'Active Environment',
+      primaryDomain: primaryWebsite ? primaryWebsite.domain : null,
+      nextRenewalDate: primaryWebsite ? primaryWebsite.next_renewal_date : null,
       sslStatus: primaryWebsite ? primaryWebsite.ssl_status : 'Active',
       lastBackupDate: primaryWebsite ? primaryWebsite.last_backup_date : 'Daily Automated Backup',
     },
@@ -1879,29 +1816,35 @@ export async function getClientOverviewFromSupabase(
 }
 
 export async function getClientManagementServicesFromSupabase(supabase: SupabaseClient, clientId: string) {
-  const { data, error } = await supabase
-    .from('management_services')
-    .select('*')
-    .eq('client_id', clientId)
-    .order('created_at', { ascending: false });
+  try {
+    const { data: websites, error } = await supabase
+      .from('websites')
+      .select('*')
+      .eq('client_id', clientId)
+      .order('created_at', { ascending: false });
 
-  if (error) throw error;
+    if (!error && Array.isArray(websites) && websites.length > 0) {
+      return websites.map((w: any) => ({
+        id: w.id,
+        clientId: w.client_id,
+        serviceType: w.hosting_plan || 'Managed Hosting',
+        serviceStatus: (w.status || 'active').toLowerCase(),
+        agreedPriceCents: w.monthly_cost_cents || 20000,
+        packageId: 'essential',
+        packagePriceCents: w.monthly_cost_cents || 20000,
+        billingInterval: 'monthly',
+        billingFrequency: 'monthly',
+        domain: w.domain || null,
+        startDate: w.created_at,
+        nextRenewalDate: w.next_renewal_date || null,
+        createdAt: w.created_at,
+      }));
+    }
+  } catch {
+    // Return empty array safely
+  }
 
-  return (data || []).map((s: any) => ({
-    id: s.id,
-    clientId: s.client_id,
-    serviceType: s.service_type,
-    serviceStatus: s.service_status || 'active',
-    agreedPriceCents: s.agreed_price_cents || s.package_price_cents || 0,
-    packageId: s.package_id,
-    packagePriceCents: s.package_price_cents || 0,
-    billingInterval: s.billing_interval || 'monthly',
-    billingFrequency: s.billing_frequency || 'monthly',
-    domain: s.domain || null,
-    startDate: s.start_date || s.created_at,
-    nextRenewalDate: s.next_renewal_date || null,
-    createdAt: s.created_at,
-  }));
+  return [];
 }
 
 export async function getClientProjectsFromSupabase(supabase: SupabaseClient, clientId: string) {

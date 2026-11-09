@@ -73,7 +73,12 @@ export function AdminOverview() {
     );
   }
 
-  const { metrics, recentProjects, latestTickets, tasksDueSoon, upcomingRenewals, recentActivity } = overviewData;
+  const metrics = overviewData?.metrics || {};
+  const recentProjects = overviewData?.recentProjects || [];
+  const latestTickets = overviewData?.latestTickets || [];
+  const tasksDueSoon = overviewData?.tasksDueSoon || [];
+  const upcomingRenewals = overviewData?.upcomingRenewals || [];
+  const recentActivity = overviewData?.recentActivity || [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -144,7 +149,7 @@ export function AdminOverview() {
             Outstanding
           </span>
           <span className="text-lg sm:text-xl font-bold truncate">
-            R {metrics.outstandingInvoiceTotal.toLocaleString()}
+            R {(metrics.outstandingInvoiceTotal || 0).toLocaleString()}
           </span>
         </div>
       </div>

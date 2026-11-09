@@ -101,7 +101,9 @@ export function PortalOverview() {
     );
   }
 
-  const { metrics, pendingDeliverables, recentActivity } = data;
+  const metrics = data?.metrics || ({} as any);
+  const pendingDeliverables = data?.pendingDeliverables || [];
+  const recentActivity = data?.recentActivity || [];
 
   return (
     <div className="flex flex-col gap-6">
