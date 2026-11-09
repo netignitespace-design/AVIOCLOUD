@@ -21,6 +21,7 @@ import {
   Filter,
   DollarSign,
   ChevronRight,
+  ChevronDown,
   RotateCcw,
   ExternalLink,
 } from 'lucide-react';
@@ -303,6 +304,7 @@ export function AdminLeads() {
         body: JSON.stringify({ completed: !currentCompleted }),
       });
       if (!res.ok) throw new Error('Failed to update follow-up');
+      await loadFollowups();
     } catch (err) {
       // Revert
       setFollowups((prev) =>
@@ -400,76 +402,36 @@ export function AdminLeads() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* 4 PRIMARY SECTIONS NAVIGATION BAR */}
+      {/* CRM VIEW FILTER DROPDOWN */}
       <div className="flex items-center justify-between gap-4 flex-wrap border-b border-inherit pb-3">
-        <div className="flex items-center gap-1.5 p-1 rounded-2xl border border-inherit bg-zinc-500/5">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('pipeline');
-              navigate('/admin/crm');
-            }}
-            className={`px-4 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === 'pipeline'
-                ? isDark
-                  ? 'bg-white text-zinc-900 shadow-xs'
-                  : 'bg-zinc-900 text-white shadow-xs'
-                : 'opacity-60 hover:opacity-100'
-            }`}
-          >
-            1. Pipeline
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('all_clients');
-              navigate('/admin/crm/clients');
-            }}
-            className={`px-4 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === 'all_clients'
-                ? isDark
-                  ? 'bg-white text-zinc-900 shadow-xs'
-                  : 'bg-zinc-900 text-white shadow-xs'
-                : 'opacity-60 hover:opacity-100'
-            }`}
-          >
-            2. All Clients ({clients.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('active_clients');
-              navigate('/admin/crm/active-clients');
-            }}
-            className={`px-4 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === 'active_clients'
-                ? isDark
-                  ? 'bg-white text-zinc-900 shadow-xs'
-                  : 'bg-zinc-900 text-white shadow-xs'
-                : 'opacity-60 hover:opacity-100'
-            }`}
-          >
-            3. Active Clients ({clients.filter((c) => c.status?.toLowerCase() === 'active').length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('followups');
-              navigate('/admin/crm/followups');
-            }}
-            className={`px-4 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === 'followups'
-                ? isDark
-                  ? 'bg-white text-zinc-900 shadow-xs'
-                  : 'bg-zinc-900 text-white shadow-xs'
-                : 'opacity-60 hover:opacity-100'
-            }`}
-          >
-            4. Follow-ups ({followups.filter((f) => !f.completed).length})
-          </button>
+        <div className="flex items-center gap-2">
+          <label className="text-xs font-mono font-bold uppercase opacity-60">CRM View Filter:</label>
+          <div className="relative">
+            <select
+              value={activeTab}
+              onChange={(e) => {
+                const val = e.target.value as 'pipeline' | 'all_clients' | 'active_clients' | 'followups';
+                setActiveTab(val);
+                if (val === 'pipeline') navigate('/admin/crm');
+                else if (val === 'all_clients') navigate('/admin/crm/clients');
+                else if (val === 'active_clients') navigate('/admin/crm/active-clients');
+                else if (val === 'followups') navigate('/admin/crm/followups');
+              }}
+              className={`appearance-none pl-3.5 pr-9 py-2 text-xs font-bold rounded-xl border border-inherit cursor-pointer focus:outline-none focus:ring-1 focus:ring-current ${
+                isDark ? 'bg-[#18181B] text-white' : 'bg-white text-zinc-900'
+              }`}
+            >
+              <option value="pipeline">1. Pipeline</option>
+              <option value="all_clients">2. All Clients ({clients.length})</option>
+              <option value="active_clients">
+                3. Active Clients ({clients.filter((c) => c.status?.toLowerCase() === 'active').length})
+              </option>
+              <option value="followups">
+                4. Follow-ups ({followups.filter((f) => !f.completed).length})
+              </option>
+            </select>
+            <ChevronDown className="w-4 h-4 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none opacity-60" />
+          </div>
         </div>
 
         {activeTab === 'followups' && (
