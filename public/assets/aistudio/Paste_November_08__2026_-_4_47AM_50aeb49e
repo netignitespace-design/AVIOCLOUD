@@ -1,0 +1,861 @@
+# AVIO CLOUD — TWO-PATH CUSTOMER ONBOARDING, DIRECT MANAGED SERVICES PURCHASE & MONTHLY INVOICING
+
+## PROJECT OBJECTIVE
+
+Implement a new customer onboarding and purchasing experience for AVIO CLOUD.
+
+We are changing the existing lead-first onboarding model into two distinct customer journeys:
+
+**PATH A — MANAGED SERVICES**
+Customers can purchase an existing fixed-price Managed Services package directly through the public website, receive an invoice, pay the first month and complete onboarding without going through the CRM sales pipeline.
+
+**PATH B — CUSTOM PROJECTS**
+Customers requesting custom websites, applications, dashboards, integrations or other bespoke work continue through the existing CRM enquiry and quotation process.
+
+This must be implemented as one coordinated system across:
+
+- Public Website
+- Backend APIs
+- Supabase PostgreSQL
+- Finance and Invoices
+- Payments
+- CRM
+- Services
+- Client Portal
+- Affiliate Portal
+- Notifications
+- Monthly billing and renewal processing
+
+This is an enhancement to the existing AVIO CLOUD application.
+
+**DO NOT REBUILD THE APPLICATION. DO NOT BREAK EXISTING FUNCTIONALITY.**
+
+The current application is built with React, TypeScript, Express/Node.js and Supabase PostgreSQL. Supabase is the source of truth.
+
+---
+
+# PHASE 0 — PRE-IMPLEMENTATION CODE AND DATABASE AUDIT
+
+Before changing anything, inspect the current implementation.
+
+Use the previous customer onboarding audit as a reference, but verify every important finding against the actual code, routes, database schema, migrations, triggers, RLS policies and payment configuration.
+
+Do not assume that the audit report is completely accurate or that every described feature is operational.
+
+Inspect:
+
+- ManagementOnboardingModal.tsx
+- DesignInquiryModal.tsx
+- ManagedHostingPage.tsx
+- Public website service sections
+- Existing management_leads implementation
+- client_profiles
+- management_services
+- websites
+- invoices
+- invoice_items
+- payments
+- webhook_events
+- affiliate_referrals
+- affiliate_commissions
+- notifications
+- Client Portal invitation implementation
+- Existing Yoco checkout and webhook implementation
+- Existing Finance and invoice-generation services
+- Existing renewal-date fields and billing logic
+- Existing scheduled jobs or cron infrastructure
+
+Produce an internal dependency map before implementation.
+
+Identify which existing components, tables, endpoints and functions can be reused.
+
+Do not create duplicate versions of existing functionality.
+
+If the actual implementation differs from the previous audit, adapt the implementation to the real application.
+
+## Important payment configuration restriction
+
+The existing audit reports that Yoco checkout and webhook reconciliation are implemented for Client Portal invoice payments.
+
+However, verify that the existing configuration and credentials are actually available and operational.
+
+- Do not invent credentials.
+- Do not expose secrets in frontend code.
+- Do not change live/test credentials.
+- Do not create an unverified payment flow.
+- Do not connect new payment providers.
+- Do not claim successful payment unless verified by the backend.
+
+Reuse the existing payment infrastructure only where it is confirmed to work.
+
+If a required payment capability is unavailable, report the blocker clearly and implement only the safe parts that do not depend on it.
+
+---
+
+# PHASE 1 — IMPLEMENT TWO DISTINCT CUSTOMER JOURNEYS
+
+The public website must clearly separate Managed Services purchases from Custom Projects enquiries.
+
+## PATH A: MANAGED SERVICES — DIRECT PURCHASE
+
+Customers purchasing existing fixed-price packages should no longer be forced through the CRM enquiry pipeline.
+
+The new journey should be:
+
+1. Customer visits the Managed Services page.
+2. Customer selects a package.
+3. Customer reviews the package inclusions, exclusions and price.
+4. Customer provides their business and contact information.
+5. System checks whether the customer already exists.
+6. System creates a pending purchase/order and generates the first invoice.
+7. Customer receives a secure payment link.
+8. Customer pays the first month's invoice.
+9. Backend verifies payment.
+10. Customer profile and service records are created or linked.
+11. Client Portal invitation is issued securely.
+12. Customer completes account activation and onboarding.
+13. Admin receives a notification.
+
+This must be a genuine purchase flow, not another enquiry form with a different success message.
+
+### Package selection
+
+Inspect the existing Managed Services packages and their actual prices.
+
+Use the existing package catalogue and authoritative pricing source.
+
+Do not invent or duplicate package prices.
+
+For every package, clearly display:
+
+- Package name.
+- Monthly price.
+- What is included.
+- What is excluded.
+- Any applicable setup fees.
+- Billing frequency.
+- Relevant service conditions.
+
+Customers must understand what they are purchasing before payment.
+
+Do not include custom development or services outside the selected package's defined scope.
+
+### Customer information
+
+Collect only the information required to create and fulfil the purchase.
+
+At minimum:
+
+- Full name.
+- Business name.
+- Email address.
+- Phone/WhatsApp number.
+- Website URL or domain, where applicable.
+- Selected package.
+- Billing information required by the existing invoice system.
+- Acceptance of relevant terms.
+
+Keep the form simple and mobile-friendly.
+
+Do not ask customers to provide passwords or sensitive hosting credentials through a public purchase form.
+
+Collect technical access details later through the secure onboarding process.
+
+### Existing customer handling
+
+A customer may already have an AVIO CLOUD profile or Client Portal account.
+
+The system must:
+
+- Check for an existing customer using normalized email and existing identity relationships.
+- Reuse the correct customer profile when appropriate.
+- Avoid duplicate client_profiles records.
+- Allow existing clients to purchase additional eligible services.
+- Preserve their existing services, invoices, projects, history and portal access.
+
+Email matching alone must never grant someone access to an existing account.
+
+Require appropriate authentication or email verification before linking an order to an existing customer identity or granting portal access.
+
+A customer who already has a Client Portal account should not need to register another account.
+
+---
+
+# PHASE 2 — PENDING ORDERS AND FIRST INVOICE
+
+Implement a safe order-to-invoice process.
+
+The system must create a persistent record of the purchase before redirecting the customer to payment.
+
+This is necessary to handle abandoned checkout sessions, failed payments, retries and duplicate requests.
+
+### Order requirements
+
+Each purchase must have:
+
+- Unique order identifier.
+- Customer contact details.
+- Selected package and package version/price snapshot.
+- Monthly billing amount.
+- Applicable VAT and invoice calculations.
+- Affiliate attribution reference where applicable.
+- Order status.
+- Invoice reference.
+- Payment status.
+- Created timestamp.
+- Updated timestamp.
+
+Use existing tables if they can correctly represent this lifecycle.
+
+If a dedicated order table is genuinely necessary, introduce a minimal, properly secured table with an idempotent migration.
+
+Do not use management_leads as a workaround for direct purchases if doing so causes ordinary fixed-price orders to appear in the CRM pipeline.
+
+Do not create duplicate finance or service tables.
+
+### First invoice
+
+After the customer submits the purchase:
+
+1. Create the pending order.
+2. Generate the first monthly invoice using the existing Finance invoice engine.
+3. Link the invoice to the correct customer/order relationship.
+4. Preserve existing invoice numbering rules.
+5. Reuse existing VAT handling and invoice calculations.
+6. Provide a secure invoice payment link.
+7. Show the customer the amount payable and invoice details.
+
+Do not create an active service at this stage.
+
+An invoice being generated does not mean payment has occurred.
+
+### Payment options
+
+Use the existing supported payment options.
+
+Where the existing Yoco configuration is verified and operational, allow the customer to pay the first invoice through the existing secure hosted checkout flow.
+
+Do not implement a second, separate payment engine.
+
+The same invoice must be payable through the supported Client Portal payment process where appropriate.
+
+If a customer cannot complete payment immediately, preserve the pending order so that they can return to it or request a fresh payment link without creating duplicate invoices or orders.
+
+---
+
+# PHASE 3 — PAYMENT VERIFICATION AND AUTOMATED PROVISIONING
+
+Payment confirmation must be controlled by the backend.
+
+Never activate a service because:
+
+- The customer clicked a button.
+- The browser returned to a success URL.
+- The customer uploaded a screenshot.
+- The frontend reported success.
+
+Only verified payment records can trigger the paid-order provisioning process.
+
+### On verified first payment
+
+The backend must safely and idempotently:
+
+1. Verify the payment event.
+2. Confirm the correct invoice and order.
+3. Record the payment in the existing payments ledger.
+4. Update invoice balances and payment status.
+5. Mark the purchase order as paid or partially paid as appropriate.
+6. Match or create the correct client profile.
+7. Create or link the management service.
+8. Set the correct service start date.
+9. Set the next monthly renewal date.
+10. Preserve affiliate attribution.
+11. Trigger eligible affiliate commission creation.
+12. Generate a secure Client Portal invitation if the customer does not already have portal access.
+13. Notify the customer.
+14. Notify the admin.
+
+### Partial payments
+
+Preserve existing partial-payment support.
+
+A partially paid invoice must not trigger full service activation unless an existing, explicitly configured business rule allows it.
+
+Do not silently change the current partial-payment rules.
+
+### Failed or abandoned payments
+
+- Keep the order in an appropriate pending-payment state.
+- Do not create an active service.
+- Do not issue an active service entitlement.
+- Allow safe payment retries.
+- Prevent duplicate invoice generation on retries.
+- Do not delete financial records.
+- Do not mark an unpaid order as successful.
+
+Pending orders may be reviewed or expired according to a clearly defined policy.
+
+Do not automatically delete customer, invoice or payment records.
+
+---
+
+# PHASE 4 — CLIENT PORTAL ONBOARDING
+
+After successful payment, the customer must be guided into the existing Client Portal.
+
+Reuse the current secure invitation architecture.
+
+### New customers
+
+1. Generate a secure, single-use invitation token.
+2. Associate it with the correct client profile.
+3. Send the invitation to the verified customer email.
+4. Customer opens the invitation.
+5. Customer sets their own password.
+6. Backend validates the token.
+7. Account is created or linked securely.
+8. Customer gains access to the Client Portal.
+
+Never generate shared passwords or send passwords in emails.
+
+### Existing customers
+
+If the customer already has a Client Portal account:
+
+- Do not create another user.
+- Do not send an unnecessary new registration flow.
+- Link the purchased service to the existing customer profile.
+- Notify the customer that the new service has been added.
+- Make the new service visible in the existing Client Portal.
+
+### Onboarding checklist
+
+After portal access is established, provide a clear onboarding checklist for the new Managed Service.
+
+Collect relevant information such as:
+
+- Website/domain confirmation.
+- Hosting or domain-provider information.
+- Required website access.
+- Maintenance requirements.
+- Existing technical issues.
+- Content or support requirements.
+
+Sensitive credentials must be collected through a secure, access-controlled process.
+
+Do not store plaintext passwords or expose credentials in CRM notes.
+
+The customer should be able to see which onboarding requirements are outstanding.
+
+The admin should be able to see the customer's onboarding progress.
+
+---
+
+# PHASE 5 — MONTHLY INVOICING AND RENEWAL MODEL
+
+<badge>MANDATORY BILLING DECISION</badge>
+
+AVIO CLOUD has selected:
+
+**OPTION A — MONTHLY INVOICES AND PAYMENT LINKS.**
+
+This is the approved billing model for Managed Services.
+
+There must be NO automatic recurring card deductions.
+
+There must be NO automatic card charging.
+
+There must be NO assumption that saving a card authorises future charges.
+
+## Initial payment
+
+The first monthly invoice is generated during the purchase process.
+
+The customer manually pays the invoice using an available secure payment method.
+
+Only verified payment triggers service provisioning.
+
+## Subsequent monthly billing
+
+Implement a reliable monthly invoice-generation process.
+
+For every active Managed Service:
+
+1. Check the next renewal date.
+2. Determine whether the next invoice is due for generation.
+3. Generate the next monthly invoice using the existing Finance invoice engine.
+4. Apply the correct package price and applicable VAT.
+5. Link the invoice to the correct client and service.
+6. Set the invoice due date according to the existing billing policy or an approved configuration.
+7. Generate the appropriate secure payment link.
+8. Send the invoice and payment link to the customer.
+9. Notify the admin.
+10. Advance the next renewal date safely.
+
+Invoices must be generated once per service per billing period.
+
+Use database constraints, idempotency keys or transactional protections to prevent duplicate monthly invoices.
+
+The renewal process must survive:
+- Server restarts.
+- Repeated scheduled-job executions.
+- Temporary email failures.
+- Payment-provider downtime.
+- Multiple workers attempting the same renewal.
+- Manual invoice creation by an admin.
+
+Do not rely on a frontend timer or a customer visiting the website.
+
+### Payment status
+
+The customer must be able to see:
+
+- Current invoice.
+- Amount due.
+- Due date.
+- Payment status.
+- Payment history.
+- Secure payment link.
+
+### Payment reminders
+
+Implement appropriate reminders for:
+
+- Upcoming invoice due dates.
+- Due invoices.
+- Overdue invoices.
+
+Use existing notification/email infrastructure where available.
+
+If reminder timing is not already configured, make it configurable rather than hardcoding arbitrary business policies.
+
+Avoid sending duplicate reminders.
+
+### Overdue services
+
+An overdue invoice must remain unpaid until a verified payment is recorded.
+
+Do not automatically suspend, terminate or delete a service merely because an invoice is overdue.
+
+Use the existing service-status policy if one exists.
+
+If no overdue-service policy exists, keep the service status unchanged, notify the admin and report that a business decision is required.
+
+### Recurring billing exclusions
+
+Explicitly prohibit:
+
+- Automatic Yoco card charging.
+- Automatic recurring card deductions.
+- Storing payment credentials for future charges.
+- Treating a payment link as a subscription authorisation.
+
+The customer must manually approve and complete each monthly payment.
+
+---
+
+# PHASE 6 — CUSTOM PROJECTS REMAIN IN THE CRM
+
+Do not change the existing custom-project enquiry model.
+
+Custom websites, web applications, dashboards, SaaS platforms, integrations and bespoke development must continue through the CRM pipeline.
+
+The customer journey remains:
+
+Enquiry → New Lead → Contacted → Qualified → Proposal Sent → Awaiting Decision → Awaiting Payment → Won.
+
+Lost enquiries continue to use the existing Lost process and reason capture.
+
+### Requirements
+
+- Preserve DesignInquiryModal.tsx.
+- Preserve the existing contact form.
+- Preserve the current lead-capture endpoints unless a specific integration change is necessary.
+- Preserve the existing CRM Kanban stages.
+- Preserve lead and client profile routes.
+- Preserve activity history.
+- Preserve follow-ups.
+- Preserve quotation and invoice functionality.
+- Preserve the existing Won conversion process.
+
+Custom enquiries must not be redirected into direct fixed-price checkout.
+
+If a customer requests something outside the defined Managed Services package scope, offer a custom enquiry route instead.
+
+Do not create an invoice or activate a custom service without the required approval process.
+
+---
+
+# PHASE 7 — CRM, CUSTOMER AND FINANCE INTEGRATION
+
+The CRM should continue to manage sales relationships and custom enquiries.
+
+Straightforward Managed Services purchases should not clutter the CRM pipeline with ordinary leads.
+
+However, admins must still be able to see and manage customers acquired through direct purchases.
+
+### CRM behaviour
+
+- Direct purchases should create or link the appropriate customer profile.
+- They should not automatically create a New Lead pipeline card.
+- Existing customers must remain visible in All Clients.
+- Active Clients must reflect the existing customer-status definition.
+- Admins must be able to view the customer's purchased services.
+- Admins must be able to view related invoices and payments.
+- Admins must be able to view affiliate attribution.
+- Admins must be able to view onboarding progress.
+- Admins must be able to identify the acquisition source as a direct Managed Services purchase.
+
+If a direct purchaser later requests custom work, that new custom enquiry should enter the CRM pipeline normally and link to the existing customer profile.
+
+Do not create duplicate customers.
+
+### Finance integration
+
+All direct purchases and renewals must use the existing Finance system.
+
+Do not create a parallel billing ledger.
+
+Preserve:
+- Invoice numbering.
+- Invoice history.
+- Payment records.
+- Partial payments.
+- VAT calculations.
+- EFT receipts.
+- Yoco payment reconciliation.
+- Refund and reversal processes.
+- Financial audit history.
+
+Do not delete or overwrite historical finance records.
+
+A package price change must not silently alter existing issued invoices or historical service pricing.
+
+Use an appropriate package/price snapshot for each purchase and invoice.
+
+---
+
+# PHASE 8 — AFFILIATE ATTRIBUTION AND COMMISSIONS
+
+Affiliate functionality must remain intact.
+
+Preserve the existing:
+
+- 30-day attribution window.
+- Referral tracking.
+- Attribution locking rules.
+- Self-referral prevention.
+- 20% commission on qualifying net revenue excluding VAT.
+- Payment-based commission creation.
+- Partial-payment proportional calculation.
+- Refund and chargeback reversals.
+- Historical commission rate snapshots.
+- Manual EFT payout process.
+
+### Direct Managed Services purchases
+
+The public checkout must capture eligible affiliate attribution.
+
+When an eligible customer purchases directly:
+
+1. Preserve the valid referral attribution.
+2. Link the attribution to the correct customer/order.
+3. Preserve the attribution through invoice and payment processing.
+4. Trigger eligible commission creation only after verified payment.
+5. Apply existing commission rules to eligible recurring monthly payments.
+
+Do not create commissions for:
+- Unpaid invoices.
+- Failed payments.
+- Abandoned orders.
+- Unverified EFTs.
+- Duplicate webhook events.
+
+Do not change the affiliate commission formula or existing attribution rules.
+
+Do not allow a new checkout flow to bypass affiliate tracking.
+
+---
+
+# PHASE 9 — SECURITY, DATABASE AND DATA INTEGRITY
+
+This is a production system.
+
+Security must be enforced server-side and at the database level.
+
+### Authentication and permissions
+
+- Public customers can create purchase requests but cannot access admin data.
+- Clients can access only their own profiles, services, invoices and payments.
+- Affiliates can access only their permitted affiliate records.
+- Admins retain appropriate administrative access.
+- Service-role credentials must remain server-side.
+- Never trust client-supplied client IDs, invoice IDs, prices or payment statuses without server validation.
+
+### Order security
+
+- Validate package identifiers against the authoritative package catalogue.
+- Calculate prices server-side.
+- Calculate VAT server-side.
+- Validate order ownership.
+- Use rate limiting and input validation.
+- Use idempotency protection for order creation.
+- Prevent duplicate checkout sessions from creating duplicate orders or invoices.
+
+### Webhook security
+
+Preserve the existing Yoco HMAC-SHA256 signature verification and webhook idempotency.
+
+Never trust a frontend payment-success callback.
+
+Payment events must be processed transactionally and safely.
+
+### Database
+
+Reuse the existing schema where appropriate.
+
+If new database objects are required:
+- Add minimal migrations.
+- Make migrations safe and repeatable.
+- Include appropriate foreign keys and constraints.
+- Include indexes for renewal processing.
+- Add RLS policies.
+- Preserve historical records.
+- Avoid destructive migrations.
+- Avoid cascading deletes that could destroy financial or audit history.
+
+Do not introduce a new database table merely to avoid understanding an existing relationship.
+
+Document every schema change.
+
+---
+
+# PHASE 10 — ADMIN EXPERIENCE AND NOTIFICATIONS
+
+Admins should receive clear notifications when:
+
+- A new Managed Services order is submitted.
+- A first invoice is generated.
+- A payment is verified.
+- A service is provisioned.
+- A Client Portal invitation is sent.
+- Customer onboarding is incomplete.
+- A monthly invoice is generated.
+- An invoice becomes overdue.
+- A payment fails or requires attention.
+
+The admin should be able to identify:
+
+- Customer.
+- Package.
+- Order status.
+- Invoice status.
+- Payment status.
+- Service status.
+- Next renewal date.
+- Affiliate attribution.
+- Onboarding status.
+
+Use the existing Admin Portal and CRM/Finance interfaces.
+
+Do not redesign the entire Admin Portal.
+
+Do not introduce unnecessary dashboard sections or duplicate customer lists.
+
+---
+
+# PHASE 11 — EMAIL AND CUSTOMER COMMUNICATION
+
+Reuse the existing email infrastructure where available.
+
+Create clear customer communications for:
+
+1. Purchase/order received.
+2. First invoice generated.
+3. Payment received.
+4. Service activation.
+5. Client Portal invitation.
+6. Monthly invoice generated.
+7. Payment reminder.
+8. Overdue invoice notification.
+
+Emails must be professional, concise and branded as AVIO CLOUD.
+
+Include:
+- Customer name.
+- Relevant package.
+- Invoice number where applicable.
+- Amount due.
+- Due date.
+- Secure payment link.
+- Appropriate support/contact information.
+
+Do not include passwords, secret tokens in unnecessary places, private technical credentials or sensitive internal information.
+
+If email delivery fails, preserve the invoice and order and notify the admin. Do not mark an email as sent unless delivery was successfully accepted by the email provider.
+
+---
+
+# PHASE 12 — TESTING AND REGRESSION PROTECTION
+
+Do not consider implementation complete simply because the UI renders.
+
+Test the complete end-to-end journeys.
+
+## Managed Services tests
+
+1. New customer selects a fixed-price package.
+2. Customer submits valid information.
+3. Pending order is created.
+4. First invoice is generated once.
+5. Customer receives a payment link.
+6. Customer abandons checkout.
+7. Customer returns and retries payment.
+8. Duplicate orders and invoices are prevented.
+9. Verified full payment provisions the service.
+10. Partial payment does not incorrectly activate the service.
+11. Failed payment does not activate the service.
+12. Existing customer purchases another service without duplicate profiles.
+13. Existing Client Portal user receives the new service in their account.
+14. New customer receives a secure invitation.
+15. Affiliate attribution survives the entire journey.
+16. Eligible commission is created once after verified payment.
+
+## Monthly billing tests
+
+1. Active service reaches renewal date.
+2. Exactly one monthly invoice is generated.
+3. Correct package price is used.
+4. Correct VAT is applied.
+5. Invoice is linked to the correct client and service.
+6. Payment link is generated correctly.
+7. Customer receives the invoice.
+8. Re-running the renewal job does not create duplicates.
+9. Payment updates the correct invoice.
+10. Partial payment updates the remaining balance correctly.
+11. Overdue invoice remains outstanding.
+12. No automatic card charge is attempted.
+13. Eligible affiliate commission is created after verified recurring payment.
+14. Refunds and reversals follow existing rules.
+
+## Custom Projects regression tests
+
+Verify that:
+
+- Existing enquiry forms still work.
+- Leads still enter the correct CRM stages.
+- Lead profiles still open.
+- Drag-and-drop still persists.
+- Follow-ups still work.
+- Quotes and invoices still work.
+- Won conversion still works.
+- Existing client profiles are linked correctly.
+
+## Portal regression tests
+
+Verify:
+- Admin Portal.
+- Client Portal.
+- Affiliate Portal.
+- Authentication.
+- RLS enforcement.
+- Notifications.
+- Existing invoices and payment history.
+- Existing services and projects.
+
+The existing CRM regression baseline was previously reported as 52 tests, with an additional final security suite of 9 checks. Preserve those tests and run the relevant suites again.
+
+Do not remove or weaken existing tests to make the new implementation pass.
+
+---
+
+# PHASE 13 — IMPLEMENTATION REPORT
+
+After implementation, provide a clear report.
+
+Include:
+
+1. Summary of the new two-path customer journey.
+2. Public website changes.
+3. Backend endpoints added or changed.
+4. Database migrations and schema changes.
+5. First invoice and payment flow.
+6. Monthly invoice-generation mechanism.
+7. Payment verification behaviour.
+8. Service provisioning behaviour.
+9. Client Portal invitation changes.
+10. CRM and Finance integration.
+11. Affiliate attribution preservation.
+12. Email and notification changes.
+13. Security and RLS verification.
+14. Automated tests executed and results.
+15. Build and TypeScript results.
+16. Any incomplete work or external configuration required.
+
+Clearly distinguish:
+- Implemented and tested.
+- Implemented but not fully tested.
+- Blocked by missing configuration.
+- Not implemented.
+
+Do not claim production verification if only local tests were performed.
+
+---
+
+# STRICT CHANGE CONTROL
+
+This is a coordinated enhancement to the existing AVIO CLOUD application.
+
+Preserve the existing:
+- Public website design and navigation.
+- Admin Portal.
+- Client Portal.
+- Affiliate Portal.
+- CRM.
+- Finance.
+- Services.
+- Projects.
+- Support.
+- Affiliate system.
+- Authentication.
+- Supabase RLS.
+- Notifications.
+- Existing customer records.
+- Existing invoices and payments.
+- Existing design system.
+
+Do not:
+- Rebuild the application.
+- Replace the CRM.
+- Create a second Finance system.
+- Create duplicate client profiles.
+- Create duplicate services.
+- Change existing affiliate commission rules.
+- Change the 30-day attribution window.
+- Expose service-role keys.
+- Trust frontend payment confirmation.
+- Automatically charge customer cards.
+- Automatically suspend services without an approved policy.
+- Delete historical financial data.
+- Introduce mock production data.
+- Connect or reconfigure Yoco credentials without explicit approval.
+
+Implement the phases as one coordinated change, using the existing architecture and dependencies.
+
+Do not stop after building the UI while leaving the backend or database disconnected.
+
+Do not claim completion if any critical part of the purchase-to-payment-to-service lifecycle remains unimplemented.
+
+**FINAL EXPECTED RESULT**
+
+AVIO CLOUD must have two clear customer journeys:
+
+**MANAGED SERVICES**
+Select package → Review package → Enter details → Receive invoice/payment link → Pay first month → Verified payment → Service provisioning → Client Portal onboarding.
+
+**CUSTOM PROJECTS**
+Submit enquiry → CRM pipeline → Discovery → Quotation → Approval → Invoice → Payment → Project onboarding.
+
+For Managed Services, the customer manually pays every monthly invoice through its payment link. No automatic recurring card deductions.
+
+All systems must remain connected to the existing Supabase source of truth, and existing customer, financial, CRM, portal and affiliate data must be preserved.

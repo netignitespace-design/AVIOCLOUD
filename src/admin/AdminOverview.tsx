@@ -77,8 +77,8 @@ export function AdminOverview() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* 1. Compact Summary Metrics (6 prioritized key numbers) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+      {/* 1. Compact Summary Metrics (5 prioritized key numbers) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
         {/* Active Clients */}
         <div
           className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 shadow-xs transition-colors ${
@@ -146,18 +146,6 @@ export function AdminOverview() {
           <span className="text-lg sm:text-xl font-bold truncate">
             R {metrics.outstandingInvoiceTotal.toLocaleString()}
           </span>
-        </div>
-
-        {/* Managed Websites */}
-        <div
-          className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 shadow-xs transition-colors ${
-            isDark ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]' : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
-          }`}
-        >
-          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-            Live Websites
-          </span>
-          <span className="text-xl font-bold">{metrics.managedWebsitesCount}</span>
         </div>
       </div>
 

@@ -26,7 +26,7 @@ export function AdminProjects() {
           setProjects(json.projects);
         }
       } catch (err) {
-        console.error(err);
+        console.warn('Notice loading projects data:', err);
       } finally {
         setIsLoading(false);
       }

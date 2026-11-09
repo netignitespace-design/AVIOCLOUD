@@ -4,7 +4,8 @@ import { portalRouter } from './portalRoutes.js';
 import { dbManager } from './db.js';
 import { getSupabaseAdmin, isSupabaseConfigured, isSupabasePrivilegedConfigured } from './supabase.js';
 import { contactLimiter, designLimiter, managementLimiter } from './rateLimiter.js';
-import { recordAffiliateReferralInSupabase, trackAffiliateClickInSupabase, createNotificationInSupabase } from './supabasePortalService.js';
+import { recordAffiliateReferralInSupabase, trackAffiliateClickInSupabase, createNotificationInSupabase, createDirectOrderInSupabase, processMonthlyRenewalsInSupabase } from './supabasePortalService.js';
+import { paymentGatewayService } from './paymentGateway.js';
 
 dotenv.config();
 
@@ -236,6 +237,126 @@ export function createExpressApp() {
       return res.status(200).json(result);
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err.message || 'Error tracking referral click.' });
+    }
+  });
+
+  // ====================================================================
+  // Path A: Direct Managed Services Package Purchase Endpoint
+  // ====================================================================
+  app.post('/api/services/checkout-direct', managementLimiter, async (req, res) => {
+    try {
+      const {
+        packageId,
+        fullName,
+        businessName,
+        email,
+        phone,
+        websiteUrl,
+        requirements,
+        referralCode,
+        honeypot,
+      } = req.body || {};
+
+      if (honeypot && typeof honeypot === 'string' && honeypot.trim().length > 0) {
+        return res.status(400).json({ success: false, error: 'Spam submission detected.' });
+      }
+
+      if (!fullName || typeof fullName !== 'string' || !fullName.trim()) {
+        return res.status(400).json({ success: false, error: 'Full name is required.' });
+      }
+
+      const emailTrim = email ? String(email).trim().toLowerCase() : '';
+      if (!emailTrim || !emailTrim.includes('@') || !emailTrim.includes('.')) {
+        return res.status(400).json({ success: false, error: 'A valid email address is required.' });
+      }
+
+      if (!phone || typeof phone !== 'string' || !phone.trim()) {
+        return res.status(400).json({ success: false, error: 'Phone/WhatsApp number is required.' });
+      }
+
+      if (!packageId || typeof packageId !== 'string' || !packageId.trim()) {
+        return res.status(400).json({ success: false, error: 'Managed Services package selection is required.' });
+      }
+
+      const origin = `${req.protocol}://${req.get('host')}`;
+
+      // 1. Process in Supabase if configured
+      let order: any = null;
+      let invoice: any = null;
+      let checkoutUrl: string | undefined = undefined;
+
+      const supabaseAdmin = getSupabaseAdmin();
+      if (supabaseAdmin) {
+        try {
+          const sbRes = await createDirectOrderInSupabase(supabaseAdmin, {
+            packageId: packageId.trim(),
+            fullName: fullName.trim(),
+            businessName: businessName?.trim(),
+            email: emailTrim,
+            phone: phone.trim(),
+            websiteUrl: websiteUrl?.trim(),
+            requirements: requirements?.trim(),
+            referralCode: referralCode ? String(referralCode) : undefined,
+            origin,
+          });
+          order = sbRes.order;
+          invoice = sbRes.invoice;
+        } catch (sbErr: any) {
+          console.warn('Notice in Supabase direct order creation:', sbErr.message);
+        }
+      }
+
+      // 2. Process in dbManager for fallback & dual-source consistency
+      const dbRes = dbManager.createDirectOrder({
+        packageId: packageId.trim(),
+        fullName: fullName.trim(),
+        businessName: businessName?.trim(),
+        email: emailTrim,
+        phone: phone.trim(),
+        websiteUrl: websiteUrl?.trim(),
+        requirements: requirements?.trim(),
+        referralCode: referralCode ? String(referralCode) : undefined,
+      });
+
+      if (!order && dbRes.order) order = dbRes.order;
+      if (!invoice && dbRes.invoice) invoice = dbRes.invoice;
+
+      if (!invoice) {
+        return res.status(400).json({ success: false, error: dbRes.error || 'Failed to initialize order.' });
+      }
+
+      // 3. Generate Hosted Checkout Session for the First Invoice
+      try {
+        const session = await paymentGatewayService.createCheckoutSession(
+          {
+            id: invoice.id,
+            invoiceNumber: invoice.invoiceNumber || invoice.invoice_number,
+            remainingBalanceCents: invoice.totalAmountCents || invoice.total_amount_cents || invoice.remainingBalanceCents,
+            clientBusiness: businessName?.trim() || fullName.trim(),
+            recipientEmail: emailTrim,
+            currency: 'ZAR',
+          },
+          origin
+        );
+        checkoutUrl = session.checkoutUrl;
+      } catch (gateErr: any) {
+        console.warn('Notice generating Yoco checkout session for direct order:', gateErr.message);
+      }
+
+      // Fallback checkout link to invoice portal view if gate fails
+      if (!checkoutUrl) {
+        checkoutUrl = `/portal/billing?yoco_checkout=direct&invoice_id=${invoice.id}&amount=${invoice.totalAmountCents || invoice.total_amount_cents}`;
+      }
+
+      return res.status(200).json({
+        success: true,
+        order,
+        invoice,
+        checkoutUrl,
+        message: 'Direct order and invoice initialized successfully.',
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message || 'Error processing direct order.' });
     }
   });
 
@@ -856,6 +977,76 @@ export function createExpressApp() {
       });
     }
   });
+
+  // Dedicated Cron Renewal Endpoint (Vercel Cron, External Cron, or Secret-authenticated triggers)
+  const handleCronRenewals = async (req: express.Request, res: express.Response) => {
+    try {
+      const cronSecretEnv = process.env.CRON_SECRET || process.env.SCHEDULE_SECRET || 'avio_cron_secret_2026';
+      const authHeader = req.headers.authorization;
+      const cronSecretHeader = req.headers['x-cron-secret'];
+      const isVercelCron = req.headers['x-vercel-cron'] === '1' || (req.headers['user-agent'] && req.headers['user-agent'].includes('vercel-cron'));
+
+      let isAuthorized = false;
+      if (isVercelCron) {
+        isAuthorized = true;
+      } else if (cronSecretHeader && cronSecretHeader === cronSecretEnv) {
+        isAuthorized = true;
+      } else if (authHeader && authHeader.startsWith('Bearer ') && authHeader.substring(7).trim() === cronSecretEnv) {
+        isAuthorized = true;
+      }
+
+      if (!isAuthorized) {
+        return res.status(401).json({
+          success: false,
+          error: 'Unauthorized: Invalid or missing cron authentication token.',
+        });
+      }
+
+      let supabaseResult: any = null;
+      const supabase = getSupabaseAdmin();
+      if (supabase) {
+        try {
+          supabaseResult = await processMonthlyRenewalsInSupabase(supabase);
+        } catch (sbErr: any) {
+          console.warn('Notice processing monthly renewals in Supabase cron:', sbErr.message);
+        }
+      }
+
+      const dbResult = dbManager.processMonthlyRenewals();
+      const processedCount = (supabaseResult?.processedCount ?? 0) + (dbResult.processedCount ?? 0);
+
+      return res.status(200).json({
+        success: true,
+        executedAt: new Date().toISOString(),
+        supabaseProcessed: supabaseResult?.processedCount ?? 0,
+        dbProcessed: dbResult.processedCount ?? 0,
+        totalProcessed: processedCount,
+        message: 'Monthly renewal check executed successfully.',
+      });
+    } catch (err: any) {
+      return res.status(500).json({
+        success: false,
+        error: err.message || 'Error processing scheduled monthly renewals.',
+      });
+    }
+  };
+
+  app.get('/api/cron/process-renewals', handleCronRenewals);
+  app.post('/api/cron/process-renewals', handleCronRenewals);
+
+  // Daily automated server-side background renewal scheduler (24-hour fallback)
+  const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
+  setInterval(async () => {
+    try {
+      const supabase = getSupabaseAdmin();
+      if (supabase) {
+        await processMonthlyRenewalsInSupabase(supabase);
+      }
+      dbManager.processMonthlyRenewals();
+    } catch (err: any) {
+      console.warn('Background 24h monthly renewal execution notice:', err.message);
+    }
+  }, TWENTY_FOUR_HOURS);
 
   return app;
 }

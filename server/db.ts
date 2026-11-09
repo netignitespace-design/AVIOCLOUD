@@ -150,6 +150,8 @@ export interface InvoiceLineItem {
 export interface ClientInvoice {
   id: string;
   clientId: string;
+  serviceId?: string;
+  billingPeriod?: string;
   clientBusiness: string;
   clientContact: string;
   recipientEmail: string;
@@ -443,6 +445,30 @@ export interface AffiliateSettings {
   programmeEnabled: boolean;
 }
 
+export interface DirectOrderRecord {
+  id: string;
+  orderNumber: string; // e.g. "ORD-2026-0001"
+  packageId: string;
+  packageName: string;
+  packagePriceCents: number;
+  vatAmountCents: number;
+  totalAmountCents: number;
+  customerFullName: string;
+  customerBusinessName?: string;
+  customerEmail: string;
+  customerPhone: string;
+  websiteUrl?: string;
+  requirements?: string;
+  status: 'pending_payment' | 'paid' | 'cancelled' | 'expired';
+  invoiceId?: string;
+  clientId?: string;
+  serviceId?: string;
+  affiliateId?: string;
+  referralCode?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 interface DatabaseSchema {
   users: UserProfile[];
   clients: ClientRecord[];
@@ -466,6 +492,7 @@ interface DatabaseSchema {
   affiliateCommissions: AffiliateCommission[];
   affiliatePayouts: AffiliatePayout[];
   affiliateSettings: AffiliateSettings;
+  directOrders: DirectOrderRecord[];
 }
 
 
@@ -585,6 +612,7 @@ export class DatabaseManager {
         attributionWindowDays: 30,
         programmeEnabled: true,
       },
+      directOrders: Array.isArray(data.directOrders) ? data.directOrders : [],
     };
 
     // Ensure genuine arrays without injecting fabricated seed data
@@ -1617,6 +1645,9 @@ export class DatabaseManager {
 
     // Check & trigger affiliate commission if client was referred
     this.triggerAffiliateCommissionForPayment(paymentRecord, invoice);
+
+    // Trigger Path A Direct Order fulfillment if invoice is for a direct order
+    this.fulfillDirectOrderOnPayment(invoice.id, paymentRecord);
 
     this.save();
     return { success: true, payment: paymentRecord };
@@ -4290,6 +4321,410 @@ export class DatabaseManager {
 
     this.save();
     return { success: true, reversedCount, commissions: matchingCommissions };
+  }
+
+  // --- Path A Direct Managed Services Purchase & Monthly Renewal Engine ---
+
+  public createDirectOrder(data: {
+    packageId: string;
+    fullName: string;
+    businessName?: string;
+    email: string;
+    phone: string;
+    websiteUrl?: string;
+    requirements?: string;
+    referralCode?: string;
+  }): {
+    success: boolean;
+    order?: DirectOrderRecord;
+    invoice?: ClientInvoice;
+    error?: string;
+  } {
+    if (!data.fullName?.trim() || !data.email?.trim() || !data.phone?.trim() || !data.packageId?.trim()) {
+      return { success: false, error: 'Full name, email, phone/WhatsApp number, and package selection are required.' };
+    }
+
+    const cleanEmail = data.email.toLowerCase().trim();
+    if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      return { success: false, error: 'Please enter a valid email address.' };
+    }
+
+    // Authoritative Package Catalogue Lookup
+    const packageCatalogue: Record<string, { name: string; priceCents: number }> = {
+      'hosting-essential': { name: 'Managed Hosting Essential', priceCents: 20000 }, // R200 ex VAT
+      'hosting-plus': { name: 'Managed Hosting Plus', priceCents: 100000 }, // R1,000 ex VAT
+      'hosting-enterprise': { name: 'Managed Hosting Enterprise', priceCents: 500000 }, // R5,000 ex VAT
+      'Managed Hosting': { name: 'Managed Hosting Essential', priceCents: 20000 },
+      'Website Care': { name: 'Managed Hosting Plus', priceCents: 100000 },
+      'Systems Management': { name: 'Managed Hosting Enterprise', priceCents: 500000 },
+    };
+
+    const pkg = packageCatalogue[data.packageId] || packageCatalogue[data.packageId.trim()];
+    if (!pkg) {
+      return { success: false, error: 'Invalid or unrecognized Managed Services package selection.' };
+    }
+
+    const now = new Date().toISOString();
+    const orderId = `ord_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const orderNum = `ORD-${new Date().getFullYear()}-${String(this.data.directOrders.length + 1).padStart(4, '0')}`;
+
+    const subtotalCents = pkg.priceCents;
+    const vatRatePercent = 15;
+    const vatAmountCents = Math.round((subtotalCents * vatRatePercent) / 100);
+    const totalAmountCents = subtotalCents + vatAmountCents;
+
+    // Check if client profile already exists for this email
+    let client = this.data.clients.find((c) => c.email.toLowerCase() === cleanEmail);
+    const clientId = client ? client.id : `cli_temp_${crypto.randomBytes(4).toString('hex')}`;
+
+    // Sequential invoice numbering
+    const invoiceNum = `INV-${new Date().getFullYear()}-${String(this.data.invoices.length + 1).padStart(4, '0')}`;
+    const invoiceId = `inv_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+
+    const invoiceItem: InvoiceLineItem = {
+      id: `item_${Date.now()}_1`,
+      description: `First Month — ${pkg.name} (${data.websiteUrl || 'Direct Order'})`,
+      quantity: 1,
+      unitPriceCents: subtotalCents,
+      totalCents: subtotalCents,
+    };
+
+    const invoice: ClientInvoice = {
+      id: invoiceId,
+      clientId,
+      clientBusiness: data.businessName?.trim() || data.fullName.trim(),
+      clientContact: data.fullName.trim(),
+      recipientEmail: cleanEmail,
+      invoiceNumber: invoiceNum,
+      issueDate: now.split('T')[0],
+      dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+      currency: 'ZAR',
+      items: [invoiceItem],
+      subtotal: subtotalCents / 100,
+      vatAmount: vatAmountCents / 100,
+      totalAmount: totalAmountCents / 100,
+      subtotalCents,
+      vatRatePercent,
+      vatAmountCents,
+      totalAmountCents,
+      amountPaidCents: 0,
+      remainingBalanceCents: totalAmountCents,
+      status: 'Sent',
+      paymentTerms: 'Due on Receipt',
+      bankingDetails: DEFAULT_BANKING_DETAILS,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.data.invoices.unshift(invoice);
+
+    const cleanRefCode = data.referralCode ? String(data.referralCode).toUpperCase().trim() : undefined;
+    let affiliateId: string | undefined = undefined;
+    if (cleanRefCode) {
+      const aff = this.data.affiliates.find((a) => a.referralCode === cleanRefCode && a.status === 'Approved');
+      if (aff) affiliateId = aff.id;
+    }
+
+    const newOrder: DirectOrderRecord = {
+      id: orderId,
+      orderNumber: orderNum,
+      packageId: data.packageId,
+      packageName: pkg.name,
+      packagePriceCents: subtotalCents,
+      vatAmountCents,
+      totalAmountCents,
+      customerFullName: data.fullName.trim(),
+      customerBusinessName: data.businessName?.trim() || undefined,
+      customerEmail: cleanEmail,
+      customerPhone: data.phone.trim(),
+      websiteUrl: data.websiteUrl?.trim() || undefined,
+      requirements: data.requirements?.trim() || undefined,
+      status: 'pending_payment',
+      invoiceId,
+      clientId: client ? client.id : undefined,
+      affiliateId,
+      referralCode: cleanRefCode,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.data.directOrders.unshift(newOrder);
+
+    // Record referral attribution if ref code supplied
+    if (cleanRefCode) {
+      this.recordAffiliateReferral(cleanRefCode, {
+        id: orderId,
+        name: data.fullName.trim(),
+        email: cleanEmail,
+        service: pkg.name,
+      });
+    }
+
+    this.addAuditLog({
+      actorId: 'public_customer',
+      actorName: data.fullName.trim(),
+      actorRole: 'client',
+      targetType: 'order' as any,
+      targetId: orderId,
+      action: 'DIRECT_ORDER_CREATED',
+      description: `Direct Managed Services order ${orderNum} created for ${pkg.name} (Invoice: ${invoiceNum})`,
+      metadata: { orderNumber: orderNum, packageName: pkg.name, totalAmountCents },
+    });
+
+    this.save();
+    return { success: true, order: newOrder, invoice };
+  }
+
+  public fulfillDirectOrderOnPayment(
+    invoiceId: string,
+    paymentRecord: PaymentRecord
+  ): { success: boolean; client?: ClientRecord; service?: ClientManagementService } {
+    const order = this.data.directOrders.find((o) => o.invoiceId === invoiceId || o.id === invoiceId);
+    if (!order) {
+      return { success: false };
+    }
+
+    const now = new Date().toISOString();
+    const cleanEmail = order.customerEmail.toLowerCase().trim();
+
+    // 1. Locate or provision ClientRecord
+    let client = this.data.clients.find((c) => c.email.toLowerCase() === cleanEmail);
+    if (!client) {
+      const clientId = `cli_${crypto.randomBytes(6).toString('hex')}`;
+      const inviteToken = `inv_${crypto.randomBytes(16).toString('hex')}`;
+      client = {
+        id: clientId,
+        businessName: order.customerBusinessName || order.customerFullName,
+        contactName: order.customerFullName,
+        email: cleanEmail,
+        phone: order.customerPhone,
+        status: 'Active',
+        portalStatus: 'Invited',
+        portalInviteToken: inviteToken,
+        portalInviteSentAt: now,
+        internalNotes: `Acquired via Path A Direct Managed Services Order ${order.orderNumber}`,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.data.clients.unshift(client);
+
+      // Issue single-use portal invitation token
+      this.data.invitations.unshift({
+        id: `inv_rec_${Date.now()}`,
+        clientId: client.id,
+        email: cleanEmail,
+        inviteToken,
+        status: 'pending',
+        expiresAt: new Date(Date.now() + 14 * 86400000).toISOString(),
+        createdBy: 'Path A Direct Order Engine',
+        createdAt: now,
+      });
+    } else {
+      client.status = 'Active';
+      client.updatedAt = now;
+    }
+
+    // 2. Update Invoice to link to final client ID
+    const invoice = this.data.invoices.find((i) => i.id === invoiceId);
+    if (invoice) {
+      invoice.clientId = client.id;
+      invoice.clientBusiness = client.businessName;
+    }
+
+    // 3. Provision Active Management Service
+    const serviceId = `srv_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+    const nextRenewalDate = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+
+    const service: ClientManagementService = {
+      id: serviceId,
+      clientId: client.id,
+      serviceType: order.packageName,
+      serviceStatus: 'active',
+      agreedPriceCents: order.packagePriceCents,
+      billingInterval: 'monthly',
+      domain: order.websiteUrl,
+      startDate: now.split('T')[0],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.data.managementServices.unshift(service);
+
+    // 4. Provision Website record if domain specified
+    if (order.websiteUrl) {
+      const cleanDomain = order.websiteUrl.replace(/^(https?:\/\/)?(www\.)?/, '').replace(/\/$/, '');
+      const existingWeb = this.data.websites.find((w) => w.domain.toLowerCase() === cleanDomain.toLowerCase());
+      if (!existingWeb) {
+        this.data.websites.unshift({
+          id: `web_${Date.now()}`,
+          clientId: client.id,
+          domain: cleanDomain,
+          websiteName: order.customerBusinessName || order.customerFullName,
+          url: order.websiteUrl.startsWith('http') ? order.websiteUrl : `https://${order.websiteUrl}`,
+          hostingPlan: order.packageName,
+          maintenancePlan: order.packageName,
+          sslStatus: 'Active & Verified',
+          sslProvider: "Let's Encrypt",
+          backupFrequency: 'Daily Automated (Offsite)',
+          lastBackupDate: now.split('T')[0],
+          phpOrRuntimeVersion: 'PHP 8.3 / Node.js 20',
+          status: 'Active',
+          nextRenewalDate,
+          maintenanceNotes: 'Provisioned via Path A Direct Order Engine',
+          isMonitoredManually: false,
+        });
+      }
+    }
+
+    // 5. Update Order status
+    order.status = 'paid';
+    order.clientId = client.id;
+    order.serviceId = service.id;
+    order.updatedAt = now;
+
+    // 6. Persistent System Notifications
+    this.data.notifications.unshift({
+      id: `notif_${Date.now()}_1`,
+      clientId: client.id,
+      title: 'Managed Service Activated!',
+      message: `Your ${order.packageName} service has been activated. Welcome to AVIO CLOUD!`,
+      type: 'success',
+      link: '/portal/website',
+      read: false,
+      createdAt: now,
+    });
+
+    this.data.notifications.unshift({
+      id: `notif_${Date.now()}_2`,
+      clientId: 'admin',
+      title: 'New Direct Managed Service Purchase',
+      message: `${order.customerFullName} (${order.customerBusinessName || 'Client'}) purchased ${order.packageName} via direct online checkout.`,
+      type: 'info',
+      link: '/admin/services',
+      read: false,
+      createdAt: now,
+    });
+
+    // 7. Trigger 20% Net Affiliate Commission
+    if (invoice) {
+      this.triggerAffiliateCommissionForPayment(paymentRecord, invoice);
+    }
+
+    this.save();
+    return { success: true, client, service };
+  }
+
+  public processMonthlyRenewals(): {
+    success: boolean;
+    processedCount: number;
+    invoices: ClientInvoice[];
+  } {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const now = new Date().toISOString();
+    const generatedInvoices: ClientInvoice[] = [];
+    let processedCount = 0;
+
+    // Scan websites and managementServices due for renewal
+    for (const service of this.data.managementServices) {
+      if (service.serviceStatus === 'active') {
+        const client = this.data.clients.find((c) => c.id === service.clientId);
+        if (!client) continue;
+
+        // Check if an invoice for this service has already been generated for this month
+        const currentYearMonth = todayStr.substring(0, 7); // YYYY-MM
+        const alreadyBilled = this.data.invoices.some(
+          (inv) =>
+            (inv.serviceId === service.id && inv.billingPeriod === currentYearMonth) ||
+            (inv.clientId === client.id &&
+              inv.issueDate.startsWith(currentYearMonth) &&
+              inv.items.some((it) => it.description.includes(service.serviceType)))
+        );
+
+        if (!alreadyBilled) {
+          const subtotalCents = service.agreedPriceCents;
+          const vatRatePercent = 15;
+          const vatAmountCents = Math.round((subtotalCents * vatRatePercent) / 100);
+          const totalAmountCents = subtotalCents + vatAmountCents;
+
+          const invoiceNum = `INV-${new Date().getFullYear()}-${String(this.data.invoices.length + 1).padStart(4, '0')}`;
+          const invoiceId = `inv_ren_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+
+          const invoice: ClientInvoice = {
+            id: invoiceId,
+            clientId: client.id,
+            serviceId: service.id,
+            billingPeriod: currentYearMonth,
+            clientBusiness: client.businessName,
+            clientContact: client.contactName,
+            recipientEmail: client.billingEmail || client.email,
+            invoiceNumber: invoiceNum,
+            issueDate: todayStr,
+            dueDate: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
+            currency: 'ZAR',
+            items: [
+              {
+                id: `item_${Date.now()}`,
+                description: `Monthly Managed Service Renewal — ${service.serviceType} (${service.domain || 'Hosting'})`,
+                quantity: 1,
+                unitPriceCents: subtotalCents,
+                totalCents: subtotalCents,
+              },
+            ],
+            subtotal: subtotalCents / 100,
+            vatAmount: vatAmountCents / 100,
+            totalAmount: totalAmountCents / 100,
+            subtotalCents,
+            vatRatePercent,
+            vatAmountCents,
+            totalAmountCents,
+            amountPaidCents: 0,
+            remainingBalanceCents: totalAmountCents,
+            status: 'Sent',
+            paymentTerms: 'Net 14 Days',
+            bankingDetails: {
+              ...DEFAULT_BANKING_DETAILS,
+              paymentReference: invoiceNum,
+            },
+            createdAt: now,
+            updatedAt: now,
+          };
+
+          this.data.invoices.unshift(invoice);
+          generatedInvoices.push(invoice);
+          processedCount++;
+
+          // Create notification with secure payment link for client (NO AUTOMATIC CARD CHARGE)
+          this.data.notifications.unshift({
+            id: `notif_${Date.now()}_1`,
+            clientId: client.id,
+            title: 'Monthly Hosting Invoice Ready',
+            message: `Your monthly invoice ${invoiceNum} for ${service.serviceType} (R ${(totalAmountCents / 100).toFixed(2)} incl VAT) is ready for payment.`,
+            type: 'info',
+            link: '/portal/billing',
+            read: false,
+            createdAt: now,
+          });
+
+          this.data.notifications.unshift({
+            id: `notif_${Date.now()}_2`,
+            clientId: 'admin',
+            title: 'Monthly Renewal Invoice Issued',
+            message: `Monthly invoice ${invoiceNum} issued for ${client.businessName} (${service.serviceType}).`,
+            type: 'info',
+            link: '/admin/billing',
+            read: false,
+            createdAt: now,
+          });
+        }
+      }
+    }
+
+    this.save();
+    return { success: true, processedCount, invoices: generatedInvoices };
+  }
+
+  public getDirectOrders(): DirectOrderRecord[] {
+    return this.data.directOrders || [];
   }
 }
 

@@ -80,7 +80,7 @@ export function AdminBilling() {
         }
       }
     } catch (err) {
-      console.error('Error loading billing data:', err);
+      console.warn('Notice loading billing data:', err);
     } finally {
       setIsLoading(false);
     }
@@ -205,6 +205,36 @@ export function AdminBilling() {
     }
   };
 
+  const [isRunningRenewals, setIsRunningRenewals] = useState(false);
+  const [renewalNotice, setRenewalNotice] = useState<string | null>(null);
+
+  const handleProcessRenewals = async () => {
+    if (!token || isRunningRenewals) return;
+    try {
+      setIsRunningRenewals(true);
+      setRenewalNotice(null);
+      const res = await fetch('/api/portal/admin/billing/process-renewals', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setRenewalNotice(
+          data.processedCount > 0
+            ? `Successfully generated ${data.processedCount} monthly renewal invoice(s)!`
+            : 'All active Managed Services are up to date. No pending renewals found.'
+        );
+        fetchData();
+      } else {
+        setRenewalNotice(`Error: ${data.error || 'Failed to process renewals.'}`);
+      }
+    } catch (err: any) {
+      setRenewalNotice(`Error: ${err.message || 'Connection error processing renewals.'}`);
+    } finally {
+      setIsRunningRenewals(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="py-24 flex flex-col items-center justify-center gap-3 opacity-60">
@@ -216,6 +246,23 @@ export function AdminBilling() {
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Renewal Execution Notice */}
+      {renewalNotice && (
+        <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-600 dark:text-blue-400 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span>{renewalNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRenewalNotice(null)}
+            className="text-[11px] font-mono hover:underline cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Financial Metrics Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div
@@ -325,8 +372,22 @@ export function AdminBilling() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={handleProcessRenewals}
+            disabled={isRunningRenewals}
+            className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {isRunningRenewals ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Clock className="w-3.5 h-3.5" />
+            )}
+            <span>Process Monthly Renewals</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowBuilderModal(true)}
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-2 transition-colors shadow-sm"
+            className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-2 transition-colors shadow-sm cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>New Tax Invoice</span>

@@ -122,7 +122,7 @@ export function AdminLeads() {
         }
       }
     } catch (err) {
-      console.error('Error loading leads', err);
+      console.warn('Notice loading leads:', err);
     }
   };
 
@@ -140,7 +140,7 @@ export function AdminLeads() {
         }
       }
     } catch (err) {
-      console.error('Error loading clients', err);
+      console.warn('Notice loading clients:', err);
     }
   };
 
@@ -158,7 +158,7 @@ export function AdminLeads() {
         }
       }
     } catch (err) {
-      console.error('Error loading followups', err);
+      console.warn('Notice loading followups:', err);
     }
   };
 
@@ -325,7 +325,7 @@ export function AdminLeads() {
         loadFollowups();
       }
     } catch (err) {
-      console.error(err);
+      console.warn('Reschedule follow-up notice:', err);
     }
   };
 

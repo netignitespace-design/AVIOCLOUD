@@ -273,6 +273,63 @@ export function ManagementOnboardingModal({
     }
   };
 
+  const handleDirectCheckout = async () => {
+    if (isSubmitting) return;
+
+    if (!validateStep1()) {
+      setStep(1);
+      return;
+    }
+    if (!validateStep2()) {
+      setStep(2);
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      setErrorMessage(null);
+
+      const pkgMap: Record<string, string> = {
+        'Managed Hosting': 'hosting-essential',
+        'Website Care': 'hosting-plus',
+        'Systems Management': 'hosting-enterprise',
+      };
+      const packageId = pkgMap[selectedService] || 'hosting-essential';
+
+      const response = await fetch('/api/services/checkout-direct', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          packageId,
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          businessName: businessName.trim() || undefined,
+          websiteUrl: websiteUrl.trim() || undefined,
+          requirements: requirements.trim(),
+          referralCode: getStoredReferralCode() || undefined,
+          honeypot,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Failed to initialize checkout. Please try again.');
+      }
+
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl;
+      } else {
+        setIsSuccess(true);
+      }
+    } catch (err: any) {
+      setErrorMessage(err.message || 'An error occurred initializing payment. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleResetAndClose = () => {
     setIsSuccess(false);
     setStep(1);
@@ -303,8 +360,8 @@ export function ManagementOnboardingModal({
       supportingText: 'Share your contact details so we can discuss your requirements.',
     },
     3: {
-      heading: 'Review your request.',
-      supportingText: 'Make sure everything looks right before sending your inquiry.',
+      heading: 'Select your onboarding path.',
+      supportingText: 'Choose direct instant checkout (Path A) or request a sales callback (Path B).',
     },
   };
 
@@ -350,7 +407,7 @@ export function ManagementOnboardingModal({
             onClick={handleStep2Continue}
             className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] transition-all shadow-sm cursor-pointer"
           >
-            <span>Continue</span>
+            <span>Continue to Checkout</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </>
@@ -358,7 +415,7 @@ export function ManagementOnboardingModal({
     }
 
     return (
-      <>
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 w-full">
         <button
           type="button"
           onClick={handleBackToStep2}
@@ -368,25 +425,37 @@ export function ManagementOnboardingModal({
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back</span>
         </button>
-        <button
-          type="button"
-          onClick={() => handleSubmitRequest()}
-          disabled={isSubmitting}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] transition-all shadow-sm cursor-pointer disabled:opacity-50"
-        >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>Sending...</span>
-            </>
-          ) : (
-            <>
-              <span>Request Management Service</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </>
-          )}
-        </button>
-      </>
+
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => handleSubmitRequest()}
+            disabled={isSubmitting}
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-xs font-semibold text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <span>Request Sales Call (Path B)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDirectCheckout}
+            disabled={isSubmitting}
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-bold uppercase tracking-wider text-white transition-all shadow-sm cursor-pointer disabled:opacity-50"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Initializing Order...</span>
+              </>
+            ) : (
+              <>
+                <span>Instant Checkout (Path A)</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </>
+            )}
+          </button>
+        </div>
+      </div>
     );
   };
 
@@ -781,6 +850,23 @@ export function ManagementOnboardingModal({
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* Mandatory Package Terms & Monthly Billing Box */}
+              <div className="p-3.5 rounded-xl border border-blue-500/20 bg-blue-500/5 text-xs text-[#171717] dark:text-[#F5F5F5] space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider text-[10px]">
+                    Package Terms & Monthly Billing
+                  </span>
+                  <span className="font-mono text-[11px] font-bold">
+                    {currentServiceObj.priceTag} + 15% VAT
+                  </span>
+                </div>
+                <ul className="list-disc pl-4 space-y-1 text-[#666666] dark:text-[#A3A3A3] text-[11px]">
+                  <li>Includes website hosting management, SSL certificate provision, and daily automated backups.</li>
+                  <li>Excludes bespoke software feature additions or paid ad management.</li>
+                  <li><strong className="text-[#171717] dark:text-[#F5F5F5]">Monthly Invoicing (Option A):</strong> First month invoice issued on order. Monthly renewal invoices sent via secure payment link. <em>No automatic card deductions.</em></li>
+                </ul>
               </div>
 
               {/* Response Time Note */}

@@ -2341,6 +2341,13 @@ export async function processYocoPaymentInSupabase(
     console.warn('Notice calculating affiliate commission on Yoco payment:', commErr);
   }
 
+  // Trigger Path A Direct Order fulfillment if this invoice is for a direct order
+  try {
+    await fulfillDirectOrderOnPaymentInSupabase(supabase, invoice.id, paymentRow);
+  } catch (ordErr) {
+    console.warn('Notice fulfilling direct order on Yoco payment:', ordErr);
+  }
+
   // Create persistent notifications for admin and client
   try {
     await createNotificationInSupabase(supabase, {
@@ -3672,3 +3679,411 @@ export async function acceptInvitationInSupabase(supabase: SupabaseClient, token
 }
 
 
+
+
+// ====================================================================
+// 13. Path A Direct Managed Services Purchase & Monthly Renewal Engine
+// ====================================================================
+
+export async function createDirectOrderInSupabase(
+  supabase: SupabaseClient,
+  data: {
+    packageId: string;
+    fullName: string;
+    businessName?: string;
+    email: string;
+    phone: string;
+    websiteUrl?: string;
+    requirements?: string;
+    referralCode?: string;
+    origin?: string;
+  }
+) {
+  const cleanEmail = data.email?.toLowerCase()?.trim();
+  if (!data.fullName?.trim() || !cleanEmail || !data.phone?.trim() || !data.packageId?.trim()) {
+    throw new Error('Full name, email, phone/WhatsApp number, and package selection are required.');
+  }
+
+  const packageCatalogue: Record<string, { name: string; priceCents: number }> = {
+    'hosting-essential': { name: 'Managed Hosting Essential', priceCents: 20000 },
+    'hosting-plus': { name: 'Managed Hosting Plus', priceCents: 100000 },
+    'hosting-enterprise': { name: 'Managed Hosting Enterprise', priceCents: 500000 },
+    'Managed Hosting': { name: 'Managed Hosting Essential', priceCents: 20000 },
+    'Website Care': { name: 'Managed Hosting Plus', priceCents: 100000 },
+    'Systems Management': { name: 'Managed Hosting Enterprise', priceCents: 500000 },
+  };
+
+  const pkg = packageCatalogue[data.packageId] || packageCatalogue[data.packageId.trim()];
+  if (!pkg) {
+    throw new Error('Invalid or unrecognized Managed Services package selection.');
+  }
+
+  const subtotalCents = pkg.priceCents;
+  const vatRatePercent = 15;
+  const vatAmountCents = Math.round((subtotalCents * vatRatePercent) / 100);
+  const totalAmountCents = subtotalCents + vatAmountCents;
+
+  // Check if existing client profile exists
+  const { data: existingClient } = await supabase
+    .from('client_profiles')
+    .select('id, business_name, contact_name, email')
+    .eq('email', cleanEmail)
+    .maybeSingle();
+
+  let clientId = existingClient ? existingClient.id : null;
+
+  // Generate sequential invoice number
+  const { count: invCount } = await supabase.from('invoices').select('*', { count: 'exact', head: true });
+  const invoiceNum = `INV-${new Date().getFullYear()}-${String((invCount || 0) + 1).padStart(4, '0')}`;
+  const now = new Date().toISOString();
+
+  // Create invoice row
+  const { data: invoiceRow, error: invErr } = await supabase
+    .from('invoices')
+    .insert({
+      invoice_number: invoiceNum,
+      client_id: clientId,
+      issue_date: now.split('T')[0],
+      due_date: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+      currency: 'ZAR',
+      subtotal_cents: subtotalCents,
+      vat_rate_percent: vatRatePercent,
+      vat_amount_cents: vatAmountCents,
+      total_amount_cents: totalAmountCents,
+      amount_paid_cents: 0,
+      remaining_balance_cents: totalAmountCents,
+      status: 'Sent',
+      payment_terms: 'Due on Receipt',
+      banking_details: {
+        bankName: 'First National Bank (FNB)',
+        accountHolder: 'AVIO CLOUD (PTY) LTD',
+        accountNumber: '62849102914',
+        branchCode: '250655',
+        accountType: 'Commercial Cheque Account',
+        paymentReference: invoiceNum,
+      },
+    })
+    .select()
+    .single();
+
+  if (invErr) {
+    throw new Error(`Failed to generate invoice in Supabase: ${invErr.message}`);
+  }
+
+  // Insert invoice line item
+  await supabase.from('invoice_items').insert({
+    invoice_id: invoiceRow.id,
+    description: `First Month — ${pkg.name} (${data.websiteUrl || 'Direct Order'})`,
+    quantity: 1,
+    unit_price_cents: subtotalCents,
+    total_cents: subtotalCents,
+  });
+
+  // Check affiliate referral
+  let affiliateId: string | null = null;
+  const cleanRefCode = data.referralCode ? String(data.referralCode).toUpperCase().trim() : null;
+  if (cleanRefCode) {
+    const { data: aff } = await supabase
+      .from('affiliates')
+      .select('id')
+      .eq('referral_code', cleanRefCode)
+      .eq('status', 'Approved')
+      .maybeSingle();
+    if (aff) affiliateId = aff.id;
+  }
+
+  // Generate order number
+  const { count: ordCount } = await supabase.from('direct_orders').select('*', { count: 'exact', head: true });
+  const orderNum = `ORD-${new Date().getFullYear()}-${String((ordCount || 0) + 1).padStart(4, '0')}`;
+
+  const { data: orderRow, error: ordErr } = await supabase
+    .from('direct_orders')
+    .insert({
+      order_number: orderNum,
+      package_id: data.packageId,
+      package_name: pkg.name,
+      package_price_cents: subtotalCents,
+      vat_amount_cents: vatAmountCents,
+      total_amount_cents: totalAmountCents,
+      customer_full_name: data.fullName.trim(),
+      customer_business_name: data.businessName?.trim() || null,
+      customer_email: cleanEmail,
+      customer_phone: data.phone.trim(),
+      website_url: data.websiteUrl?.trim() || null,
+      requirements: data.requirements?.trim() || null,
+      status: 'pending_payment',
+      invoice_id: invoiceRow.id,
+      client_id: clientId,
+      affiliate_id: affiliateId,
+      referral_code: cleanRefCode,
+    })
+    .select()
+    .single();
+
+  if (ordErr) {
+    console.warn('Notice creating direct_orders row in Supabase:', ordErr.message);
+  }
+
+  // Record referral click & attribution if referral code provided
+  if (cleanRefCode) {
+    await recordAffiliateReferralInSupabase(supabase, cleanRefCode, {
+      id: orderRow?.id || invoiceRow.id,
+      name: data.fullName.trim(),
+      email: cleanEmail,
+      service: pkg.name,
+    });
+  }
+
+  return {
+    success: true,
+    order: orderRow || {
+      id: invoiceRow.id,
+      orderNumber: orderNum,
+      packageName: pkg.name,
+      totalAmountCents,
+    },
+    invoice: {
+      id: invoiceRow.id,
+      invoiceNumber: invoiceNum,
+      totalAmountCents,
+      recipientEmail: cleanEmail,
+    },
+  };
+}
+
+export async function fulfillDirectOrderOnPaymentInSupabase(
+  supabase: SupabaseClient,
+  invoiceId: string,
+  _payment: any
+) {
+  // Lookup order by invoice_id
+  const { data: order } = await supabase
+    .from('direct_orders')
+    .select('*')
+    .eq('invoice_id', invoiceId)
+    .maybeSingle();
+
+  if (!order || order.status === 'paid') return null;
+
+  const now = new Date().toISOString();
+  const cleanEmail = order.customer_email.toLowerCase().trim();
+
+  // 1. Match or Create Client Profile
+  let clientId = order.client_id;
+  if (!clientId) {
+    const { data: existingClient } = await supabase
+      .from('client_profiles')
+      .select('id')
+      .eq('email', cleanEmail)
+      .maybeSingle();
+
+    if (existingClient) {
+      clientId = existingClient.id;
+    } else {
+      const { data: newClient, error: cErr } = await supabase
+        .from('client_profiles')
+        .insert({
+          business_name: order.customer_business_name || order.customer_full_name,
+          contact_name: order.customer_full_name,
+          email: cleanEmail,
+          phone: order.customer_phone,
+          status: 'Active',
+          portal_status: 'Invited',
+        })
+        .select('id')
+        .single();
+
+      if (!cErr && newClient) {
+        clientId = newClient.id;
+      }
+    }
+  }
+
+  if (!clientId) return null;
+
+  // 2. Link invoice to client_id
+  await supabase
+    .from('invoices')
+    .update({ client_id: clientId })
+    .eq('id', invoiceId);
+
+  // 3. Provision Management Service
+  const nextRenewalDate = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+  const { data: newService } = await supabase
+    .from('management_services')
+    .insert({
+      client_id: clientId,
+      service_type: order.package_name,
+      service_status: 'active',
+      agreed_price_cents: order.package_price_cents,
+      package_id: order.package_id,
+      package_price_cents: order.package_price_cents,
+      billing_interval: 'monthly',
+      billing_frequency: 'monthly',
+      domain: order.website_url,
+      start_date: now.split('T')[0],
+      next_renewal_date: nextRenewalDate,
+    })
+    .select('id')
+    .single();
+
+  // 4. Update Direct Order
+  await supabase
+    .from('direct_orders')
+    .update({
+      status: 'paid',
+      client_id: clientId,
+      service_id: newService?.id || null,
+      updated_at: now,
+    })
+    .eq('id', order.id);
+
+  // 5. Issue Portal Invitation
+  const inviteToken = `inv_${crypto.randomBytes(16).toString('hex')}`;
+  await supabase.from('client_invitations').insert({
+    client_id: clientId,
+    email: cleanEmail,
+    invite_token: inviteToken,
+    status: 'pending',
+    expires_at: new Date(Date.now() + 14 * 86400000).toISOString(),
+    created_by: 'Path A Direct Order Engine',
+  });
+
+  // 6. Admin & Client Notifications
+  await createNotificationInSupabase(supabase, {
+    clientId,
+    role: 'client',
+    type: 'service',
+    title: 'Managed Service Activated!',
+    message: `Your ${order.package_name} service has been activated. Welcome to AVIO CLOUD!`,
+    link: '/portal/website',
+  });
+
+  await createNotificationInSupabase(supabase, {
+    role: 'admin',
+    type: 'service',
+    title: 'New Direct Managed Service Purchase',
+    message: `${order.customer_full_name} (${order.customer_business_name || 'Client'}) purchased ${order.package_name} via direct online checkout.`,
+    link: '/admin/services',
+  });
+
+  return { success: true, clientId, serviceId: newService?.id };
+}
+
+export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient) {
+  const todayStr = new Date().toISOString().split('T')[0];
+  const currentYearMonth = todayStr.substring(0, 7); // YYYY-MM
+
+  // Query active management services due for renewal
+  const { data: services } = await supabase
+    .from('management_services')
+    .select('*, client_profiles(id, business_name, contact_name, email)')
+    .eq('service_status', 'active')
+    .lte('next_renewal_date', todayStr);
+
+  if (!services || services.length === 0) {
+    return { success: true, processedCount: 0, invoices: [] };
+  }
+
+  let processedCount = 0;
+  const generatedInvoices: any[] = [];
+
+  for (const service of services) {
+    const client = service.client_profiles;
+    if (!client) continue;
+
+    const billingPeriod = currentYearMonth; // e.g. "2026-11"
+
+    // Check if invoice already issued specifically for THIS service and THIS billing_period
+    const { data: existingInv } = await supabase
+      .from('invoices')
+      .select('id')
+      .eq('service_id', service.id)
+      .eq('billing_period', billingPeriod)
+      .maybeSingle();
+
+    if (!existingInv) {
+      const subtotalCents = Number(service.agreed_price_cents || service.package_price_cents || 20000);
+      const vatRatePercent = 15;
+      const vatAmountCents = Math.round((subtotalCents * vatRatePercent) / 100);
+      const totalAmountCents = subtotalCents + vatAmountCents;
+
+      const { count } = await supabase.from('invoices').select('*', { count: 'exact', head: true });
+      const invoiceNum = `INV-${new Date().getFullYear()}-${String((count || 0) + 1).padStart(4, '0')}`;
+
+      const { data: invoiceRow, error: invErr } = await supabase
+        .from('invoices')
+        .insert({
+          invoice_number: invoiceNum,
+          client_id: client.id,
+          service_id: service.id,
+          billing_period: billingPeriod,
+          issue_date: todayStr,
+          due_date: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
+          currency: 'ZAR',
+          subtotal_cents: subtotalCents,
+          vat_rate_percent: vatRatePercent,
+          vat_amount_cents: vatAmountCents,
+          total_amount_cents: totalAmountCents,
+          amount_paid_cents: 0,
+          remaining_balance_cents: totalAmountCents,
+          status: 'Sent',
+          payment_terms: 'Net 14 Days',
+          banking_details: {
+            bankName: 'First National Bank (FNB)',
+            accountHolder: 'AVIO CLOUD (PTY) LTD',
+            accountNumber: '62849102914',
+            branchCode: '250655',
+            accountType: 'Commercial Cheque Account',
+            paymentReference: invoiceNum,
+          },
+        })
+        .select()
+        .single();
+
+      if (!invErr && invoiceRow) {
+        await supabase.from('invoice_items').insert({
+          invoice_id: invoiceRow.id,
+          description: `Monthly Managed Service Renewal — ${service.service_type} (${service.domain || 'Hosting'})`,
+          quantity: 1,
+          unit_price_cents: subtotalCents,
+          total_cents: subtotalCents,
+        });
+
+        // Advance next renewal date by 30 days
+        const newNextRenewal = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+        await supabase
+          .from('management_services')
+          .update({
+            last_renewal_date: todayStr,
+            next_renewal_date: newNextRenewal,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', service.id);
+
+        // Persistent Notifications (NO AUTOMATIC CARD CHARGE)
+        await createNotificationInSupabase(supabase, {
+          clientId: client.id,
+          role: 'client',
+          type: 'invoice',
+          title: 'Monthly Hosting Invoice Ready',
+          message: `Your monthly invoice ${invoiceNum} for ${service.service_type} (R ${(totalAmountCents / 100).toFixed(2)} incl VAT) is ready for payment.`,
+          link: '/portal/billing',
+        });
+
+        await createNotificationInSupabase(supabase, {
+          role: 'admin',
+          type: 'invoice',
+          title: 'Monthly Renewal Invoice Issued',
+          message: `Monthly invoice ${invoiceNum} issued for ${client.business_name} (${service.service_type}).`,
+          link: '/admin/billing',
+        });
+
+        processedCount++;
+        generatedInvoices.push(invoiceRow);
+      }
+    }
+  }
+
+  return { success: true, processedCount, invoices: generatedInvoices };
+}

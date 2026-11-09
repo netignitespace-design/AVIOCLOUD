@@ -50,7 +50,7 @@ export function AdminWebsites() {
         if (cliJson.success && Array.isArray(cliJson.clients)) setClients(cliJson.clients);
       }
     } catch (err) {
-      console.error(err);
+      console.warn('Notice loading websites data:', err);
     } finally {
       setIsLoading(false);
     }

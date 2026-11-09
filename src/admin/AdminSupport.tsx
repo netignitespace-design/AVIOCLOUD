@@ -29,7 +29,7 @@ export function AdminSupport() {
           if (json.tickets.length > 0) setSelectedTicket(json.tickets[0]);
         }
       } catch (err: any) {
-        console.error(err);
+        console.warn('Notice loading support tickets:', err);
       } finally {
         setIsLoading(false);
       }

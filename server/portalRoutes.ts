@@ -43,6 +43,7 @@ import {
   bulkDeclineManagementLeadsInSupabase,
   bulkDeleteManagementLeadsInSupabase,
   getInvoiceByIdFromSupabase,
+  processMonthlyRenewalsInSupabase,
   processYocoPaymentInSupabase,
   getAdminAffiliatesOverviewFromSupabase,
   getAdminAffiliatesListFromSupabase,
@@ -1491,7 +1492,7 @@ portalRouter.get('/admin/services', requirePortalAuth, requireAdminAuth, async (
         .select('*')
         .order('created_at', { ascending: false });
 
-      if (!fetchErr && rows && rows.length > 0) {
+      if (!fetchErr && Array.isArray(rows)) {
         const services = rows.map((s: any) => ({
           id: s.id,
           clientId: s.client_id,
@@ -2016,6 +2017,20 @@ portalRouter.get('/admin/billing/stats', requirePortalAuth, requireAdminAuth, as
     return res.status(200).json({ success: true, stats });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error fetching billing stats.' });
+  }
+});
+
+portalRouter.post('/admin/billing/process-renewals', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const result = await processMonthlyRenewalsInSupabase(supabase);
+      return res.status(200).json(result);
+    }
+    const result = dbManager.processMonthlyRenewals();
+    return res.status(200).json(result);
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error processing monthly renewals.' });
   }
 });
 
