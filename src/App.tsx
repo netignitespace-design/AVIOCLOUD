@@ -22,6 +22,7 @@ import { AdminPortal } from './admin/AdminPortal';
 import { captureReferralCode } from './lib/referral';
 import { ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { Analytics } from '@vercel/analytics/react';
 
 function PageRouter() {
   const { path } = useRouter();
@@ -139,6 +140,7 @@ export default function App() {
       <RouterProvider>
         <PortalAuthProvider>
           <AppContent />
+          <Analytics />
         </PortalAuthProvider>
       </RouterProvider>
     </ThemeProvider>
