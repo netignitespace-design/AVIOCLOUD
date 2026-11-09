@@ -37,6 +37,7 @@ import {
   createTicketInSupabase,
   addTicketReplyInSupabase,
   getClientWebsitesFromSupabase,
+  getClientManagementServicesFromSupabase,
   getClientInvoicesFromSupabase,
   declineManagementLeadInSupabase,
   deleteManagementLeadInSupabase,
@@ -952,8 +953,13 @@ portalRouter.get('/websites', requirePortalAuth, requireActiveClientAuth, async 
   }
 });
 
-portalRouter.get('/services', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/services', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const supabase = getSupabaseAdmin() || getSupabaseClient();
+    if (supabase) {
+      const services = await getClientManagementServicesFromSupabase(supabase, req.clientUser!.id);
+      return res.status(200).json({ success: true, services });
+    }
     const services = dbManager.getClientManagementServices(req.clientUser!.id);
     return res.status(200).json({ success: true, services });
   } catch (err: any) {
