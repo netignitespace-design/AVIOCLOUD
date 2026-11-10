@@ -4,7 +4,7 @@ import { portalRouter } from './portalRoutes.js';
 import { dbManager } from './db.js';
 import { getSupabaseAdmin, isSupabaseConfigured, isSupabasePrivilegedConfigured } from './supabase.js';
 import { contactLimiter, designLimiter, managementLimiter } from './rateLimiter.js';
-import { recordAffiliateReferralInSupabase, trackAffiliateClickInSupabase, createNotificationInSupabase, createDirectOrderInSupabase, processMonthlyRenewalsInSupabase, processYocoPaymentInSupabase } from './supabasePortalService.js';
+import { recordAffiliateReferralInSupabase, trackAffiliateClickInSupabase, createNotificationInSupabase, createDirectOrderInSupabase, processMonthlyRenewalsInSupabase, processYocoPaymentInSupabase, createFollowupInSupabase } from './supabasePortalService.js';
 import { paymentGatewayService } from './paymentGateway.js';
 import { yocoConfigService } from './yocoConfigService.js';
 
@@ -728,6 +728,19 @@ export function createExpressApp() {
               message: `${fullName.trim()} submitted a ${requestedService.trim()} inquiry${affName ? ` (Referred by ${affName})` : ''}.`,
               link: '/admin/leads',
             });
+
+            // Automated follow-up trigger
+            try {
+              await createFollowupInSupabase(supabase, {
+                leadId: sbLead.id,
+                leadName: fullName.trim(),
+                title: 'New Enquiry Follow-up',
+                scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+                notes: 'Automated follow-up task for new enquiry.',
+              });
+            } catch (folErr) {
+              console.warn('Notice creating automated follow-up on lead creation:', folErr);
+            }
           }
         } catch (sbErr: any) {
           console.error('Supabase sync error:', sbErr.message);

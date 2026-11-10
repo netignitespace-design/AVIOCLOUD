@@ -307,6 +307,10 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
 
   const currentStageKey = lead.status || 'new';
 
+  const hasAutomaticFollowup = followups.some(
+    (f: any) => f.title === 'New Enquiry Follow-up' && !f.completed
+  );
+
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-12">
       {/* Top Back Navigation & Action Notices */}
@@ -377,6 +381,11 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
               >
                 {STAGE_LABELS[currentStageKey] || currentStageKey}
               </span>
+              {hasAutomaticFollowup && (
+                <span className="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                  Auto-Set Follow-up Active
+                </span>
+              )}
               {lead.source === 'affiliate' ? (
                 <span className="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30">
                   Affiliate: {lead.referralCode || 'Referred'}

@@ -375,6 +375,21 @@ export async function updateManagementLeadInSupabase(
       // Non-blocking
     }
 
+    // New Enquiry trigger
+    if (updates.status === 'new') {
+      try {
+        await createFollowupInSupabase(supabase, {
+          leadId: id,
+          leadName: data.full_name || data.business_name || 'Lead',
+          title: 'New Enquiry Follow-up',
+          scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+          notes: 'Automated follow-up task for new enquiry.',
+        });
+      } catch (err) {
+        console.warn('Notice creating automated follow-up:', err);
+      }
+    }
+
     // 2. Won Stage Special Rule: Convert or link to customer profile idempotently
     if (updates.status === 'active_client' || updates.status === 'won') {
       try {
@@ -4155,3 +4170,32 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
 
   return { success: true, processedCount, invoices: generatedInvoices };
 }
+
+export async function createFollowupInSupabase(
+  supabase: SupabaseClient,
+  data: {
+    leadId: string;
+    leadName: string;
+    title: string;
+    scheduledAt: string;
+    notes?: string;
+  }
+) {
+  const { data: row, error } = await supabase
+    .from('crm_followups')
+    .insert({
+      lead_id: data.leadId,
+      lead_name: data.leadName,
+      title: data.title,
+      scheduled_at: new Date(data.scheduledAt).toISOString(),
+      notes: data.notes || null,
+      completed: false,
+      assigned_admin_name: 'AVIO Automated Trigger',
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+  return row;
+}
+

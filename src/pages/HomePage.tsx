@@ -175,7 +175,7 @@ export function HomePage() {
             <div className="lg:col-span-6 relative">
               <div className="relative aspect-[16/10] rounded-3xl overflow-hidden bg-[#F1F1F1] dark:bg-[#1A1A1A] border border-[#E2E2E2]/60 dark:border-[#303030]/60 shadow-xl">
                 <img
-                  src="/portfolio-previews/MC Projects.png"
+                  src="/portfolio-previews/MC Projects.jpg"
                   alt="AVIO CLOUD client project preview"
                   className="w-full h-full object-cover scale-100 hover:scale-105 transition-transform duration-700"
                   loading="lazy"
