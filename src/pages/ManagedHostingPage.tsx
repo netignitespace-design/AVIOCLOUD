@@ -15,6 +15,8 @@ import {
   FileText,
   AlertCircle,
   Minus,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { ManagementOnboardingModal } from '../components/ManagementOnboardingModal';
 
@@ -218,6 +220,29 @@ export function ManagedHostingPage() {
   const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState(false);
   const [selectedModalService, setSelectedModalService] = useState<string>('Managed Hosting');
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
+  const [isExpandedTable, setIsExpandedTable] = useState(false);
+
+  const visibleComparisonCategories = React.useMemo(() => {
+    if (isExpandedTable) return COMPARISON_DATA;
+
+    let rowCount = 0;
+    const result: typeof COMPARISON_DATA = [];
+
+    for (const catGroup of COMPARISON_DATA) {
+      if (rowCount >= 7) break;
+      const remaining = 7 - rowCount;
+      const rowsToTake = catGroup.rows.slice(0, remaining);
+      if (rowsToTake.length > 0) {
+        result.push({
+          category: catGroup.category,
+          rows: rowsToTake,
+        });
+        rowCount += rowsToTake.length;
+      }
+    }
+
+    return result;
+  }, [isExpandedTable]);
 
   const handleOpenOnboarding = (serviceName: string) => {
     setSelectedModalService(serviceName);
@@ -529,8 +554,8 @@ export function ManagedHostingPage() {
           </div>
 
           {/* Comparison Table Container */}
-          <div className="rounded-3xl border border-[#D6DEE8] dark:border-[#526984]/40 bg-[#FFFFFF] dark:bg-[#172438] shadow-lg overflow-hidden">
-            <div className="overflow-x-auto">
+          <div className="rounded-3xl border border-[#D6DEE8] dark:border-[#526984]/40 bg-[#FFFFFF] dark:bg-[#172438] shadow-lg overflow-hidden relative">
+            <div className="overflow-x-auto relative">
               <table className="w-full text-left border-collapse min-w-[768px]">
                 <thead>
                   <tr className="border-b border-[#D6DEE8] dark:border-[#526984]/40 bg-[#EDF1F5] dark:bg-[#101827]">
@@ -558,7 +583,7 @@ export function ManagedHostingPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#D6DEE8] dark:divide-[#526984]/20">
-                  {COMPARISON_DATA.map((catGroup) => (
+                  {visibleComparisonCategories.map((catGroup) => (
                     <React.Fragment key={catGroup.category}>
                       {/* Category Header Row */}
                       <tr className="bg-[#F4F6F9]/90 dark:bg-[#1B2A40]/70 border-t border-[#D6DEE8] dark:border-[#526984]/40">
@@ -593,15 +618,39 @@ export function ManagedHostingPage() {
                   ))}
                 </tbody>
               </table>
+
+              {/* Gradient Fade Overlay when collapsed */}
+              {!isExpandedTable && (
+                <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-b from-transparent via-[#FFFFFF]/80 to-[#FFFFFF] dark:via-[#172438]/80 dark:to-[#172438] pointer-events-none z-20" />
+              )}
             </div>
 
             {/* Scope Footnote */}
-            <div className="p-4 sm:p-5 bg-[#EDF1F5]/80 dark:bg-[#101827]/80 border-t border-[#D6DEE8] dark:border-[#526984]/30 text-xs text-[#526174] dark:text-[#AAB7C7] flex items-start gap-2.5">
+            <div className="p-4 sm:p-5 bg-[#EDF1F5]/80 dark:bg-[#101827]/80 border-t border-[#D6DEE8] dark:border-[#526984]/30 text-xs text-[#526174] dark:text-[#AAB7C7] flex items-start gap-2.5 relative z-30">
               <AlertCircle className="w-4 h-4 text-[#35577D] dark:text-[#AAB7C7] shrink-0 mt-0.5" />
               <span>
                 <strong>Service Boundary Note:</strong> All managed service packages operate within defined technical service boundaries. Out-of-scope feature development, complete website redesigns, or un-agreed third-party integrations are quoted transparently prior to work commencement.
               </span>
             </div>
+          </div>
+
+          {/* Interactive Expand / Collapse Link Button */}
+          <div className="mt-6 text-center">
+            <button
+              type="button"
+              onClick={() => setIsExpandedTable(!isExpandedTable)}
+              className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#35577D] dark:text-[#AAB7C7] hover:text-[#172438] dark:hover:text-[#F1F4F8] transition-colors py-2.5 px-5 cursor-pointer rounded-full border border-[#D6DEE8] dark:border-[#526984]/40 bg-[#FFFFFF] dark:bg-[#172438] shadow-xs group"
+              aria-expanded={isExpandedTable}
+            >
+              <span>
+                {isExpandedTable ? 'Show less' : 'View all features and details'}
+              </span>
+              {isExpandedTable ? (
+                <ChevronUp className="w-4 h-4 text-current transition-transform duration-200 group-hover:-translate-y-0.5" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-y-0.5" />
+              )}
+            </button>
           </div>
         </div>
       </section>

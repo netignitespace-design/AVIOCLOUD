@@ -33,48 +33,53 @@ export interface DesignServiceOption {
 
 export const DESIGN_SERVICES: DesignServiceOption[] = [
   {
-    id: 'Website Design',
-    name: 'Website Design',
+    id: 'Business Websites',
+    name: 'Business Websites',
     priceTag: 'From R7,000',
-    subtitle: 'once-off',
+    subtitle: 'starting price',
     description:
-      'Professional, modern websites designed to showcase your business, communicate your services, and give your customers a better online experience.',
+      'Professionally designed websites built to establish your brand, communicate your value and help your business grow.',
     icon: Monitor,
   },
   {
     id: 'Dashboards & Internal Platforms',
     name: 'Dashboards & Internal Platforms',
     priceTag: 'From R15,000',
-    subtitle: 'once-off',
+    subtitle: 'starting price',
     description:
-      'Purpose-built digital tools that help businesses manage information, clients, workflows, and internal operations in one place.',
+      'Custom-built business systems that simplify operations, centralise information and give your team better control over everyday processes.',
     icon: LayoutDashboard,
   },
   {
-    id: 'Custom Development',
-    name: 'Custom Development',
+    id: 'Custom Digital Solutions',
+    name: 'Custom Digital Solutions',
     priceTag: 'Custom Quote',
     subtitle: 'tailored scope',
     description:
-      'Custom-built digital solutions for specialised requirements, complex workflows, integrations, and functionality that goes beyond a standard website.',
+      'For businesses with specialised requirements that need tailored software, advanced functionality or unique digital experiences.',
     icon: Code2,
   },
 ];
 
 function normalizeServiceName(raw?: string): string {
-  if (!raw) return 'Website Design';
+  if (!raw) return 'Business Websites';
   const clean = raw.toLowerCase().trim();
-  if (clean.includes('dashboard') || clean.includes('platform')) {
+  if (clean.includes('dashboard') || clean.includes('platform') || clean.includes('internal')) {
     return 'Dashboards & Internal Platforms';
   }
-  if (clean.includes('custom') || clean.includes('dev')) {
-    return 'Custom Development';
+  if (
+    clean.includes('custom') ||
+    clean.includes('solution') ||
+    clean.includes('dev') ||
+    clean.includes('bespoke')
+  ) {
+    return 'Custom Digital Solutions';
   }
-  if (clean.includes('website') || clean.includes('design')) {
-    return 'Website Design';
+  if (clean.includes('website') || clean.includes('business') || clean.includes('design')) {
+    return 'Business Websites';
   }
   const match = DESIGN_SERVICES.find((s) => s.id.toLowerCase() === clean);
-  return match ? match.id : 'Website Design';
+  return match ? match.id : 'Business Websites';
 }
 
 export function DesignInquiryModal({
