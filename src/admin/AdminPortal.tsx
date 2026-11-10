@@ -10,6 +10,7 @@ import { AdminSupport } from './AdminSupport';
 import { AdminWebsites } from './AdminWebsites';
 import { AdminBilling } from './AdminBilling';
 import { AdminAffiliates } from './AdminAffiliates';
+import { AdminFollowups } from './AdminFollowups';
 import { AdminPaymentSettings } from './pages/AdminPaymentSettings';
 import { AdminSettingsHub } from './pages/AdminSettingsHub';
 import { LeadDetailView } from './pages/LeadDetailView';
@@ -108,7 +109,7 @@ export function AdminPortal() {
     const leadId = path.replace('/admin/crm/leads/', '').split('?')[0];
     return (
       <AdminLayout
-        activeTab="crm"
+        activeTab="pipeline"
         pageTitle="Lead Profile"
         pageSubtitle="Complete prospective customer dossier, engagement timeline, and sales stage."
         breadcrumb="CRM → Lead Profile"
@@ -123,39 +124,54 @@ export function AdminPortal() {
     const clientId = path.replace('/admin/crm/clients/', '').split('?')[0];
     return (
       <AdminLayout
-        activeTab="crm"
+        activeTab="clients"
         pageTitle="Client Profile"
         pageSubtitle="Complete account dossier, financial history, managed environments, and projects."
         breadcrumb="CRM → Client Profile"
       >
-        <ClientDetailView clientId={clientId} onBack={() => navigate('/admin/crm/clients')} />
+        <ClientDetailView clientId={clientId} onBack={() => navigate('/admin/clients')} />
       </AdminLayout>
     );
   }
 
-  // 5. Authenticated Administrator -> Main CRM Workspace (/admin/crm, /admin/crm/*, /admin/leads)
-  if (path === '/admin/crm' || path === '/admin/leads' || path.startsWith('/admin/crm/')) {
+  // CRM Workspace: Pipeline
+  if (path === '/admin/crm' || path.startsWith('/admin/crm/leads/')) {
     return (
       <AdminLayout
-        activeTab="crm"
-        pageTitle="CRM & Sales Pipeline"
-        pageSubtitle="Centralized customer lifecycle management, sales pipeline, follow-ups, and client profiles."
-        breadcrumb="CRM"
+        activeTab="pipeline"
+        pageTitle="Sales Pipeline"
+        pageSubtitle="Manage incoming enquiries and sales opportunities."
+        breadcrumb="CRM → Pipeline"
       >
         <AdminLeads />
       </AdminLayout>
     );
   }
 
+  // CRM Workspace: Clients
   if (path === '/admin/clients') {
     return (
       <AdminLayout
-        activeTab="crm"
-        pageTitle="Client Accounts"
-        pageSubtitle="Registered business accounts, primary contacts, and environment links."
+        activeTab="clients"
+        pageTitle="Client Directory"
+        pageSubtitle="All registered client accounts and status management."
         breadcrumb="CRM → Clients"
       >
         <AdminClients />
+      </AdminLayout>
+    );
+  }
+
+  // CRM Workspace: Follow-ups
+  if (path === '/admin/followups') {
+    return (
+      <AdminLayout
+        activeTab="followups"
+        pageTitle="Follow-ups"
+        pageSubtitle="Manage scheduled actions and reminders."
+        breadcrumb="CRM → Follow-ups"
+      >
+        <AdminFollowups />
       </AdminLayout>
     );
   }

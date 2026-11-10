@@ -17,12 +17,13 @@ import {
   ShieldCheck,
   ChevronDown,
   UserCheck,
-  Share2
+  Share2,
+  Clock
 } from 'lucide-react';
 
 interface AdminLayoutProps {
   children: ReactNode;
-  activeTab: 'overview' | 'crm' | 'leads' | 'clients' | 'projects' | 'services' | 'websites' | 'finance' | 'billing' | 'support' | 'affiliates' | 'settings';
+  activeTab: 'overview' | 'pipeline' | 'clients' | 'followups' | 'projects' | 'services' | 'websites' | 'finance' | 'billing' | 'support' | 'affiliates' | 'settings';
   pageTitle: string;
   pageSubtitle?: string;
   breadcrumb?: string;
@@ -45,7 +46,9 @@ export function AdminLayout({
       title: 'WORKSPACE',
       items: [
         { id: 'overview', label: 'Overview', path: '/admin/dashboard', icon: LayoutDashboard },
-        { id: 'crm', label: 'CRM', path: '/admin/crm', icon: Users, aliases: ['leads', 'clients'] },
+        { id: 'pipeline', label: 'Pipeline', path: '/admin/crm', icon: LayoutDashboard },
+        { id: 'clients', label: 'Clients', path: '/admin/clients', icon: Users },
+        { id: 'followups', label: 'Follow-ups', path: '/admin/followups', icon: Clock },
         { id: 'projects', label: 'Projects', path: '/admin/projects', icon: FolderGit2 },
         { id: 'services', label: 'Services & Subscriptions', path: '/admin/services', icon: Globe, aliases: ['websites'] },
         { id: 'finance', label: 'Finance', path: '/admin/finance', icon: Receipt, aliases: ['billing'] },
