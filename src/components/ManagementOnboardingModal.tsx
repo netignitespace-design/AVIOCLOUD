@@ -568,7 +568,7 @@ export function ManagementOnboardingModal({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="px-4 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#202020] text-xs font-semibold text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-[#F1F1F1] dark:hover:bg-[#2a2a2a] transition-colors cursor-pointer"
+            className="btn-mirage-ghost text-xs px-4 py-2"
           >
             Cancel
           </button>
@@ -576,10 +576,10 @@ export function ManagementOnboardingModal({
           <button
             type="button"
             onClick={handleStep1Continue}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] transition-all shadow-sm cursor-pointer"
+            className="btn-mirage-primary text-xs gap-1.5 px-5 py-2.5"
           >
             <span>Continue</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3.5 h-3.5 text-current" />
           </button>
         </div>
       );
@@ -592,9 +592,9 @@ export function ManagementOnboardingModal({
             type="button"
             onClick={() => setStep(1)}
             disabled={isSubmitting}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#202020] text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] hover:bg-[#F1F1F1] dark:hover:bg-[#2a2a2a] transition-colors cursor-pointer"
+            className="btn-mirage-secondary text-xs gap-1.5 px-4 py-2"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5 text-current" />
             <span>Back</span>
           </button>
 
@@ -602,22 +602,22 @@ export function ManagementOnboardingModal({
             type="button"
             onClick={handleStep2Continue}
             disabled={isSubmitting}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] transition-all shadow-sm cursor-pointer disabled:opacity-50"
+            className="btn-mirage-primary text-xs gap-1.5 px-5 py-2.5"
           >
             {isSubmitting ? (
               <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-current" />
                 <span>Preparing Invoice...</span>
               </>
             ) : selectedService === 'Not sure — help me choose' ? (
               <>
                 <span>Submit Sales Inquiry</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-3.5 h-3.5 text-current" />
               </>
             ) : (
               <>
                 <span>Continue to Payment</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-3.5 h-3.5 text-current" />
               </>
             )}
           </button>
@@ -632,9 +632,9 @@ export function ManagementOnboardingModal({
           type="button"
           onClick={() => setStep(2)}
           disabled={isCharging}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#202020] text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] hover:bg-[#F1F1F1] dark:hover:bg-[#2a2a2a] transition-colors cursor-pointer disabled:opacity-50"
+          className="btn-mirage-secondary text-xs gap-1.5 px-4 py-2"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
+          <ArrowLeft className="w-3.5 h-3.5 text-current" />
           <span>Edit Details</span>
         </button>
 
@@ -643,16 +643,16 @@ export function ManagementOnboardingModal({
             type="button"
             onClick={handlePayWithYoco}
             disabled={isCharging}
-            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-bold uppercase tracking-wider text-white transition-all shadow-sm cursor-pointer disabled:opacity-50"
+            className="btn-mirage-primary text-xs gap-2 px-6 py-2.5"
           >
             {isCharging ? (
               <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-current" />
                 <span>Authorizing Payment...</span>
               </>
             ) : (
               <>
-                <CreditCard className="w-3.5 h-3.5" />
+                <CreditCard className="w-3.5 h-3.5 text-current" />
                 <span>Pay R{(currentPkg.totalAmountCents / 100).toFixed(2)} with Card</span>
               </>
             )}
@@ -662,10 +662,10 @@ export function ManagementOnboardingModal({
             type="button"
             onClick={handleConfirmEftOrder}
             disabled={isSubmitting}
-            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] transition-all shadow-sm cursor-pointer"
+            className="btn-mirage-primary text-xs gap-2 px-6 py-2.5"
           >
             <span>Confirm EFT Order</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3.5 h-3.5 text-current" />
           </button>
         )}
       </div>
@@ -709,9 +709,7 @@ export function ManagementOnboardingModal({
       )}
 
       {isSuccess ? (
-        /* ==================================================================== */
         /* STEP 4: Branded Confirmation Screen */
-        /* ==================================================================== */
         <div className="text-center py-4 sm:py-6 px-1 sm:px-4 flex flex-col items-center gap-3.5">
           <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center">
             <CheckCircle2 className="w-6 h-6 stroke-[2.5]" />
@@ -721,52 +719,52 @@ export function ManagementOnboardingModal({
             {completedPayment ? 'MANAGED SERVICE ACTIVATED' : 'ORDER CONFIRMED — INVOICE ISSUED'}
           </span>
 
-          <h3 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5] leading-snug">
+          <h3 className="text-xl sm:text-2xl font-extrabold tracking-tight text-light-text dark:text-[#F1F4F8] leading-snug">
             {completedPayment
               ? 'Welcome to AVIO CLOUD. Your service is now live!'
               : 'Thank you for your order. Your invoice is ready.'}
           </h3>
 
-          <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed max-w-md mx-auto">
+          <p className="text-xs sm:text-sm text-light-text-secondary dark:text-[#AAB7C7] leading-relaxed max-w-md mx-auto">
             {completedPayment
               ? `We have confirmed your payment for ${currentPkg.name}. Your tax invoice and service onboarding documentation have been dispatched to ${email}.`
               : `Your direct order has been reserved. Please complete EFT payment using your invoice number reference. Your invoice has been emailed to ${email}.`}
           </p>
 
           {/* Transaction & Order Summary Card */}
-          <div className="w-full text-left my-2 p-4 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#181818] space-y-2 text-xs">
-            <div className="flex items-center justify-between pb-2 border-b border-[#E2E2E2] dark:border-[#2a2a2a]">
-              <span className="text-[#666666] dark:text-[#A3A3A3]">Invoice Reference:</span>
-              <span className="font-mono font-bold text-[#171717] dark:text-[#F5F5F5]">
+          <div className="w-full text-left my-2 p-4 rounded-2xl border border-light-border dark:border-[#526984]/40 bg-light-surface dark:bg-[#172438] space-y-2 text-xs">
+            <div className="flex items-center justify-between pb-2 border-b border-light-border dark:border-[#526984]/30">
+              <span className="text-light-text-secondary dark:text-[#AAB7C7]">Invoice Reference:</span>
+              <span className="font-mono font-bold text-light-text dark:text-[#F1F4F8]">
                 {createdInvoice?.invoiceNumber || createdInvoice?.invoice_number || 'INV-2026-CONFIRMED'}
               </span>
             </div>
             {completedPayment && (
-              <div className="flex items-center justify-between pb-2 border-b border-[#E2E2E2] dark:border-[#2a2a2a]">
-                <span className="text-[#666666] dark:text-[#A3A3A3]">Payment Receipt:</span>
-                <span className="font-mono text-[#171717] dark:text-[#F5F5F5]">
+              <div className="flex items-center justify-between pb-2 border-b border-light-border dark:border-[#526984]/30">
+                <span className="text-light-text-secondary dark:text-[#AAB7C7]">Payment Receipt:</span>
+                <span className="font-mono text-light-text dark:text-[#F1F4F8]">
                   {completedPayment.receiptNumber || completedPayment.receipt_number || 'RCT-COMPLETED'}
                 </span>
               </div>
             )}
-            <div className="flex items-center justify-between pb-2 border-b border-[#E2E2E2] dark:border-[#2a2a2a]">
-              <span className="text-[#666666] dark:text-[#A3A3A3]">Selected Package:</span>
-              <span className="font-semibold text-[#171717] dark:text-[#F5F5F5]">{currentPkg.name}</span>
+            <div className="flex items-center justify-between pb-2 border-b border-light-border dark:border-[#526984]/30">
+              <span className="text-light-text-secondary dark:text-[#AAB7C7]">Selected Package:</span>
+              <span className="font-semibold text-light-text dark:text-[#F1F4F8]">{currentPkg.name}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[#666666] dark:text-[#A3A3A3]">Amount (incl. 15% VAT):</span>
-              <span className="font-mono font-bold text-[#171717] dark:text-[#F5F5F5]">
+              <span className="text-light-text-secondary dark:text-[#AAB7C7]">Amount (incl. 15% VAT):</span>
+              <span className="font-mono font-bold text-light-text dark:text-[#F1F4F8]">
                 R{(currentPkg.totalAmountCents / 100).toFixed(2)}
               </span>
             </div>
           </div>
 
           {/* What Happens Next Guide */}
-          <div className="w-full text-left p-3.5 rounded-xl border border-blue-500/20 bg-blue-500/5 text-xs text-[#171717] dark:text-[#F5F5F5] space-y-2">
-            <span className="font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider text-[10px] block">
+          <div className="w-full text-left p-3.5 rounded-2xl border border-[#35577D]/30 bg-[#35577D]/10 dark:bg-[#35577D]/20 text-xs text-light-text dark:text-[#F1F4F8] space-y-2">
+            <span className="font-bold text-[#35577D] dark:text-[#AAB7C7] uppercase tracking-wider text-[10px] block">
               What happens next
             </span>
-            <ol className="list-decimal pl-4 space-y-1 text-[#666666] dark:text-[#A3A3A3] text-[11px]">
+            <ol className="list-decimal pl-4 space-y-1 text-light-text-secondary dark:text-[#AAB7C7] text-[11px]">
               <li>A formal tax invoice and receipt have been dispatched to <strong>{email}</strong>.</li>
               <li>Our technical operations team will initiate server provisioning and DNS verification within 1 business day.</li>
               <li>You can immediately access your Client Portal to monitor server uptime, SSL status, and backups without waiting for account approval.</li>
@@ -778,15 +776,15 @@ export function ManagementOnboardingModal({
             <button
               type="button"
               onClick={handleGoToPortal}
-              className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] transition-all shadow-sm cursor-pointer"
+              className="btn-mirage-primary w-full sm:flex-1 text-xs uppercase tracking-wider py-3 px-6 gap-2"
             >
               <span>Access Client Portal</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5 text-current" />
             </button>
             <button
               type="button"
               onClick={handleBackToHome}
-              className="w-full sm:w-auto px-5 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-xs font-semibold text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors cursor-pointer"
+              className="btn-mirage-secondary w-full sm:w-auto text-xs uppercase tracking-wider py-3 px-5"
             >
               Back to Home
             </button>
@@ -809,38 +807,38 @@ export function ManagementOnboardingModal({
                     <div
                       key={pkg.id}
                       onClick={() => setSelectedService(pkg.id)}
-                      className={`p-3.5 rounded-xl border text-xs transition-all cursor-pointer ${
+                      className={`p-3.5 rounded-2xl border text-xs transition-all cursor-pointer ${
                         isSelected
-                          ? 'border-[#171717] dark:border-[#F5F5F5] bg-[#FAFAFA] dark:bg-[#181818] shadow-xs'
-                          : 'border-[#E2E2E2] dark:border-[#2a2a2a] bg-[#FFFFFF] dark:bg-[#141414] hover:border-[#CCCCCC] dark:hover:border-[#3a3a3a]'
+                          ? 'border-[#35577D] bg-light-surface dark:bg-[#172438] shadow-sm'
+                          : 'border-light-border dark:border-[#526984]/30 bg-light-bg dark:bg-[#0C1421] hover:border-[#35577D]/50'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-start gap-2.5">
                           <div
-                            className={`p-2 rounded-lg shrink-0 ${
+                            className={`p-2 rounded-xl shrink-0 ${
                               isSelected
-                                ? 'bg-[#171717] dark:bg-[#F5F5F5] text-[#FFFFFF] dark:text-[#090909]'
-                                : 'bg-[#F1F1F1] dark:bg-[#202020] text-[#666666] dark:text-[#A3A3A3]'
+                                ? 'bg-light-text dark:bg-[#35577D] text-light-bg dark:text-[#F1F4F8]'
+                                : 'bg-[#E8EDF3] dark:bg-[#1B2A40] text-light-text-secondary dark:text-[#AAB7C7]'
                             }`}
                           >
                             <IconComp className="w-4 h-4" />
                           </div>
                           <div>
-                            <div className="font-bold text-[#171717] dark:text-[#F5F5F5] text-sm">
+                            <div className="font-bold text-light-text dark:text-[#F1F4F8] text-sm">
                               {pkg.name}
                             </div>
-                            <div className="text-[11px] text-[#666666] dark:text-[#A3A3A3] mt-0.5 line-clamp-2">
+                            <div className="text-[11px] text-light-text-secondary dark:text-[#AAB7C7] mt-0.5 line-clamp-2">
                               {pkg.description}
                             </div>
                           </div>
                         </div>
 
                         <div className="text-right shrink-0">
-                          <div className="font-mono font-bold text-xs text-[#171717] dark:text-[#F5F5F5]">
+                          <div className="font-mono font-bold text-xs text-light-text dark:text-[#F1F4F8]">
                             {pkg.priceDisplay}
                           </div>
-                          <div className="text-[10px] text-[#858585] dark:text-[#737373]">
+                          <div className="text-[10px] text-light-text-muted dark:text-[#7F91A8]">
                             {pkg.totalAmountCents > 0 ? '+ 15% VAT' : 'bespoke'}
                           </div>
                         </div>
@@ -848,13 +846,13 @@ export function ManagementOnboardingModal({
 
                       {/* Expanded Inclusions for Selected Package */}
                       {isSelected && pkg.inclusions.length > 0 && (
-                        <div className="mt-3 pt-3 border-t border-[#E2E2E2] dark:border-[#2a2a2a] space-y-1">
-                          <div className="text-[10px] font-mono uppercase font-semibold text-[#858585] dark:text-[#737373] tracking-wider mb-1.5">
+                        <div className="mt-3 pt-3 border-t border-light-border dark:border-[#526984]/30 space-y-1">
+                          <div className="text-[10px] font-mono uppercase font-semibold text-light-text-muted dark:text-[#7F91A8] tracking-wider mb-1.5">
                             Key Inclusions
                           </div>
                           {pkg.inclusions.map((inc, i) => (
-                            <div key={i} className="flex items-center gap-2 text-[11px] text-[#666666] dark:text-[#A3A3A3]">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <div key={i} className="flex items-center gap-2 text-[11px] text-light-text-secondary dark:text-[#AAB7C7]">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#35577D] dark:text-[#81C784] shrink-0" />
                               <span>{inc}</span>
                             </div>
                           ))}
@@ -867,22 +865,22 @@ export function ManagementOnboardingModal({
 
               {/* Price Breakdown Banner */}
               {currentPkg.totalAmountCents > 0 && (
-                <div className="p-3.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#181818] text-xs space-y-1.5">
-                  <div className="flex items-center justify-between text-[#666666] dark:text-[#A3A3A3]">
+                <div className="p-3.5 rounded-2xl border border-light-border dark:border-[#526984]/40 bg-light-surface dark:bg-[#172438] text-xs space-y-1.5">
+                  <div className="flex items-center justify-between text-light-text-secondary dark:text-[#AAB7C7]">
                     <span>Monthly Service Subtotal:</span>
-                    <span className="font-mono font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                    <span className="font-mono font-semibold text-light-text dark:text-[#F1F4F8]">
                       R{(currentPkg.subtotalCents / 100).toFixed(2)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[#666666] dark:text-[#A3A3A3]">
+                  <div className="flex items-center justify-between text-light-text-secondary dark:text-[#AAB7C7]">
                     <span>Value Added Tax (VAT @ 15%):</span>
-                    <span className="font-mono text-[#171717] dark:text-[#F5F5F5]">
+                    <span className="font-mono text-light-text dark:text-[#F1F4F8]">
                       R{(currentPkg.vatAmountCents / 100).toFixed(2)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between pt-1.5 border-t border-[#E2E2E2] dark:border-[#2a2a2a] font-bold text-[#171717] dark:text-[#F5F5F5]">
+                  <div className="flex items-center justify-between pt-1.5 border-t border-light-border dark:border-[#526984]/30 font-bold text-light-text dark:text-[#F1F4F8]">
                     <span>Total First Month Due:</span>
-                    <span className="font-mono text-sm text-blue-600 dark:text-blue-400">
+                    <span className="font-mono text-sm text-[#35577D] dark:text-[#AAB7C7]">
                       R{(currentPkg.totalAmountCents / 100).toFixed(2)}
                     </span>
                   </div>
@@ -890,13 +888,13 @@ export function ManagementOnboardingModal({
               )}
 
               {/* Option A Billing Model Transparency */}
-              <div className="p-3 rounded-xl border border-blue-500/20 bg-blue-500/5 text-xs text-[#171717] dark:text-[#F5F5F5] space-y-1.5">
-                <div className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider text-[10px]">
+              <div className="p-3 rounded-2xl border border-[#35577D]/30 bg-[#35577D]/10 dark:bg-[#35577D]/20 text-xs text-light-text dark:text-[#F1F4F8] space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[#35577D] dark:text-[#AAB7C7] font-bold uppercase tracking-wider text-[10px]">
                   <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                   <span>Option A Monthly Invoicing Policy</span>
                 </div>
-                <p className="text-[11px] text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
-                  Your first month invoice is issued on checkout. Ongoing monthly renewals are invoiced manually via a secure payment link. <strong className="text-[#171717] dark:text-[#F5F5F5]">We do not store your card details or make automatic recurring debits.</strong>
+                <p className="text-[11px] text-light-text-secondary dark:text-[#AAB7C7] leading-relaxed">
+                  Your first month invoice is issued on checkout. Ongoing monthly renewals are invoiced manually via a secure payment link. <strong className="text-light-text dark:text-[#F1F4F8]">We do not store your card details or make automatic recurring debits.</strong>
                 </p>
               </div>
             </div>
@@ -908,17 +906,17 @@ export function ManagementOnboardingModal({
           {step === 2 && (
             <div className="space-y-3.5">
               {/* Selected Package Header Summary */}
-              <div className="p-2.5 rounded-lg bg-[#FAFAFA] dark:bg-[#181818] border border-[#E2E2E2] dark:border-[#2a2a2a] flex items-center justify-between text-xs">
+              <div className="p-2.5 rounded-xl bg-light-surface dark:bg-[#172438] border border-light-border dark:border-[#526984]/40 flex items-center justify-between text-xs">
                 <div>
-                  <span className="text-[#858585] dark:text-[#737373] text-[10px] uppercase font-mono block">
+                  <span className="text-light-text-muted dark:text-[#7F91A8] text-[10px] uppercase font-mono block">
                     Selected Package
                   </span>
-                  <span className="font-bold text-[#171717] dark:text-[#F5F5F5]">
+                  <span className="font-bold text-light-text dark:text-[#F1F4F8]">
                     {currentPkg.name}
                   </span>
                 </div>
                 <div className="text-right">
-                  <span className="font-mono font-bold text-xs text-[#171717] dark:text-[#F5F5F5]">
+                  <span className="font-mono font-bold text-xs text-light-text dark:text-[#F1F4F8]">
                     {currentPkg.totalAmountCents > 0
                       ? `R${(currentPkg.totalAmountCents / 100).toFixed(2)}`
                       : 'Custom quote'}
@@ -926,7 +924,7 @@ export function ManagementOnboardingModal({
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline block"
+                    className="text-[10px] text-[#35577D] dark:text-[#AAB7C7] hover:underline block"
                   >
                     Change
                   </button>
@@ -937,7 +935,7 @@ export function ManagementOnboardingModal({
               <div>
                 <label
                   htmlFor="checkout-fullname"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-light-text dark:text-[#F1F4F8] mb-1"
                 >
                   Full Name <span className="text-red-500">*</span>
                 </label>
@@ -951,8 +949,8 @@ export function ManagementOnboardingModal({
                   }}
                   placeholder="e.g. David Nkosi"
                   autoComplete="name"
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
-                    errors.fullName ? 'border-red-500' : 'border-[#E2E2E2] dark:border-[#303030]'
+                  className={`w-full px-3.5 py-2.5 rounded-xl input-balanced text-xs sm:text-sm ${
+                    errors.fullName ? 'border-red-500' : ''
                   }`}
                 />
                 {errors.fullName && <span className="text-[11px] text-red-500 mt-1 block">{errors.fullName}</span>}
@@ -962,7 +960,7 @@ export function ManagementOnboardingModal({
               <div>
                 <label
                   htmlFor="checkout-email"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-light-text dark:text-[#F1F4F8] mb-1"
                 >
                   Email Address (for invoices & portal invite) <span className="text-red-500">*</span>
                 </label>
@@ -976,8 +974,8 @@ export function ManagementOnboardingModal({
                   }}
                   placeholder="david@example.co.za"
                   autoComplete="email"
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
-                    errors.email ? 'border-red-500' : 'border-[#E2E2E2] dark:border-[#303030]'
+                  className={`w-full px-3.5 py-2.5 rounded-xl input-balanced text-xs sm:text-sm ${
+                    errors.email ? 'border-red-500' : ''
                   }`}
                 />
                 {errors.email && <span className="text-[11px] text-red-500 mt-1 block">{errors.email}</span>}
@@ -987,7 +985,7 @@ export function ManagementOnboardingModal({
               <div>
                 <label
                   htmlFor="checkout-phone"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-light-text dark:text-[#F1F4F8] mb-1"
                 >
                   Phone / WhatsApp <span className="text-red-500">*</span>
                 </label>
@@ -1001,8 +999,8 @@ export function ManagementOnboardingModal({
                   }}
                   placeholder="+27 83 000 0000"
                   autoComplete="tel"
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
-                    errors.phone ? 'border-red-500' : 'border-[#E2E2E2] dark:border-[#303030]'
+                  className={`w-full px-3.5 py-2.5 rounded-xl input-balanced text-xs sm:text-sm ${
+                    errors.phone ? 'border-red-500' : ''
                   }`}
                 />
                 {errors.phone && <span className="text-[11px] text-red-500 mt-1 block">{errors.phone}</span>}
@@ -1012,9 +1010,9 @@ export function ManagementOnboardingModal({
               <div>
                 <label
                   htmlFor="checkout-business"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-light-text dark:text-[#F1F4F8] mb-1"
                 >
-                  Business / Company Name <span className="text-[#858585] lowercase font-normal">(optional)</span>
+                  Business / Company Name <span className="text-light-text-muted dark:text-[#7F91A8] lowercase font-normal">(optional)</span>
                 </label>
                 <input
                   id="checkout-business"
@@ -1022,7 +1020,7 @@ export function ManagementOnboardingModal({
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
                   placeholder="e.g. Nkosi Capital"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
+                  className="w-full px-3.5 py-2.5 rounded-xl input-balanced text-xs sm:text-sm"
                 />
               </div>
 
@@ -1030,9 +1028,9 @@ export function ManagementOnboardingModal({
               <div>
                 <label
                   htmlFor="checkout-website"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-light-text dark:text-[#F1F4F8] mb-1"
                 >
-                  Website Domain to Manage <span className="text-[#858585] lowercase font-normal">(optional)</span>
+                  Website Domain to Manage <span className="text-light-text-muted dark:text-[#7F91A8] lowercase font-normal">(optional)</span>
                 </label>
                 <input
                   id="checkout-website"
@@ -1043,8 +1041,8 @@ export function ManagementOnboardingModal({
                     if (errors.websiteUrl) setErrors({ ...errors, websiteUrl: '' });
                   }}
                   placeholder="e.g. company.co.za"
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
-                    errors.websiteUrl ? 'border-red-500' : 'border-[#E2E2E2] dark:border-[#303030]'
+                  className={`w-full px-3.5 py-2.5 rounded-xl input-balanced text-xs sm:text-sm ${
+                    errors.websiteUrl ? 'border-red-500' : ''
                   }`}
                 />
                 {errors.websiteUrl && <span className="text-[11px] text-red-500 mt-1 block">{errors.websiteUrl}</span>}
@@ -1058,36 +1056,36 @@ export function ManagementOnboardingModal({
           {step === 3 && (
             <div className="space-y-4">
               {/* Order & Invoice Overview Card */}
-              <div className="rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#181818] p-4 text-xs space-y-2">
-                <div className="flex items-center justify-between pb-2 border-b border-[#E2E2E2] dark:border-[#2a2a2a]">
-                  <span className="font-bold text-[#171717] dark:text-[#F5F5F5] text-sm">
+              <div className="rounded-2xl border border-light-border dark:border-[#526984]/40 bg-light-surface dark:bg-[#172438] p-4 text-xs space-y-2">
+                <div className="flex items-center justify-between pb-2 border-b border-light-border dark:border-[#526984]/30">
+                  <span className="font-bold text-light-text dark:text-[#F1F4F8] text-sm">
                     {currentPkg.name}
                   </span>
-                  <span className="font-mono font-bold text-sm text-[#171717] dark:text-[#F5F5F5]">
+                  <span className="font-mono font-bold text-sm text-light-text dark:text-[#F1F4F8]">
                     R{(currentPkg.totalAmountCents / 100).toFixed(2)}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between text-[#666666] dark:text-[#A3A3A3]">
+                <div className="flex items-center justify-between text-light-text-secondary dark:text-[#AAB7C7]">
                   <span>Invoice Number:</span>
-                  <span className="font-mono font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                  <span className="font-mono font-semibold text-light-text dark:text-[#F1F4F8]">
                     {createdInvoice?.invoiceNumber || createdInvoice?.invoice_number || 'Generated on Order'}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between text-[#666666] dark:text-[#A3A3A3]">
+                <div className="flex items-center justify-between text-light-text-secondary dark:text-[#AAB7C7]">
                   <span>Subtotal (excl. VAT):</span>
                   <span className="font-mono">R{(currentPkg.subtotalCents / 100).toFixed(2)}</span>
                 </div>
 
-                <div className="flex items-center justify-between text-[#666666] dark:text-[#A3A3A3]">
+                <div className="flex items-center justify-between text-light-text-secondary dark:text-[#AAB7C7]">
                   <span>VAT (15%):</span>
                   <span className="font-mono">R{(currentPkg.vatAmountCents / 100).toFixed(2)}</span>
                 </div>
 
-                <div className="flex items-center justify-between pt-1 text-[#666666] dark:text-[#A3A3A3]">
+                <div className="flex items-center justify-between pt-1 text-light-text-secondary dark:text-[#AAB7C7]">
                   <span>Customer:</span>
-                  <span className="font-medium text-[#171717] dark:text-[#F5F5F5]">
+                  <span className="font-medium text-light-text dark:text-[#F1F4F8]">
                     {fullName} ({email})
                   </span>
                 </div>
@@ -1100,8 +1098,8 @@ export function ManagementOnboardingModal({
                   onClick={() => setPaymentMethodTab('card')}
                   className={`p-3 rounded-xl border flex items-center justify-center gap-2 text-xs font-bold transition-all cursor-pointer ${
                     paymentMethodTab === 'card'
-                      ? 'border-[#171717] dark:border-[#F5F5F5] bg-[#171717] dark:bg-[#F5F5F5] text-[#FFFFFF] dark:text-[#090909] shadow-xs'
-                      : 'border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#202020] text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5]'
+                      ? 'bg-light-text text-light-bg dark:bg-gradient-to-r dark:from-[#141E30] dark:to-[#35577D] dark:text-[#F1F4F8] border-light-text dark:border-[#526984]/50 dark:shadow-sm'
+                      : 'bg-light-surface dark:bg-[#0C1421] border-light-border dark:border-[#526984]/40 text-light-text-secondary dark:text-[#7F91A8] hover:text-light-text dark:hover:text-[#F1F4F8]'
                   }`}
                 >
                   <CreditCard className="w-4 h-4" />
@@ -1113,8 +1111,8 @@ export function ManagementOnboardingModal({
                   onClick={() => setPaymentMethodTab('eft')}
                   className={`p-3 rounded-xl border flex items-center justify-center gap-2 text-xs font-bold transition-all cursor-pointer ${
                     paymentMethodTab === 'eft'
-                      ? 'border-[#171717] dark:border-[#F5F5F5] bg-[#171717] dark:bg-[#F5F5F5] text-[#FFFFFF] dark:text-[#090909] shadow-xs'
-                      : 'border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#202020] text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5]'
+                      ? 'bg-light-text text-light-bg dark:bg-gradient-to-r dark:from-[#141E30] dark:to-[#35577D] dark:text-[#F1F4F8] border-light-text dark:border-[#526984]/50 dark:shadow-sm'
+                      : 'bg-light-surface dark:bg-[#0C1421] border-light-border dark:border-[#526984]/40 text-light-text-secondary dark:text-[#7F91A8] hover:text-light-text dark:hover:text-[#F1F4F8]'
                   }`}
                 >
                   <Building2 className="w-4 h-4" />
@@ -1124,9 +1122,9 @@ export function ManagementOnboardingModal({
 
               {/* CARD PAYMENT TAB CONTENT */}
               {paymentMethodTab === 'card' && (
-                <div className="p-4 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#1a1a1a] space-y-3">
+                <div className="p-4 rounded-2xl border border-light-border dark:border-[#526984]/40 bg-light-surface dark:bg-[#172438] space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-light-text dark:text-[#F1F4F8]">
                       Secure Card Checkout
                     </span>
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold">
@@ -1134,7 +1132,7 @@ export function ManagementOnboardingModal({
                     </span>
                   </div>
 
-                  <p className="text-[11px] text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                  <p className="text-[11px] text-light-text-secondary dark:text-[#AAB7C7] leading-relaxed">
                     Click the button below to open the secure Yoco card form on <strong>aviocloud.space</strong>. All Visa and Mastercard credit and debit cards are supported.
                   </p>
 
@@ -1142,16 +1140,16 @@ export function ManagementOnboardingModal({
                     type="button"
                     onClick={handlePayWithYoco}
                     disabled={isCharging}
-                    className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-sm cursor-pointer disabled:opacity-50"
+                    className="btn-mirage-primary w-full text-xs uppercase tracking-wider py-3 px-4 gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {isCharging ? (
                       <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-current" />
                         <span>Processing Card Payment...</span>
                       </>
                     ) : (
                       <>
-                        <CreditCard className="w-4 h-4" />
+                        <CreditCard className="w-3.5 h-3.5 text-current" />
                         <span>Pay R{(currentPkg.totalAmountCents / 100).toFixed(2)} with Card</span>
                       </>
                     )}
@@ -1159,7 +1157,7 @@ export function ManagementOnboardingModal({
 
                   {/* Sandbox / Test Simulation Notice */}
                   {yocoEnv === 'test' && (
-                    <div className="pt-2 border-t border-[#E2E2E2] dark:border-[#2a2a2a] text-[11px] flex items-center justify-between text-[#858585] dark:text-[#737373]">
+                    <div className="pt-2 border-t border-light-border dark:border-[#526984]/30 text-[11px] flex items-center justify-between text-light-text-muted dark:text-[#7F91A8]">
                       <span>Test Gateway Active</span>
                       <button
                         type="button"
@@ -1171,7 +1169,7 @@ export function ManagementOnboardingModal({
                           )
                         }
                         disabled={isCharging}
-                        className="text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer"
+                        className="text-[#35577D] dark:text-[#AAB7C7] hover:underline font-semibold cursor-pointer"
                       >
                         ⚡ Simulate Instant Test Card
                       </button>
@@ -1182,47 +1180,47 @@ export function ManagementOnboardingModal({
 
               {/* EFT PAYMENT TAB CONTENT */}
               {paymentMethodTab === 'eft' && (
-                <div className="p-4 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#1a1a1a] space-y-3 text-xs">
+                <div className="p-4 rounded-2xl border border-light-border dark:border-[#526984]/40 bg-light-surface dark:bg-[#172438] space-y-3 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-light-text dark:text-[#F1F4F8]">
                       AVIO CLOUD Banking Details
                     </span>
                     <button
                       type="button"
                       onClick={handleCopyBankingRef}
-                      className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] text-[#35577D] dark:text-[#AAB7C7] hover:underline cursor-pointer"
                     >
                       <Copy className="w-3 h-3" />
                       <span>{copiedBankRef ? 'Copied Reference!' : 'Copy Reference'}</span>
                     </button>
                   </div>
 
-                  <div className="space-y-1.5 p-3 rounded-lg bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#2a2a2a]">
+                  <div className="space-y-1.5 p-3 rounded-xl bg-light-bg dark:bg-[#0C1421] border border-light-border dark:border-[#526984]/40">
                     <div className="flex items-center justify-between">
-                      <span className="text-[#666666] dark:text-[#A3A3A3]">Bank:</span>
-                      <span className="font-semibold text-[#171717] dark:text-[#F5F5F5]">First National Bank (FNB)</span>
+                      <span className="text-light-text-secondary dark:text-[#AAB7C7]">Bank:</span>
+                      <span className="font-semibold text-light-text dark:text-[#F1F4F8]">First National Bank (FNB)</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[#666666] dark:text-[#A3A3A3]">Account Holder:</span>
-                      <span className="font-semibold text-[#171717] dark:text-[#F5F5F5]">AVIO CLOUD (PTY) LTD</span>
+                      <span className="text-light-text-secondary dark:text-[#AAB7C7]">Account Holder:</span>
+                      <span className="font-semibold text-light-text dark:text-[#F1F4F8]">AVIO CLOUD (PTY) LTD</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[#666666] dark:text-[#A3A3A3]">Account Number:</span>
-                      <span className="font-mono font-bold text-[#171717] dark:text-[#F5F5F5]">62849102914</span>
+                      <span className="text-light-text-secondary dark:text-[#AAB7C7]">Account Number:</span>
+                      <span className="font-mono font-bold text-light-text dark:text-[#F1F4F8]">62849102914</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[#666666] dark:text-[#A3A3A3]">Branch Code:</span>
-                      <span className="font-mono text-[#171717] dark:text-[#F5F5F5]">250655</span>
+                      <span className="text-light-text-secondary dark:text-[#AAB7C7]">Branch Code:</span>
+                      <span className="font-mono text-light-text dark:text-[#F1F4F8]">250655</span>
                     </div>
-                    <div className="flex items-center justify-between pt-1 border-t border-[#E2E2E2] dark:border-[#2a2a2a]">
-                      <span className="text-[#666666] dark:text-[#A3A3A3]">Payment Reference:</span>
-                      <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                    <div className="flex items-center justify-between pt-1 border-t border-light-border dark:border-[#526984]/30">
+                      <span className="text-light-text-secondary dark:text-[#AAB7C7]">Payment Reference:</span>
+                      <span className="font-mono font-bold text-[#35577D] dark:text-[#AAB7C7]">
                         {createdInvoice?.invoiceNumber || createdInvoice?.invoice_number || 'INV-2026-XXXX'}
                       </span>
                     </div>
                   </div>
 
-                  <p className="text-[11px] text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                  <p className="text-[11px] text-light-text-secondary dark:text-[#AAB7C7] leading-relaxed">
                     Please use your invoice number as the bank payment reference. Your invoice and remittance instructions have been dispatched to <strong>{email}</strong>.
                   </p>
                 </div>
@@ -1230,14 +1228,14 @@ export function ManagementOnboardingModal({
 
               {/* Alternate Option: Request Sales Call (Path B) */}
               <div className="text-center pt-2">
-                <span className="text-[11px] text-[#858585] dark:text-[#737373]">
+                <span className="text-[11px] text-light-text-muted dark:text-[#7F91A8]">
                   Prefer a custom contract or bespoke quotation?{' '}
                 </span>
                 <button
                   type="button"
                   onClick={handleSalesInquirySubmit}
                   disabled={isSubmitting}
-                  className="text-[11px] text-[#171717] dark:text-[#F5F5F5] font-semibold underline hover:text-blue-600 cursor-pointer"
+                  className="text-[11px] text-light-text dark:text-[#F1F4F8] font-semibold underline hover:text-[#35577D] cursor-pointer"
                 >
                   Request sales callback (Path B)
                 </button>

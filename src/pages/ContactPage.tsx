@@ -124,7 +124,6 @@ export function ContactPage() {
         throw new Error(data.error || 'Unable to submit your message. Please try again.');
       }
 
-      // Success confirmed by backend
       setIsSuccess(true);
     } catch (err: any) {
       setErrorMessage(err.message || 'An error occurred while sending your message. Please try again.');
@@ -152,23 +151,24 @@ export function ContactPage() {
   return (
     <>
       <SEOHead
-        title="Contact"
+        title="Contact | AVIO CLOUD"
         description="Get in touch with AVIO CLOUD. Message us directly on WhatsApp, send an email, call, or submit a general enquiry."
         path="/contact"
       />
 
-      <div className="min-h-screen bg-[#FFFFFF] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] transition-colors duration-200">
+      <div className="min-h-screen bg-[#FFFFFF] dark:bg-[#101827] text-[#172438] dark:text-[#F1F4F8] transition-colors duration-250">
         {/* SECTION ONE: INTRODUCTION */}
-        <section className="pt-24 sm:pt-28 pb-12 sm:pb-16 border-b border-[#E2E2E2] dark:border-[#303030]">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <section className="pt-24 sm:pt-28 pb-12 sm:pb-16 bg-gradient-to-b from-[#F4F6F9] to-[#FFFFFF] dark:from-[#101827] dark:via-[#141E30] dark:to-[#0C1421] border-b border-[#D6DEE8] dark:border-[#526984]/30 relative overflow-hidden">
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-[#35577D]/12 dark:bg-[#35577D]/20 rounded-full blur-[100px] pointer-events-none -z-0" />
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
             <div className="flex flex-col items-start gap-3 sm:gap-4 max-w-2xl">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#666666] dark:text-[#A3A3A3]">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#526174] dark:text-[#7F91A8]">
                 GET IN TOUCH
               </span>
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5] leading-tight text-balance">
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#172438] dark:text-[#F1F4F8] leading-tight text-balance">
                 Let's talk about your next move.
               </h1>
-              <p className="text-base sm:text-lg text-[#666666] dark:text-[#A3A3A3] leading-relaxed text-balance">
+              <p className="text-base sm:text-lg text-[#526174] dark:text-[#AAB7C7] leading-relaxed text-balance">
                 Whether you have a question, need guidance on a digital solution, or want to discuss an idea, we're here to help.
               </p>
             </div>
@@ -176,43 +176,43 @@ export function ContactPage() {
         </section>
 
         {/* SECTION TWO: DIRECT CONTACT OPTIONS */}
-        <section className="py-12 sm:py-16 border-b border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#0e0e0e]">
+        <section className="py-12 sm:py-16 border-b border-[#D6DEE8] dark:border-[#526984]/30 bg-[#F4F6F9] dark:bg-[#0C1421]">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
               {/* CARD A — WHATSAPP (PRIMARY) */}
-              <div className="flex flex-col justify-between p-6 sm:p-7 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border-2 border-[#171717] dark:border-[#F5F5F5] shadow-xs relative transition-all duration-200">
+              <div className="flex flex-col justify-between p-6 sm:p-7 rounded-3xl bg-[#FFFFFF] dark:bg-gradient-to-b dark:from-[#1B2A40] dark:to-[#141E30] border-2 border-[#35577D] dark:border-[#35577D] shadow-xl dark:shadow-[#0C1421]/60 relative transition-all duration-200">
                 <div className="flex flex-col gap-4">
                   <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] text-[#FFFFFF] dark:text-[#090909] flex items-center justify-center shadow-2xs">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#172438] to-[#35577D] dark:from-[#141E30] dark:to-[#35577D] text-[#FFFFFF] dark:text-[#F1F4F8] flex items-center justify-center shadow-xs border border-[#35577D]/40 dark:border-[#526984]/40">
                       <MessageSquare className="w-5 h-5" />
                     </div>
-                    <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-[#171717] dark:bg-[#F5F5F5] text-[#FFFFFF] dark:text-[#090909]">
+                    <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#172438] to-[#35577D] dark:from-[#141E30] dark:to-[#35577D] text-[#FFFFFF] dark:text-[#F1F4F8] border border-[#35577D]/40 dark:border-[#526984]/50 shadow-xs">
                       Preferred
                     </span>
                   </div>
 
                   <div>
-                    <h2 className="text-xl font-bold text-[#171717] dark:text-[#F5F5F5] mb-1.5">
+                    <h2 className="text-xl font-bold text-[#172438] dark:text-[#F1F4F8] mb-1.5">
                       Let's chat.
                     </h2>
-                    <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
                       Have a question or want to discuss a project? Message us directly on WhatsApp.
                     </p>
                   </div>
 
                   <div className="pt-2">
-                    <span className="text-xs font-mono font-bold tracking-wider text-[#171717] dark:text-[#F5F5F5] block">
+                    <span className="text-xs font-mono font-bold tracking-wider text-[#172438] dark:text-[#F1F4F8] block">
                       074 815 0816
                     </span>
                   </div>
                 </div>
 
-                <div className="pt-6 mt-4 border-t border-[#E2E2E2] dark:border-[#303030]">
+                <div className="pt-6 mt-4 border-t border-[#D6DEE8] dark:border-[#526984]/30">
                   <a
                     href="https://wa.me/27748150816?text=Hi%20AVIO%20CLOUD%2C%20I'd%20like%20to%20make%20an%20enquiry."
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] transition-all shadow-sm cursor-pointer"
+                    className="btn-mirage-primary text-xs w-full text-center justify-center py-3"
                   >
                     <span>Chat on WhatsApp</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -221,30 +221,30 @@ export function ContactPage() {
               </div>
 
               {/* CARD B — EMAIL */}
-              <div className="flex flex-col justify-between p-6 sm:p-7 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] shadow-xs transition-all duration-200">
+              <div className="flex flex-col justify-between p-6 sm:p-7 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/80 border border-[#D6DEE8] dark:border-[#526984]/30 hover:border-[#35577D] dark:hover:border-[#35577D] shadow-xs transition-all duration-200">
                 <div className="flex flex-col gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-[#171717] dark:text-[#F5F5F5] flex items-center justify-center shadow-2xs">
+                  <div className="w-10 h-10 rounded-xl bg-[#EDF1F5] dark:bg-[#1B2A40] border border-[#D6DEE8] dark:border-[#526984]/40 text-[#172438] dark:text-[#F1F4F8] flex items-center justify-center shadow-2xs">
                     <Mail className="w-5 h-5" />
                   </div>
 
                   <div>
-                    <h2 className="text-xl font-bold text-[#171717] dark:text-[#F5F5F5] mb-1.5">
+                    <h2 className="text-xl font-bold text-[#172438] dark:text-[#F1F4F8] mb-1.5">
                       Send us an email.
                     </h2>
-                    <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
                       For general enquiries, project discussions, and business questions.
                     </p>
                   </div>
 
                   <div className="pt-2 flex items-center justify-between gap-2">
-                    <span className="text-xs font-mono font-semibold text-[#171717] dark:text-[#F5F5F5] truncate">
+                    <span className="text-xs font-mono font-semibold text-[#172438] dark:text-[#F1F4F8] truncate">
                       hello@aviocloud.space
                     </span>
                     <button
                       type="button"
                       onClick={handleCopyEmail}
                       title="Copy email address"
-                      className="p-1 rounded text-[#858585] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors cursor-pointer"
+                      className="p-1 rounded text-[#758397] hover:text-[#172438] dark:hover:text-[#F1F4F8] transition-colors cursor-pointer"
                       aria-label="Copy email address"
                     >
                       {copiedEmail ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
@@ -252,10 +252,10 @@ export function ContactPage() {
                   </div>
                 </div>
 
-                <div className="pt-6 mt-4 border-t border-[#E2E2E2] dark:border-[#303030]">
+                <div className="pt-6 mt-4 border-t border-[#D6DEE8] dark:border-[#526984]/30">
                   <a
                     href="mailto:hello@aviocloud.space?subject=General%20Enquiry%20%E2%80%94%20AVIO%20CLOUD"
-                    className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] hover:bg-[#F1F1F1] dark:hover:bg-[#2a2a2a] text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] transition-all cursor-pointer"
+                    className="btn-mirage-secondary text-xs w-full text-center justify-center py-3"
                   >
                     <span>Send an Email</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -264,32 +264,32 @@ export function ContactPage() {
               </div>
 
               {/* CARD C — PHONE */}
-              <div className="flex flex-col justify-between p-6 sm:p-7 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] shadow-xs transition-all duration-200">
+              <div className="flex flex-col justify-between p-6 sm:p-7 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/80 border border-[#D6DEE8] dark:border-[#526984]/30 hover:border-[#35577D] dark:hover:border-[#35577D] shadow-xs transition-all duration-200">
                 <div className="flex flex-col gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-[#171717] dark:text-[#F5F5F5] flex items-center justify-center shadow-2xs">
+                  <div className="w-10 h-10 rounded-xl bg-[#EDF1F5] dark:bg-[#1B2A40] border border-[#D6DEE8] dark:border-[#526984]/40 text-[#172438] dark:text-[#F1F4F8] flex items-center justify-center shadow-2xs">
                     <Phone className="w-5 h-5" />
                   </div>
 
                   <div>
-                    <h2 className="text-xl font-bold text-[#171717] dark:text-[#F5F5F5] mb-1.5">
+                    <h2 className="text-xl font-bold text-[#172438] dark:text-[#F1F4F8] mb-1.5">
                       Prefer a call?
                     </h2>
-                    <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
                       Speak to us directly about your enquiry.
                     </p>
                   </div>
 
                   <div className="pt-2">
-                    <span className="text-xs font-mono font-bold tracking-wider text-[#171717] dark:text-[#F5F5F5] block">
+                    <span className="text-xs font-mono font-bold tracking-wider text-[#172438] dark:text-[#F1F4F8] block">
                       074 815 0816
                     </span>
                   </div>
                 </div>
 
-                <div className="pt-6 mt-4 border-t border-[#E2E2E2] dark:border-[#303030]">
+                <div className="pt-6 mt-4 border-t border-[#D6DEE8] dark:border-[#526984]/30">
                   <a
                     href="tel:+27748150816"
-                    className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] hover:bg-[#F1F1F1] dark:hover:bg-[#2a2a2a] text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] transition-all cursor-pointer"
+                    className="btn-mirage-secondary text-xs w-full text-center justify-center py-3"
                   >
                     <span>Call AVIO CLOUD</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -301,24 +301,24 @@ export function ContactPage() {
         </section>
 
         {/* SECTION THREE: GENERAL ENQUIRY FORM */}
-        <section id="general-enquiry" className="py-14 sm:py-20 border-b border-[#E2E2E2] dark:border-[#303030]">
+        <section id="general-enquiry" className="py-14 sm:py-20 border-b border-[#D6DEE8] dark:border-[#526984]/30 bg-[#FFFFFF] dark:bg-[#101827]">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
             {isSuccess ? (
               /* Success Confirmation Card */
-              <div className="text-center py-10 sm:py-14 px-6 sm:px-10 rounded-2xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] flex flex-col items-center gap-4 transition-all">
-                <div className="w-12 h-12 rounded-full bg-[#171717] dark:bg-[#F5F5F5] text-[#FFFFFF] dark:text-[#090909] flex items-center justify-center shadow-xs">
+              <div className="text-center py-10 sm:py-14 px-6 sm:px-10 rounded-3xl bg-[#F4F6F9] dark:bg-[#172438] border border-[#D6DEE8] dark:border-[#526984]/40 flex flex-col items-center gap-4 transition-all shadow-xl">
+                <div className="w-12 h-12 rounded-full bg-emerald-500/10 dark:bg-gradient-to-r dark:from-[#141E30] dark:to-[#35577D] text-emerald-600 dark:text-[#F1F4F8] flex items-center justify-center shadow-xs border border-emerald-500/20 dark:border-[#526984]/50">
                   <Check className="w-6 h-6 stroke-[2.5]" aria-hidden="true" />
                 </div>
 
-                <span className="text-xs font-mono font-semibold tracking-wider text-[#666666] dark:text-[#A3A3A3] uppercase">
+                <span className="text-xs font-mono font-semibold tracking-wider text-[#526174] dark:text-[#7F91A8] uppercase">
                   MESSAGE RECEIVED
                 </span>
 
-                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5] leading-snug">
+                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#172438] dark:text-[#F1F4F8] leading-snug">
                   Thanks for reaching out.
                 </h2>
 
-                <p className="text-sm sm:text-base text-[#666666] dark:text-[#A3A3A3] leading-relaxed max-w-md mx-auto text-balance">
+                <p className="text-sm sm:text-base text-[#526174] dark:text-[#AAB7C7] leading-relaxed max-w-md mx-auto text-balance">
                   Thank you for contacting AVIO CLOUD. We've received your message and will review your enquiry.
                 </p>
 
@@ -326,27 +326,27 @@ export function ContactPage() {
                   <button
                     type="button"
                     onClick={handleBackToHome}
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] transition-all shadow-sm cursor-pointer"
+                    className="btn-mirage-primary text-xs uppercase tracking-wider px-8 py-3.5"
                   >
                     <span>Back to Home →</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#202020] text-xs font-semibold text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-all cursor-pointer"
+                    className="btn-mirage-outline text-xs uppercase tracking-wider px-6 py-3.5"
                   >
                     Send another message
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="rounded-2xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] p-6 sm:p-10 shadow-xs">
+              <div className="rounded-3xl bg-[#F4F6F9] dark:bg-[#172438] border border-[#D6DEE8] dark:border-[#526984]/40 p-6 sm:p-10 shadow-xl">
                 {/* Form Heading */}
                 <div className="mb-6 sm:mb-8">
-                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#172438] dark:text-[#F1F4F8]">
                     Have a question?
                   </h2>
-                  <p className="text-sm text-[#666666] dark:text-[#A3A3A3] mt-1 leading-relaxed">
+                  <p className="text-sm text-[#526174] dark:text-[#AAB7C7] mt-1 leading-relaxed">
                     Send us a message and we'll get back to you.
                   </p>
                 </div>
@@ -381,7 +381,7 @@ export function ContactPage() {
                     <div>
                       <label
                         htmlFor="contact-fullname"
-                        className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5"
+                        className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
                       >
                         Full Name <span className="text-red-500">*</span>
                       </label>
@@ -396,11 +396,7 @@ export function ContactPage() {
                         placeholder="e.g. Sipho Sithole"
                         autoComplete="name"
                         disabled={isSubmitting}
-                        className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
-                          errors.fullName
-                            ? 'border-red-500 focus:ring-red-500'
-                            : 'border-[#E2E2E2] dark:border-[#303030]'
-                        }`}
+                        className={`input-balanced ${errors.fullName ? 'border-red-500' : ''}`}
                       />
                       {errors.fullName && (
                         <span className="text-[11px] text-red-500 mt-1 block">{errors.fullName}</span>
@@ -411,7 +407,7 @@ export function ContactPage() {
                     <div>
                       <label
                         htmlFor="contact-email"
-                        className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5"
+                        className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
                       >
                         Email Address <span className="text-red-500">*</span>
                       </label>
@@ -426,11 +422,7 @@ export function ContactPage() {
                         placeholder="sipho@example.co.za"
                         autoComplete="email"
                         disabled={isSubmitting}
-                        className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
-                          errors.email
-                            ? 'border-red-500 focus:ring-red-500'
-                            : 'border-[#E2E2E2] dark:border-[#303030]'
-                        }`}
+                        className={`input-balanced ${errors.email ? 'border-red-500' : ''}`}
                       />
                       {errors.email && (
                         <span className="text-[11px] text-red-500 mt-1 block">{errors.email}</span>
@@ -441,9 +433,9 @@ export function ContactPage() {
                     <div>
                       <label
                         htmlFor="contact-phone"
-                        className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5"
+                        className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
                       >
-                        Phone / WhatsApp <span className="text-[#858585] lowercase font-normal">(optional)</span>
+                        Phone / WhatsApp <span className="text-[#758397] dark:text-[#7F91A8] lowercase font-normal">(optional)</span>
                       </label>
                       <input
                         id="contact-phone"
@@ -456,11 +448,7 @@ export function ContactPage() {
                         placeholder="+27 74 000 0000"
                         autoComplete="tel"
                         disabled={isSubmitting}
-                        className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
-                          errors.phone
-                            ? 'border-red-500 focus:ring-red-500'
-                            : 'border-[#E2E2E2] dark:border-[#303030]'
-                        }`}
+                        className={`input-balanced ${errors.phone ? 'border-red-500' : ''}`}
                       />
                       {errors.phone && (
                         <span className="text-[11px] text-red-500 mt-1 block">{errors.phone}</span>
@@ -471,7 +459,7 @@ export function ContactPage() {
                     <div>
                       <label
                         htmlFor="contact-enquiry-type"
-                        className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5"
+                        className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
                       >
                         Enquiry Type <span className="text-red-500">*</span>
                       </label>
@@ -484,19 +472,17 @@ export function ContactPage() {
                             if (errors.enquiryType) setErrors({ ...errors, enquiryType: '' });
                           }}
                           disabled={isSubmitting}
-                          className={`w-full appearance-none px-3.5 py-2.5 pr-10 rounded-xl border text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] cursor-pointer ${
-                            errors.enquiryType
-                              ? 'border-red-500 focus:ring-red-500'
-                              : 'border-[#E2E2E2] dark:border-[#303030]'
+                          className={`input-balanced appearance-none pr-10 cursor-pointer ${
+                            errors.enquiryType ? 'border-red-500' : ''
                           }`}
                         >
                           {ENQUIRY_TYPES.map((type) => (
-                            <option key={type} value={type}>
+                            <option key={type} value={type} className="dark:bg-[#172438] dark:text-[#F1F4F8]">
                               {type}
                             </option>
                           ))}
                         </select>
-                        <ChevronDown className="w-4 h-4 text-[#858585] dark:text-[#737373] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ChevronDown className="w-4 h-4 text-[#758397] dark:text-[#7F91A8] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                       {errors.enquiryType && (
                         <span className="text-[11px] text-red-500 mt-1 block">{errors.enquiryType}</span>
@@ -508,7 +494,7 @@ export function ContactPage() {
                   <div>
                     <label
                       htmlFor="contact-message"
-                      className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5"
+                      className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
                     >
                       Message <span className="text-red-500">*</span>
                     </label>
@@ -522,11 +508,7 @@ export function ContactPage() {
                       }}
                       placeholder="Tell us how we can help..."
                       disabled={isSubmitting}
-                      className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] resize-none ${
-                        errors.message
-                          ? 'border-red-500 focus:ring-red-500'
-                          : 'border-[#E2E2E2] dark:border-[#303030]'
-                      }`}
+                      className={`input-balanced resize-none ${errors.message ? 'border-red-500' : ''}`}
                     />
                     {errors.message && (
                       <span className="text-[11px] text-red-500 mt-1 block">{errors.message}</span>
@@ -538,7 +520,7 @@ export function ContactPage() {
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] transition-all shadow-sm cursor-pointer disabled:opacity-50"
+                      className="btn-mirage-primary text-xs uppercase tracking-wider px-8 py-3.5 gap-2 cursor-pointer disabled:opacity-50"
                     >
                       {isSubmitting ? (
                         <>
@@ -560,17 +542,17 @@ export function ContactPage() {
         </section>
 
         {/* SECTION FOUR: BUSINESS LOCATION */}
-        <section className="py-12 sm:py-14 border-b border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#090909]">
+        <section className="py-12 sm:py-14 border-b border-[#D6DEE8] dark:border-[#526984]/30 bg-[#FFFFFF] dark:bg-[#0C1421]">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-3.5 text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3]">
-              <div className="w-8 h-8 rounded-lg bg-[#FAFAFA] dark:bg-[#181818] border border-[#E2E2E2] dark:border-[#303030] flex items-center justify-center text-[#171717] dark:text-[#F5F5F5] shrink-0">
+            <div className="flex items-center gap-3.5 text-xs sm:text-sm text-[#526174] dark:text-[#AAB7C7]">
+              <div className="w-8 h-8 rounded-lg bg-[#EDF1F5] dark:bg-[#1B2A40] border border-[#D6DEE8] dark:border-[#526984]/40 flex items-center justify-center text-[#172438] dark:text-[#F1F4F8] shrink-0">
                 <MapPin className="w-4 h-4" />
               </div>
               <div>
-                <span className="font-semibold text-[#171717] dark:text-[#F5F5F5] block">
+                <span className="font-semibold text-[#172438] dark:text-[#F1F4F8] block">
                   Fourways, Johannesburg
                 </span>
-                <span className="text-[11px] text-[#858585] dark:text-[#737373]">
+                <span className="text-[11px] text-[#758397] dark:text-[#7F91A8]">
                   Business address to be confirmed.
                 </span>
               </div>
@@ -579,18 +561,18 @@ export function ContactPage() {
         </section>
 
         {/* SECTION FIVE: CLOSING CTA */}
-        <section className="py-16 sm:py-20 bg-[#FAFAFA] dark:bg-[#0e0e0e] text-center">
+        <section className="py-16 sm:py-20 bg-gradient-to-b from-[#F4F6F9] to-[#FFFFFF] dark:from-[#101827] dark:to-[#0C1421] text-center">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col items-center gap-4">
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#172438] dark:text-[#F1F4F8]">
               Have a project in mind?
             </h2>
-            <p className="text-sm sm:text-base text-[#666666] dark:text-[#A3A3A3] max-w-lg leading-relaxed text-balance">
+            <p className="text-sm sm:text-base text-[#526174] dark:text-[#AAB7C7] max-w-lg leading-relaxed text-balance">
               Explore our digital solutions and find the right starting point for your business.
             </p>
             <div className="pt-2">
               <Link
                 href="/website-design"
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#FFFFFF] dark:text-[#090909] text-xs font-bold uppercase tracking-wider transition-all shadow-sm"
+                className="btn-mirage-primary text-xs uppercase tracking-wider px-8 py-3.5 gap-2"
               >
                 <span>Explore Our Solutions</span>
                 <ArrowRight className="w-3.5 h-3.5" />

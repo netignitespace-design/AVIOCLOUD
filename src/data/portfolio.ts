@@ -8,7 +8,7 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
     shortDescription: 'Professional construction, building, and project management services showcase for South African property developments.',
     scopeSummary: 'A robust corporate business website featuring service breakdown, project galleries, and professional client engagement inquiry flow.',
     isConcept: false,
-    image: '/portfolio-previews/MC Projects.png',
+    image: '/portfolio-previews/MC Projects.jpg',
     fallbackGradient: 'from-neutral-900 to-black',
     keyHighlights: [
       'Comprehensive construction service portfolio',

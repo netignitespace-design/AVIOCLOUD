@@ -43,30 +43,32 @@ export function WebsiteDesignPage() {
       />
 
       {/* Section One: Hero */}
-      <section className="pt-24 pb-12 sm:pt-28 sm:pb-16 lg:pt-32 lg:pb-20 bg-gradient-to-b from-[#FAFAFA] to-[#FFFFFF] dark:from-[#090909] dark:to-[#141414] border-b border-[#E2E2E2] dark:border-[#303030] text-[#171717] dark:text-[#F5F5F5] transition-colors duration-250">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="pt-24 pb-12 sm:pt-28 sm:pb-16 lg:pt-32 lg:pb-20 bg-gradient-to-b from-[#F4F6F9] to-[#FFFFFF] dark:from-[#101827] dark:via-[#141E30] dark:to-[#0C1421] border-b border-[#D6DEE8] dark:border-[#526984]/30 text-[#172438] dark:text-[#F1F4F8] transition-colors duration-250 relative overflow-hidden">
+        {/* Ambient radial glow */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-[#35577D]/12 dark:bg-[#35577D]/20 rounded-full blur-[100px] pointer-events-none -z-0" />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="flex flex-col items-center text-center gap-4 sm:gap-5 max-w-3xl mx-auto">
             {/* Eyebrow */}
-            <span className="text-xs font-mono font-medium text-[#666666] dark:text-[#A3A3A3] tracking-wider uppercase">
+            <span className="text-xs font-mono font-medium text-[#526174] dark:text-[#7F91A8] tracking-wider uppercase">
               YOUR NEXT STEP STARTS HERE
             </span>
 
             {/* Headline */}
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5] leading-[1.1] text-balance">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#172438] dark:text-[#F1F4F8] leading-[1.08] text-balance">
               You have the vision. Let's build it.
             </h1>
 
             {/* Description */}
-            <p className="text-base sm:text-lg text-[#666666] dark:text-[#A3A3A3] leading-relaxed max-w-2xl text-balance">
+            <p className="text-base sm:text-lg text-[#526174] dark:text-[#AAB7C7] leading-relaxed max-w-2xl text-balance">
               Whether you're establishing your online presence, streamlining your operations, or building something entirely new, let's find the right solution to move your business forward.
             </p>
 
             {/* Primary CTA */}
-            <div className="pt-1">
+            <div className="pt-2">
               <a
                 href="#services"
                 onClick={handleScrollToServices}
-                className="group inline-flex items-center gap-2 px-7 py-3.5 sm:py-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] font-bold text-xs uppercase tracking-wider transition-all shadow-sm"
+                className="btn-mirage-primary text-xs uppercase tracking-wider gap-2 px-8 py-3.5"
               >
                 <span>Let's get started</span>
                 <ArrowDown className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-y-0.5" />
@@ -79,18 +81,18 @@ export function WebsiteDesignPage() {
       {/* Section Two: Services & Starting Prices */}
       <section
         id="services"
-        className="py-16 sm:py-20 lg:py-24 bg-[#FFFFFF] dark:bg-[#090909] border-b border-[#E2E2E2] dark:border-[#303030] text-[#171717] dark:text-[#F5F5F5] transition-colors duration-250 scroll-mt-24"
+        className="py-16 sm:py-20 lg:py-24 bg-[#FFFFFF] dark:bg-[#101827] border-b border-[#D6DEE8] dark:border-[#526984]/30 text-[#172438] dark:text-[#F1F4F8] transition-colors duration-250 scroll-mt-24"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Section Header */}
           <div className="flex flex-col items-center text-center gap-3 max-w-2xl mx-auto mb-14">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#666666] dark:text-[#A3A3A3]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#526174] dark:text-[#7F91A8]">
               Services & Starting Prices
             </span>
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#172438] dark:text-[#F1F4F8]">
               Clear options for every stage.
             </h2>
-            <p className="text-base sm:text-lg text-[#666666] dark:text-[#A3A3A3] leading-relaxed text-balance">
+            <p className="text-base sm:text-lg text-[#526174] dark:text-[#AAB7C7] leading-relaxed text-balance">
               Transparent starting prices and flexible custom solutions tailored to your operational goals.
             </p>
           </div>
@@ -100,33 +102,33 @@ export function WebsiteDesignPage() {
             {/* Card One: Website Design */}
             <div
               onClick={() => handleOpenInquiry('Website Design')}
-              className="flex flex-col justify-between p-8 sm:p-10 rounded-3xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] transition-all duration-200 shadow-xs cursor-pointer group"
+              className="flex flex-col justify-between p-8 sm:p-10 rounded-3xl bg-[#F4F6F9] dark:bg-[#172438]/80 border border-[#D6DEE8] dark:border-[#526984]/30 hover:border-[#35577D] dark:hover:border-[#35577D] transition-all duration-200 shadow-xs cursor-pointer group"
             >
               <div className="flex flex-col gap-6">
                 {/* Icon & Label */}
-                <div className="w-12 h-12 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] flex items-center justify-center text-[#171717] dark:text-[#F5F5F5] shadow-2xs">
+                <div className="w-12 h-12 rounded-2xl bg-[#FFFFFF] dark:bg-[#1B2A40] border border-[#D6DEE8] dark:border-[#526984]/40 flex items-center justify-center text-[#172438] dark:text-[#F1F4F8] shadow-2xs group-hover:scale-105 transition-transform">
                   <Monitor className="w-6 h-6" />
                 </div>
 
                 <div>
-                  <h3 className="text-2xl font-bold text-[#171717] dark:text-[#F5F5F5] mb-3">
+                  <h3 className="text-2xl font-bold text-[#172438] dark:text-[#F1F4F8] mb-3">
                     Website Design
                   </h3>
-                  <p className="text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                  <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
                     Professional, modern websites designed to showcase your business, communicate your services, and give your customers a better online experience.
                   </p>
                 </div>
 
                 {/* Price Display */}
-                <div className="py-4 border-y border-[#E2E2E2] dark:border-[#303030]">
-                  <span className="text-xs text-[#858585] dark:text-[#737373] uppercase tracking-wider font-mono block">
+                <div className="py-4 border-y border-[#D6DEE8] dark:border-[#526984]/30">
+                  <span className="text-xs text-[#758397] dark:text-[#7F91A8] uppercase tracking-wider font-mono block">
                     Starting Price
                   </span>
                   <div className="flex items-baseline gap-2 mt-1">
-                    <span className="text-3xl font-extrabold text-[#171717] dark:text-[#F5F5F5] tabular-nums">
+                    <span className="text-3xl font-extrabold text-[#172438] dark:text-[#F1F4F8] tabular-nums">
                       From R7,000
                     </span>
-                    <span className="text-xs text-[#858585] dark:text-[#737373] uppercase tracking-wider font-mono">
+                    <span className="text-xs text-[#758397] dark:text-[#7F91A8] uppercase tracking-wider font-mono">
                       once-off
                     </span>
                   </div>
@@ -134,24 +136,24 @@ export function WebsiteDesignPage() {
 
                 {/* Best Suited For */}
                 <div>
-                  <span className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] uppercase tracking-wider block mb-1">
+                  <span className="text-xs font-semibold text-[#172438] dark:text-[#F1F4F8] uppercase tracking-wider block mb-1">
                     Best suited for:
                   </span>
-                  <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
                     Businesses that need a professional online presence.
                   </p>
                 </div>
               </div>
 
               {/* Card CTA */}
-              <div className="pt-8 mt-8 border-t border-[#E2E2E2] dark:border-[#303030]">
+              <div className="pt-8 mt-8 border-t border-[#D6DEE8] dark:border-[#526984]/30">
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleOpenInquiry('Website Design');
                   }}
-                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] dark:text-[#090909] transition-colors shadow-sm cursor-pointer"
+                  className="btn-mirage-secondary w-full text-center justify-center text-xs"
                 >
                   <span>Start a Website Project</span>
                   <ArrowRight className="w-4 h-4 text-current" />
@@ -159,36 +161,36 @@ export function WebsiteDesignPage() {
               </div>
             </div>
 
-            {/* Card Two: Dashboards & Internal Platforms */}
+            {/* Card Two: Dashboards & Internal Platforms (Featured) */}
             <div
               onClick={() => handleOpenInquiry('Dashboards & Internal Platforms')}
-              className="flex flex-col justify-between p-8 sm:p-10 rounded-3xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] transition-all duration-200 shadow-xs cursor-pointer group"
+              className="flex flex-col justify-between p-8 sm:p-10 rounded-3xl bg-[#FFFFFF] dark:bg-gradient-to-b dark:from-[#1B2A40] dark:to-[#141E30] border-2 border-[#35577D] dark:border-[#35577D]/80 hover:border-[#35577D] transition-all duration-200 shadow-xl dark:shadow-[#0C1421]/60 cursor-pointer group relative"
             >
               <div className="flex flex-col gap-6">
                 {/* Icon & Label */}
-                <div className="w-12 h-12 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] flex items-center justify-center text-[#171717] dark:text-[#F5F5F5] shadow-2xs">
+                <div className="w-12 h-12 rounded-2xl bg-[#EDF1F5] dark:bg-[#223650] border border-[#D6DEE8] dark:border-[#526984]/50 flex items-center justify-center text-[#172438] dark:text-[#F1F4F8] shadow-2xs group-hover:scale-105 transition-transform">
                   <LayoutDashboard className="w-6 h-6" />
                 </div>
 
                 <div>
-                  <h3 className="text-2xl font-bold text-[#171717] dark:text-[#F5F5F5] mb-3">
+                  <h3 className="text-2xl font-bold text-[#172438] dark:text-[#F1F4F8] mb-3">
                     Dashboards & Internal Platforms
                   </h3>
-                  <p className="text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                  <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
                     Purpose-built digital tools that help businesses manage information, clients, workflows, and internal operations in one place.
                   </p>
                 </div>
 
                 {/* Price Display */}
-                <div className="py-4 border-y border-[#E2E2E2] dark:border-[#303030]">
-                  <span className="text-xs text-[#858585] dark:text-[#737373] uppercase tracking-wider font-mono block">
+                <div className="py-4 border-y border-[#D6DEE8] dark:border-[#526984]/30">
+                  <span className="text-xs text-[#758397] dark:text-[#7F91A8] uppercase tracking-wider font-mono block">
                     Starting Price
                   </span>
                   <div className="flex items-baseline gap-2 mt-1">
-                    <span className="text-3xl font-extrabold text-[#171717] dark:text-[#F5F5F5] tabular-nums">
+                    <span className="text-3xl font-extrabold text-[#172438] dark:text-[#F1F4F8] tabular-nums">
                       From R15,000
                     </span>
-                    <span className="text-xs text-[#858585] dark:text-[#737373] uppercase tracking-wider font-mono">
+                    <span className="text-xs text-[#758397] dark:text-[#7F91A8] uppercase tracking-wider font-mono">
                       once-off
                     </span>
                   </div>
@@ -196,24 +198,24 @@ export function WebsiteDesignPage() {
 
                 {/* Best Suited For */}
                 <div>
-                  <span className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] uppercase tracking-wider block mb-1">
+                  <span className="text-xs font-semibold text-[#172438] dark:text-[#F1F4F8] uppercase tracking-wider block mb-1">
                     Best suited for:
                   </span>
-                  <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
                     Businesses that need a private platform or internal system to improve how they work.
                   </p>
                 </div>
               </div>
 
               {/* Card CTA */}
-              <div className="pt-8 mt-8 border-t border-[#E2E2E2] dark:border-[#303030]">
+              <div className="pt-8 mt-8 border-t border-[#D6DEE8] dark:border-[#526984]/30">
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleOpenInquiry('Dashboards & Internal Platforms');
                   }}
-                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] dark:text-[#090909] transition-colors shadow-sm cursor-pointer"
+                  className="btn-mirage-primary w-full text-center justify-center text-xs"
                 >
                   <span>Discuss Your Platform</span>
                   <ArrowRight className="w-4 h-4 text-current" />
@@ -224,33 +226,33 @@ export function WebsiteDesignPage() {
             {/* Card Three: Custom Development */}
             <div
               onClick={() => handleOpenInquiry('Custom Development')}
-              className="flex flex-col justify-between p-8 sm:p-10 rounded-3xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] transition-all duration-200 shadow-xs cursor-pointer group"
+              className="flex flex-col justify-between p-8 sm:p-10 rounded-3xl bg-[#F4F6F9] dark:bg-[#172438]/80 border border-[#D6DEE8] dark:border-[#526984]/30 hover:border-[#35577D] dark:hover:border-[#35577D] transition-all duration-200 shadow-xs cursor-pointer group"
             >
               <div className="flex flex-col gap-6">
                 {/* Icon & Label */}
-                <div className="w-12 h-12 rounded-xl bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] flex items-center justify-center text-[#171717] dark:text-[#F5F5F5] shadow-2xs">
+                <div className="w-12 h-12 rounded-2xl bg-[#FFFFFF] dark:bg-[#1B2A40] border border-[#D6DEE8] dark:border-[#526984]/40 flex items-center justify-center text-[#172438] dark:text-[#F1F4F8] shadow-2xs group-hover:scale-105 transition-transform">
                   <Code2 className="w-6 h-6" />
                 </div>
 
                 <div>
-                  <h3 className="text-2xl font-bold text-[#171717] dark:text-[#F5F5F5] mb-3">
+                  <h3 className="text-2xl font-bold text-[#172438] dark:text-[#F1F4F8] mb-3">
                     Custom Development
                   </h3>
-                  <p className="text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                  <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
                     Custom-built digital solutions for specialised requirements, complex workflows, integrations, and functionality that goes beyond a standard website or internal platform.
                   </p>
                 </div>
 
                 {/* Price Display */}
-                <div className="py-4 border-y border-[#E2E2E2] dark:border-[#303030]">
-                  <span className="text-xs text-[#858585] dark:text-[#737373] uppercase tracking-wider font-mono block">
+                <div className="py-4 border-y border-[#D6DEE8] dark:border-[#526984]/30">
+                  <span className="text-xs text-[#758397] dark:text-[#7F91A8] uppercase tracking-wider font-mono block">
                     Pricing
                   </span>
                   <div className="flex items-baseline gap-2 mt-1">
-                    <span className="text-3xl font-extrabold text-[#171717] dark:text-[#F5F5F5]">
+                    <span className="text-3xl font-extrabold text-[#172438] dark:text-[#F1F4F8]">
                       Custom Quote
                     </span>
-                    <span className="text-xs text-[#858585] dark:text-[#737373] uppercase tracking-wider font-mono">
+                    <span className="text-xs text-[#758397] dark:text-[#7F91A8] uppercase tracking-wider font-mono">
                       tailored scope
                     </span>
                   </div>
@@ -258,24 +260,24 @@ export function WebsiteDesignPage() {
 
                 {/* Best Suited For */}
                 <div>
-                  <span className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] uppercase tracking-wider block mb-1">
+                  <span className="text-xs font-semibold text-[#172438] dark:text-[#F1F4F8] uppercase tracking-wider block mb-1">
                     Best suited for:
                   </span>
-                  <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
                     Businesses with specific technical requirements or a unique project idea.
                   </p>
                 </div>
               </div>
 
               {/* Card CTA */}
-              <div className="pt-8 mt-8 border-t border-[#E2E2E2] dark:border-[#303030]">
+              <div className="pt-8 mt-8 border-t border-[#D6DEE8] dark:border-[#526984]/30">
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleOpenInquiry('Custom Development');
                   }}
-                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] dark:text-[#090909] transition-colors shadow-sm cursor-pointer"
+                  className="btn-mirage-secondary w-full text-center justify-center text-xs"
                 >
                   <span>Book a Discovery Call</span>
                   <ArrowRight className="w-4 h-4 text-current" />
@@ -285,24 +287,24 @@ export function WebsiteDesignPage() {
           </div>
 
           {/* Indicative Pricing Note */}
-          <p className="mt-8 text-center text-xs sm:text-sm text-[#858585] dark:text-[#737373] max-w-xl mx-auto">
+          <p className="mt-8 text-center text-xs sm:text-sm text-[#758397] dark:text-[#7F91A8] max-w-xl mx-auto">
             Starting prices are indicative. Final pricing depends on your project requirements and scope.
           </p>
         </div>
       </section>
 
       {/* Section Three: A Simple Process */}
-      <section className="py-16 sm:py-20 lg:py-24 bg-[#FAFAFA] dark:bg-[#090909] border-b border-[#E2E2E2] dark:border-[#303030] text-[#171717] dark:text-[#F5F5F5] transition-colors duration-250">
+      <section className="py-16 sm:py-20 lg:py-24 bg-[#EDF1F5] dark:bg-[#0C1421] border-b border-[#D6DEE8] dark:border-[#526984]/30 text-[#172438] dark:text-[#F1F4F8] transition-colors duration-250">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Section Header */}
           <div className="flex flex-col items-center text-center gap-3 max-w-2xl mx-auto mb-14">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#666666] dark:text-[#A3A3A3]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#526174] dark:text-[#7F91A8]">
               How We Work
             </span>
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#172438] dark:text-[#F1F4F8]">
               From idea to launch.
             </h2>
-            <p className="text-base sm:text-lg text-[#666666] dark:text-[#A3A3A3] leading-relaxed text-balance">
+            <p className="text-base sm:text-lg text-[#526174] dark:text-[#AAB7C7] leading-relaxed text-balance">
               A straightforward process designed to keep your project clear and moving forward.
             </p>
           </div>
@@ -310,40 +312,40 @@ export function WebsiteDesignPage() {
           {/* 3 Step Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
             {/* Step 01 */}
-            <div className="p-8 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] transition-all duration-200 shadow-xs flex flex-col gap-4">
-              <span className="text-xs font-mono font-bold text-[#858585] dark:text-[#737373] tracking-wider uppercase">
+            <div className="p-8 rounded-2xl bg-[#FFFFFF] dark:bg-[#172438]/80 border border-[#D6DEE8] dark:border-[#526984]/30 hover:border-[#35577D] dark:hover:border-[#35577D] transition-all duration-200 shadow-xs flex flex-col gap-4">
+              <span className="text-xs font-mono font-bold text-[#35577D] dark:text-[#7F91A8] tracking-wider uppercase">
                 Step 01
               </span>
-              <h3 className="text-xl font-bold text-[#171717] dark:text-[#F5F5F5]">
+              <h3 className="text-xl font-bold text-[#172438] dark:text-[#F1F4F8]">
                 Tell Us What You Need
               </h3>
-              <p className="text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+              <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
                 Share your goals, requirements, and vision in a brief discovery conversation. We clarify scope, deliverables, and timelines upfront.
               </p>
             </div>
 
             {/* Step 02 */}
-            <div className="p-8 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] transition-all duration-200 shadow-xs flex flex-col gap-4">
-              <span className="text-xs font-mono font-bold text-[#858585] dark:text-[#737373] tracking-wider uppercase">
+            <div className="p-8 rounded-2xl bg-[#FFFFFF] dark:bg-[#172438]/80 border border-[#D6DEE8] dark:border-[#526984]/30 hover:border-[#35577D] dark:hover:border-[#35577D] transition-all duration-200 shadow-xs flex flex-col gap-4">
+              <span className="text-xs font-mono font-bold text-[#35577D] dark:text-[#7F91A8] tracking-wider uppercase">
                 Step 02
               </span>
-              <h3 className="text-xl font-bold text-[#171717] dark:text-[#F5F5F5]">
+              <h3 className="text-xl font-bold text-[#172438] dark:text-[#F1F4F8]">
                 We Plan & Build
               </h3>
-              <p className="text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+              <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
                 We design clear user interfaces and engineer reliable, high-performance code with structured milestones and regular progress updates.
               </p>
             </div>
 
             {/* Step 03 */}
-            <div className="p-8 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] hover:border-[#858585] dark:hover:border-[#737373] transition-all duration-200 shadow-xs flex flex-col gap-4">
-              <span className="text-xs font-mono font-bold text-[#858585] dark:text-[#737373] tracking-wider uppercase">
+            <div className="p-8 rounded-2xl bg-[#FFFFFF] dark:bg-[#172438]/80 border border-[#D6DEE8] dark:border-[#526984]/30 hover:border-[#35577D] dark:hover:border-[#35577D] transition-all duration-200 shadow-xs flex flex-col gap-4">
+              <span className="text-xs font-mono font-bold text-[#35577D] dark:text-[#7F91A8] tracking-wider uppercase">
                 Step 03
               </span>
-              <h3 className="text-xl font-bold text-[#171717] dark:text-[#F5F5F5]">
+              <h3 className="text-xl font-bold text-[#172438] dark:text-[#F1F4F8]">
                 Launch With Confidence
               </h3>
-              <p className="text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+              <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
                 After thorough testing across devices and browsers, we launch your platform smoothly with full technical handover and support.
               </p>
             </div>
@@ -352,29 +354,29 @@ export function WebsiteDesignPage() {
       </section>
 
       {/* Section Four: Final CTA */}
-      <section className="py-16 sm:py-20 lg:py-24 bg-[#FAFAFA] dark:bg-[#141414] border-b border-[#E2E2E2] dark:border-[#303030] text-[#171717] dark:text-[#F5F5F5] transition-colors duration-250">
+      <section className="py-16 sm:py-20 lg:py-24 bg-gradient-to-b from-[#F4F6F9] to-[#FFFFFF] dark:from-[#101827] dark:to-[#0C1421] border-b border-[#D6DEE8] dark:border-[#526984]/30 text-[#172438] dark:text-[#F1F4F8] transition-colors duration-250">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center flex flex-col items-center gap-5">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[#666666] dark:text-[#A3A3A3]">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[#526174] dark:text-[#7F91A8]">
             Get In Touch
           </span>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5] leading-tight text-balance">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#172438] dark:text-[#F1F4F8] leading-tight text-balance">
             Have a project in mind?
           </h2>
-          <p className="text-base sm:text-lg text-[#666666] dark:text-[#A3A3A3] max-w-xl leading-relaxed text-balance">
+          <p className="text-base sm:text-lg text-[#526174] dark:text-[#AAB7C7] max-w-xl leading-relaxed text-balance">
             Tell us about your goals, timeline, and requirements. We will recommend the best approach and provide a clear quotation.
           </p>
           <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">
             <button
               type="button"
               onClick={() => handleOpenInquiry('Website Design')}
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm hover:shadow-md cursor-pointer"
+              className="btn-mirage-primary text-xs uppercase tracking-wider gap-2 px-8 py-3.5"
             >
               <span>Start a Project</span>
               <ArrowRight className="w-4 h-4 text-current" />
             </button>
             <Link
               href="/contact"
-              className="inline-flex items-center gap-2 px-6 py-4 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#202020] hover:bg-[#F1F1F1] dark:hover:bg-[#303030] text-[#171717] dark:text-[#F5F5F5] font-semibold text-xs uppercase tracking-wider transition-all"
+              className="btn-mirage-outline text-xs uppercase tracking-wider px-8 py-3.5"
             >
               <span>General Inquiries</span>
             </Link>

@@ -208,18 +208,20 @@ export function LoginPage() {
         path="/login"
       />
 
-      <section className="pt-32 pb-12 sm:pb-16 bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] flex-grow flex items-center justify-center px-4 transition-colors duration-200">
-        <div className="w-full max-w-md mx-auto">
+      <section className="pt-32 pb-12 sm:pb-16 bg-gradient-to-b from-[#FAFAFA] to-[#FFFFFF] dark:from-[#101827] dark:via-[#141E30] dark:to-[#0C1421] text-[#171717] dark:text-[#F1F4F8] flex-grow flex items-center justify-center px-4 transition-colors duration-200 relative overflow-hidden">
+        {/* Subtle radial ambient glow */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[350px] bg-[#35577D]/15 rounded-full blur-[100px] pointer-events-none -z-0" />
+        <div className="w-full max-w-md mx-auto relative z-10">
           {/* Main Card Container */}
-          <div className="p-8 sm:p-10 rounded-3xl bg-[#FFFFFF]/50 dark:bg-[#141414]/50 backdrop-blur-xl border border-[#E2E2E2]/30 dark:border-[#303030]/30 shadow-[0_8px_30px_rgba(0,0,0,0.04)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.4)] relative">
+          <div className="p-8 sm:p-10 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/90 backdrop-blur-xl border border-[#E2E2E2] dark:border-[#526984]/40 shadow-2xl dark:shadow-[#0C1421]/80 relative">
             
             {/* INVITATION MODE */}
             {inviteToken ? (
               <div>
                 {isCheckingInvite ? (
                   <div className="py-12 flex flex-col items-center justify-center gap-3 text-center">
-                    <Loader2 className="w-6 h-6 animate-spin text-[#171717] dark:text-[#F5F5F5]" />
-                    <span className="text-xs font-mono uppercase tracking-wider text-[#666666] dark:text-[#A3A3A3]">
+                    <Loader2 className="w-6 h-6 animate-spin text-[#171717] dark:text-[#F1F4F8]" />
+                    <span className="text-xs font-mono uppercase tracking-wider text-[#666666] dark:text-[#7F91A8]">
                       Verifying Invitation Token...
                     </span>
                   </div>
@@ -229,15 +231,15 @@ export function LoginPage() {
                       <AlertCircle className="w-6 h-6" />
                     </div>
                     <div className="space-y-1">
-                      <h2 className="text-xl font-bold text-[#171717] dark:text-[#F5F5F5]">Invitation Invalid</h2>
-                      <p className="text-xs text-[#666666] dark:text-[#A3A3A3] leading-relaxed max-w-xs mx-auto">
+                      <h2 className="text-xl font-bold text-[#171717] dark:text-[#F1F4F8]">Invitation Invalid</h2>
+                      <p className="text-xs text-[#666666] dark:text-[#AAB7C7] leading-relaxed max-w-xs mx-auto">
                         {inviteError}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => navigate('/login')}
-                      className="mt-2 px-6 py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] text-xs font-bold uppercase tracking-wider text-white dark:text-black cursor-pointer hover:opacity-90 transition-opacity"
+                      className="btn-mirage-primary text-xs uppercase tracking-wider px-6 py-2.5 mt-2"
                     >
                       Return to Standard Sign In
                     </button>
@@ -248,8 +250,8 @@ export function LoginPage() {
                       <CheckCircle2 className="w-6 h-6" />
                     </div>
                     <div className="space-y-1">
-                      <h2 className="text-xl font-bold text-[#171717] dark:text-[#F5F5F5]">Account Activated</h2>
-                      <p className="text-xs text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                      <h2 className="text-xl font-bold text-[#171717] dark:text-[#F1F4F8]">Account Activated</h2>
+                      <p className="text-xs text-[#666666] dark:text-[#AAB7C7] leading-relaxed">
                         Welcome to AVIO CLOUD! Redirecting you into your client portal...
                       </p>
                     </div>
@@ -259,13 +261,13 @@ export function LoginPage() {
                   <div>
                     {/* Header: Activation */}
                     <div className="flex flex-col gap-1.5 mb-6 text-center">
-                      <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#666666] dark:text-[#A3A3A3]">
+                      <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#666666] dark:text-[#7F91A8]">
                         CLIENT PORTAL ONBOARDING
                       </span>
-                      <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+                      <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#171717] dark:text-[#F1F4F8]">
                         Activate account
                       </h1>
-                      <p className="text-xs text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                      <p className="text-xs text-[#666666] dark:text-[#AAB7C7] leading-relaxed">
                         Welcome, <strong>{invitationInfo.contactName}</strong>. Choose a secure password for <strong>{invitationInfo.businessName}</strong> to activate your client portal access.
                       </p>
                     </div>
@@ -280,20 +282,20 @@ export function LoginPage() {
                     <form onSubmit={handleActivateAccount} className="flex flex-col gap-4">
                       {/* Email (Readonly) */}
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                        <label className="text-xs font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F1F4F8]">
                           Email address
                         </label>
                         <input
                           type="email"
                           disabled
                           value={invitationInfo.email}
-                          className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#F1F1F1] dark:bg-[#1A1A1A] text-sm text-[#858585] dark:text-[#737373] cursor-not-allowed"
+                          className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#F1F1F1] dark:bg-[#0C1421] text-sm text-[#858585] dark:text-[#7F91A8] cursor-not-allowed"
                         />
                       </div>
 
                       {/* New Password */}
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                        <label className="text-xs font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F1F4F8]">
                           Create password
                         </label>
                         <input
@@ -302,13 +304,13 @@ export function LoginPage() {
                           onChange={(e) => setPassword(e.target.value)}
                           required
                           placeholder="At least 8 characters"
-                          className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:border-[#171717] dark:focus:border-[#F5F5F5]"
+                          className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm text-[#171717] dark:text-[#F1F4F8] placeholder-[#858585] dark:placeholder-[#7F91A8] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#35577D] dark:focus:border-[#35577D]"
                         />
                       </div>
 
                       {/* Confirm Password */}
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]">
+                        <label className="text-xs font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F1F4F8]">
                           Confirm password
                         </label>
                         <input
@@ -317,14 +319,14 @@ export function LoginPage() {
                           onChange={(e) => setConfirmPassword(e.target.value)}
                           required
                           placeholder="Re-enter password"
-                          className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:border-[#171717] dark:focus:border-[#F5F5F5]"
+                          className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm text-[#171717] dark:text-[#F1F4F8] placeholder-[#858585] dark:placeholder-[#7F91A8] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#35577D] dark:focus:border-[#35577D]"
                         />
                       </div>
 
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="w-full mt-2 py-3.5 px-4 rounded-full bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] font-bold text-xs uppercase tracking-wider transition-colors shadow-sm disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
+                        className="btn-mirage-primary text-xs uppercase tracking-wider py-3.5 px-4 w-full mt-2 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
                       >
                         {isSubmitting ? (
                           <>
@@ -343,34 +345,32 @@ export function LoginPage() {
               <div>
                 {/* Standard Login Header */}
                 <div className="flex flex-col gap-1.5 mb-5 text-center">
-                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F1F4F8]">
                     Welcome back
                   </h1>
-                  <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#666666] dark:text-[#AAB7C7] leading-relaxed">
                     Sign in to access your AVIO CLOUD client portal.
                   </p>
                 </div>
 
-
-
                 {/* Error Message */}
                 {errorMessage && (
                   <div
-                    className="mb-4 p-3 rounded-xl text-xs flex items-start gap-2 bg-[#FEF2F2] dark:bg-[#2A1416] border border-[#FECACA] dark:border-[#5C2328] text-[#DC2626] dark:text-[#F87171]"
+                    className="mb-4 p-3 rounded-xl text-xs flex items-start gap-2 bg-[#FEF2F2] dark:bg-red-500/10 border border-[#FECACA] dark:border-red-500/30 text-[#DC2626] dark:text-red-400"
                     role="alert"
                   >
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#DC2626] dark:text-[#F87171]" />
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-current" />
                     <span className="leading-relaxed">{errorMessage}</span>
                   </div>
                 )}
 
                 {/* Login Form */}
-                <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+                <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
                   {/* Field 1: Email Address */}
                   <div className="flex flex-col gap-1">
                     <label
                       htmlFor="login-email"
-                      className="text-[11px] font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]"
+                      className="text-[11px] font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F1F4F8]"
                     >
                       Email address
                     </label>
@@ -386,7 +386,7 @@ export function LoginPage() {
                       }}
                       required
                       placeholder="name@company.co.za"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:border-[#171717] dark:focus:border-[#F5F5F5] transition-colors disabled:opacity-60"
+                      className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm text-[#171717] dark:text-[#F1F4F8] placeholder-[#858585] dark:placeholder-[#7F91A8] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#35577D] dark:focus:border-[#35577D] transition-colors disabled:opacity-60"
                     />
                   </div>
 
@@ -395,7 +395,7 @@ export function LoginPage() {
                     <div className="flex items-center justify-between">
                       <label
                         htmlFor="login-password"
-                        className="text-[11px] font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5]"
+                        className="text-[11px] font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F1F4F8]"
                       >
                         Password
                       </label>
@@ -407,7 +407,7 @@ export function LoginPage() {
                           setResetEmail(email.trim());
                           setResetModalOpen(true);
                         }}
-                        className="text-xs text-[#858585] dark:text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors cursor-pointer"
+                        className="text-xs text-[#858585] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] transition-colors cursor-pointer"
                       >
                         Forgot password?
                       </button>
@@ -425,12 +425,12 @@ export function LoginPage() {
                         }}
                         required
                         placeholder="••••••••••••"
-                        className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:border-[#171717] dark:focus:border-[#F5F5F5] transition-colors disabled:opacity-60"
+                        className="w-full pl-4 pr-10 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm text-[#171717] dark:text-[#F1F4F8] placeholder-[#858585] dark:placeholder-[#7F91A8] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#35577D] dark:focus:border-[#35577D] transition-colors disabled:opacity-60"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#858585] dark:text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors focus:outline-none cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#858585] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] transition-colors focus:outline-none cursor-pointer"
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -442,9 +442,9 @@ export function LoginPage() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full mt-1.5 py-3 px-4 rounded-full font-bold text-xs uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#202020] dark:hover:bg-[#FFFFFF] text-[#FFFFFF] dark:text-[#171717] transition-all duration-200 flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
+                    className="btn-mirage-primary text-xs uppercase tracking-wider py-3.5 px-4 w-full mt-2 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
                   >
-                    {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FFFFFF] dark:text-[#171717]" />}
+                    {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <span>{isSubmitting ? 'Authenticating...' : 'Sign in'}</span>
                   </button>
                 </form>
@@ -458,17 +458,17 @@ export function LoginPage() {
       {resetModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/60 dark:bg-black/75 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#0C1421]/80 backdrop-blur-md"
             onClick={() => setResetModalOpen(false)}
           />
-          <div className="relative w-full max-w-md p-5 sm:p-6 rounded-2xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#141414] text-[#171717] dark:text-[#F5F5F5] z-10 flex flex-col gap-3 shadow-2xl">
-            <h3 className="text-base sm:text-lg font-bold text-[#171717] dark:text-[#F5F5F5]">Password assistance</h3>
-            <p className="text-xs text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+          <div className="relative w-full max-w-md p-6 sm:p-8 rounded-3xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FFFFFF] dark:bg-[#172438] text-[#171717] dark:text-[#F1F4F8] z-10 flex flex-col gap-4 shadow-2xl">
+            <h3 className="text-base sm:text-lg font-bold text-[#171717] dark:text-[#F1F4F8]">Password assistance</h3>
+            <p className="text-xs text-[#666666] dark:text-[#AAB7C7] leading-relaxed">
               Enter the email address associated with your AVIO CLOUD account. If an account is registered with this address, you will receive password reset instructions.
             </p>
 
             {resetSuccess && (
-              <div className="p-3.5 rounded-xl bg-[#ECFDF5] dark:bg-[#132E22] text-[#065F46] dark:text-[#34D399] border border-[#A7F3D0] dark:border-[#065F46] text-xs flex items-start gap-2.5">
+              <div className="p-3.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-xs flex items-start gap-2.5">
                 <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                 <span className="leading-relaxed">
                   If an account exists for {resetEmail}, instructions have been sent. Please check your inbox and spam folder.
@@ -477,7 +477,7 @@ export function LoginPage() {
             )}
 
             {resetError && (
-              <div className="p-3.5 rounded-xl bg-[#FEF2F2] dark:bg-[#2A1416] text-[#DC2626] dark:text-[#F87171] border border-[#FECACA] dark:border-[#5C2328] text-xs flex items-start gap-2.5">
+              <div className="p-3.5 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 text-xs flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span className="leading-relaxed">{resetError}</span>
               </div>
@@ -491,21 +491,21 @@ export function LoginPage() {
                   onChange={(e) => setResetEmail(e.target.value)}
                   placeholder="name@company.co.za"
                   required
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-sm text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:border-[#171717] dark:focus:border-[#F5F5F5]"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm text-[#171717] dark:text-[#F1F4F8] placeholder-[#858585] dark:placeholder-[#7F91A8] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#35577D] dark:focus:border-[#35577D]"
                 />
 
                 <div className="flex items-center justify-end gap-2.5 pt-2">
                   <button
                     type="button"
                     onClick={() => setResetModalOpen(false)}
-                    className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#858585] dark:text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors cursor-pointer"
+                    className="px-4 py-2.5 rounded-full text-xs font-semibold text-[#858585] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={resetSubmitting}
-                    className="px-4 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#202020] dark:hover:bg-[#FFFFFF] text-[#FFFFFF] dark:text-[#171717] transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                    className="btn-mirage-primary text-xs uppercase tracking-wider px-6 py-2.5 cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                   >
                     {resetSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <span>{resetSubmitting ? 'Sending...' : 'Send reset instructions'}</span>
@@ -517,7 +517,7 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setResetModalOpen(false)}
-                  className="px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-black cursor-pointer"
+                  className="btn-mirage-primary text-xs uppercase tracking-wider px-6 py-2 cursor-pointer"
                 >
                   Close
                 </button>

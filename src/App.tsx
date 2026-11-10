@@ -69,15 +69,15 @@ function PageRouter() {
     // 404 Fallback
     return (
       <main className="min-h-[70vh] flex items-center justify-center py-20 px-4">
-        <div className="max-w-md w-full text-center p-8 sm:p-10 rounded-3xl bg-[#FAFAFA] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] flex flex-col items-center gap-4 shadow-sm">
-          <span className="text-xs font-mono text-[#858585] dark:text-[#737373] uppercase tracking-wider font-semibold">404 Error</span>
-          <h1 className="text-2xl font-bold text-[#171717] dark:text-[#F5F5F5]">Page Not Found</h1>
-          <p className="text-sm text-[#666666] dark:text-[#A3A3A3]">
+        <div className="max-w-md w-full text-center p-8 sm:p-10 rounded-3xl bg-light-surface dark:bg-[#1B2A40] border border-light-border dark:border-[#526984]/40 flex flex-col items-center gap-4 shadow-xl">
+          <span className="text-xs font-mono text-light-text-muted dark:text-[#7F91A8] uppercase tracking-wider font-semibold">404 Error</span>
+          <h1 className="text-2xl font-bold text-light-text dark:text-[#F1F4F8]">Page Not Found</h1>
+          <p className="text-sm text-light-text-secondary dark:text-[#AAB7C7]">
             The requested page does not exist or has been moved.
           </p>
           <Link
             href="/"
-            className="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] text-xs font-bold uppercase tracking-wider transition-colors shadow-sm"
+            className="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[var(--btn-primary-bg)] dark:bg-gradient-to-r dark:from-[#141E30] dark:to-[#35577D] dark:border dark:border-[#526984]/50 dark:hover:from-[#19273D] dark:hover:to-[#3F6793] text-[var(--btn-primary-text)] dark:text-[#F1F4F8] text-xs font-bold uppercase tracking-wider transition-all shadow-md"
           >
             <ArrowLeft className="w-4 h-4 text-current" />
             <span>Return to Home</span>
@@ -114,7 +114,7 @@ function AppContent() {
 
   // Public Website Layout: Header -> Animated Page Content -> Footer
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFFFFF] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] transition-colors duration-250 selection:bg-[#171717] selection:text-white dark:selection:bg-[#F5F5F5] dark:selection:text-[#090909]">
+    <div className="min-h-screen flex flex-col bg-light-bg dark:bg-[#101827] text-light-text dark:text-[#F1F4F8] transition-colors duration-250 selection:bg-[#171717] selection:text-white dark:selection:bg-[#35577D] dark:selection:text-[#F1F4F8]">
       <Header />
       <AnimatePresence mode="wait">
         <motion.div

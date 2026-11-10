@@ -30,7 +30,7 @@ export function Accordion({ items, allowMultiple = false }: AccordionProps) {
         return (
           <div
             key={item.id}
-            className="border border-[#E2E2E2] dark:border-[#303030] rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] hover:bg-[#FAFAFA] dark:hover:bg-[#202020] transition-colors overflow-hidden"
+            className="border border-[#D6DEE8] dark:border-[#526984]/35 rounded-2xl bg-[#FFFFFF] dark:bg-[#1B2A40] hover:border-[#35577D] dark:hover:border-[#35577D] transition-colors overflow-hidden shadow-xs"
           >
             <h3>
               <button
@@ -39,12 +39,12 @@ export function Accordion({ items, allowMultiple = false }: AccordionProps) {
                 aria-expanded={isOpen}
                 aria-controls={contentId}
                 onClick={() => toggle(item.id)}
-                className="w-full py-5 px-6 sm:px-7 flex items-center justify-between gap-4 text-left font-medium text-[#171717] dark:text-[#F5F5F5] focus-visible:ring-2 focus-visible:ring-[#171717] dark:focus-visible:ring-[#F5F5F5] focus-visible:outline-none cursor-pointer"
+                className="w-full py-5 px-6 sm:px-7 flex items-center justify-between gap-4 text-left font-medium text-[#172438] dark:text-[#F1F4F8] focus-visible:ring-2 focus-visible:ring-[#35577D] focus-visible:outline-none cursor-pointer"
               >
-                <span className="text-base sm:text-lg leading-snug">{item.question}</span>
+                <span className="text-base sm:text-lg leading-snug font-semibold">{item.question}</span>
                 <span
-                  className={`p-1.5 rounded-md bg-[#F1F1F1] dark:bg-[#202020] text-[#666666] dark:text-[#A3A3A3] transition-transform duration-200 shrink-0 ${
-                    isOpen ? 'rotate-180 text-[#171717] dark:text-[#F5F5F5]' : ''
+                  className={`p-1.5 rounded-lg bg-[#EDF1F5] dark:bg-[#141E30] text-[#526174] dark:text-[#AAB7C7] transition-transform duration-200 shrink-0 ${
+                    isOpen ? 'rotate-180 text-[#35577D] dark:text-[#F1F4F8]' : ''
                   }`}
                   aria-hidden="true"
                 >
@@ -57,7 +57,7 @@ export function Accordion({ items, allowMultiple = false }: AccordionProps) {
                 id={contentId}
                 role="region"
                 aria-labelledby={headingId}
-                className="px-6 sm:px-7 pb-6 pt-1 text-sm sm:text-base leading-relaxed text-[#666666] dark:text-[#A3A3A3] border-t border-[#E2E2E2] dark:border-[#303030] mt-1"
+                className="px-6 sm:px-7 pb-6 pt-2 text-sm sm:text-base leading-relaxed text-[#526174] dark:text-[#AAB7C7] border-t border-[#D6DEE8]/70 dark:border-[#526984]/30"
               >
                 <p>{item.answer}</p>
               </div>

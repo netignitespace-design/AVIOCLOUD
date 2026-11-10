@@ -316,14 +316,14 @@ export function DesignInquiryModal({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="px-4 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#202020] text-xs font-semibold text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-[#F1F1F1] dark:hover:bg-[#2a2a2a] transition-colors cursor-pointer"
+            className="btn-mirage-outline text-xs px-4 py-2"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleStep1Continue}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] transition-all shadow-sm cursor-pointer"
+            className="btn-mirage-primary text-xs uppercase tracking-wider px-6 py-2.5 gap-1.5"
           >
             <span>Continue</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -339,7 +339,7 @@ export function DesignInquiryModal({
             type="button"
             onClick={handleBackToStep1}
             disabled={isSubmitting}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#202020] text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] hover:bg-[#F1F1F1] dark:hover:bg-[#2a2a2a] transition-colors cursor-pointer"
+            className="btn-mirage-secondary text-xs px-4 py-2 gap-1.5"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back</span>
@@ -347,7 +347,7 @@ export function DesignInquiryModal({
           <button
             type="button"
             onClick={handleStep2Continue}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] transition-all shadow-sm cursor-pointer"
+            className="btn-mirage-primary text-xs uppercase tracking-wider px-6 py-2.5 gap-1.5"
           >
             <span>Continue</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -362,7 +362,7 @@ export function DesignInquiryModal({
           type="button"
           onClick={handleBackToStep2}
           disabled={isSubmitting}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#202020] text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] hover:bg-[#F1F1F1] dark:hover:bg-[#2a2a2a] transition-colors cursor-pointer disabled:opacity-50"
+          className="btn-mirage-secondary text-xs px-4 py-2 gap-1.5"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back</span>
@@ -371,7 +371,7 @@ export function DesignInquiryModal({
           type="button"
           onClick={() => handleSubmitInquiry()}
           disabled={isSubmitting}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-xs font-bold uppercase tracking-wider text-[#FFFFFF] dark:text-[#090909] transition-all shadow-sm cursor-pointer disabled:opacity-50"
+          className="btn-mirage-primary text-xs uppercase tracking-wider px-6 py-2.5 gap-2"
         >
           {isSubmitting ? (
             <>
@@ -449,7 +449,7 @@ export function DesignInquiryModal({
               <div>
                 <label
                   htmlFor="design-service-select"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
                 >
                   Service of Interest <span className="text-red-500">*</span>
                 </label>
@@ -461,19 +461,17 @@ export function DesignInquiryModal({
                       setSelectedService(e.target.value);
                       if (errors.selectedService) setErrors({ ...errors, selectedService: '' });
                     }}
-                    className={`w-full appearance-none px-3.5 py-2.5 pr-10 rounded-xl border text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] cursor-pointer ${
-                      errors.selectedService
-                        ? 'border-red-500 focus:ring-red-500'
-                        : 'border-[#E2E2E2] dark:border-[#303030]'
+                    className={`input-balanced appearance-none pr-10 cursor-pointer ${
+                      errors.selectedService ? 'border-red-500' : ''
                     }`}
                   >
                     {DESIGN_SERVICES.map((srv) => (
-                      <option key={srv.id} value={srv.id}>
+                      <option key={srv.id} value={srv.id} className="dark:bg-[#172438] dark:text-[#F1F4F8]">
                         {srv.name} — {srv.priceTag}
                       </option>
                     ))}
                   </select>
-                  <ChevronDown className="w-4 h-4 text-[#858585] dark:text-[#737373] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <ChevronDown className="w-4 h-4 text-[#758397] dark:text-[#7F91A8] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
                 {errors.selectedService && (
                   <span className="text-[11px] text-red-500 mt-1 block">
@@ -481,11 +479,11 @@ export function DesignInquiryModal({
                   </span>
                 )}
                 {/* Active Service Badge & Description */}
-                <div className="mt-2 p-2.5 rounded-lg bg-[#FAFAFA] dark:bg-[#181818] border border-[#E2E2E2] dark:border-[#2a2a2a] text-xs flex items-center justify-between gap-3">
-                  <span className="text-[#666666] dark:text-[#A3A3A3] text-[11px] line-clamp-1">
+                <div className="mt-2 p-2.5 rounded-xl bg-[#F4F6F9] dark:bg-[#141E30] border border-[#D6DEE8] dark:border-[#526984]/35 text-xs flex items-center justify-between gap-3">
+                  <span className="text-[#526174] dark:text-[#AAB7C7] text-[11px] line-clamp-1">
                     {currentServiceObj.description}
                   </span>
-                  <span className="font-mono font-semibold text-[11px] px-2 py-0.5 rounded bg-[#FFFFFF] dark:bg-[#222222] border border-[#E2E2E2] dark:border-[#333333] shrink-0 text-[#171717] dark:text-[#F5F5F5]">
+                  <span className="font-mono font-bold text-[11px] px-2.5 py-0.5 rounded-full bg-[#FFFFFF] dark:bg-[#1B2A40] border border-[#D6DEE8] dark:border-[#526984]/40 shrink-0 text-[#172438] dark:text-[#F1F4F8]">
                     {currentServiceObj.priceTag}
                   </span>
                 </div>
@@ -495,7 +493,7 @@ export function DesignInquiryModal({
               <div>
                 <label
                   htmlFor="design-requirements"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
                 >
                   Project Description <span className="text-red-500">*</span>
                 </label>
@@ -509,21 +507,19 @@ export function DesignInquiryModal({
                   }}
                   placeholder="What are you looking to build, and what would you like it to achieve?"
                   maxLength={2500}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] resize-none ${
-                    errors.requirements
-                      ? 'border-red-500 focus:ring-red-500'
-                      : 'border-[#E2E2E2] dark:border-[#303030]'
+                  className={`input-balanced resize-none ${
+                    errors.requirements ? 'border-red-500' : ''
                   }`}
                 />
                 <div className="flex items-center justify-between mt-1">
                   {errors.requirements ? (
                     <span className="text-[11px] text-red-500">{errors.requirements}</span>
                   ) : (
-                    <span className="text-[10px] text-[#858585] dark:text-[#737373]">
+                    <span className="text-[10px] text-[#758397] dark:text-[#7F91A8]">
                       Be as detailed or brief as you like.
                     </span>
                   )}
-                  <span className="text-[10px] text-[#858585] dark:text-[#737373] font-mono">
+                  <span className="text-[10px] text-[#758397] dark:text-[#7F91A8] font-mono">
                     {requirements.length}/2500
                   </span>
                 </div>
@@ -533,9 +529,9 @@ export function DesignInquiryModal({
               <div>
                 <label
                   htmlFor="design-website-url"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
                 >
-                  Existing Website URL <span className="text-[#858585] lowercase font-normal">(optional)</span>
+                  Existing Website URL <span className="text-[#758397] dark:text-[#7F91A8] lowercase font-normal">(optional)</span>
                 </label>
                 <input
                   id="design-website-url"
@@ -546,11 +542,7 @@ export function DesignInquiryModal({
                     if (errors.websiteUrl) setErrors({ ...errors, websiteUrl: '' });
                   }}
                   placeholder="https://yourwebsite.com"
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
-                    errors.websiteUrl
-                      ? 'border-red-500 focus:ring-red-500'
-                      : 'border-[#E2E2E2] dark:border-[#303030]'
-                  }`}
+                  className={`input-balanced ${errors.websiteUrl ? 'border-red-500' : ''}`}
                 />
                 {errors.websiteUrl && (
                   <span className="text-[11px] text-red-500 mt-1 block">{errors.websiteUrl}</span>
@@ -566,7 +558,7 @@ export function DesignInquiryModal({
               <div>
                 <label
                   htmlFor="design-fullname"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
                 >
                   Full Name <span className="text-red-500">*</span>
                 </label>
@@ -580,11 +572,7 @@ export function DesignInquiryModal({
                   }}
                   placeholder="e.g. Sindi Ndlovu"
                   autoComplete="name"
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
-                    errors.fullName
-                      ? 'border-red-500 focus:ring-red-500'
-                      : 'border-[#E2E2E2] dark:border-[#303030]'
-                  }`}
+                  className={`input-balanced ${errors.fullName ? 'border-red-500' : ''}`}
                 />
                 {errors.fullName && (
                   <span className="text-[11px] text-red-500 mt-1 block">{errors.fullName}</span>
@@ -595,7 +583,7 @@ export function DesignInquiryModal({
               <div>
                 <label
                   htmlFor="design-email"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
                 >
                   Email Address <span className="text-red-500">*</span>
                 </label>
@@ -609,11 +597,7 @@ export function DesignInquiryModal({
                   }}
                   placeholder="sindi@example.co.za"
                   autoComplete="email"
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
-                    errors.email
-                      ? 'border-red-500 focus:ring-red-500'
-                      : 'border-[#E2E2E2] dark:border-[#303030]'
-                  }`}
+                  className={`input-balanced ${errors.email ? 'border-red-500' : ''}`}
                 />
                 {errors.email && (
                   <span className="text-[11px] text-red-500 mt-1 block">{errors.email}</span>
@@ -624,7 +608,7 @@ export function DesignInquiryModal({
               <div>
                 <label
                   htmlFor="design-phone"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
                 >
                   Phone / WhatsApp <span className="text-red-500">*</span>
                 </label>
@@ -638,11 +622,7 @@ export function DesignInquiryModal({
                   }}
                   placeholder="+27 82 000 0000"
                   autoComplete="tel"
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5] ${
-                    errors.phone
-                      ? 'border-red-500 focus:ring-red-500'
-                      : 'border-[#E2E2E2] dark:border-[#303030]'
-                  }`}
+                  className={`input-balanced ${errors.phone ? 'border-red-500' : ''}`}
                 />
                 {errors.phone && (
                   <span className="text-[11px] text-red-500 mt-1 block">{errors.phone}</span>
@@ -653,9 +633,9 @@ export function DesignInquiryModal({
               <div>
                 <label
                   htmlFor="design-business"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] mb-1.5"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
                 >
-                  Company / Organization <span className="text-[#858585] lowercase font-normal">(optional)</span>
+                  Company / Organization <span className="text-[#758397] dark:text-[#7F91A8] lowercase font-normal">(optional)</span>
                 </label>
                 <input
                   id="design-business"
@@ -663,7 +643,7 @@ export function DesignInquiryModal({
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
                   placeholder="e.g. Ndlovu Holdings"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs sm:text-sm transition-colors bg-[#FFFFFF] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] dark:placeholder-[#737373] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
+                  className="input-balanced"
                 />
               </div>
             </div>
@@ -673,43 +653,43 @@ export function DesignInquiryModal({
           {step === 3 && (
             <div className="space-y-4">
               {/* Review Card */}
-              <div className="rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#181818] divide-y divide-[#E2E2E2] dark:divide-[#2a2a2a] overflow-hidden text-xs">
+              <div className="rounded-2xl border border-[#D6DEE8] dark:border-[#526984]/35 bg-[#F4F6F9] dark:bg-[#141E30] divide-y divide-[#D6DEE8] dark:divide-[#526984]/30 overflow-hidden text-xs">
                 {/* Project Details Section */}
-                <div className="p-3.5 sm:p-4">
+                <div className="p-4">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-mono uppercase font-bold tracking-wider text-[#858585] dark:text-[#737373]">
+                    <span className="text-[10px] font-mono uppercase font-bold tracking-wider text-[#758397] dark:text-[#7F91A8]">
                       Project Details
                     </span>
                     <button
                       type="button"
                       onClick={handleBackToStep1}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#171717] dark:text-[#F5F5F5] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#35577D] dark:text-[#F1F4F8] hover:underline cursor-pointer"
                     >
                       <Edit2 className="w-3 h-3" />
                       <span>Edit</span>
                     </button>
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[#666666] dark:text-[#A3A3A3]">Service:</span>
-                      <span className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                      <span className="text-[#526174] dark:text-[#AAB7C7]">Service:</span>
+                      <span className="font-semibold text-[#172438] dark:text-[#F1F4F8]">
                         {selectedService} ({currentServiceObj.priceTag})
                       </span>
                     </div>
 
                     {websiteUrl.trim() && (
                       <div className="flex items-center justify-between">
-                        <span className="text-[#666666] dark:text-[#A3A3A3]">Website:</span>
-                        <span className="font-mono text-[#171717] dark:text-[#F5F5F5] truncate max-w-[200px]">
+                        <span className="text-[#526174] dark:text-[#AAB7C7]">Website:</span>
+                        <span className="font-mono text-[#172438] dark:text-[#F1F4F8] truncate max-w-[200px]">
                           {websiteUrl.trim()}
                         </span>
                       </div>
                     )}
 
                     <div>
-                      <span className="text-[#666666] dark:text-[#A3A3A3] block mb-0.5">Description:</span>
-                      <p className="p-2 rounded bg-[#FFFFFF] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#2a2a2a] text-[#171717] dark:text-[#F5F5F5] leading-relaxed line-clamp-3">
+                      <span className="text-[#526174] dark:text-[#AAB7C7] block mb-1">Description:</span>
+                      <p className="p-3 rounded-xl bg-[#FFFFFF] dark:bg-[#1B2A40] border border-[#D6DEE8] dark:border-[#526984]/35 text-[#172438] dark:text-[#F1F4F8] leading-relaxed line-clamp-3">
                         {requirements.trim()}
                       </p>
                     </div>
@@ -717,15 +697,15 @@ export function DesignInquiryModal({
                 </div>
 
                 {/* Contact Details Section */}
-                <div className="p-3.5 sm:p-4">
+                <div className="p-4">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-mono uppercase font-bold tracking-wider text-[#858585] dark:text-[#737373]">
+                    <span className="text-[10px] font-mono uppercase font-bold tracking-wider text-[#758397] dark:text-[#7F91A8]">
                       Contact Details
                     </span>
                     <button
                       type="button"
                       onClick={handleBackToStep2}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#171717] dark:text-[#F5F5F5] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#35577D] dark:text-[#F1F4F8] hover:underline cursor-pointer"
                     >
                       <Edit2 className="w-3 h-3" />
                       <span>Edit</span>
@@ -734,21 +714,21 @@ export function DesignInquiryModal({
 
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-[#666666] dark:text-[#A3A3A3]">Name:</span>
-                      <span className="font-semibold text-[#171717] dark:text-[#F5F5F5]">{fullName}</span>
+                      <span className="text-[#526174] dark:text-[#AAB7C7]">Name:</span>
+                      <span className="font-semibold text-[#172438] dark:text-[#F1F4F8]">{fullName}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[#666666] dark:text-[#A3A3A3]">Email:</span>
-                      <span className="font-mono text-[#171717] dark:text-[#F5F5F5]">{email}</span>
+                      <span className="text-[#526174] dark:text-[#AAB7C7]">Email:</span>
+                      <span className="font-mono text-[#172438] dark:text-[#F1F4F8]">{email}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[#666666] dark:text-[#A3A3A3]">Phone / WhatsApp:</span>
-                      <span className="font-mono text-[#171717] dark:text-[#F5F5F5]">{phone}</span>
+                      <span className="text-[#526174] dark:text-[#AAB7C7]">Phone / WhatsApp:</span>
+                      <span className="font-mono text-[#172438] dark:text-[#F1F4F8]">{phone}</span>
                     </div>
                     {businessName.trim() && (
                       <div className="flex items-center justify-between">
-                        <span className="text-[#666666] dark:text-[#A3A3A3]">Company:</span>
-                        <span className="text-[#171717] dark:text-[#F5F5F5]">{businessName}</span>
+                        <span className="text-[#526174] dark:text-[#AAB7C7]">Company:</span>
+                        <span className="text-[#172438] dark:text-[#F1F4F8]">{businessName}</span>
                       </div>
                     )}
                   </div>
@@ -756,8 +736,8 @@ export function DesignInquiryModal({
               </div>
 
               {/* Response Time Note */}
-              <div className="flex items-center gap-2 p-3 rounded-xl bg-[#FAFAFA] dark:bg-[#181818] border border-[#E2E2E2] dark:border-[#2a2a2a] text-xs text-[#666666] dark:text-[#A3A3A3]">
-                <Clock className="w-4 h-4 text-[#171717] dark:text-[#F5F5F5] shrink-0" />
+              <div className="flex items-center gap-2 p-3.5 rounded-xl bg-[#F4F6F9] dark:bg-[#141E30] border border-[#D6DEE8] dark:border-[#526984]/35 text-xs text-[#526174] dark:text-[#AAB7C7]">
+                <Clock className="w-4 h-4 text-[#35577D] dark:text-[#F1F4F8] shrink-0" />
                 <span>We'll be in touch within 1 business day.</span>
               </div>
             </div>
