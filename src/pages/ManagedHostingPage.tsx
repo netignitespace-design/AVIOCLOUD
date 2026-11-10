@@ -181,9 +181,12 @@ export function ManagedHostingPage() {
                 <button
                   type="button"
                   onClick={() => handleOpenOnboarding(plan.action)}
-                  className={plan.featured ? 'btn-mirage-primary w-full text-center justify-center text-xs' : 'btn-mirage-secondary w-full text-center justify-center text-xs'}
+                  className={`${
+                    plan.featured ? 'btn-mirage-primary' : 'btn-mirage-secondary'
+                  } w-full text-center justify-center cursor-pointer`}
                 >
-                  Select Plan
+                  <span>Select Plan</span>
+                  <ArrowRight className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-x-0.5" />
                 </button>
               </div>
             ))}

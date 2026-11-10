@@ -153,10 +153,10 @@ export function WebsiteDesignPage() {
                     e.stopPropagation();
                     handleOpenInquiry('Website Design');
                   }}
-                  className="btn-mirage-secondary w-full text-center justify-center text-xs"
+                  className="btn-mirage-secondary w-full text-center justify-center cursor-pointer"
                 >
                   <span>Start a Website Project</span>
-                  <ArrowRight className="w-4 h-4 text-current" />
+                  <ArrowRight className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-x-0.5" />
                 </button>
               </div>
             </div>
@@ -215,10 +215,10 @@ export function WebsiteDesignPage() {
                     e.stopPropagation();
                     handleOpenInquiry('Dashboards & Internal Platforms');
                   }}
-                  className="btn-mirage-primary w-full text-center justify-center text-xs"
+                  className="btn-mirage-primary w-full text-center justify-center cursor-pointer"
                 >
                   <span>Discuss Your Platform</span>
-                  <ArrowRight className="w-4 h-4 text-current" />
+                  <ArrowRight className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-x-0.5" />
                 </button>
               </div>
             </div>
@@ -277,10 +277,10 @@ export function WebsiteDesignPage() {
                     e.stopPropagation();
                     handleOpenInquiry('Custom Development');
                   }}
-                  className="btn-mirage-secondary w-full text-center justify-center text-xs"
+                  className="btn-mirage-secondary w-full text-center justify-center cursor-pointer"
                 >
                   <span>Book a Discovery Call</span>
-                  <ArrowRight className="w-4 h-4 text-current" />
+                  <ArrowRight className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-x-0.5" />
                 </button>
               </div>
             </div>
