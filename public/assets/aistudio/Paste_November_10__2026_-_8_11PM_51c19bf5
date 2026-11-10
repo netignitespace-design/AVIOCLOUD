@@ -1,0 +1,821 @@
+# AVIO CLOUD — COMPLETE MANAGED SERVICES IMPLEMENTATION
+
+## MASTER IMPLEMENTATION PROMPT FOR GOOGLE AI STUDIO
+
+You are working on the existing AVIO CLOUD website and application.
+
+Your task is to refine and implement the complete **AVIO CLOUD Managed Services offering** across the public-facing website.
+
+This is an implementation and refinement of an existing product, not a request to rebuild the website.
+
+The objective is to create a polished, commercially clear Managed Services experience that accurately communicates the three subscription packages, explains their differences, protects AVIO CLOUD from undefined service obligations, and guides customers through the appropriate purchase or onboarding process.
+
+---
+
+# PHASE 1 — AUDIT THE EXISTING IMPLEMENTATION
+
+Before changing anything, inspect the existing project.
+
+Identify:
+
+1. The current Managed Services page and its components.
+2. Existing pricing cards and package descriptions.
+3. Existing pricing values and subscription configuration.
+4. Existing package selection and enquiry flows.
+5. Existing customer onboarding and activation processes.
+6. Existing subscription billing and invoicing logic.
+7. Existing comparison tables, if any.
+8. Existing theme tokens and light/dark mode implementation.
+9. Existing responsive layouts.
+10. Existing CRM, notification and customer management integrations relevant to Managed Services.
+
+Produce an internal implementation assessment before making changes.
+
+### Important
+
+Do not replace functioning components unnecessarily.
+
+Reuse existing components where appropriate. Refactor only where needed to implement the requirements below.
+
+Do not introduce duplicate pricing configurations, duplicate subscription records, new parallel customer journeys or unnecessary database structures.
+
+The existing application remains the source of truth for its current business logic and data.
+
+---
+
+# PHASE 2 — FINAL PACKAGE STRUCTURE
+
+Implement the following three packages.
+
+These names, prices and package positions are confirmed business decisions. Do not change them.
+
+## PACKAGE 1: ESSENTIAL
+
+**Price: R200/month**
+
+### Positioning
+
+Reliable website hosting and essential technical infrastructure for businesses that need their website online and supported.
+
+### Package purpose
+
+Essential is the entry-level infrastructure package.
+
+It is primarily intended for customers who require website hosting and essential hosting-related technical assistance, rather than comprehensive ongoing website maintenance.
+
+### Included service categories
+
+- Website hosting.
+- Essential infrastructure management.
+- Hosting-related technical assistance.
+- Support for hosting-related issues.
+
+### Important resource allocation rule
+
+Essential hosting resources and exact inclusions must be defined for each customer.
+
+During onboarding or package configuration, AVIO CLOUD must establish the customer's actual hosting allocation and applicable service inclusions.
+
+Do not invent fixed storage limits, bandwidth limits, CPU allocations, database limits, email accounts, backup schedules, SSL guarantees or other technical specifications.
+
+Do not advertise unspecified infrastructure features as included.
+
+Where appropriate, the agreed customer-specific resource allocation should be documented in the customer's service scope.
+
+### Exclusions
+
+- Comprehensive website maintenance.
+- Routine content and image changes.
+- Minor website improvements.
+- New website functionality.
+- Major redesigns.
+- Custom development.
+- Dashboard and internal platform management.
+
+These services are either covered by Plus, Enterprise or separately quoted projects, depending on their nature.
+
+### Essential CTA
+
+Use the existing appropriate purchase or activation action.
+
+Keep the customer journey consistent with the existing subscription implementation.
+
+---
+
+## PACKAGE 2: PLUS
+
+**Price: R1,000/month**
+
+### Positioning
+
+Comprehensive ongoing website care for businesses that want AVIO CLOUD to actively maintain, support and improve their website.
+
+### Package purpose
+
+Plus is the comprehensive website maintenance and care package.
+
+Customers should understand that they are paying for ongoing website care, not simply hosting.
+
+### Included services
+
+Plus includes the Essential package, together with:
+
+- Ongoing website maintenance.
+- Website content updates.
+- Text and information changes.
+- Image and media replacements.
+- Website troubleshooting.
+- Minor website improvements.
+- Ongoing technical assistance.
+- Routine website updates and maintenance activities.
+
+### Fair-use policy
+
+The Plus package follows a fair-use approach.
+
+This is an important commercial distinction.
+
+Customers should be able to request reasonable routine website maintenance and updates without being charged separately for every small change.
+
+However, the package must not imply unlimited development.
+
+The following activities are outside routine website care and must be separately quoted:
+
+- Major website redesigns.
+- Building substantial new website sections or pages requiring significant development.
+- New functionality or complex features.
+- New integrations.
+- E-commerce implementation or substantial expansion.
+- Major structural changes.
+- Custom dashboards.
+- Internal business platforms.
+- Substantial development projects.
+
+### Customer-facing explanation
+
+Use clear, natural language to communicate:
+
+"Plus gives your business comprehensive ongoing website care. Routine maintenance, content updates, image changes and minor improvements are included within a fair-use approach. Larger development projects and substantial new functionality are quoted separately."
+
+Do not publish arbitrary monthly support hours.
+
+Do not promise unlimited changes.
+
+Do not invent turnaround times or service-level agreements.
+
+### Plus CTA
+
+Use the existing appropriate purchase or activation action.
+
+---
+
+## PACKAGE 3: ENTERPRISE
+
+**Price: R5,000/month**
+
+### Positioning
+
+Dedicated technical management for businesses operating websites, dashboards and custom digital platforms.
+
+### Package purpose
+
+Enterprise is intended for businesses that depend on digital systems to operate.
+
+It is not simply a more expensive website hosting package.
+
+It provides ongoing technical oversight and management of agreed existing digital systems.
+
+### Eligible existing systems
+
+AVIO CLOUD may manage:
+
+- Existing business websites.
+- Existing dashboards.
+- Internal business platforms.
+- Custom digital systems.
+- Existing systems developed by AVIO CLOUD.
+- Existing systems developed by other developers.
+
+Third-party systems are accepted only after a technical assessment.
+
+### Included services
+
+- Management of agreed existing websites.
+- Management of agreed dashboards.
+- Management of agreed internal platforms.
+- Ongoing technical maintenance.
+- Continuous monitoring of agreed systems and services.
+- Availability monitoring.
+- Agreed technical performance checks.
+- Technical troubleshooting.
+- Dedicated technical management relationship.
+- Scheduled technical reviews.
+- Hosting within the customer's agreed Enterprise hosting allowance.
+
+### Enterprise hosting policy
+
+Hosting is included in the R5,000/month subscription, but the exact infrastructure allowance is determined after assessment.
+
+Every Enterprise customer must have an agreed hosting and infrastructure scope.
+
+The assessment should consider:
+
+- Hosting environment.
+- Application architecture.
+- Storage requirements.
+- Database requirements.
+- Traffic and usage expectations.
+- Processing requirements.
+- External infrastructure dependencies.
+- Third-party licences and services.
+- Expected resource consumption.
+- Operational and maintenance requirements.
+
+AVIO CLOUD must establish a custom hosting allowance for each Enterprise customer.
+
+### Commercial protection
+
+The R5,000/month subscription includes hosting within the agreed infrastructure scope.
+
+It does not automatically cover unlimited hosting resources or unlimited third-party expenditure.
+
+If a customer requires infrastructure beyond the agreed allowance, AVIO CLOUD must communicate the additional requirements and obtain customer approval before incurring additional costs.
+
+Infrastructure upgrades, premium third-party services, external licences and exceptional usage charges may be separately quoted or billed as agreed.
+
+Do not display arbitrary hosting limits or fixed resource allocations.
+
+### Continuous monitoring policy
+
+Continuous monitoring applies to the specific systems, services and technical indicators agreed during onboarding.
+
+Monitoring covers:
+
+- Availability monitoring.
+- Agreed technical performance checks.
+- Relevant service health indicators.
+- Detection of monitored service issues.
+- Alerting and technical investigation according to the agreed operational process.
+
+Do not imply that this automatically includes:
+
+- Guaranteed uptime.
+- Guaranteed uninterrupted service.
+- Full cybersecurity monitoring.
+- Penetration testing.
+- Continuous human supervision.
+- Immediate incident resolution.
+- 24/7 emergency response.
+- Unlimited incident response.
+
+These require separate capabilities, definitions or agreements.
+
+### Dedicated support policy
+
+Enterprise customers receive a dedicated technical management relationship.
+
+Support response targets must be defined in each customer's service agreement.
+
+Do not invent universal response times or promise immediate availability.
+
+Each Enterprise agreement must define:
+
+- Support channels.
+- Support operating hours.
+- Response targets.
+- Escalation procedures.
+- Issue priorities.
+- Review frequency.
+- Relevant technical responsibilities.
+
+Scheduled reviews must occur at an agreed frequency based on the customer's system requirements.
+
+Do not assume that every Enterprise customer automatically receives weekly, monthly or quarterly reviews.
+
+### Third-party system assessment
+
+Before accepting a third-party system, AVIO CLOUD must assess:
+
+1. Application architecture and technology.
+2. Hosting and infrastructure.
+3. Source code and system access.
+4. Security and access arrangements.
+5. Dependencies and third-party services.
+6. Existing technical documentation.
+7. Maintenance requirements.
+8. Performance and operational risks.
+9. Feasibility of ongoing management.
+
+After assessment, AVIO CLOUD must define the accepted management scope.
+
+AVIO CLOUD may decline systems that cannot be managed reliably, securely or economically.
+
+### Development boundary
+
+The Enterprise subscription covers management of existing agreed systems.
+
+It does not automatically include:
+
+- New platform development.
+- Major new features.
+- Major redesigns.
+- System rebuilds.
+- New dashboards.
+- New integrations.
+- Significant architectural changes.
+- Substantial custom development.
+
+These must be separately scoped, quoted and approved.
+
+### Enterprise CTA
+
+Use:
+
+"Discuss your requirements"
+
+Do not use a standard instant-purchase CTA if the existing Enterprise onboarding requires an assessment.
+
+The Enterprise CTA should guide customers to the appropriate requirements discussion or assessment process.
+
+---
+
+# PHASE 3 — PRICING CARDS
+
+The three package pricing cards must remain visually independent.
+
+Display them as three distinct offerings:
+
+1. Essential — R200/month.
+2. Plus — R1,000/month.
+3. Enterprise — R5,000/month.
+
+### Card design requirements
+
+Each card must include:
+
+- Package name.
+- Monthly price.
+- Short positioning statement.
+- Brief package description.
+- Three to five key highlights.
+- Appropriate CTA.
+
+The cards should communicate the package differences quickly.
+
+### Visual hierarchy
+
+Essential:
+- Position as infrastructure and hosting.
+- Simple and accessible.
+- Avoid making it look like a comprehensive maintenance package.
+
+Plus:
+- Emphasise comprehensive website care.
+- Make the value of ongoing maintenance clear.
+- Present as the main website care offering without exaggerating inclusions.
+
+Enterprise:
+- Emphasise advanced system management.
+- Clearly communicate that it supports existing websites, dashboards and custom platforms.
+- Highlight continuous monitoring, dedicated technical management and custom hosting scope.
+
+Use the existing AVIO CLOUD design language.
+
+Do not introduce a completely different visual identity.
+
+---
+
+# PHASE 4 — STANDALONE COMPARISON TABLE
+
+Create a detailed comparison table as a separate section below the three pricing cards.
+
+This is a critical layout requirement.
+
+The table must NOT be attached to the pricing cards or embedded inside them.
+
+### Section heading
+
+"Compare our managed services"
+
+### Supporting description
+
+"Explore the features and level of technical support included in each package to find the right level of management for your business."
+
+### Layout requirements
+
+1. Pricing cards appear first.
+2. Add appropriate vertical spacing.
+3. Introduce the comparison section with its own heading and description.
+4. Display the comparison table in a separate full-width container.
+5. Use clear category groupings.
+6. Ensure the table is readable on desktop and mobile.
+7. Include a short note beneath the table explaining the scope of separately quoted work.
+
+### Comparison table content
+
+Use the following structure.
+
+| Category | Feature | Essential | Plus | Enterprise |
+|---|---|---|---|---|
+| Hosting & Infrastructure | Website hosting | Included | Included | Included* |
+| Hosting & Infrastructure | Hosting resource allocation | Defined per customer | Defined per customer | Custom allowance after assessment |
+| Hosting & Infrastructure | Infrastructure management | Essential | Included | Included |
+| Hosting & Infrastructure | Hosting-related support | Included | Included | Included |
+| Hosting & Infrastructure | Hosting upgrades beyond agreed scope | Separately quoted | Separately quoted | Separately quoted |
+| Website Care | Routine website maintenance | — | Included | Included for agreed systems |
+| Website Care | Content updates | — | Included | Within agreed scope |
+| Website Care | Image and media changes | — | Included | Within agreed scope |
+| Website Care | Website troubleshooting | Hosting-related | Included | Included |
+| Website Care | Minor website improvements | — | Included | Within agreed scope |
+| System Management | Existing website management | — | Website care | Included |
+| System Management | Dashboard management | — | — | Included |
+| System Management | Internal platform management | — | — | Included |
+| System Management | Third-party system management | — | — | Subject to assessment |
+| Monitoring | Availability monitoring | — | — | Included for agreed systems |
+| Monitoring | Technical performance checks | — | — | Agreed monitoring scope |
+| Monitoring | Technical issue investigation | Hosting-related | Website-related | Agreed system scope |
+| Support | Technical assistance | Essential | Ongoing | Dedicated |
+| Support | Fair-use website care | — | Included | Agreed scope |
+| Support | Scheduled technical reviews | — | — | Agreed frequency |
+| Support | Response targets | — | Standard support scope | Defined in service agreement |
+| Development | New features | Separately quoted | Separately quoted | Separately quoted |
+| Development | Major redesigns | Separately quoted | Separately quoted | Separately quoted |
+| Development | New dashboards and platforms | Separately quoted | Separately quoted | Separately quoted |
+| Development | Complex integrations | Separately quoted | Separately quoted | Separately quoted |
+
+### Important table interpretation
+
+Do not make the table misleading.
+
+- "Included" means the feature is covered within the package's agreed scope.
+- "Defined per customer" means the exact allocation is established during onboarding.
+- "Subject to assessment" means AVIO CLOUD must approve the system before accepting management responsibility.
+- "Agreed scope" means the specific service boundaries must be documented.
+- "Separately quoted" means the work is not part of the recurring subscription.
+- A dash means the service is not included in that package.
+
+Do not turn unconfirmed capabilities into checkmarks.
+
+### Table visual styling
+
+Use:
+
+- Clean category dividers.
+- Clear typography.
+- Consistent alignment.
+- Subtle background differentiation.
+- A restrained highlight for the Plus package.
+- A premium appearance consistent with AVIO CLOUD.
+- Readable spacing without excessive visual clutter.
+
+### Mobile responsiveness
+
+On smaller screens, implement either:
+
+- A horizontally scrollable comparison table with a clearly visible first column; or
+- A compact responsive comparison layout that preserves the package distinctions.
+
+Do not shrink the text until it becomes unreadable.
+
+Do not remove important comparison details on mobile.
+
+---
+
+# PHASE 5 — COMMERCIAL CLARITY AND CUSTOMER-FACING NOTES
+
+Add appropriate supporting notes near the comparison table or in a dedicated package terms section.
+
+The notes must be concise and understandable.
+
+Include the following concepts:
+
+### 1. Hosting resources
+
+Hosting resources and infrastructure allocations are defined according to the customer's requirements and agreed package scope.
+
+Enterprise hosting is included within the custom allowance established after technical assessment.
+
+### 2. Fair-use website care
+
+Plus includes comprehensive routine website care under a fair-use approach.
+
+Major development, substantial new functionality and significant redesigns are quoted separately.
+
+### 3. Enterprise onboarding
+
+Third-party systems require technical assessment and approval before AVIO CLOUD accepts management responsibility.
+
+### 4. Monitoring
+
+Enterprise monitoring applies to agreed systems, availability indicators and technical performance checks.
+
+Monitoring does not constitute a guarantee of uninterrupted uptime or complete cybersecurity protection.
+
+### 5. Support
+
+Support channels, operating hours, response targets and review frequency are documented in the customer's service agreement.
+
+### 6. Additional services
+
+New features, major development, substantial integrations, rebuilds and work outside the agreed package scope require separate quotations and customer approval.
+
+Do not overwhelm the pricing page with lengthy legal text.
+
+Use concise explanations and link to the relevant service terms or agreement where appropriate.
+
+---
+
+# PHASE 6 — CUSTOMER JOURNEY AND PACKAGE SELECTION
+
+Preserve the existing customer onboarding and subscription architecture.
+
+The package selection process should reflect the actual nature of each package.
+
+## Essential journey
+
+Customer selects Essential.
+
+Use the existing purchase or activation flow.
+
+Ensure that hosting resources and package-specific inclusions are documented during onboarding.
+
+## Plus journey
+
+Customer selects Plus.
+
+Use the existing purchase or activation flow.
+
+The customer must understand that the package includes comprehensive routine website care under a fair-use approach.
+
+Do not introduce an additional mandatory consultation unless the existing implementation requires it.
+
+## Enterprise journey
+
+Customer selects Enterprise.
+
+Guide the customer to:
+
+1. Discuss their requirements.
+2. Identify the existing systems they need managed.
+3. Provide relevant technical information and access where appropriate.
+4. Complete the technical assessment.
+5. Receive an agreed management and hosting scope.
+6. Review the commercial agreement.
+7. Approve the subscription and onboarding.
+8. Begin service activation.
+
+Do not automatically activate Enterprise hosting or accept a third-party system before the required assessment and scope approval.
+
+### CRM and customer management
+
+Where the existing implementation already supports these processes, preserve them.
+
+Enterprise enquiries should be captured through the existing CRM workflow.
+
+Avoid creating a duplicate lead management system or disconnected enquiry database.
+
+Ensure that the selected package and customer requirements can be identified through the existing workflow.
+
+---
+
+# PHASE 7 — DESIGN SYSTEM AND USER EXPERIENCE
+
+The Managed Services page must remain consistent with the existing AVIO CLOUD visual identity.
+
+Use the existing design tokens and components where possible.
+
+### Design direction
+
+Balanced Premium.
+
+The visual style should be:
+
+- Premium.
+- Clean.
+- Modern.
+- Minimalistic.
+- Professional.
+- Technically sophisticated.
+- Easy to understand.
+
+Use steel-blue gradients, polished depth, restrained illumination and clean borders.
+
+### Light and dark modes
+
+Verify the entire Managed Services experience in both themes.
+
+Do not treat dark mode as a simple colour inversion.
+
+Ensure:
+
+- Pricing cards are readable.
+- Table headings and category labels remain visible.
+- Table borders have sufficient contrast.
+- Buttons remain consistent.
+- Interactive states are visible.
+- Supporting text is legible.
+- Hover and focus states work in both modes.
+
+Do not introduce inconsistent colours or one-off component styles.
+
+### Motion
+
+Use only subtle, functional animation where appropriate.
+
+Examples:
+
+- Gentle card entrance effects.
+- Subtle hover elevation.
+- Smooth transitions.
+- Restrained table section reveals.
+
+Avoid excessive animation that interferes with reading the comparison table.
+
+Respect reduced-motion preferences.
+
+### Responsive design
+
+Verify:
+
+- Desktop.
+- Laptop.
+- Tablet.
+- Mobile.
+
+The pricing cards should adapt naturally to smaller screens.
+
+The comparison table must remain usable and readable.
+
+---
+
+# PHASE 8 — FUNCTIONAL AND COMMERCIAL VALIDATION
+
+After implementation, test the complete Managed Services experience.
+
+### Pricing validation
+
+Confirm:
+
+- Essential displays R200/month.
+- Plus displays R1,000/month.
+- Enterprise displays R5,000/month.
+- No other package prices have been accidentally changed.
+- All displayed prices match the existing subscription configuration where applicable.
+
+### Package content validation
+
+Confirm:
+
+- Essential is positioned as infrastructure and hosting.
+- Plus is positioned as comprehensive website care.
+- Enterprise is positioned as dedicated management of existing business systems.
+- Third-party Enterprise systems require assessment.
+- Enterprise hosting is included within a custom agreed allowance.
+- Continuous monitoring is limited to agreed availability and technical performance checks.
+- Support response targets are defined per service agreement.
+- Scheduled review frequency is agreed per customer.
+- Major development is separately quoted.
+
+### Customer journey validation
+
+Test:
+
+- Essential package selection.
+- Plus package selection.
+- Enterprise requirements enquiry.
+- Package-specific enquiry information.
+- Existing customer activation flows.
+- Existing CRM capture.
+- Existing billing and subscription processes.
+
+Do not mark a workflow as successful without testing it.
+
+### Visual validation
+
+Test:
+
+- Light mode.
+- Dark mode.
+- Desktop.
+- Tablet.
+- Mobile.
+- Pricing card consistency.
+- Comparison table readability.
+- CTA visibility.
+- Keyboard accessibility.
+- Focus states.
+- Reduced-motion behaviour.
+
+### Content validation
+
+Search the public website for misleading claims.
+
+Remove or correct any language suggesting:
+
+- Unlimited website development.
+- Unlimited hosting.
+- Guaranteed uptime.
+- Guaranteed immediate support.
+- 24/7 human monitoring.
+- Automatic acceptance of third-party systems.
+- Unlimited Enterprise development.
+- Unspecified security guarantees.
+
+Do not introduce new unsupported promises elsewhere on the page.
+
+---
+
+# PHASE 9 — STRICT PROTECTION OF EXISTING SYSTEMS
+
+This implementation concerns the public-facing Managed Services experience.
+
+The existing application contains important business functionality that must remain intact.
+
+Do not redesign, rebuild or modify the following:
+
+- Admin Portal.
+- Client Portal.
+- Affiliate Portal.
+- Existing portal navigation.
+- Existing portal themes and layouts.
+- Supabase database schema.
+- Supabase authentication.
+- Row Level Security policies.
+- Existing user roles and permissions.
+- Existing CRM logic.
+- Existing Finance functionality.
+- Existing invoice generation.
+- Existing subscription billing logic.
+- Existing Yoco integration or payment workflows.
+- Existing affiliate attribution and commission logic.
+- Existing notifications.
+- Existing API contracts.
+- Existing customer records.
+- Existing production data.
+
+Do not modify shared components or global styles if doing so could affect the portals.
+
+If a public-facing component requires refinement, use a public-specific component or safely scoped styling.
+
+Do not change backend behaviour simply to make the public-facing page easier to implement.
+
+Do not introduce mock data, hardcoded customer records or fake subscription states.
+
+Do not introduce new dependencies unless necessary and justified.
+
+If a requested feature cannot be implemented safely without changing protected functionality, explain the limitation instead of making an uncontrolled change.
+
+---
+
+# PHASE 10 — FINAL IMPLEMENTATION REPORT
+
+When implementation is complete, provide a concise but detailed report containing:
+
+1. What was inspected before implementation.
+2. Which existing components were reused.
+3. Which public-facing components were modified.
+4. How the three pricing cards were implemented.
+5. How the standalone comparison table was implemented.
+6. How Essential resource allocation is handled.
+7. How Plus fair-use boundaries are communicated.
+8. How Enterprise hosting allowances are handled.
+9. How third-party system assessment is represented.
+10. How continuous monitoring and dedicated support are described.
+11. How the Enterprise enquiry journey works.
+12. Which functional tests were completed.
+13. Desktop and mobile testing results.
+14. Light and dark mode testing results.
+15. Confirmation that protected portals and backend systems were not changed.
+16. Any remaining commercial, operational or technical issues requiring AVIO CLOUD's approval.
+
+Clearly distinguish between:
+
+- Implemented and tested.
+- Implemented but not fully tested.
+- Existing functionality reused.
+- Recommended future improvements.
+- Items requiring a business decision.
+
+Do not claim successful implementation or testing without evidence.
+
+---
+
+# FINAL INSTRUCTION
+
+Work in controlled phases.
+
+First audit the existing application. Then implement the public-facing Managed Services improvements while preserving existing functionality.
+
+The result must communicate a clear commercial distinction:
+
+- **Essential:** Hosting and essential infrastructure.
+- **Plus:** Comprehensive ongoing website care.
+- **Enterprise:** Dedicated technical management of existing websites, dashboards and custom platforms.
+
+The pricing, package boundaries, customer journey and comparison table must all communicate the same offering.
+
+Prioritise commercial accuracy, usability, maintainability and consistency with the existing AVIO CLOUD website.
+
+Do not rebuild the application. Do not modify protected portals or backend functionality. Do not invent service commitments.
+
+Deliver a production-quality implementation and a truthful final report.

@@ -135,7 +135,13 @@ function normalizeService(raw?: string): string {
   if (clean.includes('care') || clean.includes('upkeep') || clean.includes('plus')) {
     return 'Website Care';
   }
-  if (clean.includes('system') || clean.includes('enterprise') || clean.includes('dashboard')) {
+  if (
+    clean.includes('system') ||
+    clean.includes('enterprise') ||
+    clean.includes('dashboard') ||
+    clean.includes('discuss') ||
+    clean.includes('requirement')
+  ) {
     return 'Systems Management';
   }
   if (clean.includes('not sure') || clean.includes('choose') || clean.includes('help')) {
