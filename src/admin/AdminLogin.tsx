@@ -113,7 +113,7 @@ export function AdminLogin() {
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[350px] bg-[#35577D]/15 rounded-full blur-[100px] pointer-events-none -z-0" />
         <div className="w-full max-w-md mx-auto relative z-10">
             {/* Card Container */}
-            <div className="p-8 sm:p-10 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/90 backdrop-blur-xl border border-[#E2E2E2] dark:border-[#526984]/40 shadow-2xl dark:shadow-[#0C1421]/80 relative">
+            <div className="p-8 sm:p-10 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/90 glass-rich elevation-3 border border-[#E2E2E2] dark:border-[#526984]/40 shadow-2xl dark:shadow-[#0C1421]/80 relative">
               {/* Header */}
               <div className="flex flex-col gap-2 mb-8 text-center">
                 <div className="flex items-center justify-center">
@@ -230,7 +230,7 @@ export function AdminLogin() {
         {/* Password Reset Modal */}
         {resetModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0C1421]/80 backdrop-blur-md">
-            <div className="w-full max-w-sm rounded-3xl bg-[#FFFFFF] dark:bg-[#172438] border border-[#E2E2E2] dark:border-[#526984]/40 p-8 shadow-2xl relative text-center text-[#171717] dark:text-[#F1F4F8]">
+            <div className="w-full max-w-sm rounded-3xl bg-[#FFFFFF] dark:bg-[#172438] glass-deep elevation-4 border border-[#E2E2E2] dark:border-[#526984]/40 p-8 shadow-2xl relative text-center text-[#171717] dark:text-[#F1F4F8]">
               <h3 className="text-lg font-bold text-[#171717] dark:text-[#F1F4F8] mb-2">
                 Password Recovery
               </h3>

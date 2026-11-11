@@ -1117,7 +1117,7 @@ export function ManagementOnboardingModal({
                   onClick={() => setPaymentMethodTab('eft')}
                   className={`p-3 rounded-xl border flex items-center justify-center gap-2 text-xs font-bold transition-all cursor-pointer ${
                     paymentMethodTab === 'eft'
-                      ? 'bg-light-text text-light-bg dark:bg-gradient-to-r dark:from-[#141E30] dark:to-[#35577D] dark:text-[#F1F4F8] border-light-text dark:border-[#526984]/50 dark:shadow-sm'
+                      ? 'bg-[#FF5A1F] text-[#101827] border-[#FF5A1F] font-bold shadow-xs'
                       : 'bg-light-surface dark:bg-[#0C1421] border-light-border dark:border-[#526984]/40 text-light-text-secondary dark:text-[#7F91A8] hover:text-light-text dark:hover:text-[#F1F4F8]'
                   }`}
                 >
@@ -1175,7 +1175,7 @@ export function ManagementOnboardingModal({
                           )
                         }
                         disabled={isCharging}
-                        className="text-[#35577D] dark:text-[#AAB7C7] hover:underline font-semibold cursor-pointer"
+                        className="text-[#FF5A1F] hover:underline font-semibold cursor-pointer"
                       >
                         ⚡ Simulate Instant Test Card
                       </button>
@@ -1194,9 +1194,9 @@ export function ManagementOnboardingModal({
                     <button
                       type="button"
                       onClick={handleCopyBankingRef}
-                      className="inline-flex items-center gap-1 text-[11px] text-[#35577D] dark:text-[#AAB7C7] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] text-[#FF5A1F] hover:underline cursor-pointer"
                     >
-                      <Copy className="w-3 h-3" />
+                      <Copy className="w-3 h-3 text-[#FF5A1F]" />
                       <span>{copiedBankRef ? 'Copied Reference!' : 'Copy Reference'}</span>
                     </button>
                   </div>
@@ -1220,7 +1220,7 @@ export function ManagementOnboardingModal({
                     </div>
                     <div className="flex items-center justify-between pt-1 border-t border-light-border dark:border-[#526984]/30">
                       <span className="text-light-text-secondary dark:text-[#AAB7C7]">Payment Reference:</span>
-                      <span className="font-mono font-bold text-[#35577D] dark:text-[#AAB7C7]">
+                      <span className="font-mono font-bold text-[#FF5A1F]">
                         {createdInvoice?.invoiceNumber || createdInvoice?.invoice_number || 'INV-2026-XXXX'}
                       </span>
                     </div>
@@ -1241,7 +1241,7 @@ export function ManagementOnboardingModal({
                   type="button"
                   onClick={handleSalesInquirySubmit}
                   disabled={isSubmitting}
-                  className="text-[11px] text-light-text dark:text-[#F1F4F8] font-semibold underline hover:text-[#35577D] cursor-pointer"
+                  className="text-[11px] text-[#FF5A1F] font-semibold underline hover:text-[#E94B16] cursor-pointer"
                 >
                   Request sales callback (Path B)
                 </button>

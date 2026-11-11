@@ -28,7 +28,7 @@ export function ThreeSegmentProgress({ currentStep }: { currentStep: 1 | 2 | 3 }
             <div
               className={`h-full w-full rounded-full transition-all duration-300 ${
                 isFilled
-                  ? 'bg-[#35577D] dark:bg-gradient-to-r dark:from-[#141E30] dark:to-[#35577D] dark:border dark:border-[#526984]/50'
+                  ? 'bg-[#FF5A1F]'
                   : 'bg-[#D6DEE8] dark:bg-[#101827]'
               }`}
             />
@@ -55,7 +55,7 @@ export function OnboardingConfirmation({
   return (
     <div className="text-center py-6 sm:py-9 px-3 sm:px-6 flex flex-col items-center gap-3.5 sm:gap-4 transition-all">
       {/* Success checkmark icon */}
-      <div className="w-12 h-12 rounded-full bg-emerald-500/10 dark:bg-gradient-to-r dark:from-[#141E30] dark:to-[#35577D] text-emerald-600 dark:text-[#F1F4F8] flex items-center justify-center shadow-xs border border-emerald-500/20 dark:border-[#526984]/50">
+      <div className="w-12 h-12 rounded-full bg-[#FF5A1F]/15 text-[#FF5A1F] flex items-center justify-center shadow-xs border border-[#FF5A1F]/30">
         <Check className="w-6 h-6 stroke-[2.5]" aria-hidden="true" />
       </div>
 
@@ -173,7 +173,7 @@ export function OnboardingModalShell({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="p-1.5 rounded-full text-[#526174] dark:text-[#7F91A8] hover:text-[#172438] dark:hover:text-[#F1F4F8] hover:bg-[#EDF1F5] dark:hover:bg-[#1B2A40] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#35577D] cursor-pointer disabled:opacity-50"
+              className="p-1.5 rounded-full text-[#526174] dark:text-[#7F91A8] hover:text-[#172438] dark:hover:text-[#F1F4F8] hover:bg-[#EDF1F5] dark:hover:bg-[#1B2A40] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A1F] cursor-pointer disabled:opacity-50"
               aria-label="Close dialog"
             >
               <X className="w-4 h-4" />

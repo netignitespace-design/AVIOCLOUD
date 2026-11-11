@@ -306,7 +306,7 @@ export function ManagedHostingPage() {
     <>
       <SEOHead
         title="Website & Systems Management | AVIO CLOUD"
-        description="Keep your digital tools running smoothly. Managed hosting at R200/month, website care at R1,000/month, and tailored systems management at R5,000/month."
+        description="Keep your digital tools running smoothly. Managed hosting at R200/month, website care at R1,000/month, and tailored digital systems management at R5,000/month."
         path="/managed-hosting"
       />
 
@@ -352,7 +352,7 @@ export function ManagedHostingPage() {
         className="py-16 sm:py-24 lg:py-28 bg-[#FFFFFF] dark:bg-[#101827] border-b border-[#D6DEE8] dark:border-[#526984]/30 text-[#172438] dark:text-[#F1F4F8] transition-colors duration-250 scroll-mt-24"
       >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl mx-auto text-center mb-16">
+          <div className="max-w-3xl mx-auto text-center mb-12 sm:mb-16">
             <h2 className="text-4xl sm:text-5xl font-extrabold tracking-tight mb-5 text-[#172438] dark:text-[#F1F4F8]">
               Simple, transparent pricing.
             </h2>
@@ -367,7 +367,7 @@ export function ManagedHostingPage() {
                 onClick={() => setBillingCycle('monthly')}
                 className={`py-2 px-6 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
                   billingCycle === 'monthly'
-                    ? 'bg-[#35577D] text-[#FFFFFF] dark:bg-gradient-to-r dark:from-[#141E30] dark:to-[#35577D] dark:text-[#F1F4F8] shadow-sm'
+                    ? 'bg-[#FF5A1F] text-[#101827] shadow-sm'
                     : 'text-[#526174] dark:text-[#7F91A8] hover:text-[#172438] dark:hover:text-[#F1F4F8]'
                 }`}
               >
@@ -378,7 +378,7 @@ export function ManagedHostingPage() {
                 onClick={() => setBillingCycle('yearly')}
                 className={`py-2 px-6 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
                   billingCycle === 'yearly'
-                    ? 'bg-[#35577D] text-[#FFFFFF] dark:bg-gradient-to-r dark:from-[#141E30] dark:to-[#35577D] dark:text-[#F1F4F8] shadow-sm'
+                    ? 'bg-[#FF5A1F] text-[#101827] shadow-sm'
                     : 'text-[#526174] dark:text-[#7F91A8] hover:text-[#172438] dark:hover:text-[#F1F4F8]'
                 }`}
               >
@@ -387,152 +387,243 @@ export function ManagedHostingPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {/* Plan 1: Essential */}
-            <div className="flex flex-col p-8 sm:p-9 rounded-3xl border border-[#D6DEE8] dark:border-[#526984]/30 bg-[#F4F6F9] dark:bg-[#172438]/80 hover:border-[#35577D] dark:hover:border-[#526984]/60 transition-all duration-200">
-              <span className="text-[10px] font-mono font-bold text-[#35577D] dark:text-[#7F91A8] uppercase tracking-wider mb-1">
-                Infrastructure & Hosting
-              </span>
-              <h3 className="text-xl font-bold mb-2 text-[#172438] dark:text-[#F1F4F8]">
-                Managed Hosting Essential
-              </h3>
-              <p className="text-sm text-[#526174] dark:text-[#AAB7C7] mb-6 min-h-[48px] leading-relaxed">
-                Hosting and essential technical setup for supported websites. Resource allocation defined per customer during onboarding.
-              </p>
-              <div className="text-4xl font-extrabold mb-8 text-[#172438] dark:text-[#F1F4F8] tabular-nums">
-                {billingCycle === 'yearly' ? 'R160' : 'R200'}
-                <span className="text-base font-normal text-[#758397] dark:text-[#7F91A8]">/mo</span>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
+            {/* Column 1 — Managed Hosting */}
+            <div className="flex flex-col h-full">
+              {/* Separate Label Area above Card for perfect horizontal alignment */}
+              <div className="h-8 mb-2.5 flex items-center" aria-hidden="true" />
+              <div className="flex flex-col justify-between h-full p-8 sm:p-9 rounded-3xl border border-[#D6DEE8] dark:border-[#526984]/30 bg-[#F4F6F9] dark:bg-[#172438]/80 hover:border-[#FF5A1F] dark:hover:border-[#FF5A1F]/60 transition-all duration-200">
+                {/* Section 1 — Package Heading & Description */}
+                <div>
+                  <span className="text-[10px] font-mono font-bold text-[#FF5A1F] dark:text-[#FF5A1F] uppercase tracking-wider mb-1 block">
+                    Infrastructure & Hosting
+                  </span>
+                  <h3 className="text-xl sm:text-2xl font-bold mb-2.5 text-[#172438] dark:text-[#F1F4F8] min-h-[32px] sm:min-h-[64px] flex items-center">
+                    Managed Hosting
+                  </h3>
+                  <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed min-h-[60px] sm:min-h-[72px]">
+                    Hosting and essential technical infrastructure management for supported websites.
+                  </p>
+                </div>
+
+                {/* Section 2, 3, 4 — Dividers & Aligned Price Block */}
+                <div className="py-4 border-y border-[#D6DEE8] dark:border-[#526984]/30 min-h-[82px] flex flex-col justify-center my-6">
+                  <span className="text-[11px] text-[#758397] dark:text-[#7F91A8] uppercase tracking-wider font-mono block">
+                    {billingCycle === 'yearly' ? 'Annual Plan Billing' : 'Monthly Management Fee'}
+                  </span>
+                  <div className="flex items-baseline gap-2 mt-1">
+                    <span className="text-3xl font-extrabold text-[#172438] dark:text-[#F1F4F8] tabular-nums">
+                      {billingCycle === 'yearly' ? 'R160' : 'R200'}
+                    </span>
+                    <span className="text-sm text-[#758397] dark:text-[#7F91A8]">
+                      /month {billingCycle === 'yearly' && '(billed annually)'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Section 5 — Features */}
+                <div className="flex-1 flex flex-col justify-between">
+                  <div>
+                    <h4 className="text-xs font-bold text-[#172438] dark:text-[#F1F4F8] uppercase tracking-wider mb-3">
+                      Included features & capabilities
+                    </h4>
+                    <ul className="space-y-3.5">
+                      <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>Fast cloud hosting resource allocation</span>
+                      </li>
+                      <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>Automated SSL certificate provisioning</span>
+                      </li>
+                      <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>Daily offsite backups (7-day retention)</span>
+                      </li>
+                      <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>24/7 basic uptime & health monitoring</span>
+                      </li>
+                      <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>Standard technical email support</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  {/* Section 6 — CTA Button */}
+                  <div className="pt-6 mt-6 border-t border-[#D6DEE8] dark:border-[#526984]/30">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenOnboarding('Managed Hosting')}
+                      className="btn-mirage-secondary w-full text-center justify-center cursor-pointer"
+                    >
+                      <span>Select Plan</span>
+                      <ArrowRight className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-x-0.5" />
+                    </button>
+                  </div>
+                </div>
               </div>
-
-              <ul className="space-y-3.5 mb-8 flex-1">
-                <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Fast cloud hosting resource allocation</span>
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Automated SSL certificate provisioning</span>
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Daily offsite backups (7-day retention)</span>
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>24/7 basic uptime & health monitoring</span>
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Standard technical email support</span>
-                </li>
-              </ul>
-
-              <button
-                type="button"
-                onClick={() => handleOpenOnboarding('Managed Hosting')}
-                className="btn-mirage-secondary w-full text-center justify-center cursor-pointer"
-              >
-                <span>Select Plan</span>
-                <ArrowRight className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-x-0.5" />
-              </button>
             </div>
 
-            {/* Plan 2: Plus (Featured) */}
-            <div className="flex flex-col p-8 sm:p-9 rounded-3xl border border-[#35577D] dark:border-[#35577D] bg-[#FFFFFF] dark:bg-gradient-to-b dark:from-[#1B2A40] dark:to-[#141E30] shadow-xl dark:shadow-[#0C1421]/60 relative ring-1 ring-[#35577D]/20 dark:ring-[#35577D]/40 transition-all duration-200">
-              <div className="inline-flex self-start px-3 py-1 mb-3 rounded-full text-[10px] font-bold uppercase tracking-wider bg-gradient-to-r from-[#172438] to-[#35577D] dark:from-[#141E30] dark:to-[#35577D] text-[#FFFFFF] dark:text-[#F1F4F8] border border-[#35577D]/40 dark:border-[#526984]/50 shadow-xs">
-                Recommended
+            {/* Column 2 — Website Care (Featured) */}
+            <div className="flex flex-col h-full">
+              {/* Separate Recommended Label Area above Card */}
+              <div className="h-8 mb-2.5 flex items-center">
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#FF5A1F] text-[#101827] border border-[#FF5A1F] shadow-xs">
+                  Recommended
+                </span>
               </div>
-              <h3 className="text-xl font-bold mb-2 text-[#172438] dark:text-[#F1F4F8]">
-                Managed Hosting Plus
-              </h3>
-              <p className="text-sm text-[#526174] dark:text-[#AAB7C7] mb-6 min-h-[48px] leading-relaxed">
-                Comprehensive website upkeep including routine updates, copy adjustments, and content edits under a fair-use policy.
-              </p>
-              <div className="text-4xl font-extrabold mb-8 text-[#172438] dark:text-[#F1F4F8] tabular-nums">
-                {billingCycle === 'yearly' ? 'R800' : 'R1,000'}
-                <span className="text-base font-normal text-[#758397] dark:text-[#7F91A8]">/mo</span>
+              <div className="flex flex-col justify-between h-full p-8 sm:p-9 rounded-3xl border-2 border-[#FF5A1F] dark:border-[#FF5A1F] bg-[#FFFFFF] dark:bg-gradient-to-b dark:from-[#1B2A40] dark:to-[#141E30] shadow-xl dark:shadow-[#0C1421]/60 relative ring-1 ring-[#FF5A1F]/30 dark:ring-[#FF5A1F]/40 transition-all duration-200">
+                {/* Section 1 — Package Heading & Description */}
+                <div>
+                  <span className="text-[10px] font-mono font-bold text-[#FF5A1F] dark:text-[#FF5A1F] uppercase tracking-wider mb-1 block">
+                    Website Care & Upkeep
+                  </span>
+                  <h3 className="text-xl sm:text-2xl font-bold mb-2.5 text-[#172438] dark:text-[#F1F4F8] min-h-[32px] sm:min-h-[64px] flex items-center">
+                    Website Care
+                  </h3>
+                  <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed min-h-[60px] sm:min-h-[72px]">
+                    Comprehensive ongoing website maintenance, content updates, troubleshooting and minor improvements under fair-use policy.
+                  </p>
+                </div>
+
+                {/* Section 2, 3, 4 — Dividers & Aligned Price Block */}
+                <div className="py-4 border-y border-[#D6DEE8] dark:border-[#526984]/30 min-h-[82px] flex flex-col justify-center my-6">
+                  <span className="text-[11px] text-[#758397] dark:text-[#7F91A8] uppercase tracking-wider font-mono block">
+                    {billingCycle === 'yearly' ? 'Annual Plan Billing' : 'Monthly Management Fee'}
+                  </span>
+                  <div className="flex items-baseline gap-2 mt-1">
+                    <span className="text-3xl font-extrabold text-[#172438] dark:text-[#F1F4F8] tabular-nums">
+                      {billingCycle === 'yearly' ? 'R800' : 'R1,000'}
+                    </span>
+                    <span className="text-sm text-[#758397] dark:text-[#7F91A8]">
+                      /month {billingCycle === 'yearly' && '(billed annually)'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Section 5 — Features */}
+                <div className="flex-1 flex flex-col justify-between">
+                  <div>
+                    <h4 className="text-xs font-bold text-[#172438] dark:text-[#F1F4F8] uppercase tracking-wider mb-3">
+                      Included features & capabilities
+                    </h4>
+                    <ul className="space-y-3.5">
+                      <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>Everything in Managed Hosting</span>
+                      </li>
+                      <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>Routine CMS, software & security updates</span>
+                      </li>
+                      <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>Fair-use copy, content & notice updates</span>
+                      </li>
+                      <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>Continuous health & vulnerability monitoring</span>
+                      </li>
+                      <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>Priority email & WhatsApp technical support</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  {/* Section 6 — CTA Button */}
+                  <div className="pt-6 mt-6 border-t border-[#D6DEE8] dark:border-[#526984]/30">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenOnboarding('Website Care')}
+                      className="btn-mirage-primary w-full text-center justify-center cursor-pointer"
+                    >
+                      <span>Select Plan</span>
+                      <ArrowRight className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-x-0.5" />
+                    </button>
+                  </div>
+                </div>
               </div>
-
-              <ul className="space-y-3.5 mb-8 flex-1">
-                <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Everything in Managed Hosting Essential</span>
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Routine CMS, software & security updates</span>
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Fair-use copy, content & notice updates</span>
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Continuous health & vulnerability monitoring</span>
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Priority email & WhatsApp technical support</span>
-                </li>
-              </ul>
-
-              <button
-                type="button"
-                onClick={() => handleOpenOnboarding('Website Care')}
-                className="btn-mirage-primary w-full text-center justify-center cursor-pointer"
-              >
-                <span>Select Plan</span>
-                <ArrowRight className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-x-0.5" />
-              </button>
             </div>
 
-            {/* Plan 3: Enterprise */}
-            <div className="flex flex-col p-8 sm:p-9 rounded-3xl border border-[#D6DEE8] dark:border-[#526984]/30 bg-[#F4F6F9] dark:bg-[#172438]/80 hover:border-[#35577D] dark:hover:border-[#526984]/60 transition-all duration-200">
-              <span className="text-[10px] font-mono font-bold text-[#35577D] dark:text-[#7F91A8] uppercase tracking-wider mb-1">
-                Dedicated Systems Management
-              </span>
-              <h3 className="text-xl font-bold mb-2 text-[#172438] dark:text-[#F1F4F8]">
-                Managed Hosting Enterprise
-              </h3>
-              <p className="text-sm text-[#526174] dark:text-[#AAB7C7] mb-6 min-h-[48px] leading-relaxed">
-                Dedicated technical management for existing agreed websites, dashboards, and internal platforms. Tailored after assessment.
-              </p>
-              <div className="text-4xl font-extrabold mb-8 text-[#172438] dark:text-[#F1F4F8] tabular-nums">
-                {billingCycle === 'yearly' ? 'R4,000+' : 'R5,000+'}
-                <span className="text-base font-normal text-[#758397] dark:text-[#7F91A8]">/mo</span>
+            {/* Column 3 — Systems Management */}
+            <div className="flex flex-col h-full">
+              {/* Separate Label Area above Card */}
+              <div className="h-8 mb-2.5 flex items-center" aria-hidden="true" />
+              <div className="flex flex-col justify-between h-full p-8 sm:p-9 rounded-3xl border border-[#D6DEE8] dark:border-[#526984]/30 bg-[#F4F6F9] dark:bg-[#172438]/80 hover:border-[#FF5A1F] dark:hover:border-[#FF5A1F]/60 transition-all duration-200">
+                {/* Section 1 — Package Heading & Description */}
+                <div>
+                  <span className="text-[10px] font-mono font-bold text-[#FF5A1F] dark:text-[#FF5A1F] uppercase tracking-wider mb-1 block">
+                    Dedicated Technical Management
+                  </span>
+                  <h3 className="text-xl sm:text-2xl font-bold mb-2.5 text-[#172438] dark:text-[#F1F4F8] min-h-[32px] sm:min-h-[64px] flex items-center">
+                    Systems Management
+                  </h3>
+                  <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed min-h-[60px] sm:min-h-[72px]">
+                    Dedicated technical management for existing business websites, dashboards and custom digital platforms, subject to assessment.
+                  </p>
+                </div>
+
+                {/* Section 2, 3, 4 — Dividers & Aligned Price Block */}
+                <div className="py-4 border-y border-[#D6DEE8] dark:border-[#526984]/30 min-h-[82px] flex flex-col justify-center my-6">
+                  <span className="text-[11px] text-[#758397] dark:text-[#7F91A8] uppercase tracking-wider font-mono block">
+                    {billingCycle === 'yearly' ? 'Annual Plan Billing' : 'Monthly Management Fee'}
+                  </span>
+                  <div className="flex items-baseline gap-2 mt-1">
+                    <span className="text-3xl font-extrabold text-[#172438] dark:text-[#F1F4F8] tabular-nums">
+                      {billingCycle === 'yearly' ? 'R4,000+' : 'R5,000+'}
+                    </span>
+                    <span className="text-sm text-[#758397] dark:text-[#7F91A8]">
+                      /month {billingCycle === 'yearly' && '(billed annually)'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Section 5 — Features */}
+                <div className="flex-1 flex flex-col justify-between">
+                  <div>
+                    <h4 className="text-xs font-bold text-[#172438] dark:text-[#F1F4F8] uppercase tracking-wider mb-3">
+                      Included features & capabilities
+                    </h4>
+                    <ul className="space-y-3.5">
+                      <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>Dedicated management of agreed platforms</span>
+                      </li>
+                      <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>Custom infrastructure resource scope</span>
+                      </li>
+                      <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>Database health & automated maintenance</span>
+                      </li>
+                      <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>Continuous system health & SLA checks</span>
+                      </li>
+                      <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
+                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>Dedicated operations channel & emergency SLA</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  {/* Section 6 — CTA Button */}
+                  <div className="pt-6 mt-6 border-t border-[#D6DEE8] dark:border-[#526984]/30">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenOnboarding('Systems Management')}
+                      className="btn-mirage-secondary w-full text-center justify-center cursor-pointer"
+                    >
+                      <span>Discuss your requirements</span>
+                      <ArrowRight className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-x-0.5" />
+                    </button>
+                  </div>
+                </div>
               </div>
-
-              <ul className="space-y-3.5 mb-8 flex-1">
-                <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Dedicated management of agreed platforms</span>
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Custom infrastructure resource scope</span>
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Database health & automated maintenance</span>
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Continuous system health & SLA checks</span>
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Dedicated operations channel & emergency SLA</span>
-                </li>
-              </ul>
-
-              <button
-                type="button"
-                onClick={() => handleOpenOnboarding('Systems Management')}
-                className="btn-mirage-secondary w-full text-center justify-center cursor-pointer"
-              >
-                <span>Discuss your requirements</span>
-                <ArrowRight className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-x-0.5" />
-              </button>
             </div>
           </div>
         </div>
@@ -563,19 +654,19 @@ export function ManagedHostingPage() {
                       Feature & Capability
                     </th>
                     <th className="py-4 px-5 text-xs font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] w-1/5 text-center">
-                      Essential
+                      Managed Hosting
                       <span className="block text-[10px] font-normal text-[#526174] dark:text-[#7F91A8]">
                         R200/mo
                       </span>
                     </th>
-                    <th className="py-4 px-5 text-xs font-bold uppercase tracking-wider text-[#35577D] dark:text-[#F1F4F8] w-1/5 text-center bg-[#35577D]/10 dark:bg-[#35577D]/20">
-                      Plus (Care)
-                      <span className="block text-[10px] font-normal text-[#35577D] dark:text-[#AAB7C7]">
+                    <th className="py-4 px-5 text-xs font-bold uppercase tracking-wider text-[#FF5A1F] dark:text-[#FF5A1F] w-1/5 text-center bg-[#FF5A1F]/10 dark:bg-[#FF5A1F]/20">
+                      Website Care
+                      <span className="block text-[10px] font-normal text-[#C83B0B] dark:text-[#AAB7C7]">
                         R1,000/mo
                       </span>
                     </th>
                     <th className="py-4 px-5 text-xs font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] w-1/5 text-center">
-                      Enterprise
+                      Systems Management
                       <span className="block text-[10px] font-normal text-[#526174] dark:text-[#7F91A8]">
                         R5,000/mo
                       </span>
@@ -589,7 +680,7 @@ export function ManagedHostingPage() {
                       <tr className="bg-[#F4F6F9]/90 dark:bg-[#1B2A40]/70 border-t border-[#D6DEE8] dark:border-[#526984]/40">
                         <td
                           colSpan={4}
-                          className="py-3 px-6 text-xs font-extrabold uppercase tracking-widest text-[#35577D] dark:text-[#AAB7C7] sticky left-0 z-10 bg-[#F4F6F9]/90 dark:bg-[#1B2A40]/70"
+                          className="py-3 px-6 text-xs font-extrabold uppercase tracking-widest text-[#FF5A1F] dark:text-[#FF5A1F] sticky left-0 z-10 bg-[#F4F6F9]/90 dark:bg-[#1B2A40]/70"
                         >
                           {catGroup.category}
                         </td>
@@ -606,7 +697,7 @@ export function ManagedHostingPage() {
                           <td className="py-3.5 px-5 text-center text-xs">
                             {renderCellValue(row.essential)}
                           </td>
-                          <td className="py-3.5 px-5 text-center text-xs bg-[#35577D]/5 dark:bg-[#35577D]/10">
+                          <td className="py-3.5 px-5 text-center text-xs bg-[#FF5A1F]/5 dark:bg-[#FF5A1F]/10">
                             {renderCellValue(row.plus)}
                           </td>
                           <td className="py-3.5 px-5 text-center text-xs">
@@ -627,7 +718,7 @@ export function ManagedHostingPage() {
 
             {/* Scope Footnote */}
             <div className="p-4 sm:p-5 bg-[#EDF1F5]/80 dark:bg-[#101827]/80 border-t border-[#D6DEE8] dark:border-[#526984]/30 text-xs text-[#526174] dark:text-[#AAB7C7] flex items-start gap-2.5 relative z-30">
-              <AlertCircle className="w-4 h-4 text-[#35577D] dark:text-[#AAB7C7] shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-[#FF5A1F] dark:text-[#FF5A1F] shrink-0 mt-0.5" />
               <span>
                 <strong>Service Boundary Note:</strong> All managed service packages operate within defined technical service boundaries. Out-of-scope feature development, complete website redesigns, or un-agreed third-party integrations are quoted transparently prior to work commencement.
               </span>
@@ -639,7 +730,7 @@ export function ManagedHostingPage() {
             <button
               type="button"
               onClick={() => setIsExpandedTable(!isExpandedTable)}
-              className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#35577D] dark:text-[#AAB7C7] hover:text-[#172438] dark:hover:text-[#F1F4F8] transition-colors py-2.5 px-5 cursor-pointer rounded-full border border-[#D6DEE8] dark:border-[#526984]/40 bg-[#FFFFFF] dark:bg-[#172438] shadow-xs group"
+              className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#FF5A1F] dark:text-[#FF5A1F] hover:text-[#E94B16] transition-colors py-2.5 px-5 cursor-pointer rounded-full border border-[#D6DEE8] dark:border-[#526984]/40 bg-[#FFFFFF] dark:bg-[#172438] shadow-xs group"
               aria-expanded={isExpandedTable}
             >
               <span>
@@ -673,72 +764,72 @@ export function ManagedHostingPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {/* Note 1 */}
             <div className="p-6 rounded-2xl border border-[#D6DEE8] dark:border-[#526984]/30 bg-[#F4F6F9] dark:bg-[#172438]/80 space-y-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#35577D]/10 text-[#35577D] dark:text-[#AAB7C7] flex items-center justify-center font-mono font-bold text-xs">
+              <div className="w-8 h-8 rounded-lg bg-[#FF5A1F]/10 text-[#FF5A1F] flex items-center justify-center font-mono font-bold text-xs">
                 01
               </div>
               <h3 className="font-bold text-sm text-[#172438] dark:text-[#F1F4F8]">
                 Hosting Resource Allocation
               </h3>
               <p className="text-xs text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
-                Essential & Plus hosting resource allocations are configured per customer setup during onboarding to meet specific traffic, memory, and NVMe storage requirements.
+                Managed Hosting resource allocations are configured per customer setup during onboarding to meet specific traffic, memory, and NVMe storage requirements.
               </p>
             </div>
 
             {/* Note 2 */}
             <div className="p-6 rounded-2xl border border-[#D6DEE8] dark:border-[#526984]/30 bg-[#F4F6F9] dark:bg-[#172438]/80 space-y-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#35577D]/10 text-[#35577D] dark:text-[#AAB7C7] flex items-center justify-center font-mono font-bold text-xs">
+              <div className="w-8 h-8 rounded-lg bg-[#FF5A1F]/10 text-[#FF5A1F] flex items-center justify-center font-mono font-bold text-xs">
                 02
               </div>
               <h3 className="font-bold text-sm text-[#172438] dark:text-[#F1F4F8]">
                 Fair-Use Website Care
               </h3>
               <p className="text-xs text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
-                Website Care (Plus) covers routine maintenance, security patching, copy adjustments, and text updates under a fair-use policy. Architectural overhauls or new features are quoted separately.
+                Website Care covers routine maintenance, security patching, copy adjustments, and text updates under a fair-use policy. Architectural overhauls or new features are quoted separately.
               </p>
             </div>
 
             {/* Note 3 */}
             <div className="p-6 rounded-2xl border border-[#D6DEE8] dark:border-[#526984]/30 bg-[#F4F6F9] dark:bg-[#172438]/80 space-y-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#35577D]/10 text-[#35577D] dark:text-[#AAB7C7] flex items-center justify-center font-mono font-bold text-xs">
+              <div className="w-8 h-8 rounded-lg bg-[#FF5A1F]/10 text-[#FF5A1F] flex items-center justify-center font-mono font-bold text-xs">
                 03
               </div>
               <h3 className="font-bold text-sm text-[#172438] dark:text-[#F1F4F8]">
-                Enterprise Technical Assessment
+                Systems Management Technical Assessment
               </h3>
               <p className="text-xs text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
-                Enterprise management covers existing, mutually agreed systems. Third-party or legacy platforms undergo a technical assessment during onboarding to define custom resource and SLA scope.
+                Systems Management covers existing, mutually agreed systems. Third-party or legacy platforms undergo a technical assessment during onboarding to define custom resource and SLA scope.
               </p>
             </div>
 
             {/* Note 4 */}
             <div className="p-6 rounded-2xl border border-[#D6DEE8] dark:border-[#526984]/30 bg-[#F4F6F9] dark:bg-[#172438]/80 space-y-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#35577D]/10 text-[#35577D] dark:text-[#AAB7C7] flex items-center justify-center font-mono font-bold text-xs">
+              <div className="w-8 h-8 rounded-lg bg-[#FF5A1F]/10 text-[#FF5A1F] flex items-center justify-center font-mono font-bold text-xs">
                 04
               </div>
               <h3 className="font-bold text-sm text-[#172438] dark:text-[#F1F4F8]">
                 Continuous Health Monitoring
               </h3>
               <p className="text-xs text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
-                Monitoring checks are tuned to your plan's scope—from core server ping and SSL validation on Essential to full application endpoint checks on Enterprise.
+                Monitoring checks are tuned to your plan's scope—from core server ping and SSL validation on Managed Hosting to full application endpoint checks on Systems Management.
               </p>
             </div>
 
             {/* Note 5 */}
             <div className="p-6 rounded-2xl border border-[#D6DEE8] dark:border-[#526984]/30 bg-[#F4F6F9] dark:bg-[#172438]/80 space-y-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#35577D]/10 text-[#35577D] dark:text-[#AAB7C7] flex items-center justify-center font-mono font-bold text-xs">
+              <div className="w-8 h-8 rounded-lg bg-[#FF5A1F]/10 text-[#FF5A1F] flex items-center justify-center font-mono font-bold text-xs">
                 05
               </div>
               <h3 className="font-bold text-sm text-[#172438] dark:text-[#F1F4F8]">
                 Support SLA & Channels
               </h3>
               <p className="text-xs text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
-                Technical support escalations follow defined response targets. Plus and Enterprise tiers include direct priority channels for swift issue resolution.
+                Technical support escalations follow defined response targets. Website Care and Systems Management tiers include direct priority channels for swift issue resolution.
               </p>
             </div>
 
             {/* Note 6 */}
             <div className="p-6 rounded-2xl border border-[#D6DEE8] dark:border-[#526984]/30 bg-[#F4F6F9] dark:bg-[#172438]/80 space-y-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#35577D]/10 text-[#35577D] dark:text-[#AAB7C7] flex items-center justify-center font-mono font-bold text-xs">
+              <div className="w-8 h-8 rounded-lg bg-[#FF5A1F]/10 text-[#FF5A1F] flex items-center justify-center font-mono font-bold text-xs">
                 06
               </div>
               <h3 className="font-bold text-sm text-[#172438] dark:text-[#F1F4F8]">
@@ -752,9 +843,7 @@ export function ManagedHostingPage() {
         </div>
       </section>
 
-
-
-      {/* Section 6: Final Call to Action */}
+      {/* Section 5: Final Call to Action */}
       <section className="py-16 sm:py-20 lg:py-24 bg-gradient-to-b from-[#F4F6F9] to-[#FFFFFF] dark:from-[#101827] dark:to-[#0C1421] border-b border-[#D6DEE8] dark:border-[#526984]/30 text-[#172438] dark:text-[#F1F4F8] transition-colors duration-250">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center flex flex-col items-center gap-4 sm:gap-5">
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#172438] dark:text-[#F1F4F8] leading-tight text-balance">

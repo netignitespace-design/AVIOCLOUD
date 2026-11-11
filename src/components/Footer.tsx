@@ -15,10 +15,10 @@ export function Footer() {
             <div className="h-7 flex items-center">
               <Link
                 href="/"
-                className="flex items-center group whitespace-nowrap text-base sm:text-lg font-black tracking-tight text-[#172438] dark:text-[#F1F4F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#35577D] rounded-md"
+                className="flex items-center group whitespace-nowrap text-base sm:text-lg font-black tracking-tight text-[#172438] dark:text-[#F1F4F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A1F] rounded-md"
                 aria-label="AVIOCLOUD Home"
               >
-                <span className="tracking-tight hover:text-[#35577D] dark:hover:text-[#AAB7C7] transition-colors">
+                <span className="tracking-tight hover:text-[#FF5A1F] dark:hover:text-[#FF5A1F] transition-colors">
                   AVIOCLOUD
                 </span>
               </Link>
@@ -27,7 +27,7 @@ export function Footer() {
               Digital services agency based in South Africa. We design websites, develop tailored digital tools, and manage hosting to help businesses build and maintain a strong online presence.
             </p>
             <div className="text-[11px] sm:text-xs text-[#758397] dark:text-[#7F91A8] pt-1 flex items-center gap-1.5 font-mono">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#35577D] dark:bg-[#526984]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#FF5A1F]" />
               <span>Confirmed starting rates in South African Rand (ZAR).</span>
             </div>
           </div>

@@ -213,7 +213,7 @@ export function LoginPage() {
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[350px] bg-[#35577D]/15 rounded-full blur-[100px] pointer-events-none -z-0" />
         <div className="w-full max-w-md mx-auto relative z-10">
           {/* Main Card Container */}
-          <div className="p-8 sm:p-10 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/90 backdrop-blur-xl border border-[#E2E2E2] dark:border-[#526984]/40 shadow-2xl dark:shadow-[#0C1421]/80 relative">
+          <div className="p-8 sm:p-10 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/90 glass-rich elevation-3 border border-[#E2E2E2] dark:border-[#526984]/40 shadow-2xl dark:shadow-[#0C1421]/80 relative">
             
             {/* INVITATION MODE */}
             {inviteToken ? (
@@ -461,7 +461,7 @@ export function LoginPage() {
             className="fixed inset-0 bg-[#0C1421]/80 backdrop-blur-md"
             onClick={() => setResetModalOpen(false)}
           />
-          <div className="relative w-full max-w-md p-6 sm:p-8 rounded-3xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FFFFFF] dark:bg-[#172438] text-[#171717] dark:text-[#F1F4F8] z-10 flex flex-col gap-4 shadow-2xl">
+          <div className="relative w-full max-w-md p-6 sm:p-8 rounded-3xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FFFFFF] dark:bg-[#172438] glass-deep elevation-4 text-[#171717] dark:text-[#F1F4F8] z-10 flex flex-col gap-4 shadow-2xl">
             <h3 className="text-base sm:text-lg font-bold text-[#171717] dark:text-[#F1F4F8]">Password assistance</h3>
             <p className="text-xs text-[#666666] dark:text-[#AAB7C7] leading-relaxed">
               Enter the email address associated with your AVIO CLOUD account. If an account is registered with this address, you will receive password reset instructions.

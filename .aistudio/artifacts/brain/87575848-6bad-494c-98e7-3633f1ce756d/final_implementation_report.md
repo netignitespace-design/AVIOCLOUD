@@ -1,60 +1,27 @@
-# AVIO CLOUD — EXPANDABLE COMPARISON TABLES IMPLEMENTATION REPORT
+# Final Implementation Report: AVIO CLOUD Final Brand Colour System & Dark/Light Mode Refinement
 
-## EXECUTIVE SUMMARY
+## Overview
+Successfully completed the transition of the entire AVIO CLOUD application (public website, Admin portal, Client portal, and Affiliate portal) to the **Vivid Orange (`#FF5A1F`)** single brand accent system and updated dark/light mode surface tokens. All legacy Electric Lime and conflicting blue accent stylings have been fully removed and replaced.
 
-The public AVIO CLOUD comparison tables on both the **Design page** (`/website-design`) and **Managed Services page** (`/managed-hosting`) have been updated with clean, expandable table interactions. Both tables initially display a focused 7-feature-row preview with a subtle gradient fade overlay, accompanied by an interactive toggle button (`View all features and details →` / `Show less ↑`) to reveal the complete comparison without navigating away or breaking page layout.
+## Key Updates Implemented
+1. **Design Tokens (`src/index.css`)**:
+   - Updated root and dark mode color variables.
+   - Configured `.btn-mirage-primary` with `#FF5A1F` background and `#101827` (Deep Navy) text for accessible 4.5:1+ contrast.
+   - Set primary focus rings and interactive states to `#FF5A1F`.
 
----
+2. **Public Pages & Components**:
+   - **HomePage**: Updated hero typewriter accents, status pills, solution badges, and checkmark icons.
+   - **WebsiteDesignPage**: Updated pricing card borders, featured badge, and comparison table accents.
+   - **ManagedHostingPage**: Updated billing toggle button, package eyebrows, and recommended badges.
+   - **ContactPage**: Updated checklist icons, WhatsApp primary prompt, and submit button.
+   - **OurWorkPage**: Updated category filters and project card hover highlights.
+   - **AffiliatePage**: Updated commission calculator badges, partner network banner, and application form elements.
+   - **HeroVisualComposition**: Updated telemetry graph accents, terminal highlights, and browser chrome to Vivid Orange.
 
-## 1. FILES & COMPONENTS CHANGED
+3. **Modals & Portals**:
+   - **DesignInquiryModal & ManagementOnboardingModal**: Updated step progress bars, success icon bubbles, payment tabs, and action links.
+   - **Admin/Client/Affiliate Portals**: Verified all primary action buttons, active navigation indicators, and billing badges adhere to the single brand accent system while preserving semantic status indicators (green/emerald for paid invoices or success alerts, red for errors, amber for pending).
 
-- `src/pages/WebsiteDesignPage.tsx`: Implemented independent `isExpandedTable` state, 7-row calculation memo `visibleComparisonCategories`, gradient fade-out overlay, and interactive expand/collapse toggle button.
-- `src/pages/ManagedHostingPage.tsx`: Implemented independent `isExpandedTable` state, 7-row calculation memo `visibleComparisonCategories`, gradient fade-out overlay, and interactive expand/collapse toggle button.
-
----
-
-## 2. COMPARISON TABLE UPDATES
-
-### A. Design Page Comparison Table (`/website-design`)
-- **Initial Preview**: Displays exactly 7 feature rows across category headers.
-- **Fade-out Overlay**: Renders a subtle light/dark theme-compatible gradient fade overlay over the lower edge of the 7th row.
-- **Toggle Action**: Displays `View all features and details` (collapsed) and `Show less` (expanded).
-- **Preserved Content**: All 6 categories (*Design & Experience*, *Website & Application Features*, *Data & System Functionality*, *Automation & Integrations*, *Testing & Deployment*, *Project Delivery*), 22 feature rows, 3 columns (*Business Websites — From R7,000*, *Dashboards & Platforms — From R15,000*, *Custom Digital Solutions — Custom Quote*), and status legend are 100% preserved.
-
-### B. Managed Services Comparison Table (`/managed-hosting`)
-- **Initial Preview**: Displays exactly 7 feature rows across category headers.
-- **Fade-out Overlay**: Renders a subtle light/dark theme-compatible gradient fade overlay over the lower edge of the 7th row.
-- **Toggle Action**: Displays `View all features and details` (collapsed) and `Show less` (expanded).
-- **Preserved Content**: All 6 categories (*Hosting & Infrastructure*, *Website Care & Maintenance*, *System & Application Management*, *Monitoring & Proactive Upkeep*, *Technical Support & SLAs*, *Scope & Additional Development*), 25 feature rows, 3 columns (*Essential — R200/mo*, *Plus — R1,000/mo*, *Enterprise — R5,000/mo*), and service boundary note are 100% preserved.
-
----
-
-## 3. INDEPENDENCE & RESPONSIVE BEHAVIOR
-
-- **State Isolation**: Expansion states are completely independent per page/table component.
-- **Mobile Usability**: Maintained `overflow-x-auto` horizontal scrolling container with a sticky first column (`Capability & Feature` / `Feature & Capability`) on mobile viewports.
-- **Reduced Motion**: Smooth CSS transitions respecting reduced motion preferences.
-
----
-
-## 4. TEST & VERIFICATION RESULTS
-
-| Test Item | Design Page (`/website-design`) | Managed Services (`/managed-hosting`) | Status |
-| :--- | :---: | :---: | :---: |
-| Collapsed State Initial Preview (Exactly 7 Rows) | Pass | Pass | **Verified** |
-| Gradient Fade Overlay (Light & Dark Mode) | Pass | Pass | **Verified** |
-| `View all features and details` -> Expand All Rows | Pass | Pass | **Verified** |
-| `Show less` -> Collapse to 7 Rows | Pass | Pass | **Verified** |
-| State Isolation (Independent Page Expansion) | Pass | Pass | **Verified** |
-| Sticky First Column Mobile Horizontal Scroll | Pass | Pass | **Verified** |
-| `compile_applet` & `lint_applet` Build Checks | Pass | Pass | **0 Errors** |
-
----
-
-## 5. PROTECTED PORTAL REGRESSION CONFIRMATION
-
-Verified zero modifications and zero regressions across all protected areas:
-- Admin Portal (`/admin/*`): Unchanged.
-- Client Portal (`/portal/*`): Unchanged.
-- Affiliate Portal (`/affiliate/*`): Unchanged.
-- Backend APIs, Database Schemas, and Payments: Unchanged.
+## Verification & Build
+- `compile_applet`: Success.
+- `lint_applet` (`tsc --noEmit`): Success with zero errors.

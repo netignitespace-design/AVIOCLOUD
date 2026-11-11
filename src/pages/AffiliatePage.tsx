@@ -170,14 +170,14 @@ export function AffiliatePage() {
         <section className="w-full bg-light-bg dark:bg-gradient-to-b dark:from-[#101827] dark:via-[#141E30] dark:to-[#0C1421] border-b border-light-border dark:border-[#526984]/30 pt-24 sm:pt-32 pb-12 sm:pb-16 text-center relative overflow-hidden">
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[320px] bg-[#35577D]/15 rounded-full blur-[100px] pointer-events-none -z-0" />
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold uppercase tracking-wider mb-6">
-              <Sparkles className="w-3.5 h-3.5" />
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FF5A1F]/10 border border-[#FF5A1F]/20 text-[#FF5A1F] text-xs font-semibold uppercase tracking-wider mb-6">
+              <Sparkles className="w-3.5 h-3.5 text-[#FF5A1F]" />
               <span>AVIO CLOUD Partner Network</span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-light-text dark:text-[#F1F4F8] max-w-4xl mx-auto leading-tight">
               Recommend Premium Digital Services. <br className="hidden sm:inline" />
-              <span className="bg-gradient-to-r from-emerald-600 via-teal-500 to-cyan-600 dark:from-emerald-400 dark:via-teal-300 dark:to-cyan-400 bg-clip-text text-transparent">
+              <span className="text-[#FF5A1F]">
                 Earn 20% Commission.
               </span>
             </h1>
@@ -230,9 +230,9 @@ export function AffiliatePage() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {/* Card 1 */}
-              <div className="p-7 rounded-3xl bg-light-bg dark:bg-[#172438]/80 border border-light-border dark:border-[#526984]/30 hover:border-[#35577D] dark:hover:border-[#35577D] shadow-xs flex flex-col justify-between transition-all">
+              <div className="p-7 rounded-3xl bg-light-bg dark:bg-[#172438]/80 border border-light-border dark:border-[#526984]/30 hover:border-[#FF5A1F]/50 shadow-xs flex flex-col justify-between transition-all">
                 <div>
-                  <div className="w-10 h-10 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4 border border-emerald-500/20">
+                  <div className="w-10 h-10 rounded-xl bg-[#FF5A1F]/10 text-[#FF5A1F] flex items-center justify-center mb-4 border border-[#FF5A1F]/20">
                     <Percent className="w-5 h-5" />
                   </div>
                   <h3 className="text-base font-bold text-light-text dark:text-[#F1F4F8]">
@@ -248,7 +248,7 @@ export function AffiliatePage() {
               </div>
 
               {/* Card 2 */}
-              <div className="p-7 rounded-3xl bg-light-bg dark:bg-[#172438]/80 border border-light-border dark:border-[#526984]/30 hover:border-[#35577D] dark:hover:border-[#35577D] shadow-xs flex flex-col justify-between transition-all">
+              <div className="p-7 rounded-3xl bg-light-bg dark:bg-[#172438]/80 border border-light-border dark:border-[#526984]/30 hover:border-[#FF5A1F]/50 shadow-xs flex flex-col justify-between transition-all">
                 <div>
                   <div className="w-10 h-10 rounded-xl bg-blue-500/10 dark:bg-[#35577D]/30 text-blue-600 dark:text-[#F1F4F8] flex items-center justify-center mb-4 border dark:border-[#526984]/40">
                     <Clock className="w-5 h-5" />
@@ -266,7 +266,7 @@ export function AffiliatePage() {
               </div>
 
               {/* Card 3 */}
-              <div className="p-7 rounded-3xl bg-light-bg dark:bg-[#172438]/80 border border-light-border dark:border-[#526984]/30 hover:border-[#35577D] dark:hover:border-[#35577D] shadow-xs flex flex-col justify-between transition-all">
+              <div className="p-7 rounded-3xl bg-light-bg dark:bg-[#172438]/80 border border-light-border dark:border-[#526984]/30 hover:border-[#FF5A1F]/50 shadow-xs flex flex-col justify-between transition-all">
                 <div>
                   <div className="w-10 h-10 rounded-xl bg-purple-500/10 dark:bg-[#1B2A40] text-purple-600 dark:text-[#F1F4F8] flex items-center justify-center mb-4 border dark:border-[#526984]/40">
                     <CreditCard className="w-5 h-5" />
@@ -291,7 +291,7 @@ export function AffiliatePage() {
           <div className="p-6 sm:p-10 rounded-3xl bg-light-surface dark:bg-[#172438] border border-light-border dark:border-[#526984]/40 shadow-xl">
             {submitSuccess ? (
               <div className="text-center py-10 flex flex-col items-center">
-                <div className="w-16 h-16 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-5 border border-emerald-500/30">
+                <div className="w-16 h-16 rounded-full bg-[#FF5A1F]/15 text-[#FF5A1F] flex items-center justify-center mb-5 border border-[#FF5A1F]/30">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
                 <h3 className="text-2xl font-bold text-light-text dark:text-[#F1F4F8]">
@@ -333,8 +333,8 @@ export function AffiliatePage() {
             ) : (
               <div>
                 <div className="mb-8">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-1">
-                    <ShieldCheck className="w-3.5 h-3.5" />
+                  <div className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-wider text-[#FF5A1F] mb-1">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#FF5A1F]" />
                     <span>Official Partner Application</span>
                   </div>
                   <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-light-text dark:text-[#F1F4F8]">
@@ -519,7 +519,7 @@ export function AffiliatePage() {
                             onClick={() => setPreferredContactMethod(method)}
                             className={`py-2 px-3 rounded-full border text-xs font-semibold transition-all cursor-pointer ${
                               preferredContactMethod === method
-                                ? 'bg-light-text text-light-bg dark:bg-gradient-to-r dark:from-[#141E30] dark:to-[#35577D] dark:text-[#F1F4F8] border-light-text dark:border-[#526984]/50 dark:shadow-sm'
+                                ? 'bg-[#FF5A1F] text-[#101827] font-bold border-[#FF5A1F] shadow-xs'
                                 : 'bg-light-surface dark:bg-[#0C1421] border-light-border dark:border-[#526984]/40 text-light-text-secondary dark:text-[#7F91A8] hover:text-light-text dark:hover:text-[#F1F4F8]'
                             }`}
                           >

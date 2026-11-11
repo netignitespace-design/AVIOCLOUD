@@ -42,8 +42,8 @@ export const DESIGN_SERVICES: DesignServiceOption[] = [
     icon: Monitor,
   },
   {
-    id: 'Dashboards & Internal Platforms',
-    name: 'Dashboards & Internal Platforms',
+    id: 'Dashboards & Systems',
+    name: 'Dashboards & Systems',
     priceTag: 'From R15,000',
     subtitle: 'starting price',
     description:
@@ -64,8 +64,13 @@ export const DESIGN_SERVICES: DesignServiceOption[] = [
 function normalizeServiceName(raw?: string): string {
   if (!raw) return 'Business Websites';
   const clean = raw.toLowerCase().trim();
-  if (clean.includes('dashboard') || clean.includes('platform') || clean.includes('internal')) {
-    return 'Dashboards & Internal Platforms';
+  if (
+    clean.includes('dashboard') ||
+    clean.includes('system') ||
+    clean.includes('platform') ||
+    clean.includes('internal')
+  ) {
+    return 'Dashboards & Systems';
   }
   if (
     clean.includes('custom') ||
@@ -668,9 +673,9 @@ export function DesignInquiryModal({
                     <button
                       type="button"
                       onClick={handleBackToStep1}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#35577D] dark:text-[#F1F4F8] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FF5A1F] hover:underline cursor-pointer"
                     >
-                      <Edit2 className="w-3 h-3" />
+                      <Edit2 className="w-3 h-3 text-[#FF5A1F]" />
                       <span>Edit</span>
                     </button>
                   </div>
@@ -710,9 +715,9 @@ export function DesignInquiryModal({
                     <button
                       type="button"
                       onClick={handleBackToStep2}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#35577D] dark:text-[#F1F4F8] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FF5A1F] hover:underline cursor-pointer"
                     >
-                      <Edit2 className="w-3 h-3" />
+                      <Edit2 className="w-3 h-3 text-[#FF5A1F]" />
                       <span>Edit</span>
                     </button>
                   </div>
@@ -742,7 +747,7 @@ export function DesignInquiryModal({
 
               {/* Response Time Note */}
               <div className="flex items-center gap-2 p-3.5 rounded-xl bg-[#F4F6F9] dark:bg-[#141E30] border border-[#D6DEE8] dark:border-[#526984]/35 text-xs text-[#526174] dark:text-[#AAB7C7]">
-                <Clock className="w-4 h-4 text-[#35577D] dark:text-[#F1F4F8] shrink-0" />
+                <Clock className="w-4 h-4 text-[#FF5A1F] shrink-0" />
                 <span>We'll be in touch within 1 business day.</span>
               </div>
             </div>

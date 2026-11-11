@@ -99,7 +99,7 @@ export function AffiliateLayout({
 
       {/* Desktop Sticky Unified Header Row */}
       <div
-        className={`hidden lg:flex h-14 sticky top-0 z-30 transition-colors backdrop-blur-md border-b items-center ${
+        className={`hidden lg:flex h-14 sticky top-0 z-30 transition-colors backdrop-blur-md glass-rich elevation-2 border-b items-center ${
           isDark
             ? 'bg-[#101827]/90 border-[#526984]/30'
             : 'bg-white/90 border-[#E2E8F0]'
@@ -217,7 +217,7 @@ export function AffiliateLayout({
 
               {userMenuOpen && (
                 <div
-                  className={`absolute bottom-full mb-2 left-0 w-full rounded-xl border p-1 shadow-xl z-50 flex flex-col gap-0.5 ${
+                  className={`absolute bottom-full mb-2 left-0 w-full rounded-xl border p-1 shadow-xl z-50 glass-deep elevation-4 flex flex-col gap-0.5 ${
                     isDark ? 'bg-[#172438] border-[#526984]/40' : 'bg-white border-[#E2E8F0]'
                   }`}
                 >

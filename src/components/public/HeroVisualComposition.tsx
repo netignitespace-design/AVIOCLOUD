@@ -52,9 +52,9 @@ export function HeroVisualComposition() {
 
             {/* URL / System Address Bar */}
             <div className="flex items-center gap-2 px-3 sm:px-5 py-1 rounded-full bg-[#172438] border border-[#526984]/40 text-[11px] font-mono text-[#AAB7C7] max-w-[240px] sm:max-w-sm w-full justify-center shadow-inner">
-              <Globe className="w-3 h-3 text-[#35577D]" />
+              <Globe className="w-3 h-3 text-[#FF5A1F]" />
               <span className="truncate">https://aviocloud.co.za/solutions</span>
-              <span className="text-[10px] text-[#35577D] font-bold">HTTPS</span>
+              <span className="text-[10px] text-[#FF5A1F] font-bold">HTTPS</span>
             </div>
 
             <div className="flex items-center gap-2 text-[11px] font-mono text-[#7F91A8]">
@@ -68,8 +68,8 @@ export function HeroVisualComposition() {
             {/* Top Workspace Bar */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-[#526984]/25">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#1B2A40] to-[#35577D] border border-[#526984]/50 flex items-center justify-center shadow-sm">
-                  <span className="font-extrabold text-sm text-[#F1F4F8]">AC</span>
+                <div className="w-10 h-10 rounded-xl bg-[#FF5A1F]/15 border border-[#FF5A1F]/30 flex items-center justify-center shadow-sm">
+                  <span className="font-extrabold text-sm text-[#FF5A1F]">AC</span>
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-[#F1F4F8] tracking-tight">Production Platform Hub</h3>
@@ -112,7 +112,7 @@ export function HeroVisualComposition() {
                 <div className="p-5 rounded-2xl bg-[#172438]/90 border border-[#526984]/40 flex flex-col justify-between flex-1 min-h-[160px] relative overflow-hidden">
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2">
-                      <Activity className="w-4 h-4 text-[#35577D]" />
+                      <Activity className="w-4 h-4 text-[#FF5A1F]" />
                       <span className="text-xs font-bold text-[#F1F4F8] tracking-tight">System Throughput & Ingestion</span>
                     </div>
                     <span className="text-[11px] font-mono text-[#AAB7C7]">Live Feed</span>
@@ -123,8 +123,8 @@ export function HeroVisualComposition() {
                     <svg className="w-full h-full overflow-visible" viewBox="0 0 500 100" preserveAspectRatio="none">
                       <defs>
                         <linearGradient id="heroGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#35577D" stopOpacity="0.45" />
-                          <stop offset="100%" stopColor="#35577D" stopOpacity="0.0" />
+                          <stop offset="0%" stopColor="#FF5A1F" stopOpacity="0.45" />
+                          <stop offset="100%" stopColor="#FF5A1F" stopOpacity="0.0" />
                         </linearGradient>
                       </defs>
                       <path
@@ -134,13 +134,13 @@ export function HeroVisualComposition() {
                       <path
                         d="M0,70 Q60,30 120,45 T240,30 T360,50 T440,20 T500,35"
                         fill="none"
-                        stroke="#35577D"
+                        stroke="#FF5A1F"
                         strokeWidth="2.5"
                         strokeLinecap="round"
                       />
                       {/* Interactive Pulse Points */}
-                      <circle cx="240" cy="30" r="4" fill="#F1F4F8" stroke="#35577D" strokeWidth="2" />
-                      <circle cx="440" cy="20" r="4" fill="#F1F4F8" stroke="#35577D" strokeWidth="2" />
+                      <circle cx="240" cy="30" r="4" fill="#F1F4F8" stroke="#FF5A1F" strokeWidth="2" />
+                      <circle cx="440" cy="20" r="4" fill="#F1F4F8" stroke="#FF5A1F" strokeWidth="2" />
                     </svg>
                   </div>
 
@@ -156,14 +156,14 @@ export function HeroVisualComposition() {
                 <div>
                   <div className="flex items-center justify-between pb-3 border-b border-[#526984]/30 mb-3">
                     <div className="flex items-center gap-1.5 text-xs font-mono text-[#AAB7C7]">
-                      <Terminal className="w-3.5 h-3.5 text-[#35577D]" />
+                      <Terminal className="w-3.5 h-3.5 text-[#FF5A1F]" />
                       <span>deploy.config.ts</span>
                     </div>
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#1B2A40] text-[#81C784]">Synced</span>
                   </div>
 
                   <div className="font-mono text-[11px] leading-relaxed text-[#AAB7C7] space-y-1.5">
-                    <p><span className="text-[#35577D]">const</span> <span className="text-[#F1F4F8]">service</span> = {'{'}</p>
+                    <p><span className="text-[#FF5A1F]">const</span> <span className="text-[#F1F4F8]">service</span> = {'{'}</p>
                     <p className="pl-3">framework: <span className="text-[#81C784]">&apos;React + TypeScript&apos;</span>,</p>
                     <p className="pl-3">hosting: <span className="text-[#81C784]">&apos;AVIO Managed Edge&apos;</span>,</p>
                     <p className="pl-3">ssl: <span className="text-[#81C784]">&apos;Automated Zero-Touch&apos;</span>,</p>

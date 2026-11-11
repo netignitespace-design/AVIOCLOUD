@@ -16,10 +16,10 @@ export function ThemeToggle({ className = '', showLabel = false }: ThemeTogglePr
       onClick={toggleTheme}
       aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-      className={`inline-flex items-center justify-center gap-2 px-3 py-2 rounded-full border transition-all duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#35577D] focus-visible:ring-offset-2 ${
+      className={`inline-flex items-center justify-center gap-2 px-3 py-2 rounded-full border transition-all duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A1F] focus-visible:ring-offset-2 ${
         isDark
-          ? 'bg-[#141E30] border-[#526984]/40 text-[#AAB7C7] hover:text-[#F1F4F8] hover:border-[#35577D] hover:bg-[#1B2A40] shadow-xs'
-          : 'bg-[#FFFFFF] border-[#D6DEE8] text-[#526174] hover:text-[#172438] hover:border-[#35577D] hover:bg-[#EDF1F5] shadow-xs'
+          ? 'bg-[#141E30] border-[#526984]/40 text-[#AAB7C7] hover:text-[#F1F4F8] hover:border-[#FF5A1F] hover:bg-[#1B2A40] shadow-xs'
+          : 'bg-[#FFFFFF] border-[#DCE3EB] text-[#526984] hover:text-[#172438] hover:border-[#FF5A1F] hover:bg-[#EDF1F5] shadow-xs'
       } ${className}`}
     >
       {isDark ? (

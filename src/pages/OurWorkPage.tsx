@@ -66,7 +66,7 @@ export function OurWorkPage() {
                 onClick={() => setSelectedCategory(category)}
                 className={`px-5 py-2 text-xs font-semibold rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   selectedCategory === category
-                    ? 'bg-light-text text-light-bg dark:bg-gradient-to-r dark:from-[#141E30] dark:to-[#35577D] dark:text-[#F1F4F8] dark:border dark:border-[#526984]/40 dark:shadow-sm'
+                    ? 'bg-[#FF5A1F] text-[#101827] font-bold shadow-xs'
                     : 'text-light-text-secondary dark:text-[#7F91A8] hover:text-light-text dark:hover:text-[#F1F4F8] hover:bg-light-surface dark:hover:bg-[#172438]'
                 }`}
               >
@@ -80,7 +80,7 @@ export function OurWorkPage() {
             {filteredProjects.map((project) => (
               <div
                 key={project.id}
-                className="group flex flex-col rounded-3xl overflow-hidden bg-light-surface dark:bg-[#172438]/80 border border-light-border dark:border-[#526984]/30 hover:border-[#35577D] dark:hover:border-[#35577D] transition-all duration-200 shadow-xs"
+                className="group flex flex-col rounded-3xl overflow-hidden bg-light-surface dark:bg-[#172438]/80 border border-light-border dark:border-[#526984]/30 hover:border-[#FF5A1F]/50 transition-all duration-200 shadow-xs"
               >
                 <div className="relative aspect-[16/10] overflow-hidden bg-[#E8EDF3] dark:bg-[#0C1421]">
                   <img
@@ -109,7 +109,7 @@ export function OurWorkPage() {
                     <span className="text-xs font-mono uppercase tracking-wider text-light-text-muted dark:text-[#7F91A8]">
                       {project.category}
                     </span>
-                    <h3 className="text-2xl font-bold text-light-text dark:text-[#F1F4F8] group-hover:text-[#35577D] dark:group-hover:text-white transition-colors">
+                    <h3 className="text-2xl font-bold text-light-text dark:text-[#F1F4F8] group-hover:text-[#FF5A1F] transition-colors">
                       {project.title}
                     </h3>
                     <p className="text-sm text-light-text-secondary dark:text-[#AAB7C7] leading-relaxed">
@@ -121,7 +121,7 @@ export function OurWorkPage() {
                     <button
                       type="button"
                       onClick={() => setActiveProjectModal(project.id)}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-light-text dark:text-[#F1F4F8] hover:text-[#35577D] dark:hover:text-[#AAB7C7] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-light-text dark:text-[#F1F4F8] hover:text-[#FF5A1F] transition-colors cursor-pointer"
                     >
                       <span>View Specifications</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
@@ -215,7 +215,7 @@ export function OurWorkPage() {
                 <ul className="space-y-2 text-xs">
                   {selectedModalProject.keyHighlights.map((highlight, idx) => (
                     <li key={idx} className="flex items-start gap-2.5 text-light-text-secondary dark:text-[#AAB7C7]">
-                      <CheckCircle2 className="w-4 h-4 text-[#35577D] dark:text-[#7F91A8] shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-[#FF5A1F] shrink-0 mt-0.5" />
                       <span>{highlight}</span>
                     </li>
                   ))}
@@ -228,7 +228,7 @@ export function OurWorkPage() {
                     href={selectedModalProject.liveUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-light-text dark:text-[#F1F4F8] hover:text-[#35577D]"
+                    className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-light-text dark:text-[#F1F4F8] hover:text-[#FF5A1F]"
                   >
                     <span>Visit Live Website</span>
                     <ExternalLink className="w-3.5 h-3.5" />

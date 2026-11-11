@@ -294,7 +294,7 @@ export function WebsiteDesignPage() {
     <>
       <SEOHead
         title="Website Design & Custom Development | AVIO CLOUD"
-        description="Professionally designed business websites from R7,000, dashboards & internal platforms from R15,000, and bespoke custom digital solutions tailored to your growth."
+        description="Professionally designed business websites from R7,000, dashboards & systems from R15,000, and bespoke custom digital solutions tailored to your growth."
         path="/website-design"
       />
 
@@ -362,26 +362,26 @@ export function WebsiteDesignPage() {
             >
               <div className="flex flex-col gap-6">
                 {/* Header & Icon */}
-                <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center justify-between gap-4 min-h-[32px]">
                   <div className="w-12 h-12 rounded-2xl bg-[#FFFFFF] dark:bg-[#1B2A40] border border-[#D6DEE8] dark:border-[#526984]/40 flex items-center justify-center text-[#172438] dark:text-[#F1F4F8] shadow-2xs group-hover:scale-105 transition-transform">
                     <Monitor className="w-6 h-6" />
                   </div>
-                  <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-3 py-1 rounded-full bg-[#EDF1F5] dark:bg-[#1B2A40] text-[#35577D] dark:text-[#AAB7C7] border border-[#D6DEE8] dark:border-[#526984]/40">
+                  <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-3 py-1 rounded-full bg-[#EDF1F5] dark:bg-[#1B2A40] text-[#172438] dark:text-[#AAB7C7] border border-[#D6DEE8] dark:border-[#526984]/40">
                     Established Brand
                   </span>
                 </div>
 
                 <div>
-                  <h3 className="text-2xl font-bold text-[#172438] dark:text-[#F1F4F8] mb-2.5">
+                  <h3 className="text-2xl font-bold text-[#172438] dark:text-[#F1F4F8] mb-2.5 min-h-[32px] sm:min-h-[64px] flex items-center">
                     Business Websites
                   </h3>
-                  <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
+                  <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed min-h-[60px] sm:min-h-[72px]">
                     Professionally designed websites built to establish your brand, communicate your value and help your business grow.
                   </p>
                 </div>
 
                 {/* Price Display */}
-                <div className="py-4 border-y border-[#D6DEE8] dark:border-[#526984]/30">
+                <div className="py-4 border-y border-[#D6DEE8] dark:border-[#526984]/30 min-h-[82px] flex flex-col justify-center">
                   <span className="text-[11px] text-[#758397] dark:text-[#7F91A8] uppercase tracking-wider font-mono block">
                     Starting Price
                   </span>
@@ -409,7 +409,7 @@ export function WebsiteDesignPage() {
                         key={example}
                         className="flex items-start gap-2.5 text-xs text-[#526174] dark:text-[#AAB7C7] leading-normal"
                       >
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#35577D] dark:bg-[#AAB7C7] mt-1.5 shrink-0" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#FF5A1F] mt-1.5 shrink-0" />
                         <span>{example}</span>
                       </li>
                     ))}
@@ -438,33 +438,33 @@ export function WebsiteDesignPage() {
               </div>
             </div>
 
-            {/* Card 2 — Dashboards & Internal Platforms */}
+            {/* Card 2 — Dashboards & Systems (Featured Card) */}
             <div
-              onClick={() => handleOpenInquiry('Dashboards & Internal Platforms')}
-              className="flex flex-col justify-between p-8 sm:p-9 rounded-3xl bg-[#FFFFFF] dark:bg-gradient-to-b dark:from-[#1B2A40] dark:to-[#141E30] border-2 border-[#35577D] dark:border-[#35577D]/80 hover:border-[#35577D] transition-all duration-200 shadow-xl dark:shadow-[#0C1421]/60 cursor-pointer group relative"
+              onClick={() => handleOpenInquiry('Dashboards & Systems')}
+              className="flex flex-col justify-between p-8 sm:p-9 rounded-3xl bg-[#FFFFFF] dark:bg-gradient-to-b dark:from-[#1B2A40] dark:to-[#141E30] border-2 border-[#FF5A1F] dark:border-[#FF5A1F] hover:border-[#E94B16] transition-all duration-200 shadow-xl dark:shadow-[#0C1421]/60 cursor-pointer group relative"
             >
               <div className="flex flex-col gap-6">
                 {/* Header & Icon */}
-                <div className="flex items-center justify-between gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-[#EDF1F5] dark:bg-[#223650] border border-[#D6DEE8] dark:border-[#526984]/50 flex items-center justify-center text-[#172438] dark:text-[#F1F4F8] shadow-2xs group-hover:scale-105 transition-transform">
+                <div className="flex items-center justify-between gap-4 min-h-[32px]">
+                  <div className="w-12 h-12 rounded-2xl bg-[#FFF0E9] dark:bg-[#223650] border border-[#FF5A1F]/30 dark:border-[#526984]/50 flex items-center justify-center text-[#FF5A1F] dark:text-[#F1F4F8] shadow-2xs group-hover:scale-105 transition-transform">
                     <LayoutDashboard className="w-6 h-6" />
                   </div>
-                  <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-3 py-1 rounded-full bg-[#35577D]/10 dark:bg-[#35577D]/30 text-[#35577D] dark:text-[#F1F4F8] border border-[#35577D]/30">
+                  <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-3 py-1 rounded-full bg-[#FFF0E9] dark:bg-[#FF5A1F]/20 text-[#C83B0B] dark:text-[#F1F4F8] border border-[#FF5A1F]/30">
                     Operations & Systems
                   </span>
                 </div>
 
                 <div>
-                  <h3 className="text-2xl font-bold text-[#172438] dark:text-[#F1F4F8] mb-2.5">
-                    Dashboards & Internal Platforms
+                  <h3 className="text-2xl font-bold text-[#172438] dark:text-[#F1F4F8] mb-2.5 min-h-[32px] sm:min-h-[64px] flex items-center">
+                    Dashboards & Systems
                   </h3>
-                  <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
+                  <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed min-h-[60px] sm:min-h-[72px]">
                     Custom-built business systems that simplify operations, centralise information and give your team better control over everyday processes.
                   </p>
                 </div>
 
                 {/* Price Display */}
-                <div className="py-4 border-y border-[#D6DEE8] dark:border-[#526984]/30">
+                <div className="py-4 border-y border-[#D6DEE8] dark:border-[#526984]/30 min-h-[82px] flex flex-col justify-center">
                   <span className="text-[11px] text-[#758397] dark:text-[#7F91A8] uppercase tracking-wider font-mono block">
                     Starting Price
                   </span>
@@ -492,7 +492,7 @@ export function WebsiteDesignPage() {
                         key={example}
                         className="flex items-start gap-2.5 text-xs text-[#526174] dark:text-[#AAB7C7] leading-normal"
                       >
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#35577D] dark:bg-[#AAB7C7] mt-1.5 shrink-0" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#FF5A1F] mt-1.5 shrink-0" />
                         <span>{example}</span>
                       </li>
                     ))}
@@ -511,7 +511,7 @@ export function WebsiteDesignPage() {
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    handleOpenInquiry('Dashboards & Internal Platforms');
+                    handleOpenInquiry('Dashboards & Systems');
                   }}
                   className="btn-mirage-primary w-full text-center justify-center cursor-pointer"
                 >
@@ -524,35 +524,35 @@ export function WebsiteDesignPage() {
             {/* Card 3 — Custom Digital Solutions */}
             <div
               onClick={() => handleOpenInquiry('Custom Digital Solutions')}
-              className="flex flex-col justify-between p-8 sm:p-9 rounded-3xl bg-[#F4F6F9] dark:bg-[#172438]/80 border border-[#D6DEE8] dark:border-[#526984]/30 hover:border-[#35577D] dark:hover:border-[#35577D] transition-all duration-200 shadow-xs cursor-pointer group"
+              className="flex flex-col justify-between p-8 sm:p-9 rounded-3xl bg-[#F4F6F9] dark:bg-[#172438]/80 border border-[#D6DEE8] dark:border-[#526984]/30 hover:border-[#FF5A1F] dark:hover:border-[#FF5A1F] transition-all duration-200 shadow-xs cursor-pointer group"
             >
               <div className="flex flex-col gap-6">
                 {/* Header & Icon */}
-                <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center justify-between gap-4 min-h-[32px]">
                   <div className="w-12 h-12 rounded-2xl bg-[#FFFFFF] dark:bg-[#1B2A40] border border-[#D6DEE8] dark:border-[#526984]/40 flex items-center justify-center text-[#172438] dark:text-[#F1F4F8] shadow-2xs group-hover:scale-105 transition-transform">
                     <Code2 className="w-6 h-6" />
                   </div>
-                  <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-3 py-1 rounded-full bg-[#EDF1F5] dark:bg-[#1B2A40] text-[#35577D] dark:text-[#AAB7C7] border border-[#D6DEE8] dark:border-[#526984]/40">
+                  <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-3 py-1 rounded-full bg-[#EDF1F5] dark:bg-[#1B2A40] text-[#172438] dark:text-[#AAB7C7] border border-[#D6DEE8] dark:border-[#526984]/40">
                     Bespoke & SaaS
                   </span>
                 </div>
 
                 <div>
-                  <h3 className="text-2xl font-bold text-[#172438] dark:text-[#F1F4F8] mb-2.5">
+                  <h3 className="text-2xl font-bold text-[#172438] dark:text-[#F1F4F8] mb-2.5 min-h-[32px] sm:min-h-[64px] flex items-center">
                     Custom Digital Solutions
                   </h3>
-                  <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed">
+                  <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed min-h-[60px] sm:min-h-[72px]">
                     For businesses with specialised requirements that need tailored software, advanced functionality or unique digital experiences.
                   </p>
                 </div>
 
                 {/* Price Display */}
-                <div className="py-4 border-y border-[#D6DEE8] dark:border-[#526984]/30">
+                <div className="py-4 border-y border-[#D6DEE8] dark:border-[#526984]/30 min-h-[82px] flex flex-col justify-center">
                   <span className="text-[11px] text-[#758397] dark:text-[#7F91A8] uppercase tracking-wider font-mono block">
-                    Pricing
+                    Tailored Scope
                   </span>
                   <div className="flex items-baseline gap-2 mt-1">
-                    <span className="text-3xl font-extrabold text-[#172438] dark:text-[#F1F4F8]">
+                    <span className="text-3xl font-extrabold text-[#172438] dark:text-[#F1F4F8] whitespace-nowrap">
                       Custom Quote
                     </span>
                   </div>
@@ -575,7 +575,7 @@ export function WebsiteDesignPage() {
                         key={example}
                         className="flex items-start gap-2.5 text-xs text-[#526174] dark:text-[#AAB7C7] leading-normal"
                       >
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#35577D] dark:bg-[#AAB7C7] mt-1.5 shrink-0" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#FF5A1F] mt-1.5 shrink-0" />
                         <span>{example}</span>
                       </li>
                     ))}
@@ -637,9 +637,9 @@ export function WebsiteDesignPage() {
                         From R7,000
                       </span>
                     </th>
-                    <th className="py-4 px-5 text-xs font-bold uppercase tracking-wider text-[#35577D] dark:text-[#F1F4F8] w-1/5 text-center bg-[#35577D]/10 dark:bg-[#35577D]/20">
-                      Dashboards & Platforms
-                      <span className="block text-[10px] font-normal text-[#35577D] dark:text-[#AAB7C7]">
+                    <th className="py-4 px-5 text-xs font-bold uppercase tracking-wider text-[#FF5A1F] dark:text-[#FF5A1F] w-1/5 text-center bg-[#FF5A1F]/10 dark:bg-[#FF5A1F]/20">
+                      Dashboards & Systems
+                      <span className="block text-[10px] font-normal text-[#C83B0B] dark:text-[#AAB7C7]">
                         From R15,000
                       </span>
                     </th>
@@ -658,7 +658,7 @@ export function WebsiteDesignPage() {
                       <tr className="bg-[#F4F6F9]/90 dark:bg-[#1B2A40]/70 border-t border-[#D6DEE8] dark:border-[#526984]/40">
                         <td
                           colSpan={4}
-                          className="py-3 px-6 text-xs font-extrabold uppercase tracking-widest text-[#35577D] dark:text-[#AAB7C7] sticky left-0 z-10 bg-[#F4F6F9]/90 dark:bg-[#1B2A40]/70"
+                          className="py-3 px-6 text-xs font-extrabold uppercase tracking-widest text-[#FF5A1F] dark:text-[#FF5A1F] sticky left-0 z-10 bg-[#F4F6F9]/90 dark:bg-[#1B2A40]/70"
                         >
                           {catGroup.category}
                         </td>
@@ -675,7 +675,7 @@ export function WebsiteDesignPage() {
                           <td className="py-3.5 px-5 text-center text-xs">
                             {renderStatusBadge(row.websites)}
                           </td>
-                          <td className="py-3.5 px-5 text-center text-xs bg-[#35577D]/5 dark:bg-[#35577D]/10">
+                          <td className="py-3.5 px-5 text-center text-xs bg-[#FF5A1F]/5 dark:bg-[#FF5A1F]/10">
                             {renderStatusBadge(row.dashboards)}
                           </td>
                           <td className="py-3.5 px-5 text-center text-xs">
@@ -848,8 +848,6 @@ export function WebsiteDesignPage() {
           </div>
         </div>
       </section>
-
-
 
       {/* Design Services Inquiry Modal */}
       <DesignInquiryModal

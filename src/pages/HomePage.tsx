@@ -103,10 +103,10 @@ function HeroTypewriter() {
       </span>
 
       <span className="row-start-1 col-start-1 inline-flex items-baseline">
-        <span className="text-[#35577D] dark:text-[#AAB7C7]">{displayedText}</span>
+        <span className="text-[#FF5A1F] dark:text-[#FF5A1F] font-bold">{displayedText}</span>
         <span
           aria-hidden="true"
-          className="inline-block w-[2.5px] sm:w-[3px] lg:w-[3.5px] h-[0.84em] bg-light-text dark:bg-[#F1F4F8] ml-1 sm:ml-1.5 align-baseline animate-cursor-blink"
+          className="inline-block w-[2.5px] sm:w-[3px] lg:w-[3.5px] h-[0.84em] bg-[#FF5A1F] ml-1 sm:ml-1.5 align-baseline animate-cursor-blink"
         />
       </span>
     </span>
@@ -142,7 +142,7 @@ export function HomePage() {
             className="flex flex-col items-center text-center max-w-4xl mx-auto mb-10 sm:mb-12"
           >
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-light-surface dark:bg-[#1B2A40]/90 border border-light-border dark:border-[#526984]/40 text-xs font-mono font-medium text-light-text-secondary dark:text-[#AAB7C7] tracking-wider uppercase mb-5 shadow-xs">
-              <span className="w-2 h-2 rounded-full bg-[#81C784]" />
+              <span className="w-2 h-2 rounded-full bg-[#FF5A1F]" />
               <span>DIGITAL SOLUTIONS FOR BUSINESS</span>
             </div>
 
@@ -212,25 +212,25 @@ export function HomePage() {
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-5 h-5 rounded-full bg-[#35577D]/20 dark:bg-[#35577D]/40 flex items-center justify-center text-[#35577D] dark:text-[#81C784]">
+                  <div className="w-5 h-5 rounded-full bg-[#FF5A1F]/15 text-[#FF5A1F] flex items-center justify-center font-bold">
                     <Check className="w-3 h-3" />
                   </div>
                   <span className="text-xs font-medium text-light-text dark:text-[#F1F4F8]">No template shortcuts</span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <div className="w-5 h-5 rounded-full bg-[#35577D]/20 dark:bg-[#35577D]/40 flex items-center justify-center text-[#35577D] dark:text-[#81C784]">
+                  <div className="w-5 h-5 rounded-full bg-[#FF5A1F]/15 text-[#FF5A1F] flex items-center justify-center font-bold">
                     <Check className="w-3 h-3" />
                   </div>
                   <span className="text-xs font-medium text-light-text dark:text-[#F1F4F8]">Direct founder communication</span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <div className="w-5 h-5 rounded-full bg-[#35577D]/20 dark:bg-[#35577D]/40 flex items-center justify-center text-[#35577D] dark:text-[#81C784]">
+                  <div className="w-5 h-5 rounded-full bg-[#FF5A1F]/15 text-[#FF5A1F] flex items-center justify-center font-bold">
                     <Check className="w-3 h-3" />
                   </div>
                   <span className="text-xs font-medium text-light-text dark:text-[#F1F4F8]">Fast, dependable hosting</span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <div className="w-5 h-5 rounded-full bg-[#35577D]/20 dark:bg-[#35577D]/40 flex items-center justify-center text-[#35577D] dark:text-[#81C784]">
+                  <div className="w-5 h-5 rounded-full bg-[#FF5A1F]/15 text-[#FF5A1F] flex items-center justify-center font-bold">
                     <Check className="w-3 h-3" />
                   </div>
                   <span className="text-xs font-medium text-light-text dark:text-[#F1F4F8]">Continuous ongoing support</span>
@@ -269,7 +269,7 @@ export function HomePage() {
 
             {/* Content Column */}
             <div className="lg:col-span-6 flex flex-col items-start gap-4 sm:gap-5 order-1 lg:order-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-light-surface dark:bg-[#172438] border border-light-border dark:border-[#526984]/40 text-xs font-mono text-[#35577D] dark:text-[#AAB7C7]">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-light-surface dark:bg-[#172438] border border-light-border dark:border-[#526984]/40 text-xs font-mono font-bold text-[#FF5A1F]">
                 <Globe className="w-3.5 h-3.5" />
                 <span>01 · WEB DESIGN & DEVELOPMENT</span>
               </div>
@@ -284,15 +284,15 @@ export function HomePage() {
 
               <ul className="space-y-2.5 text-xs sm:text-sm text-light-text-secondary dark:text-[#AAB7C7] pt-1">
                 <li className="flex items-center gap-2.5">
-                  <Check className="w-4 h-4 text-[#81C784] shrink-0" />
+                  <Check className="w-4 h-4 text-[#FF5A1F] shrink-0" />
                   <span>Custom responsive layouts optimized across all modern viewports</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Check className="w-4 h-4 text-[#81C784] shrink-0" />
+                  <Check className="w-4 h-4 text-[#FF5A1F] shrink-0" />
                   <span>High-speed performance scores with sub-second asset delivery</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Check className="w-4 h-4 text-[#81C784] shrink-0" />
+                  <Check className="w-4 h-4 text-[#FF5A1F] shrink-0" />
                   <span>Integrated client inquiry routing & frictionless conversion funnels</span>
                 </li>
               </ul>
@@ -313,7 +313,7 @@ export function HomePage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
             {/* Content Column */}
             <div className="lg:col-span-6 flex flex-col items-start gap-4 sm:gap-5">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-light-surface dark:bg-[#172438] border border-light-border dark:border-[#526984]/40 text-xs font-mono text-[#35577D] dark:text-[#AAB7C7]">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-light-surface dark:bg-[#172438] border border-light-border dark:border-[#526984]/40 text-xs font-mono font-bold text-[#FF5A1F]">
                 <Layers className="w-3.5 h-3.5" />
                 <span>02 · CUSTOM SOFTWARE & PLATFORMS</span>
               </div>
@@ -328,15 +328,15 @@ export function HomePage() {
 
               <ul className="space-y-2.5 text-xs sm:text-sm text-light-text-secondary dark:text-[#AAB7C7] pt-1">
                 <li className="flex items-center gap-2.5">
-                  <Check className="w-4 h-4 text-[#81C784] shrink-0" />
+                  <Check className="w-4 h-4 text-[#FF5A1F] shrink-0" />
                   <span>Role-based access control (Admin, Client, Team portals)</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Check className="w-4 h-4 text-[#81C784] shrink-0" />
+                  <Check className="w-4 h-4 text-[#FF5A1F] shrink-0" />
                   <span>Custom API integrations, payment processing, and accounting bridges</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Check className="w-4 h-4 text-[#81C784] shrink-0" />
+                  <Check className="w-4 h-4 text-[#FF5A1F] shrink-0" />
                   <span>PostgreSQL database architectures built for security & scale</span>
                 </li>
               </ul>
@@ -367,7 +367,7 @@ export function HomePage() {
 
             {/* Content Column */}
             <div className="lg:col-span-6 flex flex-col items-start gap-4 sm:gap-5 order-1 lg:order-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-light-surface dark:bg-[#172438] border border-light-border dark:border-[#526984]/40 text-xs font-mono text-[#35577D] dark:text-[#AAB7C7]">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-light-surface dark:bg-[#172438] border border-light-border dark:border-[#526984]/40 text-xs font-mono font-bold text-[#FF5A1F]">
                 <Server className="w-3.5 h-3.5" />
                 <span>03 · MANAGED HOSTING & SUPPORT</span>
               </div>
@@ -382,15 +382,15 @@ export function HomePage() {
 
               <ul className="space-y-2.5 text-xs sm:text-sm text-light-text-secondary dark:text-[#AAB7C7] pt-1">
                 <li className="flex items-center gap-2.5">
-                  <Check className="w-4 h-4 text-[#81C784] shrink-0" />
+                  <Check className="w-4 h-4 text-[#FF5A1F] shrink-0" />
                   <span>99.98% uptime guarantee on premium global cloud infrastructure</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Check className="w-4 h-4 text-[#81C784] shrink-0" />
+                  <Check className="w-4 h-4 text-[#FF5A1F] shrink-0" />
                   <span>Continuous 60-second automated health & firewall monitoring</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Check className="w-4 h-4 text-[#81C784] shrink-0" />
+                  <Check className="w-4 h-4 text-[#FF5A1F] shrink-0" />
                   <span>Direct developer support for content updates and technical requests</span>
                 </li>
               </ul>

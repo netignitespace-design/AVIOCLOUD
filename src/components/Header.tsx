@@ -99,31 +99,34 @@ export function Header() {
           <Link
             href="/"
             onClick={() => setMobileMenuOpen(false)}
-            className="flex items-center group whitespace-nowrap shrink-0 text-lg font-black tracking-tight text-[#172438] dark:text-[#F1F4F8] rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#35577D]"
+            className="flex items-center group whitespace-nowrap shrink-0 text-lg font-black tracking-tight text-[#172438] dark:text-[#F1F4F8] rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A1F]"
             aria-label="AVIOCLOUD Home"
           >
-            <span className="tracking-tight hover:text-[#35577D] dark:hover:text-[#AAB7C7] transition-colors">
+            <span className="tracking-tight hover:text-[#FF5A1F] dark:hover:text-[#FF5A1F] transition-colors">
               AVIOCLOUD
             </span>
           </Link>
 
           {/* Zone 2: Navigation Links */}
-          <nav className="hidden md:flex items-center gap-8 text-sm font-medium" aria-label="Main Navigation">
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium" aria-label="Main Navigation">
             {navLinks.map((link) => {
               const active = isActive(link.href);
               return (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`relative whitespace-nowrap shrink-0 transition-colors py-1 text-sm tracking-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#35577D] rounded ${
+                  className={`relative whitespace-nowrap shrink-0 transition-all duration-300 py-2 px-3 text-sm tracking-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A1F] rounded ${
                     active
                       ? 'text-[#172438] dark:text-[#F1F4F8] font-bold'
                       : 'text-[#526174] dark:text-[#AAB7C7] hover:text-[#172438] dark:hover:text-[#F1F4F8]'
                   }`}
                 >
-                  <span>{link.label}</span>
+                  <span className="relative z-10">{link.label}</span>
                   {active && (
-                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#35577D] dark:bg-[#35577D] rounded-full shadow-[0_0_8px_rgba(53,87,125,0.6)]" />
+                    <span
+                      className="absolute bottom-[-2px] left-1/2 -translate-x-1/2 w-[130%] h-3.5 bg-[#FF5A1F]/30 dark:bg-[#FF5A1F]/45 rounded-full blur-md pointer-events-none transition-all duration-300 -z-0"
+                      aria-hidden="true"
+                    />
                   )}
                 </Link>
               );
@@ -193,7 +196,7 @@ export function Header() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 text-[#526174] dark:text-[#AAB7C7] hover:text-[#172438] dark:hover:text-[#F1F4F8] focus-visible:ring-2 focus-visible:ring-[#35577D] rounded-full transition-colors cursor-pointer"
+              className="p-2 text-[#526174] dark:text-[#AAB7C7] hover:text-[#172438] dark:hover:text-[#F1F4F8] focus-visible:ring-2 focus-visible:ring-[#FF5A1F] rounded-full transition-colors cursor-pointer"
               aria-expanded={mobileMenuOpen}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             >
