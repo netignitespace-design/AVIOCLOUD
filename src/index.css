@@ -466,7 +466,7 @@ select:focus-visible {
 
 .dark .btn-mirage-secondary {
   background-color: #141E30;
-  border: 1px solid #526984;
+  border: 1px solid rgba(82, 105, 132, 0.4);
   box-shadow: 0 2px 8px -1px rgba(12, 20, 33, 0.4);
   color: #F1F4F8;
 }
