@@ -122,12 +122,7 @@ export function Header() {
                   }`}
                 >
                   <span className="relative z-10">{link.label}</span>
-                  {active && (
-                    <span
-                      className="absolute bottom-[-2px] left-1/2 -translate-x-1/2 w-[130%] h-3.5 bg-[#FF5A1F]/30 dark:bg-[#FF5A1F]/45 rounded-full blur-md pointer-events-none transition-all duration-300 -z-0"
-                      aria-hidden="true"
-                    />
-                  )}
+
                 </Link>
               );
             })}

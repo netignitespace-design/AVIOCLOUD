@@ -229,16 +229,6 @@ export function ContactPage() {
                   <span>Email Us</span>
                   <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </a>
-
-                {/* Phone Pill */}
-                <a
-                  href="tel:+27692410916"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#EDF1F5] dark:bg-[#1B2A40] hover:bg-[#D6DEE8] dark:hover:bg-[#223650] text-[#172438] dark:text-[#F1F4F8] border border-[#D6DEE8] dark:border-[#526984]/40 text-xs font-semibold transition-all cursor-pointer group"
-                >
-                  <Phone className="w-4 h-4" />
-                  <span>Call Us (069 241 0916)</span>
-                  <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </a>
               </div>
             </div>
 
