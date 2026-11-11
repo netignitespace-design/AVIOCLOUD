@@ -88,10 +88,10 @@ export function Header() {
       <div
         className={`max-w-7xl mx-auto rounded-full transition-all duration-300 ease-out border backdrop-blur-xl ${
           mobileMenuOpen
-            ? 'bg-[#FFFFFF]/90 dark:bg-[#101827]/90 border-[#D6DEE8] dark:border-[#526984]/50 shadow-xl'
+            ? 'bg-[#FFFFFF]/95 dark:bg-[#101827]/95 border-[#D6DEE8] dark:border-[#526984]/60 shadow-xl'
             : scrolled
-            ? 'bg-[#FFFFFF]/75 dark:bg-[#101827]/80 border-[#D6DEE8]/70 dark:border-[#526984]/35 shadow-lg shadow-[#172438]/5 dark:shadow-[#0C1421]/30'
-            : 'bg-[#FFFFFF]/50 dark:bg-[#101827]/50 border-[#D6DEE8]/40 dark:border-[#526984]/25 shadow-xs'
+            ? 'bg-[#FFFFFF]/88 dark:bg-[#101827]/90 border-[#D6DEE8]/80 dark:border-[#526984]/45 shadow-lg shadow-[#172438]/5 dark:shadow-[#0C1421]/30'
+            : 'bg-[#FFFFFF]/75 dark:bg-[#101827]/75 border-[#D6DEE8]/50 dark:border-[#526984]/35 shadow-xs'
         }`}
       >
         <div className="flex items-center justify-between gap-8 h-16 px-6">

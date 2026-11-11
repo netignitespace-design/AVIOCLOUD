@@ -61,8 +61,8 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/affiliates" className="text-emerald-600 dark:text-emerald-400 font-medium hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors">
-                  Become an Affiliate (20%)
+                <Link href="/affiliates" className="hover:text-[#172438] dark:hover:text-[#F1F4F8] transition-colors">
+                  Become an Affiliate
                 </Link>
               </li>
               <li>

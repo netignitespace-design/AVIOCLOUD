@@ -14,8 +14,12 @@
   --bg-soft: #F9FAFC;
   
   --accent-primary: #FF5A1F;
+  --accent-gradient: linear-gradient(135deg, #FF702E 0%, #FF5A1F 50%, #D94313 100%);
+  --accent-gradient-hover: linear-gradient(135deg, #E94B16 0%, #D94313 50%, #A8320C 100%);
   --accent-hover: #E94B16;
-  --accent-deep: #C83B0B;
+  --accent-deep: #D94313;
+  --accent-burnt: #D94313;
+  --accent-ember: #A8320C;
   --accent-soft: #FFF0E9;
   --accent-secondary: #526984;
   
@@ -363,15 +367,15 @@ select:focus-visible {
   gap: 0.5rem;
   padding: 0.875rem 1.75rem;
   border-radius: 9999px;
-  background-color: #FF5A1F;
+  background: linear-gradient(135deg, #FF702E 0%, #FF5A1F 50%, #D94313 100%);
   border: 1px solid #FF5A1F;
-  box-shadow: 0 4px 14px -2px rgba(255, 90, 31, 0.35);
+  box-shadow: 0 4px 14px -2px rgba(217, 67, 19, 0.35);
   color: #101827;
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s ease, border-color 0.2s ease;
   cursor: pointer;
   text-decoration: none;
   user-select: none;
@@ -379,13 +383,15 @@ select:focus-visible {
 }
 .btn-mirage-primary:hover {
   transform: translateY(-1.5px);
-  background-color: #E94B16;
-  border-color: #E94B16;
-  box-shadow: 0 8px 22px -2px rgba(233, 75, 22, 0.45);
+  background: linear-gradient(135deg, #E94B16 0%, #D94313 50%, #A8320C 100%);
+  border-color: #D94313;
+  box-shadow: 0 8px 22px -2px rgba(217, 67, 19, 0.45);
   color: #101827;
 }
 .btn-mirage-primary:active {
   transform: translateY(0.5px) scale(0.985);
+  background: #A8320C;
+  border-color: #A8320C;
 }
 .btn-mirage-primary:focus-visible {
   outline: 2px solid #FF5A1F;
@@ -399,16 +405,16 @@ select:focus-visible {
 }
 
 .dark .btn-mirage-primary {
-  background-color: #FF5A1F;
+  background: linear-gradient(135deg, #FF702E 0%, #FF5A1F 50%, #D94313 100%);
   border: 1px solid #FF5A1F;
-  box-shadow: 0 4px 16px -2px rgba(255, 90, 31, 0.4);
+  box-shadow: 0 4px 16px -2px rgba(217, 67, 19, 0.4);
   color: #101827;
 }
 .dark .btn-mirage-primary:hover {
   transform: translateY(-1.5px);
-  background-color: #E94B16;
-  border-color: #E94B16;
-  box-shadow: 0 8px 26px -2px rgba(233, 75, 22, 0.5);
+  background: linear-gradient(135deg, #E94B16 0%, #D94313 50%, #A8320C 100%);
+  border-color: #D94313;
+  box-shadow: 0 8px 26px -2px rgba(217, 67, 19, 0.5);
   color: #101827;
 }
 
