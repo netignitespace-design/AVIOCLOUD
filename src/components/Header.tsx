@@ -40,7 +40,7 @@ export function Header() {
 
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth >= 768) {
+      if (window.innerWidth >= 1024) {
         setMobileMenuOpen(false);
       }
     };
@@ -108,7 +108,7 @@ export function Header() {
           </Link>
 
           {/* Zone 2: Navigation Links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium" aria-label="Main Navigation">
+          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium" aria-label="Main Navigation">
             {navLinks.map((link) => {
               const active = isActive(link.href);
               return (
@@ -134,7 +134,7 @@ export function Header() {
           </nav>
 
           {/* Zone 3: Controls (Theme Toggle & Login / Portal) */}
-          <div className="hidden md:flex items-center gap-3 shrink-0">
+          <div className="hidden lg:flex items-center gap-3 shrink-0">
             <ThemeToggle />
 
             {(() => {
@@ -191,7 +191,7 @@ export function Header() {
           </div>
 
           {/* Mobile Header: Theme Toggle + Hamburger Button */}
-          <div className="flex md:hidden items-center gap-2">
+          <div className="flex lg:hidden items-center gap-2">
             <ThemeToggle />
             <button
               type="button"
@@ -217,7 +217,7 @@ export function Header() {
               role="dialog"
               aria-modal="true"
               aria-label="Mobile Navigation"
-              className="fixed inset-x-0 top-16 bottom-0 z-40 bg-[#FFFFFF] dark:bg-[#101827] border-b border-[#D6DEE8] dark:border-[#526984]/40 flex flex-col p-6 pb-12 overflow-y-auto overscroll-contain md:hidden animate-in fade-in duration-200"
+              className="fixed inset-x-0 top-16 bottom-0 z-40 bg-[#FFFFFF] dark:bg-[#101827] border-b border-[#D6DEE8] dark:border-[#526984]/40 flex flex-col p-6 pb-12 overflow-y-auto overscroll-contain lg:hidden animate-in fade-in duration-200"
               style={{
                 height: 'calc(100dvh - 4rem)',
                 maxHeight: 'calc(100dvh - 4rem)',

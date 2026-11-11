@@ -436,13 +436,16 @@ select:focus-visible {
 }
 .btn-mirage-secondary:hover {
   transform: translateY(-1.5px);
-  background-color: #EDF1F5;
-  border-color: #526984;
-  box-shadow: 0 6px 16px -2px rgba(23, 36, 56, 0.12);
-  color: #172438;
+  background-color: #FF5A1F;
+  border-color: #FF5A1F;
+  box-shadow: 0 6px 20px -2px rgba(255, 90, 31, 0.4);
+  color: #101827;
 }
 .btn-mirage-secondary:active {
   transform: translateY(0.5px) scale(0.985);
+  background-color: #E94B16;
+  border-color: #E94B16;
+  color: #101827;
 }
 .btn-mirage-secondary:focus-visible {
   outline: 2px solid #FF5A1F;
@@ -463,10 +466,10 @@ select:focus-visible {
 }
 .dark .btn-mirage-secondary:hover {
   transform: translateY(-1.5px);
-  background-color: #1B2A40;
-  border-color: #AAB7C7;
-  box-shadow: 0 6px 18px -2px rgba(12, 20, 33, 0.6);
-  color: #F1F4F8;
+  background-color: #FF5A1F;
+  border-color: #FF5A1F;
+  box-shadow: 0 6px 22px -2px rgba(255, 90, 31, 0.45);
+  color: #101827;
 }
 
 /* Outline Capsule Button */
