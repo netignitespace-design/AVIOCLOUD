@@ -1,6 +1,0 @@
-{
-  "summary":  "Phased execution plan for auditing and connecting all admin and portal features to real database records, removing mock data, and streamlining the Admin Overview dashboard.",
-  "updatedAt":  "2026-11-08T01:58:06.757261135Z",
-  "requestFeedback":  true,
-  "userFacing":  true
-}

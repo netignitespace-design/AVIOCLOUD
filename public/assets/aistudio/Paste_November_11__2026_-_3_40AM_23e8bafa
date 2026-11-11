@@ -1,0 +1,921 @@
+# AVIO CLOUD — Complete Onboarding Redesign, Customer Journey & Paystack Payment Integration
+
+## Project Objective
+
+Redesign and implement the complete AVIO CLOUD customer onboarding and payment experience.
+
+The new experience must be:
+
+- Modern, premium and visually impressive.
+- Simple and intuitive, with minimal friction.
+- Fully functional from service selection through payment and onboarding completion.
+- Optimised for mobile and desktop.
+- Integrated with the existing Supabase database, CRM, Finance system and Client Portal.
+- Powered by **Paystack as the payment gateway**.
+- Secure, reliable and ready for production deployment.
+
+This is both a frontend redesign and a functional backend implementation.
+
+**Important: Audit the existing application before making changes. Do not rebuild existing systems unnecessarily or compromise existing functionality.**
+
+---
+
+# 1. Initial System Audit
+
+Before implementation, inspect the existing AVIO CLOUD architecture.
+
+Identify:
+
+- Current onboarding and registration components.
+- Existing service selection and enquiry flows.
+- Current invoice and payment logic.
+- Existing Yoco integration, if present.
+- Supabase database tables and relationships.
+- Current authentication and account provisioning.
+- CRM lead and customer creation workflows.
+- Client Portal invitation and activation processes.
+- Existing Admin, Client and Affiliate Portal functionality.
+- Existing notification and email infrastructure.
+
+Produce a short internal implementation plan before modifying the system.
+
+### Payment gateway migration
+
+AVIO CLOUD is moving from Yoco to Paystack.
+
+Requirements:
+
+- Paystack must become the payment provider for new transactions.
+- Remove Yoco from new checkout and payment workflows.
+- Replace Yoco-specific frontend and backend integration logic where necessary.
+- Preserve historical Yoco transaction records for accounting and audit purposes.
+- Do not delete historical invoices, payments or customer financial records.
+- Do not leave two competing payment gateways in the new checkout experience.
+- Use a clean payment-provider architecture that can be maintained in the future.
+
+Do not assume that Paystack is already configured. Identify the credentials and dashboard settings required for activation.
+
+---
+
+# 2. Separate the Two Customer Journeys
+
+There must be two distinct onboarding experiences.
+
+## Journey A — Managed Services: Select, Register & Pay
+
+This journey is for customers purchasing fixed-price Managed Services packages.
+
+The customer should be able to:
+
+1. Select a package.
+2. Review the package.
+3. Enter essential details.
+4. Review their order.
+5. Proceed to secure Paystack checkout.
+6. Complete payment.
+7. Complete the remaining onboarding information.
+8. Receive confirmation.
+9. Access their Client Portal once the account and service are appropriately provisioned.
+
+The objective is to make the purchase process feel like a modern SaaS checkout.
+
+Do not force customers through a lengthy registration process before payment.
+
+## Journey B — Design & Custom Projects: Project Enquiry
+
+Customers interested in websites, dashboards, internal platforms, integrations or custom development must continue through the existing enquiry process.
+
+The journey should be:
+
+1. Select the project category.
+2. Provide a short description of the project.
+3. Enter contact details.
+4. Submit the enquiry.
+
+The enquiry must be saved in the existing CRM and enter the appropriate pipeline stage.
+
+The AVIO CLOUD team will handle discovery, quotations, approvals, invoicing and payment.
+
+**Do not introduce mandatory upfront checkout for custom projects. Do not disrupt the existing sales process.**
+
+---
+
+# 3. Managed Services — Modern Package Selection
+
+Create a clean package-selection experience.
+
+Use the existing approved Managed Services packages, prices, limits and inclusions.
+
+The currently approved package names and pricing are:
+
+| Package | Monthly price |
+|---|---:|
+| Managed Hosting | R200 |
+| Website Care | R1,000 |
+| Systems Management | R5,000 |
+
+Use the existing package specifications as the source of truth. Do not invent features, limits or commercial commitments.
+
+### Package selection interface
+
+Each package should display:
+
+- Package name.
+- Monthly price.
+- Short description.
+- Important inclusions.
+- A clear selection action.
+
+Requirements:
+
+- Make the selected package visually obvious.
+- Allow customers to compare packages easily.
+- Keep descriptions concise.
+- Avoid overcrowded pricing cards.
+- Make the selection experience work well on mobile.
+- Provide a clear way to change the selected package.
+
+Do not introduce new packages or modify existing commercial terms.
+
+---
+
+# 4. Managed Services — Simplified Registration Form
+
+The registration form should be significantly more modern and easier to complete.
+
+Avoid presenting customers with a large traditional form containing every possible field.
+
+Use a progressive, step-based form that requests information only when necessary.
+
+### Step 1 — Contact Information
+
+Request:
+
+- Full name.
+- Business name, where applicable.
+- Email address.
+- WhatsApp/mobile number.
+
+Requirements:
+
+- Clear labels.
+- Appropriate input types.
+- International phone-number handling.
+- Inline validation.
+- Helpful error messages.
+- No unnecessary fields.
+
+### Step 2 — Billing Information
+
+Request the information needed to issue a valid invoice.
+
+Include:
+
+- Individual or business billing selection.
+- Billing name.
+- Billing email.
+- Billing address and relevant billing details.
+- VAT number, where applicable.
+
+Only display additional fields when relevant.
+
+Do not make a VAT number mandatory for customers who do not have one.
+
+### Step 3 — Order Review
+
+Before payment, display a clear summary:
+
+- Selected package.
+- Monthly package price.
+- VAT amount, where applicable.
+- First invoice amount.
+- Billing frequency.
+- Relevant package terms.
+
+The customer must understand exactly what they are paying.
+
+Use the existing VAT and accounting configuration as the source of truth. Do not assume or silently change tax treatment.
+
+Make the total payable prominent.
+
+Include an appropriate terms-and-conditions acknowledgement.
+
+Allow customers to go backwards and change their information without losing previously entered details.
+
+---
+
+# 5. Paystack — Complete Payment Gateway Integration
+
+<badge color="success">Required payment provider: Paystack</badge>
+
+Paystack must be the payment gateway for all new direct Managed Services checkout transactions.
+
+Use the official Paystack documentation:
+
+- Accept Payments: https://paystack.com/docs/payments/accept-payments/
+- Transaction API: https://paystack.com/docs/api/transaction/
+- Verify Payments: https://paystack.com/docs/payments/verify-payments/
+- Webhooks: https://paystack.com/docs/payments/webhooks/
+
+Follow the current official documentation and supported South African account configuration.
+
+## 5.1 Preferred checkout method
+
+Use Paystack's secure hosted checkout flow.
+
+The intended experience:
+
+1. Customer reviews their order.
+2. Customer selects the payment action.
+3. AVIO CLOUD creates a pending order and invoice.
+4. The backend initializes a Paystack transaction.
+5. Paystack returns a secure checkout URL.
+6. The customer is redirected to Paystack.
+7. Customer completes payment.
+8. Paystack returns the customer to the AVIO CLOUD callback page.
+9. The backend verifies the transaction.
+10. The order and invoice are updated using verified payment information.
+
+Keep the payment experience simple and trustworthy.
+
+Do not collect or store card information directly in AVIO CLOUD.
+
+## 5.2 Backend transaction initialization
+
+All Paystack API requests must originate from the backend.
+
+Implement a secure server-side transaction initialization endpoint.
+
+The backend must:
+
+- Retrieve the correct customer record.
+- Retrieve the selected package from trusted database records.
+- Calculate the amount using server-side pricing.
+- Apply the correct VAT treatment.
+- Generate a unique transaction reference.
+- Associate the transaction with the relevant order and invoice.
+- Use the customer's verified email address.
+- Set the correct currency supported by the AVIO CLOUD Paystack account.
+- Set the correct callback URL.
+- Pass useful order identifiers through Paystack metadata.
+- Return only the required checkout information to the frontend.
+
+Never trust the amount, package price, VAT calculation or customer ownership supplied by the browser.
+
+Store API credentials in secure server-side environment variables.
+
+Never expose the Paystack secret key in frontend code, browser storage or public configuration.
+
+## 5.3 Currency and South African payment methods
+
+AVIO CLOUD operates in South Africa.
+
+Use ZAR as the intended checkout currency, subject to confirmation that the Paystack merchant account and selected integration support the required currency.
+
+Before production activation:
+
+- Confirm the account's supported currencies.
+- Confirm the available South African payment channels.
+- Configure only payment methods enabled for the AVIO CLOUD account.
+- Confirm the correct currency subunit conversion for transaction amounts.
+- Confirm the settlement and reporting configuration.
+
+Do not assume every payment method is available simply because it appears in generic Paystack documentation.
+
+## 5.4 Transaction verification
+
+Payment verification is mandatory.
+
+A customer returning to the AVIO CLOUD success page does not prove that payment was successful.
+
+Implement server-side verification using the Paystack transaction reference.
+
+Validate at minimum:
+
+- Transaction status is successful.
+- Transaction reference matches the pending AVIO CLOUD transaction.
+- Transaction amount matches the expected amount.
+- Currency matches the expected currency.
+- Transaction belongs to the correct order.
+- Transaction has not already been fulfilled.
+
+Only a successfully verified payment may mark an invoice as paid or trigger paid-service activation.
+
+## 5.5 Webhooks
+
+Implement a production-ready Paystack webhook endpoint.
+
+Listen for relevant transaction events, including successful charge notifications.
+
+Requirements:
+
+- Verify the webhook signature using Paystack's current documented signing method.
+- Validate the raw request body where required by the signing method.
+- Use secure signature comparison.
+- Reject invalid webhook requests.
+- Implement idempotent event processing.
+- Prevent duplicate invoice updates.
+- Prevent duplicate service activation.
+- Record processed webhook events.
+- Return the appropriate acknowledgement response.
+- Avoid long-running operations inside the webhook request.
+- Handle retry and duplicate event delivery safely.
+
+Use the current Paystack documentation for signature verification. Do not blindly copy outdated webhook examples if the current account uses a newer signing-secret format.
+
+Where the callback and webhook both report a payment, they must safely resolve to the same single payment record.
+
+## 5.6 Payment status handling
+
+Support the following states:
+
+| Status | Expected behaviour |
+|---|---|
+| Pending | Payment has been initiated but is not confirmed |
+| Successful | Verified payment; invoice can be marked paid |
+| Failed | Show a clear failure message and allow retry |
+| Abandoned | Preserve the pending order and allow checkout to be resumed |
+| Cancelled | Return the customer to a clear recovery state |
+| Reversed | Record the reversal and flag the transaction for review |
+
+Never mark a transaction successful because the customer clicked a button or visited a URL.
+
+Do not create duplicate orders or invoices when a customer retries payment.
+
+## 5.7 Payment experience and recovery
+
+Create clear payment states.
+
+**Before payment:**
+- Show the order summary.
+- Display the amount payable.
+- Provide a clear Pay Securely action.
+
+**During checkout:**
+- Prevent duplicate payment initiation.
+- Show a clear processing state.
+- Do not let the customer accidentally submit the same order multiple times.
+
+**After successful payment:**
+- Confirm that payment has been verified.
+- Display the order confirmation.
+- Continue to the remaining onboarding steps.
+
+**After failed or cancelled payment:**
+- Explain what happened in simple language.
+- Keep the customer's details and order.
+- Provide a retry action.
+- Avoid forcing the customer to start registration again.
+
+**If verification is delayed:**
+- Display a payment-pending message.
+- Do not show a false success state.
+- Allow the backend to reconcile the transaction through webhook or verification.
+- Update the customer experience when the final status is available.
+
+---
+
+# 6. Billing and Recurring Payment Rules
+
+The existing AVIO CLOUD commercial model must be preserved.
+
+Managed Services packages are monthly services.
+
+However, do not introduce automatic recurring card deductions or subscriptions without explicit approval of that billing model.
+
+The intended initial payment experience is:
+
+- Customer purchases the selected monthly service.
+- Customer pays the first invoice through Paystack.
+- The invoice is updated after verified payment.
+- Future billing follows the existing AVIO CLOUD invoice and payment-link process.
+
+Do not silently enrol customers into recurring card billing.
+
+If Paystack recurring subscriptions or tokenised recurring payments are considered for a future phase, keep them separate from this implementation and require explicit business approval.
+
+Preserve the existing Finance system as the source of truth for invoices and payment records.
+
+---
+
+# 7. Post-Payment Onboarding
+
+After successful payment verification, continue with the remaining service-specific onboarding.
+
+Do not collect this information before payment unless it is essential to create the order.
+
+Use conditional questions based on the package selected.
+
+Examples:
+
+### Managed Hosting
+- Domain name, if available.
+- Website URL, if applicable.
+- Current hosting information.
+- Migration requirements, where applicable.
+
+### Website Care
+- Website URL.
+- Platform or technology, if known.
+- Existing hosting provider.
+- Current maintenance requirements.
+
+### Systems Management
+- System or platform name.
+- System URL, where applicable.
+- Current hosting or infrastructure information.
+- Main management requirements.
+- Relevant technical contacts.
+
+These are examples, not mandatory fields for every customer.
+
+Use conditional logic to prevent irrelevant questions from appearing.
+
+Allow customers to:
+
+- Save progress.
+- Continue later.
+- Review their information.
+- Correct mistakes before submission.
+
+Provide a simple progress indicator.
+
+Do not request passwords, secret keys or sensitive system credentials through ordinary form fields.
+
+Where access is required, establish a secure access-sharing process separately.
+
+---
+
+# 8. Successful Onboarding and Account Activation
+
+After payment has been verified and onboarding has been completed:
+
+1. Update the relevant customer record.
+2. Associate the order with the customer.
+3. Associate the invoice with the payment.
+4. Associate the purchased package with the customer.
+5. Update the service onboarding status.
+6. Trigger the appropriate customer notification.
+7. Provision or invite the customer to the existing Client Portal.
+8. Make the relevant service and invoice visible in the Client Portal.
+9. Make the customer and transaction visible in the Admin Portal.
+
+Use the existing authentication and invitation architecture.
+
+Do not force customers to create a password before checkout.
+
+Do not create duplicate customer accounts if an existing customer already has an account.
+
+Do not activate paid service entitlements until the appropriate payment and provisioning conditions have been satisfied.
+
+---
+
+# 9. Custom Project Enquiry Form
+
+Redesign the Design and Custom Projects enquiry experience separately.
+
+It must be short, modern and easy to submit.
+
+Suggested fields:
+
+- Project category.
+- Name.
+- Business name, optional.
+- Email.
+- WhatsApp number.
+- Short project description.
+
+Use conditional questions only when they materially help the AVIO CLOUD team understand the enquiry.
+
+Avoid lengthy questionnaires.
+
+After submission:
+
+- Save the enquiry in Supabase.
+- Create or update the relevant CRM lead.
+- Preserve existing affiliate attribution rules.
+- Set the correct CRM pipeline stage.
+- Show a clear submission confirmation.
+- Notify the AVIO CLOUD team through the existing notification system.
+
+Do not create an invoice automatically.
+
+Do not redirect custom project customers to Paystack.
+
+Do not change the existing quotation and approval workflow.
+
+---
+
+# 10. Modern UI/UX Design Direction
+
+The new onboarding experience must feel like part of the existing AVIO CLOUD product ecosystem.
+
+### Brand consistency
+
+Preserve:
+
+- Navy Mirage dark-mode foundation.
+- Existing light-mode palette.
+- Approved Vivid Orange accent system.
+- Existing orange gradient treatment, only where orange is already authorised.
+- Existing typography.
+- Existing design tokens.
+- Existing frosted-glass and floating-surface design language.
+
+Do not introduce additional accent colours.
+
+### Visual direction
+
+Aim for a premium SaaS checkout experience:
+
+- Clear visual hierarchy.
+- Generous but efficient spacing.
+- Refined form controls.
+- Smooth transitions.
+- Subtle interactive feedback.
+- Clean order summaries.
+- Minimal visual clutter.
+- Consistent button styling.
+- Clear success, error and processing states.
+
+Avoid:
+
+- Traditional long-form registration layouts.
+- Excessive cards.
+- Unnecessary illustrations.
+- Oversized decorative graphics.
+- Competing CTAs.
+- Excessive animations.
+- Too many steps for simple information collection.
+
+### Desktop
+
+Where appropriate, use a balanced two-column layout:
+
+- Main area: current onboarding step.
+- Secondary area: compact order summary.
+
+Keep the order summary visible without making the form feel cramped.
+
+### Mobile
+
+Use a carefully optimised single-column layout.
+
+Requirements:
+
+- Comfortable input sizes.
+- Clear step progression.
+- Compact order summary.
+- Accessible primary action.
+- No horizontal scrolling.
+- No unnecessary screen transitions.
+- Preserve form data when navigating backwards.
+
+Ensure both dark and light modes are fully supported.
+
+---
+
+# 11. Friction Reduction and Conversion Improvements
+
+The entire journey must be designed around reducing abandonment.
+
+Implement:
+
+- Progressive information collection.
+- Minimal required fields.
+- Conditional form fields.
+- Clear labels and input examples.
+- Inline validation.
+- Helpful error messages.
+- Preserved form state.
+- Clear progress indication.
+- Sensible defaults.
+- Appropriate autofill support.
+- Duplicate submission prevention.
+- Recoverable payment failures.
+- Checkout retry capability.
+- Clear confirmation after every major action.
+
+Do not require an account before checkout.
+
+Do not make customers repeat information.
+
+Do not ask for information that AVIO CLOUD already has.
+
+Do not use unnecessary confirmation screens.
+
+At every stage, the customer should understand:
+1. Where they are.
+2. What information is required.
+3. What happens next.
+4. What they are paying.
+5. Whether their payment has been confirmed.
+
+---
+
+# 12. Supabase and Backend Architecture
+
+Supabase PostgreSQL remains the source of truth.
+
+Audit the existing database before adding or changing tables.
+
+Reuse existing structures for:
+
+- Customers.
+- Client profiles.
+- Orders.
+- Invoices.
+- Payments.
+- Services.
+- Onboarding submissions.
+- CRM leads.
+- Affiliate attribution.
+- Notifications.
+
+Where new structures are genuinely required, implement them using safe database migrations.
+
+The implementation must support:
+
+- Secure server-side validation.
+- Correct Row Level Security.
+- Customer ownership checks.
+- Admin permissions.
+- Idempotent payment processing.
+- Reliable order and invoice relationships.
+- Secure webhook processing.
+- Payment reconciliation.
+- Audit history.
+- Appropriate error logging.
+
+Do not allow frontend users to update their own invoice to paid.
+
+Payment status must only be changed through trusted server-side payment verification and authorised administrative processes.
+
+Preserve all existing Admin, Client and Affiliate Portal functionality.
+
+---
+
+# 13. Admin Portal Visibility
+
+The Admin Portal should provide a clear overview of the onboarding process.
+
+Reuse the existing CRM and Finance modules wherever possible.
+
+Administrators should be able to identify:
+
+- New onboarding submissions.
+- Selected Managed Services package.
+- Customer details.
+- Pending payments.
+- Successful payments.
+- Failed or abandoned checkouts.
+- Customers who have paid but not completed onboarding.
+- Completed onboarding.
+- Services awaiting activation.
+- Activated services.
+
+Ensure payment records include useful information:
+
+- Payment provider.
+- Paystack transaction reference.
+- Amount.
+- Currency.
+- Payment status.
+- Associated invoice.
+- Associated customer.
+- Transaction date.
+- Relevant verification details.
+
+Do not expose secret keys or sensitive payment credentials in the Admin interface.
+
+Preserve the existing CRM pipeline and Finance workflows.
+
+---
+
+# 14. Affiliate Attribution
+
+Preserve the existing AVIO CLOUD affiliate programme.
+
+The new checkout must not break:
+
+- The 30-day lock-on-inquiry attribution rule.
+- Affiliate referral tracking.
+- Customer attribution.
+- Commission calculations.
+- Commission eligibility rules.
+- Existing affiliate reporting.
+
+Ensure a customer arriving through an affiliate referral retains the correct attribution throughout registration, checkout and payment.
+
+Do not calculate commissions from unverified or failed transactions.
+
+Use the existing commission calculation and VAT treatment as the source of truth.
+
+---
+
+# 15. Security and Production Readiness
+
+Treat this as a production payment integration.
+
+Implement:
+
+- Server-side payment initialization.
+- Server-side transaction verification.
+- Webhook signature validation.
+- Secure secret management.
+- Input validation.
+- Rate limiting on sensitive endpoints.
+- Idempotency.
+- Replay protection where applicable.
+- Ownership validation.
+- Audit logging.
+- Error monitoring.
+- Secure handling of payment references.
+- Protection against duplicate fulfilment.
+
+Use separate Paystack test and live credentials.
+
+Never hardcode credentials.
+
+Never commit secrets to source control.
+
+Never expose secret keys to the browser.
+
+Do not store card numbers or CVV information.
+
+Do not simulate transactions or successful payments.
+
+---
+
+# 16. Testing and Quality Assurance
+
+Test the complete experience from start to finish.
+
+## Managed Services tests
+
+- Package selection.
+- Correct package pricing.
+- VAT calculations.
+- Contact information validation.
+- Billing information validation.
+- Order creation.
+- Invoice creation.
+- Paystack transaction initialization.
+- Secure checkout redirect.
+- Successful payment verification.
+- Webhook signature validation.
+- Duplicate webhook handling.
+- Failed payment.
+- Abandoned payment.
+- Cancelled payment.
+- Retry payment.
+- Delayed payment confirmation.
+- Incorrect amount verification.
+- Incorrect currency verification.
+- Duplicate order prevention.
+- Post-payment onboarding.
+- Client Portal invitation.
+- Service activation.
+
+## Custom Projects tests
+
+- Project category selection.
+- Form validation.
+- Enquiry submission.
+- CRM lead creation.
+- Correct pipeline assignment.
+- Affiliate attribution.
+- No unwanted invoice generation.
+- No unwanted Paystack checkout.
+
+## Admin and Finance tests
+
+- Correct payment visibility.
+- Invoice status updates.
+- Payment-to-invoice association.
+- Customer record association.
+- Historical Yoco record preservation.
+- No duplicate financial records.
+
+## General tests
+
+- Desktop responsiveness.
+- Mobile responsiveness.
+- Dark mode.
+- Light mode.
+- Loading states.
+- Error states.
+- Session recovery.
+- Form persistence.
+- Security and RLS.
+- Existing portal functionality.
+
+Use automated tests where appropriate and manually verify the critical customer journeys.
+
+Do not report tests as passed unless they have actually been executed.
+
+---
+
+# 17. Deployment and Paystack Configuration
+
+Prepare the application for Paystack test and live environments.
+
+Identify the required configuration, including:
+
+- Paystack public key.
+- Paystack secret key.
+- Webhook signing configuration or secret required by the active integration.
+- Callback URL.
+- Webhook URL.
+- Supported currency.
+- Enabled payment channels.
+
+Use secure Vercel environment variables and the existing server-side configuration.
+
+Provide clear setup instructions for:
+
+1. Creating or accessing the Paystack merchant account.
+2. Retrieving the test API credentials.
+3. Configuring the test webhook URL.
+4. Setting the callback URL.
+5. Running test transactions.
+6. Verifying webhook delivery.
+7. Configuring live credentials.
+8. Confirming production readiness.
+
+Do not switch to live payment processing until the test environment has been verified and the required credentials and account configuration are available.
+
+---
+
+# 18. Scope Protection
+
+This project covers:
+
+- Onboarding form redesign.
+- Managed Services package selection.
+- Customer registration flow.
+- Order review.
+- Paystack payment integration.
+- Payment verification.
+- Payment webhook handling.
+- Post-payment onboarding.
+- Custom project enquiry form refinement.
+- Directly related CRM, Finance and Client Portal integration.
+
+Do not redesign unrelated public website sections.
+
+Do not modify:
+
+- Existing service packages or prices without approval.
+- Existing package limits or commercial terms.
+- CRM pipeline stages.
+- Unrelated Admin Portal functionality.
+- Unrelated Client Portal functionality.
+- Affiliate commission rules.
+- Authentication architecture unnecessarily.
+- Unrelated APIs or integrations.
+- Existing business logic outside this scope.
+
+Preserve the existing UI/UX everywhere outside the approved scope.
+
+---
+
+# 19. Final Implementation Report
+
+After implementation, provide a concise but complete report covering:
+
+1. Existing architecture audited.
+2. Onboarding screens redesigned.
+3. Managed Services customer journey implemented.
+4. Custom Projects enquiry flow implemented.
+5. Paystack integration status.
+6. Database changes and migrations.
+7. Invoice and payment handling.
+8. Webhook and verification implementation.
+9. Yoco migration and historical data preservation.
+10. Admin, Client and Affiliate Portal integration.
+11. Tests executed and actual results.
+12. Remaining configuration required before going live.
+
+Clearly distinguish between:
+- Fully implemented.
+- Implemented but awaiting credentials.
+- Implemented but awaiting merchant-account configuration.
+- Not yet implemented.
+- Requires business approval.
+
+Do not claim the integration is production-ready if the Paystack account, credentials, webhooks or live transaction tests are incomplete.
+
+---
+
+# FINAL DIRECTION
+
+The new AVIO CLOUD onboarding experience should feel like a premium digital service platform.
+
+A customer purchasing Managed Services should be able to select a package, enter only the essential information, understand their order, pay securely through Paystack and complete onboarding without unnecessary friction.
+
+A customer enquiring about a custom project should be able to submit their requirements quickly and enter the existing CRM sales process.
+
+**Paystack is the payment gateway for all new direct checkout transactions. Yoco must not be used for new transactions.**
+
+Audit first. Build on the existing system. Keep the experience simple. Protect the backend. Verify every payment. Test the complete customer journey before declaring the implementation complete.

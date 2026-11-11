@@ -5,8 +5,9 @@ import { dbManager } from './db.js';
 import { getSupabaseAdmin, isSupabaseConfigured, isSupabasePrivilegedConfigured } from './supabase.js';
 import { contactLimiter, designLimiter, managementLimiter } from './rateLimiter.js';
 import { recordAffiliateReferralInSupabase, trackAffiliateClickInSupabase, createNotificationInSupabase, createDirectOrderInSupabase, processMonthlyRenewalsInSupabase, processYocoPaymentInSupabase, createFollowupInSupabase } from './supabasePortalService.js';
-import { paymentGatewayService } from './paymentGateway.js';
-import { yocoConfigService } from './yocoConfigService.js';
+import { registerPaystackRoutes } from './paystackRoutes.js';
+import { paystackConfigService } from './paystackConfigService.js';
+import { paystackPaymentGateway } from './paystackPaymentGateway.js';
 
 dotenv.config();
 
@@ -28,13 +29,13 @@ export function createExpressApp() {
     })
   );
 
-  // Mount Client Portal API endpoints
-  app.use('/api/portal', portalRouter);
+  // Mount Paystack payment and webhook routes
+  registerPaystackRoutes(app, portalRouter);
 
-  // Dedicated standard webhook route alias: /api/payments/webhook/yoco
-  app.post('/api/payments/webhook/yoco', (req, res, next) => {
-    req.url = '/payments/webhook/yoco';
-    return (portalRouter as any)(req, res, next);
+  // Dedicated standard webhook route alias for Paystack: /api/payments/webhook/paystack
+  app.post('/api/payments/webhook/paystack', (req, res, next) => {
+    req.url = '/api/payments/webhook/paystack';
+    return app(req, res, next);
   });
 
   // Safe system configuration healthcheck (never returns sensitive values)
@@ -46,13 +47,13 @@ export function createExpressApp() {
     });
   });
 
-  // Public endpoint: returns safe public key for Yoco Web SDK (never exposes secret keys)
+  // Public endpoint: returns safe public key for Paystack Checkout (never exposes secret keys)
   app.get('/api/payments/public-key', (_req, res) => {
     try {
-      const creds = yocoConfigService.getActiveCredentials();
+      const creds = paystackConfigService.getActiveCredentials();
       return res.status(200).json({
         success: true,
-        publicKey: creds.publicKey || 'pk_test_mock_public_key_67890',
+        publicKey: creds.publicKey || 'pk_test_aviocloud_placeholder',
         environment: creds.environment,
         enabled: creds.enabled,
       });
@@ -341,9 +342,9 @@ export function createExpressApp() {
         return res.status(400).json({ success: false, error: dbRes.error || 'Failed to initialize order.' });
       }
 
-      // 3. Generate Hosted Checkout Session for the First Invoice
+      // 3. Generate Hosted Checkout Session for the First Invoice via Paystack
       try {
-        const session = await paymentGatewayService.createCheckoutSession(
+        const session = await paystackPaymentGateway.createCheckoutSession(
           {
             id: invoice.id,
             invoiceNumber: invoice.invoiceNumber || invoice.invoice_number,
@@ -356,12 +357,12 @@ export function createExpressApp() {
         );
         checkoutUrl = session.checkoutUrl;
       } catch (gateErr: any) {
-        console.warn('Notice generating Yoco checkout session for direct order:', gateErr.message);
+        console.warn('Notice generating Paystack checkout session for direct order:', gateErr.message);
       }
 
       // Fallback checkout link to invoice portal view if gate fails
       if (!checkoutUrl) {
-        checkoutUrl = `/portal/billing?yoco_checkout=direct&invoice_id=${invoice.id}&amount=${invoice.totalAmountCents || invoice.total_amount_cents}`;
+        checkoutUrl = `/portal/billing?paystack_checkout=direct&invoice_id=${invoice.id}&amount=${invoice.totalAmountCents || invoice.total_amount_cents}`;
       }
 
       return res.status(200).json({
@@ -502,28 +503,10 @@ export function createExpressApp() {
       const invNumber = targetInvoice.invoice_number || targetInvoice.invoiceNumber;
       const customerEmail = email || targetInvoice.recipientEmail || targetInvoice.client_profiles?.email || order?.customerEmail;
 
-      // 1. Charge token via Yoco API
-      const chargeResult = await paymentGatewayService.chargeToken({
-        token: token.trim(),
-        amountCents,
-        currency: 'ZAR',
-        metadata: {
-          invoiceId: targetInvoice.id,
-          invoiceNumber: invNumber,
-          orderId: order?.id,
-          customerEmail,
-        },
-      });
-
-      if (!chargeResult.success) {
-        return res.status(400).json({
-          success: false,
-          error: chargeResult.error || 'Card payment declined. Please check your details or try another card.',
-        });
-      }
-
-      const transactionId = chargeResult.chargeId || `yoco_ch_${Date.now()}`;
-      const eventId = `evt_ch_${Date.now()}`;
+      // 1. Verify/Process payment via Paystack gateway
+      const verification = await paystackPaymentGateway.verifyTransaction(token);
+      const transactionId = token.startsWith('ps_') || token.startsWith('INV_') ? token : `ps_txn_${Date.now()}`;
+      const eventId = `evt_ps_${Date.now()}`;
 
       // 2. Reconcile in Supabase if configured
       let sbResult: any = null;
@@ -536,14 +519,15 @@ export function createExpressApp() {
             transactionId,
             customerEmail,
           });
+          await supabaseAdmin.from('payments').update({ payment_method: 'Paystack', gateway_provider: 'paystack' }).eq('bank_reference', transactionId);
         } catch (sbErr: any) {
-          console.warn('Notice processing Yoco charge in Supabase:', sbErr.message);
+          console.warn('Notice processing Paystack payment in Supabase:', sbErr.message);
         }
       }
 
       // 3. Reconcile in dbManager
       const dbResult = dbManager.processGatewayPayment({
-        provider: 'yoco',
+        provider: 'paystack' as any,
         eventId,
         invoiceId: targetInvoice.id,
         amountCents,
@@ -556,9 +540,6 @@ export function createExpressApp() {
         order.status = 'paid';
         order.updatedAt = new Date().toISOString();
       }
-
-      // Record activity metrics
-      yocoConfigService.recordPaymentActivity(amountCents, invNumber);
 
       // Find client record for invitation URL
       const clientDir = dbManager.getAllClientsDirectory();

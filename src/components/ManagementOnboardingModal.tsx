@@ -431,6 +431,7 @@ export function ManagementOnboardingModal({
   };
 
   // Execute Yoco On-Site Card Payment via Yoco Web SDK
+  // Execute Paystack Secure Hosted Checkout
   const handlePayWithYoco = async () => {
     if (!createdInvoice && !createdOrder) {
       setErrorMessage('Order details missing. Please go back and try again.');
@@ -438,47 +439,31 @@ export function ManagementOnboardingModal({
     }
 
     setErrorMessage(null);
+    setIsCharging(true);
 
-    const totalCents =
-      createdInvoice?.totalAmountCents ||
-      createdInvoice?.total_amount_cents ||
-      currentPkg.totalAmountCents;
     const invId = createdInvoice?.id || createdOrder?.invoice_id || createdOrder?.invoiceId;
-    const invNum = createdInvoice?.invoiceNumber || createdInvoice?.invoice_number || 'INV';
-    const ordId = createdOrder?.id || createdOrder?.order_number;
 
-    // Check if YocoSDK is loaded in window
-    if (typeof window !== 'undefined' && window.YocoSDK && yocoPublicKey) {
-      try {
-        const yoco = new window.YocoSDK({
-          publicKey: yocoPublicKey,
-        });
+    try {
+      const res = await fetch('/api/payments/paystack/initialize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invoiceId: invId }),
+      });
 
-        yoco.showPopup({
-          amountInCents: totalCents,
-          currency: 'ZAR',
-          name: 'AVIO CLOUD',
-          description: `${currentPkg.name} — Invoice ${invNum}`,
-          callback: async (result: any) => {
-            if (result.error) {
-              setErrorMessage(
-                result.error.message || 'Payment was cancelled or card declined by provider.'
-              );
-              setIsCharging(false);
-            } else if (result.id) {
-              // Token generated client-side by Yoco SDK! Charge on backend
-              await processCardTokenCharge(result.id, invId, ordId);
-            }
-          },
-        });
-        return;
-      } catch (err: any) {
-        console.warn('Yoco popup initialization notice:', err);
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to initialize Paystack checkout session.');
       }
-    }
 
-    // If Yoco Web SDK popup is blocked by browser or key is test placeholder, prompt simulated test charge
-    await processCardTokenCharge(`tok_test_${Date.now()}`, invId, ordId);
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl;
+      } else {
+        throw new Error('No checkout URL returned from Paystack.');
+      }
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Error redirecting to Paystack checkout.');
+      setIsCharging(false);
+    }
   };
 
   // Charge token server-side via POST /api/services/charge-token

@@ -1,5 +1,0 @@
-{
-  "summary":  "Final Report for AVIO CLOUD CRM Simplification project. Documenting the navigation consolidation into Pipeline, Clients, and Follow-ups, the reduction to a 5-stage sales pipeline, and the creation of a centralized follow-up management component. Verifies idempotent data migration for status mapping and confirms clean build and linting.",
-  "updatedAt":  "2026-11-10T00:15:21.289230616Z",
-  "userFacing":  true
-}
