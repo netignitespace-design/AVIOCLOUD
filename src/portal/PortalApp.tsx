@@ -19,6 +19,8 @@ export function PortalApp() {
     if (!isLoading) {
       if (!user) {
         navigate(`/login?redirect=${encodeURIComponent(path)}`);
+      } else if (user.role === 'admin') {
+        navigate('/admin/dashboard');
       } else if (user.role === 'pending') {
         navigate('/pending-activation');
       }

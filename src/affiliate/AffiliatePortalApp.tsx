@@ -17,8 +17,12 @@ export function AffiliatePortalApp() {
 
   // Route protection: unauthenticated users redirected to /affiliate/login
   useEffect(() => {
-    if (!isLoading && !user) {
-      navigate(`/affiliate/login?redirect=${encodeURIComponent(path)}`);
+    if (!isLoading) {
+      if (!user) {
+        navigate(`/affiliate/login?redirect=${encodeURIComponent(path)}`);
+      } else if (user.role === 'admin') {
+        navigate('/admin/affiliates');
+      }
     }
   }, [user, isLoading, path, navigate]);
 
