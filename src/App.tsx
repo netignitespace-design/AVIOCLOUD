@@ -16,6 +16,8 @@ import { LoginPage } from './pages/LoginPage';
 import { AffiliateLogin } from './affiliate/AffiliateLogin';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { PendingActivationPage } from './pages/PendingActivationPage';
+import { SelectPortalPage } from './pages/SelectPortalPage';
+import { AccessDeniedPage } from './pages/AccessDeniedPage';
 import { PortalApp } from './portal/PortalApp';
 import { AffiliatePortalApp } from './affiliate/AffiliatePortalApp';
 import { AdminPortal } from './admin/AdminPortal';
@@ -47,6 +49,18 @@ function PageRouter() {
     return (
       <main className="flex-grow">
         {path === '/affiliate/login' ? <AffiliateLogin /> : <LoginPage />}
+      </main>
+    );
+  } else if (path === '/select-portal') {
+    return (
+      <main className="flex-grow">
+        <SelectPortalPage />
+      </main>
+    );
+  } else if (path === '/access-denied') {
+    return (
+      <main className="flex-grow">
+        <AccessDeniedPage />
       </main>
     );
   } else if (path === '/reset-password') {

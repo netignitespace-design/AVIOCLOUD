@@ -49,8 +49,9 @@ export function AdminPortal() {
     return <AdminLogin />;
   }
 
-  // 2. Authenticated user WITHOUT administrator role (e.g. Management Client)
-  if (user.role !== 'admin') {
+  // 2. Authenticated user WITHOUT administrator role (e.g. Management Client, Affiliate, or unauthorized account)
+  const hasAdminRole = user.role === 'admin' || Boolean(user.availableRoles?.includes('admin'));
+  if (!hasAdminRole) {
     return (
       <>
         <SEOHead
@@ -72,19 +73,30 @@ export function AdminPortal() {
                 Administrator Access Required
               </h1>
               <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] mt-2 leading-relaxed">
-                Your account (<span className="font-mono text-[#171717] dark:text-[#F5F5F5]">{user.email}</span>) does not possess administrator privileges. You are currently authenticated with a Management Client profile.
+                Your account (<span className="font-mono text-[#171717] dark:text-[#F5F5F5]">{user.email}</span>) does not possess administrator privileges. Access to the operations console is strictly restricted to verified administrators.
               </p>
             </div>
 
             <div className="pt-2 w-full flex flex-col gap-2.5">
-              <button
-                type="button"
-                onClick={() => navigate('/portal')}
-                className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#FFFFFF] dark:text-[#090909] text-xs font-bold uppercase tracking-wider transition-all shadow-sm cursor-pointer"
-              >
-                <span>Return to Client Portal</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              {user.availableRoles?.includes('client') ? (
+                <button
+                  type="button"
+                  onClick={() => navigate('/portal')}
+                  className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#FFFFFF] dark:text-[#090909] text-xs font-bold uppercase tracking-wider transition-all shadow-sm cursor-pointer"
+                >
+                  <span>Go to Client Portal</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              ) : user.availableRoles?.includes('affiliate') ? (
+                <button
+                  type="button"
+                  onClick={() => navigate('/affiliate/dashboard')}
+                  className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#FFFFFF] dark:text-[#090909] text-xs font-bold uppercase tracking-wider transition-all shadow-sm cursor-pointer"
+                >
+                  <span>Go to Affiliate Portal</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              ) : null}
 
               <button
                 type="button"

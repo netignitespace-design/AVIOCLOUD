@@ -17,14 +17,8 @@ export function AffiliatePortalApp() {
 
   // Route protection: unauthenticated users redirected to /affiliate/login
   useEffect(() => {
-    if (!isLoading) {
-      if (!user) {
-        navigate(`/affiliate/login?redirect=${encodeURIComponent(path)}`);
-      } else if (user.role === 'admin') {
-        navigate('/admin/affiliates');
-      } else if (user.role === 'client') {
-        navigate('/portal');
-      }
+    if (!isLoading && !user) {
+      navigate(`/affiliate/login?redirect=${encodeURIComponent(path)}`);
     }
   }, [user, isLoading, path, navigate]);
 
@@ -44,8 +38,9 @@ export function AffiliatePortalApp() {
   }
 
   // Strict Role Guard: Only approved affiliates allowed. Admins and clients are strictly rejected.
+  const hasAffiliateRole = user.role === 'affiliate' || Boolean(user.availableRoles?.includes('affiliate'));
   const isApprovedAffiliate = Boolean(
-    user.role === 'affiliate' && (user.affiliateStatus === 'Approved' || !user.affiliateStatus)
+    hasAffiliateRole && (user.affiliateStatus === 'Approved' || !user.affiliateStatus)
   );
 
   if (!isApprovedAffiliate) {

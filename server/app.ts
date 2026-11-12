@@ -29,7 +29,8 @@ export function createExpressApp() {
     })
   );
 
-  // Mount Paystack payment and webhook routes
+  // Mount portalRouter and Paystack routes
+  app.use('/api/portal', portalRouter);
   registerPaystackRoutes(app, portalRouter);
 
   // Dedicated standard webhook route alias for Paystack: /api/payments/webhook/paystack

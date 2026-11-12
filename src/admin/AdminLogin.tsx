@@ -6,7 +6,7 @@ import { Eye, EyeOff, Loader2, AlertCircle, Shield, CheckCircle2, Info } from 'l
 import { isClientSupabaseConfigured } from '../lib/supabase';
 
 export function AdminLogin() {
-  const { user, login, requestPasswordReset, isLoading: authLoading } = usePortalAuth();
+  const { user, login, logout, requestPasswordReset, isLoading: authLoading } = usePortalAuth();
   const { navigate, getSearchParam } = useRouter();
 
   const returnUrl = getSearchParam('redirect');
@@ -27,7 +27,8 @@ export function AdminLogin() {
   // If already authenticated as administrator, navigate to destination
   React.useEffect(() => {
     if (user && !authLoading) {
-      if (user.role === 'admin') {
+      const hasAdmin = user.role === 'admin' || Boolean(user.availableRoles?.includes('admin'));
+      if (hasAdmin) {
         const dest = returnUrl && returnUrl.startsWith('/admin') ? returnUrl : '/admin/dashboard';
         navigate(dest);
       }
@@ -62,18 +63,17 @@ export function AdminLogin() {
       const res = await login(cleanEmail, password);
 
       if (res.success) {
-        if (res.role === 'admin') {
+        const hasAdmin = res.role === 'admin' || Boolean(res.availableRoles?.includes('admin'));
+        if (hasAdmin) {
           const dest = returnUrl && returnUrl.startsWith('/admin') ? returnUrl : '/admin/dashboard';
           navigate(dest);
-        } else if (res.role === 'client') {
-          navigate('/portal/dashboard');
-        } else if (res.role === 'affiliate') {
-          navigate('/affiliate/dashboard');
         } else {
-          setErrorMessage('Access denied: Your account does not have administrator privileges.');
+          // Log out user if they authenticated with wrong portal account
+          await logout();
+          setErrorMessage('Invalid email address or password.');
         }
       } else {
-        setErrorMessage(res.error || 'Invalid administrator credentials. Please check your email and password.');
+        setErrorMessage('Invalid email address or password.');
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'Authentication request failed. Please check your network and try again.');

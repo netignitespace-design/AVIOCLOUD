@@ -5,7 +5,9 @@ import { supabase, isClientSupabaseConfigured } from '../lib/supabase';
 interface LoginResult {
   success: boolean;
   error?: string;
-  role?: 'client' | 'admin' | 'pending' | 'affiliate';
+  role?: 'client' | 'admin' | 'pending' | 'affiliate' | 'none';
+  availableRoles?: Array<'admin' | 'client' | 'affiliate'>;
+  multiRole?: boolean;
 }
 
 interface ResetResult {
@@ -20,6 +22,7 @@ interface PortalAuthContextType {
   isRecoveryMode: boolean;
   login: (email: string, pass: string) => Promise<LoginResult>;
   logout: () => Promise<void>;
+  switchRole: (role: 'client' | 'admin' | 'affiliate') => void;
   requestPasswordReset: (email: string) => Promise<ResetResult>;
   updatePassword: (newPassword: string) => Promise<ResetResult>;
   updateUser: (updatedUser: ClientUser) => void;
@@ -250,31 +253,23 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
           // ignore
         }
 
-        // Fetch trusted role & profile from server
+        // Fetch authoritative role & profile from database via server
         const profile = await fetchUserProfile(accessToken);
         if (profile) {
           setUser(profile);
-          return { success: true, role: profile.role };
-        } else {
-          // User authenticated via Supabase Auth: grant client role immediately
-          const activeClientUser: ClientUser = {
-            id: data.user.id,
-            email: data.user.email || cleanEmail,
-            fullName: (data.user.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
-            businessName: 'Management Client',
-            phone: '',
-            role: 'client',
-            avatarInitials: cleanEmail.slice(0, 2).toUpperCase(),
-            notificationsEnabled: {
-              projectMilestones: true,
-              supportReplies: true,
-              invoices: true,
-              maintenanceNotices: true,
-            },
-            createdAt: data.user.created_at,
+          const hasMultipleRoles = Boolean(profile.availableRoles && profile.availableRoles.length > 1);
+          return {
+            success: true,
+            role: profile.role,
+            availableRoles: profile.availableRoles,
+            multiRole: hasMultipleRoles,
           };
-          setUser(activeClientUser);
-          return { success: true, role: 'client' };
+        } else {
+          // Do NOT automatically classify unknown users as clients!
+          return {
+            success: false,
+            error: 'Failed to verify account authorization with the database. Please verify your connection or contact operations.',
+          };
         }
       }
 
@@ -383,6 +378,19 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const switchRole = useCallback((newRole: 'client' | 'admin' | 'affiliate') => {
+    setUser((prev) => {
+      if (!prev) return null;
+      if (prev.availableRoles && !prev.availableRoles.includes(newRole)) {
+        return prev;
+      }
+      return {
+        ...prev,
+        role: newRole,
+      };
+    });
+  }, []);
+
   const updateUser = (updatedUser: ClientUser) => {
     setUser(updatedUser);
   };
@@ -404,6 +412,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
         isRecoveryMode,
         login,
         logout,
+        switchRole,
         requestPasswordReset,
         updatePassword,
         updateUser,

@@ -70,13 +70,20 @@ export function AffiliateLogin() {
       const res = await login(cleanEmail, password);
 
       if (res.success) {
-        const dest =
-          returnUrl && returnUrl.startsWith('/affiliate') && returnUrl !== '/affiliate/login'
-            ? returnUrl
-            : '/affiliate/dashboard';
-        navigate(dest);
+        const hasAffiliateRole = res.role === 'affiliate' || Boolean(res.availableRoles?.includes('affiliate'));
+        
+        if (!hasAffiliateRole) {
+          await logout();
+          setErrorMessage('Invalid email address or password.');
+        } else {
+          const dest =
+            returnUrl && returnUrl.startsWith('/affiliate') && returnUrl !== '/affiliate/login'
+              ? returnUrl
+              : '/affiliate/dashboard';
+          navigate(dest);
+        }
       } else {
-        setErrorMessage(res.error || 'Invalid email address or password. Please verify your partner credentials.');
+        setErrorMessage('Invalid email address or password.');
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'Authentication request failed. Please check your network and try again.');

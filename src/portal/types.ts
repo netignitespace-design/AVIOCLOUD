@@ -4,7 +4,15 @@ export interface ClientUser {
   fullName: string;
   businessName: string;
   phone: string;
-  role: 'client' | 'admin' | 'pending' | 'affiliate';
+  role: 'client' | 'admin' | 'pending' | 'affiliate' | 'none';
+  availableRoles?: Array<'admin' | 'client' | 'affiliate'>;
+  adminRole?: 'super_admin' | 'operations' | 'support' | 'finance';
+  portalAccess?: {
+    admin: boolean;
+    client: boolean;
+    affiliate: boolean;
+  };
+  accessDeniedReason?: string;
   isAffiliate?: boolean;
   affiliateStatus?: 'Pending' | 'Approved' | 'Rejected' | 'Suspended' | 'Archived';
   affiliateId?: string;

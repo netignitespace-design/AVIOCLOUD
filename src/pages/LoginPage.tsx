@@ -67,19 +67,20 @@ export function LoginPage() {
     verifyInvite();
   }, [inviteToken]);
 
-  // Helper to determine safe, role-verified redirect destination
-  const getSafeDestination = (role: 'client' | 'admin' | 'pending' | 'affiliate') => {
-    if (role === 'admin') {
-      return '/admin/dashboard';
+  // Helper to determine safe, role-verified redirect destination for Client Login
+  const getSafeDestination = (
+    role: 'client' | 'admin' | 'pending' | 'affiliate' | 'none',
+    availableRoles?: Array<'admin' | 'client' | 'affiliate'>
+  ) => {
+    const isClient = role === 'client' || Boolean(availableRoles?.includes('client'));
+    if (!isClient) {
+      return '/access-denied';
     }
-    if (role === 'affiliate') {
-      return '/affiliate/dashboard';
+    if (role === 'none') {
+      return '/access-denied';
     }
-    if (role === 'client' || role === 'pending') {
-      if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//') && !returnUrl.startsWith('/admin') && !returnUrl.startsWith('/affiliate')) {
-        return returnUrl;
-      }
-      return '/portal';
+    if (returnUrl && returnUrl.startsWith('/portal')) {
+      return returnUrl;
     }
     return '/portal';
   };
@@ -87,7 +88,7 @@ export function LoginPage() {
   // If already logged in, redirect user to their authorized destination
   useEffect(() => {
     if (user && !authLoading) {
-      navigate(getSafeDestination(user.role));
+      navigate(getSafeDestination(user.role, user.availableRoles));
     }
   }, [user, authLoading, navigate]);
 
@@ -162,19 +163,16 @@ export function LoginPage() {
       const res = await login(cleanEmail, password);
 
       if (res.success) {
-        if (res.role === 'client') {
-          const dest = getSafeDestination(res.role || 'client');
-          navigate(dest);
-        } else if (res.role === 'admin') {
-          navigate('/admin/dashboard');
-        } else if (res.role === 'affiliate') {
-          navigate('/affiliate/dashboard');
+        const isClient = res.role === 'client' || Boolean(res.availableRoles?.includes('client'));
+        if (!isClient) {
+          await logout();
+          setErrorMessage('Invalid email address or password.');
         } else {
-          const dest = getSafeDestination('client');
+          const dest = getSafeDestination(res.role || 'client', res.availableRoles);
           navigate(dest);
         }
       } else {
-        setErrorMessage(res.error || 'Invalid email address or password.');
+        setErrorMessage('Invalid email address or password.');
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'Authentication request failed. Please check your network and try again.');
