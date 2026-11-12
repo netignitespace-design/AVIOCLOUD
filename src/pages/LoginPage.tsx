@@ -69,26 +69,27 @@ export function LoginPage() {
 
   // Helper to determine safe, role-verified redirect destination
   const getSafeDestination = (role: 'client' | 'admin' | 'pending' | 'affiliate') => {
-    if (role === 'client') {
+    if (role === 'admin') {
+      return '/admin/dashboard';
+    }
+    if (role === 'affiliate') {
+      return '/affiliate/dashboard';
+    }
+    if (role === 'client' || role === 'pending') {
       if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//') && !returnUrl.startsWith('/admin') && !returnUrl.startsWith('/affiliate')) {
         return returnUrl;
       }
       return '/portal';
-    } else {
-      return '/login';
     }
+    return '/portal';
   };
 
-  // If already logged in, redirect if client, otherwise sign out
+  // If already logged in, redirect user to their authorized destination
   useEffect(() => {
     if (user && !authLoading) {
-      if (user.role === 'client') {
-        navigate(getSafeDestination(user.role));
-      } else {
-        logout();
-      }
+      navigate(getSafeDestination(user.role));
     }
-  }, [user, authLoading, logout, navigate]);
+  }, [user, authLoading, navigate]);
 
   const handleActivateAccount = async (e: React.FormEvent) => {
     e.preventDefault();

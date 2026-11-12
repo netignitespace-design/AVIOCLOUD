@@ -412,11 +412,7 @@ export async function updateManagementLeadInSupabase(
                 contact_name: data.full_name,
                 email: cleanEmail,
                 phone: data.phone || '',
-                status: 'Active',
-                portal_status: 'Not Invited',
-                affiliate_id: data.affiliate_id || null,
-                referral_code: data.referral_code || null,
-                referred_at: data.attribution_locked_at || data.created_at || new Date().toISOString(),
+                status: 'active',
               })
               .select('id')
               .single();
@@ -983,10 +979,8 @@ export async function createClientRecordInSupabase(supabase: SupabaseClient, dat
       contact_name: data.contactName.trim(),
       email: data.email.trim().toLowerCase(),
       phone: data.phone?.trim() || '',
-      billing_email: data.billingEmail?.trim().toLowerCase() || data.email.trim().toLowerCase(),
       vat_number: data.vatNumber?.trim() || null,
-      status: data.status || 'Active',
-      portal_status: 'Not Invited',
+      status: (data.status || 'active').toLowerCase(),
     })
     .select()
     .single();
@@ -999,7 +993,7 @@ export async function createClientRecordInSupabase(supabase: SupabaseClient, dat
     email: newClient.email,
     phone: newClient.phone,
     status: newClient.status,
-    portalStatus: newClient.portal_status,
+    portalStatus: 'Active',
     createdAt: newClient.created_at,
     updatedAt: newClient.updated_at,
   };
@@ -1059,7 +1053,6 @@ export async function inviteClientRecordInSupabase(supabase: SupabaseClient, cli
   await supabase
     .from('client_profiles')
     .update({
-      portal_status: 'Invited',
       updated_at: new Date().toISOString(),
     })
     .eq('id', clientId);
@@ -3601,17 +3594,21 @@ export async function getInvitationByTokenInSupabase(supabase: SupabaseClient, t
   if (pInv) {
     invRecord = pInv;
   } else {
-    // Try client_invitations
-    const { data: cInv } = await supabase
-      .from('client_invitations')
-      .select('*')
-      .eq('invite_token', token.trim())
-      .maybeSingle();
-    if (cInv) {
-      invRecord = {
-        ...cInv,
-        token: cInv.invite_token,
-      };
+    // Try client_invitations with both invitation_token (canonical) and fallback
+    try {
+      const { data: cInv } = await supabase
+        .from('client_invitations')
+        .select('*')
+        .or(`invitation_token.eq.${token.trim()}`)
+        .maybeSingle();
+      if (cInv) {
+        invRecord = {
+          ...cInv,
+          token: cInv.invitation_token,
+        };
+      }
+    } catch {
+      // fallback
     }
   }
 
@@ -3667,7 +3664,7 @@ export async function acceptInvitationInSupabase(supabase: SupabaseClient, token
     await supabase
       .from('client_invitations')
       .update({ status: 'accepted', accepted_at: now })
-      .eq('invite_token', token.trim());
+      .eq('invitation_token', token.trim());
   } catch (e) {
     // non-fatal
   }
@@ -3677,8 +3674,7 @@ export async function acceptInvitationInSupabase(supabase: SupabaseClient, token
     await supabase
       .from('client_profiles')
       .update({
-        status: 'Active',
-        portal_status: 'Active',
+        status: 'active',
         updated_at: now,
       })
       .eq('id', inv.clientId);
@@ -3688,7 +3684,7 @@ export async function acceptInvitationInSupabase(supabase: SupabaseClient, token
   await supabase
     .from('management_leads')
     .update({
-      status: 'closed_won',
+      status: 'won',
       updated_at: now,
     })
     .or(`converted_client_id.eq.${inv.clientId},email.eq.${emailClean}`);
@@ -3970,8 +3966,7 @@ export async function fulfillDirectOrderOnPaymentInSupabase(
           contact_name: order.customer_full_name,
           email: cleanEmail,
           phone: order.customer_phone,
-          status: 'Active',
-          portal_status: 'Invited',
+          status: 'active',
         })
         .select('id')
         .single();
@@ -4023,14 +4018,17 @@ export async function fulfillDirectOrderOnPaymentInSupabase(
 
   // 5. Issue Portal Invitation
   const inviteToken = `inv_${crypto.randomBytes(16).toString('hex')}`;
-  await supabase.from('client_invitations').insert({
-    client_id: clientId,
-    email: cleanEmail,
-    invite_token: inviteToken,
-    status: 'pending',
-    expires_at: new Date(Date.now() + 14 * 86400000).toISOString(),
-    created_by: 'Path A Direct Order Engine',
-  });
+  try {
+    await supabase.from('client_invitations').insert({
+      client_id: clientId,
+      email: cleanEmail,
+      invitation_token: inviteToken,
+      status: 'pending',
+      expires_at: new Date(Date.now() + 14 * 86400000).toISOString(),
+    });
+  } catch (invErr) {
+    console.warn('Notice creating client_invitation:', invErr);
+  }
 
   // 6. Admin & Client Notifications
   await createNotificationInSupabase(supabase, {

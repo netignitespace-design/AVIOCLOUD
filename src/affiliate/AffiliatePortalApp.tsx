@@ -22,6 +22,8 @@ export function AffiliatePortalApp() {
         navigate(`/affiliate/login?redirect=${encodeURIComponent(path)}`);
       } else if (user.role === 'admin') {
         navigate('/admin/affiliates');
+      } else if (user.role === 'client') {
+        navigate('/portal');
       }
     }
   }, [user, isLoading, path, navigate]);

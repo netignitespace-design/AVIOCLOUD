@@ -141,7 +141,7 @@ export async function resolvePortalUserProfile(
       const { data: dbProfile } = await supabase
         .from('client_profiles')
         .select('*')
-        .or(`user_id.eq.${sbUser.id},normalized_email.eq.${cleanEmail},email.eq.${cleanEmail}`)
+        .or(`user_id.eq.${sbUser.id},email.eq.${cleanEmail}`)
         .maybeSingle();
       if (dbProfile) {
         clientProfile = dbProfile;
@@ -158,7 +158,7 @@ export async function resolvePortalUserProfile(
       const { data: sbAffiliate } = await supabase
         .from('affiliates')
         .select('*')
-        .or(`user_id.eq.${sbUser.id},normalized_email.eq.${cleanEmail},email.eq.${cleanEmail}`)
+        .or(`user_id.eq.${sbUser.id},email.eq.${cleanEmail}`)
         .maybeSingle();
       if (sbAffiliate) {
         affSb = sbAffiliate;

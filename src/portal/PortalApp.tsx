@@ -21,8 +21,8 @@ export function PortalApp() {
         navigate(`/login?redirect=${encodeURIComponent(path)}`);
       } else if (user.role === 'admin') {
         navigate('/admin/dashboard');
-      } else if (user.role === 'pending') {
-        navigate('/pending-activation');
+      } else if (user.role === 'affiliate') {
+        navigate('/affiliate/dashboard');
       }
     }
   }, [user, isLoading, path, navigate]);
@@ -42,12 +42,8 @@ export function PortalApp() {
     return null; // Will redirect via useEffect
   }
 
-  if (user.role === 'pending') {
-    return null; // Will redirect via useEffect
-  }
-
-  // Strict Role Guard: Only client role allowed in Client Portal. Admins & Affiliates must be rejected with Access Denied.
-  if (user.role !== 'client') {
+  // Strict Role Guard: Only client/pending (auto-activated) role allowed in Client Portal. Admins & Affiliates redirect to their consoles.
+  if (user.role !== 'client' && user.role !== 'pending') {
     return (
       <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#090909] text-[#171717] dark:text-[#F5F5F5] flex flex-col items-center justify-center p-4">
         <div className="max-w-md w-full p-8 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-sm text-center flex flex-col items-center gap-4">
