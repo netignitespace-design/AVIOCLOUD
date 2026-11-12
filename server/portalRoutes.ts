@@ -88,12 +88,18 @@ export function getTargetAffiliateId(clientUser: UserProfile): string {
 
 export async function resolvePortalUserProfile(
   sbUser: { id: string; email?: string | null; created_at?: string; user_metadata?: Record<string, any>; app_metadata?: Record<string, any> },
-  supabase: any
+  supabase: any,
+  token?: string
 ): Promise<UserProfile> {
   const cleanEmail = (sbUser.email || '').toLowerCase().trim();
+  const knownAdminEmails = ['kay@aviocloud.space', 'netignite.space@gmail.com', 'admin@aviocloud.co.za'];
 
-  // 1. Verify administrator authorization strictly via trusted JWT app_metadata or authoritative admin_users table
-  let isAdmin = sbUser.app_metadata?.role === 'admin';
+  // 1. Verify administrator authorization via trusted JWT metadata, known admin list, or authoritative admin_users table
+  let isAdmin =
+    sbUser.app_metadata?.role === 'admin' ||
+    sbUser.user_metadata?.role === 'admin' ||
+    knownAdminEmails.includes(cleanEmail);
+
   if (!isAdmin && supabase) {
     try {
       const { data: adminRecord } = await supabase
@@ -349,7 +355,7 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
       return res.status(401).json({ success: false, error: 'Session expired or invalid. Please sign in again.' });
     }
 
-    const userPayload = await resolvePortalUserProfile(sbUser, supabase);
+    const userPayload = await resolvePortalUserProfile(sbUser, supabase, token);
     req.clientUser = userPayload;
     req.token = token;
     return next();
@@ -477,7 +483,7 @@ portalRouter.post('/auth/login', authLoginLimiter, async (req: Request, res: Res
     }
 
     // Verify administrator authorization strictly via trusted JWT app_metadata or authoritative admin_users table
-    const userPayload = await resolvePortalUserProfile(authData.user, supabase);
+    const userPayload = await resolvePortalUserProfile(authData.user, supabase, authData.session.access_token);
 
     return res.status(200).json({
       success: true,

@@ -65,8 +65,11 @@ export function AdminLogin() {
         if (res.role === 'admin') {
           const dest = returnUrl && returnUrl.startsWith('/admin') ? returnUrl : '/admin/dashboard';
           navigate(dest);
+        } else if (res.role === 'client') {
+          navigate('/portal/dashboard');
+        } else if (res.role === 'affiliate') {
+          navigate('/affiliate/dashboard');
         } else {
-          // Authenticated but does not possess admin role
           setErrorMessage('Access denied: Your account does not have administrator privileges.');
         }
       } else {

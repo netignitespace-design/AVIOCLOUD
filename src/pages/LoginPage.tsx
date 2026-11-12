@@ -164,10 +164,13 @@ export function LoginPage() {
         if (res.role === 'client') {
           const dest = getSafeDestination(res.role || 'client');
           navigate(dest);
+        } else if (res.role === 'admin') {
+          navigate('/admin/dashboard');
+        } else if (res.role === 'affiliate') {
+          navigate('/affiliate/dashboard');
         } else {
-          // Admin or affiliate attempting client login -> reject!
-          await logout();
-          setErrorMessage('Your account does not have permission to access the Client Portal. Please use the correct login page.');
+          const dest = getSafeDestination('client');
+          navigate(dest);
         }
       } else {
         setErrorMessage(res.error || 'Invalid email address or password.');
