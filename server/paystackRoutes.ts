@@ -149,7 +149,7 @@ export function registerPaystackRoutes(app: any, portalRouter: any) {
   // 4. Paystack Webhook endpoint
   app.post('/api/payments/webhook/paystack', async (req: any, res: any) => {
     try {
-      const signature = req.headers['x-paystack-signature'] as string;
+      const signature = (req.headers['paystack-signature'] || req.headers['Paystack-Signature'] || req.headers['x-paystack-signature']) as string;
       const rawBody = req.rawBody || JSON.stringify(req.body);
 
       const verification = paystackPaymentGateway.verifyPaystackWebhook(rawBody, signature);

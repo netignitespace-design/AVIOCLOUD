@@ -262,36 +262,64 @@ class PaystackPaymentGateway {
   }
 
   /**
-   * Verify Paystack Webhook signature (HMAC-SHA512 over raw body using Paystack secret key)
+   * Verify Paystack Webhook signature (HMAC-SHA512 over raw body using Paystack webhook signing secret / secret key with rotation support)
    */
   public verifyPaystackWebhook(
     rawBody: Buffer | string,
     signatureHeader: string | undefined
   ): { valid: boolean; reason?: string; event?: string; data?: any } {
     if (!signatureHeader) {
-      return { valid: false, reason: 'Missing x-paystack-signature header.' };
+      return { valid: false, reason: 'Missing Paystack-Signature or x-paystack-signature header.' };
     }
 
     const creds = paystackConfigService.getActiveCredentials();
-    const secretKey = creds.secretKey || process.env.PAYSTACK_SECRET_KEY || PaystackPaymentGateway.SANDBOX_FALLBACK_SECRET;
+    const secretsString = creds.webhookSecret || process.env.PAYSTACK_WEBHOOK_SECRET || process.env.PAYSTACK_SECRET_KEY || PaystackPaymentGateway.SANDBOX_FALLBACK_SECRET;
+    const secrets = secretsString.split(',').map((s) => s.trim()).filter(Boolean);
 
-    if (!secretKey) {
-      return { valid: false, reason: 'Paystack secret key not configured for webhook verification.' };
+    if (secrets.length === 0) {
+      return { valid: false, reason: 'Paystack webhook signing secret not configured.' };
     }
 
     const rawBuffer = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(rawBody, 'utf8');
-    const hash = crypto.createHmac('sha512', secretKey).update(rawBuffer).digest('hex');
 
-    if (hash.length === signatureHeader.length && crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(signatureHeader))) {
-      try {
-        const parsed = JSON.parse(rawBuffer.toString('utf8'));
-        return {
-          valid: true,
-          event: parsed.event,
-          data: parsed.data,
-        };
-      } catch {
-        return { valid: true };
+    // Parse modern Paystack-Signature header (supports t=...,v1=... format or raw hex string)
+    let candidateSignatures: string[] = [];
+    const parts = signatureHeader.split(',').map((p) => p.trim());
+    for (const part of parts) {
+      if (part.startsWith('v1=')) {
+        candidateSignatures.push(part.substring(3));
+      } else if (!part.includes('=')) {
+        candidateSignatures.push(part);
+      }
+    }
+
+    if (candidateSignatures.length === 0) {
+      candidateSignatures.push(signatureHeader.trim());
+    }
+
+    let parsedBody: any = null;
+    try {
+      parsedBody = JSON.parse(rawBuffer.toString('utf8'));
+    } catch {
+      // Allow verification even if json parse fails
+    }
+
+    for (const secret of secrets) {
+      const computedHash = crypto.createHmac('sha512', secret).update(rawBuffer).digest('hex');
+      for (const sig of candidateSignatures) {
+        try {
+          const compBuf = Buffer.from(computedHash, 'utf8');
+          const sigBuf = Buffer.from(sig, 'utf8');
+          if (compBuf.length === sigBuf.length && crypto.timingSafeEqual(compBuf, sigBuf)) {
+            return {
+              valid: true,
+              event: parsedBody?.event,
+              data: parsedBody?.data,
+            };
+          }
+        } catch {
+          // Continue trying other candidate signatures or secrets
+        }
       }
     }
 

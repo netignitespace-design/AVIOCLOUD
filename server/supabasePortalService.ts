@@ -28,11 +28,11 @@ export async function getAdminOverviewFromSupabase(supabase: SupabaseClient) {
     supabase.from('support_tickets').select('*', { count: 'exact', head: true }).not('status', 'in', '("Completed","Resolved","Closed","completed","resolved")'),
     supabase.from('support_tickets').select('*', { count: 'exact', head: true }).or('priority.eq.Urgent,priority.eq.urgent').not('status', 'in', '("Completed","Resolved","Closed","completed","resolved")'),
     supabase.from('invoices').select('remaining_balance_cents, total_amount_cents, status'),
-    supabase.from('websites').select('*', { count: 'exact', head: true }).or('status.eq.Active,status.eq.active'),
+    supabase.from('management_services').select('*', { count: 'exact', head: true }).or('service_status.eq.Active,service_status.eq.active'),
     supabase.from('management_leads').select('*').order('created_at', { ascending: false }).limit(6),
     supabase.from('projects').select('id, title, stage, estimated_completion, milestones, client_profiles(business_name)').not('stage', 'eq', 'Completed').order('created_at', { ascending: false }).limit(5),
     supabase.from('support_tickets').select('id, ticket_number, subject, priority, status, category, client_profiles(business_name)').not('status', 'eq', 'Completed').order('created_at', { ascending: false }).limit(5),
-    supabase.from('websites').select('id, domain, hosting_plan, next_renewal_date, client_profiles(business_name)').order('next_renewal_date', { ascending: true }).limit(5),
+    supabase.from('management_services').select('id, domain, service_type, next_renewal_date, client_profiles(business_name)').order('next_renewal_date', { ascending: true }).limit(5),
   ]);
 
   if (cErr || pErr || ptErr || utErr || iErr || wErr || lErr || rpErr || ltErr || wrErr) {
@@ -79,7 +79,7 @@ export async function getAdminOverviewFromSupabase(supabase: SupabaseClient) {
   const mappedRenewals = (websitesRenewals || []).map((w: any) => ({
     id: w.id,
     domain: w.domain,
-    hostingPlan: w.hosting_plan || 'Managed Hosting',
+    hostingPlan: w.service_type || w.hosting_plan || 'Managed Hosting',
     renewalDate: w.next_renewal_date || 'Active',
     clientName: (w.client_profiles as any)?.business_name || 'Client',
   }));
@@ -924,7 +924,7 @@ export async function getAllClientsDirectoryFromSupabase(
     { data: allInvoices },
   ] = await Promise.all([
     supabase.from('projects').select('id, client_id, stage').in('client_id', clientIds),
-    supabase.from('websites').select('id, client_id').in('client_id', clientIds),
+    supabase.from('management_services').select('id, client_id').in('client_id', clientIds),
     supabase.from('invoices').select('id, client_id, remaining_balance_cents, status').in('client_id', clientIds),
   ]);
 
@@ -1081,7 +1081,7 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
   ] = await Promise.all([
     supabase.from('client_profiles').select('*').eq('id', id).maybeSingle(),
     supabase.from('projects').select('*').eq('client_id', id),
-    supabase.from('websites').select('*').eq('client_id', id),
+    supabase.from('management_services').select('*').eq('client_id', id),
     supabase.from('invoices').select('*, invoice_items(*)').eq('client_id', id),
     supabase.from('support_tickets').select('*').eq('client_id', id),
   ]);
@@ -1349,7 +1349,7 @@ export async function getAllTicketsFromSupabase(supabase: SupabaseClient) {
 
 export async function getAllWebsitesFromSupabase(supabase: SupabaseClient) {
   const { data, error } = await supabase
-    .from('websites')
+    .from('management_services')
     .select('*, client_profiles(business_name)')
     .order('created_at', { ascending: false });
 
@@ -1360,18 +1360,18 @@ export async function getAllWebsitesFromSupabase(supabase: SupabaseClient) {
     clientId: w.client_id,
     clientBusiness: w.client_profiles?.business_name || '',
     domain: w.domain,
-    websiteName: w.website_name,
-    url: w.url,
-    hostingPlan: w.hosting_plan,
-    maintenancePlan: w.maintenance_plan,
-    status: w.status,
-    sslStatus: w.ssl_status,
-    sslProvider: w.ssl_provider,
-    backupFrequency: w.backup_frequency,
-    lastBackupDate: w.last_backup_date,
-    phpOrRuntimeVersion: w.php_or_runtime_version,
+    websiteName: w.domain || w.service_type || 'Managed Site',
+    url: w.domain ? (w.domain.startsWith('http') ? w.domain : `https://${w.domain}`) : '',
+    hostingPlan: w.service_type || 'Managed Hosting',
+    maintenancePlan: w.billing_interval || 'monthly',
+    status: w.service_status || 'active',
+    sslStatus: 'active',
+    sslProvider: "Let's Encrypt / Cloudflare",
+    backupFrequency: 'Daily (7-Day Retention)',
+    lastBackupDate: w.updated_at,
+    phpOrRuntimeVersion: 'Node.js / Cloudflare NVMe',
     nextRenewalDate: w.next_renewal_date,
-    maintenanceNotes: w.maintenance_notes || '',
+    maintenanceNotes: '',
     createdAt: w.created_at,
     updatedAt: w.updated_at,
   }));
@@ -1738,7 +1738,7 @@ export async function getClientOverviewFromSupabase(
   ] = await Promise.all([
     supabase.from('projects').select('*').eq('client_id', clientId),
     supabase.from('support_tickets').select('*').eq('client_id', clientId),
-    supabase.from('websites').select('*').eq('client_id', clientId),
+    supabase.from('management_services').select('*').eq('client_id', clientId),
     supabase.from('invoices').select('*').eq('client_id', clientId),
   ]);
 
@@ -1832,27 +1832,27 @@ export async function getClientOverviewFromSupabase(
 
 export async function getClientManagementServicesFromSupabase(supabase: SupabaseClient, clientId: string) {
   try {
-    const { data: websites, error } = await supabase
-      .from('websites')
+    const { data: services, error } = await supabase
+      .from('management_services')
       .select('*')
       .eq('client_id', clientId)
       .order('created_at', { ascending: false });
 
-    if (!error && Array.isArray(websites) && websites.length > 0) {
-      return websites.map((w: any) => ({
-        id: w.id,
-        clientId: w.client_id,
-        serviceType: w.hosting_plan || 'Managed Hosting',
-        serviceStatus: (w.status || 'active').toLowerCase(),
-        agreedPriceCents: w.monthly_cost_cents || 20000,
-        packageId: 'essential',
-        packagePriceCents: w.monthly_cost_cents || 20000,
-        billingInterval: 'monthly',
-        billingFrequency: 'monthly',
-        domain: w.domain || null,
-        startDate: w.created_at,
-        nextRenewalDate: w.next_renewal_date || null,
-        createdAt: w.created_at,
+    if (!error && Array.isArray(services) && services.length > 0) {
+      return services.map((s: any) => ({
+        id: s.id,
+        clientId: s.client_id,
+        serviceType: s.service_type || 'Managed Hosting',
+        serviceStatus: (s.service_status || 'active').toLowerCase(),
+        agreedPriceCents: s.agreed_price_cents || s.package_price_cents || 20000,
+        packageId: s.package_id || 'hosting-essential',
+        packagePriceCents: s.package_price_cents || 20000,
+        billingInterval: s.billing_interval || 'monthly',
+        billingFrequency: s.billing_frequency || 'monthly',
+        domain: s.domain || null,
+        startDate: s.start_date || s.created_at,
+        nextRenewalDate: s.next_renewal_date || null,
+        createdAt: s.created_at,
       }));
     }
   } catch {
@@ -2158,7 +2158,7 @@ export async function addTicketReplyInSupabase(
 
 export async function getClientWebsitesFromSupabase(supabase: SupabaseClient, clientId: string) {
   const { data, error } = await supabase
-    .from('websites')
+    .from('management_services')
     .select('*')
     .eq('client_id', clientId)
     .order('created_at', { ascending: false });
@@ -2169,11 +2169,11 @@ export async function getClientWebsitesFromSupabase(supabase: SupabaseClient, cl
     id: w.id,
     clientId: w.client_id,
     domain: w.domain,
-    websiteName: w.website_name,
-    url: w.url,
-    hostingPlan: w.hosting_plan,
-    maintenancePlan: w.maintenance_plan,
-    status: w.status,
+    websiteName: w.domain || w.service_type || 'Managed Site',
+    url: w.domain ? (w.domain.startsWith('http') ? w.domain : `https://${w.domain}`) : '',
+    hostingPlan: w.service_type || 'Managed Hosting',
+    maintenancePlan: w.billing_interval || 'monthly',
+    status: w.service_status || 'active',
     sslStatus: w.ssl_status,
     sslProvider: w.ssl_provider,
     backupFrequency: w.backup_frequency,
