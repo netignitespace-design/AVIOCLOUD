@@ -256,14 +256,14 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
           setUser(profile);
           return { success: true, role: profile.role };
         } else {
-          // User authenticated via Supabase Auth but awaiting client profile creation
-          const pendingUser: ClientUser = {
+          // User authenticated via Supabase Auth: grant client role immediately
+          const activeClientUser: ClientUser = {
             id: data.user.id,
             email: data.user.email || cleanEmail,
             fullName: (data.user.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
-            businessName: 'Unassigned Account',
+            businessName: 'Management Client',
             phone: '',
-            role: 'pending',
+            role: 'client',
             avatarInitials: cleanEmail.slice(0, 2).toUpperCase(),
             notificationsEnabled: {
               projectMilestones: true,
@@ -273,8 +273,8 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
             },
             createdAt: data.user.created_at,
           };
-          setUser(pendingUser);
-          return { success: true, role: 'pending' };
+          setUser(activeClientUser);
+          return { success: true, role: 'client' };
         }
       }
 

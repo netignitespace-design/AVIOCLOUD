@@ -188,14 +188,14 @@ export async function resolvePortalUserProfile(
 
   // Case A: Has Client Profile (Client role or Dual role Client + Affiliate)
   if (clientProfile) {
-    const isActive = clientProfile.status === 'Active' && clientProfile.portal_status === 'Active';
+    const isBlocked = clientProfile.status === 'suspended' || clientProfile.status === 'archived';
     return {
       id: clientProfile.id,
       email: clientProfile.email || cleanEmail,
       fullName: clientProfile.contact_name || affLocal?.fullName || (sbUser.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
       businessName: clientProfile.business_name || 'Management Client',
       phone: clientProfile.phone || affLocal?.whatsapp || '',
-      role: isActive ? 'client' : 'pending',
+      role: isBlocked ? 'pending' : 'client',
       isAffiliate: hasAffiliate,
       affiliateStatus,
       affiliateId,
@@ -239,14 +239,14 @@ export async function resolvePortalUserProfile(
     };
   }
 
-  // Case C: Authenticated user awaiting onboarding or unassigned
+  // Case C: Authenticated user (Default to active client access — immediate activation upon payment/signup)
   return {
     id: sbUser.id,
     email: sbUser.email || cleanEmail,
     fullName: (sbUser.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
-    businessName: 'Unassigned Client',
+    businessName: 'Management Client',
     phone: '',
-    role: 'pending',
+    role: 'client',
     isAffiliate: false,
     avatarInitials: cleanEmail.slice(0, 2).toUpperCase(),
     notificationsEnabled: {
