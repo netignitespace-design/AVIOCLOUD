@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { Globe, ExternalLink, Loader2, Plus, Server, CheckCircle2, ShieldCheck, Clock, RefreshCw } from 'lucide-react';
+import { useRouter } from '../router/RouterContext';
+import { Globe, ExternalLink, Loader2, Plus, Server, CheckCircle2, ShieldCheck, Clock, RefreshCw, CalendarClock, X } from 'lucide-react';
 import { ClientRecord, ClientManagementService } from '../portal/types';
+import { RecordFollowupsPanel } from './components/RecordFollowupsPanel';
 
 export function AdminWebsites() {
   const { token } = usePortalAuth();
   const { isDark } = useTheme();
+  const { getSearchParam } = useRouter();
 
   const [websites, setWebsites] = useState<any[]>([]);
   const [services, setServices] = useState<ClientManagementService[]>([]);
@@ -26,6 +29,7 @@ export function AdminWebsites() {
 
   // Filter Tab
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [selectedServiceForFollowups, setSelectedServiceForFollowups] = useState<ClientManagementService | null>(null);
 
   const loadData = async () => {
     if (!token) return;
@@ -59,6 +63,16 @@ export function AdminWebsites() {
   useEffect(() => {
     loadData();
   }, [token]);
+
+  const deepLinkedServiceId = getSearchParam('serviceId');
+  useEffect(() => {
+    if (deepLinkedServiceId && services.length > 0) {
+      const matched = services.find((s) => s.id === deepLinkedServiceId);
+      if (matched) {
+        setSelectedServiceForFollowups(matched);
+      }
+    }
+  }, [deepLinkedServiceId, services]);
 
   const handleAttachService = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -200,12 +214,13 @@ export function AdminWebsites() {
                 <th className="py-3 px-4">Billing</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4">Start Date</th>
+                <th className="py-3 px-4 text-right">Follow-ups</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-inherit">
               {filteredServices.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-xs opacity-60">
+                  <td colSpan={7} className="py-8 text-center text-xs opacity-60">
                     No services found for the selected category.
                   </td>
                 </tr>
@@ -234,6 +249,16 @@ export function AdminWebsites() {
                     </td>
                     <td className="py-3.5 px-4 font-mono opacity-70">
                       {s.startDate ? new Date(s.startDate).toLocaleDateString() : '—'}
+                    </td>
+                    <td className="py-3.5 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedServiceForFollowups(s)}
+                        className="px-2.5 py-1 rounded text-xs font-semibold border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <CalendarClock className="w-3 h-3" />
+                        <span>Follow-ups</span>
+                      </button>
                     </td>
                   </tr>
                 ))
@@ -405,6 +430,50 @@ export function AdminWebsites() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Service Follow-ups & Renewals */}
+      {selectedServiceForFollowups && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
+          <div
+            className={`w-full max-w-3xl max-h-[90vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden ${
+              isDark ? 'bg-[#14141A] border-[#27272A] text-[#F1F4F8]' : 'bg-white border-[#E4E4E7] text-[#18181B]'
+            }`}
+          >
+            <div className="px-6 py-4 border-b border-inherit flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-mono uppercase tracking-wider opacity-60 block">
+                  Managed Service Follow-ups
+                </span>
+                <h3 className="text-base font-bold">
+                  {selectedServiceForFollowups.serviceType}
+                  {selectedServiceForFollowups.domain ? ` (${selectedServiceForFollowups.domain})` : ''}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedServiceForFollowups(null)}
+                className="p-1.5 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
+                aria-label="Close modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto">
+              <RecordFollowupsPanel
+                recordType="management_service"
+                recordId={selectedServiceForFollowups.id}
+                recordLabel={
+                  selectedServiceForFollowups.domain
+                    ? `${selectedServiceForFollowups.serviceType} (${selectedServiceForFollowups.domain})`
+                    : selectedServiceForFollowups.serviceType
+                }
+                defaultCategory="client"
+                title="Service Renewal & Operations Follow-ups"
+              />
+            </div>
           </div>
         </div>
       )}

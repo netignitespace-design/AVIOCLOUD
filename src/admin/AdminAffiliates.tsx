@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useRouter } from '../router/RouterContext';
 import { supabase, isClientSupabaseConfigured } from '../lib/supabase';
+import { RecordFollowupsPanel } from './components/RecordFollowupsPanel';
 import {
   Search,
   CheckCircle2,
@@ -139,6 +141,7 @@ export interface ProgrammeSettings {
 export function AdminAffiliates() {
   const { token } = usePortalAuth();
   const { isDark } = useTheme();
+  const { getSearchParam } = useRouter();
 
   // Subtabs
   const [activeTab, setActiveTab] = useState<'partners' | 'commissions' | 'payouts' | 'settings'>('partners');
@@ -164,7 +167,7 @@ export function AdminAffiliates() {
   
   // Single Affiliate Dossier Modal state
   const [selectedAffiliate, setSelectedAffiliate] = useState<AffiliateItem | null>(null);
-  const [dossierTab, setDossierTab] = useState<'overview' | 'referrals' | 'commissions' | 'payouts' | 'audit'>('overview');
+  const [dossierTab, setDossierTab] = useState<'overview' | 'referrals' | 'commissions' | 'payouts' | 'followups' | 'audit'>('overview');
   const [detailReferrals, setDetailReferrals] = useState<any[]>([]);
   const [detailCommissions, setDetailCommissions] = useState<any[]>([]);
   const [detailPayouts, setDetailPayouts] = useState<any[]>([]);
@@ -308,6 +311,16 @@ export function AdminAffiliates() {
     fetchOverview();
     fetchAffiliates();
   }, [statusFilter]);
+
+  const deepLinkedAffiliateId = getSearchParam('affiliateId');
+  useEffect(() => {
+    if (deepLinkedAffiliateId && affiliates.length > 0 && !selectedAffiliate) {
+      const matched = affiliates.find((a) => a.id === deepLinkedAffiliateId);
+      if (matched) {
+        openAffiliateDetail(matched, 'followups');
+      }
+    }
+  }, [deepLinkedAffiliateId, affiliates]);
 
   useEffect(() => {
     if (activeTab === 'commissions') {
@@ -498,7 +511,7 @@ export function AdminAffiliates() {
     window.open(`/api/portal/admin/affiliates/export?${params.toString()}`, '_blank');
   };
 
-  const openAffiliateDetail = async (aff: AffiliateItem, defaultTab: 'overview' | 'referrals' | 'commissions' | 'payouts' | 'audit' = 'overview') => {
+  const openAffiliateDetail = async (aff: AffiliateItem, defaultTab: 'overview' | 'referrals' | 'commissions' | 'payouts' | 'followups' | 'audit' = 'overview') => {
     setSelectedAffiliate(aff);
     setDossierTab(defaultTab);
     setEditNotes(aff.reviewNotes || '');
@@ -1980,6 +1993,17 @@ export function AdminAffiliates() {
               </button>
               <button
                 type="button"
+                onClick={() => setDossierTab('followups')}
+                className={`py-3 px-4 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer shrink-0 ${
+                  dossierTab === 'followups'
+                    ? 'border-[#171717] dark:border-[#F5F5F5] text-[#171717] dark:text-[#F5F5F5]'
+                    : 'border-transparent text-[#858585] hover:text-[#171717] dark:hover:text-white'
+                }`}
+              >
+                Follow-ups
+              </button>
+              <button
+                type="button"
                 onClick={() => setDossierTab('audit')}
                 className={`py-3 px-4 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer shrink-0 ${
                   dossierTab === 'audit'
@@ -2233,6 +2257,16 @@ export function AdminAffiliates() {
                     )}
                   </div>
                 </div>
+              )}
+
+              {dossierTab === 'followups' && (
+                <RecordFollowupsPanel
+                  recordType="affiliate"
+                  recordId={selectedAffiliate.id}
+                  recordLabel={`${selectedAffiliate.fullName} (${selectedAffiliate.referralCode})`}
+                  defaultCategory="operations"
+                  title="Affiliate Partner Follow-ups & Reviews"
+                />
               )}
 
               {dossierTab === 'audit' && (

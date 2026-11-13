@@ -27,6 +27,8 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { InvoiceBuilderModal } from '../components/InvoiceBuilderModal';
+import { RecordFollowupsPanel } from '../components/RecordFollowupsPanel';
+import { FollowupFormModal } from '../components/FollowupFormModal';
 
 interface LeadDetailViewProps {
   leadId: string;
@@ -75,13 +77,8 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
   const [lostReason, setLostReason] = useState('Price too high');
   const [customLostReason, setCustomLostReason] = useState('');
 
-  // Add Follow-up state
-  const [showAddFollowup, setShowAddFollowup] = useState(false);
-  const [followupTitle, setFollowupTitle] = useState('');
-  const [followupType, setFollowupType] = useState('Call');
-  const [followupDate, setFollowupDate] = useState('');
-  const [followupNotes, setFollowupNotes] = useState('');
-  const [isSubmittingFollowup, setIsSubmittingFollowup] = useState(false);
+  // Quick Schedule Follow-up modal state
+  const [showScheduleFollowupModal, setShowScheduleFollowupModal] = useState(false);
 
   // Add Note state
   const [newNote, setNewNote] = useState('');
@@ -188,59 +185,6 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
     }
   };
 
-  const handleCreateFollowup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!token || !leadData?.lead) return;
-    try {
-      setIsSubmittingFollowup(true);
-      const res = await fetch('/api/portal/admin/crm/followups', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          leadId,
-          leadName: leadData.lead.fullName || leadData.lead.businessName || 'Lead',
-          title: `[${followupType}] ${followupTitle}`,
-          scheduledAt: followupDate,
-          notes: followupNotes,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to schedule follow-up');
-      setShowAddFollowup(false);
-      setFollowupTitle('');
-      setFollowupNotes('');
-      setFollowupDate('');
-      setActionNotice({ type: 'success', message: 'Follow-up scheduled successfully' });
-      await loadLead();
-    } catch (err: any) {
-      setActionNotice({ type: 'error', message: err.message || 'Error scheduling follow-up' });
-    } finally {
-      setIsSubmittingFollowup(false);
-    }
-  };
-
-  const handleToggleFollowup = async (followupId: string, currentCompleted: boolean) => {
-    if (!token) return;
-    try {
-      const res = await fetch(`/api/portal/admin/crm/followups/${followupId}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ completed: !currentCompleted }),
-      });
-      if (res.ok) {
-        await loadLead();
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token || !newNote.trim() || !leadData?.lead) return;
@@ -308,8 +252,13 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
   const currentStageKey = lead.status || 'new';
 
   const hasAutomaticFollowup = followups.some(
-    (f: any) => f.title === 'New Enquiry Follow-up' && !f.completed
+    (f: any) =>
+      f.source === 'automation' &&
+      (f.status === 'pending' || f.status === 'in_progress')
   );
+  const openFollowupsCount = followups.filter((f: any) =>
+    f.status ? f.status === 'pending' || f.status === 'in_progress' : !f.completed
+  ).length;
 
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-12">
@@ -464,10 +413,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
 
             <button
               type="button"
-              onClick={() => {
-                setActiveTab('followups');
-                setShowAddFollowup(true);
-              }}
+              onClick={() => setShowScheduleFollowupModal(true)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-inherit hover:bg-zinc-500/10 transition-colors cursor-pointer"
             >
               <Calendar className="w-3.5 h-3.5" />
@@ -528,7 +474,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
         {[
           { key: 'overview', label: '1. Overview' },
           { key: 'activity', label: '2. Activity' },
-          { key: 'followups', label: `3. Follow-ups (${followups.filter((f: any) => !f.completed).length})` },
+          { key: 'followups', label: `3. Follow-ups (${openFollowupsCount})` },
           { key: 'quotes', label: `4. Quotes & Invoices (${invoices.length})` },
           { key: 'affiliate', label: '5. Affiliate Attribution' },
         ].map((tab) => (
@@ -734,162 +680,14 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
 
       {/* TAB CONTENT: 3. FOLLOW-UPS */}
       {activeTab === 'followups' && (
-        <div className="flex flex-col gap-6">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-blue-500" />
-              <span>Scheduled Follow-ups for this Lead ({followups.length})</span>
-            </h3>
-            <button
-              type="button"
-              onClick={() => setShowAddFollowup(!showAddFollowup)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Follow-up</span>
-            </button>
-          </div>
-
-          {showAddFollowup && (
-            <div
-              className={`p-5 rounded-2xl border ${
-                isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-              }`}
-            >
-              <h4 className="text-xs font-bold mb-3">Schedule Follow-up Action</h4>
-              <form onSubmit={handleCreateFollowup} className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div>
-                  <label className="block text-[10px] font-mono uppercase opacity-60 mb-1">Action Type</label>
-                  <select
-                    value={followupType}
-                    onChange={(e) => setFollowupType(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-inherit bg-transparent focus:outline-none"
-                  >
-                    <option value="Call">Phone Call</option>
-                    <option value="Email">Send Email</option>
-                    <option value="Meeting">Meeting / Demo</option>
-                    <option value="Proposal Review">Proposal Review</option>
-                    <option value="Follow-up">General Follow-up</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-mono uppercase opacity-60 mb-1">Scheduled Date & Time *</label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={followupDate}
-                    onChange={(e) => setFollowupDate(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-inherit bg-transparent focus:outline-none"
-                  >
-                  </input>
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-[10px] font-mono uppercase opacity-60 mb-1">Follow-up Goal / Title *</label>
-                  <input
-                    type="text"
-                    required
-                    value={followupTitle}
-                    onChange={(e) => setFollowupTitle(e.target.value)}
-                    placeholder="e.g. Confirm budget and discuss server migration timeline..."
-                    className="w-full p-2.5 rounded-xl border border-inherit bg-transparent focus:outline-none"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-[10px] font-mono uppercase opacity-60 mb-1">Context / Notes</label>
-                  <input
-                    type="text"
-                    value={followupNotes}
-                    onChange={(e) => setFollowupNotes(e.target.value)}
-                    placeholder="Key talking points or previous objections..."
-                    className="w-full p-2.5 rounded-xl border border-inherit bg-transparent focus:outline-none"
-                  />
-                </div>
-
-                <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowAddFollowup(false)}
-                    className="px-3 py-1.5 rounded-xl text-xs font-semibold opacity-70 hover:opacity-100"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSubmittingFollowup}
-                    className="px-4 py-1.5 rounded-xl text-xs font-bold bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 cursor-pointer"
-                  >
-                    {isSubmittingFollowup ? 'Scheduling...' : 'Save Follow-up'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
-
-          <div className="flex flex-col gap-3">
-            {followups.length === 0 ? (
-              <div
-                className={`p-8 rounded-2xl border text-center text-xs opacity-50 ${
-                  isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-                }`}
-              >
-                No follow-ups currently scheduled for this lead.
-              </div>
-            ) : (
-              followups.map((fol: any) => {
-                const isOverdue = new Date(fol.scheduled_at || fol.scheduledAt) < new Date() && !fol.completed;
-                return (
-                  <div
-                    key={fol.id}
-                    className={`p-4 rounded-xl border flex items-start justify-between gap-3 transition-colors ${
-                      fol.completed
-                        ? 'opacity-50 line-through'
-                        : isOverdue
-                        ? 'border-red-500/40 bg-red-500/5'
-                        : isDark
-                        ? 'bg-[#18181B] border-[#27272A]'
-                        : 'bg-white border-[#E4E4E7]'
-                    }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      <input
-                        type="checkbox"
-                        checked={fol.completed}
-                        onChange={() => handleToggleFollowup(fol.id, fol.completed)}
-                        className="mt-1 w-4 h-4 rounded border-gray-300 cursor-pointer"
-                      />
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold">{fol.title}</span>
-                          {isOverdue && (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-red-500/20 text-red-600 dark:text-red-400">
-                              OVERDUE
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 mt-1 text-[10px] font-mono opacity-50">
-                          <Clock className="w-3 h-3" />
-                          <span>{new Date(fol.scheduled_at || fol.scheduledAt).toLocaleString()}</span>
-                        </div>
-                        {fol.notes && <p className="text-xs opacity-80 mt-1">{fol.notes}</p>}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleToggleFollowup(fol.id, fol.completed)}
-                      className="px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-inherit hover:bg-zinc-500/10 cursor-pointer"
-                    >
-                      {fol.completed ? 'Mark Pending' : 'Mark Done'}
-                    </button>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
+        <RecordFollowupsPanel
+          recordType="lead"
+          recordId={leadId}
+          recordLabel={lead.businessName || lead.fullName}
+          defaultCategory="sales"
+          title="Lead Follow-ups & Reminders"
+          onChanged={loadLead}
+        />
       )}
 
       {/* TAB CONTENT: 4. QUOTES & INVOICES */}
@@ -1139,6 +937,26 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
             setShowInvoiceBuilder(false);
             loadLead();
             setActionNotice({ type: 'success', message: 'Invoice issued successfully' });
+          }}
+        />
+      )}
+
+      {/* QUICK SCHEDULE FOLLOW-UP MODAL */}
+      {showScheduleFollowupModal && (
+        <FollowupFormModal
+          mode="create"
+          lockedRecord={{
+            recordType: 'lead',
+            recordId: leadId,
+            recordLabel: lead.businessName || lead.fullName,
+            defaultCategory: 'sales',
+          }}
+          onClose={() => setShowScheduleFollowupModal(false)}
+          onSuccess={() => {
+            setShowScheduleFollowupModal(false);
+            setActiveTab('followups');
+            setActionNotice({ type: 'success', message: 'Follow-up scheduled successfully.' });
+            loadLead();
           }}
         />
       )}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useRouter } from '../router/RouterContext';
 import { ClientInvoice, PaymentRecord, ClientRecord } from '../portal/types';
 import {
   Receipt,
@@ -17,16 +18,20 @@ import {
   Filter,
   DollarSign,
   ArrowUpRight,
-  Sparkles
+  Sparkles,
+  CalendarClock,
+  X,
 } from 'lucide-react';
 import { InvoiceBuilderModal } from './components/InvoiceBuilderModal';
 import { RecordEftModal } from './components/RecordEftModal';
 import { PrintableInvoiceModal } from './components/PrintableInvoiceModal';
 import { PrintableReceiptModal } from './components/PrintableReceiptModal';
+import { RecordFollowupsPanel } from './components/RecordFollowupsPanel';
 
 export function AdminBilling() {
   const { token } = usePortalAuth();
   const { isDark } = useTheme();
+  const { getSearchParam } = useRouter();
 
   const [invoices, setInvoices] = useState<ClientInvoice[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
@@ -43,6 +48,7 @@ export function AdminBilling() {
   const [selectedInvoiceForEft, setSelectedInvoiceForEft] = useState<ClientInvoice | null>(null);
   const [selectedInvoiceForView, setSelectedInvoiceForView] = useState<ClientInvoice | null>(null);
   const [selectedPaymentForReceipt, setSelectedPaymentForReceipt] = useState<PaymentRecord | null>(null);
+  const [selectedInvoiceForFollowups, setSelectedInvoiceForFollowups] = useState<ClientInvoice | null>(null);
 
   // Simulator state
   const [simInvoiceId, setSimInvoiceId] = useState<string>('');
@@ -89,6 +95,17 @@ export function AdminBilling() {
   useEffect(() => {
     fetchData();
   }, [token]);
+
+  // Deep-link ?invoiceId= auto-opens follow-ups modal for that invoice
+  const deepLinkedInvoiceId = getSearchParam('invoiceId');
+  useEffect(() => {
+    if (deepLinkedInvoiceId && invoices.length > 0) {
+      const matched = invoices.find((inv) => inv.id === deepLinkedInvoiceId);
+      if (matched) {
+        setSelectedInvoiceForFollowups(matched);
+      }
+    }
+  }, [deepLinkedInvoiceId, invoices]);
 
   // Aggregate Metrics Calculations (Decimal safe from cents)
   const totalInvoicedRands = invoices.reduce(
@@ -504,6 +521,15 @@ export function AdminBilling() {
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
+                                onClick={() => setSelectedInvoiceForFollowups(inv)}
+                                className="px-2.5 py-1 rounded text-xs font-semibold border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <CalendarClock className="w-3 h-3" />
+                                <span>Follow-ups</span>
+                              </button>
+
+                              <button
+                                type="button"
                                 onClick={() => setSelectedInvoiceForView(inv)}
                                 className={`px-2.5 py-1 rounded text-xs font-semibold border ${
                                   isDark
@@ -799,6 +825,44 @@ export function AdminBilling() {
           client={clients.find((c) => c.businessName === selectedPaymentForReceipt.clientBusiness)}
           onClose={() => setSelectedPaymentForReceipt(null)}
         />
+      )}
+
+      {selectedInvoiceForFollowups && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
+          <div
+            className={`w-full max-w-3xl max-h-[90vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden ${
+              isDark ? 'bg-[#14141A] border-[#27272A] text-[#F1F4F8]' : 'bg-white border-[#E4E4E7] text-[#18181B]'
+            }`}
+          >
+            <div className="px-6 py-4 border-b border-inherit flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-mono uppercase tracking-wider opacity-60 block">
+                  Invoice Follow-ups
+                </span>
+                <h3 className="text-base font-bold">
+                  {selectedInvoiceForFollowups.invoiceNumber} — {selectedInvoiceForFollowups.clientBusiness}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedInvoiceForFollowups(null)}
+                className="p-1.5 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
+                aria-label="Close modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto">
+              <RecordFollowupsPanel
+                recordType="invoice"
+                recordId={selectedInvoiceForFollowups.id}
+                recordLabel={`${selectedInvoiceForFollowups.invoiceNumber} (${selectedInvoiceForFollowups.clientBusiness})`}
+                defaultCategory="client"
+                title="Invoice & Payment Follow-ups"
+              />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

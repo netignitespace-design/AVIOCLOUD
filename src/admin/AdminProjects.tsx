@@ -1,15 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useRouter } from '../router/RouterContext';
 import { ProjectPipeline } from '../components/ProjectPipeline';
-import { FolderGit2, Loader2 } from 'lucide-react';
+import { RecordFollowupsPanel } from './components/RecordFollowupsPanel';
+import { FolderGit2, Loader2, CalendarClock, ChevronDown, ChevronUp } from 'lucide-react';
 
 export function AdminProjects() {
   const { token } = usePortalAuth();
   const { isDark } = useTheme();
+  const { getSearchParam } = useRouter();
 
   const [projects, setProjects] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [expandedProjectId, setExpandedProjectId] = useState<string | null>(null);
+
+  const deepLinkedProjectId = getSearchParam('projectId');
+
+  useEffect(() => {
+    if (deepLinkedProjectId) {
+      setExpandedProjectId(deepLinkedProjectId);
+    }
+  }, [deepLinkedProjectId]);
 
   useEffect(() => {
     if (!token) return;
@@ -64,31 +76,66 @@ export function AdminProjects() {
         </div>
       ) : (
         <div className="space-y-4">
-          {projects.map((proj) => (
-            <div
-              key={proj.id}
-              className={`p-5 rounded-2xl border flex flex-col gap-4 ${
-                isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-              }`}
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-inherit">
-                <div>
-                  <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-                    {proj.clientBusiness} · {proj.category}
-                  </span>
-                  <h3 className="text-base font-bold">{proj.title}</h3>
+          {projects.map((proj) => {
+            const isExpanded = expandedProjectId === proj.id;
+            return (
+              <div
+                key={proj.id}
+                className={`p-5 rounded-2xl border flex flex-col gap-4 transition-colors ${
+                  deepLinkedProjectId === proj.id
+                    ? 'border-blue-500/60 ring-1 ring-blue-500/30 ' +
+                      (isDark ? 'bg-[#18181B]' : 'bg-[#FFFFFF]')
+                    : isDark
+                    ? 'bg-[#18181B] border-[#27272A]'
+                    : 'bg-[#FFFFFF] border-[#E4E4E7]'
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-inherit">
+                  <div>
+                    <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+                      {proj.clientBusiness} · {proj.category}
+                    </span>
+                    <h3 className="text-base font-bold">{proj.title}</h3>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-mono opacity-80">
+                      Target: {proj.estimatedCompletion}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedProjectId(isExpanded ? null : proj.id)}
+                      className={`px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                        isExpanded
+                          ? 'bg-blue-500/15 border-blue-500/40 text-blue-600 dark:text-blue-400'
+                          : 'border-inherit hover:bg-zinc-500/10'
+                      }`}
+                    >
+                      <CalendarClock className="w-3.5 h-3.5" />
+                      <span>Follow-ups</span>
+                      {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
                 </div>
-                <span className="text-xs font-mono opacity-80">
-                  Target: {proj.estimatedCompletion}
-                </span>
-              </div>
 
-              <ProjectPipeline
-                currentStage={proj.stage}
-                compact
-              />
-            </div>
-          ))}
+                <ProjectPipeline
+                  currentStage={proj.stage}
+                  compact
+                />
+
+                {isExpanded && (
+                  <div className="pt-4 border-t border-inherit">
+                    <RecordFollowupsPanel
+                      recordType="project"
+                      recordId={proj.id}
+                      recordLabel={`${proj.title} (${proj.clientBusiness})`}
+                      defaultCategory="operations"
+                      title="Project Deliverables & Operational Follow-ups"
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

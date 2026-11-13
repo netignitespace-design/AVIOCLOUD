@@ -680,8 +680,9 @@ export function AdminOverview() {
               {followupsList.map((item: any) => (
                 <div
                   key={item.id}
-                  className={`p-3 rounded-xl border flex items-center justify-between text-xs transition-colors ${
-                    isDark ? 'bg-[#181820] border-white/[0.06]' : 'bg-[#F1F5F9] border-[#E2E8F0]'
+                  onClick={() => navigate(`/admin/followups?followupId=${encodeURIComponent(item.id)}`)}
+                  className={`p-3 rounded-xl border flex items-center justify-between text-xs transition-colors cursor-pointer ${
+                    isDark ? 'bg-[#181820] border-white/[0.06] hover:border-blue-500/40' : 'bg-[#F1F5F9] border-[#E2E8F0] hover:border-blue-500/40'
                   }`}
                 >
                   <div className="flex flex-col min-w-0">

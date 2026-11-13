@@ -4,7 +4,8 @@ import { portalRouter } from './portalRoutes.js';
 import { dbManager } from './db.js';
 import { getSupabaseAdmin, isSupabaseConfigured, isSupabasePrivilegedConfigured } from './supabase.js';
 import { contactLimiter, designLimiter, managementLimiter } from './rateLimiter.js';
-import { recordAffiliateReferralInSupabase, trackAffiliateClickInSupabase, createNotificationInSupabase, createDirectOrderInSupabase, processMonthlyRenewalsInSupabase, processYocoPaymentInSupabase, createFollowupInSupabase } from './supabasePortalService.js';
+import { recordAffiliateReferralInSupabase, trackAffiliateClickInSupabase, createNotificationInSupabase, createDirectOrderInSupabase, processMonthlyRenewalsInSupabase, processYocoPaymentInSupabase } from './supabasePortalService.js';
+import { createAutomatedFollowupInSupabase, runFollowupAutomationsAndReminders } from './followupsService.js';
 import { registerPaystackRoutes } from './paystackRoutes.js';
 import { paystackConfigService } from './paystackConfigService.js';
 import { paystackPaymentGateway } from './paystackPaymentGateway.js';
@@ -170,7 +171,7 @@ export function createExpressApp() {
             const { data: existing } = await supabase
               .from('affiliates')
               .select('id')
-              .eq('normalized_email', result.affiliate.normalizedEmail)
+              .ilike('email', result.affiliate.normalizedEmail)
               .maybeSingle();
 
             if (existing) {
@@ -180,21 +181,35 @@ export function createExpressApp() {
               });
             }
 
-            // Insert into affiliates table (omit custom string ID so Supabase generates a valid UUID via gen_random_uuid())
+            // Insert into affiliates table using canonical 0005 columns
             const { data: sbInserted, error: sbError } = await supabase.from('affiliates').insert({
               full_name: result.affiliate.fullName,
-              email: result.affiliate.email,
-              normalized_email: result.affiliate.normalizedEmail,
-              whatsapp: result.affiliate.whatsapp,
-              country: result.affiliate.country,
-              promotional_platform: result.affiliate.promotionalPlatform,
-              promotional_url: result.affiliate.promotionalUrl || null,
-              audience_size: result.affiliate.audienceSize || null,
-              audience_description: result.affiliate.audienceDescription || null,
-              promotion_strategy: result.affiliate.promotionStrategy || null,
+              email: result.affiliate.normalizedEmail || result.affiliate.email,
+              phone: result.affiliate.whatsapp || null,
               referral_code: result.affiliate.referralCode,
               status: 'Pending',
+              banking_details: {
+                country: result.affiliate.country || 'South Africa',
+                promotionalPlatform: result.affiliate.promotionalPlatform || null,
+                promotionalUrl: result.affiliate.promotionalUrl || null,
+                audienceSize: result.affiliate.audienceSize || null,
+                audienceDescription: result.affiliate.audienceDescription || null,
+                promotionStrategy: result.affiliate.promotionStrategy || null,
+              },
             }).select('id').single();
+
+            // Best-effort record in affiliate_applications table for application audit trail
+            try {
+              await supabase.from('affiliate_applications').insert({
+                full_name: result.affiliate.fullName,
+                email: result.affiliate.normalizedEmail || result.affiliate.email,
+                phone: result.affiliate.whatsapp || null,
+                promotional_strategy: result.affiliate.promotionStrategy || result.affiliate.promotionalPlatform || null,
+                status: 'Pending',
+              });
+            } catch {
+              // Non-blocking audit record
+            }
 
             if (sbError) {
               console.error('Supabase affiliate application insert error:', sbError.message);
@@ -711,17 +726,23 @@ export function createExpressApp() {
               link: '/admin/leads',
             });
 
-            // Automated follow-up trigger
-            try {
-              await createFollowupInSupabase(supabase, {
-                leadId: sbLead.id,
-                leadName: fullName.trim(),
-                title: 'New Enquiry Follow-up',
-                scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-                notes: 'Automated follow-up task for new enquiry.',
-              });
-            } catch (folErr) {
-              console.warn('Notice creating automated follow-up on lead creation:', folErr);
+            // Automated follow-up trigger (+24 hours, idempotent)
+            if (sbLead?.id) {
+              try {
+                await createAutomatedFollowupInSupabase(supabase, {
+                  automationKey: `lead_new_enquiry:${sbLead.id}`,
+                  recordType: 'lead',
+                  recordId: sbLead.id,
+                  title: `New Enquiry Follow-up: ${businessName?.trim() || fullName.trim()}`,
+                  category: 'sales',
+                  followupType: 'call',
+                  priority: 'high',
+                  scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+                  notes: `Automated 24-hour sales follow-up for new ${requestedService.trim()} enquiry from ${sourcePage || '/managed-hosting'}.`,
+                });
+              } catch (folErr) {
+                console.warn('Notice creating automated follow-up on lead creation:', folErr);
+              }
             }
           }
         } catch (sbErr: any) {
@@ -943,6 +964,25 @@ export function createExpressApp() {
               message: `${fullName.trim()} requested ${requestedService.trim()}${affName ? ` (Referred by ${affName})` : ''}.`,
               link: '/admin/leads',
             });
+
+            // Automated follow-up trigger (+24 hours, idempotent)
+            if (sbInserted?.id) {
+              try {
+                await createAutomatedFollowupInSupabase(supabase, {
+                  automationKey: `lead_new_enquiry:${sbInserted.id}`,
+                  recordType: 'lead',
+                  recordId: sbInserted.id,
+                  title: `New Enquiry Follow-up: ${businessName?.trim() || fullName.trim()}`,
+                  category: 'sales',
+                  followupType: 'call',
+                  priority: 'high',
+                  scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+                  notes: `Automated 24-hour sales follow-up for design enquiry (${requestedService.trim()}).`,
+                });
+              } catch (folErr) {
+                console.warn('Notice creating automated follow-up on design lead creation:', folErr);
+              }
+            }
           }
         } catch (sbErr: any) {
           console.error('Supabase sync error:', sbErr.message);
@@ -1145,6 +1185,25 @@ export function createExpressApp() {
               message: `${fullName.trim()} submitted an enquiry: ${finalEnquiryType}${affName ? ` (Referred by ${affName})` : ''}.`,
               link: '/admin/leads',
             });
+
+            // Automated follow-up trigger (+24 hours, idempotent)
+            if (sbInserted?.id) {
+              try {
+                await createAutomatedFollowupInSupabase(supabase, {
+                  automationKey: `lead_new_enquiry:${sbInserted.id}`,
+                  recordType: 'lead',
+                  recordId: sbInserted.id,
+                  title: `New Enquiry Follow-up: ${businessName?.trim() || fullName.trim()}`,
+                  category: 'sales',
+                  followupType: 'call',
+                  priority: 'high',
+                  scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+                  notes: `Automated 24-hour sales follow-up for contact enquiry (${finalEnquiryType}).`,
+                });
+              } catch (folErr) {
+                console.warn('Notice creating automated follow-up on contact enquiry:', folErr);
+              }
+            }
           }
         } catch (sbErr: any) {
           console.error('Supabase contact sync error:', sbErr.message);
@@ -1248,6 +1307,52 @@ export function createExpressApp() {
 
   app.get('/api/cron/process-renewals', handleCronRenewals);
   app.post('/api/cron/process-renewals', handleCronRenewals);
+
+  const handleCronFollowupReminders = async (req: express.Request, res: express.Response) => {
+    try {
+      const cronSecretEnv = process.env.CRON_SECRET || process.env.SCHEDULE_SECRET || 'avio_cron_secret_2026';
+      const authHeader = req.headers.authorization;
+      const cronSecretHeader = req.headers['x-cron-secret'];
+      const isVercelCron =
+        req.headers['x-vercel-cron'] === '1' ||
+        (req.headers['user-agent'] && req.headers['user-agent'].includes('vercel-cron'));
+
+      let isAuthorized = false;
+      if (isVercelCron) {
+        isAuthorized = true;
+      } else if (cronSecretHeader && cronSecretHeader === cronSecretEnv) {
+        isAuthorized = true;
+      } else if (authHeader && authHeader.startsWith('Bearer ') && authHeader.substring(7).trim() === cronSecretEnv) {
+        isAuthorized = true;
+      }
+
+      if (!isAuthorized) {
+        return res.status(401).json({
+          success: false,
+          error: 'Unauthorized: Invalid or missing cron authentication token.',
+        });
+      }
+
+      const supabase = getSupabaseAdmin();
+      if (!supabase) {
+        return res.status(503).json({
+          success: false,
+          error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+        });
+      }
+
+      const result = await runFollowupAutomationsAndReminders(supabase);
+      return res.status(200).json(result);
+    } catch (err: any) {
+      return res.status(500).json({
+        success: false,
+        error: err.message || 'Error processing follow-up automations and reminders.',
+      });
+    }
+  };
+
+  app.get('/api/cron/process-followup-reminders', handleCronFollowupReminders);
+  app.post('/api/cron/process-followup-reminders', handleCronFollowupReminders);
 
   // Daily automated server-side background renewal scheduler (24-hour fallback)
   const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;

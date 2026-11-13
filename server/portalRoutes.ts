@@ -68,6 +68,22 @@ import {
   getInvitationByTokenInSupabase,
   acceptInvitationInSupabase,
 } from './supabasePortalService.js';
+import {
+  getFollowupsDashboardFromSupabase,
+  getFollowupDetailFromSupabase,
+  createManualFollowupInSupabase,
+  updateFollowupInSupabase,
+  completeFollowupInSupabase,
+  cancelFollowupInSupabase,
+  listActiveAdministratorsFromSupabase,
+  searchLinkableRecordsFromSupabase,
+  runFollowupAutomationsAndReminders,
+  ValidationError,
+  NotFoundError,
+  ConflictError,
+  PrimaryRecordType,
+  FollowupView,
+} from './followupsService.js';
 import { yocoConfigService } from './yocoConfigService.js';
 
 export const portalRouter = Router();
@@ -274,7 +290,7 @@ export async function resolvePortalUserProfile(
 
   const businessName =
     clientProfile?.business_name ||
-    affRecord?.promotional_platform ||
+    affRecord?.banking_details?.promotionalPlatform ||
     affLocal?.businessName ||
     (isActiveAdmin ? 'AVIO CLOUD Engineering' : 'Management Account');
 
@@ -1691,71 +1707,58 @@ portalRouter.get('/admin/services', requirePortalAuth, requireAdminAuth, async (
   }
 });
 
-// --- CRM Follow-ups & Activity Timeline Routes ---
+// --- Follow-ups, Reminders & Activity Timeline Routes ---
 
-const crmFollowupsStore: Array<{
-  id: string;
-  leadId?: string;
-  leadName?: string;
-  title: string;
-  scheduledAt: string;
-  notes?: string;
-  completed: boolean;
-  completedAt?: string;
-  createdAt: string;
-}> = [];
+function handleFollowupRouteError(res: Response, err: any, fallbackMessage: string) {
+  if (err instanceof ValidationError || err instanceof NotFoundError || err instanceof ConflictError) {
+    return res.status(err.statusCode).json({ success: false, error: err.message });
+  }
+  const msg = String(err?.message || err || fallbackMessage);
+  return res.status(500).json({ success: false, error: msg });
+}
 
 portalRouter.get('/admin/crm/activities', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const leadId = req.query.leadId as string | undefined;
     const clientId = req.query.clientId as string | undefined;
     const supabase = getSupabaseAdmin();
-    if (supabase) {
-      let query = supabase.from('audit_events').select('*').order('created_at', { ascending: false }).limit(40);
-      if (leadId) {
-        query = query.or(`target_id.eq.${leadId},metadata->>leadId.eq.${leadId}`);
-      } else if (clientId) {
-        query = query.or(`target_id.eq.${clientId},metadata->>clientId.eq.${clientId}`);
-      }
-
-      const { data: events, error: evErr } = await query;
-      if (!evErr && events && events.length > 0) {
-        const activities = events.map((a: any) => ({
-          id: a.id,
-          timestamp: a.created_at,
-          actorName: a.actor_name || 'Administrator',
-          action: a.action,
-          description: a.description,
-          type: a.target_type || 'crm',
-        }));
-        return res.status(200).json({ success: true, activities });
-      }
-
-      // If no audit events found, check notifications
-      let notifQuery = supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(30);
-      if (clientId) notifQuery = notifQuery.eq('client_id', clientId);
-      const { data: logs } = await notifQuery;
-      if (logs && logs.length > 0) {
-        const activities = logs.map((l: any) => ({
-          id: l.id,
-          timestamp: l.created_at,
-          actorName: l.role === 'admin' ? 'Administrator' : 'Customer',
-          action: l.title,
-          description: l.message,
-          type: l.type || 'system',
-        }));
-        return res.status(200).json({ success: true, activities });
-      }
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
     }
 
-    const auditLogs = dbManager.getAuditLogs({ limit: 40 });
-    const activities = auditLogs.map((a: any) => ({
-      id: a.id,
-      timestamp: a.timestamp,
-      actorName: a.actorName,
-      action: a.action,
-      description: a.description,
-      type: a.targetType || 'system',
+    let query = supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(40);
+    if (leadId) {
+      query = query.eq('target_id', leadId);
+    } else if (clientId) {
+      query = query.eq('target_id', clientId);
+    }
+
+    const { data: logs, error: logErr } = await query;
+    if (!logErr && logs && logs.length > 0) {
+      const activities = logs.map((a: any) => ({
+        id: a.id,
+        timestamp: a.created_at,
+        actorName: a.actor_name || 'Administrator',
+        action: a.action,
+        description: a.description,
+        type: a.target_type || a.category || 'crm',
+      }));
+      return res.status(200).json({ success: true, activities });
+    }
+
+    let notifQuery = supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(30);
+    if (clientId) notifQuery = notifQuery.eq('client_id', clientId);
+    const { data: notifs } = await notifQuery;
+    const activities = (notifs || []).map((l: any) => ({
+      id: l.id,
+      timestamp: l.created_at,
+      actorName: l.role === 'admin' ? 'Administrator' : 'Customer',
+      action: l.title,
+      description: l.message,
+      type: l.type || 'system',
     }));
     return res.status(200).json({ success: true, activities });
   } catch (err: any) {
@@ -1763,235 +1766,288 @@ portalRouter.get('/admin/crm/activities', requirePortalAuth, requireAdminAuth, a
   }
 });
 
-portalRouter.get('/admin/crm/followups', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+const handleGetFollowupsList = async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const leadId = req.query.leadId as string | undefined;
-    const clientId = req.query.clientId as string | undefined;
     const supabase = getSupabaseAdmin();
-    if (supabase) {
-      let query = supabase.from('crm_followups').select('*').order('scheduled_at', { ascending: true });
-      if (leadId) query = query.eq('lead_id', leadId);
-      if (clientId) query = query.eq('client_id', clientId);
-      const { data: rows, error: fErr } = await query;
-      if (!fErr && rows) {
-        const followups = rows.map((r: any) => ({
-          id: r.id,
-          leadId: r.lead_id,
-          clientId: r.client_id,
-          leadName: r.lead_name,
-          title: r.title,
-          scheduledAt: r.scheduled_at,
-          notes: r.notes,
-          completed: r.completed,
-          completedAt: r.completed_at,
-          assignedAdminId: r.assigned_admin_id,
-          assignedAdminName: r.assigned_admin_name,
-          createdAt: r.created_at,
-        }));
-        return res.status(200).json({ success: true, followups, data: followups });
-      }
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
     }
-    const filtered = crmFollowupsStore.filter((f) => {
-      if (leadId && f.leadId !== leadId) return false;
-      return true;
+
+    const q = req.query as Record<string, string | undefined>;
+    const result = await getFollowupsDashboardFromSupabase(supabase, {
+      view: q.view as FollowupView | undefined,
+      category: q.category,
+      priority: q.priority,
+      status: q.status,
+      assignedTo: q.assignedTo,
+      recordType: q.recordType,
+      dateFrom: q.dateFrom,
+      dateTo: q.dateTo,
+      search: q.search,
+      leadId: q.leadId,
+      clientId: q.clientId,
+      projectId: q.projectId,
+      invoiceId: q.invoiceId,
+      managementServiceId: q.managementServiceId,
+      affiliateId: q.affiliateId,
+      page: q.page ? parseInt(q.page, 10) : 1,
+      limit: q.limit ? parseInt(q.limit, 10) : 20,
     });
-    return res.status(200).json({ success: true, followups: filtered, data: filtered });
+
+    return res.status(200).json({
+      success: true,
+      metrics: result.metrics,
+      followups: result.followups,
+      data: result.followups,
+      pagination: result.pagination,
+    });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error fetching follow-ups.' });
+    return handleFollowupRouteError(res, err, 'Error fetching follow-ups.');
+  }
+};
+
+portalRouter.get('/admin/followups', requirePortalAuth, requireAdminAuth, handleGetFollowupsList);
+portalRouter.get('/admin/crm/followups', requirePortalAuth, requireAdminAuth, handleGetFollowupsList);
+
+portalRouter.get('/admin/followups/administrators', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
+    }
+    const administrators = await listActiveAdministratorsFromSupabase(supabase);
+    return res.status(200).json({ success: true, administrators });
+  } catch (err: any) {
+    return handleFollowupRouteError(res, err, 'Error fetching administrators.');
   }
 });
 
-portalRouter.post('/admin/crm/followups', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+portalRouter.get('/admin/followups/records/search', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { leadId, clientId, leadName, title, scheduledAt, notes, assignedAdminId, assignedAdminName } = req.body || {};
-    if (!title || !scheduledAt) {
-      return res.status(400).json({ success: false, error: 'Title and scheduledAt date are required.' });
-    }
-
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const validLeadId = (leadId && typeof leadId === 'string' && uuidRegex.test(leadId.trim())) ? leadId.trim() : null;
-    const validClientId = (clientId && typeof clientId === 'string' && uuidRegex.test(clientId.trim())) ? clientId.trim() : null;
-    const validAdminId = (assignedAdminId && typeof assignedAdminId === 'string' && uuidRegex.test(assignedAdminId.trim())) ? assignedAdminId.trim() : null;
-
     const supabase = getSupabaseAdmin();
-    if (supabase) {
-      // Auto-resolve lead_name if missing
-      let finalLeadName = leadName ? String(leadName).trim() : null;
-      if (!finalLeadName && validLeadId) {
-        try {
-          const { data: leadRow } = await supabase.from('management_leads').select('full_name, business_name').eq('id', validLeadId).maybeSingle();
-          if (leadRow) finalLeadName = leadRow.full_name || leadRow.business_name;
-        } catch {
-          // ignore lookup error
-        }
-      }
-      if (!finalLeadName && validClientId) {
-        try {
-          const { data: clientRow } = await supabase.from('client_profiles').select('contact_name, business_name').eq('id', validClientId).maybeSingle();
-          if (clientRow) finalLeadName = clientRow.contact_name || clientRow.business_name;
-        } catch {
-          // ignore lookup error
-        }
-      }
-      if (!finalLeadName) {
-        finalLeadName = 'General Follow-up';
-      }
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
+    }
+    const recordType = String(req.query.type || 'lead') as PrimaryRecordType;
+    const search = String(req.query.q || '');
+    const records = await searchLinkableRecordsFromSupabase(supabase, recordType, search);
+    return res.status(200).json({ success: true, records });
+  } catch (err: any) {
+    return handleFollowupRouteError(res, err, 'Error searching records.');
+  }
+});
 
-      const insertPayload: any = {
-        lead_id: validLeadId,
-        client_id: validClientId,
-        lead_name: finalLeadName,
-        title: String(title).trim(),
-        scheduled_at: new Date(scheduledAt).toISOString(),
-        notes: notes ? String(notes).trim() : null,
-        completed: false,
-        assigned_admin_name: assignedAdminName || req.clientUser?.fullName || 'AVIO Operations',
-      };
-      if (validAdminId) {
-        insertPayload.assigned_admin_id = validAdminId;
-      }
+portalRouter.post('/admin/followups/scan-reminders', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
+    }
+    const result = await runFollowupAutomationsAndReminders(supabase);
+    return res.status(200).json(result);
+  } catch (err: any) {
+    return handleFollowupRouteError(res, err, 'Error running reminder & automation scan.');
+  }
+});
 
-      const { data: row, error: insErr } = await supabase
-        .from('crm_followups')
-        .insert(insertPayload)
-        .select()
-        .single();
+portalRouter.get('/admin/followups/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
+    }
+    const detail = await getFollowupDetailFromSupabase(supabase, req.params.id);
+    return res.status(200).json({ success: true, ...detail });
+  } catch (err: any) {
+    return handleFollowupRouteError(res, err, 'Error fetching follow-up details.');
+  }
+});
 
-      if (insErr) {
-        console.error('Supabase follow-up insert error:', insErr);
-        return res.status(500).json({
-          success: false,
-          error: `Unable to save follow-up to database: ${insErr.message}`,
-        });
-      }
-
-      if (row) {
-        // Log audit activity
-        try {
-          await supabase.from('audit_events').insert({
-            actor_id: (req.clientUser?.id && uuidRegex.test(req.clientUser.id)) ? req.clientUser.id : null,
-            actor_name: req.clientUser?.fullName || 'Administrator',
-            actor_role: 'admin',
-            target_type: validLeadId ? 'lead' : 'client',
-            target_id: String(validLeadId || validClientId || row.id),
-            action: 'FOLLOWUP_SCHEDULED',
-            description: `Scheduled follow-up: "${title}" for ${new Date(scheduledAt).toLocaleDateString()}`,
-            metadata: { followupId: row.id, leadId: validLeadId, clientId: validClientId, scheduledAt },
-          });
-        } catch (audErr) {
-          console.warn('Notice writing audit event for follow-up:', audErr);
-        }
-
-        return res.status(201).json({
-          success: true,
-          followup: {
-            id: row.id,
-            leadId: row.lead_id,
-            clientId: row.client_id,
-            leadName: row.lead_name,
-            title: row.title,
-            scheduledAt: row.scheduled_at,
-            notes: row.notes,
-            completed: row.completed,
-            createdAt: row.created_at,
-          },
-        });
-      }
+const handleCreateFollowup = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
     }
 
-    const newFollowup = {
-      id: `fol_${Date.now()}`,
-      leadId,
-      clientId,
-      leadName: leadName || 'General Follow-up',
-      title: String(title).trim(),
-      scheduledAt: String(scheduledAt),
-      notes: notes ? String(notes).trim() : undefined,
-      completed: false,
-      createdAt: new Date().toISOString(),
+    const body = req.body || {};
+    const followup = await createManualFollowupInSupabase(
+      supabase,
+      {
+        title: body.title,
+        category: body.category,
+        recordType: body.recordType,
+        recordId: body.recordId,
+        leadId: body.leadId,
+        clientId: body.clientId,
+        projectId: body.projectId,
+        invoiceId: body.invoiceId,
+        managementServiceId: body.managementServiceId,
+        affiliateId: body.affiliateId,
+        notes: body.notes,
+        followupType: body.followupType,
+        scheduledAt: body.scheduledAt,
+        dueDate: body.dueDate,
+        dueTime: body.dueTime,
+        priority: body.priority,
+        assignedTo: body.assignedTo || body.assignedAdminId,
+      },
+      {
+        id: req.clientUser?.id,
+        email: req.clientUser?.email,
+        fullName: req.clientUser?.fullName,
+        ipAddress: req.ip,
+      }
+    );
+
+    return res.status(201).json({ success: true, followup });
+  } catch (err: any) {
+    return handleFollowupRouteError(res, err, 'Error creating follow-up.');
+  }
+};
+
+portalRouter.post('/admin/followups', requirePortalAuth, requireAdminAuth, handleCreateFollowup);
+portalRouter.post('/admin/crm/followups', requirePortalAuth, requireAdminAuth, handleCreateFollowup);
+
+const handleUpdateFollowup = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
+    }
+
+    const body = req.body || {};
+    const actor = {
+      id: req.clientUser?.id,
+      email: req.clientUser?.email,
+      fullName: req.clientUser?.fullName,
+      ipAddress: req.ip,
     };
-    crmFollowupsStore.unshift(newFollowup);
-    return res.status(201).json({ success: true, followup: newFollowup });
+
+    if (body.status === 'completed' || body.completed === true) {
+      const result = await completeFollowupInSupabase(
+        supabase,
+        req.params.id,
+        {
+          outcome: body.outcome || '',
+          createNext: body.createNext,
+        },
+        actor
+      );
+      return res.status(200).json({ success: true, ...result });
+    }
+
+    if (body.status === 'cancelled') {
+      const followup = await cancelFollowupInSupabase(supabase, req.params.id, body.reason, actor);
+      return res.status(200).json({ success: true, followup });
+    }
+
+    const followup = await updateFollowupInSupabase(
+      supabase,
+      req.params.id,
+      {
+        title: body.title,
+        category: body.category,
+        followupType: body.followupType,
+        notes: body.notes,
+        priority: body.priority,
+        status: body.status,
+        scheduledAt: body.scheduledAt,
+        dueDate: body.dueDate,
+        dueTime: body.dueTime,
+        assignedTo: body.assignedTo !== undefined ? body.assignedTo : body.assignedAdminId,
+      },
+      actor
+    );
+
+    return res.status(200).json({ success: true, followup });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error creating follow-up.' });
+    return handleFollowupRouteError(res, err, 'Error updating follow-up.');
+  }
+};
+
+portalRouter.patch('/admin/followups/:id', requirePortalAuth, requireAdminAuth, handleUpdateFollowup);
+portalRouter.patch('/admin/crm/followups/:id', requirePortalAuth, requireAdminAuth, handleUpdateFollowup);
+
+portalRouter.post('/admin/followups/:id/complete', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
+    }
+
+    const body = req.body || {};
+    const result = await completeFollowupInSupabase(
+      supabase,
+      req.params.id,
+      {
+        outcome: body.outcome || '',
+        createNext: body.createNext,
+      },
+      {
+        id: req.clientUser?.id,
+        email: req.clientUser?.email,
+        fullName: req.clientUser?.fullName,
+        ipAddress: req.ip,
+      }
+    );
+
+    return res.status(200).json({ success: true, ...result });
+  } catch (err: any) {
+    return handleFollowupRouteError(res, err, 'Error completing follow-up.');
   }
 });
 
-portalRouter.patch('/admin/crm/followups/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/admin/followups/:id/cancel', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const supabase = getSupabaseAdmin();
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-    if (supabase) {
-      const payload: any = { updated_at: new Date().toISOString() };
-      if (typeof req.body.completed === 'boolean') {
-        payload.completed = req.body.completed;
-        payload.completed_at = req.body.completed ? new Date().toISOString() : null;
-      }
-      if (req.body.scheduledAt) payload.scheduled_at = new Date(req.body.scheduledAt).toISOString();
-      if (req.body.notes !== undefined) payload.notes = String(req.body.notes).trim();
-
-      const { data: updated, error: updErr } = await supabase
-        .from('crm_followups')
-        .update(payload)
-        .eq('id', req.params.id)
-        .select()
-        .single();
-
-      if (updErr) {
-        console.error('Supabase follow-up update error:', updErr);
-        return res.status(500).json({ success: false, error: `Unable to update follow-up: ${updErr.message}` });
-      }
-
-      if (updated) {
-        if (payload.completed) {
-          try {
-            await supabase.from('audit_events').insert({
-              actor_id: (req.clientUser?.id && uuidRegex.test(req.clientUser.id)) ? req.clientUser.id : null,
-              actor_name: req.clientUser?.fullName || 'Administrator',
-              actor_role: 'admin',
-              target_type: updated.lead_id ? 'lead' : 'client',
-              target_id: String(updated.lead_id || updated.client_id || updated.id),
-              action: 'FOLLOWUP_COMPLETED',
-              description: `Completed follow-up task: "${updated.title}"`,
-              metadata: { followupId: updated.id },
-            });
-          } catch (audErr) {
-            console.warn('Notice writing audit event for completed follow-up:', audErr);
-          }
-        }
-
-        return res.status(200).json({
-          success: true,
-          followup: {
-            id: updated.id,
-            leadId: updated.lead_id,
-            clientId: updated.client_id,
-            leadName: updated.lead_name,
-            title: updated.title,
-            scheduledAt: updated.scheduled_at,
-            notes: updated.notes,
-            completed: updated.completed,
-            completedAt: updated.completed_at,
-            createdAt: updated.created_at,
-          },
-        });
-      }
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
     }
 
-    const item = crmFollowupsStore.find((f) => f.id === req.params.id);
-    if (!item) {
-      return res.status(404).json({ success: false, error: 'Follow-up not found.' });
-    }
-    if (typeof req.body.completed === 'boolean') {
-      item.completed = req.body.completed;
-      item.completedAt = req.body.completed ? new Date().toISOString() : undefined;
-    }
-    if (req.body.scheduledAt) item.scheduledAt = String(req.body.scheduledAt);
-    if (req.body.notes !== undefined) item.notes = String(req.body.notes);
-    return res.status(200).json({ success: true, followup: item });
+    const body = req.body || {};
+    const followup = await cancelFollowupInSupabase(
+      supabase,
+      req.params.id,
+      body.reason,
+      {
+        id: req.clientUser?.id,
+        email: req.clientUser?.email,
+        fullName: req.clientUser?.fullName,
+        ipAddress: req.ip,
+      }
+    );
+
+    return res.status(200).json({ success: true, followup });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error updating follow-up.' });
+    return handleFollowupRouteError(res, err, 'Error cancelling follow-up.');
   }
 });
 
@@ -3254,19 +3310,17 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
         const matchEmail = affLocal?.normalizedEmail || affLocal?.email?.toLowerCase().trim();
         let updateBuilder = supabase.from('affiliates').update({
           status,
-          review_notes: reviewNotes || null,
-          approved_at: status === 'Approved' ? new Date().toISOString() : null,
-          approved_by: status === 'Approved' ? adminUser.fullName : null,
           updated_at: new Date().toISOString(),
         });
 
         let sbRes: any;
-        if (req.params.id.includes('-')) {
+        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+        if (uuidRegex.test(req.params.id)) {
           sbRes = await updateBuilder.eq('id', req.params.id);
         } else if (matchEmail) {
-          sbRes = await updateBuilder.eq('normalized_email', matchEmail);
+          sbRes = await updateBuilder.ilike('email', matchEmail);
         } else {
-          sbRes = await updateBuilder.or(`id.eq.${req.params.id},referral_code.eq.${req.params.id.toUpperCase()}`);
+          sbRes = await updateBuilder.eq('referral_code', req.params.id.toUpperCase());
         }
 
         if (sbRes?.error) {

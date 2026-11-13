@@ -34,12 +34,14 @@ import {
   Printer,
   Copy,
   Share2,
+  CalendarClock,
 } from 'lucide-react';
 import { PrintableInvoiceModal } from '../components/PrintableInvoiceModal';
 import { PrintableReceiptModal } from '../components/PrintableReceiptModal';
 import { RecordEftModal } from '../components/RecordEftModal';
 import { InvoiceBuilderModal } from '../components/InvoiceBuilderModal';
 import { ClientFormModal } from '../components/ClientFormModal';
+import { RecordFollowupsPanel } from '../components/RecordFollowupsPanel';
 
 interface ClientDetailViewProps {
   clientId: string;
@@ -52,7 +54,7 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
   const { navigate } = useRouter();
 
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'activity' | 'services' | 'finance' | 'projects' | 'support' | 'affiliate' | 'billing' | 'websites' | 'documents'
+    'overview' | 'activity' | 'services' | 'finance' | 'projects' | 'support' | 'affiliate' | 'followups' | 'billing' | 'websites' | 'documents'
   >('overview');
 
   const [data, setData] = useState<{
@@ -321,6 +323,7 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
           { key: 'projects', label: `5. Projects (${projects.length})`, icon: FileText },
           { key: 'support', label: `6. Support (${tickets.length})`, icon: LifeBuoy },
           { key: 'affiliate', label: '7. Affiliate', icon: Share2 },
+          { key: 'followups', label: '8. Follow-ups', icon: CalendarClock },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive =
@@ -995,6 +998,20 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
             </div>
           )}
         </div>
+      )}
+
+      {/* ==================================================== */}
+      {/* TAB 8: CLIENT FOLLOW-UPS & REMINDERS */}
+      {/* ==================================================== */}
+      {activeTab === 'followups' && (
+        <RecordFollowupsPanel
+          recordType="client"
+          recordId={client.id}
+          recordLabel={client.businessName || client.contactName}
+          defaultCategory="client"
+          title="Client Follow-ups & Account Check-ins"
+          onChanged={loadClientDetail}
+        />
       )}
 
       {/* Sub-Modals */}

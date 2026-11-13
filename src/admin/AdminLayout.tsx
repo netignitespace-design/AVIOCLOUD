@@ -1,4 +1,4 @@
-import React, { useState, ReactNode } from 'react';
+import React, { useState, useEffect, useCallback, ReactNode } from 'react';
 import { useRouter } from '../router/RouterContext';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -18,7 +18,8 @@ import {
   ChevronDown,
   UserCheck,
   Share2,
-  Clock
+  Clock,
+  Bell,
 } from 'lucide-react';
 
 interface AdminLayoutProps {
@@ -35,11 +36,51 @@ export function AdminLayout({
   pageTitle,
   pageSubtitle,
 }: AdminLayoutProps) {
-  const { user, logout } = usePortalAuth();
+  const { user, token, logout } = usePortalAuth();
   const { isDark } = useTheme();
   const { navigate } = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<any[]>([]);
+
+  const loadNotifications = useCallback(async () => {
+    if (!token) return;
+    try {
+      const res = await fetch('/api/portal/notifications', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json.success && Array.isArray(json.notifications)) {
+        setNotifications(json.notifications);
+      }
+    } catch {
+      // ignore passive notification polling failures
+    }
+  }, [token]);
+
+  useEffect(() => {
+    loadNotifications();
+  }, [loadNotifications]);
+
+  const unreadCount = notifications.filter((n) => !n.is_read && !n.read).length;
+
+  const handleNotificationClick = async (notif: any) => {
+    setNotificationsOpen(false);
+    if (token && notif?.id && !notif.is_read && !notif.read) {
+      setNotifications((prev) =>
+        prev.map((item) => (item.id === notif.id ? { ...item, is_read: true, read: true } : item))
+      );
+      fetch(`/api/portal/notifications/${notif.id}/read`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
+    if (notif?.link) {
+      navigate(notif.link);
+    }
+  };
 
   const navSections = [
     {
@@ -150,7 +191,80 @@ export function AdminLayout({
             )}
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-3 shrink-0 relative">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !notificationsOpen;
+                setNotificationsOpen(next);
+                if (next) loadNotifications();
+              }}
+              aria-label="Open notifications"
+              className={`relative p-2 rounded-xl border transition-colors cursor-pointer ${
+                isDark
+                  ? 'bg-[#172438] border-[#526984]/40 text-[#F1F4F8] hover:border-[#526984]/70'
+                  : 'bg-white border-[#E2E8F0] text-[#18181B] hover:border-[#CBD5E1]'
+              }`}
+            >
+              <Bell className="w-4 h-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-mono font-bold flex items-center justify-center">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
+            </button>
+
+            {notificationsOpen && (
+              <div
+                className={`absolute right-0 top-12 w-80 max-h-96 overflow-y-auto rounded-2xl border shadow-2xl z-50 p-3 flex flex-col gap-2 ${
+                  isDark ? 'bg-[#141C2B] border-[#526984]/40 text-[#F1F4F8]' : 'bg-white border-[#E2E8F0] text-[#18181B]'
+                }`}
+              >
+                <div className="flex items-center justify-between pb-2 border-b border-inherit">
+                  <span className="text-[10px] font-mono uppercase tracking-wider font-bold opacity-70">
+                    Admin Notifications ({unreadCount} unread)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setNotificationsOpen(false)}
+                    className="p-1 opacity-60 hover:opacity-100 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {notifications.length === 0 ? (
+                  <p className="text-xs opacity-60 py-4 text-center">No notifications recorded.</p>
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    {notifications.slice(0, 12).map((notif) => {
+                      const isRead = Boolean(notif.is_read || notif.read);
+                      return (
+                        <button
+                          key={notif.id}
+                          type="button"
+                          onClick={() => handleNotificationClick(notif)}
+                          className={`text-left p-2.5 rounded-xl border transition-colors cursor-pointer ${
+                            isRead
+                              ? 'border-transparent opacity-65 hover:bg-zinc-500/10'
+                              : isDark
+                              ? 'bg-[#1B2A40] border-[#526984]/40 hover:border-blue-400/50'
+                              : 'bg-[#F8FAFC] border-[#E2E8F0] hover:border-blue-500/40'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold truncate">{notif.title}</span>
+                            {!isRead && <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />}
+                          </div>
+                          <p className="text-[11px] opacity-80 mt-0.5 line-clamp-2">{notif.message}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             <ThemeToggle />
           </div>
         </div>
