@@ -93,3 +93,27 @@ export function getSupabaseClient(): SupabaseClient | null {
   return supabaseAnonClient;
 }
 
+/**
+ * Returns a standard Supabase client scoped to the caller's Bearer JWT so RLS auth.uid() evaluates accurately.
+ */
+export function getSupabaseUserClient(token: string): SupabaseClient | null {
+  const { supabaseUrl, anonOrPublishableKey } = resolveCredentials();
+  if (!supabaseUrl || !anonOrPublishableKey || !token) {
+    return null;
+  }
+  if (anonOrPublishableKey.includes('your_') || anonOrPublishableKey.includes('placeholder')) {
+    return null;
+  }
+  return createClient(supabaseUrl, anonOrPublishableKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+    global: {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  });
+}
+

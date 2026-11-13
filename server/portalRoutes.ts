@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { dbManager, UserProfile, decryptBankAccountNumber, maskBankAccountNumber } from './db.js';
 import { paymentGatewayService } from './paymentGateway.js';
-import { getSupabaseAdmin, getSupabaseClient, isSupabasePrivilegedConfigured } from './supabase.js';
+import { getSupabaseAdmin, getSupabaseClient, getSupabaseUserClient, isSupabasePrivilegedConfigured } from './supabase.js';
 import { authLoginLimiter, passwordResetLimiter } from './rateLimiter.js';
 import {
   getAdminOverviewFromSupabase,
@@ -534,7 +534,8 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
       return res.status(401).json({ success: false, error: 'Session expired or invalid. Please sign in again.' });
     }
 
-    const userPayload = await resolvePortalUserProfile(sbUser, supabase, token);
+    const profileClient = getSupabaseAdmin() || getSupabaseUserClient(token) || supabase;
+    const userPayload = await resolvePortalUserProfile(sbUser, profileClient, token);
     req.clientUser = userPayload;
     req.token = token;
     return next();
@@ -1189,11 +1190,13 @@ portalRouter.post('/notifications/:id/read', requirePortalAuth, async (req: Auth
 portalRouter.get('/admin/overview', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
   try {
     const supabase = getSupabaseAdmin();
-    if (supabase) {
-      const data = await getAdminOverviewFromSupabase(supabase);
-      return res.status(200).json({ success: true, data });
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
     }
-    const data = dbManager.getAdminOverview();
+    const data = await getAdminOverviewFromSupabase(supabase);
     return res.status(200).json({ success: true, data });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error fetching admin overview.' });

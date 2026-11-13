@@ -10,114 +10,494 @@ import crypto from 'crypto';
 
 // --- 1. Admin Overview ---
 
-export async function getAdminOverviewFromSupabase(supabase: SupabaseClient) {
+export interface OverviewWidgetResult<T> {
+  status: 'ok' | 'error';
+  data: T | null;
+  error: string | null;
+}
+
+async function runOverviewWidget<T>(
+  widgetName: string,
+  fn: () => Promise<T>,
+  simulateFailure?: string
+): Promise<OverviewWidgetResult<T>> {
+  try {
+    if (simulateFailure && simulateFailure === widgetName) {
+      throw new Error(`Simulated widget query failure: ${widgetName}`);
+    }
+    const data = await fn();
+    return { status: 'ok', data, error: null };
+  } catch (err: any) {
+    const message = String(err?.message || err || 'Unknown database error');
+    if (/invalid api key|jwt|unauthorized/i.test(message)) {
+      throw err;
+    }
+    console.error(`[AdminOverview] Widget "${widgetName}" query failed:`, message);
+    return { status: 'error', data: null, error: message };
+  }
+}
+
+export async function getAdminOverviewFromSupabase(
+  supabase: SupabaseClient,
+  options?: { simulateFailureWidget?: string }
+) {
+  const sim = options?.simulateFailureWidget;
+
   const [
-    { count: activeClientsCount, error: cErr },
-    { count: activeProjectsCount, error: pErr },
-    { count: pendingTicketsCount, error: ptErr },
-    { count: urgentTicketsCount, error: utErr },
-    { data: invoicesData, error: iErr },
-    { count: managedWebsitesCount, error: wErr },
-    { data: recentLeads, error: lErr },
-    { data: recentProjects, error: rpErr },
-    { data: latestTickets, error: ltErr },
-    { data: websitesRenewals, error: wrErr },
+    clientsWidget,
+    leadsWidget,
+    projectsWidget,
+    deliverablesWidget,
+    followupsWidget,
+    ticketsWidget,
+    invoicesWidget,
+    paymentsWidget,
+    subscriptionsWidget,
+    affiliatesWidget,
+    notificationsWidget,
   ] = await Promise.all([
-    supabase.from('client_profiles').select('*', { count: 'exact', head: true }).or('status.eq.Active,status.eq.active'),
-    supabase.from('projects').select('*', { count: 'exact', head: true }).not('stage', 'in', '("Completed","On Hold","completed")'),
-    supabase.from('support_tickets').select('*', { count: 'exact', head: true }).not('status', 'in', '("Completed","Resolved","Closed","completed","resolved")'),
-    supabase.from('support_tickets').select('*', { count: 'exact', head: true }).or('priority.eq.Urgent,priority.eq.urgent').not('status', 'in', '("Completed","Resolved","Closed","completed","resolved")'),
-    supabase.from('invoices').select('remaining_balance_cents, total_amount_cents, status'),
-    supabase.from('management_services').select('*', { count: 'exact', head: true }).or('service_status.eq.Active,service_status.eq.active'),
-    supabase.from('management_leads').select('*').order('created_at', { ascending: false }).limit(6),
-    supabase.from('projects').select('id, title, stage, estimated_completion, milestones, client_profiles(business_name)').not('stage', 'eq', 'Completed').order('created_at', { ascending: false }).limit(5),
-    supabase.from('support_tickets').select('id, ticket_number, subject, priority, status, category, client_profiles(business_name)').not('status', 'eq', 'Completed').order('created_at', { ascending: false }).limit(5),
-    supabase.from('management_services').select('id, domain, service_type, next_renewal_date, client_profiles(business_name)').order('next_renewal_date', { ascending: true }).limit(5),
+    // 1. Clients (client_profiles: id, status)
+    runOverviewWidget(
+      'clients',
+      async () => {
+        const { data, error } = await supabase.from('client_profiles').select('id, status');
+        if (error) throw error;
+        const rows = data || [];
+        const activeClientsCount = rows.filter(
+          (c: any) => String(c.status || '').toLowerCase() === 'active'
+        ).length;
+        return {
+          totalClientsCount: rows.length,
+          activeClientsCount,
+        };
+      },
+      sim
+    ),
+
+    // 2. Management Leads & CRM Pipeline (management_leads: canonical columns)
+    runOverviewWidget(
+      'leads',
+      async () => {
+        const [
+          { data: stageRows, error: stageErr },
+          { data: recentRows, error: recentErr },
+        ] = await Promise.all([
+          supabase.from('management_leads').select('id, pipeline_stage'),
+          supabase
+            .from('management_leads')
+            .select('id, lead_source, business_name, contact_name, email, service_interested, pipeline_stage, created_at')
+            .order('created_at', { ascending: false })
+            .limit(6),
+        ]);
+        if (stageErr) throw stageErr;
+        if (recentErr) throw recentErr;
+
+        const canonicalStages = ['new', 'contacted', 'discovery', 'proposal', 'negotiation', 'won', 'lost'] as const;
+        const pipelineBreakdown: Record<string, number> = {};
+        for (const s of canonicalStages) pipelineBreakdown[s] = 0;
+
+        for (const row of stageRows || []) {
+          const st = String((row as any).pipeline_stage || '').toLowerCase();
+          pipelineBreakdown[st] = (pipelineBreakdown[st] || 0) + 1;
+        }
+
+        const recentLeads = (recentRows || []).map((lead: any) => ({
+          id: lead.id,
+          timestamp: lead.created_at,
+          actorId: lead.id,
+          actorName: lead.contact_name || lead.business_name || lead.email,
+          businessName: lead.business_name,
+          email: lead.email,
+          leadSource: lead.lead_source || 'website',
+          serviceInterested: lead.service_interested,
+          pipelineStage: lead.pipeline_stage,
+          action: 'Inquiry Received',
+          description: `${lead.service_interested || 'Service inquiry'} (${lead.lead_source || 'website'}) — ${lead.business_name || lead.contact_name}`,
+        }));
+
+        return {
+          totalLeadsCount: (stageRows || []).length,
+          newLeadsCount: pipelineBreakdown.new || 0,
+          pipelineBreakdown,
+          recentLeads,
+        };
+      },
+      sim
+    ),
+
+    // 3. Projects (projects: id, title, stage, target_delivery_date + client_profiles)
+    runOverviewWidget(
+      'projects',
+      async () => {
+        const { data, error } = await supabase
+          .from('projects')
+          .select('id, title, stage, target_delivery_date, created_at, client_profiles(business_name)')
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+
+        const rows = data || [];
+        const stageBreakdown: Record<string, number> = {
+          Planning: 0,
+          Design: 0,
+          Development: 0,
+          'Client Review': 0,
+          Testing: 0,
+          Launch: 0,
+          Completed: 0,
+          'On Hold': 0,
+        };
+        for (const p of rows) {
+          const st = String((p as any).stage || 'Planning');
+          stageBreakdown[st] = (stageBreakdown[st] || 0) + 1;
+        }
+
+        const activeRows = rows.filter(
+          (p: any) => p.stage !== 'Completed' && p.stage !== 'On Hold'
+        );
+
+        const recentProjects = activeRows.slice(0, 5).map((p: any) => ({
+          id: p.id,
+          title: p.title,
+          stage: p.stage,
+          targetDeliveryDate: p.target_delivery_date || null,
+          clientBusiness: (p.client_profiles as any)?.business_name || 'Client',
+        }));
+
+        return {
+          totalProjectsCount: rows.length,
+          activeProjectsCount: activeRows.length,
+          stageBreakdown,
+          recentProjects,
+        };
+      },
+      sim
+    ),
+
+    // 4. Project Deliverables / Milestones Due Soon (project_deliverables)
+    runOverviewWidget(
+      'deliverables',
+      async () => {
+        const { data, count, error } = await supabase
+          .from('project_deliverables')
+          .select('id, project_id, title, deliverable_type, status, due_date, projects(title)', { count: 'exact' })
+          .in('status', ['pending', 'in_review', 'revisions_requested'])
+          .order('due_date', { ascending: true, nullsFirst: false })
+          .limit(6);
+        if (error) throw error;
+
+        const items = (data || []).map((d: any) => ({
+          id: d.id,
+          projectId: d.project_id,
+          projectTitle: (d.projects as any)?.title || 'Project',
+          milestoneTitle: d.title,
+          deliverableType: d.deliverable_type,
+          status: d.status,
+          dueDate: d.due_date || null,
+        }));
+
+        return {
+          pendingDeliverablesCount: count ?? items.length,
+          items,
+        };
+      },
+      sim
+    ),
+
+    // 5. Upcoming CRM Follow-ups (crm_followups)
+    runOverviewWidget(
+      'followups',
+      async () => {
+        const { data, count, error } = await supabase
+          .from('crm_followups')
+          .select('id, lead_id, scheduled_at, followup_type, status, notes, management_leads(business_name, contact_name)', { count: 'exact' })
+          .eq('status', 'pending')
+          .order('scheduled_at', { ascending: true })
+          .limit(6);
+        if (error) throw error;
+
+        const items = (data || []).map((f: any) => ({
+          id: f.id,
+          leadId: f.lead_id,
+          leadName:
+            (f.management_leads as any)?.business_name ||
+            (f.management_leads as any)?.contact_name ||
+            'Lead',
+          contactName: (f.management_leads as any)?.contact_name || null,
+          followupType: f.followup_type,
+          scheduledAt: f.scheduled_at,
+          notes: f.notes || null,
+          status: f.status,
+        }));
+
+        return {
+          pendingFollowupsCount: count ?? items.length,
+          items,
+        };
+      },
+      sim
+    ),
+
+    // 6. Support Tickets (support_tickets: no ticket_number; lowercase status & priority)
+    runOverviewWidget(
+      'tickets',
+      async () => {
+        const { data, error } = await supabase
+          .from('support_tickets')
+          .select('id, subject, category, priority, status, created_at, client_profiles(business_name)')
+          .not('status', 'in', '("resolved","closed")')
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+
+        const openTickets = (data || []).filter((t: any) => {
+          const st = String(t.status || '').toLowerCase();
+          return st !== 'resolved' && st !== 'closed' && st !== 'completed';
+        });
+
+        const criticalTicketsCount = openTickets.filter(
+          (t: any) => String(t.priority || '').toLowerCase() === 'critical'
+        ).length;
+
+        const latestTickets = openTickets.slice(0, 5).map((t: any) => ({
+          id: t.id,
+          shortRef: String(t.id || '').slice(0, 8).toUpperCase(),
+          subject: t.subject,
+          priority: t.priority,
+          status: t.status,
+          category: t.category,
+          clientBusiness: (t.client_profiles as any)?.business_name || 'Client',
+          createdAt: t.created_at,
+        }));
+
+        return {
+          pendingTicketsCount: openTickets.length,
+          criticalTicketsCount,
+          latestTickets,
+        };
+      },
+      sim
+    ),
+
+    // 7. Invoices (invoices: total_cents, remaining_balance_cents, lowercase status)
+    runOverviewWidget(
+      'invoices',
+      async () => {
+        const { data, error } = await supabase
+          .from('invoices')
+          .select('id, status, total_cents, remaining_balance_cents, due_date');
+        if (error) throw error;
+
+        const outstandingInvoices = (data || []).filter((inv: any) => {
+          const st = String(inv.status || '').toLowerCase();
+          const balance = Number(inv.remaining_balance_cents) || 0;
+          return (st === 'issued' || st === 'overdue') && balance > 0;
+        });
+
+        const outstandingInvoiceTotalCents = outstandingInvoices.reduce(
+          (sum: number, inv: any) => sum + (Number(inv.remaining_balance_cents) || 0),
+          0
+        );
+
+        const overdueInvoiceCount = outstandingInvoices.filter(
+          (inv: any) => String(inv.status || '').toLowerCase() === 'overdue'
+        ).length;
+
+        return {
+          outstandingInvoiceCount: outstandingInvoices.length,
+          overdueInvoiceCount,
+          outstandingInvoiceTotalCents,
+          outstandingInvoiceTotal: Math.round(outstandingInvoiceTotalCents / 100),
+        };
+      },
+      sim
+    ),
+
+    // 8. Collected Payments (payments: payment_status = 'success')
+    runOverviewWidget(
+      'payments',
+      async () => {
+        const { data, error } = await supabase
+          .from('payments')
+          .select('id, amount_cents, payment_status, paid_at')
+          .eq('payment_status', 'success');
+        if (error) throw error;
+
+        const rows = data || [];
+        const collectedPaymentsTotalCents = rows.reduce(
+          (sum: number, p: any) => sum + (Number(p.amount_cents) || 0),
+          0
+        );
+
+        return {
+          collectedPaymentsCount: rows.length,
+          collectedPaymentsTotalCents,
+          collectedPaymentsTotal: Math.round(collectedPaymentsTotalCents / 100),
+        };
+      },
+      sim
+    ),
+
+    // 9. Management Subscriptions & Renewals (management_services)
+    runOverviewWidget(
+      'subscriptions',
+      async () => {
+        const { data, error } = await supabase
+          .from('management_services')
+          .select('id, domain, service_type, service_status, billing_interval, next_renewal_date, client_profiles(business_name)')
+          .eq('service_status', 'active')
+          .order('next_renewal_date', { ascending: true, nullsFirst: false });
+        if (error) throw error;
+
+        const rows = data || [];
+        const upcomingRenewals = rows.slice(0, 5).map((w: any) => ({
+          id: w.id,
+          domain: w.domain || null,
+          serviceType: w.service_type,
+          billingInterval: w.billing_interval,
+          renewalDate: w.next_renewal_date || null,
+          clientName: (w.client_profiles as any)?.business_name || 'Client',
+        }));
+
+        return {
+          activeSubscriptionsCount: rows.length,
+          upcomingRenewals,
+        };
+      },
+      sim
+    ),
+
+    // 10. Affiliate Programme Performance (non-sensitive aggregate fields only)
+    runOverviewWidget(
+      'affiliates',
+      async () => {
+        const [
+          { data: affRows, error: affErr },
+          { data: refRows, error: refErr },
+          { data: commRows, error: commErr },
+        ] = await Promise.all([
+          supabase.from('affiliates').select('id, status'),
+          supabase.from('affiliate_referrals').select('id, status'),
+          supabase.from('affiliate_commissions').select('id, commission_amount_cents, status'),
+        ]);
+        if (affErr) throw affErr;
+        if (refErr) throw refErr;
+        if (commErr) throw commErr;
+
+        const affiliates = affRows || [];
+        const referrals = refRows || [];
+        const commissions = commRows || [];
+
+        const approvedAffiliatesCount = affiliates.filter(
+          (a: any) => String(a.status || '') === 'Approved'
+        ).length;
+        const activeClientReferralsCount = referrals.filter(
+          (r: any) => String(r.status || '') === 'Active Client'
+        ).length;
+
+        const pendingCommissionsCents = commissions
+          .filter((c: any) => c.status === 'Pending')
+          .reduce((sum: number, c: any) => sum + (Number(c.commission_amount_cents) || 0), 0);
+        const approvedCommissionsCents = commissions
+          .filter((c: any) => c.status === 'Approved')
+          .reduce((sum: number, c: any) => sum + (Number(c.commission_amount_cents) || 0), 0);
+        const paidCommissionsCents = commissions
+          .filter((c: any) => c.status === 'Paid')
+          .reduce((sum: number, c: any) => sum + (Number(c.commission_amount_cents) || 0), 0);
+
+        return {
+          totalAffiliatesCount: affiliates.length,
+          approvedAffiliatesCount,
+          totalReferralsCount: referrals.length,
+          activeClientReferralsCount,
+          pendingCommissionsCents,
+          approvedCommissionsCents,
+          paidCommissionsCents,
+        };
+      },
+      sim
+    ),
+
+    // 11. Admin Notifications & Audit Activity (notifications + audit_logs)
+    runOverviewWidget(
+      'notifications',
+      async () => {
+        const [
+          { data: notifRows, error: notifErr },
+          { data: auditRows, error: auditErr },
+        ] = await Promise.all([
+          supabase
+            .from('notifications')
+            .select('id, type, title, message, link, is_read, created_at')
+            .eq('role', 'admin')
+            .order('created_at', { ascending: false })
+            .limit(6),
+          supabase
+            .from('audit_logs')
+            .select('id, actor_name, actor_role, category, action, description, created_at')
+            .order('created_at', { ascending: false })
+            .limit(6),
+        ]);
+        if (notifErr) throw notifErr;
+        if (auditErr) throw auditErr;
+
+        const notifications = notifRows || [];
+        const auditActivity = auditRows || [];
+        const unreadNotificationsCount = notifications.filter((n: any) => !n.is_read).length;
+
+        return {
+          unreadNotificationsCount,
+          notifications,
+          auditActivity,
+        };
+      },
+      sim
+    ),
   ]);
 
-  if (cErr || pErr || ptErr || utErr || iErr || wErr || lErr || rpErr || ltErr || wrErr) {
-    const firstErr = cErr || pErr || ptErr || utErr || iErr || wErr || lErr || rpErr || ltErr || wrErr;
-    throw new Error(firstErr?.message || 'Database error querying operations dashboard');
-  }
-
-  const activeInvoices = (invoicesData || []).filter((i: any) => i.status !== 'Paid' && i.status !== 'Void');
-  const outstandingInvoiceTotalCents = activeInvoices.reduce((sum: number, i: any) => sum + (Number(i.remaining_balance_cents) || 0), 0);
-  const outstandingInvoiceTotal = Math.round(outstandingInvoiceTotalCents / 100);
-  const outstandingInvoiceCount = activeInvoices.length;
-
-  // Build real activity stream from verified management_leads
-  const recentActivity = (recentLeads || []).map((lead: any) => ({
-    id: `act_lead_${lead.id}`,
-    timestamp: lead.created_at,
-    actorId: lead.id,
-    actorName: lead.full_name,
-    actorRole: 'system',
-    targetType: 'lead',
-    targetId: lead.id,
-    action: 'Inquiry Received',
-    description: `New ${lead.lead_type || 'service'} inquiry: ${lead.requested_service || 'Managed Hosting'} from ${lead.full_name} (${lead.email})`,
-  }));
-
-  const mappedRecentProjects = (recentProjects || []).map((p: any) => ({
-    id: p.id,
-    title: p.title,
-    stage: p.stage,
-    estimatedCompletion: p.estimated_completion || 'Active',
-    clientBusiness: (p.client_profiles as any)?.business_name || 'Client',
-  }));
-
-  const mappedLatestTickets = (latestTickets || []).map((t: any) => ({
-    id: t.id,
-    ticketNumber: t.ticket_number,
-    subject: t.subject,
-    priority: t.priority,
-    status: t.status,
-    category: t.category,
-    clientBusiness: (t.client_profiles as any)?.business_name || 'Client',
-  }));
-
-  const mappedRenewals = (websitesRenewals || []).map((w: any) => ({
-    id: w.id,
-    domain: w.domain,
-    hostingPlan: w.service_type || w.hosting_plan || 'Managed Hosting',
-    renewalDate: w.next_renewal_date || 'Active',
-    clientName: (w.client_profiles as any)?.business_name || 'Client',
-  }));
-
-  const tasksDueSoon: any[] = [];
-  (recentProjects || []).forEach((p: any) => {
-    if (Array.isArray(p.milestones)) {
-      p.milestones.forEach((m: any) => {
-        if (m.status !== 'completed' && m.dueDate) {
-          tasksDueSoon.push({
-            projectTitle: p.title,
-            milestoneTitle: m.title,
-            dueDate: m.dueDate,
-          });
-        }
-      });
-    }
-  });
-
   return {
-    metrics: {
-      activeClientsCount: activeClientsCount || 0,
-      activeProjectsCount: activeProjectsCount || 0,
-      pendingTicketsCount: pendingTicketsCount || 0,
-      urgentTicketsCount: urgentTicketsCount || 0,
-      tasksDueSoonCount: tasksDueSoon.length,
-      outstandingInvoiceTotal,
-      outstandingInvoiceTotalCents,
-      outstandingInvoiceCount,
-      managedWebsitesCount: managedWebsitesCount || 0,
+    widgets: {
+      clients: clientsWidget,
+      leads: leadsWidget,
+      projects: projectsWidget,
+      deliverables: deliverablesWidget,
+      followups: followupsWidget,
+      tickets: ticketsWidget,
+      invoices: invoicesWidget,
+      payments: paymentsWidget,
+      subscriptions: subscriptionsWidget,
+      affiliates: affiliatesWidget,
+      notifications: notificationsWidget,
     },
-    recentProjects: mappedRecentProjects,
-    latestTickets: mappedLatestTickets,
-    tasksDueSoon,
-    upcomingRenewals: mappedRenewals,
-    recentActivity,
+    // Preserved top-level structure (null on failed widget — never falsified as 0)
+    metrics: {
+      totalClientsCount: clientsWidget.data?.totalClientsCount ?? null,
+      activeClientsCount: clientsWidget.data?.activeClientsCount ?? null,
+      totalLeadsCount: leadsWidget.data?.totalLeadsCount ?? null,
+      newLeadsCount: leadsWidget.data?.newLeadsCount ?? null,
+      totalProjectsCount: projectsWidget.data?.totalProjectsCount ?? null,
+      activeProjectsCount: projectsWidget.data?.activeProjectsCount ?? null,
+      pendingTicketsCount: ticketsWidget.data?.pendingTicketsCount ?? null,
+      urgentTicketsCount: ticketsWidget.data?.criticalTicketsCount ?? null,
+      criticalTicketsCount: ticketsWidget.data?.criticalTicketsCount ?? null,
+      tasksDueSoonCount: deliverablesWidget.data?.pendingDeliverablesCount ?? null,
+      pendingFollowupsCount: followupsWidget.data?.pendingFollowupsCount ?? null,
+      outstandingInvoiceTotal: invoicesWidget.data?.outstandingInvoiceTotal ?? null,
+      outstandingInvoiceTotalCents: invoicesWidget.data?.outstandingInvoiceTotalCents ?? null,
+      outstandingInvoiceCount: invoicesWidget.data?.outstandingInvoiceCount ?? null,
+      overdueInvoiceCount: invoicesWidget.data?.overdueInvoiceCount ?? null,
+      collectedPaymentsTotal: paymentsWidget.data?.collectedPaymentsTotal ?? null,
+      collectedPaymentsTotalCents: paymentsWidget.data?.collectedPaymentsTotalCents ?? null,
+      collectedPaymentsCount: paymentsWidget.data?.collectedPaymentsCount ?? null,
+      managedWebsitesCount: subscriptionsWidget.data?.activeSubscriptionsCount ?? null,
+      activeSubscriptionsCount: subscriptionsWidget.data?.activeSubscriptionsCount ?? null,
+    },
+    recentProjects: projectsWidget.data?.recentProjects ?? null,
+    latestTickets: ticketsWidget.data?.latestTickets ?? null,
+    tasksDueSoon: deliverablesWidget.data?.items ?? null,
+    upcomingRenewals: subscriptionsWidget.data?.upcomingRenewals ?? null,
+    recentActivity: leadsWidget.data?.recentLeads ?? null,
   };
 }
+
 
 // --- 2. Management Leads & CRM ---
 
