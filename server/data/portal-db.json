@@ -35,6 +35,19 @@
   ],
   "clients": [
     {
+      "id": "cli_86882ac1ba04",
+      "businessName": "Concurrent Dynamics Ltd",
+      "contactName": "Concurrent Test Prospect",
+      "email": "concurrent_test_1794681247193@testavio.co.za",
+      "billingEmail": "concurrent_test_1794681247193@testavio.co.za",
+      "phone": "0820009988",
+      "status": "Active",
+      "portalStatus": "Not Invited",
+      "internalNotes": "Converted from management lead (Managed Hosting).",
+      "createdAt": "2026-11-14T18:34:07.225Z",
+      "updatedAt": "2026-11-14T18:34:07.225Z"
+    },
+    {
       "id": "cli_03af89d748ce",
       "businessName": "Concurrent Dynamics Ltd",
       "contactName": "Concurrent Test Prospect",
@@ -182,6 +195,38 @@
     }
   ],
   "managementLeads": [
+    {
+      "id": "lead_1794681247216_cc6818",
+      "fullName": "Concurrent Test Prospect",
+      "contactName": "Concurrent Test Prospect",
+      "email": "concurrent_test_1794681247193@testavio.co.za",
+      "normalizedEmail": "concurrent_test_1794681247193@testavio.co.za",
+      "phone": "0820009988",
+      "businessName": "Concurrent Dynamics Ltd",
+      "requestedService": "Managed Hosting",
+      "serviceInterested": "Managed Hosting",
+      "dealValueCents": 0,
+      "dealValueRands": 0,
+      "probabilityPercent": 100,
+      "requirements": "Managed hosting cloud server setup and migration",
+      "preferredContactMethod": "Email",
+      "status": "won",
+      "pipelineStage": "won",
+      "sourcePage": "/managed-hosting",
+      "leadType": "management",
+      "internalNotes": "",
+      "notes": "",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "source": "direct",
+      "leadSource": "direct",
+      "createdAt": "2026-11-14T18:34:07.216Z",
+      "updatedAt": "2026-11-14T18:34:07.230Z",
+      "convertedClientId": "cli_86882ac1ba04",
+      "metadata": {
+        "legacy_stage": "active_client"
+      }
+    },
     {
       "id": "lead_1794674697119_a0ada3",
       "fullName": "Concurrent Test Prospect",
@@ -1881,6 +1926,39 @@
     }
   ],
   "auditLogs": [
+    {
+      "id": "aud_1794681247226_a2b247",
+      "timestamp": "2026-11-14T18:34:07.226Z",
+      "actorId": "usr_test_super_admin",
+      "actorName": "AVIO Cloud Operations",
+      "actorRole": "admin",
+      "targetType": "lead",
+      "targetId": "lead_1794681247216_cc6818",
+      "action": "LEAD_STAGE_UPDATED",
+      "description": "Updated status for Concurrent Test Prospect from 'new' to 'won'",
+      "metadata": {
+        "oldStatus": "new",
+        "newStatus": "won",
+        "previousProbability": 15,
+        "reason": null
+      }
+    },
+    {
+      "id": "aud_1794681247216_cf2331",
+      "timestamp": "2026-11-14T18:34:07.216Z",
+      "actorId": "public_visitor",
+      "actorName": "Concurrent Test Prospect",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_1794681247216_cc6818",
+      "action": "MANAGEMENT_LEAD_SUBMITTED",
+      "description": "New lead created for Concurrent Test Prospect (Managed Hosting)",
+      "metadata": {
+        "requestedService": "Managed Hosting",
+        "businessName": "Concurrent Dynamics Ltd",
+        "toStage": "new"
+      }
+    },
     {
       "id": "aud_1794674697134_04a070",
       "timestamp": "2026-11-14T16:44:57.134Z",

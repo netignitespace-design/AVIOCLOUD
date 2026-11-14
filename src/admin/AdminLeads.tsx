@@ -62,9 +62,10 @@ export function AdminLeads() {
   const { isDark } = useTheme();
   const { path, getSearchParam, navigate } = useRouter();
 
-  const selectedLeadId = path.startsWith('/admin/crm/leads/')
-    ? path.replace('/admin/crm/leads/', '').split('?')[0]
-    : getSearchParam('leadId');
+  const rawSelectedLeadId = path.startsWith('/admin/crm/leads/')
+    ? path.slice('/admin/crm/leads/'.length).split('?')[0].split('#')[0].replace(/\/+$/, '').trim()
+    : getSearchParam('leadId')?.trim() || null;
+  const selectedLeadId = rawSelectedLeadId || null;
 
   // Core Data State
   const [leads, setLeads] = useState<ManagementLead[]>([]);

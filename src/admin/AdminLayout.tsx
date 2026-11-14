@@ -3,6 +3,7 @@ import { useRouter } from '../router/RouterContext';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { AdminErrorBoundary } from './components/AdminErrorBoundary';
 import {
   LayoutDashboard,
   Users,
@@ -38,7 +39,7 @@ export function AdminLayout({
 }: AdminLayoutProps) {
   const { user, token, logout } = usePortalAuth();
   const { isDark } = useTheme();
-  const { navigate } = useRouter();
+  const { path, navigate } = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -438,7 +439,12 @@ export function AdminLayout({
         <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
           <div className="flex-1 px-6 sm:px-8 py-6 sm:py-8">
             <div className="max-w-6xl mx-auto">
-              {children}
+              <AdminErrorBoundary
+                resetKey={path}
+                onNavigatePipeline={() => navigate('/admin/crm')}
+              >
+                {children}
+              </AdminErrorBoundary>
             </div>
           </div>
         </main>

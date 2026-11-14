@@ -123,6 +123,8 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
   const { isDark } = useTheme();
   const { navigate } = useRouter();
 
+  const cleanLeadId = typeof leadId === 'string' ? leadId.trim() : '';
+
   const [activeTab, setActiveTab] = useState<
     'overview' | 'activity' | 'followups' | 'quotes' | 'affiliate'
   >('overview');
@@ -131,6 +133,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
   const [admins, setAdmins] = useState<AssignableAdminOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
 
   // Action feedback & modals
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
@@ -149,6 +152,8 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
   const [showConvertModal, setShowConvertModal] = useState(false);
   const [convertError, setConvertError] = useState<string | null>(null);
   const convertInFlightRef = useRef(false);
+  const requestSeqRef = useRef(0);
+  const activeAbortRef = useRef<AbortController | null>(null);
   const [showScheduleFollowupModal, setShowScheduleFollowupModal] = useState(false);
   const [showInvoiceBuilder, setShowInvoiceBuilder] = useState(false);
 
@@ -166,22 +171,56 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
   >('all');
 
   const loadLead = useCallback(async () => {
-    if (!token) return;
+    activeAbortRef.current?.abort();
+
+    if (!cleanLeadId) {
+      setLeadData(null);
+      setError('Missing or invalid lead identifier.');
+      setErrorStatus(404);
+      setIsLoading(false);
+      return;
+    }
+
+    if (!token) {
+      setError('Administrator authentication required. Please sign in again.');
+      setErrorStatus(401);
+      setIsLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    activeAbortRef.current = controller;
+    const reqId = ++requestSeqRef.current;
+
     try {
       setIsLoading(true);
       setError(null);
+      setErrorStatus(null);
+      const encodedId = encodeURIComponent(cleanLeadId);
       const [leadRes, adminsRes] = await Promise.all([
-        fetch(`/api/portal/admin/management-leads/${leadId}`, {
+        fetch(`/api/portal/admin/management-leads/${encodedId}`, {
           headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
         }),
         fetch('/api/portal/admin/assignable-admins', {
           headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
         }).catch(() => null),
       ]);
 
+      if (controller.signal.aborted || reqId !== requestSeqRef.current) return;
+
       const data = await leadRes.json().catch(() => null);
+      if (controller.signal.aborted || reqId !== requestSeqRef.current) return;
+
       if (!leadRes.ok || !data?.success || !data?.lead) {
-        throw new Error(data?.error || 'Lead not found');
+        setErrorStatus(leadRes.status || null);
+        throw new Error(
+          data?.error ||
+            (leadRes.status === 404
+              ? 'The requested lead record could not be found.'
+              : `Unable to load lead profile (HTTP ${leadRes.status}).`)
+        );
       }
 
       const canonical = resolveLeadStage(data.lead);
@@ -196,28 +235,150 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
 
       if (adminsRes && adminsRes.ok) {
         const admJson = await adminsRes.json().catch(() => null);
-        if (admJson?.success && Array.isArray(admJson.admins)) {
+        if (
+          !controller.signal.aborted &&
+          reqId === requestSeqRef.current &&
+          admJson?.success &&
+          Array.isArray(admJson.admins)
+        ) {
           setAdmins(admJson.admins);
         }
       }
     } catch (err: any) {
-      setError(err.message || 'Error loading lead details');
+      if (err?.name === 'AbortError' || controller.signal.aborted || reqId !== requestSeqRef.current) {
+        return;
+      }
+      setError(err?.message || 'Error loading lead details');
     } finally {
-      setIsLoading(false);
+      if (reqId === requestSeqRef.current && !controller.signal.aborted) {
+        setIsLoading(false);
+      }
     }
-  }, [leadId, token]);
+  }, [cleanLeadId, token]);
+
+  useEffect(() => {
+    setLeadData(null);
+    setError(null);
+    setErrorStatus(null);
+    setActionNotice(null);
+    setLastInviteLink(null);
+    setActiveTab('overview');
+  }, [cleanLeadId]);
 
   useEffect(() => {
     loadLead();
+    return () => {
+      activeAbortRef.current?.abort();
+    };
   }, [loadLead]);
 
   const adminNameById = useMemo(() => {
     const map = new Map<string, string>();
     for (const adm of admins) {
-      map.set(adm.id, adm.fullName);
+      if (adm?.id) {
+        map.set(adm.id, adm.fullName || adm.email || 'Admin');
+      }
     }
     return map;
   }, [admins]);
+
+  // Extract related collections safely BEFORE hooks so hook call order never changes across renders
+  const lead: ManagementLead | null = leadData?.lead ?? null;
+  const stageHistory: LeadStageHistoryEntry[] = Array.isArray(leadData?.stageHistory)
+    ? leadData.stageHistory
+    : [];
+  const activities: LeadActivityEntry[] = Array.isArray(leadData?.activities)
+    ? leadData.activities
+    : [];
+  const followups: any[] = Array.isArray(leadData?.followups) ? leadData.followups : [];
+  const invoices: any[] = Array.isArray(leadData?.invoices) ? leadData.invoices : [];
+  const client = leadData?.client ?? null;
+  const affiliate = leadData?.affiliate ?? null;
+  const invitation: ClientInvitation | null = leadData?.invitation ?? null;
+  const leadUpdatedAtFallback = lead?.updatedAt || lead?.createdAt || '';
+
+  // Coherent chronological multi-source timeline (must be declared unconditionally above early returns)
+  const mergedTimeline: TimelineItem[] = useMemo(() => {
+    if (!leadData?.lead) return [];
+    const items: TimelineItem[] = [];
+
+    stageHistory.forEach((h, idx) => {
+      if (!h) return;
+      const fromVal = h.fromStage ?? h.previous_stage ?? null;
+      const toVal = h.toStage ?? h.new_stage ?? 'new';
+      const ts = h.createdAt || h.created_at || leadUpdatedAtFallback;
+      const actor = h.actorName || h.actor_name || 'System';
+      items.push({
+        id: `sh_${h.id ?? idx}`,
+        source: 'stage_history',
+        timestamp: ts,
+        title: fromVal
+          ? `${getStageMeta(fromVal).label} -> ${getStageMeta(toVal).label}`
+          : `Initial stage: ${getStageMeta(toVal).label}`,
+        detail: h.reason || null,
+        actor,
+        fromStage: fromVal ? resolveLeadStage({ pipelineStage: fromVal }) : null,
+        toStage: resolveLeadStage({ pipelineStage: toVal }),
+      });
+    });
+
+    activities.forEach((act, idx) => {
+      if (!act) return;
+      const ts = act.createdAt || act.timestamp || leadUpdatedAtFallback;
+      const rawAction =
+        typeof act.action === 'string' && act.action.trim()
+          ? act.action.replace(/_/g, ' ')
+          : 'Activity Logged';
+      items.push({
+        id: `act_${act.id ?? idx}`,
+        source: 'activity',
+        timestamp: ts,
+        title: rawAction,
+        detail: act.description ?? null,
+        actor: act.actorName || 'Administrator',
+      });
+    });
+
+    followups.forEach((fol, idx) => {
+      if (!fol) return;
+      const scheduled = fol.scheduledAt || fol.dueAt || fol.createdAt || null;
+      const ts = fol.completedAt || fol.updatedAt || scheduled || fol.createdAt || '';
+      const baseStatus = fol.status || (fol.completed ? 'completed' : 'pending');
+      const isDynOverdue =
+        Boolean(fol.isOverdue) ||
+        ((baseStatus === 'pending' || baseStatus === 'in_progress') &&
+          Boolean(scheduled) &&
+          !Number.isNaN(new Date(scheduled).getTime()) &&
+          new Date(scheduled).getTime() < Date.now());
+      const statusLabel = isDynOverdue ? 'overdue' : baseStatus;
+
+      items.push({
+        id: `fol_${fol.id ?? idx}`,
+        source: 'followup',
+        timestamp: ts,
+        title: fol.title || 'Follow-up Reminder',
+        subtitle: `Status: ${statusLabel} • Scheduled ${formatShortDate(scheduled)}`,
+        detail: fol.outcome || fol.notes || fol.completionNotes || fol.description || null,
+        actor:
+          fol.assignedAdmin?.fullName ||
+          fol.assignedAdminName ||
+          (fol.source === 'automation' ? 'Automation' : 'CRM'),
+      });
+    });
+
+    const safeTimestampMs = (ts: string | null | undefined) => {
+      if (!ts) return 0;
+      const ms = new Date(ts).getTime();
+      return Number.isNaN(ms) ? 0 : ms;
+    };
+
+    return items.sort((a, b) => safeTimestampMs(b.timestamp) - safeTimestampMs(a.timestamp));
+  }, [leadData?.lead, stageHistory, activities, followups, leadUpdatedAtFallback]);
+
+  const filteredTimeline = useMemo(() => {
+    if (timelineFilter === 'all') return mergedTimeline;
+    return mergedTimeline.filter((item) => item.source === timelineFilter);
+  }, [mergedTimeline, timelineFilter]);
 
   const handleStageChange = async (nextStage: CanonicalPipelineStage, reason?: string) => {
     if (!token || !leadData?.lead) return;
@@ -233,7 +394,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
       setIsUpdatingStatus(true);
       setActionNotice(null);
 
-      const res = await fetch(`/api/portal/admin/management-leads/${leadId}`, {
+      const res = await fetch(`/api/portal/admin/management-leads/${encodeURIComponent(cleanLeadId)}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -295,7 +456,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
     setConvertError(null);
     setActionNotice(null);
     try {
-      const res = await fetch(`/api/portal/admin/management-leads/${leadId}`, {
+      const res = await fetch(`/api/portal/admin/management-leads/${encodeURIComponent(cleanLeadId)}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -373,7 +534,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
     try {
       setIsAssigningAdmin(true);
       setActionNotice(null);
-      const res = await fetch(`/api/portal/admin/management-leads/${leadId}`, {
+      const res = await fetch(`/api/portal/admin/management-leads/${encodeURIComponent(cleanLeadId)}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -412,7 +573,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
     try {
       setIsInvitingClient(true);
       setActionNotice(null);
-      const res = await fetch(`/api/portal/admin/management-leads/${leadId}/invite`, {
+      const res = await fetch(`/api/portal/admin/management-leads/${encodeURIComponent(cleanLeadId)}/invite`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -468,7 +629,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
         ? `[${timestamp} - ${user?.fullName || 'Admin'}]: ${newNote.trim()}\n\n${existingNotes}`
         : `[${timestamp} - ${user?.fullName || 'Admin'}]: ${newNote.trim()}`;
 
-      const res = await fetch(`/api/portal/admin/management-leads/${leadId}`, {
+      const res = await fetch(`/api/portal/admin/management-leads/${encodeURIComponent(cleanLeadId)}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -499,7 +660,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
     try {
       setIsSavingActivity(true);
       setActionNotice(null);
-      const res = await fetch(`/api/portal/admin/management-leads/${leadId}/activities`, {
+      const res = await fetch(`/api/portal/admin/management-leads/${encodeURIComponent(cleanLeadId)}/activities`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -549,10 +710,20 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
   if (isLoading && !leadData) {
     return (
       <div className="flex flex-col gap-5 max-w-7xl mx-auto pb-12">
-        <div className="h-6 w-44 rounded bg-slate-500/15 animate-pulse" />
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            onClick={onBack}
+            className={`inline-flex items-center gap-2 text-xs font-semibold hover:opacity-100 transition-opacity cursor-pointer ${mutedTextCls}`}
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to Sales Pipeline</span>
+          </button>
+          <span className={`text-xs font-mono ${subtleTextCls}`}>Loading lead profile...</span>
+        </div>
         <div className={`p-6 rounded-xl border space-y-4 ${cardCls}`}>
-          <div className="h-8 w-72 rounded bg-slate-500/15 animate-pulse" />
-          <div className="h-4 w-96 rounded bg-slate-500/10 animate-pulse" />
+          <div className="h-8 w-72 max-w-full rounded bg-slate-500/15 animate-pulse" />
+          <div className="h-4 w-96 max-w-full rounded bg-slate-500/10 animate-pulse" />
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 pt-3 border-t border-inherit">
             {[1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="h-10 rounded bg-slate-500/10 animate-pulse" />
@@ -563,24 +734,29 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
     );
   }
 
-  if (error || !leadData?.lead) {
+  if (error || !lead) {
+    const isNotFound = !cleanLeadId || errorStatus === 404 || !error;
     return (
       <div className={`p-10 rounded-xl border text-center flex flex-col items-center gap-3 max-w-xl mx-auto mt-6 ${cardCls}`}>
         <AlertCircle className="w-9 h-9 text-rose-500" />
-        <h2 className="text-base font-bold">Failed to load lead profile</h2>
+        <h2 className="text-base font-bold">
+          {isNotFound ? 'Lead profile not found' : 'Failed to load lead profile'}
+        </h2>
         <p className={`text-xs max-w-md ${mutedTextCls}`}>
           {error || 'The requested lead could not be found.'}
         </p>
         <div className="flex items-center gap-2 pt-2">
-          <button
-            type="button"
-            onClick={loadLead}
-            className={`px-3.5 py-2 rounded-lg border text-xs font-semibold cursor-pointer ${
-              isDark ? 'border-[#526984]/50 hover:bg-white/5' : 'border-[#DCE3EB] hover:bg-[#F4F6F9]'
-            }`}
-          >
-            Retry
-          </button>
+          {Boolean(cleanLeadId) && (
+            <button
+              type="button"
+              onClick={loadLead}
+              className={`px-3.5 py-2 rounded-lg border text-xs font-semibold cursor-pointer ${
+                isDark ? 'border-[#526984]/50 hover:bg-white/5' : 'border-[#DCE3EB] hover:bg-[#F4F6F9]'
+              }`}
+            >
+              Retry
+            </button>
+          )}
           <button
             type="button"
             onClick={onBack}
@@ -593,20 +769,19 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
     );
   }
 
-  const lead: ManagementLead = leadData.lead;
-  const stageHistory: LeadStageHistoryEntry[] = leadData.stageHistory || [];
-  const activities: LeadActivityEntry[] = leadData.activities || [];
-  const followups: any[] = leadData.followups || [];
-  const invoices: any[] = leadData.invoices || [];
-  const client = leadData.client || null;
-  const affiliate = leadData.affiliate || null;
-  const invitation: ClientInvitation | null = leadData.invitation || null;
-
   const currentStage = resolveLeadStage(lead);
   const currentStageMeta = getStageMeta(currentStage);
   const dealValueCents = resolveLeadDealValueCents(lead);
   const probabilityPercent = resolveLeadProbabilityPercent(lead);
   const weightedDealCents = calculateWeightedDealCents(dealValueCents, probabilityPercent);
+  const leadDisplayName =
+    lead.businessName || lead.fullName || lead.contactName || lead.email || 'Lead Opportunity';
+  const websiteHref =
+    typeof lead.websiteUrl === 'string' && lead.websiteUrl.trim()
+      ? lead.websiteUrl.trim().startsWith('http')
+        ? lead.websiteUrl.trim()
+        : `https://${lead.websiteUrl.trim()}`
+      : '';
 
   const assignedId = lead.assignedAdminId || lead.assignedTo || '';
   const assignedAdminLabel =
@@ -618,89 +793,21 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
   // Open follow-ups are strictly persisted statuses 'pending' or 'in_progress'.
   // Overdue is calculated dynamically via scheduledAt < now and is never persisted as a status.
   const openFollowupsCount = followups.filter((f: any) =>
-    f.status ? f.status === 'pending' || f.status === 'in_progress' : !f.completed
+    f?.status ? f.status === 'pending' || f.status === 'in_progress' : !f?.completed
   ).length;
 
   const isConverted = currentStage === 'won' && Boolean(client?.id || lead.convertedClientId);
   const connectedClientId = client?.id || lead.convertedClientId || null;
 
-  // Coherent chronological multi-source timeline
-  const mergedTimeline: TimelineItem[] = useMemo(() => {
-    const items: TimelineItem[] = [];
-
-    for (const h of stageHistory) {
-      const fromVal = h.fromStage ?? h.previous_stage ?? null;
-      const toVal = h.toStage ?? h.new_stage ?? 'new';
-      const ts = h.createdAt || h.created_at || lead.updatedAt;
-      const actor = h.actorName || h.actor_name || 'System';
-      items.push({
-        id: `sh_${h.id}`,
-        source: 'stage_history',
-        timestamp: ts,
-        title: fromVal
-          ? `${getStageMeta(fromVal).label} -> ${getStageMeta(toVal).label}`
-          : `Initial stage: ${getStageMeta(toVal).label}`,
-        detail: h.reason || null,
-        actor,
-        fromStage: fromVal ? resolveLeadStage({ pipelineStage: fromVal }) : null,
-        toStage: resolveLeadStage({ pipelineStage: toVal }),
-      });
-    }
-
-    for (const act of activities) {
-      const ts = act.createdAt || act.timestamp || lead.updatedAt;
-      items.push({
-        id: `act_${act.id}`,
-        source: 'activity',
-        timestamp: ts,
-        title: act.action.replace(/_/g, ' '),
-        detail: act.description,
-        actor: act.actorName || 'Administrator',
-      });
-    }
-
-    for (const fol of followups) {
-      const scheduled = fol.scheduledAt || fol.dueAt || fol.createdAt;
-      const ts = fol.completedAt || fol.updatedAt || scheduled || fol.createdAt;
-      const baseStatus = fol.status || (fol.completed ? 'completed' : 'pending');
-      const isDynOverdue =
-        Boolean(fol.isOverdue) ||
-        ((baseStatus === 'pending' || baseStatus === 'in_progress') &&
-          Boolean(scheduled) &&
-          !Number.isNaN(new Date(scheduled).getTime()) &&
-          new Date(scheduled).getTime() < Date.now());
-      const statusLabel = isDynOverdue ? 'overdue' : baseStatus;
-
-      items.push({
-        id: `fol_${fol.id}`,
-        source: 'followup',
-        timestamp: ts,
-        title: fol.title || 'Follow-up Reminder',
-        subtitle: `Status: ${statusLabel} • Scheduled ${formatShortDate(scheduled)}`,
-        detail: fol.outcome || fol.notes || fol.completionNotes || fol.description || null,
-        actor:
-          fol.assignedAdmin?.fullName ||
-          fol.assignedAdminName ||
-          (fol.source === 'automation' ? 'Automation' : 'CRM'),
-      });
-    }
-
-    return items.sort(
-      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-    );
-  }, [stageHistory, activities, followups, lead.updatedAt]);
-
-  const filteredTimeline = useMemo(() => {
-    if (timelineFilter === 'all') return mergedTimeline;
-    return mergedTimeline.filter((item) => item.source === timelineFilter);
-  }, [mergedTimeline, timelineFilter]);
-
   const progressiveStages = CANONICAL_PIPELINE_STAGES.filter((s) => s.value !== 'lost');
   const currentProgressiveIndex = progressiveStages.findIndex((s) => s.value === currentStage);
 
-  const displayMetadataEntries = Object.entries(lead.metadata || {}).filter(
-    ([k, v]) => !METADATA_HIDDEN_KEYS.has(k) && v !== null && v !== undefined && v !== ''
-  );
+  const displayMetadataEntries =
+    lead.metadata && typeof lead.metadata === 'object' && !Array.isArray(lead.metadata)
+      ? Object.entries(lead.metadata).filter(
+          ([k, v]) => !METADATA_HIDDEN_KEYS.has(k) && v !== null && v !== undefined && v !== ''
+        )
+      : [];
 
   return (
     <div className="flex flex-col gap-5 max-w-7xl mx-auto pb-12">
@@ -789,7 +896,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
           <div className="min-w-0 space-y-2">
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-                {lead.businessName || lead.fullName}
+                {leadDisplayName}
               </h1>
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${currentStageMeta.badgeClass}`}
@@ -807,14 +914,18 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
             <div className={`flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs ${mutedTextCls}`}>
               <div className="flex items-center gap-1.5">
                 <User className="w-3.5 h-3.5 opacity-75" />
-                <span className="font-semibold text-current">{lead.contactName || lead.fullName}</span>
+                <span className="font-semibold text-current">
+                  {lead.contactName || lead.fullName || 'Contact'}
+                </span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 opacity-75" />
-                <a href={`mailto:${lead.email}`} className="hover:underline">
-                  {lead.email}
-                </a>
-              </div>
+              {lead.email && (
+                <div className="flex items-center gap-1.5">
+                  <Mail className="w-3.5 h-3.5 opacity-75" />
+                  <a href={`mailto:${lead.email}`} className="hover:underline">
+                    {lead.email}
+                  </a>
+                </div>
+              )}
               {lead.phone && (
                 <div className="flex items-center gap-1.5">
                   <Phone className="w-3.5 h-3.5 opacity-75" />
@@ -823,15 +934,11 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
                   </a>
                 </div>
               )}
-              {lead.websiteUrl && (
+              {websiteHref && (
                 <div className="flex items-center gap-1.5">
                   <Globe className="w-3.5 h-3.5 opacity-75" />
                   <a
-                    href={
-                      lead.websiteUrl.startsWith('http')
-                        ? lead.websiteUrl
-                        : `https://${lead.websiteUrl}`
-                    }
+                    href={websiteHref}
                     target="_blank"
                     rel="noreferrer"
                     className="hover:underline truncate max-w-[220px]"
@@ -1284,7 +1391,9 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
               <div className="space-y-3 text-xs">
                 <div>
                   <span className={`block text-[11px] ${subtleTextCls}`}>Full Contact Name</span>
-                  <span className="font-semibold">{lead.contactName || lead.fullName}</span>
+                  <span className="font-semibold">
+                    {lead.contactName || lead.fullName || 'Not provided'}
+                  </span>
                 </div>
                 <div>
                   <span className={`block text-[11px] ${subtleTextCls}`}>Business Name</span>
@@ -1292,9 +1401,13 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
                 </div>
                 <div>
                   <span className={`block text-[11px] ${subtleTextCls}`}>Primary Email</span>
-                  <a href={`mailto:${lead.email}`} className="font-mono text-[#FF5A1F] hover:underline break-all">
-                    {lead.email}
-                  </a>
+                  {lead.email ? (
+                    <a href={`mailto:${lead.email}`} className="font-mono text-[#FF5A1F] hover:underline break-all">
+                      {lead.email}
+                    </a>
+                  ) : (
+                    <span className={subtleTextCls}>Not provided</span>
+                  )}
                 </div>
                 <div>
                   <span className={`block text-[11px] ${subtleTextCls}`}>Contact Phone</span>
@@ -1304,15 +1417,11 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
                   <span className={`block text-[11px] ${subtleTextCls}`}>Preferred Contact Method</span>
                   <span className="font-medium">{lead.preferredContactMethod || 'Email'}</span>
                 </div>
-                {lead.websiteUrl && (
+                {websiteHref && (
                   <div>
                     <span className={`block text-[11px] ${subtleTextCls}`}>Target Domain / Website</span>
                     <a
-                      href={
-                        lead.websiteUrl.startsWith('http')
-                          ? lead.websiteUrl
-                          : `https://${lead.websiteUrl}`
-                      }
+                      href={websiteHref}
                       target="_blank"
                       rel="noreferrer"
                       className="font-mono text-[#FF5A1F] hover:underline inline-flex items-center gap-1 break-all"
@@ -1351,14 +1460,20 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
                   Structured Metadata
                 </h3>
                 <div className="space-y-2 text-xs">
-                  {displayMetadataEntries.map(([key, val]) => (
-                    <div key={key} className="flex items-start justify-between gap-3">
-                      <span className={`font-mono text-[11px] ${subtleTextCls}`}>{key}</span>
-                      <span className="font-medium text-right break-all">
-                        {typeof val === 'object' ? JSON.stringify(val) : String(val)}
-                      </span>
-                    </div>
-                  ))}
+                  {displayMetadataEntries.map(([key, val]) => {
+                    let formattedVal = '';
+                    try {
+                      formattedVal = typeof val === 'object' ? JSON.stringify(val) : String(val);
+                    } catch {
+                      formattedVal = String(val);
+                    }
+                    return (
+                      <div key={key} className="flex items-start justify-between gap-3">
+                        <span className={`font-mono text-[11px] ${subtleTextCls}`}>{key}</span>
+                        <span className="font-medium text-right break-all">{formattedVal}</span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -1545,8 +1660,8 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
       {activeTab === 'followups' && (
         <RecordFollowupsPanel
           recordType="lead"
-          recordId={leadId}
-          recordLabel={lead.businessName || lead.fullName}
+          recordId={cleanLeadId}
+          recordLabel={leadDisplayName}
           defaultCategory="sales"
           title="Lead Follow-ups & Reminders"
           onChanged={loadLead}
@@ -1592,36 +1707,42 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
                 No invoices or quotes currently issued for this lead or connected client account.
               </div>
             ) : (
-              invoices.map((inv: any) => (
-                <div
-                  key={inv.id}
-                  className={`p-4 rounded-xl border flex items-center justify-between gap-4 ${cardCls}`}
-                >
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-xs font-bold font-mono">{inv.invoiceNumber}</span>
-                    <span className={`text-[11px] ${mutedTextCls}`}>
-                      Due: {formatShortDate(inv.dueDate)}
-                    </span>
-                  </div>
+              invoices.map((inv: any, idx: number) => {
+                if (!inv) return null;
+                const invNumber = inv.invoiceNumber || inv.invoice_number || 'Draft Invoice';
+                const invDue = inv.dueDate || inv.due_date || null;
+                const invStatus = inv.status || 'Pending';
+                return (
+                  <div
+                    key={inv.id || idx}
+                    className={`p-4 rounded-xl border flex items-center justify-between gap-4 ${cardCls}`}
+                  >
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-xs font-bold font-mono">{invNumber}</span>
+                      <span className={`text-[11px] ${mutedTextCls}`}>
+                        Due: {formatShortDate(invDue)}
+                      </span>
+                    </div>
 
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-bold font-mono tabular-nums">
-                      {formatZarFromCents(inv.totalAmountCents ?? inv.total_cents ?? 0, {
-                        includeDecimals: true,
-                      })}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase border ${
-                        inv.status === 'Paid'
-                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
-                          : 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
-                      }`}
-                    >
-                      {inv.status}
-                    </span>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs font-bold font-mono tabular-nums">
+                        {formatZarFromCents(inv.totalAmountCents ?? inv.total_cents ?? 0, {
+                          includeDecimals: true,
+                        })}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase border ${
+                          invStatus === 'Paid' || invStatus === 'paid'
+                            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                            : 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                        }`}
+                      >
+                        {invStatus}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>
@@ -1647,7 +1768,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
                 <div>
                   <span className={`block text-[11px] ${subtleTextCls}`}>Affiliate Name</span>
                   <span className="font-bold text-sm">
-                    {affiliate?.full_name || lead.affiliateName || 'Registered Partner'}
+                    {affiliate?.full_name || affiliate?.fullName || lead.affiliateName || 'Registered Partner'}
                   </span>
                 </div>
                 <div>
@@ -1669,7 +1790,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
                 <div>
                   <span className={`block text-[11px] ${subtleTextCls}`}>Commission Rate</span>
                   <span className="font-bold font-mono tabular-nums">
-                    {affiliate?.commission_rate_percent || 10}% Recurring
+                    {affiliate?.commission_rate_percent ?? affiliate?.commissionRatePercent ?? 10}% Recurring
                   </span>
                 </div>
                 <div>
@@ -1715,8 +1836,8 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
       {/* CONVERT LEAD MODAL */}
       {showConvertModal && (
         <ConvertLeadModal
-          leadName={lead.businessName || lead.fullName}
-          email={lead.email}
+          leadName={leadDisplayName}
+          email={lead.email || 'No email'}
           dealValueCents={dealValueCents}
           hasExistingClient={Boolean(connectedClientId)}
           isSubmitting={isUpdatingStatus}
@@ -1734,7 +1855,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
       {/* LOST REASON MODAL */}
       {showLostModal && (
         <LostLeadModal
-          leadName={lead.businessName || lead.fullName}
+          leadName={leadDisplayName}
           isSubmitting={isUpdatingStatus}
           onCancel={() => setShowLostModal(false)}
           onConfirm={(reason) => handleStageChange('lost', reason)}
@@ -1764,8 +1885,8 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
           mode="create"
           lockedRecord={{
             recordType: 'lead',
-            recordId: leadId,
-            recordLabel: lead.businessName || lead.fullName,
+            recordId: cleanLeadId,
+            recordLabel: leadDisplayName,
             defaultCategory: 'sales',
           }}
           onClose={() => setShowScheduleFollowupModal(false)}

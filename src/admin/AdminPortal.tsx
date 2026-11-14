@@ -117,8 +117,17 @@ export function AdminPortal() {
   }
 
   // 3. Authenticated Administrator -> Dedicated Lead Profile Route
-  if (path.startsWith('/admin/crm/leads/')) {
-    const leadId = path.replace('/admin/crm/leads/', '').split('?')[0];
+  if (path === '/admin/crm/leads' || path.startsWith('/admin/crm/leads/')) {
+    const rawSegment = path.startsWith('/admin/crm/leads/')
+      ? path.slice('/admin/crm/leads/'.length)
+      : '';
+    const cleanedSegment = rawSegment.split('?')[0].split('#')[0].replace(/\/+$/, '').trim();
+    let leadId = cleanedSegment;
+    try {
+      leadId = decodeURIComponent(cleanedSegment);
+    } catch {
+      // keep raw cleaned segment if percent-encoding is malformed
+    }
     return (
       <AdminLayout
         activeTab="pipeline"
@@ -126,14 +135,27 @@ export function AdminPortal() {
         pageSubtitle="Complete prospective customer dossier, engagement timeline, and sales stage."
         breadcrumb="CRM → Lead Profile"
       >
-        <LeadDetailView leadId={leadId} onBack={() => navigate('/admin/crm')} />
+        <LeadDetailView
+          key={leadId || 'missing-lead-id'}
+          leadId={leadId}
+          onBack={() => navigate('/admin/crm')}
+        />
       </AdminLayout>
     );
   }
 
   // 4. Authenticated Administrator -> Dedicated Client Profile Route
-  if (path.startsWith('/admin/crm/clients/')) {
-    const clientId = path.replace('/admin/crm/clients/', '').split('?')[0];
+  if (path === '/admin/crm/clients' || path.startsWith('/admin/crm/clients/')) {
+    const rawSegment = path.startsWith('/admin/crm/clients/')
+      ? path.slice('/admin/crm/clients/'.length)
+      : '';
+    const cleanedSegment = rawSegment.split('?')[0].split('#')[0].replace(/\/+$/, '').trim();
+    let clientId = cleanedSegment;
+    try {
+      clientId = decodeURIComponent(cleanedSegment);
+    } catch {
+      // keep raw cleaned segment if percent-encoding is malformed
+    }
     return (
       <AdminLayout
         activeTab="clients"
@@ -141,13 +163,17 @@ export function AdminPortal() {
         pageSubtitle="Complete account dossier, financial history, managed environments, and projects."
         breadcrumb="CRM → Client Profile"
       >
-        <ClientDetailView clientId={clientId} onBack={() => navigate('/admin/clients')} />
+        <ClientDetailView
+          key={clientId || 'missing-client-id'}
+          clientId={clientId}
+          onBack={() => navigate('/admin/clients')}
+        />
       </AdminLayout>
     );
   }
 
   // CRM Workspace: Pipeline
-  if (path === '/admin/crm' || path.startsWith('/admin/crm/leads/')) {
+  if (path === '/admin/crm') {
     return (
       <AdminLayout
         activeTab="pipeline"
