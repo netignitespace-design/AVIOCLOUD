@@ -8,9 +8,11 @@ import {
   getAdminOverviewFromSupabase,
   getAllManagementLeadsFromSupabase,
   getManagementLeadFromSupabase,
+  createManagementLeadInSupabase,
   updateManagementLeadInSupabase,
   approveManagementLeadInSupabase,
   inviteManagementLeadInSupabase,
+  getAssignableAdminsFromSupabase,
   getAllClientsDirectoryFromSupabase,
   createClientRecordInSupabase,
   updateClientRecordInSupabase,
@@ -67,6 +69,8 @@ import {
   trackAffiliateClickInSupabase,
   getInvitationByTokenInSupabase,
   acceptInvitationInSupabase,
+  findActiveCheckoutSessionInSupabase,
+  recordCheckoutSessionInSupabase,
 } from './supabasePortalService.js';
 import {
   getFollowupsDashboardFromSupabase,
@@ -83,8 +87,10 @@ import {
   ConflictError,
   PrimaryRecordType,
   FollowupView,
+  isValidUuid,
 } from './followupsService.js';
 import { yocoConfigService } from './yocoConfigService.js';
+import { CANONICAL_LEAD_COLUMNS } from './crmAdapter.js';
 
 export const portalRouter = Router();
 
@@ -95,10 +101,33 @@ export interface AuthenticatedRequest extends Request {
   rawBody?: Buffer;
 }
 
+function normalizeEmail(email: string | null | undefined): string {
+  return String(email || '').trim().toLowerCase();
+}
+
+function escapeIlikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
+export function getTargetClientId(clientUser: UserProfile): string {
+  return clientUser.clientId || clientUser.id;
+}
+
 export function getTargetAffiliateId(clientUser: UserProfile): string {
   if (clientUser.affiliateId) return clientUser.affiliateId;
-  const aff = dbManager.getAffiliateByUserId(clientUser.id) || dbManager.getAffiliateByEmail(clientUser.email);
-  if (aff) return aff.id;
+  const affByUid =
+    dbManager.getAffiliateByUserId(clientUser.id) ||
+    (clientUser.authUserId ? dbManager.getAffiliateByUserId(clientUser.authUserId) : undefined);
+  if (affByUid) return affByUid.id;
+
+  const cleanEmail = normalizeEmail(clientUser.email);
+  const affByEmail = cleanEmail ? dbManager.getAffiliateByEmail(cleanEmail) : undefined;
+  if (
+    affByEmail &&
+    (!affByEmail.userId || affByEmail.userId === clientUser.id || affByEmail.userId === clientUser.authUserId)
+  ) {
+    return affByEmail.id;
+  }
   return clientUser.id;
 }
 
@@ -107,7 +136,8 @@ export async function resolvePortalUserProfile(
   supabase: any,
   token?: string
 ): Promise<UserProfile> {
-  const cleanEmail = (sbUser.email || '').toLowerCase().trim();
+  const cleanEmail = normalizeEmail(sbUser.email);
+  const ilikeEmail = cleanEmail ? escapeIlikePattern(cleanEmail) : '';
   const userId = sbUser.id;
 
   // 1. Authoritative check: Administrator in public.admin_users
@@ -127,23 +157,33 @@ export async function resolvePortalUserProfile(
       if (directAdmin) {
         adminRecord = directAdmin;
       } else if (cleanEmail) {
-        // Link user_id once if record exists with user_id IS NULL for this verified email
-        const { data: unlinkedAdmin } = await supabase
+        // Case-insensitive lookup; refuse linking if an existing conflicting user_id is present
+        const { data: emailMatchedAdmin } = await supabase
           .from('admin_users')
           .select('id, user_id, email, full_name, role, is_active')
-          .eq('email', cleanEmail)
-          .is('user_id', null)
+          .ilike('email', ilikeEmail)
           .maybeSingle();
 
-        if (unlinkedAdmin) {
-          try {
-            await supabase
-              .from('admin_users')
-              .update({ user_id: userId, updated_at: new Date().toISOString() })
-              .eq('id', unlinkedAdmin.id);
-            adminRecord = { ...unlinkedAdmin, user_id: userId };
-          } catch (linkErr) {
-            console.warn('Notice linking admin_users.user_id:', linkErr);
+        if (emailMatchedAdmin && normalizeEmail(emailMatchedAdmin.email) === cleanEmail) {
+          if (emailMatchedAdmin.user_id && emailMatchedAdmin.user_id !== userId) {
+            console.warn(
+              `Security: Refused lazy-linking admin_users (${emailMatchedAdmin.id}) for email ${cleanEmail} due to conflicting user_id.`
+            );
+          } else if (!emailMatchedAdmin.user_id) {
+            try {
+              const { data: linkedAdmin } = await supabase
+                .from('admin_users')
+                .update({ user_id: userId, updated_at: new Date().toISOString() })
+                .eq('id', emailMatchedAdmin.id)
+                .is('user_id', null)
+                .select('id, user_id, email, full_name, role, is_active')
+                .maybeSingle();
+              if (linkedAdmin && linkedAdmin.user_id === userId) {
+                adminRecord = linkedAdmin;
+              }
+            } catch (linkErr) {
+              console.warn('Notice linking admin_users.user_id:', linkErr);
+            }
           }
         }
       }
@@ -177,23 +217,33 @@ export async function resolvePortalUserProfile(
       if (directClient) {
         clientProfile = directClient;
       } else if (cleanEmail) {
-        // Link user_id once if record exists with user_id IS NULL for this verified email
-        const { data: unlinkedClient } = await supabase
+        // Case-insensitive lookup; refuse linking if an existing conflicting user_id is present
+        const { data: emailMatchedClient } = await supabase
           .from('client_profiles')
           .select('*')
-          .eq('email', cleanEmail)
-          .is('user_id', null)
+          .ilike('email', ilikeEmail)
           .maybeSingle();
 
-        if (unlinkedClient) {
-          try {
-            await supabase
-              .from('client_profiles')
-              .update({ user_id: userId, updated_at: new Date().toISOString() })
-              .eq('id', unlinkedClient.id);
-            clientProfile = { ...unlinkedClient, user_id: userId };
-          } catch (linkErr) {
-            console.warn('Notice linking client_profiles.user_id:', linkErr);
+        if (emailMatchedClient && normalizeEmail(emailMatchedClient.email) === cleanEmail) {
+          if (emailMatchedClient.user_id && emailMatchedClient.user_id !== userId) {
+            console.warn(
+              `Security: Refused lazy-linking client_profiles (${emailMatchedClient.id}) for email ${cleanEmail} due to conflicting user_id.`
+            );
+          } else if (!emailMatchedClient.user_id) {
+            try {
+              const { data: linkedClient } = await supabase
+                .from('client_profiles')
+                .update({ user_id: userId, updated_at: new Date().toISOString() })
+                .eq('id', emailMatchedClient.id)
+                .is('user_id', null)
+                .select('*')
+                .maybeSingle();
+              if (linkedClient && linkedClient.user_id === userId) {
+                clientProfile = linkedClient;
+              }
+            } catch (linkErr) {
+              console.warn('Notice linking client_profiles.user_id:', linkErr);
+            }
           }
         }
       }
@@ -215,6 +265,7 @@ export async function resolvePortalUserProfile(
   // Rule: Match authenticated user's UUID against affiliates.user_id, verify status is Approved
   let affRecord: any = null;
   let isApprovedAffiliate = false;
+  let affEmailConflict = false;
 
   if (supabase) {
     try {
@@ -227,23 +278,34 @@ export async function resolvePortalUserProfile(
       if (directAff) {
         affRecord = directAff;
       } else if (cleanEmail) {
-        // Link user_id once if record exists with user_id IS NULL for this verified email
-        const { data: unlinkedAff } = await supabase
+        // Case-insensitive lookup; refuse linking if an existing conflicting user_id is present
+        const { data: emailMatchedAff } = await supabase
           .from('affiliates')
           .select('*')
-          .eq('email', cleanEmail)
-          .is('user_id', null)
+          .ilike('email', ilikeEmail)
           .maybeSingle();
 
-        if (unlinkedAff) {
-          try {
-            await supabase
-              .from('affiliates')
-              .update({ user_id: userId, updated_at: new Date().toISOString() })
-              .eq('id', unlinkedAff.id);
-            affRecord = { ...unlinkedAff, user_id: userId };
-          } catch (linkErr) {
-            console.warn('Notice linking affiliates.user_id:', linkErr);
+        if (emailMatchedAff && normalizeEmail(emailMatchedAff.email) === cleanEmail) {
+          if (emailMatchedAff.user_id && emailMatchedAff.user_id !== userId) {
+            affEmailConflict = true;
+            console.warn(
+              `Security: Refused lazy-linking affiliates (${emailMatchedAff.id}) for email ${cleanEmail} due to conflicting user_id.`
+            );
+          } else if (!emailMatchedAff.user_id) {
+            try {
+              const { data: linkedAff } = await supabase
+                .from('affiliates')
+                .update({ user_id: userId, updated_at: new Date().toISOString() })
+                .eq('id', emailMatchedAff.id)
+                .is('user_id', null)
+                .select('*')
+                .maybeSingle();
+              if (linkedAff && linkedAff.user_id === userId) {
+                affRecord = linkedAff;
+              }
+            } catch (linkErr) {
+              console.warn('Notice linking affiliates.user_id:', linkErr);
+            }
           }
         }
       }
@@ -259,9 +321,17 @@ export async function resolvePortalUserProfile(
     }
   }
 
-  // Memory/Fallback DB Check (for dev environment fallback)
-  const affLocal = dbManager.getAffiliateByUserId(userId) || (cleanEmail ? dbManager.getAffiliateByEmail(cleanEmail) : null);
-  if (!affRecord && affLocal) {
+  // Memory/Fallback DB Check (for dev environment fallback; never bypass conflicting user_id)
+  let affLocal = dbManager.getAffiliateByUserId(userId);
+  if (!affLocal && !affEmailConflict && cleanEmail) {
+    const candidateLocal = dbManager.getAffiliateByEmail(cleanEmail);
+    if (candidateLocal && (!candidateLocal.userId || candidateLocal.userId === userId)) {
+      affLocal = candidateLocal;
+    } else if (candidateLocal && candidateLocal.userId && candidateLocal.userId !== userId) {
+      affEmailConflict = true;
+    }
+  }
+  if (!affRecord && !affEmailConflict && affLocal) {
     if (String(affLocal.status).toLowerCase() === 'approved') {
       isApprovedAffiliate = true;
     }
@@ -363,6 +433,8 @@ export async function resolvePortalUserProfile(
 
   return {
     id: primaryId,
+    authUserId: userId,
+    clientId: clientProfile?.id,
     email: sbUser.email || cleanEmail,
     fullName,
     businessName,
@@ -394,8 +466,11 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
 
   const token = authHeader.split(' ')[1];
 
-  // Isolated test suite support: tokens prefixed with test_auth_ or test_affiliate_token_
-  if (token.startsWith('test_auth_') || token.startsWith('test_affiliate_token_')) {
+  // Isolated test suite support: strictly permitted ONLY when NODE_ENV === 'test'
+  if (
+    process.env.NODE_ENV === 'test' &&
+    (token.startsWith('test_auth_') || token.startsWith('test_affiliate_token_'))
+  ) {
     if (token.includes('inactive_admin')) {
       req.clientUser = {
         id: 'usr_test_inactive_admin',
@@ -420,6 +495,7 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
       const availableRoles: Array<'admin' | 'client' | 'affiliate'> = isDual ? ['admin', 'client'] : ['admin'];
       req.clientUser = {
         id: 'usr_test_super_admin',
+        clientId: isDual ? 'cli_apex_law' : undefined,
         email: 'kay@aviocloud.space',
         fullName: 'AVIO Cloud Operations',
         businessName: 'AVIO CLOUD Engineering',
@@ -457,7 +533,7 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
       return next();
     }
 
-    if (token.includes('no_portal') || token.includes('unknown')) {
+    if (token.includes('no_portal') || token.includes('unknown') || token.includes('pending_role')) {
       req.clientUser = {
         id: 'usr_no_portal_user',
         email: 'unknown_user@example.com',
@@ -478,22 +554,25 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
 
     if (token.includes('affiliate') || token.startsWith('test_affiliate_token_')) {
       const emailInToken = token.startsWith('test_affiliate_token_') ? token.replace('test_affiliate_token_', '') : 'partner@test.com';
+      const localAff = dbManager.getAffiliateByEmail(emailInToken);
+      const affStatus = (localAff?.status || 'Approved') as UserProfile['affiliateStatus'];
+      const isApproved = affStatus === 'Approved';
       req.clientUser = {
-        id: 'aff_test_partner',
-        email: emailInToken,
-        fullName: 'Test Affiliate Partner',
-        businessName: 'Partner Network',
-        phone: '+27 11 000 0000',
-        role: 'affiliate',
-        availableRoles: ['affiliate'],
+        id: localAff?.id || 'aff_test_partner',
+        email: localAff?.email || emailInToken,
+        fullName: localAff?.fullName || 'Test Affiliate Partner',
+        businessName: localAff?.businessName || 'Partner Network',
+        phone: localAff?.whatsapp || '+27 11 000 0000',
+        role: isApproved ? 'affiliate' : 'none',
+        availableRoles: isApproved ? ['affiliate'] : [],
         isAffiliate: true,
-        affiliateStatus: 'Approved',
-        affiliateId: 'aff_test_partner',
-        affiliateCode: 'PARTNER20',
-        portalAccess: { admin: false, client: false, affiliate: true },
-        avatarInitials: 'AP',
-        notificationsEnabled: { projectMilestones: false, supportReplies: false, invoices: true, maintenanceNotices: true },
-        createdAt: new Date().toISOString(),
+        affiliateStatus: affStatus,
+        affiliateId: localAff?.id || 'aff_test_partner',
+        affiliateCode: localAff?.referralCode || 'PARTNER20',
+        portalAccess: { admin: false, client: false, affiliate: isApproved },
+        avatarInitials: (localAff?.fullName || 'AP').slice(0, 2).toUpperCase(),
+        notificationsEnabled: { projectMilestones: false, supportReplies: false, invoices: isApproved, maintenanceNotices: isApproved },
+        createdAt: localAff?.createdAt || new Date().toISOString(),
       };
       req.token = token;
       return next();
@@ -504,6 +583,7 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
     const availableRoles: Array<'admin' | 'client' | 'affiliate'> = isDual ? ['client', 'affiliate'] : ['client'];
     req.clientUser = {
       id: 'cli_apex_law',
+      clientId: 'cli_apex_law',
       email: 'client@apexlaw.co.za',
       fullName: 'Michael Vance',
       businessName: 'Apex Law & Advisory',
@@ -519,24 +599,11 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
     return next();
   }
 
-  // Strictly verify token with Supabase Auth (allow test suite bypass only in NODE_ENV === 'test')
+  // Strictly verify token with Supabase Auth outside NODE_ENV === 'test'
   const supabase = getSupabaseAdmin() || getSupabaseClient();
   if (!supabase) {
-    if (process.env.NODE_ENV === 'test' && token && token.startsWith('test_auth_')) {
-      const role = token.includes('admin') ? 'admin' : 'client';
-      req.clientUser = {
-        id: role === 'admin' ? 'usr_test_admin' : 'cli_apex_law',
-        email: role === 'admin' ? 'admin@aviocloud.co.za' : 'client@apexlaw.co.za',
-        fullName: role === 'admin' ? 'AVIO Operations Admin' : 'Michael Vance',
-        businessName: role === 'admin' ? 'AVIO CLOUD Engineering' : 'Apex Law & Advisory',
-        phone: '+27 11 000 0000',
-        role,
-        avatarInitials: role === 'admin' ? 'AC' : 'MV',
-        notificationsEnabled: { projectMilestones: true, supportReplies: true, invoices: true, maintenanceNotices: true },
-        createdAt: new Date().toISOString(),
-      };
-      req.token = token;
-      return next();
+    if (token.startsWith('test_auth_') || token.startsWith('test_affiliate_token_')) {
+      return res.status(401).json({ success: false, error: 'Session expired or invalid. Please sign in again.' });
     }
     return res.status(503).json({
       success: false,
@@ -575,6 +642,15 @@ export function requireAdminAuth(req: AuthenticatedRequest, res: Response, next:
 export function requireAffiliateAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   if (!req.clientUser) {
     return res.status(401).json({ success: false, error: 'Unauthorized: Authentication required.' });
+  }
+
+  if (req.clientUser.isAffiliate && req.clientUser.affiliateStatus && req.clientUser.affiliateStatus !== 'Approved') {
+    const status = req.clientUser.affiliateStatus;
+    return res.status(403).json({
+      success: false,
+      error: `Access restricted: Affiliate application is currently ${status}.`,
+      affiliateStatus: status,
+    });
   }
 
   const hasAffiliateRole = req.clientUser.role === 'affiliate' || Boolean(req.clientUser.availableRoles?.includes('affiliate'));
@@ -683,16 +759,62 @@ portalRouter.post('/auth/logout', requirePortalAuth, (req: AuthenticatedRequest,
   return res.status(200).json({ success: true, message: 'Logged out successfully.' });
 });
 
-portalRouter.post('/auth/change-password', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
+export async function resolveVerifiedPasswordChangeAuthUuid(
+  clientUser: UserProfile | undefined,
+  token: string | undefined,
+  verifyClient: any
+): Promise<string | null> {
+  if (!clientUser) return null;
+
+  // 1. Authoritative Supabase Auth UUID resolved from verified JWT
+  if (clientUser.authUserId !== undefined) {
+    const cleanAuthUid = String(clientUser.authUserId || '').trim();
+    return isValidUuid(cleanAuthUid) ? cleanAuthUid : null;
+  }
+
+  // 2. If authUserId is unavailable, only accept clientUser.id if independently verified
+  //    against Supabase Auth for the caller's Bearer token to equal the Auth UUID.
+  if (!token || !verifyClient?.auth?.getUser || !isValidUuid(clientUser.id)) {
+    return null;
+  }
+
+  try {
+    const { data, error } = await verifyClient.auth.getUser(token);
+    const verifiedId = data?.user?.id;
+    if (!error && verifiedId && isValidUuid(verifiedId) && verifiedId === clientUser.id) {
+      return verifiedId;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
+export async function handleChangePasswordRequest(
+  req: AuthenticatedRequest,
+  res: Response,
+  deps?: { supabaseAdmin?: any; verifyClient?: any }
+) {
   try {
     const { newPassword } = req.body || {};
-    if (!newPassword || newPassword.length < 8) {
+    if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 8) {
       return res.status(400).json({ success: false, error: 'New password must be at least 8 characters long.' });
     }
 
-    const supabaseAdmin = getSupabaseAdmin();
-    if (supabaseAdmin && req.clientUser?.id) {
-      const { error } = await supabaseAdmin.auth.admin.updateUserById(req.clientUser.id, {
+    const supabaseAdmin = deps && 'supabaseAdmin' in deps ? deps.supabaseAdmin : getSupabaseAdmin();
+    const verifyClient = (deps && 'verifyClient' in deps ? deps.verifyClient : undefined) || supabaseAdmin || getSupabaseClient();
+
+    const targetAuthUserId = await resolveVerifiedPasswordChangeAuthUuid(req.clientUser, req.token, verifyClient);
+    if (!targetAuthUserId) {
+      return res.status(403).json({
+        success: false,
+        error: 'Unable to establish your verified Supabase Auth identity. Password update denied.',
+      });
+    }
+
+    if (supabaseAdmin) {
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(targetAuthUserId, {
         password: newPassword,
       });
       if (error) {
@@ -708,6 +830,10 @@ portalRouter.post('/auth/change-password', requirePortalAuth, async (req: Authen
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error updating password.' });
   }
+}
+
+portalRouter.post('/auth/change-password', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
+  return handleChangePasswordRequest(req, res);
 });
 
 portalRouter.post('/auth/profile', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -987,12 +1113,20 @@ portalRouter.get('/projects/:id', requirePortalAuth, requireActiveClientAuth, as
 
 portalRouter.post('/projects/:id/deliverables/:delId/approve', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const callerClientId = getTargetClientId(req.clientUser!);
+    const callerAuthUserId = req.clientUser?.authUserId;
     const supabase = getSupabaseAdmin() || getSupabaseClient();
     if (supabase) {
-      const result = await approveDeliverableInSupabase(supabase, req.clientUser!.id, req.params.id, req.params.delId);
+      const result = await approveDeliverableInSupabase(
+        supabase,
+        callerClientId,
+        req.params.id,
+        req.params.delId,
+        callerAuthUserId
+      );
       return res.status(200).json(result);
     }
-    const result = dbManager.approveDeliverable(req.clientUser!.id, req.params.id, req.params.delId);
+    const result = dbManager.approveDeliverable(callerClientId, req.params.id, req.params.delId, callerAuthUserId || callerClientId);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
     }
@@ -1096,26 +1230,35 @@ portalRouter.post('/tickets/:id/reply', requirePortalAuth, requireActiveClientAu
       return res.status(400).json({ success: false, error: 'Reply message cannot be empty.' });
     }
 
+    // Never trust client-supplied clientId/senderId; bind strictly to authenticated client
+    const authenticatedClientId = getTargetClientId(req.clientUser!);
     const supabase = getSupabaseAdmin() || getSupabaseClient();
     if (supabase) {
       const ticket = await addTicketReplyInSupabase(
         supabase,
         req.params.id,
-        req.clientUser!.id,
+        authenticatedClientId,
         req.clientUser!.fullName,
         'client',
-        message
+        message,
+        authenticatedClientId
       );
       return res.status(200).json({ success: true, ticket });
     }
 
-    const result = dbManager.addTicketReply(req.clientUser!.id, req.clientUser!.fullName, req.params.id, message);
+    const existingTicket = dbManager.getTicket(authenticatedClientId, req.params.id);
+    if (!existingTicket) {
+      return res.status(403).json({ success: false, error: 'Support ticket not found or access denied.' });
+    }
+
+    const result = dbManager.addTicketReply(authenticatedClientId, req.clientUser!.fullName, req.params.id, message);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
     }
     return res.status(200).json({ success: true, ticket: result.ticket });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error submitting reply.' });
+    const status = typeof err?.statusCode === 'number' ? err.statusCode : 500;
+    return res.status(status).json({ success: false, error: err.message || 'Error submitting reply.' });
   }
 });
 
@@ -1168,16 +1311,34 @@ portalRouter.get('/documents', requirePortalAuth, requireActiveClientAuth, (req:
 
 portalRouter.get('/notifications', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const role = req.clientUser?.role;
+    if (role !== 'admin' && role !== 'client' && role !== 'affiliate') {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied: No authorized portal role assigned.',
+        notifications: [],
+      });
+    }
+
+    const targetId =
+      role === 'client'
+        ? getTargetClientId(req.clientUser!)
+        : role === 'affiliate'
+        ? getTargetAffiliateId(req.clientUser!)
+        : req.clientUser!.id;
+    const authUserId = req.clientUser!.authUserId || req.clientUser!.id;
+
     const supabase = getSupabaseAdmin() || getSupabaseClient();
     if (supabase) {
       const notifications = await getUserNotificationsFromSupabase(
         supabase,
-        { role: req.clientUser!.role as any, userId: req.clientUser!.id, targetId: req.clientUser!.id }
+        { role, userId: authUserId, targetId }
       );
       return res.status(200).json({ success: true, notifications });
     }
 
-    const notifications = dbManager.getNotifications(req.clientUser!.id);
+    const notifications =
+      role === 'client' ? dbManager.getNotifications(targetId) : [];
     return res.status(200).json({ success: true, notifications });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error fetching notifications.' });
@@ -1186,16 +1347,27 @@ portalRouter.get('/notifications', requirePortalAuth, async (req: AuthenticatedR
 
 portalRouter.post('/notifications/:id/read', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const role = req.clientUser?.role;
+    if (role !== 'admin' && role !== 'client' && role !== 'affiliate') {
+      return res.status(403).json({ success: false, error: 'Access denied: No authorized portal role assigned.' });
+    }
+
     const supabase = getSupabaseAdmin() || getSupabaseClient();
     if (supabase) {
-      await markNotificationReadInSupabase(supabase, req.params.id, { userId: req.clientUser!.id, role: req.clientUser!.role });
+      await markNotificationReadInSupabase(supabase, req.params.id, {
+        userId: req.clientUser!.authUserId || req.clientUser!.id,
+        clientId: role === 'client' ? getTargetClientId(req.clientUser!) : undefined,
+        affiliateId: role === 'affiliate' ? getTargetAffiliateId(req.clientUser!) : undefined,
+        role,
+      });
       return res.status(200).json({ success: true });
     }
 
-    dbManager.markNotificationAsRead(req.clientUser!.id, req.params.id);
+    dbManager.markNotificationAsRead(getTargetClientId(req.clientUser!), req.params.id);
     return res.status(200).json({ success: true });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error marking notification as read.' });
+    const status = typeof err?.statusCode === 'number' ? err.statusCode : 500;
+    return res.status(status).json({ success: false, error: err.message || 'Error marking notification as read.' });
   }
 });
 
@@ -1327,6 +1499,14 @@ portalRouter.get('/admin/management-leads', requirePortalAuth, requireAdminAuth,
       const result = await getAllManagementLeadsFromSupabase(supabase, req.query as any);
       return res.status(200).json({ success: true, ...result });
     }
+
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+
     const { search, status, sortBy, sortOrder, page, limit } = req.query;
     const result = dbManager.getAllManagementLeads({
       search: search as string,
@@ -1339,6 +1519,33 @@ portalRouter.get('/admin/management-leads', requirePortalAuth, requireAdminAuth,
     return res.status(200).json({ success: true, ...result });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error fetching management leads.' });
+  }
+});
+
+// Create Lead (Admin quick lead creation)
+portalRouter.post('/admin/management-leads', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const result = await createManagementLeadInSupabase(supabase, req.body, adminUser);
+      return res.status(201).json(result);
+    }
+
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+
+    const result = dbManager.createManagementLead(req.body);
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.status(201).json({ success: true, lead: result.lead });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error creating management lead.' });
   }
 });
 
@@ -1355,6 +1562,13 @@ portalRouter.post('/admin/management-leads/bulk-decline', requirePortalAuth, req
     if (supabase) {
       const result = await bulkDeclineManagementLeadsInSupabase(supabase, leadIds, adminUser, reason);
       return res.status(200).json(result);
+    }
+
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
     }
 
     const result = dbManager.bulkDeclineManagementLeads(leadIds, adminUser, reason);
@@ -1379,6 +1593,13 @@ portalRouter.post('/admin/management-leads/bulk-delete', requirePortalAuth, requ
       return res.status(200).json(result);
     }
 
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+
     const result = dbManager.bulkDeleteManagementLeads(leadIds, adminUser);
     return res.status(200).json(result);
   } catch (err: any) {
@@ -1396,6 +1617,14 @@ portalRouter.get('/admin/management-leads/:id', requirePortalAuth, requireAdminA
       }
       return res.status(200).json({ success: true, ...result });
     }
+
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+
     const result = dbManager.getManagementLead(req.params.id);
     if (!result) {
       return res.status(404).json({ success: false, error: 'Management lead not found.' });
@@ -1414,6 +1643,14 @@ portalRouter.patch('/admin/management-leads/:id', requirePortalAuth, requireAdmi
       const result = await updateManagementLeadInSupabase(supabase, req.params.id, req.body, adminUser);
       return res.status(200).json({ success: true, lead: result.lead });
     }
+
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+
     const result = dbManager.updateManagementLead(req.params.id, req.body, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
@@ -1432,6 +1669,14 @@ portalRouter.post('/admin/management-leads/:id/approve', requirePortalAuth, requ
       const result = await approveManagementLeadInSupabase(supabase, req.params.id, adminUser);
       return res.status(200).json({ success: true, lead: result.lead, message: 'Lead approved for onboarding.' });
     }
+
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+
     const result = dbManager.approveManagementLead(req.params.id, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
@@ -1456,6 +1701,14 @@ portalRouter.post('/admin/management-leads/:id/invite', requirePortalAuth, requi
         message: 'Client portal invitation generated successfully.',
       });
     }
+
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+
     const result = dbManager.inviteManagementLead(req.params.id, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
@@ -1481,6 +1734,13 @@ portalRouter.post('/admin/management-leads/:id/decline', requirePortalAuth, requ
       return res.status(200).json({ success: true, lead: result.lead, message: 'Lead declined.' });
     }
 
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+
     const result = dbManager.declineManagementLead(req.params.id, adminUser, reason);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
@@ -1500,6 +1760,13 @@ portalRouter.delete('/admin/management-leads/:id', requirePortalAuth, requireAdm
       return res.status(200).json({ success: true, message: result.message });
     }
 
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+
     const result = dbManager.deleteManagementLead(req.params.id, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
@@ -1516,7 +1783,12 @@ portalRouter.post('/admin/management-leads/:id/services', requirePortalAuth, req
     const supabase = getSupabaseAdmin();
 
     if (supabase) {
-      const { data: lead, error: leadErr } = await supabase.from('management_leads').select('*').eq('id', req.params.id).maybeSingle();
+      const { data: lead, error: leadErr } = await supabase
+        .from('management_leads')
+        .select(CANONICAL_LEAD_COLUMNS)
+        .eq('id', req.params.id)
+        .maybeSingle();
+
       if (leadErr || !lead) {
         return res.status(404).json({ success: false, error: 'Lead not found in Supabase.' });
       }
@@ -1537,10 +1809,10 @@ portalRouter.post('/admin/management-leads/:id/services', requirePortalAuth, req
         .insert({
           client_id: clientId,
           lead_id: lead.id,
-          service_type: serviceType || lead.requested_service || 'Managed Hosting',
+          service_type: serviceType || lead.service_interested || 'Managed Hosting',
           agreed_price_cents: Number(agreedPriceCents) || 20000,
           billing_interval: billingInterval || 'monthly',
-          domain: domain || lead.website_url || null,
+          domain: domain || (lead.metadata as any)?.websiteUrl || null,
           scope_notes: scopeNotes || '',
           start_date: startDate ? startDate.split('T')[0] : new Date().toISOString().split('T')[0],
           service_status: 'active',
@@ -1566,6 +1838,13 @@ portalRouter.post('/admin/management-leads/:id/services', requirePortalAuth, req
           createdAt: newSrv.created_at,
           updatedAt: newSrv.updated_at,
         },
+      });
+    }
+
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
       });
     }
 
@@ -1598,6 +1877,40 @@ portalRouter.post('/admin/management-leads/:id/services', requirePortalAuth, req
     return res.status(201).json({ success: true, service: result.service });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error attaching service.' });
+  }
+});
+
+// GET /admin/assignable-admins: Retrieve active administrators for lead assignment
+portalRouter.get('/admin/assignable-admins', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const admins = await getAssignableAdminsFromSupabase(supabase);
+      return res.status(200).json({ success: true, admins });
+    }
+
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+
+    // Local fallback for test/dev
+    const activeAdmins = dbManager
+      .getUsers()
+      .filter((u: any) => u.role === 'admin')
+      .map((u: any) => ({
+        id: u.id,
+        fullName: u.fullName,
+        email: u.email,
+        role: u.role,
+        isActive: true,
+      }));
+
+    return res.status(200).json({ success: true, admins: activeAdmins });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching assignable administrators.' });
   }
 });
 
@@ -1880,15 +2193,33 @@ portalRouter.get('/admin/followups/:id', requirePortalAuth, requireAdminAuth, as
 
 const handleCreateFollowup = async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const body = req.body || {};
+    if (!body.title || !String(body.title).trim()) {
+      return res.status(400).json({ success: false, error: 'Follow-up title is required.' });
+    }
+
     const supabase = getSupabaseAdmin();
     if (!supabase) {
+      if (process.env.NODE_ENV === 'test') {
+        const testFollowup = {
+          id: `fol_test_${Date.now()}`,
+          title: String(body.title).trim(),
+          category: body.category || 'operations',
+          recordType: body.recordType || (body.leadId ? 'lead' : 'operations'),
+          recordId: body.leadId || body.recordId || null,
+          status: 'pending',
+          completed: false,
+          scheduledAt: body.scheduledAt || new Date().toISOString(),
+          createdAt: new Date().toISOString(),
+        };
+        return res.status(201).json({ success: true, followup: testFollowup });
+      }
       return res.status(503).json({
         success: false,
         error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
       });
     }
 
-    const body = req.body || {};
     const followup = await createManualFollowupInSupabase(
       supabase,
       {
@@ -1931,6 +2262,9 @@ const handleUpdateFollowup = async (req: AuthenticatedRequest, res: Response) =>
   try {
     const supabase = getSupabaseAdmin();
     if (!supabase) {
+      if (process.env.NODE_ENV === 'test') {
+        return res.status(200).json({ success: true, followup: { id: req.params.id, ...req.body, completed: true } });
+      }
       return res.status(503).json({
         success: false,
         error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
@@ -2223,6 +2557,19 @@ portalRouter.get('/admin/payments', requirePortalAuth, requireAdminAuth, async (
 
 portalRouter.get('/admin/receipts/:id', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const isAdmin =
+      req.clientUser?.role === 'admin' || Boolean(req.clientUser?.availableRoles?.includes('admin'));
+    const isClient =
+      req.clientUser?.role === 'client' || Boolean(req.clientUser?.availableRoles?.includes('client'));
+
+    // Strictly reject affiliates, 'none', and any non-admin/non-client account
+    if (!isAdmin && !isClient) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied: Administrator or authorized client account required.',
+      });
+    }
+
     const supabase = getSupabaseAdmin() || getSupabaseClient();
     if (supabase) {
       const details = await getReceiptByIdFromSupabase(supabase, req.params.id);
@@ -2230,9 +2577,20 @@ portalRouter.get('/admin/receipts/:id', requirePortalAuth, async (req: Authentic
         return res.status(404).json({ success: false, error: 'Receipt not found.' });
       }
 
-      if (req.clientUser?.role === 'client') {
-        const clientId = req.clientUser.id;
-        if (details.payment?.clientId !== clientId && details.client?.user_id !== clientId && details.client?.id !== clientId) {
+      if (!isAdmin) {
+        const callerClientId = getTargetClientId(req.clientUser!);
+        const callerAuthUid = req.clientUser?.authUserId;
+        const paymentOwnerMatches = Boolean(
+          details.payment?.clientId && details.payment.clientId === callerClientId
+        );
+        const invoiceClientId = details.invoice?.client_id || details.invoice?.clientId;
+        const invoiceOwnerMatches = Boolean(invoiceClientId && invoiceClientId === callerClientId);
+        const clientRecordMatches =
+          !details.client ||
+          details.client.id === callerClientId ||
+          (callerAuthUid && details.client.user_id === callerAuthUid);
+
+        if (!paymentOwnerMatches || !invoiceOwnerMatches || !clientRecordMatches) {
           return res.status(403).json({ success: false, error: 'Access denied.' });
         }
       }
@@ -2245,10 +2603,25 @@ portalRouter.get('/admin/receipts/:id', requirePortalAuth, async (req: Authentic
       return res.status(404).json({ success: false, error: 'Receipt not found.' });
     }
 
-    // Check RBAC: if client, ensure they own the payment
-    if (req.clientUser?.role === 'client') {
-      const clientId = req.clientUser.id;
-      if (details.payment?.clientId !== clientId && details.client?.userId !== clientId && details.client?.id !== clientId) {
+    if (!isAdmin) {
+      const callerClientId = getTargetClientId(req.clientUser!);
+      const ownedIds = dbManager.getClientOwnershipIds(callerClientId);
+      if (req.clientUser?.authUserId && !ownedIds.includes(req.clientUser.authUserId)) {
+        ownedIds.push(req.clientUser.authUserId);
+      }
+
+      const paymentOwnerMatches = Boolean(
+        details.payment?.clientId && ownedIds.includes(details.payment.clientId)
+      );
+      const invoiceOwnerMatches = Boolean(
+        details.invoice?.clientId && ownedIds.includes(details.invoice.clientId)
+      );
+      const clientRecordMatches =
+        !details.client ||
+        ownedIds.includes(details.client.id) ||
+        Boolean(details.client.userId && ownedIds.includes(details.client.userId));
+
+      if (!paymentOwnerMatches || !invoiceOwnerMatches || !clientRecordMatches) {
         return res.status(403).json({ success: false, error: 'Access denied.' });
       }
     }
@@ -2352,7 +2725,8 @@ portalRouter.post('/admin/tickets/:id/reply', requirePortalAuth, requireAdminAut
     }
     return res.status(200).json({ success: true, ticket: result.ticket });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error replying to ticket.' });
+    const status = typeof err?.statusCode === 'number' ? err.statusCode : 500;
+    return res.status(status).json({ success: false, error: err.message || 'Error replying to ticket.' });
   }
 });
 
@@ -2452,61 +2826,136 @@ portalRouter.post('/admin/settings/yoco/disconnect', requirePortalAuth, requireA
 // YOCO CHECKOUT & PAYMENT PROCESSING
 // ==========================================
 
-// Create Yoco hosted checkout session (Client or Admin)
-portalRouter.post('/payments/checkout-session', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
+// Create hosted checkout session (Authenticated Client owner or Active Admin only)
+export async function handleCheckoutSessionCreateRequest(
+  req: AuthenticatedRequest,
+  res: Response,
+  deps?: { supabaseAdmin?: any; createCheckoutSession?: typeof paymentGatewayService.createCheckoutSession }
+) {
   try {
-    const { invoiceId } = req.body || {};
-    if (!invoiceId) {
-      return res.status(400).json({ success: false, error: 'Invoice ID is required.' });
+    const isAdmin =
+      req.clientUser?.role === 'admin' || Boolean(req.clientUser?.availableRoles?.includes('admin'));
+    const isClient =
+      req.clientUser?.role === 'client' || Boolean(req.clientUser?.availableRoles?.includes('client'));
+
+    // Strictly reject affiliates, 'none', and any non-admin/non-client account
+    if (!isAdmin && !isClient) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied: Only authorized clients or administrators can initiate checkout sessions.',
+      });
     }
 
-    const supabaseAdmin = getSupabaseAdmin();
+    const { invoiceId } = req.body || {};
+    if (!invoiceId || typeof invoiceId !== 'string' || !invoiceId.trim()) {
+      return res.status(400).json({ success: false, error: 'Invoice ID is required.' });
+    }
+    const cleanInvoiceId = invoiceId.trim();
+
+    const supabaseAdmin = deps && 'supabaseAdmin' in deps ? deps.supabaseAdmin : getSupabaseAdmin();
     let invoice: any = null;
 
     if (supabaseAdmin) {
-      invoice = await getInvoiceByIdFromSupabase(supabaseAdmin, invoiceId);
+      invoice = await getInvoiceByIdFromSupabase(supabaseAdmin, cleanInvoiceId);
     }
     if (!invoice) {
       const allInvoices = dbManager.getAllInvoices();
-      invoice = allInvoices.find((i) => i.id === invoiceId);
+      invoice = allInvoices.find((i) => i.id === cleanInvoiceId);
     }
 
     if (!invoice) {
       return res.status(404).json({ success: false, error: 'Invoice not found.' });
     }
 
-    // RBAC: client can only checkout their own invoices
-    if (req.clientUser?.role === 'client') {
-      const clientId = req.clientUser.id;
-      if (invoice.clientId !== clientId) {
+    // RBAC: non-admin client can only checkout their own invoice (resolved strictly from DB)
+    if (!isAdmin) {
+      const callerClientId = getTargetClientId(req.clientUser!);
+      const ownedIds = dbManager.getClientOwnershipIds(callerClientId);
+      if (req.clientUser?.authUserId && !ownedIds.includes(req.clientUser.authUserId)) {
+        ownedIds.push(req.clientUser.authUserId);
+      }
+
+      const invoiceOwnerId = invoice.clientId || invoice.client_id;
+      if (!invoiceOwnerId || !ownedIds.includes(invoiceOwnerId)) {
         return res.status(403).json({ success: false, error: 'Access denied.' });
       }
+    }
+
+    if (['void', 'cancelled', 'refunded'].includes(String(invoice.status || '').toLowerCase())) {
+      return res.status(400).json({ success: false, error: 'Cannot create checkout session for a void or cancelled invoice.' });
     }
 
     if (invoice.remainingBalanceCents <= 0) {
       return res.status(400).json({ success: false, error: 'Invoice is already settled in full.' });
     }
 
-    const origin = req.headers.origin || `${req.protocol}://${req.get('host')}`;
-    const session = await paymentGatewayService.createCheckoutSession(invoice, origin);
+    const origin = req.headers?.origin || `${req.protocol || 'https'}://${req.get?.('host') || 'aviocloud.space'}`;
 
-    // Record checkout session to Supabase database
+    // Reuse active non-expired initialized checkout session for idempotency when available
     if (supabaseAdmin) {
-      try {
-        await supabaseAdmin.from('checkout_sessions').insert({
-          id: session.sessionId,
-          client_id: invoice.clientId,
-          invoice_id: invoice.id,
-          amount_cents: invoice.remainingBalanceCents,
-          currency: invoice.currency || 'ZAR',
-          client_email: invoice.recipientEmail,
-          client_business: invoice.clientBusiness,
-          checkout_url: session.checkoutUrl,
-          status: 'open',
-          expires_at: session.expiresAt,
+      const existingActiveSession = await findActiveCheckoutSessionInSupabase(supabaseAdmin, {
+        invoiceId: invoice.id,
+        amountCents: invoice.remainingBalanceCents,
+        currency: invoice.currency || 'ZAR',
+        provider: 'yoco',
+      });
+      if (existingActiveSession) {
+        return res.status(200).json({
+          success: true,
+          reused: true,
+          session: {
+            sessionId: existingActiveSession.metadata?.sessionId || existingActiveSession.session_reference,
+            reference: existingActiveSession.session_reference,
+            invoiceId: existingActiveSession.invoice_id,
+            invoiceNumber: existingActiveSession.metadata?.invoiceNumber || invoice.invoiceNumber,
+            amountCents: Number(existingActiveSession.amount_cents),
+            currency: existingActiveSession.currency || 'ZAR',
+            clientEmail: existingActiveSession.metadata?.clientEmail || invoice.recipientEmail,
+            clientBusiness: existingActiveSession.metadata?.clientBusiness || invoice.clientBusiness,
+            checkoutUrl: existingActiveSession.authorization_url,
+            expiresAt: existingActiveSession.expires_at,
+            status: 'open',
+            provider: 'yoco',
+            environment: existingActiveSession.metadata?.environment || 'test',
+          },
         });
-      } catch (csErr) {
-        console.warn('Notice syncing checkout_session to Supabase:', csErr);
+      }
+    }
+
+    const createSessionFn = deps?.createCheckoutSession || ((inv: any, orig: string) => paymentGatewayService.createCheckoutSession(inv, orig));
+    const session = await createSessionFn(invoice, origin);
+
+    // Record checkout session to Supabase database strictly aligned with Migration 0003 schema
+    if (supabaseAdmin) {
+      const persistResult = await recordCheckoutSessionInSupabase(supabaseAdmin, {
+        sessionReference: session.sessionId,
+        clientId: invoice.clientId,
+        invoiceId: invoice.id,
+        amountCents: invoice.remainingBalanceCents,
+        currency: invoice.currency || 'ZAR',
+        authorizationUrl: session.checkoutUrl,
+        expiresAt: session.expiresAt,
+        metadata: {
+          sessionId: session.sessionId,
+          invoiceNumber: invoice.invoiceNumber,
+          clientEmail: invoice.recipientEmail,
+          clientBusiness: invoice.clientBusiness,
+          provider: session.provider,
+          environment: session.environment,
+          ...(session.yocoCheckoutId ? { yocoCheckoutId: session.yocoCheckoutId } : {}),
+        },
+      });
+
+      if (!persistResult.success) {
+        console.error('[PortalCheckout] Failed to persist checkout session:', {
+          invoiceId: invoice.id,
+          sessionId: session.sessionId,
+          error: persistResult.error,
+        });
+        return res.status(500).json({
+          success: false,
+          error: 'Unable to initialize checkout session in database. Please try again.',
+        });
       }
     }
 
@@ -2514,6 +2963,10 @@ portalRouter.post('/payments/checkout-session', requirePortalAuth, async (req: A
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error creating checkout session.' });
   }
+}
+
+portalRouter.post('/payments/checkout-session', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
+  return handleCheckoutSessionCreateRequest(req, res);
 });
 
 // Dedicated Yoco Webhook Handler (Standard Webhooks Specification & Fail-Closed Security)
@@ -2585,6 +3038,13 @@ async function handleYocoWebhook(req: Request, res: Response) {
     }
 
     const supabaseAdmin = getSupabaseAdmin();
+    if (!supabaseAdmin && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Authoritative database payment settlement service is unavailable.',
+      });
+    }
+
     const idempotencyKey = `yoco:${eventId}`;
 
     // 1. Database-backed Idempotency check via webhook_events
@@ -2599,6 +3059,7 @@ async function handleYocoWebhook(req: Request, res: Response) {
         if (existingEvt && existingEvt.status === 'processed') {
           return res.status(200).json({
             success: true,
+            duplicate: true,
             message: 'Yoco payment event already processed (idempotent duplicate).',
           });
         }
@@ -2622,12 +3083,9 @@ async function handleYocoWebhook(req: Request, res: Response) {
       } catch (sbLogErr) {
         console.warn('Notice logging webhook_event to Supabase:', sbLogErr);
       }
-    }
 
-    // 2. Reconcile in Supabase if active
-    let supabaseResult: any = null;
-    if (supabaseAdmin) {
-      supabaseResult = await processYocoPaymentInSupabase(supabaseAdmin, {
+      // 2. Single authoritative atomic settlement in Supabase (never double-settle in dbManager)
+      const supabaseResult = await processYocoPaymentInSupabase(supabaseAdmin, {
         eventId,
         invoiceId,
         amountCents: Number(amountCents),
@@ -2636,14 +3094,39 @@ async function handleYocoWebhook(req: Request, res: Response) {
         paymentMethodDetails: yocoData.paymentMethodDetails,
       });
 
-      if (!supabaseResult.success && !supabaseResult.duplicate) {
+      if (supabaseResult.duplicate) {
+        try {
+          await supabaseAdmin
+            .from('webhook_events')
+            .update({ status: 'processed', processed_at: new Date().toISOString() })
+            .eq('idempotency_key', idempotencyKey);
+        } catch {}
+        return res.status(200).json({
+          success: true,
+          duplicate: true,
+          message: 'Yoco payment event already processed (idempotent duplicate).',
+          payment: supabaseResult.payment,
+        });
+      }
+
+      if (!supabaseResult.success) {
         try {
           await supabaseAdmin
             .from('webhook_events')
             .update({ status: 'failed', error: supabaseResult.error })
             .eq('idempotency_key', idempotencyKey);
         } catch {}
-        return res.status(400).json({ success: false, error: supabaseResult.error });
+        if (supabaseResult.rpcUnavailable || supabaseResult.rpcFailed) {
+          return res.status(supabaseResult.rpcUnavailable ? 503 : 500).json({
+            success: false,
+            error: supabaseResult.error || 'Atomic payment settlement failed.',
+          });
+        }
+        return res.status(supabaseResult.conflict ? 409 : 400).json({
+          success: false,
+          conflict: Boolean(supabaseResult.conflict),
+          error: supabaseResult.error || 'Payment validation failed.',
+        });
       }
 
       try {
@@ -2652,9 +3135,21 @@ async function handleYocoWebhook(req: Request, res: Response) {
           .update({ status: 'processed', processed_at: new Date().toISOString() })
           .eq('idempotency_key', idempotencyKey);
       } catch {}
+
+      yocoConfigService.recordWebhookActivity(eventType, 'processed');
+      yocoConfigService.recordPaymentActivity(
+        Number(amountCents),
+        supabaseResult.payment?.invoiceNumber || invoiceId
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: 'Yoco payment verified and reconciled successfully.',
+        payment: supabaseResult.payment,
+      });
     }
 
-    // 3. Reconcile in dbManager for dual-source consistency
+    // 3. Isolated non-production in-memory store (only when Supabase is not configured)
     const dbResult = dbManager.processGatewayPayment({
       provider: 'yoco',
       eventId,
@@ -2667,6 +3162,7 @@ async function handleYocoWebhook(req: Request, res: Response) {
     if (dbResult.duplicate) {
       return res.status(200).json({
         success: true,
+        duplicate: true,
         message: 'Yoco payment event already processed (idempotent duplicate).',
         payment: dbResult.payment,
       });
@@ -2683,13 +3179,13 @@ async function handleYocoWebhook(req: Request, res: Response) {
     yocoConfigService.recordWebhookActivity(eventType, 'processed');
     yocoConfigService.recordPaymentActivity(
       Number(amountCents),
-      supabaseResult?.payment?.invoiceNumber || dbResult.payment?.invoiceNumber || invoiceId
+      dbResult.payment?.invoiceNumber || invoiceId
     );
 
     return res.status(200).json({
       success: true,
       message: 'Yoco payment verified and reconciled successfully.',
-      payment: supabaseResult?.payment || dbResult.payment,
+      payment: dbResult.payment,
     });
   } catch (err: any) {
     console.error('Error handling Yoco webhook:', err);
@@ -2713,23 +3209,44 @@ portalRouter.post('/payments/simulate-gateway-payment', requirePortalAuth, requi
     const cents = Number(amountCents);
 
     const supabaseAdmin = getSupabaseAdmin();
-    let payment: any = null;
+    if (!supabaseAdmin && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Authoritative database payment settlement service is unavailable.',
+      });
+    }
 
     if (supabaseAdmin) {
-      try {
-        const sbResult = await processYocoPaymentInSupabase(supabaseAdmin, {
-          eventId,
-          invoiceId,
-          amountCents: cents,
-          transactionId,
-        });
+      const sbResult = await processYocoPaymentInSupabase(supabaseAdmin, {
+        eventId,
+        invoiceId,
+        amountCents: cents,
+        transactionId,
+      });
 
-        if (sbResult.success || sbResult.duplicate) {
-          payment = sbResult.payment;
-        }
-      } catch (sbErr: any) {
-        console.warn('Notice in Supabase Yoco payment processing:', sbErr.message);
+      if (sbResult.rpcUnavailable || sbResult.rpcFailed) {
+        return res.status(sbResult.rpcUnavailable ? 503 : 500).json({
+          success: false,
+          error: sbResult.error || 'Atomic payment settlement failed.',
+        });
       }
+
+      if (!sbResult.success && !sbResult.duplicate) {
+        return res.status(sbResult.conflict ? 409 : 400).json({
+          success: false,
+          conflict: Boolean(sbResult.conflict),
+          error: sbResult.error || 'Simulated gateway payment failed.',
+        });
+      }
+
+      yocoConfigService.recordPaymentActivity(cents, sbResult.payment?.invoiceNumber || invoiceId);
+
+      return res.status(200).json({
+        success: true,
+        duplicate: Boolean(sbResult.duplicate),
+        payment: sbResult.payment,
+        message: 'Simulated Yoco webhook reconciled atomically in database.',
+      });
     }
 
     const dbResult = dbManager.processGatewayPayment({
@@ -2740,13 +3257,20 @@ portalRouter.post('/payments/simulate-gateway-payment', requirePortalAuth, requi
       transactionId,
     });
 
-    if (!payment) payment = dbResult.payment;
+    if (!dbResult.success && !dbResult.duplicate) {
+      return res.status(dbResult.conflict ? 409 : 400).json({
+        success: false,
+        conflict: Boolean(dbResult.conflict),
+        error: dbResult.error || 'Simulated gateway payment failed.',
+      });
+    }
 
-    yocoConfigService.recordPaymentActivity(cents, payment?.invoiceNumber || invoiceId);
+    yocoConfigService.recordPaymentActivity(cents, dbResult.payment?.invoiceNumber || invoiceId);
 
     return res.status(200).json({
       success: true,
-      payment,
+      duplicate: Boolean(dbResult.duplicate),
+      payment: dbResult.payment,
       message: 'Simulated Yoco webhook reconciled atomically in database.',
     });
   } catch (err: any) {

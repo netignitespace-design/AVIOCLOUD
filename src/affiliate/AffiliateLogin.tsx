@@ -23,12 +23,11 @@ export function AffiliateLogin() {
   const [resetSuccess, setResetSuccess] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
 
-  // Determine if the current authenticated user has an approved affiliate status
+  // Determine if the current authenticated user independently holds an approved affiliate role
   const isApprovedAffiliate = Boolean(
     user &&
-      (user.role === 'admin' ||
-        (user.role === 'affiliate' && (user.affiliateStatus === 'Approved' || !user.affiliateStatus)) ||
-        (user.isAffiliate && user.affiliateStatus === 'Approved'))
+      (user.role === 'affiliate' || Boolean(user.availableRoles?.includes('affiliate'))) &&
+      (user.affiliateStatus === 'Approved' || !user.affiliateStatus)
   );
 
   // Redirect if already authenticated as an approved affiliate

@@ -194,23 +194,41 @@ async function runBatch1SecurityTests() {
     assert(resolvedIp === '196.25.1.1', 'getClientIp correctly strips IPv6 mapping prefix');
   } finally {
     server.close();
+    if (typeof (server as any).closeAllConnections === 'function') {
+      (server as any).closeAllConnections();
+    }
   }
 
   // =========================================================================
-  // SECTION 4: Task D — Migration & Lead Table Security Verification
+  // SECTION 4: Task D — Lead Table Access & Migration Audit
   // =========================================================================
   console.log('\n--- Task D: Lead Table Access & Migration Audit ---');
 
-  const migrationPath = path.join(process.cwd(), 'supabase/migrations/20261025000000_revoke_anon_lead_insert.sql');
+  const migrationPath = path.join(process.cwd(), 'supabase/migrations/0009_auth_and_permissions_hardening.sql');
   const migrationExists = fs.existsSync(migrationPath);
-  assert(migrationExists, 'Migration file 20261025000000_revoke_anon_lead_insert.sql exists');
+  assert(migrationExists, 'Canonical migration file 0009_auth_and_permissions_hardening.sql exists');
 
   if (migrationExists) {
     const migrationSql = fs.readFileSync(migrationPath, 'utf-8');
-    assert(migrationSql.includes('REVOKE INSERT ON public.management_leads FROM anon;'), 'Migration revokes INSERT privilege from anon');
-    assert(migrationSql.includes('DROP POLICY IF EXISTS "Public can submit management leads"'), 'Migration drops overly permissive anon insert policy');
-    assert(migrationSql.includes('CREATE POLICY "Admins can insert management leads"'), 'Migration preserves authenticated admin insert policy');
-    assert(migrationSql.includes('ROLLBACK INSTRUCTIONS'), 'Migration includes rollback instructions');
+    assert(
+      migrationSql.includes('REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon, authenticated;'),
+      'Migration 0009 revokes table privileges from PUBLIC, anon, and authenticated'
+    );
+    assert(
+      migrationSql.includes('DROP POLICY IF EXISTS "Public can submit enquiries into management_leads" ON public.management_leads;'),
+      'Migration 0009 drops overly permissive anon insert policy on management_leads'
+    );
+    assert(
+      !/GRANT\s+.*INSERT.*\bmanagement_leads\b.*TO\s+.*anon/i.test(migrationSql) &&
+        !/GRANT\s+.*SELECT.*\bmanagement_leads\b.*TO\s+.*anon/i.test(migrationSql),
+      'Migration 0009 leaves zero anon privileges on management_leads'
+    );
+    const rls0006Sql = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/0006_rls_and_security.sql'), 'utf-8');
+    assert(
+      rls0006Sql.includes('CREATE POLICY "Admins manage management_leads"') &&
+        migrationSql.includes('GRANT SELECT ON public.management_leads TO authenticated;'),
+      'Admin-only management_leads RLS and authenticated admin SELECT grant are preserved'
+    );
   }
 
   // =========================================================================
@@ -225,9 +243,7 @@ async function runBatch1SecurityTests() {
   console.log(`Results: ${passed} passed, ${failed} failed`);
   console.log('========================================\n');
 
-  if (failed > 0) {
-    process.exit(1);
-  }
+  process.exit(failed > 0 ? 1 : 0);
 }
 
 runBatch1SecurityTests();

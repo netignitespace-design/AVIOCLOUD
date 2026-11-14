@@ -187,6 +187,7 @@ export function ManagementOnboardingModal({
   const [paymentMethodTab, setPaymentMethodTab] = useState<'card' | 'eft'>('card');
   const [createdOrder, setCreatedOrder] = useState<any | null>(null);
   const [createdInvoice, setCreatedInvoice] = useState<any | null>(null);
+  const [createdCheckoutSession, setCreatedCheckoutSession] = useState<{ checkoutUrl?: string; reference?: string } | null>(null);
   const [completedPayment, setCompletedPayment] = useState<any | null>(null);
   const [invitationUrl, setInvitationUrl] = useState<string | null>(null);
   const [yocoPublicKey, setYocoPublicKey] = useState<string>('');
@@ -384,6 +385,14 @@ export function ManagementOnboardingModal({
 
       setCreatedOrder(data.order);
       setCreatedInvoice(data.invoice);
+      setCreatedCheckoutSession(
+        data.checkoutUrl || data.reference || data.session?.reference
+          ? {
+              checkoutUrl: data.checkoutUrl || data.session?.checkoutUrl,
+              reference: data.reference || data.session?.reference,
+            }
+          : null
+      );
       setStep(3);
     } catch (err: any) {
       setErrorMessage(err.message || 'An error occurred initializing your order. Please try again.');
@@ -430,8 +439,7 @@ export function ManagementOnboardingModal({
     }
   };
 
-  // Execute Yoco On-Site Card Payment via Yoco Web SDK
-  // Execute Paystack Secure Hosted Checkout
+  // Execute Paystack Secure Hosted Checkout via public direct onboarding flow
   const handlePayWithYoco = async () => {
     if (!createdInvoice && !createdOrder) {
       setErrorMessage('Order details missing. Please go back and try again.');
@@ -442,12 +450,23 @@ export function ManagementOnboardingModal({
     setIsCharging(true);
 
     const invId = createdInvoice?.id || createdOrder?.invoice_id || createdOrder?.invoiceId;
+    const ordId = createdOrder?.id;
+    const customerEmail = email.trim().toLowerCase();
 
     try {
-      const res = await fetch('/api/payments/paystack/initialize', {
+      if (createdCheckoutSession?.checkoutUrl) {
+        window.location.href = createdCheckoutSession.checkoutUrl;
+        return;
+      }
+
+      const res = await fetch('/api/services/paystack/initialize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ invoiceId: invId }),
+        body: JSON.stringify({
+          orderId: ordId,
+          invoiceId: invId,
+          email: customerEmail,
+        }),
       });
 
       const data = await res.json();
@@ -456,6 +475,10 @@ export function ManagementOnboardingModal({
       }
 
       if (data.checkoutUrl) {
+        setCreatedCheckoutSession({
+          checkoutUrl: data.checkoutUrl,
+          reference: data.reference || data.session?.reference,
+        });
         window.location.href = data.checkoutUrl;
       } else {
         throw new Error('No checkout URL returned from Paystack.');
@@ -516,6 +539,7 @@ export function ManagementOnboardingModal({
     setStep(1);
     setCreatedOrder(null);
     setCreatedInvoice(null);
+    setCreatedCheckoutSession(null);
     setCompletedPayment(null);
     setInvitationUrl(null);
     setErrorMessage(null);
@@ -1152,13 +1176,34 @@ export function ManagementOnboardingModal({
                       <span>Test Gateway Active</span>
                       <button
                         type="button"
-                        onClick={() =>
-                          processCardTokenCharge(
-                            `tok_sandbox_sim_${Date.now()}`,
-                            createdInvoice?.id || createdOrder?.invoiceId,
-                            createdOrder?.id
-                          )
-                        }
+                        onClick={async () => {
+                          const invId = createdInvoice?.id || createdOrder?.invoice_id || createdOrder?.invoiceId;
+                          let refToVerify = createdCheckoutSession?.reference;
+                          if (!refToVerify && invId) {
+                            const initRes = await fetch('/api/services/paystack/initialize', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                orderId: createdOrder?.id,
+                                invoiceId: invId,
+                                email: email.trim().toLowerCase(),
+                              }),
+                            });
+                            const initJson = await initRes.json();
+                            if (initRes.ok && initJson.reference) {
+                              refToVerify = initJson.reference;
+                              setCreatedCheckoutSession({
+                                checkoutUrl: initJson.checkoutUrl,
+                                reference: initJson.reference,
+                              });
+                            }
+                          }
+                          if (!refToVerify) {
+                            setErrorMessage('No active checkout session reference is available to verify.');
+                            return;
+                          }
+                          await processCardTokenCharge(refToVerify, invId, createdOrder?.id);
+                        }}
                         disabled={isCharging}
                         className="text-[#FF5A1F] hover:underline font-semibold cursor-pointer"
                       >

@@ -26,6 +26,8 @@ export interface UserProfile {
   };
   accessDeniedReason?: string;
   isAffiliate?: boolean;
+  clientId?: string;
+  authUserId?: string;
   affiliateId?: string;
   affiliateStatus?: 'Pending' | 'Approved' | 'Rejected' | 'Suspended' | 'Archived';
   affiliateCode?: string;
@@ -910,14 +912,26 @@ export class DatabaseManager {
   }
 
   public linkClientToUser(clientId: string, userId: string): boolean {
+    const cleanUserId = typeof userId === 'string' ? userId.trim() : '';
+    if (!cleanUserId) return false;
     const client = this.data.clients.find((c) => c.id === clientId);
-    if (client) {
-      client.userId = userId;
-      client.updatedAt = new Date().toISOString();
-      this.save();
+    if (!client) return false;
+    if (client.userId && client.userId !== cleanUserId) {
+      console.warn(`Security: Refused linking client ${client.id} to ${cleanUserId} due to conflicting userId ${client.userId}.`);
+      return false;
+    }
+    const existingOwner = this.data.clients.find((c) => c.userId === cleanUserId && c.id !== client.id);
+    if (existingOwner) {
+      console.warn(`Security: Refused linking client ${client.id} to ${cleanUserId}; userId already belongs to client ${existingOwner.id}.`);
+      return false;
+    }
+    if (client.userId === cleanUserId) {
       return true;
     }
-    return false;
+    client.userId = cleanUserId;
+    client.updatedAt = new Date().toISOString();
+    this.save();
+    return true;
   }
 
   public getClientDetail(clientId: string) {
@@ -1511,27 +1525,39 @@ export class DatabaseManager {
     invoiceId: string;
     amountCents: number;
     transactionId: string;
+    currency?: string;
     customerEmail?: string;
-  }): { success: boolean; payment?: PaymentRecord; duplicate?: boolean; error?: string } {
-    // 1. Idempotency Check on Webhook Event
+  }): { success: boolean; payment?: PaymentRecord; duplicate?: boolean; conflict?: boolean; clientInviteToken?: string; error?: string } {
+    const cleanTxnId = String(data.transactionId || '').trim();
+    if (!cleanTxnId) {
+      return { success: false, error: 'Gateway transaction reference is required.' };
+    }
+
+    // 1. Transaction ID Global Uniqueness & Idempotency Validation (across all gateways/entries)
+    const existingTxnPayment = this.data.payments.find((p) => p.gatewayTransactionId === cleanTxnId);
+    if (existingTxnPayment) {
+      const targetCurrency = data.currency ? String(data.currency).toUpperCase() : null;
+      const recordedCurrency = String(existingTxnPayment.currency || 'ZAR').toUpperCase();
+      if (
+        existingTxnPayment.invoiceId !== data.invoiceId ||
+        existingTxnPayment.amountCents !== Math.round(data.amountCents) ||
+        (targetCurrency && recordedCurrency !== targetCurrency)
+      ) {
+        return {
+          success: false,
+          conflict: true,
+          error: 'Idempotency conflict: transaction reference already recorded with differing invoice, amount, or currency.',
+        };
+      }
+      return { success: true, payment: existingTxnPayment, duplicate: true };
+    }
+
+    // 2. Idempotency Check on Webhook Event ID
     const existingWebhook = this.data.webhookLogs.find(
       (w) => w.provider === data.provider && w.eventId === data.eventId && w.status === 'processed'
     );
     if (existingWebhook) {
       return { success: true, duplicate: true };
-    }
-
-    // 2. Transaction ID Idempotency & Collision Validation
-    if (data.transactionId) {
-      const existingTxnPayment = this.data.payments.find(
-        (p) => p.gatewayTransactionId === data.transactionId && p.gatewayProvider?.toLowerCase() === (data.provider || '').toLowerCase()
-      );
-      if (existingTxnPayment) {
-        if (existingTxnPayment.invoiceId !== data.invoiceId || existingTxnPayment.amountCents !== data.amountCents) {
-          return { success: false, error: 'Idempotency conflict: transaction ID already recorded with differing invoice or amount' };
-        }
-        return { success: true, payment: existingTxnPayment, duplicate: true };
-      }
     }
 
     const invoice = this.getInvoice(data.invoiceId);
@@ -1548,19 +1574,20 @@ export class DatabaseManager {
       return { success: false, error: 'Invoice not found' };
     }
 
-    if (invoice.status === 'Void') {
-      return { success: false, error: 'Cannot pay voided invoice' };
+    const invStatusLower = String(invoice.status || '').toLowerCase();
+    if (['void', 'cancelled', 'refunded'].includes(invStatusLower)) {
+      return { success: false, error: 'Cannot pay void, cancelled, or refunded invoice' };
     }
 
-    if (invoice.remainingBalanceCents <= 0) {
+    if (invStatusLower === 'paid' || invoice.remainingBalanceCents <= 0) {
       return { success: false, error: 'Invoice is already settled in full' };
     }
 
-    if (data.amountCents <= 0) {
+    if (!Number.isFinite(data.amountCents) || data.amountCents <= 0) {
       return { success: false, error: 'Payment amount must be greater than zero cents' };
     }
 
-    if (data.amountCents > invoice.remainingBalanceCents) {
+    if (Math.round(data.amountCents) > invoice.remainingBalanceCents) {
       return {
         success: false,
         error: `Payment amount of ${data.amountCents} cents exceeds remaining balance of ${invoice.remainingBalanceCents} cents`,
@@ -1590,12 +1617,12 @@ export class DatabaseManager {
       clientId: invoice.clientId,
       clientBusiness: invoice.clientBusiness,
       amountCents: paymentAmountCents,
-      currency: 'ZAR',
+      currency: invoice.currency || 'ZAR',
       paymentMethod: 'Online Gateway',
       gatewayProvider: normalizedProvider,
-      gatewayTransactionId: data.transactionId,
+      gatewayTransactionId: cleanTxnId,
       status: 'Completed',
-      notes: `Automated instant gateway reconciliation (Txn: ${data.transactionId}).`,
+      notes: `Automated instant gateway reconciliation (Txn: ${cleanTxnId}).`,
       recordedBy: 'Gateway Webhook',
       recordedAt: now,
       previousBalanceCents,
@@ -1608,7 +1635,7 @@ export class DatabaseManager {
     if (newRemainingBalanceCents === 0) {
       invoice.status = 'Paid';
       invoice.paidAt = now;
-      invoice.paymentMethod = `Online Gateway (${data.transactionId})`;
+      invoice.paymentMethod = `Online Gateway (${cleanTxnId})`;
     } else {
       invoice.status = 'Partially Paid';
     }
@@ -1647,7 +1674,7 @@ export class DatabaseManager {
       targetType: 'payment',
       targetId: paymentRecord.id,
       action: 'GATEWAY_PAYMENT_RECONCILED',
-      description: `Automated online payment of R ${(paymentAmountCents / 100).toLocaleString()} reconciled for ${invoice.invoiceNumber} (Txn: ${data.transactionId})`,
+      description: `Automated online payment of R ${(paymentAmountCents / 100).toLocaleString()} reconciled for ${invoice.invoiceNumber} (Txn: ${cleanTxnId})`,
       metadata: { receiptNumber, eventId: data.eventId },
     });
 
@@ -1655,10 +1682,14 @@ export class DatabaseManager {
     this.triggerAffiliateCommissionForPayment(paymentRecord, invoice);
 
     // Trigger Path A Direct Order fulfillment if invoice is for a direct order
-    this.fulfillDirectOrderOnPayment(invoice.id, paymentRecord);
+    const fulfillment = this.fulfillDirectOrderOnPayment(invoice.id, paymentRecord);
 
     this.save();
-    return { success: true, payment: paymentRecord };
+    return {
+      success: true,
+      payment: paymentRecord,
+      clientInviteToken: fulfillment?.client?.portalInviteToken,
+    };
   }
 
   // --- Audit Log Management ---
@@ -1750,7 +1781,12 @@ export class DatabaseManager {
     return projects.find((p) => p.id === projectId) || null;
   }
 
-  public approveDeliverable(clientId: string, projectId: string, deliverableId: string): { success: boolean; deliverable?: ProjectDeliverable; error?: string } {
+  public approveDeliverable(
+    clientId: string,
+    projectId: string,
+    deliverableId: string,
+    approvedBy?: string
+  ): { success: boolean; deliverable?: ProjectDeliverable; error?: string } {
     const project = this.getProject(clientId, projectId);
     if (!project) return { success: false, error: 'Project not found' };
 
@@ -1759,6 +1795,9 @@ export class DatabaseManager {
 
     del.status = 'approved';
     del.approvedAt = new Date().toISOString();
+    if (approvedBy) {
+      (del as any).approvedBy = approvedBy;
+    }
 
     this.data.activities.unshift({
       id: `act_${Date.now()}`,
@@ -1973,6 +2012,16 @@ export class DatabaseManager {
 
   public getAllClients(): UserProfile[] {
     return this.data.users.filter((u) => u.role === 'client');
+  }
+
+  public getClientOwnershipIds(clientId: string): string[] {
+    const ids = clientId ? [clientId] : [];
+    const client = this.data.clients.find((c) => c.id === clientId || c.userId === clientId);
+    if (client) {
+      if (client.id && !ids.includes(client.id)) ids.push(client.id);
+      if (client.userId && !ids.includes(client.userId)) ids.push(client.userId);
+    }
+    return ids;
   }
 
   public getAllProjects(): Array<ClientProject & { clientBusiness?: string; clientEmail?: string }> {
@@ -2976,8 +3025,11 @@ export class DatabaseManager {
   }
 
   public getAffiliateByEmail(email: string): AffiliateRecord | undefined {
-    const clean = email.toLowerCase().trim();
-    return this.data.affiliates.find((a) => a.normalizedEmail === clean);
+    const clean = String(email || '').toLowerCase().trim();
+    if (!clean) return undefined;
+    return this.data.affiliates.find(
+      (a) => (a.normalizedEmail || a.email || '').toLowerCase().trim() === clean
+    );
   }
 
   public getAffiliateByCode(code: string): AffiliateRecord | undefined {
@@ -2990,14 +3042,38 @@ export class DatabaseManager {
   }
 
   public linkAffiliateUserId(affiliateId: string, userId: string): boolean {
+    const cleanUserId = typeof userId === 'string' ? userId.trim() : '';
+    if (!cleanUserId) return false;
+
     const affiliate = this.getAffiliateById(affiliateId);
-    if (affiliate && (!affiliate.userId || affiliate.userId !== userId)) {
-      affiliate.userId = userId;
-      affiliate.updatedAt = new Date().toISOString();
-      this.save();
+    if (!affiliate) return false;
+
+    // Never overwrite an existing conflicting userId
+    if (affiliate.userId && affiliate.userId !== cleanUserId) {
+      console.warn(
+        `Security: Refused linking affiliate ${affiliate.id} to ${cleanUserId} due to conflicting userId ${affiliate.userId}.`
+      );
+      return false;
+    }
+
+    // Never link if another affiliate already owns this userId
+    const conflict = this.getAffiliateByUserId(cleanUserId);
+    if (conflict && conflict.id !== affiliate.id) {
+      console.warn(
+        `Security: Refused linking affiliate ${affiliate.id} to ${cleanUserId}; userId already belongs to affiliate ${conflict.id}.`
+      );
+      return false;
+    }
+
+    // Already linked to the same UUID — idempotent valid match
+    if (affiliate.userId === cleanUserId) {
       return true;
     }
-    return false;
+
+    affiliate.userId = cleanUserId;
+    affiliate.updatedAt = new Date().toISOString();
+    this.save();
+    return true;
   }
 
   public createAffiliateApplication(data: {

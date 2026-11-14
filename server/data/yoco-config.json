@@ -16,14 +16,14 @@
     "message": "Authentication failed (HTTP 401). The supplied secret key was rejected by Yoco for TEST mode."
   },
   "lastWebhookReceived": {
-    "timestamp": "2026-11-04T15:38:17.486Z",
+    "timestamp": "2026-11-13T18:57:15.155Z",
     "eventType": "payment.succeeded",
     "status": "received"
   },
   "lastPaymentActivity": {
-    "timestamp": "2026-11-09T23:28:28.683Z",
-    "amountCents": 23000,
-    "invoiceNumber": "INV-2026-0001",
+    "timestamp": "2026-11-13T18:57:15.141Z",
+    "amountCents": 100000,
+    "invoiceNumber": "INV-2026-102",
     "status": "Completed"
   },
   "updatedAt": "2026-11-01T12:03:45.309Z"

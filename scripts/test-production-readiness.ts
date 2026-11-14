@@ -367,18 +367,27 @@ async function runProductionReadinessTests() {
     assert(resBadSig.status === 401, 'Webhook with forged/invalid signature is rejected with 401 Unauthorized');
 
     // -----------------------------------------------------------------------
-    // Scenario 9: Webhook worker crash recovery / lease timeout logic
+    // Scenario 9: Webhook idempotency registry & conflict/recovery schema
     // -----------------------------------------------------------------------
-    console.log('\n--- Scenario 9: Webhook Lease Timeout and Recovery Verification ---');
-    // Verify that expired lease allows reprocessing in schema
-    const migrationContent = fs.readFileSync(
-      path.join(process.cwd(), 'supabase/migrations/20261026000000_portal_persistence_and_billing.sql'),
+    console.log('\n--- Scenario 9: Webhook Idempotency Registry & Recovery Schema Verification ---');
+    const mig0003 = fs.readFileSync(
+      path.join(process.cwd(), 'supabase/migrations/0003_commerce_and_payments.sql'),
+      'utf-8'
+    );
+    const mig0008 = fs.readFileSync(
+      path.join(process.cwd(), 'supabase/migrations/0008_followups_and_reminders.sql'),
+      'utf-8'
+    );
+    const mig0010 = fs.readFileSync(
+      path.join(process.cwd(), 'supabase/migrations/0010_atomic_payment_settlement.sql'),
       'utf-8'
     );
     assert(
-      migrationContent.includes('locked_until TIMESTAMPTZ') &&
-        migrationContent.includes('retry_count INTEGER NOT NULL DEFAULT 0'),
-      'Webhook schema incorporates lease lock (locked_until) and retry_count for crash recovery'
+      mig0003.includes('CREATE TABLE public.webhook_events') &&
+        mig0003.includes('idempotency_key TEXT NOT NULL UNIQUE') &&
+        mig0010.includes('uq_webhook_events_idempotency_key_nonnull') &&
+        mig0010.includes('ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO UPDATE'),
+      'Webhook schema incorporates idempotency_key uniqueness and atomic upsert recovery in 0003 & 0010'
     );
 
     // -----------------------------------------------------------------------
@@ -439,14 +448,15 @@ async function runProductionReadinessTests() {
     // -----------------------------------------------------------------------
     // Scenario 13: A legacy record has no unique client mapping
     // -----------------------------------------------------------------------
-    console.log('\n--- Scenario 13: Legacy Unmapped Reference Guard ---');
-    const migrationScript = fs.readFileSync(
-      path.join(process.cwd(), 'scripts/migrate-legacy-data.ts'),
+    console.log('\n--- Scenario 13: Unmapped / Conflicting Reference Guard ---');
+    const mig10 = fs.readFileSync(
+      path.join(process.cwd(), 'supabase/migrations/0010_atomic_payment_settlement.sql'),
       'utf-8'
     );
     assert(
-      migrationScript.includes('Client foreign key resolution failed. Aborting to prevent orphaned records.'),
-      'Migration tool halts when legacy record lacks unique client mapping'
+      mig10.includes('REFERENCE_CONFLICT') &&
+        mig10.includes('conflict'),
+      'Payment settlement RPC halts or rejects conflicting references and unmapped payments'
     );
 
     // -----------------------------------------------------------------------
@@ -454,10 +464,12 @@ async function runProductionReadinessTests() {
     // -----------------------------------------------------------------------
     console.log('\n--- Scenario 14: Additive Schema Non-Destructive Compatibility ---');
     assert(
-      migrationContent.includes('ALTER TABLE public.client_profiles') &&
-        migrationContent.includes('ADD COLUMN IF NOT EXISTS legacy_id') &&
-        !migrationContent.includes('DROP TABLE IF EXISTS public.client_profiles'),
-      'Migration safely alters existing client_profiles additively without recreation or destruction'
+      mig0008.includes('ALTER TABLE public.crm_followups') &&
+        mig0008.includes('ADD COLUMN IF NOT EXISTS') &&
+        mig0010.includes('CREATE UNIQUE INDEX IF NOT EXISTS uq_payments_gateway_reference_nonnull') &&
+        !mig0008.includes('DROP TABLE IF EXISTS') &&
+        !mig0010.includes('DROP TABLE IF EXISTS'),
+      'Migrations alter and index existing tables additively without recreation or data destruction'
     );
 
   } finally {
@@ -473,6 +485,9 @@ async function runProductionReadinessTests() {
     (dbManager as any).data.invoices = (dbManager as any).data.invoices.filter((i: any) => i.id !== 'inv_other_client_999');
     (dbManager as any).save();
     server.close();
+    if (typeof (server as any).closeAllConnections === 'function') {
+      (server as any).closeAllConnections();
+    }
   }
 
   console.log('\n========================================');

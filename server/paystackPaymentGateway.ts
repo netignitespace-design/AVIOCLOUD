@@ -273,7 +273,10 @@ class PaystackPaymentGateway {
     }
 
     const creds = paystackConfigService.getActiveCredentials();
-    const secretsString = creds.webhookSecret || process.env.PAYSTACK_WEBHOOK_SECRET || process.env.PAYSTACK_SECRET_KEY || PaystackPaymentGateway.SANDBOX_FALLBACK_SECRET;
+    const configuredSecrets = creds.webhookSecret || process.env.PAYSTACK_WEBHOOK_SECRET || process.env.PAYSTACK_SECRET_KEY || '';
+    const secretsString = configuredSecrets || (
+      process.env.NODE_ENV !== 'production' ? PaystackPaymentGateway.SANDBOX_FALLBACK_SECRET : ''
+    );
     const secrets = secretsString.split(',').map((s) => s.trim()).filter(Boolean);
 
     if (secrets.length === 0) {

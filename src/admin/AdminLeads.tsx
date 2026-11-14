@@ -48,9 +48,11 @@ export function AdminLeads() {
         if (json.success && json.leads) {
           const mappedLeads = (json.leads as any[]).map((l: any) => {
             let status = l.status;
-            if (status === 'contacted' || status === 'discussion') status = 'in_progress';
-            if (status === 'awaiting_agreement' || status === 'approved') status = 'quote_sent';
-            if (status === 'invitation_sent') status = 'awaiting_payment';
+            if (status === 'contacted' || status === 'discussion' || status === 'discovery') status = 'in_progress';
+            if (status === 'awaiting_agreement' || status === 'approved' || status === 'proposal') status = 'quote_sent';
+            if (status === 'invitation_sent' || status === 'negotiation') status = 'awaiting_payment';
+            if (status === 'won') status = 'active_client';
+            if (status === 'lost') status = 'not_proceeding';
             return { ...l, status };
           });
           setLeads(mappedLeads);

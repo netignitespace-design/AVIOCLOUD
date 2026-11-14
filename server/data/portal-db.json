@@ -19,6 +19,19 @@
   ],
   "clients": [
     {
+      "id": "cli_5d385ff13ad6",
+      "businessName": "Concurrent Dynamics Ltd",
+      "contactName": "Concurrent Test Prospect",
+      "email": "concurrent_test_1794605333542@testavio.co.za",
+      "billingEmail": "concurrent_test_1794605333542@testavio.co.za",
+      "phone": "0820009988",
+      "status": "Active",
+      "portalStatus": "Not Invited",
+      "internalNotes": "Converted from management lead (Managed Hosting).",
+      "createdAt": "2026-11-13T21:28:53.587Z",
+      "updatedAt": "2026-11-13T21:28:53.587Z"
+    },
+    {
       "id": "cli_406f7f932241",
       "businessName": "Test Client",
       "contactName": "Test Client",
@@ -31,9 +44,145 @@
       "internalNotes": "Acquired via Path A Direct Managed Services Order ORD-2026-0001",
       "createdAt": "2026-11-09T23:28:28.682Z",
       "updatedAt": "2026-11-09T23:28:28.682Z"
+    },
+    {
+      "id": "cli_other_1794588557327",
+      "userId": "usr_other_1794588557327",
+      "businessName": "Other Client Corp",
+      "contactName": "Other Client",
+      "email": "other.1794588557327@example.com",
+      "phone": "+27 11 111 1111",
+      "status": "Active",
+      "portalStatus": "Active",
+      "createdAt": "2026-11-13T16:49:17.327Z",
+      "updatedAt": "2026-11-13T16:49:17.327Z"
+    },
+    {
+      "id": "cli_other_1794588574894",
+      "userId": "usr_other_1794588574894",
+      "businessName": "Other Client Corp",
+      "contactName": "Other Client",
+      "email": "other.1794588574894@example.com",
+      "phone": "+27 11 111 1111",
+      "status": "Active",
+      "portalStatus": "Active",
+      "createdAt": "2026-11-13T16:49:34.894Z",
+      "updatedAt": "2026-11-13T16:49:34.894Z"
+    },
+    {
+      "id": "cli_other_1794588621733",
+      "userId": "usr_other_1794588621733",
+      "businessName": "Other Client Corp",
+      "contactName": "Other Client",
+      "email": "other.1794588621733@example.com",
+      "phone": "+27 11 111 1111",
+      "status": "Active",
+      "portalStatus": "Active",
+      "createdAt": "2026-11-13T16:50:21.733Z",
+      "updatedAt": "2026-11-13T16:50:21.733Z"
+    },
+    {
+      "id": "cli_other_1794588709256",
+      "userId": "usr_other_1794588709256",
+      "businessName": "Other Client Corp",
+      "contactName": "Other Client",
+      "email": "other.1794588709256@example.com",
+      "phone": "+27 11 111 1111",
+      "status": "Active",
+      "portalStatus": "Active",
+      "createdAt": "2026-11-13T16:51:49.257Z",
+      "updatedAt": "2026-11-13T16:51:49.257Z"
+    },
+    {
+      "id": "cli_other_1794588780859",
+      "userId": "usr_other_1794588780859",
+      "businessName": "Other Client Corp",
+      "contactName": "Other Client",
+      "email": "other.1794588780859@example.com",
+      "phone": "+27 11 111 1111",
+      "status": "Active",
+      "portalStatus": "Active",
+      "createdAt": "2026-11-13T16:53:00.859Z",
+      "updatedAt": "2026-11-13T16:53:00.859Z"
     }
   ],
-  "managementLeads": [],
+  "managementLeads": [
+    {
+      "id": "lead_1794605333576_717469",
+      "fullName": "Concurrent Test Prospect",
+      "email": "concurrent_test_1794605333542@testavio.co.za",
+      "normalizedEmail": "concurrent_test_1794605333542@testavio.co.za",
+      "phone": "0820009988",
+      "businessName": "Concurrent Dynamics Ltd",
+      "requestedService": "Managed Hosting",
+      "requirements": "Managed hosting cloud server setup and migration",
+      "preferredContactMethod": "Email",
+      "status": "active_client",
+      "sourcePage": "/managed-hosting",
+      "leadType": "management",
+      "internalNotes": "",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "source": "direct",
+      "createdAt": "2026-11-13T21:28:53.576Z",
+      "updatedAt": "2026-11-13T21:28:53.594Z",
+      "convertedClientId": "cli_5d385ff13ad6"
+    },
+    {
+      "id": "lead_contact_1794591667518_194a53",
+      "fullName": "A",
+      "email": "test@example.co.za",
+      "normalizedEmail": "test@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Hello",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-13T17:41:07.518Z",
+      "updatedAt": "2026-11-13T17:41:07.518Z"
+    },
+    {
+      "id": "lead_contact_1794591574508_f6c4a0",
+      "fullName": "A",
+      "email": "test@example.co.za",
+      "normalizedEmail": "test@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Hello",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-13T17:39:34.508Z",
+      "updatedAt": "2026-11-13T17:39:34.508Z"
+    },
+    {
+      "id": "lead_contact_1794590761093_639592",
+      "fullName": "A",
+      "email": "test@example.co.za",
+      "normalizedEmail": "test@example.co.za",
+      "phone": "",
+      "requestedService": "General enquiry",
+      "requirements": "Hello",
+      "preferredContactMethod": "Email",
+      "status": "new",
+      "sourcePage": "/contact",
+      "leadType": "general",
+      "internalNotes": "General enquiry: General enquiry submitted from /contact",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "createdAt": "2026-11-13T17:26:01.093Z",
+      "updatedAt": "2026-11-13T17:26:01.093Z"
+    }
+  ],
   "managementServices": [
     {
       "id": "srv_1794266908682_f9f4b2",
@@ -61,7 +210,183 @@
     }
   ],
   "projects": [],
-  "tickets": [],
+  "tickets": [
+    {
+      "id": "tkt_own_1794588557327",
+      "clientId": "cli_apex_law",
+      "ticketNumber": "AC-OWN-1794588557327",
+      "category": "Technical",
+      "priority": "Normal",
+      "status": "In Progress",
+      "subject": "Own Ticket",
+      "description": "Own description",
+      "createdAt": "2026-11-13T16:49:17.327Z",
+      "updatedAt": "2026-11-13T16:49:17.409Z",
+      "messages": [
+        {
+          "id": "msg_1794588557409",
+          "senderId": "cli_apex_law",
+          "senderName": "Michael Vance",
+          "senderRole": "client",
+          "message": "Valid reply",
+          "timestamp": "2026-11-13T16:49:17.409Z"
+        }
+      ]
+    },
+    {
+      "id": "tkt_other_1794588557327",
+      "clientId": "cli_other_1794588557327",
+      "ticketNumber": "AC-OTH-1794588557327",
+      "category": "Technical",
+      "priority": "Normal",
+      "status": "Submitted",
+      "subject": "Other Ticket",
+      "description": "Other description",
+      "createdAt": "2026-11-13T16:49:17.327Z",
+      "updatedAt": "2026-11-13T16:49:17.327Z",
+      "messages": []
+    },
+    {
+      "id": "tkt_own_1794588574894",
+      "clientId": "cli_apex_law",
+      "ticketNumber": "AC-OWN-1794588574894",
+      "category": "Technical",
+      "priority": "Normal",
+      "status": "In Progress",
+      "subject": "Own Ticket",
+      "description": "Own description",
+      "createdAt": "2026-11-13T16:49:34.894Z",
+      "updatedAt": "2026-11-13T16:49:34.974Z",
+      "messages": [
+        {
+          "id": "msg_1794588574974",
+          "senderId": "cli_apex_law",
+          "senderName": "Michael Vance",
+          "senderRole": "client",
+          "message": "Valid reply",
+          "timestamp": "2026-11-13T16:49:34.974Z"
+        }
+      ]
+    },
+    {
+      "id": "tkt_other_1794588574894",
+      "clientId": "cli_other_1794588574894",
+      "ticketNumber": "AC-OTH-1794588574894",
+      "category": "Technical",
+      "priority": "Normal",
+      "status": "Submitted",
+      "subject": "Other Ticket",
+      "description": "Other description",
+      "createdAt": "2026-11-13T16:49:34.894Z",
+      "updatedAt": "2026-11-13T16:49:34.894Z",
+      "messages": []
+    },
+    {
+      "id": "tkt_own_1794588621733",
+      "clientId": "cli_apex_law",
+      "ticketNumber": "AC-OWN-1794588621733",
+      "category": "Technical",
+      "priority": "Normal",
+      "status": "In Progress",
+      "subject": "Own Ticket",
+      "description": "Own description",
+      "createdAt": "2026-11-13T16:50:21.733Z",
+      "updatedAt": "2026-11-13T16:50:21.810Z",
+      "messages": [
+        {
+          "id": "msg_1794588621810",
+          "senderId": "cli_apex_law",
+          "senderName": "Michael Vance",
+          "senderRole": "client",
+          "message": "Valid reply",
+          "timestamp": "2026-11-13T16:50:21.810Z"
+        }
+      ]
+    },
+    {
+      "id": "tkt_other_1794588621733",
+      "clientId": "cli_other_1794588621733",
+      "ticketNumber": "AC-OTH-1794588621733",
+      "category": "Technical",
+      "priority": "Normal",
+      "status": "Submitted",
+      "subject": "Other Ticket",
+      "description": "Other description",
+      "createdAt": "2026-11-13T16:50:21.733Z",
+      "updatedAt": "2026-11-13T16:50:21.733Z",
+      "messages": []
+    },
+    {
+      "id": "tkt_own_1794588709256",
+      "clientId": "cli_apex_law",
+      "ticketNumber": "AC-OWN-1794588709256",
+      "category": "Technical",
+      "priority": "Normal",
+      "status": "In Progress",
+      "subject": "Own Ticket",
+      "description": "Own description",
+      "createdAt": "2026-11-13T16:51:49.257Z",
+      "updatedAt": "2026-11-13T16:51:49.344Z",
+      "messages": [
+        {
+          "id": "msg_1794588709344",
+          "senderId": "cli_apex_law",
+          "senderName": "Michael Vance",
+          "senderRole": "client",
+          "message": "Valid reply",
+          "timestamp": "2026-11-13T16:51:49.344Z"
+        }
+      ]
+    },
+    {
+      "id": "tkt_other_1794588709256",
+      "clientId": "cli_other_1794588709256",
+      "ticketNumber": "AC-OTH-1794588709256",
+      "category": "Technical",
+      "priority": "Normal",
+      "status": "Submitted",
+      "subject": "Other Ticket",
+      "description": "Other description",
+      "createdAt": "2026-11-13T16:51:49.257Z",
+      "updatedAt": "2026-11-13T16:51:49.257Z",
+      "messages": []
+    },
+    {
+      "id": "tkt_own_1794588780859",
+      "clientId": "cli_apex_law",
+      "ticketNumber": "AC-OWN-1794588780859",
+      "category": "Technical",
+      "priority": "Normal",
+      "status": "In Progress",
+      "subject": "Own Ticket",
+      "description": "Own description",
+      "createdAt": "2026-11-13T16:53:00.859Z",
+      "updatedAt": "2026-11-13T16:53:00.943Z",
+      "messages": [
+        {
+          "id": "msg_1794588780943",
+          "senderId": "cli_apex_law",
+          "senderName": "Michael Vance",
+          "senderRole": "client",
+          "message": "Valid reply",
+          "timestamp": "2026-11-13T16:53:00.943Z"
+        }
+      ]
+    },
+    {
+      "id": "tkt_other_1794588780859",
+      "clientId": "cli_other_1794588780859",
+      "ticketNumber": "AC-OTH-1794588780859",
+      "category": "Technical",
+      "priority": "Normal",
+      "status": "Submitted",
+      "subject": "Other Ticket",
+      "description": "Other description",
+      "createdAt": "2026-11-13T16:53:00.859Z",
+      "updatedAt": "2026-11-13T16:53:00.859Z",
+      "messages": []
+    }
+  ],
   "websites": [
     {
       "id": "web_1794266908682",
@@ -99,12 +424,11 @@
           "description": "First Month — Managed Hosting Essential (testclient.co.za)",
           "quantity": 1,
           "unitPriceCents": 20000,
-          "totalCents": 20000
+          "totalCents": 20000,
+          "unitPrice": 0,
+          "total": 0
         }
       ],
-      "subtotal": 200,
-      "vatAmount": 30,
-      "totalAmount": 230,
       "subtotalCents": 20000,
       "vatRatePercent": 15,
       "vatAmountCents": 3000,
@@ -121,10 +445,376 @@
         "accountType": "Commercial Cheque Account",
         "paymentReference": "INV-XXXXXX"
       },
+      "sentAt": "2026-11-09T09:00:00Z",
+      "sentBy": "Alexander Wright",
+      "paidAt": "2026-11-09T23:28:28.660Z",
+      "paymentMethod": "Online Gateway (ch_test_1794266908332_4752f659)",
+      "notes": "Payment due within invoice terms via EFT transfer.",
       "createdAt": "2026-11-09T23:28:19.486Z",
       "updatedAt": "2026-11-09T23:28:28.660Z",
-      "paidAt": "2026-11-09T23:28:28.660Z",
-      "paymentMethod": "Online Gateway (ch_test_1794266908332_4752f659)"
+      "subtotal": 200,
+      "vatAmount": 30,
+      "totalAmount": 230
+    },
+    {
+      "id": "inv_own_1794588557327",
+      "clientId": "cli_apex_law",
+      "clientBusiness": "Apex Law & Advisory",
+      "clientContact": "Michael Vance",
+      "recipientEmail": "client@apexlaw.co.za",
+      "invoiceNumber": "INV-OWN-1794588557327",
+      "issueDate": "2026-11-01",
+      "dueDate": "2026-11-15",
+      "currency": "ZAR",
+      "items": [],
+      "subtotalCents": 100000,
+      "vatRatePercent": 15,
+      "vatAmountCents": 15000,
+      "totalAmountCents": 115000,
+      "amountPaidCents": 0,
+      "remainingBalanceCents": 115000,
+      "status": "Sent",
+      "paymentTerms": "Net 15 Days",
+      "bankingDetails": {
+        "bankName": "First National Bank (FNB)",
+        "accountHolder": "AVIO CLOUD (PTY) LTD",
+        "accountNumber": "62849102914",
+        "branchCode": "250655",
+        "accountType": "Commercial Cheque Account",
+        "paymentReference": "INV-OWN-1794588557327"
+      },
+      "sentAt": "2026-11-01T09:00:00Z",
+      "sentBy": "Alexander Wright",
+      "notes": "Payment due within invoice terms via EFT transfer.",
+      "createdAt": "2026-11-13T16:49:17.327Z",
+      "updatedAt": "2026-11-13T16:49:17.327Z",
+      "subtotal": 1000,
+      "vatAmount": 150,
+      "totalAmount": 1150
+    },
+    {
+      "id": "inv_other_1794588557327",
+      "clientId": "cli_other_1794588557327",
+      "clientBusiness": "Other Client Corp",
+      "clientContact": "Sarah Jenkins",
+      "recipientEmail": "other.1794588557327@example.com",
+      "invoiceNumber": "INV-OTHER-1794588557327",
+      "issueDate": "2026-11-01",
+      "dueDate": "2026-11-15",
+      "currency": "ZAR",
+      "items": [],
+      "subtotalCents": 200000,
+      "vatRatePercent": 15,
+      "vatAmountCents": 30000,
+      "totalAmountCents": 230000,
+      "amountPaidCents": 0,
+      "remainingBalanceCents": 230000,
+      "status": "Sent",
+      "paymentTerms": "Net 15 Days",
+      "bankingDetails": {
+        "bankName": "First National Bank (FNB)",
+        "accountHolder": "AVIO CLOUD (PTY) LTD",
+        "accountNumber": "62849102914",
+        "branchCode": "250655",
+        "accountType": "Commercial Cheque Account",
+        "paymentReference": "INV-OTHER-1794588557327"
+      },
+      "sentAt": "2026-11-01T09:00:00Z",
+      "sentBy": "Alexander Wright",
+      "notes": "Payment due within invoice terms via EFT transfer.",
+      "createdAt": "2026-11-13T16:49:17.327Z",
+      "updatedAt": "2026-11-13T16:49:17.327Z",
+      "subtotal": 2000,
+      "vatAmount": 300,
+      "totalAmount": 2300
+    },
+    {
+      "id": "inv_own_1794588574894",
+      "clientId": "cli_apex_law",
+      "clientBusiness": "Apex Law & Advisory",
+      "clientContact": "Michael Vance",
+      "recipientEmail": "client@apexlaw.co.za",
+      "invoiceNumber": "INV-OWN-1794588574894",
+      "issueDate": "2026-11-01",
+      "dueDate": "2026-11-15",
+      "currency": "ZAR",
+      "items": [],
+      "subtotalCents": 100000,
+      "vatRatePercent": 15,
+      "vatAmountCents": 15000,
+      "totalAmountCents": 115000,
+      "amountPaidCents": 0,
+      "remainingBalanceCents": 115000,
+      "status": "Sent",
+      "paymentTerms": "Net 15 Days",
+      "bankingDetails": {
+        "bankName": "First National Bank (FNB)",
+        "accountHolder": "AVIO CLOUD (PTY) LTD",
+        "accountNumber": "62849102914",
+        "branchCode": "250655",
+        "accountType": "Commercial Cheque Account",
+        "paymentReference": "INV-OWN-1794588574894"
+      },
+      "sentAt": "2026-11-01T09:00:00Z",
+      "sentBy": "Alexander Wright",
+      "notes": "Payment due within invoice terms via EFT transfer.",
+      "createdAt": "2026-11-13T16:49:34.894Z",
+      "updatedAt": "2026-11-13T16:49:34.894Z",
+      "subtotal": 1000,
+      "vatAmount": 150,
+      "totalAmount": 1150
+    },
+    {
+      "id": "inv_other_1794588574894",
+      "clientId": "cli_other_1794588574894",
+      "clientBusiness": "Other Client Corp",
+      "clientContact": "Sarah Jenkins",
+      "recipientEmail": "other.1794588574894@example.com",
+      "invoiceNumber": "INV-OTHER-1794588574894",
+      "issueDate": "2026-11-01",
+      "dueDate": "2026-11-15",
+      "currency": "ZAR",
+      "items": [],
+      "subtotalCents": 200000,
+      "vatRatePercent": 15,
+      "vatAmountCents": 30000,
+      "totalAmountCents": 230000,
+      "amountPaidCents": 0,
+      "remainingBalanceCents": 230000,
+      "status": "Sent",
+      "paymentTerms": "Net 15 Days",
+      "bankingDetails": {
+        "bankName": "First National Bank (FNB)",
+        "accountHolder": "AVIO CLOUD (PTY) LTD",
+        "accountNumber": "62849102914",
+        "branchCode": "250655",
+        "accountType": "Commercial Cheque Account",
+        "paymentReference": "INV-OTHER-1794588574894"
+      },
+      "sentAt": "2026-11-01T09:00:00Z",
+      "sentBy": "Alexander Wright",
+      "notes": "Payment due within invoice terms via EFT transfer.",
+      "createdAt": "2026-11-13T16:49:34.894Z",
+      "updatedAt": "2026-11-13T16:49:34.894Z",
+      "subtotal": 2000,
+      "vatAmount": 300,
+      "totalAmount": 2300
+    },
+    {
+      "id": "inv_own_1794588621733",
+      "clientId": "cli_apex_law",
+      "clientBusiness": "Apex Law & Advisory",
+      "clientContact": "Michael Vance",
+      "recipientEmail": "client@apexlaw.co.za",
+      "invoiceNumber": "INV-OWN-1794588621733",
+      "issueDate": "2026-11-01",
+      "dueDate": "2026-11-15",
+      "currency": "ZAR",
+      "items": [],
+      "subtotalCents": 100000,
+      "vatRatePercent": 15,
+      "vatAmountCents": 15000,
+      "totalAmountCents": 115000,
+      "amountPaidCents": 0,
+      "remainingBalanceCents": 115000,
+      "status": "Sent",
+      "paymentTerms": "Net 15 Days",
+      "bankingDetails": {
+        "bankName": "First National Bank (FNB)",
+        "accountHolder": "AVIO CLOUD (PTY) LTD",
+        "accountNumber": "62849102914",
+        "branchCode": "250655",
+        "accountType": "Commercial Cheque Account",
+        "paymentReference": "INV-OWN-1794588621733"
+      },
+      "sentAt": "2026-11-01T09:00:00Z",
+      "sentBy": "Alexander Wright",
+      "notes": "Payment due within invoice terms via EFT transfer.",
+      "createdAt": "2026-11-13T16:50:21.733Z",
+      "updatedAt": "2026-11-13T16:50:21.733Z",
+      "subtotal": 1000,
+      "vatAmount": 150,
+      "totalAmount": 1150
+    },
+    {
+      "id": "inv_other_1794588621733",
+      "clientId": "cli_other_1794588621733",
+      "clientBusiness": "Other Client Corp",
+      "clientContact": "Sarah Jenkins",
+      "recipientEmail": "other.1794588621733@example.com",
+      "invoiceNumber": "INV-OTHER-1794588621733",
+      "issueDate": "2026-11-01",
+      "dueDate": "2026-11-15",
+      "currency": "ZAR",
+      "items": [],
+      "subtotalCents": 200000,
+      "vatRatePercent": 15,
+      "vatAmountCents": 30000,
+      "totalAmountCents": 230000,
+      "amountPaidCents": 0,
+      "remainingBalanceCents": 230000,
+      "status": "Sent",
+      "paymentTerms": "Net 15 Days",
+      "bankingDetails": {
+        "bankName": "First National Bank (FNB)",
+        "accountHolder": "AVIO CLOUD (PTY) LTD",
+        "accountNumber": "62849102914",
+        "branchCode": "250655",
+        "accountType": "Commercial Cheque Account",
+        "paymentReference": "INV-OTHER-1794588621733"
+      },
+      "sentAt": "2026-11-01T09:00:00Z",
+      "sentBy": "Alexander Wright",
+      "notes": "Payment due within invoice terms via EFT transfer.",
+      "createdAt": "2026-11-13T16:50:21.733Z",
+      "updatedAt": "2026-11-13T16:50:21.733Z",
+      "subtotal": 2000,
+      "vatAmount": 300,
+      "totalAmount": 2300
+    },
+    {
+      "id": "inv_own_1794588709256",
+      "clientId": "cli_apex_law",
+      "clientBusiness": "Apex Law & Advisory",
+      "clientContact": "Michael Vance",
+      "recipientEmail": "client@apexlaw.co.za",
+      "invoiceNumber": "INV-OWN-1794588709256",
+      "issueDate": "2026-11-01",
+      "dueDate": "2026-11-15",
+      "currency": "ZAR",
+      "items": [],
+      "subtotalCents": 100000,
+      "vatRatePercent": 15,
+      "vatAmountCents": 15000,
+      "totalAmountCents": 115000,
+      "amountPaidCents": 0,
+      "remainingBalanceCents": 115000,
+      "status": "Sent",
+      "paymentTerms": "Net 15 Days",
+      "bankingDetails": {
+        "bankName": "First National Bank (FNB)",
+        "accountHolder": "AVIO CLOUD (PTY) LTD",
+        "accountNumber": "62849102914",
+        "branchCode": "250655",
+        "accountType": "Commercial Cheque Account",
+        "paymentReference": "INV-OWN-1794588709256"
+      },
+      "sentAt": "2026-11-01T09:00:00Z",
+      "sentBy": "Alexander Wright",
+      "notes": "Payment due within invoice terms via EFT transfer.",
+      "createdAt": "2026-11-13T16:51:49.257Z",
+      "updatedAt": "2026-11-13T16:51:49.257Z",
+      "subtotal": 1000,
+      "vatAmount": 150,
+      "totalAmount": 1150
+    },
+    {
+      "id": "inv_other_1794588709256",
+      "clientId": "cli_other_1794588709256",
+      "clientBusiness": "Other Client Corp",
+      "clientContact": "Sarah Jenkins",
+      "recipientEmail": "other.1794588709256@example.com",
+      "invoiceNumber": "INV-OTHER-1794588709256",
+      "issueDate": "2026-11-01",
+      "dueDate": "2026-11-15",
+      "currency": "ZAR",
+      "items": [],
+      "subtotalCents": 200000,
+      "vatRatePercent": 15,
+      "vatAmountCents": 30000,
+      "totalAmountCents": 230000,
+      "amountPaidCents": 0,
+      "remainingBalanceCents": 230000,
+      "status": "Sent",
+      "paymentTerms": "Net 15 Days",
+      "bankingDetails": {
+        "bankName": "First National Bank (FNB)",
+        "accountHolder": "AVIO CLOUD (PTY) LTD",
+        "accountNumber": "62849102914",
+        "branchCode": "250655",
+        "accountType": "Commercial Cheque Account",
+        "paymentReference": "INV-OTHER-1794588709256"
+      },
+      "sentAt": "2026-11-01T09:00:00Z",
+      "sentBy": "Alexander Wright",
+      "notes": "Payment due within invoice terms via EFT transfer.",
+      "createdAt": "2026-11-13T16:51:49.257Z",
+      "updatedAt": "2026-11-13T16:51:49.257Z",
+      "subtotal": 2000,
+      "vatAmount": 300,
+      "totalAmount": 2300
+    },
+    {
+      "id": "inv_own_1794588780859",
+      "clientId": "cli_apex_law",
+      "clientBusiness": "Apex Law & Advisory",
+      "clientContact": "Michael Vance",
+      "recipientEmail": "client@apexlaw.co.za",
+      "invoiceNumber": "INV-OWN-1794588780859",
+      "issueDate": "2026-11-01",
+      "dueDate": "2026-11-15",
+      "currency": "ZAR",
+      "items": [],
+      "subtotalCents": 100000,
+      "vatRatePercent": 15,
+      "vatAmountCents": 15000,
+      "totalAmountCents": 115000,
+      "amountPaidCents": 0,
+      "remainingBalanceCents": 115000,
+      "status": "Sent",
+      "paymentTerms": "Net 15 Days",
+      "bankingDetails": {
+        "bankName": "First National Bank (FNB)",
+        "accountHolder": "AVIO CLOUD (PTY) LTD",
+        "accountNumber": "62849102914",
+        "branchCode": "250655",
+        "accountType": "Commercial Cheque Account",
+        "paymentReference": "INV-OWN-1794588780859"
+      },
+      "sentAt": "2026-11-01T09:00:00Z",
+      "sentBy": "Alexander Wright",
+      "notes": "Payment due within invoice terms via EFT transfer.",
+      "createdAt": "2026-11-13T16:53:00.859Z",
+      "updatedAt": "2026-11-13T16:53:00.859Z",
+      "subtotal": 1000,
+      "vatAmount": 150,
+      "totalAmount": 1150
+    },
+    {
+      "id": "inv_other_1794588780859",
+      "clientId": "cli_other_1794588780859",
+      "clientBusiness": "Other Client Corp",
+      "clientContact": "Sarah Jenkins",
+      "recipientEmail": "other.1794588780859@example.com",
+      "invoiceNumber": "INV-OTHER-1794588780859",
+      "issueDate": "2026-11-01",
+      "dueDate": "2026-11-15",
+      "currency": "ZAR",
+      "items": [],
+      "subtotalCents": 200000,
+      "vatRatePercent": 15,
+      "vatAmountCents": 30000,
+      "totalAmountCents": 230000,
+      "amountPaidCents": 0,
+      "remainingBalanceCents": 230000,
+      "status": "Sent",
+      "paymentTerms": "Net 15 Days",
+      "bankingDetails": {
+        "bankName": "First National Bank (FNB)",
+        "accountHolder": "AVIO CLOUD (PTY) LTD",
+        "accountNumber": "62849102914",
+        "branchCode": "250655",
+        "accountType": "Commercial Cheque Account",
+        "paymentReference": "INV-OTHER-1794588780859"
+      },
+      "sentAt": "2026-11-01T09:00:00Z",
+      "sentBy": "Alexander Wright",
+      "notes": "Payment due within invoice terms via EFT transfer.",
+      "createdAt": "2026-11-13T16:53:00.859Z",
+      "updatedAt": "2026-11-13T16:53:00.859Z",
+      "subtotal": 2000,
+      "vatAmount": 300,
+      "totalAmount": 2300
     }
   ],
   "payments": [
@@ -146,6 +836,166 @@
       "recordedAt": "2026-11-09T23:28:28.660Z",
       "previousBalanceCents": 23000,
       "newBalanceCents": 0
+    },
+    {
+      "id": "pay_own_1794588557327",
+      "receiptNumber": "REC-OWN-1794588557327",
+      "invoiceId": "inv_own_1794588557327",
+      "invoiceNumber": "INV-OWN-1794588557327",
+      "clientId": "cli_apex_law",
+      "clientBusiness": "Apex Law & Advisory",
+      "amountCents": 50000,
+      "currency": "ZAR",
+      "paymentMethod": "EFT",
+      "status": "Confirmed",
+      "recordedBy": "Admin",
+      "recordedAt": "2026-11-13T16:49:17.327Z",
+      "previousBalanceCents": 115000,
+      "newBalanceCents": 65000
+    },
+    {
+      "id": "pay_other_1794588557327",
+      "receiptNumber": "REC-OTHER-1794588557327",
+      "invoiceId": "inv_other_1794588557327",
+      "invoiceNumber": "INV-OTHER-1794588557327",
+      "clientId": "cli_other_1794588557327",
+      "clientBusiness": "Other Client Corp",
+      "amountCents": 50000,
+      "currency": "ZAR",
+      "paymentMethod": "EFT",
+      "status": "Confirmed",
+      "recordedBy": "Admin",
+      "recordedAt": "2026-11-13T16:49:17.327Z",
+      "previousBalanceCents": 230000,
+      "newBalanceCents": 180000
+    },
+    {
+      "id": "pay_own_1794588574894",
+      "receiptNumber": "REC-OWN-1794588574894",
+      "invoiceId": "inv_own_1794588574894",
+      "invoiceNumber": "INV-OWN-1794588574894",
+      "clientId": "cli_apex_law",
+      "clientBusiness": "Apex Law & Advisory",
+      "amountCents": 50000,
+      "currency": "ZAR",
+      "paymentMethod": "EFT",
+      "status": "Confirmed",
+      "recordedBy": "Admin",
+      "recordedAt": "2026-11-13T16:49:34.894Z",
+      "previousBalanceCents": 115000,
+      "newBalanceCents": 65000
+    },
+    {
+      "id": "pay_other_1794588574894",
+      "receiptNumber": "REC-OTHER-1794588574894",
+      "invoiceId": "inv_other_1794588574894",
+      "invoiceNumber": "INV-OTHER-1794588574894",
+      "clientId": "cli_other_1794588574894",
+      "clientBusiness": "Other Client Corp",
+      "amountCents": 50000,
+      "currency": "ZAR",
+      "paymentMethod": "EFT",
+      "status": "Confirmed",
+      "recordedBy": "Admin",
+      "recordedAt": "2026-11-13T16:49:34.894Z",
+      "previousBalanceCents": 230000,
+      "newBalanceCents": 180000
+    },
+    {
+      "id": "pay_own_1794588621733",
+      "receiptNumber": "REC-OWN-1794588621733",
+      "invoiceId": "inv_own_1794588621733",
+      "invoiceNumber": "INV-OWN-1794588621733",
+      "clientId": "cli_apex_law",
+      "clientBusiness": "Apex Law & Advisory",
+      "amountCents": 50000,
+      "currency": "ZAR",
+      "paymentMethod": "EFT",
+      "status": "Confirmed",
+      "recordedBy": "Admin",
+      "recordedAt": "2026-11-13T16:50:21.733Z",
+      "previousBalanceCents": 115000,
+      "newBalanceCents": 65000
+    },
+    {
+      "id": "pay_other_1794588621733",
+      "receiptNumber": "REC-OTHER-1794588621733",
+      "invoiceId": "inv_other_1794588621733",
+      "invoiceNumber": "INV-OTHER-1794588621733",
+      "clientId": "cli_other_1794588621733",
+      "clientBusiness": "Other Client Corp",
+      "amountCents": 50000,
+      "currency": "ZAR",
+      "paymentMethod": "EFT",
+      "status": "Confirmed",
+      "recordedBy": "Admin",
+      "recordedAt": "2026-11-13T16:50:21.733Z",
+      "previousBalanceCents": 230000,
+      "newBalanceCents": 180000
+    },
+    {
+      "id": "pay_own_1794588709256",
+      "receiptNumber": "REC-OWN-1794588709256",
+      "invoiceId": "inv_own_1794588709256",
+      "invoiceNumber": "INV-OWN-1794588709256",
+      "clientId": "cli_apex_law",
+      "clientBusiness": "Apex Law & Advisory",
+      "amountCents": 50000,
+      "currency": "ZAR",
+      "paymentMethod": "EFT",
+      "status": "Confirmed",
+      "recordedBy": "Admin",
+      "recordedAt": "2026-11-13T16:51:49.257Z",
+      "previousBalanceCents": 115000,
+      "newBalanceCents": 65000
+    },
+    {
+      "id": "pay_other_1794588709256",
+      "receiptNumber": "REC-OTHER-1794588709256",
+      "invoiceId": "inv_other_1794588709256",
+      "invoiceNumber": "INV-OTHER-1794588709256",
+      "clientId": "cli_other_1794588709256",
+      "clientBusiness": "Other Client Corp",
+      "amountCents": 50000,
+      "currency": "ZAR",
+      "paymentMethod": "EFT",
+      "status": "Confirmed",
+      "recordedBy": "Admin",
+      "recordedAt": "2026-11-13T16:51:49.257Z",
+      "previousBalanceCents": 230000,
+      "newBalanceCents": 180000
+    },
+    {
+      "id": "pay_own_1794588780859",
+      "receiptNumber": "REC-OWN-1794588780859",
+      "invoiceId": "inv_own_1794588780859",
+      "invoiceNumber": "INV-OWN-1794588780859",
+      "clientId": "cli_apex_law",
+      "clientBusiness": "Apex Law & Advisory",
+      "amountCents": 50000,
+      "currency": "ZAR",
+      "paymentMethod": "EFT",
+      "status": "Confirmed",
+      "recordedBy": "Admin",
+      "recordedAt": "2026-11-13T16:53:00.859Z",
+      "previousBalanceCents": 115000,
+      "newBalanceCents": 65000
+    },
+    {
+      "id": "pay_other_1794588780859",
+      "receiptNumber": "REC-OTHER-1794588780859",
+      "invoiceId": "inv_other_1794588780859",
+      "invoiceNumber": "INV-OTHER-1794588780859",
+      "clientId": "cli_other_1794588780859",
+      "clientBusiness": "Other Client Corp",
+      "amountCents": 50000,
+      "currency": "ZAR",
+      "paymentMethod": "EFT",
+      "status": "Confirmed",
+      "recordedBy": "Admin",
+      "recordedAt": "2026-11-13T16:53:00.859Z",
+      "previousBalanceCents": 230000,
+      "newBalanceCents": 180000
     }
   ],
   "documents": [],
@@ -181,8 +1031,430 @@
       "createdAt": "2026-11-09T23:28:28.660Z"
     }
   ],
-  "activities": [],
+  "activities": [
+    {
+      "id": "act_1794588780943",
+      "clientId": "cli_apex_law",
+      "action": "Ticket Reply Sent",
+      "description": "Replied to ticket #AC-OWN-1794588780859",
+      "timestamp": "2026-11-13T16:53:00.943Z",
+      "type": "ticket"
+    },
+    {
+      "id": "act_1794588709344",
+      "clientId": "cli_apex_law",
+      "action": "Ticket Reply Sent",
+      "description": "Replied to ticket #AC-OWN-1794588709256",
+      "timestamp": "2026-11-13T16:51:49.344Z",
+      "type": "ticket"
+    },
+    {
+      "id": "act_1794588621810",
+      "clientId": "cli_apex_law",
+      "action": "Ticket Reply Sent",
+      "description": "Replied to ticket #AC-OWN-1794588621733",
+      "timestamp": "2026-11-13T16:50:21.810Z",
+      "type": "ticket"
+    },
+    {
+      "id": "act_1794588574974",
+      "clientId": "cli_apex_law",
+      "action": "Ticket Reply Sent",
+      "description": "Replied to ticket #AC-OWN-1794588574894",
+      "timestamp": "2026-11-13T16:49:34.974Z",
+      "type": "ticket"
+    },
+    {
+      "id": "act_1794588557409",
+      "clientId": "cli_apex_law",
+      "action": "Ticket Reply Sent",
+      "description": "Replied to ticket #AC-OWN-1794588557327",
+      "timestamp": "2026-11-13T16:49:17.409Z",
+      "type": "ticket"
+    }
+  ],
   "auditLogs": [
+    {
+      "id": "aud_1794605333588_ab4705",
+      "timestamp": "2026-11-13T21:28:53.588Z",
+      "actorId": "usr_test_super_admin",
+      "actorName": "AVIO Cloud Operations",
+      "actorRole": "admin",
+      "targetType": "lead",
+      "targetId": "lead_1794605333576_717469",
+      "action": "LEAD_STATUS_UPDATED",
+      "description": "Updated status for Concurrent Test Prospect from 'new' to 'active_client'",
+      "metadata": {
+        "oldStatus": "new",
+        "newStatus": "active_client"
+      }
+    },
+    {
+      "id": "aud_1794605333576_9b6429",
+      "timestamp": "2026-11-13T21:28:53.576Z",
+      "actorId": "public_visitor",
+      "actorName": "Concurrent Test Prospect",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_1794605333576_717469",
+      "action": "MANAGEMENT_LEAD_SUBMITTED",
+      "description": "New Management inquiry submitted by Concurrent Test Prospect for Managed Hosting",
+      "metadata": {
+        "requestedService": "Managed Hosting",
+        "businessName": "Concurrent Dynamics Ltd"
+      }
+    },
+    {
+      "id": "aud_1794591667519_722f0f",
+      "timestamp": "2026-11-13T17:41:07.519Z",
+      "actorId": "public_visitor",
+      "actorName": "A",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1794591667518_194a53",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from A",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "test@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1794591574509_0b973a",
+      "timestamp": "2026-11-13T17:39:34.509Z",
+      "actorId": "public_visitor",
+      "actorName": "A",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1794591574508_f6c4a0",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from A",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "test@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1794590801427_f18629",
+      "timestamp": "2026-11-13T17:26:41.427Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_bcd7a06d2cb0",
+      "action": "AFFILIATE_PERMANENTLY_DELETED",
+      "description": "Permanently deleted partner Security Test Partner (sec.affiliate.1794590801299@example.co.za) - zero financial/active client history verified. Cleaned up 0 click(s) and 0 unlinked lead(s).",
+      "metadata": {
+        "deletedAffiliate": {
+          "id": "aff_bcd7a06d2cb0",
+          "email": "sec.affiliate.1794590801299@example.co.za",
+          "code": "AVIO-E1AF4A"
+        },
+        "removedClicks": 0,
+        "removedReferrals": 0
+      }
+    },
+    {
+      "id": "aud_1794590801427_96c8a3",
+      "timestamp": "2026-11-13T17:26:41.427Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_65cceb3f6e29",
+      "action": "AFFILIATE_PERMANENTLY_DELETED",
+      "description": "Permanently deleted partner Concurrent Race Partner (conc.race.1794590801299@example.co.za) - zero financial/active client history verified. Cleaned up 0 click(s) and 0 unlinked lead(s).",
+      "metadata": {
+        "deletedAffiliate": {
+          "id": "aff_65cceb3f6e29",
+          "email": "conc.race.1794590801299@example.co.za",
+          "code": "AVIO-74F57D"
+        },
+        "removedClicks": 0,
+        "removedReferrals": 0
+      }
+    },
+    {
+      "id": "aud_1794590801427_8e6808",
+      "timestamp": "2026-11-13T17:26:41.427Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_d50042a96c6e",
+      "action": "AFFILIATE_PERMANENTLY_DELETED",
+      "description": "Permanently deleted partner Payout Protected Partner (payout.aff.1794590801299@example.co.za) - zero financial/active client history verified. Cleaned up 0 click(s) and 0 unlinked lead(s).",
+      "metadata": {
+        "deletedAffiliate": {
+          "id": "aff_d50042a96c6e",
+          "email": "payout.aff.1794590801299@example.co.za",
+          "code": "AVIO-C5C8CE"
+        },
+        "removedClicks": 0,
+        "removedReferrals": 0
+      }
+    },
+    {
+      "id": "aud_1794590801422_2ce3c2",
+      "timestamp": "2026-11-13T17:26:41.422Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_65cceb3f6e29",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Concurrent Race Partner from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-74F57D"
+      }
+    },
+    {
+      "id": "aud_1794590801421_50103d",
+      "timestamp": "2026-11-13T17:26:41.421Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Concurrent Race Partner",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_65cceb3f6e29",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Concurrent Race Partner (conc.race.1794590801299@example.co.za) for platform: TikTok",
+      "metadata": {
+        "referralCode": "AVIO-74F57D",
+        "platform": "TikTok"
+      }
+    },
+    {
+      "id": "aud_1794590801301_73a81b",
+      "timestamp": "2026-11-13T17:26:41.301Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_d50042a96c6e",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Payout Protected Partner from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-C5C8CE"
+      }
+    },
+    {
+      "id": "aud_1794590801301_e58b2f",
+      "timestamp": "2026-11-13T17:26:41.301Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Payout Protected Partner",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_d50042a96c6e",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Payout Protected Partner (payout.aff.1794590801299@example.co.za) for platform: Blog",
+      "metadata": {
+        "referralCode": "AVIO-C5C8CE",
+        "platform": "Blog"
+      }
+    },
+    {
+      "id": "aud_1794590801300_167320",
+      "timestamp": "2026-11-13T17:26:41.300Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_bcd7a06d2cb0",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Security Test Partner from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-E1AF4A"
+      }
+    },
+    {
+      "id": "aud_1794590801300_9e0665",
+      "timestamp": "2026-11-13T17:26:41.300Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Security Test Partner",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_bcd7a06d2cb0",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Security Test Partner (sec.affiliate.1794590801299@example.co.za) for platform: Instagram",
+      "metadata": {
+        "referralCode": "AVIO-E1AF4A",
+        "platform": "Instagram"
+      }
+    },
+    {
+      "id": "aud_1794590761093_bab2a3",
+      "timestamp": "2026-11-13T17:26:01.093Z",
+      "actorId": "public_visitor",
+      "actorName": "A",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_contact_1794590761093_639592",
+      "action": "GENERAL_ENQUIRY_SUBMITTED",
+      "description": "New general enquiry (General enquiry) from A",
+      "metadata": {
+        "enquiryType": "General enquiry",
+        "email": "test@example.co.za"
+      }
+    },
+    {
+      "id": "aud_1794588730798_3933bf",
+      "timestamp": "2026-11-13T16:52:10.798Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_45edd5fcade0",
+      "action": "AFFILIATE_PERMANENTLY_DELETED",
+      "description": "Permanently deleted partner Security Test Partner (sec.affiliate.1794588730659@example.co.za) - zero financial/active client history verified. Cleaned up 0 click(s) and 0 unlinked lead(s).",
+      "metadata": {
+        "deletedAffiliate": {
+          "id": "aff_45edd5fcade0",
+          "email": "sec.affiliate.1794588730659@example.co.za",
+          "code": "AVIO-BEB634"
+        },
+        "removedClicks": 0,
+        "removedReferrals": 0
+      }
+    },
+    {
+      "id": "aud_1794588730798_3fb4db",
+      "timestamp": "2026-11-13T16:52:10.798Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_34753a009810",
+      "action": "AFFILIATE_PERMANENTLY_DELETED",
+      "description": "Permanently deleted partner Concurrent Race Partner (conc.race.1794588730659@example.co.za) - zero financial/active client history verified. Cleaned up 0 click(s) and 0 unlinked lead(s).",
+      "metadata": {
+        "deletedAffiliate": {
+          "id": "aff_34753a009810",
+          "email": "conc.race.1794588730659@example.co.za",
+          "code": "AVIO-E2B8C7"
+        },
+        "removedClicks": 0,
+        "removedReferrals": 0
+      }
+    },
+    {
+      "id": "aud_1794588730797_80c5a1",
+      "timestamp": "2026-11-13T16:52:10.797Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_a5fc8f7dda4b",
+      "action": "AFFILIATE_PERMANENTLY_DELETED",
+      "description": "Permanently deleted partner Payout Protected Partner (payout.aff.1794588730659@example.co.za) - zero financial/active client history verified. Cleaned up 0 click(s) and 0 unlinked lead(s).",
+      "metadata": {
+        "deletedAffiliate": {
+          "id": "aff_a5fc8f7dda4b",
+          "email": "payout.aff.1794588730659@example.co.za",
+          "code": "AVIO-A9DC91"
+        },
+        "removedClicks": 0,
+        "removedReferrals": 0
+      }
+    },
+    {
+      "id": "aud_1794588730791_c669e8",
+      "timestamp": "2026-11-13T16:52:10.791Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_34753a009810",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Concurrent Race Partner from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-E2B8C7"
+      }
+    },
+    {
+      "id": "aud_1794588730791_59d4b3",
+      "timestamp": "2026-11-13T16:52:10.791Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Concurrent Race Partner",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_34753a009810",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Concurrent Race Partner (conc.race.1794588730659@example.co.za) for platform: TikTok",
+      "metadata": {
+        "referralCode": "AVIO-E2B8C7",
+        "platform": "TikTok"
+      }
+    },
+    {
+      "id": "aud_1794588730661_4eb75a",
+      "timestamp": "2026-11-13T16:52:10.661Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_a5fc8f7dda4b",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Payout Protected Partner from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-A9DC91"
+      }
+    },
+    {
+      "id": "aud_1794588730661_144d28",
+      "timestamp": "2026-11-13T16:52:10.661Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Payout Protected Partner",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_a5fc8f7dda4b",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Payout Protected Partner (payout.aff.1794588730659@example.co.za) for platform: Blog",
+      "metadata": {
+        "referralCode": "AVIO-A9DC91",
+        "platform": "Blog"
+      }
+    },
+    {
+      "id": "aud_1794588730660_b482d5",
+      "timestamp": "2026-11-13T16:52:10.660Z",
+      "actorId": "admin_console",
+      "actorName": "Administrator",
+      "actorRole": "admin",
+      "targetType": "portal",
+      "targetId": "aff_45edd5fcade0",
+      "action": "AFFILIATE_STATUS_UPDATED",
+      "description": "Updated affiliate status for Security Test Partner from 'Pending' to 'Approved'",
+      "metadata": {
+        "oldStatus": "Pending",
+        "newStatus": "Approved",
+        "referralCode": "AVIO-BEB634"
+      }
+    },
+    {
+      "id": "aud_1794588730659_75c1dc",
+      "timestamp": "2026-11-13T16:52:10.659Z",
+      "actorId": "public_affiliate_applicant",
+      "actorName": "Security Test Partner",
+      "actorRole": "client",
+      "targetType": "portal",
+      "targetId": "aff_45edd5fcade0",
+      "action": "AFFILIATE_APPLICATION_SUBMITTED",
+      "description": "New affiliate application submitted by Security Test Partner (sec.affiliate.1794588730659@example.co.za) for platform: Instagram",
+      "metadata": {
+        "referralCode": "AVIO-BEB634",
+        "platform": "Instagram"
+      }
+    },
     {
       "id": "aud_1794266908681_1a7abd",
       "timestamp": "2026-11-09T23:28:28.681Z",
@@ -226,7 +1498,36 @@
       "amountCents": 23000
     }
   ],
-  "sessions": [],
+  "sessions": [
+    {
+      "token": "test_auth_admin_sec_1794588730659",
+      "userId": "admin_sec_1",
+      "role": "admin",
+      "createdAt": "2026-11-13T16:52:10.659Z",
+      "expiresAt": "2026-11-13T17:52:10.659Z"
+    },
+    {
+      "token": "test_affiliate_token_sec.affiliate.1794588730659@example.co.za",
+      "userId": "aff_45edd5fcade0",
+      "role": "affiliate",
+      "createdAt": "2026-11-13T16:52:10.661Z",
+      "expiresAt": "2026-11-13T17:52:10.661Z"
+    },
+    {
+      "token": "test_auth_admin_sec_1794590801299",
+      "userId": "admin_sec_1",
+      "role": "admin",
+      "createdAt": "2026-11-13T17:26:41.299Z",
+      "expiresAt": "2026-11-13T18:26:41.299Z"
+    },
+    {
+      "token": "test_affiliate_token_sec.affiliate.1794590801299@example.co.za",
+      "userId": "aff_bcd7a06d2cb0",
+      "role": "affiliate",
+      "createdAt": "2026-11-13T17:26:41.301Z",
+      "expiresAt": "2026-11-13T18:26:41.301Z"
+    }
+  ],
   "affiliates": [],
   "affiliateClicks": [],
   "affiliateReferrals": [],

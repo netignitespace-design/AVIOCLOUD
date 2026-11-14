@@ -1,8 +1,1055 @@
+import { Response } from 'express';
 import { paystackPaymentGateway } from './paystackPaymentGateway.js';
 import { paystackConfigService } from './paystackConfigService.js';
 import { getSupabaseAdmin } from './supabase.js';
-import { processYocoPaymentInSupabase } from './supabasePortalService.js';
+import {
+  settlePaymentAtomicallyInSupabase,
+  withPaymentSettlementLock,
+  getInvoiceByIdFromSupabase,
+  findActiveCheckoutSessionInSupabase,
+  getCheckoutSessionByReferenceInSupabase,
+  recordCheckoutSessionInSupabase,
+  findExistingPaymentByReferenceInSupabase,
+  formatSupabasePaymentRecord,
+} from './supabasePortalService.js';
 import { dbManager } from './db.js';
+import { requirePortalAuth, getTargetClientId, AuthenticatedRequest } from './portalRoutes.js';
+import { isValidUuid } from './followupsService.js';
+
+export interface PaystackHandlerDeps {
+  supabaseAdmin?: any;
+  gateway?: {
+    createCheckoutSession?: typeof paystackPaymentGateway.createCheckoutSession;
+    verifyTransaction?: typeof paystackPaymentGateway.verifyTransaction;
+    getSession?: typeof paystackPaymentGateway.getSession;
+    verifyPaystackWebhook?: typeof paystackPaymentGateway.verifyPaystackWebhook;
+  };
+}
+
+async function resolveClientOwnedIds(
+  clientUser: NonNullable<AuthenticatedRequest['clientUser']>,
+  supabaseAdmin: any,
+  candidateInvoiceClientId?: string
+): Promise<string[]> {
+  const callerClientId = getTargetClientId(clientUser);
+  const ownedIds = dbManager.getClientOwnershipIds(callerClientId);
+  if (clientUser.authUserId && !ownedIds.includes(clientUser.authUserId)) {
+    ownedIds.push(clientUser.authUserId);
+  }
+
+  // Defense-in-depth for Supabase-only clients: verify client_profiles ownership via authUserId
+  if (
+    supabaseAdmin &&
+    candidateInvoiceClientId &&
+    !ownedIds.includes(candidateInvoiceClientId) &&
+    clientUser.authUserId &&
+    isValidUuid(candidateInvoiceClientId) &&
+    isValidUuid(clientUser.authUserId)
+  ) {
+    try {
+      const { data: profileMatch } = await supabaseAdmin
+        .from('client_profiles')
+        .select('id, user_id')
+        .eq('id', candidateInvoiceClientId)
+        .eq('user_id', clientUser.authUserId)
+        .maybeSingle();
+      if (profileMatch?.id) {
+        ownedIds.push(profileMatch.id);
+      }
+    } catch {
+      // Non-fatal lookup failure simply leaves ownedIds unchanged (fail-closed)
+    }
+  }
+
+  return ownedIds;
+}
+
+function getCallerRoles(clientUser?: AuthenticatedRequest['clientUser']) {
+  const isAdmin =
+    clientUser?.role === 'admin' || Boolean(clientUser?.availableRoles?.includes('admin'));
+  const isClient =
+    clientUser?.role === 'client' || Boolean(clientUser?.availableRoles?.includes('client'));
+  return { isAdmin, isClient };
+}
+
+export async function handlePaystackInitializeRequest(
+  req: AuthenticatedRequest,
+  res: Response,
+  deps?: PaystackHandlerDeps
+) {
+  try {
+    if (!req.clientUser) {
+      return res.status(401).json({ success: false, error: 'Unauthorized: Authentication required.' });
+    }
+
+    const { isAdmin, isClient } = getCallerRoles(req.clientUser);
+    if (!isAdmin && !isClient) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied: Only authorized clients or administrators can initialize Paystack checkouts.',
+      });
+    }
+
+    // Outside isolated test mode, ensure we have a verified Supabase Auth UUID
+    const callerAuthUid = req.clientUser.authUserId || (isValidUuid(req.clientUser.id) ? req.clientUser.id : undefined);
+    if (process.env.NODE_ENV !== 'test' && !callerAuthUid) {
+      return res.status(401).json({
+        success: false,
+        error: 'Unauthorized: Verified Supabase authentication identity is required.',
+      });
+    }
+
+    // Never trust client-supplied amount, total, clientId, currency, or status
+    const rawInvoiceId = req.body?.invoiceId ?? req.body?.invoiceNumber;
+    if (!rawInvoiceId || typeof rawInvoiceId !== 'string' || !rawInvoiceId.trim()) {
+      return res.status(400).json({ success: false, error: 'Invoice ID is required.' });
+    }
+    const cleanInvoiceId = rawInvoiceId.trim();
+
+    const supabaseAdmin = deps && 'supabaseAdmin' in deps ? deps.supabaseAdmin : getSupabaseAdmin();
+    let invoice: any = null;
+
+    if (supabaseAdmin) {
+      invoice = await getInvoiceByIdFromSupabase(supabaseAdmin, cleanInvoiceId);
+    }
+    if (!invoice && (!supabaseAdmin || process.env.NODE_ENV === 'test')) {
+      const memInv = dbManager.getInvoice(cleanInvoiceId);
+      if (memInv) {
+        invoice = {
+          id: memInv.id,
+          invoiceNumber: memInv.invoiceNumber,
+          clientId: memInv.clientId,
+          remainingBalanceCents: memInv.remainingBalanceCents,
+          clientBusiness: memInv.clientBusiness || 'AVIO CLOUD Client',
+          recipientEmail: memInv.recipientEmail || 'client@aviocloud.space',
+          currency: memInv.currency || 'ZAR',
+          status: memInv.status,
+        };
+      }
+    }
+
+    if (!invoice) {
+      return res.status(404).json({ success: false, error: 'Invoice not found.' });
+    }
+
+    // Ownership enforcement for non-admin clients (strictly resolved from DB)
+    if (!isAdmin) {
+      const invoiceOwnerId = invoice.clientId || invoice.client_id;
+      const ownedIds = await resolveClientOwnedIds(req.clientUser, supabaseAdmin, invoiceOwnerId);
+      if (!invoiceOwnerId || !ownedIds.includes(invoiceOwnerId)) {
+        return res.status(403).json({ success: false, error: 'Access denied.' });
+      }
+    }
+
+    const invStatusLower = String(invoice.status || '').toLowerCase();
+    if (['void', 'cancelled', 'refunded'].includes(invStatusLower)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Cannot initialize Paystack checkout for a void or cancelled invoice.',
+      });
+    }
+
+    const authoritativeAmountCents = Number(invoice.remainingBalanceCents ?? 0);
+    if (invStatusLower === 'paid' || authoritativeAmountCents <= 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invoice is already settled in full.',
+      });
+    }
+
+    const authoritativeInvoice = {
+      id: invoice.id,
+      invoiceNumber: invoice.invoiceNumber,
+      remainingBalanceCents: authoritativeAmountCents,
+      clientBusiness: invoice.clientBusiness || 'AVIO CLOUD Client',
+      recipientEmail: invoice.recipientEmail || req.clientUser.email || 'client@aviocloud.space',
+      currency: invoice.currency || 'ZAR',
+    };
+
+    // Idempotent reuse of an existing active initialized checkout session for the same invoice & amount
+    if (supabaseAdmin) {
+      const existingActive = await findActiveCheckoutSessionInSupabase(supabaseAdmin, {
+        invoiceId: authoritativeInvoice.id,
+        amountCents: authoritativeInvoice.remainingBalanceCents,
+        currency: authoritativeInvoice.currency,
+        provider: 'paystack',
+      });
+
+      if (existingActive) {
+        const reusedSession = {
+          sessionId: existingActive.metadata?.sessionId || existingActive.session_reference,
+          invoiceId: existingActive.invoice_id,
+          invoiceNumber: existingActive.metadata?.invoiceNumber || authoritativeInvoice.invoiceNumber,
+          amountCents: Number(existingActive.amount_cents),
+          currency: existingActive.currency || authoritativeInvoice.currency,
+          clientEmail: existingActive.metadata?.clientEmail || authoritativeInvoice.recipientEmail,
+          clientBusiness: existingActive.metadata?.clientBusiness || authoritativeInvoice.clientBusiness,
+          checkoutUrl: existingActive.authorization_url,
+          accessCode: existingActive.metadata?.accessCode,
+          reference: existingActive.session_reference,
+          expiresAt: existingActive.expires_at,
+          status: 'open' as const,
+          provider: 'paystack' as const,
+          environment: existingActive.metadata?.environment || 'test',
+        };
+        return res.status(200).json({
+          success: true,
+          reused: true,
+          session: reusedSession,
+          checkoutUrl: reusedSession.checkoutUrl,
+          reference: reusedSession.reference,
+        });
+      }
+    }
+
+    const clientOrigin =
+      req.headers?.origin || `${req.protocol || 'https'}://${req.get?.('host') || 'aviocloud.space'}`;
+    const createCheckoutSessionFn =
+      deps?.gateway?.createCheckoutSession ||
+      paystackPaymentGateway.createCheckoutSession.bind(paystackPaymentGateway);
+    const session = await createCheckoutSessionFn(authoritativeInvoice, clientOrigin);
+
+    if (supabaseAdmin) {
+      const persistResult = await recordCheckoutSessionInSupabase(supabaseAdmin, {
+        sessionReference: session.reference,
+        clientId: invoice.clientId || invoice.client_id,
+        invoiceId: authoritativeInvoice.id,
+        amountCents: authoritativeInvoice.remainingBalanceCents,
+        currency: authoritativeInvoice.currency,
+        authorizationUrl: session.checkoutUrl,
+        expiresAt: session.expiresAt,
+        metadata: {
+          sessionId: session.sessionId,
+          reference: session.reference,
+          invoiceNumber: authoritativeInvoice.invoiceNumber,
+          clientEmail: authoritativeInvoice.recipientEmail,
+          clientBusiness: authoritativeInvoice.clientBusiness,
+          provider: 'paystack',
+          environment: session.environment,
+          ...(session.accessCode ? { accessCode: session.accessCode } : {}),
+        },
+      });
+
+      if (!persistResult.success) {
+        console.error('[PaystackInitialize] Failed to persist checkout_sessions record:', {
+          invoiceId: authoritativeInvoice.id,
+          reference: session.reference,
+          error: persistResult.error,
+        });
+        return res.status(500).json({
+          success: false,
+          error: 'Unable to record checkout session in database. Please try again.',
+        });
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      session,
+      checkoutUrl: session.checkoutUrl,
+      reference: session.reference,
+    });
+  } catch (err: any) {
+    console.error('Error initializing Paystack checkout:', err);
+    return res.status(500).json({ success: false, error: err.message || 'Error initializing Paystack checkout.' });
+  }
+}
+
+export async function handlePaystackVerifyRequest(
+  req: AuthenticatedRequest,
+  res: Response,
+  deps?: PaystackHandlerDeps
+) {
+  try {
+    if (!req.clientUser) {
+      return res.status(401).json({ success: false, error: 'Unauthorized: Authentication required.' });
+    }
+
+    const { isAdmin, isClient } = getCallerRoles(req.clientUser);
+    if (!isAdmin && !isClient) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied: Only authorized clients or administrators can verify Paystack payments.',
+      });
+    }
+
+    const callerAuthUid = req.clientUser.authUserId || (isValidUuid(req.clientUser.id) ? req.clientUser.id : undefined);
+    if (process.env.NODE_ENV !== 'test' && !callerAuthUid) {
+      return res.status(401).json({
+        success: false,
+        error: 'Unauthorized: Verified Supabase authentication identity is required.',
+      });
+    }
+
+    const { reference, invoiceId: rawBodyInvoiceId } = req.body || {};
+    if (!reference || typeof reference !== 'string' || !reference.trim()) {
+      return res.status(400).json({ success: false, error: 'Transaction reference is required.' });
+    }
+    const cleanReference = reference.trim();
+    const cleanBodyInvoiceId =
+      typeof rawBodyInvoiceId === 'string' && rawBodyInvoiceId.trim() ? rawBodyInvoiceId.trim() : undefined;
+
+    const supabaseAdmin = deps && 'supabaseAdmin' in deps ? deps.supabaseAdmin : getSupabaseAdmin();
+    if (!supabaseAdmin && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Authoritative database payment settlement service is unavailable.',
+      });
+    }
+
+    const verifyTransactionFn =
+      deps?.gateway?.verifyTransaction ||
+      paystackPaymentGateway.verifyTransaction.bind(paystackPaymentGateway);
+    const getSessionFn =
+      deps?.gateway?.getSession ||
+      paystackPaymentGateway.getSession.bind(paystackPaymentGateway);
+
+    // Serialize verification & settlement for this transaction reference inside Node
+    return await withPaymentSettlementLock(cleanReference, async () => {
+      // 1. Lookup stored checkout session and any already-recorded payment for this reference
+      const checkoutSession = supabaseAdmin
+        ? await getCheckoutSessionByReferenceInSupabase(supabaseAdmin, cleanReference)
+        : null;
+      const gatewaySession = getSessionFn(cleanReference);
+
+      const recordedPayment = supabaseAdmin
+        ? await findExistingPaymentByReferenceInSupabase(supabaseAdmin, cleanReference)
+        : dbManager.getAllPayments().find((p) => p.gatewayTransactionId === cleanReference) || null;
+
+      // Reject expired or abandoned sessions before settling (unless already recorded as valid settlement)
+      if (!recordedPayment && checkoutSession) {
+        if (checkoutSession.status === 'expired' || checkoutSession.status === 'abandoned') {
+          return res.status(400).json({
+            success: false,
+            error: `Checkout session cannot be verified because its status is ${checkoutSession.status}.`,
+          });
+        }
+        if (
+          checkoutSession.status === 'initialized' &&
+          checkoutSession.expires_at &&
+          new Date(checkoutSession.expires_at).getTime() <= Date.now()
+        ) {
+          return res.status(400).json({
+            success: false,
+            error: 'Checkout session has expired.',
+          });
+        }
+      }
+
+      // 2. Verify transaction authoritatively with Paystack
+      const verification = await verifyTransactionFn(cleanReference);
+      if (!verification || !verification.valid) {
+        return res.status(400).json({ success: false, error: verification?.reason || 'Payment verification failed.' });
+      }
+
+      // 3. Enforce strict binding between Paystack reference, checkout session, and invoice
+      const sessionInvoiceId = checkoutSession?.invoice_id || gatewaySession?.invoiceId;
+      const metaInvoiceId = verification.metadata?.invoiceId;
+
+      if (sessionInvoiceId && metaInvoiceId && sessionInvoiceId !== metaInvoiceId) {
+        return res.status(409).json({
+          success: false,
+          error: 'Checkout session invoice does not match Paystack transaction metadata.',
+        });
+      }
+
+      const authoritativeInvoiceId = sessionInvoiceId || metaInvoiceId;
+      if (!authoritativeInvoiceId) {
+        return res.status(400).json({
+          success: false,
+          error: 'Transaction reference is not bound to an authorized invoice or checkout session.',
+        });
+      }
+
+      let invoice: any = null;
+      if (supabaseAdmin) {
+        invoice = await getInvoiceByIdFromSupabase(supabaseAdmin, authoritativeInvoiceId);
+      }
+      if (!invoice && (!supabaseAdmin || process.env.NODE_ENV === 'test')) {
+        const memInv = dbManager.getInvoice(authoritativeInvoiceId);
+        if (memInv) {
+          invoice = {
+            id: memInv.id,
+            invoiceNumber: memInv.invoiceNumber,
+            clientId: memInv.clientId,
+            remainingBalanceCents: memInv.remainingBalanceCents,
+            currency: memInv.currency || 'ZAR',
+            status: memInv.status,
+          };
+        }
+      }
+
+      if (!invoice) {
+        return res.status(404).json({ success: false, error: 'Invoice not found for verified Paystack reference.' });
+      }
+
+      // Reject if caller passed an invoiceId belonging to a different invoice than the verified reference
+      if (
+        cleanBodyInvoiceId &&
+        cleanBodyInvoiceId !== invoice.id &&
+        cleanBodyInvoiceId !== invoice.invoiceNumber
+      ) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied: Transaction reference does not belong to the specified invoice.',
+        });
+      }
+
+      // 4. Verify client ownership BEFORE allowing replay checks or reconciliation
+      if (!isAdmin) {
+        const invoiceOwnerId = invoice.clientId || invoice.client_id;
+        const ownedIds = await resolveClientOwnedIds(req.clientUser!, supabaseAdmin, invoiceOwnerId);
+        const ownsInvoice = Boolean(invoiceOwnerId && ownedIds.includes(invoiceOwnerId));
+        const ownsSession =
+          !checkoutSession?.client_id || ownedIds.includes(checkoutSession.client_id);
+
+        if (!ownsInvoice || !ownsSession) {
+          return res.status(403).json({
+            success: false,
+            error: 'Access denied: You do not own this invoice or payment reference.',
+          });
+        }
+      }
+
+      // 5. Validate authoritative amount and currency
+      const verifiedAmountCents = Math.round(Number(verification.amountCents ?? 0));
+      if (!Number.isFinite(verifiedAmountCents) || verifiedAmountCents <= 0) {
+        return res.status(400).json({ success: false, error: 'Verified Paystack amount must be greater than zero.' });
+      }
+
+      const verifiedCurrency = String(verification.currency || invoice.currency || 'ZAR').toUpperCase();
+      if (
+        verification.currency &&
+        invoice.currency &&
+        verifiedCurrency !== String(invoice.currency).toUpperCase()
+      ) {
+        return res.status(400).json({
+          success: false,
+          error: 'Verified Paystack currency does not match invoice currency.',
+        });
+      }
+
+      if (checkoutSession && Number(checkoutSession.amount_cents) !== verifiedAmountCents) {
+        return res.status(400).json({
+          success: false,
+          error: 'Verified Paystack amount does not match checkout session amount.',
+        });
+      }
+
+      // 6. Idempotent Retry vs Conflict Check for existing recorded payment
+      if (recordedPayment) {
+        const recordedInvId = recordedPayment.invoice_id || recordedPayment.invoiceId;
+        const recordedAmtCents = Math.round(Number(recordedPayment.amount_cents ?? recordedPayment.amountCents ?? 0));
+        const recordedCurrency = String(recordedPayment.currency || 'ZAR').toUpperCase();
+
+        if (
+          recordedInvId !== invoice.id ||
+          recordedAmtCents !== verifiedAmountCents ||
+          recordedCurrency !== verifiedCurrency
+        ) {
+          return res.status(409).json({
+            success: false,
+            conflict: true,
+            error: 'Payment reference conflicts with an existing settlement (different invoice, amount, or currency).',
+          });
+        }
+
+        const formattedExisting = supabaseAdmin
+          ? formatSupabasePaymentRecord(recordedPayment, invoice)
+          : recordedPayment;
+
+        return res.status(200).json({
+          success: true,
+          verified: true,
+          duplicate: true,
+          payment: formattedExisting,
+          message: 'Paystack payment has already been verified and reconciled.',
+        });
+      }
+
+      // 7. New settlement eligibility checks (cannot settle already-consumed session, voided/paid invoice, or overpayment)
+      if (checkoutSession?.status === 'verified') {
+        return res.status(409).json({
+          success: false,
+          conflict: true,
+          error: 'Checkout session has already been verified and settled under another reference.',
+        });
+      }
+
+      const invStatusLower = String(invoice.status || '').toLowerCase();
+      if (['void', 'cancelled', 'refunded'].includes(invStatusLower)) {
+        return res.status(400).json({
+          success: false,
+          error: 'Cannot settle payment against a cancelled, refunded, or voided invoice.',
+        });
+      }
+
+      if (invStatusLower === 'paid' || Number(invoice.remainingBalanceCents ?? 0) <= 0) {
+        return res.status(409).json({
+          success: false,
+          error: 'Invoice is already settled in full.',
+        });
+      }
+
+      if (verifiedAmountCents > Number(invoice.remainingBalanceCents)) {
+        return res.status(400).json({
+          success: false,
+          error: 'Verified payment amount exceeds invoice remaining balance.',
+        });
+      }
+
+      // 8. Single authoritative atomic settlement (Supabase OR isolated non-production dev/test dbManager)
+      const eventId = `evt_paystack_${cleanReference}`;
+
+      if (supabaseAdmin) {
+        const sbResult = await settlePaymentAtomicallyInSupabase(supabaseAdmin, {
+          eventId,
+          invoiceId: invoice.id,
+          amountCents: verifiedAmountCents,
+          transactionId: cleanReference,
+          gateway: 'paystack',
+          currency: verifiedCurrency,
+          sessionReference: checkoutSession?.session_reference || cleanReference,
+          rawPayload: {
+            source: 'browser_verify',
+            reference: cleanReference,
+            status: verification.status,
+            metadata: verification.metadata,
+          },
+        });
+
+        if (sbResult.conflict) {
+          return res.status(409).json({
+            success: false,
+            conflict: true,
+            error: sbResult.error || 'Payment reference conflicts with an existing settlement.',
+          });
+        }
+
+        if (sbResult.duplicate) {
+          return res.status(200).json({
+            success: true,
+            verified: true,
+            duplicate: true,
+            payment: sbResult.payment,
+            message: 'Paystack payment has already been verified and reconciled.',
+          });
+        }
+
+        if (!sbResult.success) {
+          if (sbResult.rpcUnavailable || sbResult.rpcFailed) {
+            return res.status(sbResult.rpcUnavailable ? 503 : 500).json({
+              success: false,
+              error: sbResult.error || 'Atomic payment settlement failed.',
+            });
+          }
+          return res.status(400).json({
+            success: false,
+            error: sbResult.error || 'Failed to reconcile verified Paystack payment.',
+          });
+        }
+
+        return res.status(200).json({
+          success: true,
+          verified: true,
+          payment: sbResult.payment,
+          message: 'Paystack payment verified and reconciled successfully.',
+        });
+      }
+
+      // Isolated non-production in-memory store (only when Supabase is not configured)
+      const dbResult = dbManager.processGatewayPayment({
+        provider: 'paystack',
+        eventId,
+        invoiceId: invoice.id,
+        amountCents: verifiedAmountCents,
+        transactionId: cleanReference,
+        currency: verifiedCurrency,
+      });
+
+      if (dbResult.conflict) {
+        return res.status(409).json({
+          success: false,
+          conflict: true,
+          error: dbResult.error || 'Payment reference conflicts with an existing settlement.',
+        });
+      }
+
+      if (dbResult.duplicate) {
+        return res.status(200).json({
+          success: true,
+          verified: true,
+          duplicate: true,
+          payment: dbResult.payment,
+          message: 'Paystack payment has already been verified and reconciled.',
+        });
+      }
+
+      if (!dbResult.success) {
+        return res.status(400).json({
+          success: false,
+          error: dbResult.error || 'Payment verification reconciliation failed.',
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        verified: true,
+        payment: dbResult.payment,
+        message: 'Paystack payment verified and reconciled successfully.',
+      });
+    });
+  } catch (err: any) {
+    console.error('Error verifying Paystack payment:', err);
+    return res.status(500).json({ success: false, error: 'Error verifying payment.' });
+  }
+}
+
+async function upsertWebhookEventStatus(
+  supabaseAdmin: any,
+  params: {
+    idempotencyKey: string;
+    eventType: string;
+    eventId: string;
+    status: 'processing' | 'processed' | 'failed' | 'ignored';
+    payload: any;
+    errorMessage?: string;
+  }
+) {
+  if (!supabaseAdmin) return;
+  try {
+    await supabaseAdmin
+      .from('webhook_events')
+      .upsert(
+        {
+          gateway: 'paystack',
+          event_type: params.eventType,
+          event_id: params.eventId,
+          idempotency_key: params.idempotencyKey,
+          status: params.status,
+          payload: params.payload,
+          error_message: params.errorMessage || null,
+          processed_at: params.status === 'processed' || params.status === 'ignored' ? new Date().toISOString() : null,
+        },
+        { onConflict: 'idempotency_key' }
+      );
+  } catch {
+    // Non-blocking audit log update
+  }
+}
+
+export async function handlePaystackWebhookRequest(
+  req: any,
+  res: any,
+  deps?: PaystackHandlerDeps
+) {
+  try {
+    const supabaseAdmin = deps && 'supabaseAdmin' in deps ? deps.supabaseAdmin : getSupabaseAdmin();
+    if (!supabaseAdmin && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Authoritative database payment settlement service is unavailable.',
+      });
+    }
+
+    const signature = (req.headers?.['paystack-signature'] ||
+      req.headers?.['Paystack-Signature'] ||
+      req.headers?.['x-paystack-signature']) as string | undefined;
+    const rawBody = req.rawBody || JSON.stringify(req.body || {});
+
+    const verifyWebhookFn =
+      deps?.gateway?.verifyPaystackWebhook ||
+      paystackPaymentGateway.verifyPaystackWebhook.bind(paystackPaymentGateway);
+    const verification = verifyWebhookFn(rawBody, signature);
+
+    if (!verification.valid) {
+      console.warn('[PaystackWebhook] Rejected invalid webhook signature:', {
+        reason: verification.reason,
+      });
+      return res.status(401).json({
+        success: false,
+        error: verification.reason || 'Invalid Paystack webhook signature.',
+      });
+    }
+
+    const event = String(verification.event || req.body?.event || '').trim();
+    const data = verification.data || req.body?.data || {};
+
+    // Non-success events (e.g. charge.failed, transfer.failed, subscription events):
+    // acknowledge safely without settling invoices or provisioning services.
+    if (event !== 'charge.success' || String(data?.status || '').toLowerCase() !== 'success') {
+      const ignoredRef = String(data?.reference || data?.id || 'none').trim();
+      const ignoredKey = `paystack:ignored:${event || 'unknown'}:${ignoredRef}`;
+      await upsertWebhookEventStatus(supabaseAdmin, {
+        idempotencyKey: ignoredKey,
+        eventType: event || 'unknown',
+        eventId: String(data?.id || ignoredRef),
+        status: 'ignored',
+        payload: { event, reference: ignoredRef, status: data?.status || null },
+      });
+      return res.status(200).json({
+        received: true,
+        processed: false,
+        event: event || 'unknown',
+      });
+    }
+
+    const cleanReference = String(data?.reference || '').trim();
+    if (!cleanReference) {
+      return res.status(400).json({
+        success: false,
+        error: 'Paystack webhook payload missing transaction reference.',
+      });
+    }
+
+    const idempotencyKey = `paystack:${data?.id || cleanReference}`;
+    const eventId = `evt_ps_wh_${data?.id || cleanReference}`;
+
+    return await withPaymentSettlementLock(cleanReference, async () => {
+      // 1. Check webhook idempotency registry
+      if (supabaseAdmin) {
+        try {
+          const { data: existingEvt } = await supabaseAdmin
+            .from('webhook_events')
+            .select('status')
+            .eq('idempotency_key', idempotencyKey)
+            .maybeSingle();
+
+          if (existingEvt?.status === 'processed') {
+            return res.status(200).json({
+              received: true,
+              duplicate: true,
+              processed: false,
+              message: 'Webhook event already processed.',
+            });
+          }
+        } catch {
+          // Proceed to atomic settlement reference check
+        }
+      }
+
+      // 2. Lookup checkout_sessions / gateway session & validate against metadata
+      const getSessionFn =
+        deps?.gateway?.getSession ||
+        paystackPaymentGateway.getSession.bind(paystackPaymentGateway);
+      const checkoutSession = supabaseAdmin
+        ? await getCheckoutSessionByReferenceInSupabase(supabaseAdmin, cleanReference)
+        : null;
+      const gatewaySession = getSessionFn(cleanReference);
+      const metaInvoiceId = data?.metadata?.invoiceId ? String(data.metadata.invoiceId).trim() : undefined;
+
+      if (checkoutSession?.invoice_id && metaInvoiceId && checkoutSession.invoice_id !== metaInvoiceId) {
+        await upsertWebhookEventStatus(supabaseAdmin, {
+          idempotencyKey,
+          eventType: event,
+          eventId: String(data?.id || cleanReference),
+          status: 'ignored',
+          payload: { reference: cleanReference, sessionInvoiceId: checkoutSession.invoice_id, metaInvoiceId },
+          errorMessage: 'Checkout session invoice does not match webhook metadata.',
+        });
+        return res.status(409).json({
+          success: false,
+          error: 'Checkout session invoice does not match webhook metadata.',
+        });
+      }
+
+      // Reject expired or abandoned sessions cleanly
+      if (checkoutSession) {
+        if (checkoutSession.status === 'expired' || checkoutSession.status === 'abandoned') {
+          await upsertWebhookEventStatus(supabaseAdmin, {
+            idempotencyKey,
+            eventType: event,
+            eventId: String(data?.id || cleanReference),
+            status: 'ignored',
+            payload: { reference: cleanReference, sessionStatus: checkoutSession.status },
+            errorMessage: `Checkout session status is ${checkoutSession.status}.`,
+          });
+          return res.status(400).json({
+            success: false,
+            processed: false,
+            error: `Cannot settle webhook for ${checkoutSession.status} checkout session.`,
+          });
+        }
+
+        if (
+          checkoutSession.status === 'initialized' &&
+          checkoutSession.expires_at &&
+          new Date(checkoutSession.expires_at).getTime() <= Date.now()
+        ) {
+          await upsertWebhookEventStatus(supabaseAdmin, {
+            idempotencyKey,
+            eventType: event,
+            eventId: String(data?.id || cleanReference),
+            status: 'ignored',
+            payload: { reference: cleanReference, expiresAt: checkoutSession.expires_at },
+            errorMessage: 'Checkout session has expired.',
+          });
+          return res.status(400).json({
+            success: false,
+            processed: false,
+            error: 'Cannot settle webhook for an expired checkout session.',
+          });
+        }
+      }
+
+      const authoritativeInvoiceId = checkoutSession?.invoice_id || gatewaySession?.invoiceId || metaInvoiceId;
+      if (!authoritativeInvoiceId) {
+        await upsertWebhookEventStatus(supabaseAdmin, {
+          idempotencyKey,
+          eventType: event,
+          eventId: String(data?.id || cleanReference),
+          status: 'failed',
+          payload: { reference: cleanReference },
+          errorMessage: 'Unbound Paystack reference.',
+        });
+        return res.status(400).json({
+          success: false,
+          error: 'Webhook reference does not correspond to a valid checkout session or invoice.',
+        });
+      }
+
+      // When DB mode is active and no checkout_sessions row matches reference, refuse arbitrary settlement
+      // unless the caller already settled this exact reference idempotently.
+      const rec = supabaseAdmin
+        ? await findExistingPaymentByReferenceInSupabase(supabaseAdmin, cleanReference)
+        : dbManager.getAllPayments().find((p) => p.gatewayTransactionId === cleanReference) || null;
+
+      if (rec) {
+        const recInvId = rec.invoice_id || rec.invoiceId;
+        const recAmt = Number(rec.amount_cents ?? rec.amountCents);
+        const recCurrency = String(rec.currency || 'ZAR').toUpperCase();
+        const webhookAmt = Math.round(Number(data?.amount ?? 0));
+        const webhookCurr = String(data?.currency || recCurrency || 'ZAR').toUpperCase();
+        if (
+          recInvId !== authoritativeInvoiceId ||
+          (webhookAmt > 0 && recAmt !== webhookAmt) ||
+          recCurrency !== webhookCurr
+        ) {
+          return res.status(409).json({
+            success: false,
+            conflict: true,
+            error: 'Idempotency conflict: webhook reference matches existing payment with different invoice, amount, or currency.',
+          });
+        }
+        return res.status(200).json({
+          received: true,
+          duplicate: true,
+          processed: false,
+          payment: supabaseAdmin ? formatSupabasePaymentRecord(rec) : rec,
+        });
+      }
+
+      if (supabaseAdmin && !checkoutSession && !gatewaySession) {
+        return res.status(400).json({
+          success: false,
+          error: 'Webhook reference does not match any active checkout session.',
+        });
+      }
+
+      // Verify transaction via Paystack API when a real secret key is configured or gateway verifier injected
+      const creds = paystackConfigService.getActiveCredentials();
+      const hasRealKey = Boolean(
+        creds.secretKey && (creds.secretKey.startsWith('sk_test_') || creds.secretKey.startsWith('sk_live_'))
+      );
+      if (deps?.gateway?.verifyTransaction || hasRealKey) {
+        const verifyFn =
+          deps?.gateway?.verifyTransaction ||
+          paystackPaymentGateway.verifyTransaction.bind(paystackPaymentGateway);
+        const txCheck = await verifyFn(cleanReference);
+        if (!txCheck || !txCheck.valid) {
+          await upsertWebhookEventStatus(supabaseAdmin, {
+            idempotencyKey,
+            eventType: event,
+            eventId: String(data?.id || cleanReference),
+            status: 'failed',
+            payload: { reference: cleanReference, reason: txCheck?.reason },
+            errorMessage: txCheck?.reason || 'Paystack transaction verification failed.',
+          });
+          return res.status(400).json({
+            success: false,
+            error: txCheck?.reason || 'Paystack webhook transaction verification failed.',
+          });
+        }
+        if (
+          txCheck.amountCents !== undefined &&
+          Math.round(Number(data?.amount ?? 0)) !== Math.round(Number(txCheck.amountCents))
+        ) {
+          return res.status(400).json({
+            success: false,
+            error: 'Webhook amount does not match verified Paystack transaction amount.',
+          });
+        }
+      }
+
+      // 3. Resolve authoritative invoice & validate amount and currency
+      let invoice: any = null;
+      if (supabaseAdmin) {
+        invoice = await getInvoiceByIdFromSupabase(supabaseAdmin, authoritativeInvoiceId);
+      }
+      if (!invoice && (!supabaseAdmin || process.env.NODE_ENV === 'test')) {
+        const memInv = dbManager.getInvoice(authoritativeInvoiceId);
+        if (memInv) {
+          invoice = {
+            id: memInv.id,
+            invoiceNumber: memInv.invoiceNumber,
+            clientId: memInv.clientId,
+            remainingBalanceCents: memInv.remainingBalanceCents,
+            currency: memInv.currency || 'ZAR',
+            status: memInv.status,
+          };
+        }
+      }
+
+      if (!invoice) {
+        return res.status(404).json({
+          success: false,
+          error: 'Invoice associated with webhook reference was not found.',
+        });
+      }
+
+      const webhookAmountCents = Math.round(Number(data?.amount ?? 0));
+      const webhookCurrency = String(data?.currency || invoice.currency || 'ZAR').toUpperCase();
+
+      if (!Number.isFinite(webhookAmountCents) || webhookAmountCents <= 0) {
+        return res.status(400).json({ success: false, error: 'Webhook payment amount must be positive.' });
+      }
+
+      if (checkoutSession && Number(checkoutSession.amount_cents) !== webhookAmountCents) {
+        return res.status(400).json({
+          success: false,
+          error: 'Webhook payment amount does not match checkout session amount.',
+        });
+      }
+
+      if (invoice.currency && String(invoice.currency).toUpperCase() !== webhookCurrency) {
+        return res.status(400).json({
+          success: false,
+          error: 'Webhook payment currency does not match invoice currency.',
+        });
+      }
+
+      if (webhookAmountCents > Number(invoice.remainingBalanceCents ?? 0)) {
+        return res.status(400).json({
+          success: false,
+          error: 'Webhook payment amount exceeds invoice remaining balance.',
+        });
+      }
+
+      // 4. Single authoritative atomic settlement (Supabase OR isolated non-production dev/test dbManager)
+      if (supabaseAdmin) {
+        const sbResult = await settlePaymentAtomicallyInSupabase(supabaseAdmin, {
+          eventId,
+          invoiceId: invoice.id,
+          amountCents: webhookAmountCents,
+          transactionId: cleanReference,
+          gateway: 'paystack',
+          currency: webhookCurrency,
+          gatewayChannel: data?.channel,
+          sessionReference: checkoutSession?.session_reference || cleanReference,
+          idempotencyKey,
+          eventType: event,
+          rawPayload: {
+            source: 'webhook',
+            event,
+            eventId: data?.id || null,
+            reference: cleanReference,
+            channel: data?.channel || null,
+          },
+        });
+
+        if (sbResult.conflict) {
+          return res.status(409).json({
+            success: false,
+            conflict: true,
+            error: sbResult.error || 'Webhook transaction conflict.',
+          });
+        }
+
+        if (sbResult.duplicate) {
+          return res.status(200).json({
+            received: true,
+            duplicate: true,
+            processed: false,
+            payment: sbResult.payment,
+            message: 'Payment already settled (idempotent webhook delivery).',
+          });
+        }
+
+        if (!sbResult.success) {
+          await upsertWebhookEventStatus(supabaseAdmin, {
+            idempotencyKey,
+            eventType: event,
+            eventId: String(data?.id || cleanReference),
+            status: 'failed',
+            payload: { reference: cleanReference },
+            errorMessage: sbResult.error,
+          });
+          if (sbResult.rpcUnavailable || sbResult.rpcFailed) {
+            return res.status(sbResult.rpcUnavailable ? 503 : 500).json({
+              success: false,
+              error: sbResult.error || 'Atomic payment settlement failed.',
+            });
+          }
+          return res.status(400).json({
+            success: false,
+            error: sbResult.error || 'Failed to settle Paystack webhook payment.',
+          });
+        }
+
+        return res.status(200).json({
+          received: true,
+          processed: true,
+          payment: sbResult.payment,
+        });
+      }
+
+      // Isolated non-production in-memory store (only when Supabase is not configured)
+      const dbResult = dbManager.processGatewayPayment({
+        provider: 'paystack',
+        eventId,
+        invoiceId: invoice.id,
+        amountCents: webhookAmountCents,
+        transactionId: cleanReference,
+        currency: webhookCurrency,
+        customerEmail: data?.customer?.email,
+      });
+
+      if (dbResult.conflict) {
+        return res.status(409).json({
+          success: false,
+          conflict: true,
+          error: dbResult.error || 'Webhook transaction conflict.',
+        });
+      }
+
+      if (dbResult.duplicate) {
+        return res.status(200).json({
+          received: true,
+          duplicate: true,
+          processed: false,
+          payment: dbResult.payment,
+          message: 'Payment already settled (idempotent webhook delivery).',
+        });
+      }
+
+      if (!dbResult.success) {
+        return res.status(400).json({
+          success: false,
+          error: dbResult.error || 'Webhook payment reconciliation failed.',
+        });
+      }
+
+      return res.status(200).json({
+        received: true,
+        processed: true,
+        payment: dbResult.payment,
+      });
+    });
+  } catch (err: any) {
+    console.error('[PaystackWebhook] Unhandled webhook error:', err?.message || 'Unknown error');
+    return res.status(500).json({ success: false, error: 'Internal error processing Paystack webhook.' });
+  }
+}
 
 export function registerPaystackRoutes(app: any, portalRouter: any) {
   // 1. Public endpoint: returns public key for Paystack checkout
@@ -20,191 +1067,22 @@ export function registerPaystackRoutes(app: any, portalRouter: any) {
     }
   });
 
-  // 2. Initialize Paystack checkout session for an invoice
-  portalRouter.post('/payments/paystack/initialize', async (req: any, res: any) => {
-    try {
-      const { invoiceId } = req.body || {};
-      if (!invoiceId) {
-        return res.status(400).json({ success: false, error: 'Invoice ID is required.' });
-      }
-
-      // Resolve invoice from Supabase or memory db
-      let invoice: any = null;
-      const supabaseAdmin = getSupabaseAdmin();
-      if (supabaseAdmin) {
-        const { data: invData } = await supabaseAdmin.from('invoices').select('*, client_profiles(business_name, email)').eq('id', invoiceId).single();
-        if (invData) {
-          invoice = {
-            id: invData.id,
-            invoiceNumber: invData.invoice_number,
-            remainingBalanceCents: invData.remaining_balance_cents,
-            clientBusiness: invData.client_profiles?.business_name || 'AVIO CLOUD Client',
-            recipientEmail: invData.client_profiles?.email || invData.recipient_email || 'client@aviocloud.space',
-            currency: invData.currency || 'ZAR',
-          };
-        }
-      }
-
-      if (!invoice) {
-        const memInv = dbManager.getInvoice(invoiceId);
-        if (memInv) {
-          invoice = {
-            id: memInv.id,
-            invoiceNumber: memInv.invoiceNumber,
-            remainingBalanceCents: memInv.remainingBalanceCents,
-            clientBusiness: memInv.clientBusiness || 'AVIO CLOUD Client',
-            recipientEmail: memInv.recipientEmail || 'client@aviocloud.space',
-            currency: memInv.currency || 'ZAR',
-          };
-        }
-      }
-
-      if (!invoice) {
-        return res.status(404).json({ success: false, error: 'Invoice not found.' });
-      }
-
-      const clientOrigin = `${req.protocol}://${req.get('host') || 'aviocloud.space'}`;
-      const session = await paystackPaymentGateway.createCheckoutSession(invoice, clientOrigin);
-
-      return res.status(200).json({
-        success: true,
-        session,
-        checkoutUrl: session.checkoutUrl,
-        reference: session.reference,
-      });
-    } catch (err: any) {
-      console.error('Error initializing Paystack checkout:', err);
-      return res.status(500).json({ success: false, error: err.message || 'Error initializing Paystack checkout.' });
-    }
+  // 2. Initialize Paystack checkout session for an invoice (Authenticated Client Owner or Admin)
+  portalRouter.post('/payments/paystack/initialize', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+    return handlePaystackInitializeRequest(req, res);
   });
 
-  // 3. Verify Paystack transaction
-  portalRouter.post('/payments/paystack/verify', async (req: any, res: any) => {
-    try {
-      const { reference, invoiceId } = req.body || {};
-      if (!reference) {
-        return res.status(400).json({ success: false, error: 'Transaction reference is required.' });
-      }
-
-      const verification = await paystackPaymentGateway.verifyTransaction(reference);
-      if (!verification.valid) {
-        return res.status(400).json({ success: false, error: verification.reason || 'Payment verification failed.' });
-      }
-
-      const targetInvoiceId = invoiceId || verification.metadata?.invoiceId;
-      const amountCents = verification.amountCents || 0;
-      const customerEmail = verification.customerEmail || 'client@aviocloud.space';
-
-      if (!targetInvoiceId) {
-        return res.status(400).json({ success: false, error: 'Invoice identifier missing from verification metadata.' });
-      }
-
-      // Reconcile payment in database (Supabase & memory DB)
-      const eventId = `evt_paystack_${verification.reference}`;
-      const transactionId = verification.reference || `ps_txn_${Date.now()}`;
-
-      const supabaseAdmin = getSupabaseAdmin();
-      let paymentRecord: any = null;
-
-      if (supabaseAdmin) {
-        try {
-          const sbResult = await processYocoPaymentInSupabase(supabaseAdmin, {
-            eventId,
-            invoiceId: targetInvoiceId,
-            amountCents,
-            transactionId,
-          });
-          if (sbResult.success || sbResult.duplicate) {
-            paymentRecord = sbResult.payment;
-            // Update gateway provider label to Paystack in DB if possible
-            await supabaseAdmin.from('payments').update({ payment_method: 'Paystack', gateway_provider: 'paystack' }).eq('bank_reference', transactionId);
-          }
-        } catch (sbErr: any) {
-          console.warn('Notice processing Paystack payment in Supabase:', sbErr.message);
-        }
-      }
-
-      const dbResult = dbManager.processGatewayPayment({
-        provider: 'paystack' as any,
-        eventId,
-        invoiceId: targetInvoiceId,
-        amountCents,
-        transactionId,
-      });
-
-      if (!paymentRecord) paymentRecord = dbResult.payment;
-
-      return res.status(200).json({
-        success: true,
-        verified: true,
-        payment: paymentRecord,
-        message: 'Paystack payment verified and reconciled successfully.',
-      });
-    } catch (err: any) {
-      console.error('Error verifying Paystack payment:', err);
-      return res.status(500).json({ success: false, error: err.message || 'Error verifying payment.' });
-    }
+  // 3. Verify Paystack transaction (Authenticated Client Owner or Admin, replay-protected)
+  portalRouter.post('/payments/paystack/verify', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+    return handlePaystackVerifyRequest(req, res);
   });
 
-  // 4. Paystack Webhook endpoint
-  app.post('/api/payments/webhook/paystack', async (req: any, res: any) => {
-    try {
-      const signature = (req.headers['paystack-signature'] || req.headers['Paystack-Signature'] || req.headers['x-paystack-signature']) as string;
-      const rawBody = req.rawBody || JSON.stringify(req.body);
-
-      const verification = paystackPaymentGateway.verifyPaystackWebhook(rawBody, signature);
-      if (!verification.valid) {
-        console.warn('Invalid Paystack webhook signature:', verification.reason);
-        return res.status(400).json({ success: false, error: verification.reason });
-      }
-
-      const event = verification.event;
-      const data = verification.data;
-
-      if (event === 'charge.success') {
-        const reference = data.reference;
-        const amountCents = data.amount;
-        const invoiceId = data.metadata?.invoiceId;
-
-        if (invoiceId && amountCents) {
-          const eventId = `evt_ps_wh_${data.id || reference}`;
-          const transactionId = reference;
-          const supabaseAdmin = getSupabaseAdmin();
-
-          if (supabaseAdmin) {
-            try {
-              await processYocoPaymentInSupabase(supabaseAdmin, {
-                eventId,
-                invoiceId,
-                amountCents,
-                transactionId,
-              });
-              await supabaseAdmin.from('payments').update({ payment_method: 'Paystack', gateway_provider: 'paystack' }).eq('bank_reference', transactionId);
-            } catch (err) {
-              console.warn('Notice reconciling Paystack webhook in Supabase:', err);
-            }
-          }
-
-          dbManager.processGatewayPayment({
-            provider: 'paystack' as any,
-            eventId,
-            invoiceId,
-            amountCents,
-            transactionId,
-          });
-        }
-      }
-
-      return res.status(200).json({ received: true });
-    } catch (err: any) {
-      console.error('Error processing Paystack webhook:', err);
-      return res.status(500).json({ success: false, error: err.message });
-    }
+  // 4. Paystack Webhook endpoints (HMAC-SHA512 signature verified; shares atomic settlement mechanism)
+  app.post('/api/payments/webhook/paystack', (req: any, res: any) => {
+    return handlePaystackWebhookRequest(req, res);
   });
 
-  // Alias route
-  app.post('/api/payments/webhook/standard', (req: any, res: any, next: any) => {
-    req.url = '/api/payments/webhook/paystack';
-    return app(req, res, next);
+  app.post('/api/payments/webhook/standard', (req: any, res: any) => {
+    return handlePaystackWebhookRequest(req, res);
   });
 }

@@ -186,6 +186,9 @@ async function runTests() {
     failed++;
   } finally {
     server.close();
+    if (typeof (server as any).closeAllConnections === 'function') {
+      (server as any).closeAllConnections();
+    }
   }
 
   console.log('\n----------------------------------------------------');

@@ -38,22 +38,32 @@ interface LeadDetailViewProps {
 const STAGE_LABELS: Record<string, string> = {
   new: '1. New Lead',
   contacted: '2. Contacted',
+  discovery: '3. Discovery',
   discussion: '3. Qualified',
+  proposal: '4. Proposal',
   awaiting_agreement: '4. Proposal Sent',
   approved: '5. Awaiting Decision',
+  negotiation: '5. Negotiation',
   invitation_sent: '6. Awaiting Payment',
+  won: '7. Won',
   active_client: '7. Won',
+  lost: '8. Lost',
   not_proceeding: '8. Lost',
 };
 
 const STAGE_COLORS: Record<string, string> = {
   new: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30',
   contacted: 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/30',
+  discovery: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
   discussion: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
+  proposal: 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border-orange-500/30',
   awaiting_agreement: 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border-orange-500/30',
   approved: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+  negotiation: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30',
   invitation_sent: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30',
+  won: 'bg-green-500/15 text-green-600 dark:text-green-400 border-green-500/30',
   active_client: 'bg-green-500/15 text-green-600 dark:text-green-400 border-green-500/30',
+  lost: 'bg-zinc-500/15 text-zinc-500 dark:text-zinc-400 border-zinc-500/30',
   not_proceeding: 'bg-zinc-500/15 text-zinc-500 dark:text-zinc-400 border-zinc-500/30',
 };
 

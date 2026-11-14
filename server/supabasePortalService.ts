@@ -8,6 +8,16 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import { createAutomatedFollowupInSupabase, hydrateFollowupRows, isValidUuid } from './followupsService.js';
+import {
+  CANONICAL_LEAD_COLUMNS,
+  CanonicalLeadRow,
+  CanonicalPipelineStage,
+  isCanonicalStage,
+  normalizeToCanonicalStage,
+  toApplicationLead,
+  toCanonicalInsertPayload,
+  toCanonicalUpdatePayload,
+} from './crmAdapter.js';
 
 // --- 1. Admin Overview ---
 
@@ -505,30 +515,47 @@ export async function getAdminOverviewFromSupabase(
 }
 
 
-// --- 2. Management Leads & CRM ---
+// --- 2. Management Leads & CRM (Canonical Schema & Adapter Layer) ---
 
 export async function getAllManagementLeadsFromSupabase(
   supabase: SupabaseClient,
   query: { search?: string; status?: string; source?: string; sortBy?: string; sortOrder?: 'asc' | 'desc'; page?: number; limit?: number }
 ) {
-  let dbQuery = supabase.from('management_leads').select('*', { count: 'exact' });
+  let dbQuery = supabase.from('management_leads').select(CANONICAL_LEAD_COLUMNS, { count: 'exact' });
 
+  // 1. Status / Pipeline Stage Filter
   if (query.status && query.status !== 'all') {
-    dbQuery = dbQuery.eq('status', query.status);
+    const { canonicalStage } = normalizeToCanonicalStage(query.status);
+    dbQuery = dbQuery.eq('pipeline_stage', canonicalStage);
   }
 
+  // 2. Source Filter
   if (query.source === 'affiliate') {
-    dbQuery = dbQuery.not('affiliate_id', 'is', null);
+    dbQuery = dbQuery.eq('lead_source', 'affiliate');
   } else if (query.source === 'direct') {
-    dbQuery = dbQuery.is('affiliate_id', null);
+    dbQuery = dbQuery.neq('lead_source', 'affiliate');
   }
 
+  // 3. Search across canonical columns
   if (query.search) {
     const s = query.search.trim();
-    dbQuery = dbQuery.or(`full_name.ilike.%${s}%,email.ilike.%${s}%,business_name.ilike.%${s}%,requirements.ilike.%${s}%`);
+    dbQuery = dbQuery.or(
+      `contact_name.ilike.%${s}%,email.ilike.%${s}%,business_name.ilike.%${s}%,service_interested.ilike.%${s}%,notes.ilike.%${s}%`
+    );
   }
 
-  const sortCol = query.sortBy === 'fullName' ? 'full_name' : 'created_at';
+  // 4. Sort: maps 'fullName' to 'contact_name'
+  let sortCol = 'created_at';
+  if (query.sortBy === 'fullName' || query.sortBy === 'contactName') {
+    sortCol = 'contact_name';
+  } else if (query.sortBy === 'businessName') {
+    sortCol = 'business_name';
+  } else if (query.sortBy === 'stage' || query.sortBy === 'status' || query.sortBy === 'pipelineStage') {
+    sortCol = 'pipeline_stage';
+  } else if (query.sortBy === 'dealValue' || query.sortBy === 'dealValueCents') {
+    sortCol = 'deal_value_cents';
+  }
+
   const ascending = query.sortOrder === 'asc';
   dbQuery = dbQuery.order(sortCol, { ascending });
 
@@ -541,57 +568,79 @@ export async function getAllManagementLeadsFromSupabase(
   const { data: rows, count: totalCount, error } = await dbQuery;
   if (error) throw error;
 
-  // Fetch linked affiliates in batch for names
-  const affIds = Array.from(new Set((rows || []).map((r: any) => r.affiliate_id).filter(Boolean)));
-  let affMap = new Map<string, { full_name: string; referral_code: string }>();
-  if (affIds.length > 0) {
-    const { data: affs } = await supabase.from('affiliates').select('id, full_name, referral_code').in('id', affIds);
-    (affs || []).forEach((a: any) => affMap.set(a.id, a));
+  // Fetch linked assigned admins in batch
+  const adminIds = Array.from(
+    new Set((rows || []).map((r: any) => r.assigned_to).filter(Boolean))
+  ) as string[];
+  const adminMap = new Map<string, { id: string; full_name: string; email: string; role: string }>();
+  if (adminIds.length > 0) {
+    try {
+      const { data: admins } = await supabase
+        .from('admin_users')
+        .select('id, full_name, email, role')
+        .in('id', adminIds);
+      (admins || []).forEach((a: any) => adminMap.set(a.id, a));
+    } catch {
+      // Non-blocking if table in transition
+    }
   }
 
-  // Compute metrics across all leads
-  const { data: allStatuses } = await supabase.from('management_leads').select('status');
+  // Fetch linked affiliate referrals in batch
+  const leadIds = (rows || []).map((r: any) => r.id);
+  const affMap = new Map<string, { id: string; full_name: string; referral_code: string }>();
+  if (leadIds.length > 0) {
+    try {
+      const { data: refRecords } = await supabase
+        .from('affiliate_referrals')
+        .select('lead_id, affiliate_id, affiliates(id, full_name, referral_code)')
+        .in('lead_id', leadIds);
+      (refRecords || []).forEach((ref: any) => {
+        if (ref.lead_id && ref.affiliates) {
+          affMap.set(ref.lead_id, ref.affiliates);
+        }
+      });
+    } catch {
+      // Non-blocking if table or view in transition
+    }
+  }
+
+  // Compute metrics across all leads using canonical pipeline_stage
+  const { data: allStages } = await supabase.from('management_leads').select('pipeline_stage');
+  const stageCounts: Record<string, number> = {
+    new: 0,
+    contacted: 0,
+    discovery: 0,
+    proposal: 0,
+    negotiation: 0,
+    won: 0,
+    lost: 0,
+  };
+  for (const row of allStages || []) {
+    const st = String((row as any).pipeline_stage || '').toLowerCase();
+    if (stageCounts[st] !== undefined) {
+      stageCounts[st]++;
+    }
+  }
+
   const metrics = {
-    totalLeads: allStatuses?.length || 0,
-    newLeads: allStatuses?.filter((l: any) => l.status === 'new').length || 0,
-    discussionLeads: allStatuses?.filter((l: any) => l.status === 'discussion').length || 0,
-    approvedLeads: allStatuses?.filter((l: any) => l.status === 'approved').length || 0,
-    activeClients: allStatuses?.filter((l: any) => l.status === 'active_client').length || 0,
+    totalLeads: allStages?.length || 0,
+    newLeads: stageCounts.new || 0,
+    contactedLeads: stageCounts.contacted || 0,
+    discoveryLeads: stageCounts.discovery || 0,
+    proposalLeads: stageCounts.proposal || 0,
+    negotiationLeads: stageCounts.negotiation || 0,
+    wonLeads: stageCounts.won || 0,
+    lostLeads: stageCounts.lost || 0,
+    // Backwards compatibility aliases for existing UI:
+    discussionLeads: stageCounts.discovery || 0,
+    approvedLeads: stageCounts.proposal || 0,
+    activeClients: stageCounts.won || 0,
   };
 
   const leads = (rows || []).map((row: any) => {
-    const aff = row.affiliate_id ? affMap.get(row.affiliate_id) : undefined;
-    return {
-      id: row.id,
-      fullName: row.full_name,
-      email: row.email,
-      normalizedEmail: row.normalized_email || row.email.toLowerCase(),
-      phone: row.phone || '',
-      businessName: row.business_name || '',
-      requestedService: row.requested_service,
-      websiteUrl: row.website_url || '',
-      requirements: row.requirements,
-      preferredContactMethod: row.preferred_contact_method || 'Email',
-      status: row.status,
-      sourcePage: row.source_page || '/managed-hosting',
-      leadType: row.lead_type || 'management',
-      assignedAdminId: row.assigned_admin_id,
-      internalNotes: row.internal_notes || '',
-      agreementStatus: row.agreement_status || 'none',
-      paymentStatus: row.payment_status || 'none',
-      contactedAt: row.contacted_at,
-      approvedAt: row.approved_at,
-      approvedBy: row.approved_by,
-      invitationSentAt: row.invitation_sent_at,
-      convertedClientId: row.converted_client_id,
-      affiliateId: row.affiliate_id || null,
-      referralCode: row.referral_code || aff?.referral_code || null,
-      affiliateName: aff?.full_name || null,
-      attributionLockedAt: row.attribution_locked_at || null,
-      source: row.source || (row.affiliate_id ? 'affiliate' : 'direct'),
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    };
+    const assignedAdmin = row.assigned_to ? adminMap.get(row.assigned_to) : null;
+    const affiliate = affMap.get(row.id) || null;
+    return toApplicationLead(row as CanonicalLeadRow, { assignedAdmin, affiliate });
   });
 
   return {
@@ -604,28 +653,73 @@ export async function getAllManagementLeadsFromSupabase(
 }
 
 export async function getManagementLeadFromSupabase(supabase: SupabaseClient, id: string) {
-  const { data: lead, error } = await supabase.from('management_leads').select('*').eq('id', id).maybeSingle();
+  const { data: lead, error } = await supabase
+    .from('management_leads')
+    .select(CANONICAL_LEAD_COLUMNS)
+    .eq('id', id)
+    .maybeSingle();
+
   if (error) throw error;
   if (!lead) return null;
 
-  let affiliateName: string | null = null;
-  let affiliateData: any = null;
-  if (lead.affiliate_id) {
-    const { data: aff } = await supabase.from('affiliates').select('*').eq('id', lead.affiliate_id).maybeSingle();
-    if (aff) {
-      affiliateName = aff.full_name;
-      affiliateData = aff;
-    }
+  // Hydrate assigned admin from admin_users
+  let assignedAdmin: any = null;
+  if (lead.assigned_to) {
+    try {
+      const { data: adm } = await supabase
+        .from('admin_users')
+        .select('id, full_name, email, role')
+        .eq('id', lead.assigned_to)
+        .maybeSingle();
+      if (adm) assignedAdmin = adm;
+    } catch {}
   }
 
-  // Related stage history
-  const { data: stageHistory } = await supabase
+  // Hydrate affiliate attribution from affiliate_referrals or affiliates
+  let affiliateData: any = null;
+  try {
+    const { data: refRecord } = await supabase
+      .from('affiliate_referrals')
+      .select('affiliate_id, affiliates(id, full_name, email, referral_code)')
+      .eq('lead_id', id)
+      .maybeSingle();
+
+    if (refRecord?.affiliates) {
+      affiliateData = refRecord.affiliates;
+    } else if ((lead.metadata as any)?.affiliateId) {
+      const affId = (lead.metadata as any).affiliateId;
+      const { data: aff } = await supabase
+        .from('affiliates')
+        .select('id, full_name, email, referral_code')
+        .eq('id', affId)
+        .maybeSingle();
+      if (aff) affiliateData = aff;
+    }
+  } catch {}
+
+  // Related stage history from crm_stage_history
+  const { data: rawStageHistory } = await supabase
     .from('crm_stage_history')
     .select('*')
     .eq('lead_id', id)
     .order('created_at', { ascending: false });
 
-  // Related follow-ups
+  // Enrich stage history with backwards compatible field names
+  const stageHistory = (rawStageHistory || []).map((sh: any) => ({
+    id: sh.id,
+    leadId: sh.lead_id,
+    fromStage: sh.from_stage,
+    toStage: sh.to_stage,
+    previous_stage: sh.from_stage,
+    new_stage: sh.to_stage,
+    changedBy: sh.changed_by,
+    reason: sh.reason,
+    actor_name: 'Administrator',
+    created_at: sh.created_at,
+    createdAt: sh.created_at,
+  }));
+
+  // Related follow-ups from unified crm_followups
   const { data: rawFollowups } = await supabase
     .from('crm_followups')
     .select('*')
@@ -637,55 +731,39 @@ export async function getManagementLeadFromSupabase(supabase: SupabaseClient, id
   // Associated client profile
   let clientProfile: any = null;
   if (lead.converted_client_id) {
-    const { data: c } = await supabase.from('client_profiles').select('*').eq('id', lead.converted_client_id).maybeSingle();
+    const { data: c } = await supabase
+      .from('client_profiles')
+      .select('*')
+      .eq('id', lead.converted_client_id)
+      .maybeSingle();
     clientProfile = c;
   }
   if (!clientProfile && lead.email) {
-    const { data: c } = await supabase.from('client_profiles').select('*').eq('email', lead.email.toLowerCase()).maybeSingle();
+    const { data: c } = await supabase
+      .from('client_profiles')
+      .select('*')
+      .eq('email', lead.email.toLowerCase().trim())
+      .maybeSingle();
     clientProfile = c;
   }
 
   // Associated invoices
   let invoices: any[] = [];
   if (clientProfile?.id) {
-    const { data: invs } = await supabase.from('invoices').select('*, invoice_items(*)').eq('client_id', clientProfile.id).order('created_at', { ascending: false });
+    const { data: invs } = await supabase
+      .from('invoices')
+      .select('*, invoice_items(*)')
+      .eq('client_id', clientProfile.id)
+      .order('created_at', { ascending: false });
     if (invs) invoices = invs;
   }
 
+  const appLead = toApplicationLead(lead as CanonicalLeadRow, { affiliate: affiliateData, assignedAdmin });
+
   return {
-    lead: {
-      id: lead.id,
-      fullName: lead.full_name || lead.contact_name || lead.business_name || lead.email,
-      email: lead.email,
-      normalizedEmail: lead.normalized_email || lead.email.toLowerCase(),
-      phone: lead.phone || '',
-      businessName: lead.business_name || '',
-      requestedService: lead.requested_service || lead.service_interested,
-      websiteUrl: lead.website_url || '',
-      requirements: lead.requirements,
-      preferredContactMethod: lead.preferred_contact_method || 'Email',
-      status: lead.status || lead.pipeline_stage,
-      sourcePage: lead.source_page || '/managed-hosting',
-      leadType: lead.lead_type || 'management',
-      assignedAdminId: lead.assigned_admin_id || lead.assigned_to,
-      internalNotes: lead.internal_notes || '',
-      agreementStatus: lead.agreement_status || 'none',
-      paymentStatus: lead.payment_status || 'none',
-      contactedAt: lead.contacted_at,
-      approvedAt: lead.approved_at,
-      approvedBy: lead.approved_by,
-      invitationSentAt: lead.invitation_sent_at,
-      convertedClientId: lead.converted_client_id,
-      affiliateId: lead.affiliate_id || null,
-      referralCode: lead.referral_code || null,
-      affiliateName,
-      attributionLockedAt: lead.attribution_locked_at || null,
-      source: lead.source || (lead.affiliate_id ? 'affiliate' : 'direct'),
-      createdAt: lead.created_at,
-      updatedAt: lead.updated_at,
-    },
+    lead: appLead,
     client: clientProfile,
-    stageHistory: stageHistory || [],
+    stageHistory,
     followups,
     invoices: invoices || [],
     affiliate: affiliateData,
@@ -694,53 +772,134 @@ export async function getManagementLeadFromSupabase(supabase: SupabaseClient, id
   };
 }
 
+export async function createManagementLeadInSupabase(
+  supabase: SupabaseClient,
+  leadInput: Record<string, any>,
+  adminUser?: { id: string; fullName: string }
+) {
+  const { payload, error: valErr } = toCanonicalInsertPayload(leadInput);
+  if (valErr) throw new Error(valErr);
+
+  // Validate admin assignment if specified
+  if (payload.assigned_to) {
+    const { data: adminRow } = await supabase
+      .from('admin_users')
+      .select('id, is_active, full_name')
+      .eq('id', payload.assigned_to)
+      .maybeSingle();
+
+    if (!adminRow) {
+      throw new Error(`Assigned administrator with ID "${payload.assigned_to}" does not exist.`);
+    }
+    if (!adminRow.is_active) {
+      throw new Error(`Assigned administrator "${adminRow.full_name}" is inactive and cannot receive new assignments.`);
+    }
+  }
+
+  const { data: inserted, error: insErr } = await supabase
+    .from('management_leads')
+    .insert(payload)
+    .select(CANONICAL_LEAD_COLUMNS)
+    .single();
+
+  if (insErr) throw insErr;
+
+  const appLead = toApplicationLead(inserted as CanonicalLeadRow);
+
+  // Record initial stage history entry in crm_stage_history
+  try {
+    await supabase.from('crm_stage_history').insert({
+      lead_id: inserted.id,
+      from_stage: null,
+      to_stage: inserted.pipeline_stage,
+      changed_by: isValidUuid(adminUser?.id) ? adminUser.id : null,
+      reason: 'Initial lead creation',
+      created_at: new Date().toISOString(),
+    });
+  } catch {
+    // Non-blocking if table trigger handles it
+  }
+
+  // Audit log
+  try {
+    await supabase.from('audit_logs').insert({
+      actor_id: isValidUuid(adminUser?.id) ? adminUser.id : null,
+      actor_name: adminUser?.fullName || 'System',
+      actor_role: 'admin',
+      category: 'crm',
+      target_type: 'management_lead',
+      target_id: inserted.id,
+      action: 'LEAD_CREATED',
+      description: `New lead created for "${inserted.contact_name}" (${inserted.business_name || 'Individual'})`,
+      metadata: { leadId: inserted.id, pipelineStage: inserted.pipeline_stage },
+    });
+  } catch {}
+
+  return { success: true, lead: appLead };
+}
+
 export async function updateManagementLeadInSupabase(
   supabase: SupabaseClient,
   id: string,
   updates: any,
   adminUser?: { id: string; fullName: string }
 ) {
-  // Fetch existing lead state to detect stage transition
-  const { data: existingLead } = await supabase
+  // 1. Fetch existing lead state to validate transition and resolve current stage
+  const { data: existingLead, error: fetchErr } = await supabase
     .from('management_leads')
-    .select('*')
+    .select(CANONICAL_LEAD_COLUMNS)
     .eq('id', id)
     .maybeSingle();
 
-  const payload: any = { updated_at: new Date().toISOString() };
-  if (updates.status) payload.status = updates.status;
-  if (updates.internalNotes !== undefined) payload.internal_notes = updates.internalNotes;
-  if (updates.agreementStatus) payload.agreement_status = updates.agreementStatus;
-  if (updates.paymentStatus) payload.payment_status = updates.paymentStatus;
-  if (updates.businessName !== undefined) payload.business_name = updates.businessName;
-  if (updates.phone !== undefined) payload.phone = updates.phone;
+  if (fetchErr) throw fetchErr;
+  if (!existingLead) throw new Error('Lead not found.');
 
-  const { data, error } = await supabase
+  // 2. Build canonical update payload
+  const { payload, stageTransition, error: valErr } = toCanonicalUpdatePayload(updates, existingLead as CanonicalLeadRow);
+  if (valErr) throw new Error(valErr);
+
+  // 3. Validate Administrator Assignment if changed
+  if (payload.assigned_to !== undefined && payload.assigned_to !== null && payload.assigned_to !== existingLead.assigned_to) {
+    const { data: adminRow, error: admErr } = await supabase
+      .from('admin_users')
+      .select('id, full_name, is_active')
+      .eq('id', payload.assigned_to)
+      .maybeSingle();
+
+    if (admErr || !adminRow) {
+      throw new Error(`Assigned administrator with ID "${payload.assigned_to}" does not exist.`);
+    }
+    if (!adminRow.is_active) {
+      throw new Error(`Administrator "${adminRow.full_name}" is inactive and cannot receive new assignments.`);
+    }
+  }
+
+  // 4. Execute atomic update on management_leads
+  const { data: updated, error: updErr } = await supabase
     .from('management_leads')
     .update(payload)
     .eq('id', id)
-    .select()
+    .select(CANONICAL_LEAD_COLUMNS)
     .single();
 
-  if (error) throw error;
+  if (updErr) throw updErr;
 
   const actorName = adminUser?.fullName || 'Administrator';
-  const actorId = adminUser?.id || 'admin_sys';
+  const actorId = adminUser?.id || null;
 
-  // 1. Record Stage History if status changed
-  if (existingLead && updates.status && updates.status !== existingLead.status) {
+  // 5. Record Stage History if canonical stage actually transitioned
+  if (stageTransition) {
     try {
       await supabase.from('crm_stage_history').insert({
         lead_id: id,
-        lead_name: data.full_name || data.business_name || 'Lead',
-        previous_stage: existingLead.status,
-        new_stage: updates.status,
-        actor_id: actorId,
-        actor_name: actorName,
-        reason: updates.reason || updates.internalNotes || null,
+        from_stage: stageTransition.fromStage,
+        to_stage: stageTransition.toStage,
+        changed_by: isValidUuid(actorId) ? actorId : null,
+        reason: stageTransition.reason || null,
+        created_at: new Date().toISOString(),
       });
     } catch {
-      // Non-blocking fallback if crm_stage_history table is in transition
+      // Non-blocking if table trigger trg_record_crm_stage_history handled it
     }
 
     try {
@@ -752,23 +911,20 @@ export async function updateManagementLeadInSupabase(
         target_type: 'management_lead',
         target_id: id,
         action: 'LEAD_STAGE_UPDATED',
-        description: `Lead "${data.contact_name || data.full_name || data.business_name || id}" moved from "${existingLead.status || existingLead.pipeline_stage}" to "${updates.status}"${updates.reason ? ` (Reason: ${updates.reason})` : ''}`,
+        description: `Lead "${updated.contact_name || updated.business_name || id}" moved from "${stageTransition.fromStage}" to "${stageTransition.toStage}"${stageTransition.reason ? ` (Reason: ${stageTransition.reason})` : ''}`,
         metadata: {
           leadId: id,
-          previousStage: existingLead.status || existingLead.pipeline_stage,
-          newStage: updates.status,
-          reason: updates.reason || null,
+          previousStage: stageTransition.fromStage,
+          newStage: stageTransition.toStage,
+          reason: stageTransition.reason || null,
         },
       });
-    } catch {
-      // Non-blocking
-    }
+    } catch {}
 
-    // Proposal Sent trigger (+48 hours, idempotent via automation_key)
-    const normalizedNewStage = String(updates.status || '').toLowerCase();
-    if (normalizedNewStage === 'proposal' || normalizedNewStage === 'awaiting_agreement') {
+    // Proposal trigger: automated follow-up (+48h, idempotent via automation_key)
+    if (stageTransition.toStage === 'proposal') {
       try {
-        const leadDisplay = data.business_name || data.contact_name || data.full_name || data.email || 'Lead';
+        const leadDisplay = updated.business_name || updated.contact_name || updated.email || 'Lead';
         await createAutomatedFollowupInSupabase(supabase, {
           automationKey: `lead_proposal_sent:${id}`,
           recordType: 'lead',
@@ -778,143 +934,116 @@ export async function updateManagementLeadInSupabase(
           followupType: 'call',
           priority: 'high',
           scheduledAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
-          notes: `Automated 48-hour follow-up triggered when lead moved to "${updates.status}" stage.`,
-          assignedTo: data.assigned_to || null,
+          notes: `Automated 48-hour follow-up triggered when lead moved to proposal stage.`,
+          assignedTo: updated.assigned_to || null,
         });
       } catch (err) {
         console.warn('Notice creating automated proposal follow-up:', err);
       }
     }
 
-    // 2. Won Stage Special Rule: Convert or link to customer profile idempotently
-    if (updates.status === 'active_client' || updates.status === 'won') {
+    // Won Stage: Idempotent client profile conversion
+    if (stageTransition.toStage === 'won') {
       try {
-        let clientId = data.converted_client_id;
-        if (!clientId) {
-          const cleanEmail = data.email.toLowerCase().trim();
-          const { data: existingClient } = await supabase
-            .from('client_profiles')
-            .select('id')
-            .eq('email', cleanEmail)
-            .maybeSingle();
-
-          if (existingClient) {
-            clientId = existingClient.id;
-          } else {
-            const { data: newClient, error: insErr } = await supabase
-              .from('client_profiles')
-              .insert({
-                business_name: data.business_name || data.full_name,
-                contact_name: data.full_name,
-                email: cleanEmail,
-                phone: data.phone || '',
-                status: 'active',
-              })
-              .select('id')
-              .single();
-
-            if (newClient) {
-              clientId = newClient.id;
-            } else if (insErr) {
-              // Catch concurrent race condition where another request created the client profile milliseconds prior
-              const { data: raceClient } = await supabase
-                .from('client_profiles')
-                .select('id')
-                .eq('email', cleanEmail)
-                .maybeSingle();
-              if (raceClient) clientId = raceClient.id;
-            }
-          }
-
-          if (clientId) {
-            await supabase
-              .from('management_leads')
-              .update({
-                converted_client_id: clientId,
-                updated_at: new Date().toISOString(),
-              })
-              .eq('id', id);
-            data.converted_client_id = clientId;
-          }
-        }
+        await convertLeadToClientInSupabase(supabase, updated as CanonicalLeadRow, adminUser);
       } catch (convErr) {
         console.warn('Notice linking client profile upon won stage:', convErr);
       }
     }
   }
 
-  return { success: true, lead: data };
+  const appLead = toApplicationLead(updated as CanonicalLeadRow);
+  return { success: true, lead: appLead };
 }
 
-export async function approveManagementLeadInSupabase(supabase: SupabaseClient, id: string, adminUser: { fullName: string }) {
-  const { data, error } = await supabase
-    .from('management_leads')
-    .update({
-      status: 'approved',
-      approved_at: new Date().toISOString(),
-      approved_by: adminUser.fullName,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', id)
-    .select()
-    .single();
-
-  if (error) throw error;
-  return { success: true, lead: data };
-}
-
-export async function inviteManagementLeadInSupabase(supabase: SupabaseClient, id: string) {
-  const { data: lead, error: fetchErr } = await supabase.from('management_leads').select('*').eq('id', id).single();
-  if (fetchErr || !lead) throw new Error('Lead not found');
-
-  // Check if lead was referred by an affiliate (either via column or affiliate_referrals table)
-  let affiliateId = lead.affiliate_id || null;
-  let referralCode = lead.referral_code || null;
-
-  if (!affiliateId) {
-    const cleanLeadEmail = (lead.email || '').toLowerCase().trim();
-    const { data: refRecord } = await supabase
-      .from('affiliate_referrals')
-      .select('affiliate_id')
-      .or(`lead_id.eq.${lead.id},referred_email.eq.${cleanLeadEmail}`)
-      .maybeSingle();
-    if (refRecord) {
-      affiliateId = refRecord.affiliate_id;
-    }
-  }
-
-  let clientId = lead.converted_client_id;
-  if (!clientId) {
-    // Check if client_profiles already has this email
-    const { data: existingClient } = await supabase
+/**
+ * Converts a lead to a client profile idempotently.
+ * Enforces authoritative rules:
+ * - Verifies lead existence
+ * - Checks existing converted_client_id
+ * - Prevents duplicate client profiles by email
+ * - Sets converted_client_id and pipeline_stage = 'won'
+ * - Preserves all history, notes, and follow-ups
+ */
+export async function convertLeadToClientInSupabase(
+  supabase: SupabaseClient,
+  lead: CanonicalLeadRow,
+  adminUser?: { id: string; fullName: string }
+): Promise<{ clientId: string; isNew: boolean }> {
+  // 1. Check if lead already has a valid converted_client_id
+  if (lead.converted_client_id && isValidUuid(lead.converted_client_id)) {
+    const { data: existingLinked } = await supabase
       .from('client_profiles')
       .select('id')
-      .eq('email', lead.email.toLowerCase().trim())
+      .eq('id', lead.converted_client_id)
       .maybeSingle();
 
-    if (existingClient) {
-      clientId = existingClient.id;
-    } else {
-      const { data: newClient, error: clientErr } = await supabase
-        .from('client_profiles')
-        .insert({
-          business_name: lead.business_name || lead.full_name,
-          contact_name: lead.full_name,
-          email: lead.email.toLowerCase().trim(),
-          phone: lead.phone || '',
-          status: 'active',
-        })
-        .select('id')
-        .single();
-
-      if (clientErr) throw clientErr;
-      clientId = newClient.id;
+    if (existingLinked) {
+      return { clientId: existingLinked.id, isNew: false };
     }
   }
 
-  // Update affiliate_referrals to link the converted client_id
-  if (affiliateId) {
-    const cleanLeadEmail = (lead.email || '').toLowerCase().trim();
+  // 2. Check for existing client profile by email
+  const cleanEmail = (lead.email || '').toLowerCase().trim();
+  const { data: existingClient } = await supabase
+    .from('client_profiles')
+    .select('id')
+    .eq('email', cleanEmail)
+    .maybeSingle();
+
+  let clientId: string;
+  let isNew = false;
+
+  if (existingClient) {
+    clientId = existingClient.id;
+  } else {
+    // 3. Create client profile
+    const { data: newClient, error: clientErr } = await supabase
+      .from('client_profiles')
+      .insert({
+        business_name: lead.business_name || lead.contact_name,
+        contact_name: lead.contact_name,
+        email: cleanEmail,
+        phone: lead.phone || '',
+        status: 'active',
+      })
+      .select('id')
+      .single();
+
+    if (clientErr) {
+      // Race condition check: re-query in case another request created the client simultaneously
+      const { data: raceClient } = await supabase
+        .from('client_profiles')
+        .select('id')
+        .eq('email', cleanEmail)
+        .maybeSingle();
+
+      if (raceClient) {
+        clientId = raceClient.id;
+      } else {
+        throw clientErr;
+      }
+    } else {
+      clientId = newClient.id;
+      isNew = true;
+    }
+  }
+
+  // 4. Update management_leads with converted_client_id and pipeline_stage = 'won'
+  await supabase
+    .from('management_leads')
+    .update({
+      converted_client_id: clientId,
+      pipeline_stage: 'won',
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', lead.id);
+
+  lead.converted_client_id = clientId;
+  lead.pipeline_stage = 'won';
+
+  // 5. Update affiliate_referrals if lead is linked to an affiliate
+  try {
     await supabase
       .from('affiliate_referrals')
       .update({
@@ -923,44 +1052,122 @@ export async function inviteManagementLeadInSupabase(supabase: SupabaseClient, i
         converted_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
-      .or(`lead_id.eq.${lead.id},referred_email.eq.${cleanLeadEmail}`);
+      .or(`lead_id.eq.${lead.id},referred_email.eq.${cleanEmail}`);
+  } catch {
+    // Non-blocking
   }
+
+  // 6. Audit log
+  try {
+    await supabase.from('audit_logs').insert({
+      actor_id: isValidUuid(adminUser?.id) ? adminUser.id : null,
+      actor_name: adminUser?.fullName || 'System',
+      actor_role: 'admin',
+      category: 'crm',
+      target_type: 'client_profile',
+      target_id: clientId,
+      action: 'LEAD_CONVERTED_TO_CLIENT',
+      description: `Lead "${lead.contact_name}" (${lead.business_name}) converted to client profile.`,
+      metadata: { leadId: lead.id, clientId, isNewClient: isNew },
+    });
+  } catch {}
+
+  return { clientId, isNew };
+}
+
+export async function approveManagementLeadInSupabase(
+  supabase: SupabaseClient,
+  id: string,
+  adminUser: { id: string; fullName: string }
+) {
+  const { data: lead, error: fetchErr } = await supabase
+    .from('management_leads')
+    .select(CANONICAL_LEAD_COLUMNS)
+    .eq('id', id)
+    .maybeSingle();
+
+  if (fetchErr) throw fetchErr;
+  if (!lead) throw new Error('Lead not found.');
+
+  const now = new Date().toISOString();
+  const meta = { ...(lead.metadata || {}), approvedAt: now, approvedBy: adminUser.fullName };
+
+  const { data: updated, error: updErr } = await supabase
+    .from('management_leads')
+    .update({
+      pipeline_stage: 'proposal',
+      metadata: meta,
+      updated_at: now,
+    })
+    .eq('id', id)
+    .select(CANONICAL_LEAD_COLUMNS)
+    .single();
+
+  if (updErr) throw updErr;
+
+  // Record stage history
+  try {
+    await supabase.from('crm_stage_history').insert({
+      lead_id: id,
+      from_stage: lead.pipeline_stage,
+      to_stage: 'proposal',
+      changed_by: isValidUuid(adminUser?.id) ? adminUser.id : null,
+      reason: `Lead approved for onboarding by ${adminUser.fullName}`,
+      created_at: now,
+    });
+  } catch {}
+
+  const appLead = toApplicationLead(updated as CanonicalLeadRow);
+  return { success: true, lead: appLead, message: 'Lead approved for onboarding.' };
+}
+
+export async function inviteManagementLeadInSupabase(supabase: SupabaseClient, id: string) {
+  const { data: lead, error: fetchErr } = await supabase
+    .from('management_leads')
+    .select(CANONICAL_LEAD_COLUMNS)
+    .eq('id', id)
+    .maybeSingle();
+
+  if (fetchErr || !lead) throw new Error('Lead not found.');
+
+  // Ensure client profile exists and is linked
+  const { clientId } = await convertLeadToClientInSupabase(supabase, lead as CanonicalLeadRow);
 
   const token = `inv_${crypto.randomBytes(24).toString('hex')}`;
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const cleanEmail = (lead.email || '').toLowerCase().trim();
 
   // Insert into portal_invitations
   await supabase.from('portal_invitations').insert({
     client_id: clientId,
-    email: lead.email.toLowerCase().trim(),
+    email: cleanEmail,
     token,
     status: 'pending',
   });
 
-  // Also insert into client_invitations table for compatibility
+  // Also insert into client_invitations table for canonical compatibility
   try {
     await supabase.from('client_invitations').insert({
-      lead_id: lead.id,
       client_id: clientId,
-      email: lead.email.toLowerCase().trim(),
-      invite_token: token,
+      email: cleanEmail,
+      invitation_token: token,
       status: 'pending',
       expires_at: expiresAt,
-      created_by: 'Operations Admin',
     });
-  } catch (invErr) {
-    // client_invitations optional table fallback
+  } catch {
+    // client_invitations fallback
   }
+
+  const now = new Date().toISOString();
+  const meta = { ...(lead.metadata || {}), invitationSentAt: now };
 
   await supabase
     .from('management_leads')
     .update({
-      status: 'invitation_sent',
-      invitation_sent_at: new Date().toISOString(),
+      pipeline_stage: 'won',
       converted_client_id: clientId,
-      affiliate_id: affiliateId,
-      referral_code: referralCode,
-      updated_at: new Date().toISOString(),
+      metadata: meta,
+      updated_at: now,
     })
     .eq('id', id);
 
@@ -979,9 +1186,9 @@ export async function inviteManagementLeadInSupabase(supabase: SupabaseClient, i
         },
         body: JSON.stringify({
           from: 'AVIO CLOUD Operations <onboarding@resend.dev>',
-          to: [lead.email.toLowerCase().trim()],
+          to: [cleanEmail],
           subject: 'Activate Your AVIO CLOUD Client Portal Account',
-          text: `Welcome to AVIO CLOUD, ${lead.full_name}!\n\nYour management client account for ${lead.business_name || 'your business'} has been approved.\n\nPlease activate your client portal account by setting your password using this secure link:\n${appUrl}${inviteLink}\n\nThis single-use invitation is valid for 7 days.\n\nAVIO CLOUD Engineering`,
+          text: `Welcome to AVIO CLOUD, ${lead.contact_name}!\n\nYour management client account for ${lead.business_name || 'your business'} has been approved.\n\nPlease activate your client portal account by setting your password using this secure link:\n${appUrl}${inviteLink}\n\nThis single-use invitation is valid for 7 days.\n\nAVIO CLOUD Engineering`,
         }),
       });
     } catch (mailErr) {
@@ -995,7 +1202,7 @@ export async function inviteManagementLeadInSupabase(supabase: SupabaseClient, i
       role: 'admin',
       type: 'lead',
       title: 'Client Invitation Dispatched',
-      message: `Issued secure onboarding invitation to ${lead.email} for client ${lead.business_name || lead.full_name}.`,
+      message: `Issued secure onboarding invitation to ${cleanEmail} for client ${lead.business_name || lead.contact_name}.`,
       link: '/admin/clients',
     });
   } catch (notifErr) {
@@ -1018,50 +1225,65 @@ export async function declineManagementLeadInSupabase(
 ) {
   const { data: lead, error: fetchErr } = await supabase
     .from('management_leads')
-    .select('*')
+    .select(CANONICAL_LEAD_COLUMNS)
     .eq('id', id)
-    .single();
+    .maybeSingle();
 
   if (fetchErr || !lead) {
     throw new Error('Lead not found.');
   }
 
-  const existingNotes = lead.internal_notes || '';
+  const existingNotes = lead.notes || '';
   const timestamp = new Date().toISOString().split('T')[0];
   const declineNote = reason?.trim()
     ? `\n[Declined on ${timestamp} by ${adminUser.fullName}: ${reason.trim()}]`
     : `\n[Declined on ${timestamp} by ${adminUser.fullName}]`;
   const updatedNotes = (existingNotes + declineNote).trim();
 
+  const meta = { ...(lead.metadata || {}), lostReason: reason?.trim() || 'Declined', legacy_stage: 'not_proceeding' };
+
   const { data: updatedLead, error: updateErr } = await supabase
     .from('management_leads')
     .update({
-      status: 'not_proceeding',
-      internal_notes: updatedNotes,
+      pipeline_stage: 'lost',
+      notes: updatedNotes,
+      metadata: meta,
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
-    .select()
+    .select(CANONICAL_LEAD_COLUMNS)
     .single();
 
   if (updateErr) throw updateErr;
 
+  // Record stage transition in crm_stage_history
   try {
-    await supabase.from('audit_events').insert({
-      actor_id: adminUser.id,
+    await supabase.from('crm_stage_history').insert({
+      lead_id: id,
+      from_stage: lead.pipeline_stage,
+      to_stage: 'lost',
+      changed_by: isValidUuid(adminUser.id) ? adminUser.id : null,
+      reason: reason?.trim() || `Declined by ${adminUser.fullName}`,
+      created_at: new Date().toISOString(),
+    });
+  } catch {}
+
+  try {
+    await supabase.from('audit_logs').insert({
+      actor_id: isValidUuid(adminUser.id) ? adminUser.id : null,
       actor_name: adminUser.fullName,
       actor_role: 'admin',
-      target_type: 'lead',
+      category: 'crm',
+      target_type: 'management_lead',
       target_id: id,
       action: 'LEAD_DECLINED',
-      description: `Lead "${lead.full_name}" declined by ${adminUser.fullName}${reason ? `: ${reason.trim()}` : ''}`,
-      metadata: { leadId: id, fullName: lead.full_name, email: lead.email, reason: reason?.trim() || null },
+      description: `Lead "${lead.contact_name}" declined by ${adminUser.fullName}${reason ? `: ${reason.trim()}` : ''}`,
+      metadata: { leadId: id, contactName: lead.contact_name, email: lead.email, reason: reason?.trim() || null },
     });
-  } catch {
-    // Non-blocking
-  }
+  } catch {}
 
-  return { success: true, lead: updatedLead };
+  const appLead = toApplicationLead(updatedLead as CanonicalLeadRow);
+  return { success: true, lead: appLead };
 }
 
 export async function deleteManagementLeadInSupabase(
@@ -1071,9 +1293,9 @@ export async function deleteManagementLeadInSupabase(
 ) {
   const { data: lead, error: fetchErr } = await supabase
     .from('management_leads')
-    .select('*')
+    .select('id, contact_name, email')
     .eq('id', id)
-    .single();
+    .maybeSingle();
 
   if (fetchErr || !lead) {
     throw new Error('Lead not found.');
@@ -1087,21 +1309,20 @@ export async function deleteManagementLeadInSupabase(
   if (deleteErr) throw deleteErr;
 
   try {
-    await supabase.from('audit_events').insert({
-      actor_id: adminUser.id,
+    await supabase.from('audit_logs').insert({
+      actor_id: isValidUuid(adminUser.id) ? adminUser.id : null,
       actor_name: adminUser.fullName,
       actor_role: 'admin',
-      target_type: 'lead',
+      category: 'crm',
+      target_type: 'management_lead',
       target_id: id,
       action: 'LEAD_DELETED',
-      description: `Lead "${lead.full_name}" (${lead.email}) permanently deleted by ${adminUser.fullName}`,
-      metadata: { leadId: id, fullName: lead.full_name, email: lead.email },
+      description: `Lead "${lead.contact_name}" (${lead.email}) permanently deleted by ${adminUser.fullName}`,
+      metadata: { leadId: id, contactName: lead.contact_name, email: lead.email },
     });
-  } catch {
-    // Non-blocking
-  }
+  } catch {}
 
-  return { success: true, message: `Lead "${lead.full_name}" permanently deleted.` };
+  return { success: true, message: `Lead "${lead.contact_name}" permanently deleted.` };
 }
 
 export async function bulkDeclineManagementLeadsInSupabase(
@@ -1121,7 +1342,7 @@ export async function bulkDeclineManagementLeadsInSupabase(
 
   const { data: leads, error: fetchErr } = await supabase
     .from('management_leads')
-    .select('id, full_name, email, internal_notes')
+    .select('id, contact_name, email, notes, metadata, pipeline_stage')
     .in('id', validIds);
 
   if (fetchErr) throw fetchErr;
@@ -1139,14 +1360,16 @@ export async function bulkDeclineManagementLeadsInSupabase(
 
   let updatedCount = 0;
   for (const lead of (leads || [])) {
-    const existingNotes = lead.internal_notes || '';
+    const existingNotes = lead.notes || '';
     const updatedNotes = (existingNotes + declineSuffix).trim();
+    const meta = { ...(lead.metadata || {}), lostReason: reason?.trim() || 'Bulk declined', legacy_stage: 'not_proceeding' };
 
     const { error: updErr } = await supabase
       .from('management_leads')
       .update({
-        status: 'not_proceeding',
-        internal_notes: updatedNotes,
+        pipeline_stage: 'lost',
+        notes: updatedNotes,
+        metadata: meta,
         updated_at: new Date().toISOString(),
       })
       .eq('id', lead.id);
@@ -1155,30 +1378,40 @@ export async function bulkDeclineManagementLeadsInSupabase(
       failedIds.push(lead.id);
     } else {
       updatedCount++;
+      // Record stage transition
+      try {
+        await supabase.from('crm_stage_history').insert({
+          lead_id: lead.id,
+          from_stage: lead.pipeline_stage,
+          to_stage: 'lost',
+          changed_by: isValidUuid(adminUser.id) ? adminUser.id : null,
+          reason: reason?.trim() || `Bulk declined by ${adminUser.fullName}`,
+          created_at: new Date().toISOString(),
+        });
+      } catch {}
     }
   }
 
   try {
-    await supabase.from('audit_events').insert({
-      actor_id: adminUser.id,
+    await supabase.from('audit_logs').insert({
+      actor_id: isValidUuid(adminUser.id) ? adminUser.id : null,
       actor_name: adminUser.fullName,
       actor_role: 'admin',
-      target_type: 'lead',
+      category: 'crm',
+      target_type: 'management_lead',
       target_id: 'bulk',
       action: 'LEADS_BULK_DECLINED',
       description: `Bulk declined ${updatedCount} leads by ${adminUser.fullName}${reason ? `: ${reason.trim()}` : ''}`,
       metadata: { updatedCount, failedCount: failedIds.length, leadIds: validIds, reason: reason?.trim() || null },
     });
-  } catch {
-    // Non-blocking
-  }
+  } catch {}
 
   return {
     success: true,
     updatedCount,
     failedCount: failedIds.length,
     failedIds,
-    message: `${updatedCount} lead${updatedCount === 1 ? '' : 's'} successfully declined.${failedIds.length > 0 ? ` ${failedIds.length} failed.` : ''}`,
+    message: `${updatedCount} lead${updatedCount === 1 ? '' : 's'} successfully marked as lost.${failedIds.length > 0 ? ` ${failedIds.length} failed.` : ''}`,
   };
 }
 
@@ -1198,7 +1431,7 @@ export async function bulkDeleteManagementLeadsInSupabase(
 
   const { data: leads, error: fetchErr } = await supabase
     .from('management_leads')
-    .select('id, full_name, email')
+    .select('id, contact_name, email')
     .in('id', validIds);
 
   if (fetchErr) throw fetchErr;
@@ -1221,24 +1454,21 @@ export async function bulkDeleteManagementLeadsInSupabase(
     .delete()
     .in('id', foundIds);
 
-  if (delErr) {
-    throw delErr;
-  }
+  if (delErr) throw delErr;
 
   try {
-    await supabase.from('audit_events').insert({
-      actor_id: adminUser.id,
+    await supabase.from('audit_logs').insert({
+      actor_id: isValidUuid(adminUser.id) ? adminUser.id : null,
       actor_name: adminUser.fullName,
       actor_role: 'admin',
-      target_type: 'lead',
+      category: 'crm',
+      target_type: 'management_lead',
       target_id: 'bulk',
       action: 'LEADS_BULK_DELETED',
       description: `Bulk deleted ${foundIds.length} leads by ${adminUser.fullName}`,
       metadata: { deletedCount: foundIds.length, leadIds: foundIds },
     });
-  } catch {
-    // Non-blocking
-  }
+  } catch {}
 
   return {
     success: true,
@@ -1247,6 +1477,23 @@ export async function bulkDeleteManagementLeadsInSupabase(
     failedIds: notFoundIds,
     message: `${foundIds.length} lead${foundIds.length === 1 ? '' : 's'} permanently deleted.${notFoundIds.length > 0 ? ` ${notFoundIds.length} not found.` : ''}`,
   };
+}
+
+export async function getAssignableAdminsFromSupabase(supabase: SupabaseClient) {
+  const { data, error } = await supabase
+    .from('admin_users')
+    .select('id, full_name, email, role, is_active')
+    .eq('is_active', true)
+    .order('full_name', { ascending: true });
+
+  if (error) throw error;
+  return (data || []).map((a: any) => ({
+    id: a.id,
+    fullName: a.full_name,
+    email: a.email,
+    role: a.role,
+    isActive: a.is_active,
+  }));
 }
 
 // --- 3. Client Directory ---
@@ -1470,10 +1717,11 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
     if (aff) affiliateData = aff;
   }
   if (!affiliateData && client.email) {
-    const { data: lead } = await supabase.from('management_leads').select('affiliate_id, referral_code').eq('email', client.email.toLowerCase()).maybeSingle();
-    if (lead?.affiliate_id) {
-      const { data: aff } = await supabase.from('affiliates').select('*').eq('id', lead.affiliate_id).maybeSingle();
-      if (aff) affiliateData = { ...aff, referralCode: lead.referral_code };
+    const { data: lead } = await supabase.from('management_leads').select('id, metadata').eq('email', client.email.toLowerCase()).maybeSingle();
+    const affId = (lead?.metadata as any)?.affiliateId;
+    if (affId) {
+      const { data: aff } = await supabase.from('affiliates').select('*').eq('id', affId).maybeSingle();
+      if (aff) affiliateData = { ...aff, referralCode: (lead?.metadata as any)?.referralCode || aff.referral_code };
     }
   }
 
@@ -2064,11 +2312,18 @@ export async function recordEftPaymentInSupabase(
 }
 
 export async function getReceiptByIdFromSupabase(supabase: SupabaseClient, id: string) {
-  const { data, error } = await supabase
+  const cleanId = String(id || '').trim();
+  if (!cleanId) return null;
+
+  let query = supabase
     .from('payments')
-    .select('*, invoices(*), client_profiles(*)')
-    .or(`id.eq.${id},receipt_number.eq.${id}`)
-    .maybeSingle();
+    .select('*, invoices(*), client_profiles(*)');
+
+  query = isValidUuid(cleanId)
+    ? query.eq('id', cleanId)
+    : query.eq('receipt_number', cleanId);
+
+  const { data, error } = await query.maybeSingle();
 
   if (error || !data) return null;
 
@@ -2290,23 +2545,56 @@ export async function getClientProjectFromSupabase(supabase: SupabaseClient, cli
   };
 }
 
-export async function approveDeliverableInSupabase(supabase: SupabaseClient, clientId: string, projectId: string, deliverableId: string) {
+export async function approveDeliverableInSupabase(
+  supabase: SupabaseClient,
+  clientId: string,
+  projectId: string,
+  deliverableId: string,
+  approvedByAuthUserId?: string
+) {
   const project = await getClientProjectFromSupabase(supabase, clientId, projectId);
   if (!project) throw new Error('Project not found');
 
+  const nowIso = new Date().toISOString();
+  const resolvedApprovedBy = approvedByAuthUserId && isValidUuid(approvedByAuthUserId) ? approvedByAuthUserId : null;
+
   const deliverables = project.deliverables.map((d: any) =>
     d.id === deliverableId
-      ? { ...d, status: 'approved', approvedAt: new Date().toISOString() }
+      ? {
+          ...d,
+          status: 'approved',
+          approvedAt: nowIso,
+          ...(resolvedApprovedBy ? { approvedBy: resolvedApprovedBy } : {}),
+        }
       : d
   );
 
   const { error } = await supabase
     .from('projects')
-    .update({ deliverables, updated_at: new Date().toISOString() })
+    .update({ deliverables, updated_at: nowIso })
     .eq('id', projectId)
     .eq('client_id', clientId);
 
   if (error) throw error;
+
+  // Also keep relational project_deliverables synchronized when deliverableId is a UUID row
+  if (isValidUuid(deliverableId)) {
+    try {
+      await supabase
+        .from('project_deliverables')
+        .update({
+          status: 'approved',
+          approved_at: nowIso,
+          ...(resolvedApprovedBy ? { approved_by: resolvedApprovedBy } : {}),
+          updated_at: nowIso,
+        })
+        .eq('id', deliverableId)
+        .eq('project_id', projectId);
+    } catch {
+      // Relational row may not exist for legacy JSON-embedded deliverables
+    }
+  }
+
   const target = deliverables.find((d: any) => d.id === deliverableId);
   return { success: true, deliverable: target };
 }
@@ -2477,16 +2765,57 @@ export async function addTicketReplyInSupabase(
   senderId: string,
   senderName: string,
   senderRole: 'client' | 'support',
-  message: string
+  message: string,
+  expectedClientId?: string
 ) {
-  const { data: msgRow, error: mErr } = await supabase
+  const cleanTicketId = String(ticketId || '').trim();
+  const trimmedMessage = String(message || '').trim();
+  if (!cleanTicketId) {
+    const badReqErr: any = new Error('Ticket ID is required.');
+    badReqErr.statusCode = 400;
+    throw badReqErr;
+  }
+  if (!trimmedMessage) {
+    const badReqErr: any = new Error('Reply message cannot be empty.');
+    badReqErr.statusCode = 400;
+    throw badReqErr;
+  }
+
+  // 1. Verify ticket existence and ownership before inserting any reply
+  const { data: existingTicket, error: lookupErr } = await supabase
+    .from('support_tickets')
+    .select('id, client_id, status')
+    .eq('id', cleanTicketId)
+    .maybeSingle();
+
+  if (lookupErr) throw lookupErr;
+
+  if (!existingTicket) {
+    const notFoundErr: any = new Error('Support ticket not found.');
+    notFoundErr.statusCode = 404;
+    throw notFoundErr;
+  }
+
+  const authoritativeClientId = expectedClientId || senderId;
+  if (senderRole === 'client') {
+    if (!authoritativeClientId || existingTicket.client_id !== authoritativeClientId) {
+      const forbiddenErr: any = new Error('Access denied: You are not authorized to reply to this support ticket.');
+      forbiddenErr.statusCode = 403;
+      throw forbiddenErr;
+    }
+  }
+
+  const effectiveSenderId = senderRole === 'client' ? authoritativeClientId : senderId;
+
+  // 2. Insert message strictly bound to verified ticket
+  const { error: mErr } = await supabase
     .from('ticket_messages')
     .insert({
-      ticket_id: ticketId,
-      sender_id: senderId,
+      ticket_id: existingTicket.id,
+      sender_id: effectiveSenderId,
       sender_name: senderName,
       sender_role: senderRole,
-      message: message.trim(),
+      message: trimmedMessage,
     })
     .select()
     .single();
@@ -2495,18 +2824,35 @@ export async function addTicketReplyInSupabase(
 
   const nextStatus = senderRole === 'client' ? 'In Progress' : 'Waiting for Client';
 
-  await supabase
+  // 3. Update ticket status (scoped by client_id for client replies)
+  let updateQuery = supabase
     .from('support_tickets')
     .update({ status: nextStatus, updated_at: new Date().toISOString() })
-    .eq('id', ticketId);
+    .eq('id', existingTicket.id);
 
-  const { data: updatedTicket, error: fetchErr } = await supabase
+  if (senderRole === 'client') {
+    updateQuery = updateQuery.eq('client_id', authoritativeClientId);
+  }
+
+  const { error: updateErr } = await updateQuery;
+  if (updateErr) throw updateErr;
+
+  // 4. Reload ticket and messages strictly scoped to this ticket (and client if client reply)
+  let reloadQuery = supabase
     .from('support_tickets')
     .select('*, ticket_messages(*)')
-    .eq('id', ticketId)
-    .single();
+    .eq('id', existingTicket.id);
 
+  if (senderRole === 'client') {
+    reloadQuery = reloadQuery.eq('client_id', authoritativeClientId);
+  }
+
+  const { data: updatedTicket, error: fetchErr } = await reloadQuery.single();
   if (fetchErr) throw fetchErr;
+
+  const scopedMessages = (updatedTicket.ticket_messages || [])
+    .filter((m: any) => !m.ticket_id || m.ticket_id === existingTicket.id)
+    .sort((a: any, b: any) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
 
   return {
     id: updatedTicket.id,
@@ -2519,8 +2865,9 @@ export async function addTicketReplyInSupabase(
     description: updatedTicket.description,
     createdAt: updatedTicket.created_at,
     updatedAt: updatedTicket.updated_at,
-    messages: (updatedTicket.ticket_messages || []).map((m: any) => ({
+    messages: scopedMessages.map((m: any) => ({
       id: m.id,
+      ticketId: m.ticket_id || existingTicket.id,
       senderId: m.sender_id,
       senderName: m.sender_name,
       senderRole: m.sender_role,
@@ -2606,23 +2953,36 @@ export async function getClientInvoicesFromSupabase(supabase: SupabaseClient, cl
 }
 
 export async function getInvoiceByIdFromSupabase(supabase: SupabaseClient, id: string) {
-  let { data, error } = await supabase
-    .from('invoices')
-    .select('*, invoice_items(*), client_profiles(business_name, contact_name, email)')
-    .eq('id', id)
-    .maybeSingle();
+  const cleanId = String(id || '').trim();
+  if (!cleanId) return null;
+
+  let data: any = null;
+  let error: any = null;
+
+  if (isValidUuid(cleanId)) {
+    const res = await supabase
+      .from('invoices')
+      .select('*, invoice_items(*), client_profiles(business_name, contact_name, email)')
+      .eq('id', cleanId)
+      .maybeSingle();
+    data = res.data;
+    error = res.error;
+  }
 
   if (!data) {
     const res = await supabase
       .from('invoices')
       .select('*, invoice_items(*), client_profiles(business_name, contact_name, email)')
-      .eq('invoice_number', id)
+      .eq('invoice_number', cleanId)
       .maybeSingle();
     data = res.data;
     error = res.error;
   }
 
   if (error || !data) return null;
+
+  const totalCents = Number(data.total_amount_cents ?? data.total_cents ?? 0);
+  const remainingCents = Number(data.remaining_balance_cents ?? totalCents);
 
   return {
     id: data.id,
@@ -2634,12 +2994,12 @@ export async function getInvoiceByIdFromSupabase(supabase: SupabaseClient, id: s
     issueDate: data.issue_date,
     dueDate: data.due_date,
     currency: data.currency || 'ZAR',
-    subtotalCents: Number(data.subtotal_cents),
-    vatRatePercent: Number(data.vat_rate_percent),
-    vatAmountCents: Number(data.vat_amount_cents),
-    totalAmountCents: Number(data.total_amount_cents),
-    amountPaidCents: Number(data.amount_paid_cents),
-    remainingBalanceCents: Number(data.remaining_balance_cents),
+    subtotalCents: Number(data.subtotal_cents ?? 0),
+    vatRatePercent: Number(data.vat_rate_percent ?? data.vat_rate ?? 15),
+    vatAmountCents: Number(data.vat_amount_cents ?? data.vat_cents ?? 0),
+    totalAmountCents: totalCents,
+    amountPaidCents: Number(data.amount_paid_cents ?? Math.max(0, totalCents - remainingCents)),
+    remainingBalanceCents: remainingCents,
     status: data.status,
     paymentTerms: data.payment_terms,
     bankingDetails: data.banking_details,
@@ -2651,11 +3011,479 @@ export async function getInvoiceByIdFromSupabase(supabase: SupabaseClient, id: s
       id: it.id,
       description: it.description,
       quantity: it.quantity,
-      unitPriceCents: Number(it.unit_price_cents),
-      totalCents: Number(it.total_cents),
+      unitPriceCents: Number(it.unit_price_cents ?? 0),
+      totalCents: Number(it.total_cents ?? it.amount_cents ?? 0),
     })),
     createdAt: data.created_at,
     updatedAt: data.updated_at,
+  };
+}
+
+export interface CanonicalCheckoutSessionInput {
+  sessionReference: string;
+  clientId?: string | null;
+  orderId?: string | null;
+  invoiceId: string;
+  amountCents: number;
+  currency?: string;
+  authorizationUrl: string;
+  expiresAt: string;
+  metadata?: Record<string, any>;
+}
+
+export async function findActiveCheckoutSessionInSupabase(
+  supabase: SupabaseClient,
+  params: { invoiceId: string; amountCents: number; currency?: string; provider?: string }
+) {
+  if (!isValidUuid(params.invoiceId)) return null;
+  const nowIso = new Date().toISOString();
+
+  const { data, error } = await supabase
+    .from('checkout_sessions')
+    .select('*')
+    .eq('invoice_id', params.invoiceId)
+    .eq('status', 'initialized')
+    .eq('amount_cents', Math.round(params.amountCents))
+    .eq('currency', params.currency || 'ZAR')
+    .gt('expires_at', nowIso)
+    .order('created_at', { ascending: false })
+    .limit(5);
+
+  if (error) {
+    console.error('[CheckoutSession] Error querying active checkout_sessions:', {
+      code: error.code,
+      message: error.message,
+      invoiceId: params.invoiceId,
+    });
+    return null;
+  }
+
+  const rows = Array.isArray(data) ? data : [];
+  for (const row of rows) {
+    if (!row.authorization_url) continue;
+    if (params.provider && row.metadata?.provider && row.metadata.provider !== params.provider) {
+      continue;
+    }
+    return row;
+  }
+  return null;
+}
+
+export async function getCheckoutSessionByReferenceInSupabase(
+  supabase: SupabaseClient,
+  sessionReference: string
+) {
+  const cleanRef = String(sessionReference || '').trim();
+  if (!cleanRef) return null;
+
+  const { data, error } = await supabase
+    .from('checkout_sessions')
+    .select('*')
+    .eq('session_reference', cleanRef)
+    .maybeSingle();
+
+  if (error) {
+    console.error('[CheckoutSession] Error fetching checkout_session by reference:', {
+      code: error.code,
+      message: error.message,
+      sessionReference: cleanRef,
+    });
+    return null;
+  }
+
+  return data || null;
+}
+
+export async function recordCheckoutSessionInSupabase(
+  supabase: SupabaseClient,
+  params: CanonicalCheckoutSessionInput
+): Promise<{ success: boolean; duplicate?: boolean; sessionRow?: any; error?: string }> {
+  const cleanRef = String(params.sessionReference || '').trim();
+  if (!cleanRef || !isValidUuid(params.invoiceId) || !params.authorizationUrl) {
+    return {
+      success: false,
+      error: 'Invalid checkout session parameters: sessionReference, UUID invoiceId, and authorizationUrl are required.',
+    };
+  }
+
+  // Idempotency check by unique session_reference
+  const existing = await getCheckoutSessionByReferenceInSupabase(supabase, cleanRef);
+  if (existing) {
+    return { success: true, duplicate: true, sessionRow: existing };
+  }
+
+  const insertRow = {
+    session_reference: cleanRef,
+    client_id: params.clientId && isValidUuid(params.clientId) ? params.clientId : null,
+    order_id: params.orderId && isValidUuid(params.orderId) ? params.orderId : null,
+    invoice_id: params.invoiceId,
+    amount_cents: Math.round(params.amountCents),
+    currency: params.currency || 'ZAR',
+    status: 'initialized' as const,
+    authorization_url: params.authorizationUrl,
+    expires_at: params.expiresAt,
+    metadata: params.metadata || {},
+  };
+
+  const { data, error } = await supabase
+    .from('checkout_sessions')
+    .insert(insertRow)
+    .select('*')
+    .maybeSingle();
+
+  if (error) {
+    // Handle concurrent duplicate unique constraint violation (23505) idempotently
+    if (error.code === '23505') {
+      const concurrentRow = await getCheckoutSessionByReferenceInSupabase(supabase, cleanRef);
+      if (concurrentRow) {
+        return { success: true, duplicate: true, sessionRow: concurrentRow };
+      }
+    }
+    console.error('[CheckoutSession] Database insertion failed on public.checkout_sessions:', {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+      invoiceId: params.invoiceId,
+      sessionReference: cleanRef,
+    });
+    return {
+      success: false,
+      error: error.message || 'Database insertion failed for checkout_sessions.',
+    };
+  }
+
+  return { success: true, sessionRow: data };
+}
+
+export async function markCheckoutSessionVerifiedInSupabase(
+  supabase: SupabaseClient,
+  sessionReference: string
+): Promise<{ success: boolean; error?: string }> {
+  const cleanRef = String(sessionReference || '').trim();
+  if (!cleanRef) return { success: false, error: 'Missing session reference.' };
+
+  const { error } = await supabase
+    .from('checkout_sessions')
+    .update({
+      status: 'verified',
+      updated_at: new Date().toISOString(),
+    })
+    .eq('session_reference', cleanRef)
+    .eq('status', 'initialized');
+
+  if (error) {
+    console.error('[CheckoutSession] Failed to mark checkout_sessions verified:', {
+      code: error.code,
+      message: error.message,
+      sessionReference: cleanRef,
+    });
+    return { success: false, error: error.message };
+  }
+
+  return { success: true };
+}
+
+const settlementLocks = new Map<string, Promise<any>>();
+
+/**
+ * Serializes concurrent payment settlement operations targeting the same Paystack/gateway
+ * reference inside the Node process before hitting the atomic database transaction.
+ */
+export async function withPaymentSettlementLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const lockKey = String(key || '').trim();
+  if (!lockKey) return fn();
+
+  const previous = settlementLocks.get(lockKey) || Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const tail = previous.then(() => gate, () => gate);
+  settlementLocks.set(lockKey, tail);
+
+  await previous.catch(() => undefined);
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (settlementLocks.get(lockKey) === tail) {
+      settlementLocks.delete(lockKey);
+    }
+  }
+}
+
+export interface AtomicPaymentSettlementInput {
+  eventId: string;
+  invoiceId: string;
+  amountCents: number;
+  transactionId: string;
+  gateway?: 'paystack' | 'yoco' | 'manual_eft' | 'bank_transfer' | string;
+  currency?: string;
+  gatewayChannel?: string;
+  sessionReference?: string;
+  idempotencyKey?: string;
+  eventType?: string;
+  rawPayload?: Record<string, any>;
+  customerEmail?: string;
+  paymentMethodDetails?: any;
+}
+
+export interface AtomicPaymentSettlementResult {
+  success: boolean;
+  duplicate?: boolean;
+  conflict?: boolean;
+  rpcUnavailable?: boolean;
+  rpcFailed?: boolean;
+  payment?: any;
+  invitationToken?: string | null;
+  clientId?: string | null;
+  serviceId?: string | null;
+  error?: string;
+}
+
+export async function findExistingPaymentByReferenceInSupabase(
+  supabase: SupabaseClient,
+  reference: string
+) {
+  const cleanRef = String(reference || '').trim();
+  if (!cleanRef) return null;
+
+  const { data: byGatewayRef } = await supabase
+    .from('payments')
+    .select('*, invoices(invoice_number), client_profiles(business_name)')
+    .eq('gateway_reference', cleanRef)
+    .maybeSingle();
+
+  if (byGatewayRef) return byGatewayRef;
+
+  const { data: byBankRef } = await supabase
+    .from('payments')
+    .select('*, invoices(invoice_number), client_profiles(business_name)')
+    .eq('bank_reference', cleanRef)
+    .maybeSingle();
+
+  return byBankRef || null;
+}
+
+export function formatSupabasePaymentRecord(paymentRow: any, fallbackInvoice?: any) {
+  if (!paymentRow) return null;
+  return {
+    id: paymentRow.id,
+    receiptNumber: paymentRow.receipt_number || paymentRow.gateway_reference || paymentRow.bank_reference,
+    invoiceId: paymentRow.invoice_id,
+    invoiceNumber: paymentRow.invoices?.invoice_number || fallbackInvoice?.invoice_number || fallbackInvoice?.invoiceNumber,
+    clientId: paymentRow.client_id,
+    clientBusiness: paymentRow.client_profiles?.business_name || '',
+    amountCents: Number(paymentRow.amount_cents),
+    currency: paymentRow.currency || 'ZAR',
+    paymentMethod: paymentRow.payment_method || paymentRow.gateway || 'paystack',
+    bankReference: paymentRow.bank_reference || paymentRow.gateway_reference,
+    gatewayReference: paymentRow.gateway_reference || paymentRow.bank_reference,
+    gatewayProvider: paymentRow.gateway_provider || paymentRow.gateway || 'paystack',
+    status: paymentRow.payment_status || paymentRow.status || 'success',
+    recordedBy: paymentRow.recorded_by || 'Payment Gateway',
+    recordedAt: paymentRow.paid_at || paymentRow.recorded_at || paymentRow.created_at,
+    previousBalanceCents:
+      paymentRow.previous_balance_cents !== undefined ? Number(paymentRow.previous_balance_cents) : undefined,
+    newBalanceCents:
+      paymentRow.new_balance_cents !== undefined ? Number(paymentRow.new_balance_cents) : undefined,
+    notes: paymentRow.notes,
+  };
+}
+
+function isRpcMissingError(err: any): boolean {
+  if (!err) return false;
+  const code = String(err.code || '').toUpperCase();
+  const msg = String(err.message || '').toLowerCase();
+  return (
+    code === 'PGRST202' ||
+    code === '42883' ||
+    msg.includes('could not find the function') ||
+    msg.includes('does not exist')
+  );
+}
+
+export async function settlePaymentAtomicallyInSupabase(
+  supabase: SupabaseClient,
+  data: AtomicPaymentSettlementInput
+): Promise<AtomicPaymentSettlementResult> {
+  const cleanRef = String(data.transactionId || '').trim();
+  if (!cleanRef) {
+    return { success: false, error: 'Gateway transaction reference is required.' };
+  }
+
+  const paymentAmountCents = Math.round(Number(data.amountCents));
+  if (!Number.isFinite(paymentAmountCents) || paymentAmountCents <= 0) {
+    return { success: false, error: 'Payment amount must be greater than zero cents.' };
+  }
+
+  const normalizedGateway =
+    (data.gateway || 'paystack').toLowerCase() === 'yoco'
+      ? 'paystack'
+      : (data.gateway || 'paystack').toLowerCase() === 'manual_eft'
+      ? 'manual_eft'
+      : (data.gateway || 'paystack').toLowerCase() === 'bank_transfer'
+      ? 'bank_transfer'
+      : 'paystack';
+
+  const displayGatewayLabel =
+    (data.gateway || 'paystack').toLowerCase() === 'yoco' ? 'Yoco' : 'Paystack';
+  const currencyUpper = String(data.currency || 'ZAR').toUpperCase();
+
+  // Strictly require PostgreSQL single-transaction atomic settlement RPC (no non-atomic fallback)
+  if (!supabase || typeof (supabase as any).rpc !== 'function' || !isValidUuid(data.invoiceId)) {
+    console.error('[AtomicSettlement] Refusing non-atomic settlement: RPC client or UUID invoice unavailable.', {
+      hasRpc: Boolean(supabase && typeof (supabase as any).rpc === 'function'),
+      validInvoiceUuid: isValidUuid(data.invoiceId),
+    });
+    return {
+      success: false,
+      rpcUnavailable: true,
+      error: 'Atomic database payment settlement service is unavailable.',
+    };
+  }
+
+  let rpcRes: any = null;
+  let rpcErr: any = null;
+
+  try {
+    const response = await (supabase as any).rpc('settle_invoice_payment_atomic', {
+      p_invoice_id: data.invoiceId,
+      p_amount_cents: paymentAmountCents,
+      p_gateway: normalizedGateway,
+      p_gateway_reference: cleanRef,
+      p_currency: currencyUpper,
+      p_gateway_channel: data.gatewayChannel || null,
+      p_raw_payload: data.rawPayload || { eventId: data.eventId, paymentMethodDetails: data.paymentMethodDetails },
+      p_session_reference: data.sessionReference || cleanRef,
+      p_idempotency_key: data.idempotencyKey || null,
+      p_event_type: data.eventType || 'charge.success',
+      p_event_id: data.eventId || cleanRef,
+    });
+    rpcRes = response?.data ?? null;
+    rpcErr = response?.error ?? null;
+  } catch (rpcException: any) {
+    console.error('[AtomicSettlement] RPC invocation threw exception; failing closed.', {
+      code: rpcException?.code || 'RPC_EXCEPTION',
+      message: String(rpcException?.message || 'Unexpected RPC exception'),
+      invoiceId: data.invoiceId,
+    });
+    return {
+      success: false,
+      rpcFailed: true,
+      error: 'Atomic payment settlement failed; transaction was not recorded.',
+    };
+  }
+
+  if (rpcErr) {
+    const missing = isRpcMissingError(rpcErr);
+    console.error('[AtomicSettlement] RPC execution failed; failing closed.', {
+      code: rpcErr.code || 'RPC_ERROR',
+      missingRpc: missing,
+      message: String(rpcErr.message || 'RPC error'),
+      invoiceId: data.invoiceId,
+    });
+    return {
+      success: false,
+      rpcUnavailable: missing,
+      rpcFailed: !missing,
+      error: missing
+        ? 'Atomic database payment settlement function is unavailable.'
+        : 'Atomic payment settlement failed; transaction was not recorded.',
+    };
+  }
+
+  if (!rpcRes || typeof rpcRes !== 'object' || typeof rpcRes.success !== 'boolean') {
+    console.error('[AtomicSettlement] RPC returned malformed response; failing closed.', {
+      invoiceId: data.invoiceId,
+      resultType: typeof rpcRes,
+    });
+    return {
+      success: false,
+      rpcFailed: true,
+      error: 'Atomic payment settlement returned an unexpected response.',
+    };
+  }
+
+  if (rpcRes.conflict) {
+    return {
+      success: false,
+      conflict: true,
+      error: rpcRes.error || 'Idempotency conflict: transaction reference already recorded.',
+    };
+  }
+
+  if (!rpcRes.success) {
+    return {
+      success: false,
+      error: rpcRes.error || 'Atomic payment settlement rejected.',
+    };
+  }
+
+  const existingOrNewPayment = await findExistingPaymentByReferenceInSupabase(supabase, cleanRef);
+  const formattedPayment = formatSupabasePaymentRecord(existingOrNewPayment || rpcRes, {
+    invoice_number: rpcRes.invoice_number,
+  });
+
+  if (rpcRes.duplicate) {
+    return {
+      success: true,
+      duplicate: true,
+      payment: formattedPayment,
+    };
+  }
+
+  const { data: invForHooks } = await supabase
+    .from('invoices')
+    .select('*, client_profiles(business_name, contact_name, email)')
+    .eq('id', data.invoiceId)
+    .maybeSingle();
+
+  if (existingOrNewPayment && invForHooks) {
+    try {
+      await triggerAffiliateCommissionInSupabase(supabase, existingOrNewPayment, invForHooks);
+    } catch (commErr) {
+      console.warn('Notice calculating affiliate commission after atomic settlement:', commErr);
+    }
+  }
+
+  let fulfillmentRes: any = null;
+  try {
+    fulfillmentRes = await fulfillDirectOrderOnPaymentInSupabase(supabase, data.invoiceId, existingOrNewPayment || rpcRes);
+  } catch (ordErr) {
+    console.warn('Notice fulfilling direct order after atomic settlement:', ordErr);
+  }
+
+  try {
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'payment',
+      title: 'Online Payment Reconciled',
+      message: `${displayGatewayLabel} payment of R ${(paymentAmountCents / 100).toFixed(2)} received on invoice ${rpcRes.invoice_number || data.invoiceId}.`,
+      link: '/admin/billing',
+    });
+    if (rpcRes.client_id) {
+      await createNotificationInSupabase(supabase, {
+        clientId: rpcRes.client_id,
+        role: 'client',
+        type: 'payment',
+        title: 'Payment Successful',
+        message: `Your payment of R ${(paymentAmountCents / 100).toFixed(2)} on invoice ${rpcRes.invoice_number || data.invoiceId} has been received.`,
+        link: '/portal/billing',
+      });
+    }
+  } catch (notifErr) {
+    console.warn('Notice creating payment notifications after atomic settlement:', notifErr);
+  }
+
+  return {
+    success: true,
+    duplicate: false,
+    payment: formattedPayment,
+    invitationToken: fulfillmentRes?.invitationToken || null,
+    clientId: fulfillmentRes?.clientId || rpcRes.client_id || null,
+    serviceId: fulfillmentRes?.serviceId || null,
   };
 }
 
@@ -2669,177 +3497,16 @@ export async function processYocoPaymentInSupabase(
     customerEmail?: string;
     paymentMethodDetails?: any;
   }
-): Promise<{ success: boolean; duplicate?: boolean; payment?: any; error?: string }> {
-  // 1. Transaction Idempotency Check in Supabase payments table
-  if (data.transactionId) {
-    const { data: existingTxn } = await supabase
-      .from('payments')
-      .select('*, invoices(invoice_number), client_profiles(business_name)')
-      .eq('bank_reference', data.transactionId)
-      .maybeSingle();
-
-    if (existingTxn) {
-      if (existingTxn.invoice_id !== data.invoiceId || Number(existingTxn.amount_cents) !== data.amountCents) {
-        return {
-          success: false,
-          error: 'Idempotency conflict: transaction ID already recorded with differing invoice or amount.',
-        };
-      }
-      return { success: true, duplicate: true, payment: existingTxn };
-    }
-  }
-
-  // 2. Fetch target invoice from Supabase
-  const isInvoiceUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.invoiceId);
-  let invQuery = supabase
-    .from('invoices')
-    .select('*, client_profiles(business_name, contact_name, email)');
-
-  if (isInvoiceUuid) {
-    invQuery = invQuery.or(`id.eq.${data.invoiceId},invoice_number.eq.${data.invoiceId}`);
-  } else {
-    invQuery = invQuery.eq('invoice_number', data.invoiceId);
-  }
-
-  const { data: invoice, error: invErr } = await invQuery.maybeSingle();
-
-  if (invErr || !invoice) {
-    return { success: false, error: `Invoice "${data.invoiceId}" not found in database.` };
-  }
-
-  if (invoice.status === 'Void') {
-    return { success: false, error: 'Cannot record payment on voided invoice.' };
-  }
-
-  const currentRemaining = Number(invoice.remaining_balance_cents);
-  if (currentRemaining <= 0) {
-    return { success: false, error: `Invoice ${invoice.invoice_number} is already settled in full.` };
-  }
-
-  if (data.amountCents <= 0) {
-    return { success: false, error: 'Payment amount must be greater than zero cents.' };
-  }
-
-  if (data.amountCents > currentRemaining) {
-    return {
-      success: false,
-      error: `Payment amount (R ${(data.amountCents / 100).toFixed(2)}) exceeds remaining balance (R ${(currentRemaining / 100).toFixed(2)}).`,
-    };
-  }
-
-  const paymentAmountCents = Math.round(data.amountCents);
-  const newAmountPaid = Number(invoice.amount_paid_cents) + paymentAmountCents;
-  const newRemaining = Math.max(0, currentRemaining - paymentAmountCents);
-  const newStatus = newRemaining === 0 ? 'Paid' : 'Partially Paid';
-
-  // 3. Sequential Receipt Numbering
-  const { count: payCount } = await supabase.from('payments').select('*', { count: 'exact', head: true });
-  const currentYear = new Date().getFullYear();
-  const receiptNumber = `RCT-${currentYear}-${String((payCount || 0) + 1).padStart(3, '0')}`;
-
-  // 4. Insert Verified Payment Record in Supabase
-  const { data: paymentRow, error: payErr } = await supabase
-    .from('payments')
-    .insert({
-      receipt_number: receiptNumber,
-      invoice_id: invoice.id,
-      client_id: invoice.client_id,
-      amount_cents: paymentAmountCents,
-      currency: 'ZAR',
-      payment_method: 'Yoco',
-      bank_reference: data.transactionId,
-      gateway_provider: 'yoco',
-      status: 'Completed',
-      recorded_by: 'Yoco Webhook',
-      previous_balance_cents: currentRemaining,
-      new_balance_cents: newRemaining,
-      notes: `Verified Yoco online card payment (Txn: ${data.transactionId})`,
-    })
-    .select('*, client_profiles(business_name), invoices(invoice_number)')
-    .single();
-
-  if (payErr) {
-    console.error('Error inserting Yoco payment record to Supabase:', payErr);
-    return { success: false, error: payErr.message };
-  }
-
-  // 5. Update Invoice Balance & Status in Supabase
-  const { data: updatedInvoice, error: updateErr } = await supabase
-    .from('invoices')
-    .update({
-      amount_paid_cents: newAmountPaid,
-      remaining_balance_cents: newRemaining,
-      status: newStatus,
-      paid_at: newRemaining === 0 ? new Date().toISOString() : invoice.paid_at,
-      payment_method: 'Yoco',
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', invoice.id)
-    .select('*, client_profiles(business_name, contact_name, email)')
-    .single();
-
-  if (updateErr) {
-    console.error('Error updating invoice status after Yoco payment:', updateErr);
-    return { success: false, error: updateErr.message };
-  }
-
-  // Trigger affiliate commission calculation in Supabase
-  try {
-    await triggerAffiliateCommissionInSupabase(supabase, paymentRow, updatedInvoice || invoice);
-  } catch (commErr) {
-    console.warn('Notice calculating affiliate commission on Yoco payment:', commErr);
-  }
-
-  // Trigger Path A Direct Order fulfillment if this invoice is for a direct order
-  try {
-    await fulfillDirectOrderOnPaymentInSupabase(supabase, invoice.id, paymentRow);
-  } catch (ordErr) {
-    console.warn('Notice fulfilling direct order on Yoco payment:', ordErr);
-  }
-
-  // Create persistent notifications for admin and client
-  try {
-    await createNotificationInSupabase(supabase, {
-      role: 'admin',
-      type: 'payment',
-      title: 'Online Payment Reconciled',
-      message: `Yoco payment of R ${(paymentAmountCents / 100).toFixed(2)} received on invoice ${invoice.invoice_number}.`,
-      link: '/admin/billing',
-    });
-    await createNotificationInSupabase(supabase, {
-      clientId: invoice.client_id,
-      role: 'client',
-      type: 'payment',
-      title: 'Payment Successful',
-      message: `Your payment of R ${(paymentAmountCents / 100).toFixed(2)} on invoice ${invoice.invoice_number} has been received.`,
-      link: '/portal/billing',
-    });
-  } catch (notifErr) {
-    console.warn('Notice creating Yoco payment notification in Supabase:', notifErr);
-  }
-
-  return {
-    success: true,
-    payment: {
-      id: paymentRow.id,
-      receiptNumber: paymentRow.receipt_number,
-      invoiceId: paymentRow.invoice_id,
-      invoiceNumber: paymentRow.invoices?.invoice_number || invoice.invoice_number,
-      clientId: paymentRow.client_id,
-      clientBusiness: paymentRow.client_profiles?.business_name || '',
-      amountCents: Number(paymentRow.amount_cents),
-      currency: paymentRow.currency,
-      paymentMethod: paymentRow.payment_method,
-      bankReference: paymentRow.bank_reference,
-      gatewayProvider: paymentRow.gateway_provider,
-      status: paymentRow.status,
-      recordedBy: paymentRow.recorded_by,
-      recordedAt: paymentRow.recorded_at,
-      previousBalanceCents: Number(paymentRow.previous_balance_cents),
-      newBalanceCents: Number(paymentRow.new_balance_cents),
-      notes: paymentRow.notes,
-    },
-  };
+): Promise<AtomicPaymentSettlementResult> {
+  return settlePaymentAtomicallyInSupabase(supabase, {
+    eventId: data.eventId,
+    invoiceId: data.invoiceId,
+    amountCents: data.amountCents,
+    transactionId: data.transactionId,
+    gateway: 'paystack',
+    customerEmail: data.customerEmail,
+    paymentMethodDetails: data.paymentMethodDetails,
+  });
 }
 
 // ==========================================
@@ -3199,27 +3866,48 @@ export async function createNotificationInSupabase(
 
 export async function getUserNotificationsFromSupabase(
   supabase: SupabaseClient,
-  query: { role: 'admin' | 'client' | 'affiliate'; userId?: string; targetId?: string; limit?: number }
+  query: { role: 'admin' | 'client' | 'affiliate' | string; userId?: string; targetId?: string; limit?: number }
 ) {
+  // Strictly accept only resolved portal roles; return empty for 'none' or unknown roles
+  if (query.role !== 'admin' && query.role !== 'client' && query.role !== 'affiliate') {
+    return [];
+  }
+
+  const hasValidTarget = Boolean(query.targetId && isValidUuid(query.targetId));
+  const hasValidUser = Boolean(query.userId && isValidUuid(query.userId));
+  const cleanTargetId = hasValidTarget ? query.targetId!.trim() : '';
+  const cleanUserId = hasValidUser ? query.userId!.trim() : '';
+
+  if ((query.role === 'client' || query.role === 'affiliate') && !cleanTargetId && !cleanUserId) {
+    return [];
+  }
+
   let dbQuery = supabase.from('notifications').select('*').order('created_at', { ascending: false });
 
   if (query.role === 'admin') {
     dbQuery = dbQuery.eq('role', 'admin');
+    if (cleanUserId) {
+      dbQuery = dbQuery.or(`user_id.is.null,user_id.eq.${cleanUserId}`);
+    } else {
+      dbQuery = dbQuery.is('user_id', null);
+    }
   } else if (query.role === 'client') {
-    if (query.targetId && query.userId && isValidUuid(query.targetId) && isValidUuid(query.userId)) {
-      dbQuery = dbQuery.or(`client_id.eq.${query.targetId},user_id.eq.${query.userId}`);
-    } else if (query.targetId && isValidUuid(query.targetId)) {
-      dbQuery = dbQuery.eq('client_id', query.targetId);
-    } else if (query.userId && isValidUuid(query.userId)) {
-      dbQuery = dbQuery.eq('user_id', query.userId);
+    dbQuery = dbQuery.eq('role', 'client');
+    if (cleanTargetId && cleanUserId) {
+      dbQuery = dbQuery.or(`client_id.eq.${cleanTargetId},user_id.eq.${cleanUserId}`);
+    } else if (cleanTargetId) {
+      dbQuery = dbQuery.eq('client_id', cleanTargetId);
+    } else {
+      dbQuery = dbQuery.eq('user_id', cleanUserId);
     }
   } else if (query.role === 'affiliate') {
-    if (query.targetId && query.userId && isValidUuid(query.targetId) && isValidUuid(query.userId)) {
-      dbQuery = dbQuery.or(`affiliate_id.eq.${query.targetId},user_id.eq.${query.userId}`);
-    } else if (query.targetId && isValidUuid(query.targetId)) {
-      dbQuery = dbQuery.eq('affiliate_id', query.targetId);
-    } else if (query.userId && isValidUuid(query.userId)) {
-      dbQuery = dbQuery.eq('user_id', query.userId);
+    dbQuery = dbQuery.eq('role', 'affiliate');
+    if (cleanTargetId && cleanUserId) {
+      dbQuery = dbQuery.or(`affiliate_id.eq.${cleanTargetId},user_id.eq.${cleanUserId}`);
+    } else if (cleanTargetId) {
+      dbQuery = dbQuery.eq('affiliate_id', cleanTargetId);
+    } else {
+      dbQuery = dbQuery.eq('user_id', cleanUserId);
     }
   }
 
@@ -3235,18 +3923,66 @@ export async function getUserNotificationsFromSupabase(
 export async function markNotificationReadInSupabase(
   supabase: SupabaseClient,
   notificationId: string,
-  _userCheck?: { userId?: string; clientId?: string; affiliateId?: string; role?: string }
+  userCheck?: { userId?: string; clientId?: string; affiliateId?: string; role?: string }
 ) {
-  const { data, error } = await supabase
+  const role = userCheck?.role;
+  if (role && role !== 'admin' && role !== 'client' && role !== 'affiliate') {
+    const err: any = new Error('Access denied: Invalid portal role.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  let query = supabase
     .from('notifications')
     .update({
       is_read: true,
     })
-    .eq('id', notificationId)
-    .select()
-    .single();
+    .eq('id', notificationId);
+
+  if (role === 'admin') {
+    query = query.eq('role', 'admin');
+  } else if (role === 'client') {
+    const validClient = userCheck?.clientId && isValidUuid(userCheck.clientId) ? userCheck.clientId.trim() : '';
+    const validUser = userCheck?.userId && isValidUuid(userCheck.userId) ? userCheck.userId.trim() : '';
+    if (!validClient && !validUser) {
+      const err: any = new Error('Access denied: Missing client identity.');
+      err.statusCode = 403;
+      throw err;
+    }
+    query = query.eq('role', 'client');
+    if (validClient && validUser) {
+      query = query.or(`client_id.eq.${validClient},user_id.eq.${validUser}`);
+    } else if (validClient) {
+      query = query.eq('client_id', validClient);
+    } else {
+      query = query.eq('user_id', validUser);
+    }
+  } else if (role === 'affiliate') {
+    const validAff = userCheck?.affiliateId && isValidUuid(userCheck.affiliateId) ? userCheck.affiliateId.trim() : '';
+    const validUser = userCheck?.userId && isValidUuid(userCheck.userId) ? userCheck.userId.trim() : '';
+    if (!validAff && !validUser) {
+      const err: any = new Error('Access denied: Missing affiliate identity.');
+      err.statusCode = 403;
+      throw err;
+    }
+    query = query.eq('role', 'affiliate');
+    if (validAff && validUser) {
+      query = query.or(`affiliate_id.eq.${validAff},user_id.eq.${validUser}`);
+    } else if (validAff) {
+      query = query.eq('affiliate_id', validAff);
+    } else {
+      query = query.eq('user_id', validUser);
+    }
+  }
+
+  const { data, error } = await query.select().maybeSingle();
 
   if (error) throw error;
+  if (!data) {
+    const err: any = new Error('Notification not found or unauthorized.');
+    err.statusCode = 404;
+    throw err;
+  }
   return { success: true, notification: data };
 }
 
@@ -4145,7 +4881,7 @@ export async function acceptInvitationInSupabase(supabase: SupabaseClient, token
   await supabase
     .from('management_leads')
     .update({
-      status: 'won',
+      pipeline_stage: 'won',
       updated_at: now,
     })
     .or(`converted_client_id.eq.${inv.clientId},email.eq.${emailClean}`);
@@ -4403,10 +5139,10 @@ export async function fulfillDirectOrderOnPaymentInSupabase(
     .eq('invoice_id', invoiceId)
     .maybeSingle();
 
-  if (!order || order.status === 'paid') return null;
+  if (!order || order.status === 'paid' || order.status === 'completed') return null;
 
   const now = new Date().toISOString();
-  const cleanEmail = order.customer_email.toLowerCase().trim();
+  const cleanEmail = (order.contact_email || order.customer_email || '').toLowerCase().trim();
 
   // 1. Match or Create Client Profile
   let clientId = order.client_id;
@@ -4423,10 +5159,10 @@ export async function fulfillDirectOrderOnPaymentInSupabase(
       const { data: newClient, error: cErr } = await supabase
         .from('client_profiles')
         .insert({
-          business_name: order.customer_business_name || order.customer_full_name,
-          contact_name: order.customer_full_name,
+          business_name: order.business_name || order.customer_business_name || order.contact_name || order.customer_full_name,
+          contact_name: order.contact_name || order.customer_full_name,
           email: cleanEmail,
-          phone: order.customer_phone,
+          phone: order.contact_phone || order.customer_phone,
           status: 'active',
         })
         .select('id')
@@ -4470,7 +5206,7 @@ export async function fulfillDirectOrderOnPaymentInSupabase(
   await supabase
     .from('direct_orders')
     .update({
-      status: 'paid',
+      status: 'completed',
       client_id: clientId,
       service_id: newService?.id || null,
       updated_at: now,
@@ -4505,11 +5241,11 @@ export async function fulfillDirectOrderOnPaymentInSupabase(
     role: 'admin',
     type: 'service',
     title: 'New Direct Managed Service Purchase',
-    message: `${order.customer_full_name} (${order.customer_business_name || 'Client'}) purchased ${order.package_name} via direct online checkout.`,
+    message: `${order.contact_name || order.customer_full_name} (${order.business_name || order.customer_business_name || 'Client'}) purchased ${order.package_name} via direct online checkout.`,
     link: '/admin/services',
   });
 
-  return { success: true, clientId, serviceId: newService?.id };
+  return { success: true, clientId, serviceId: newService?.id, invitationToken: inviteToken };
 }
 
 export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient) {
