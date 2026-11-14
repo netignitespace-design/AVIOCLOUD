@@ -12,6 +12,10 @@ import {
   updateManagementLeadInSupabase,
   approveManagementLeadInSupabase,
   inviteManagementLeadInSupabase,
+  updateManagementLeadServicesInSupabase,
+  createClientServiceInSupabase,
+  getLeadActivitiesFromSupabase,
+  createLeadActivityInSupabase,
   getAssignableAdminsFromSupabase,
   getAllClientsDirectoryFromSupabase,
   createClientRecordInSupabase,
@@ -90,7 +94,7 @@ import {
   isValidUuid,
 } from './followupsService.js';
 import { yocoConfigService } from './yocoConfigService.js';
-import { CANONICAL_LEAD_COLUMNS } from './crmAdapter.js';
+import { CANONICAL_LEAD_COLUMNS, CANONICAL_MANAGEMENT_SERVICE_COLUMNS } from './crmAdapter.js';
 
 export const portalRouter = Router();
 
@@ -1393,12 +1397,41 @@ portalRouter.get('/admin/overview', requirePortalAuth, requireAdminAuth, async (
 
 // --- Admin Client Directory ---
 
+function getAdminActorFromReq(req: AuthenticatedRequest) {
+  return {
+    id: req.clientUser!.id,
+    authUserId: req.clientUser!.authUserId || null,
+    email: req.clientUser!.email,
+    fullName: req.clientUser!.fullName,
+  };
+}
+
+function handleCrmRouteError(res: Response, err: any, fallbackMessage: string) {
+  if (err instanceof ValidationError || err instanceof NotFoundError || err instanceof ConflictError) {
+    return res.status(err.statusCode).json({ success: false, error: err.message });
+  }
+  const pgCode = String(err?.code || '');
+  if (pgCode === '22P02' || pgCode === '23514' || pgCode === '23502') {
+    return res.status(400).json({ success: false, error: err?.message || fallbackMessage });
+  }
+  if (pgCode === '23505' || pgCode === '23503') {
+    return res.status(409).json({ success: false, error: err?.message || fallbackMessage });
+  }
+  return res.status(500).json({ success: false, error: err?.message || fallbackMessage });
+}
+
 portalRouter.get('/admin/clients', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const supabase = getSupabaseAdmin();
     if (supabase) {
       const result = await getAllClientsDirectoryFromSupabase(supabase, req.query as any);
       return res.status(200).json({ success: true, ...result });
+    }
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
     }
     const { search, status, hasBalance, sortBy, sortOrder, page, limit } = req.query;
     const result = dbManager.getAllClientsDirectory({
@@ -1412,7 +1445,7 @@ portalRouter.get('/admin/clients', requirePortalAuth, requireAdminAuth, async (r
     });
     return res.status(200).json({ success: true, ...result });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error fetching client directory.' });
+    return handleCrmRouteError(res, err, 'Error fetching client directory.');
   }
 });
 
@@ -1423,14 +1456,20 @@ portalRouter.post('/admin/clients', requirePortalAuth, requireAdminAuth, async (
       const client = await createClientRecordInSupabase(supabase, req.body);
       return res.status(201).json({ success: true, client });
     }
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+    const adminUser = getAdminActorFromReq(req);
     const result = dbManager.createClientRecord(req.body, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
     }
     return res.status(201).json({ success: true, client: result.client });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error creating client.' });
+    return handleCrmRouteError(res, err, 'Error creating client.');
   }
 });
 
@@ -1444,13 +1483,19 @@ portalRouter.get('/admin/clients/:id', requirePortalAuth, requireAdminAuth, asyn
       }
       return res.status(200).json({ success: true, data: detail });
     }
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
     const detail = dbManager.getClientDetail(req.params.id);
     if (!detail) {
       return res.status(404).json({ success: false, error: 'Client record not found.' });
     }
     return res.status(200).json({ success: true, data: detail });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error fetching client profile.' });
+    return handleCrmRouteError(res, err, 'Error fetching client profile.');
   }
 });
 
@@ -1461,32 +1506,44 @@ portalRouter.put('/admin/clients/:id', requirePortalAuth, requireAdminAuth, asyn
       const client = await updateClientRecordInSupabase(supabase, req.params.id, req.body);
       return res.status(200).json({ success: true, client });
     }
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+    const adminUser = getAdminActorFromReq(req);
     const result = dbManager.updateClientRecord(req.params.id, req.body, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
     }
     return res.status(200).json({ success: true, client: result.client });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error updating client.' });
+    return handleCrmRouteError(res, err, 'Error updating client.');
   }
 });
 
 portalRouter.post('/admin/clients/:id/invite', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const adminUser = getAdminActorFromReq(req);
     const supabase = getSupabaseAdmin();
     if (supabase) {
-      const result = await inviteClientRecordInSupabase(supabase, req.params.id);
+      const result = await inviteClientRecordInSupabase(supabase, req.params.id, adminUser);
       return res.status(200).json({ success: true, inviteLink: result.inviteLink });
     }
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
     const result = dbManager.inviteClientToPortal(req.params.id, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
     }
     return res.status(200).json({ success: true, inviteLink: result.inviteLink });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error inviting client.' });
+    return handleCrmRouteError(res, err, 'Error inviting client.');
   }
 });
 
@@ -1507,10 +1564,11 @@ portalRouter.get('/admin/management-leads', requirePortalAuth, requireAdminAuth,
       });
     }
 
-    const { search, status, sortBy, sortOrder, page, limit } = req.query;
+    const { search, status, source, sortBy, sortOrder, page, limit } = req.query;
     const result = dbManager.getAllManagementLeads({
       search: search as string,
       status: status as string,
+      source: source as string,
       sortBy: sortBy as string,
       sortOrder: sortOrder as any,
       page: page ? parseInt(page as string, 10) : 1,
@@ -1518,14 +1576,14 @@ portalRouter.get('/admin/management-leads', requirePortalAuth, requireAdminAuth,
     });
     return res.status(200).json({ success: true, ...result });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error fetching management leads.' });
+    return handleCrmRouteError(res, err, 'Error fetching management leads.');
   }
 });
 
 // Create Lead (Admin quick lead creation)
 portalRouter.post('/admin/management-leads', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const supabase = getSupabaseAdmin();
     if (supabase) {
       const result = await createManagementLeadInSupabase(supabase, req.body, adminUser);
@@ -1545,14 +1603,14 @@ portalRouter.post('/admin/management-leads', requirePortalAuth, requireAdminAuth
     }
     return res.status(201).json({ success: true, lead: result.lead });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error creating management lead.' });
+    return handleCrmRouteError(res, err, 'Error creating management lead.');
   }
 });
 
 // Bulk Decline Leads
 portalRouter.post('/admin/management-leads/bulk-decline', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const { leadIds, reason } = req.body || {};
     if (!Array.isArray(leadIds) || leadIds.length === 0) {
       return res.status(400).json({ success: false, error: 'Please select at least one lead to decline.' });
@@ -1574,14 +1632,14 @@ portalRouter.post('/admin/management-leads/bulk-decline', requirePortalAuth, req
     const result = dbManager.bulkDeclineManagementLeads(leadIds, adminUser, reason);
     return res.status(200).json(result);
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error declining selected leads.' });
+    return handleCrmRouteError(res, err, 'Error declining selected leads.');
   }
 });
 
 // Bulk Delete Leads
 portalRouter.post('/admin/management-leads/bulk-delete', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const { leadIds } = req.body || {};
     if (!Array.isArray(leadIds) || leadIds.length === 0) {
       return res.status(400).json({ success: false, error: 'Please select at least one lead to delete.' });
@@ -1603,7 +1661,7 @@ portalRouter.post('/admin/management-leads/bulk-delete', requirePortalAuth, requ
     const result = dbManager.bulkDeleteManagementLeads(leadIds, adminUser);
     return res.status(200).json(result);
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error deleting selected leads.' });
+    return handleCrmRouteError(res, err, 'Error deleting selected leads.');
   }
 });
 
@@ -1631,13 +1689,13 @@ portalRouter.get('/admin/management-leads/:id', requirePortalAuth, requireAdminA
     }
     return res.status(200).json({ success: true, ...result });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error fetching lead detail.' });
+    return handleCrmRouteError(res, err, 'Error fetching lead detail.');
   }
 });
 
 portalRouter.patch('/admin/management-leads/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const supabase = getSupabaseAdmin();
     if (supabase) {
       const result = await updateManagementLeadInSupabase(supabase, req.params.id, req.body, adminUser);
@@ -1657,13 +1715,13 @@ portalRouter.patch('/admin/management-leads/:id', requirePortalAuth, requireAdmi
     }
     return res.status(200).json({ success: true, lead: result.lead });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error updating management lead.' });
+    return handleCrmRouteError(res, err, 'Error updating management lead.');
   }
 });
 
 portalRouter.post('/admin/management-leads/:id/approve', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const supabase = getSupabaseAdmin();
     if (supabase) {
       const result = await approveManagementLeadInSupabase(supabase, req.params.id, adminUser);
@@ -1683,16 +1741,16 @@ portalRouter.post('/admin/management-leads/:id/approve', requirePortalAuth, requ
     }
     return res.status(200).json({ success: true, lead: result.lead, message: 'Lead approved for onboarding.' });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error approving lead.' });
+    return handleCrmRouteError(res, err, 'Error approving lead.');
   }
 });
 
 portalRouter.post('/admin/management-leads/:id/invite', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const supabase = getSupabaseAdmin();
     if (supabase) {
-      const result = await inviteManagementLeadInSupabase(supabase, req.params.id);
+      const result = await inviteManagementLeadInSupabase(supabase, req.params.id, adminUser);
       return res.status(200).json({
         success: true,
         inviteLink: result.inviteLink,
@@ -1720,13 +1778,13 @@ portalRouter.post('/admin/management-leads/:id/invite', requirePortalAuth, requi
       message: 'Client portal invitation generated successfully.',
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error issuing invitation.' });
+    return handleCrmRouteError(res, err, 'Error issuing invitation.');
   }
 });
 
 portalRouter.post('/admin/management-leads/:id/decline', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const { reason } = req.body || {};
     const supabase = getSupabaseAdmin();
     if (supabase) {
@@ -1747,13 +1805,13 @@ portalRouter.post('/admin/management-leads/:id/decline', requirePortalAuth, requ
     }
     return res.status(200).json({ success: true, lead: result.lead, message: 'Lead declined.' });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error declining lead.' });
+    return handleCrmRouteError(res, err, 'Error declining lead.');
   }
 });
 
 portalRouter.delete('/admin/management-leads/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const supabase = getSupabaseAdmin();
     if (supabase) {
       const result = await deleteManagementLeadInSupabase(supabase, req.params.id, adminUser);
@@ -1773,72 +1831,18 @@ portalRouter.delete('/admin/management-leads/:id', requirePortalAuth, requireAdm
     }
     return res.status(200).json({ success: true, message: result.message });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error deleting lead.' });
+    return handleCrmRouteError(res, err, 'Error deleting lead.');
   }
 });
 
 portalRouter.post('/admin/management-leads/:id/services', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const supabase = getSupabaseAdmin();
 
     if (supabase) {
-      const { data: lead, error: leadErr } = await supabase
-        .from('management_leads')
-        .select(CANONICAL_LEAD_COLUMNS)
-        .eq('id', req.params.id)
-        .maybeSingle();
-
-      if (leadErr || !lead) {
-        return res.status(404).json({ success: false, error: 'Lead not found in Supabase.' });
-      }
-
-      let clientId = lead.converted_client_id;
-      if (!clientId) {
-        const { data: client } = await supabase.from('client_profiles').select('id').eq('email', lead.email.toLowerCase().trim()).maybeSingle();
-        if (client) clientId = client.id;
-      }
-
-      if (!clientId) {
-        return res.status(400).json({ success: false, error: 'Lead must be converted to a client before attaching management services.' });
-      }
-
-      const { serviceType, agreedPriceCents, billingInterval, domain, scopeNotes, startDate } = req.body || {};
-      const { data: newSrv, error: srvErr } = await supabase
-        .from('management_services')
-        .insert({
-          client_id: clientId,
-          lead_id: lead.id,
-          service_type: serviceType || lead.service_interested || 'Managed Hosting',
-          agreed_price_cents: Number(agreedPriceCents) || 20000,
-          billing_interval: billingInterval || 'monthly',
-          domain: domain || (lead.metadata as any)?.websiteUrl || null,
-          scope_notes: scopeNotes || '',
-          start_date: startDate ? startDate.split('T')[0] : new Date().toISOString().split('T')[0],
-          service_status: 'active',
-        })
-        .select()
-        .single();
-
-      if (srvErr) throw srvErr;
-
-      return res.status(201).json({
-        success: true,
-        service: {
-          id: newSrv.id,
-          clientId: newSrv.client_id,
-          leadId: newSrv.lead_id,
-          serviceType: newSrv.service_type,
-          serviceStatus: newSrv.service_status,
-          agreedPriceCents: newSrv.agreed_price_cents,
-          billingInterval: newSrv.billing_interval,
-          domain: newSrv.domain,
-          scopeNotes: newSrv.scope_notes,
-          startDate: newSrv.start_date,
-          createdAt: newSrv.created_at,
-          updatedAt: newSrv.updated_at,
-        },
-      });
+      const service = await updateManagementLeadServicesInSupabase(supabase, req.params.id, req.body || {}, adminUser);
+      return res.status(201).json({ success: true, service });
     }
 
     if (process.env.NODE_ENV === 'production') {
@@ -1876,7 +1880,77 @@ portalRouter.post('/admin/management-leads/:id/services', requirePortalAuth, req
 
     return res.status(201).json({ success: true, service: result.service });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error attaching service.' });
+    return handleCrmRouteError(res, err, 'Error attaching service.');
+  }
+});
+
+portalRouter.get('/admin/management-leads/:id/activities', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const activities = await getLeadActivitiesFromSupabase(supabase, { leadId: req.params.id });
+      return res.status(200).json({ success: true, activities });
+    }
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+    const activities = dbManager
+      .getAuditLogs()
+      .filter((a: any) => a.targetId === req.params.id)
+      .slice(0, 40);
+    return res.status(200).json({ success: true, activities });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error fetching lead activities.');
+  }
+});
+
+portalRouter.post('/admin/management-leads/:id/activities', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = getAdminActorFromReq(req);
+    const { action, description, metadata } = req.body || {};
+    if (!action || !description) {
+      return res.status(400).json({ success: false, error: 'Activity action and description are required.' });
+    }
+
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const activity = await createLeadActivityInSupabase(supabase, {
+        leadId: req.params.id,
+        targetType: 'management_lead',
+        targetId: req.params.id,
+        action,
+        description,
+        category: 'crm',
+        metadata,
+        actor: adminUser,
+        ipAddress: req.ip || null,
+      });
+      return res.status(201).json({ success: true, activity });
+    }
+
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+
+    const entry = dbManager.addAuditLog({
+      actorId: adminUser.id,
+      actorName: adminUser.fullName,
+      actorRole: 'admin',
+      targetType: 'lead' as any,
+      targetId: req.params.id,
+      action,
+      description,
+      metadata,
+    });
+    return res.status(201).json({ success: true, activity: entry });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error recording lead activity.');
   }
 });
 
@@ -1910,53 +1984,43 @@ portalRouter.get('/admin/assignable-admins', requirePortalAuth, requireAdminAuth
 
     return res.status(200).json({ success: true, admins: activeAdmins });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error fetching assignable administrators.' });
+    return handleCrmRouteError(res, err, 'Error fetching assignable administrators.');
   }
 });
 
 portalRouter.post('/admin/services', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
-    const { clientId, serviceType, agreedPriceCents, billingInterval, domain, scopeNotes, startDate, serviceStatus } = req.body || {};
+    const adminUser = getAdminActorFromReq(req);
+    const { clientId, packageId, serviceType, agreedPriceCents, packagePriceCents, billingInterval, domain, scopeNotes, startDate, serviceStatus } = req.body || {};
     if (!clientId) {
       return res.status(400).json({ success: false, error: 'Client ID is required.' });
     }
 
     const supabase = getSupabaseAdmin();
     if (supabase) {
-      const { data: newSrv, error: srvErr } = await supabase
-        .from('management_services')
-        .insert({
-          client_id: clientId,
-          service_type: serviceType || 'Systems Management',
-          agreed_price_cents: Number(agreedPriceCents) || 500000,
-          billing_interval: billingInterval || 'monthly',
-          domain: domain || null,
-          scope_notes: scopeNotes || '',
-          start_date: startDate ? startDate.split('T')[0] : new Date().toISOString().split('T')[0],
-          service_status: serviceStatus || 'active',
-        })
-        .select()
-        .single();
-
-      if (srvErr) throw srvErr;
-
-      return res.status(201).json({
-        success: true,
-        service: {
-          id: newSrv.id,
-          clientId: newSrv.client_id,
-          leadId: newSrv.lead_id,
-          serviceType: newSrv.service_type,
-          serviceStatus: newSrv.service_status,
-          agreedPriceCents: newSrv.agreed_price_cents,
-          billingInterval: newSrv.billing_interval,
-          domain: newSrv.domain,
-          scopeNotes: newSrv.scope_notes,
-          startDate: newSrv.start_date,
-          createdAt: newSrv.created_at,
-          updatedAt: newSrv.updated_at,
+      const service = await createClientServiceInSupabase(
+        supabase,
+        clientId,
+        {
+          packageId,
+          serviceType: serviceType || 'Systems Management',
+          agreedPriceCents,
+          packagePriceCents,
+          billingInterval,
+          domain,
+          scopeNotes,
+          startDate,
+          serviceStatus,
         },
+        adminUser
+      );
+      return res.status(201).json({ success: true, service });
+    }
+
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
       });
     }
 
@@ -1980,7 +2044,7 @@ portalRouter.post('/admin/services', requirePortalAuth, requireAdminAuth, async 
 
     return res.status(201).json({ success: true, service: result.service });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error attaching service.' });
+    return handleCrmRouteError(res, err, 'Error attaching service.');
   }
 });
 
@@ -1990,33 +2054,43 @@ portalRouter.get('/admin/services', requirePortalAuth, requireAdminAuth, async (
     if (supabase) {
       const { data: rows, error: fetchErr } = await supabase
         .from('management_services')
-        .select('*')
+        .select(CANONICAL_MANAGEMENT_SERVICE_COLUMNS)
         .order('created_at', { ascending: false });
 
-      if (!fetchErr && Array.isArray(rows)) {
-        const services = rows.map((s: any) => ({
-          id: s.id,
-          clientId: s.client_id,
-          leadId: s.lead_id,
-          serviceType: s.service_type,
-          serviceStatus: s.service_status,
-          agreedPriceCents: s.agreed_price_cents,
-          billingInterval: s.billing_interval,
-          domain: s.domain,
-          scopeNotes: s.scope_notes,
-          startDate: s.start_date,
-          endDate: s.end_date,
-          createdAt: s.created_at,
-          updatedAt: s.updated_at,
-        }));
-        return res.status(200).json({ success: true, services });
-      }
+      if (fetchErr) throw fetchErr;
+      const services = (rows || []).map((s: any) => ({
+        id: s.id,
+        clientId: s.client_id,
+        packageId: s.package_id || null,
+        leadId: s.metadata?.leadId || null,
+        serviceType: s.service_type,
+        serviceStatus: s.service_status,
+        agreedPriceCents: Number(s.agreed_price_cents) || 0,
+        packagePriceCents: Number(s.package_price_cents) || 0,
+        billingInterval: s.billing_interval,
+        billingFrequency: s.billing_frequency,
+        domain: s.domain || null,
+        scopeNotes: s.metadata?.scopeNotes || '',
+        startDate: s.start_date,
+        nextRenewalDate: s.next_renewal_date || null,
+        metadata: s.metadata || {},
+        createdAt: s.created_at,
+        updatedAt: s.updated_at,
+      }));
+      return res.status(200).json({ success: true, services });
+    }
+
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
     }
 
     const services = (dbManager as any).data.managementServices || [];
     return res.status(200).json({ success: true, services });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error fetching services.' });
+    return handleCrmRouteError(res, err, 'Error fetching services.');
   }
 });
 
@@ -2036,46 +2110,34 @@ portalRouter.get('/admin/crm/activities', requirePortalAuth, requireAdminAuth, a
     const clientId = req.query.clientId as string | undefined;
     const supabase = getSupabaseAdmin();
     if (!supabase) {
+      if (process.env.NODE_ENV === 'test') {
+        let logs = dbManager.getAuditLogs();
+        if (leadId) {
+          logs = logs.filter((l: any) => l.targetId === leadId);
+        } else if (clientId) {
+          logs = logs.filter((l: any) => l.targetId === clientId);
+        }
+        const activities = logs.slice(0, 40).map((a: any) => ({
+          id: a.id,
+          timestamp: a.timestamp,
+          actorName: a.actorName || 'Administrator',
+          action: a.action,
+          description: a.description,
+          type: a.targetType || 'crm',
+          metadata: a.metadata || {},
+        }));
+        return res.status(200).json({ success: true, activities });
+      }
       return res.status(503).json({
         success: false,
         error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
       });
     }
 
-    let query = supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(40);
-    if (leadId) {
-      query = query.eq('target_id', leadId);
-    } else if (clientId) {
-      query = query.eq('target_id', clientId);
-    }
-
-    const { data: logs, error: logErr } = await query;
-    if (!logErr && logs && logs.length > 0) {
-      const activities = logs.map((a: any) => ({
-        id: a.id,
-        timestamp: a.created_at,
-        actorName: a.actor_name || 'Administrator',
-        action: a.action,
-        description: a.description,
-        type: a.target_type || a.category || 'crm',
-      }));
-      return res.status(200).json({ success: true, activities });
-    }
-
-    let notifQuery = supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(30);
-    if (clientId) notifQuery = notifQuery.eq('client_id', clientId);
-    const { data: notifs } = await notifQuery;
-    const activities = (notifs || []).map((l: any) => ({
-      id: l.id,
-      timestamp: l.created_at,
-      actorName: l.role === 'admin' ? 'Administrator' : 'Customer',
-      action: l.title,
-      description: l.message,
-      type: l.type || 'system',
-    }));
+    const activities = await getLeadActivitiesFromSupabase(supabase, { leadId, clientId, limit: 40 });
     return res.status(200).json({ success: true, activities });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error fetching activities.' });
+    return handleCrmRouteError(res, err, 'Error fetching activities.');
   }
 });
 

@@ -2,6 +2,11 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+import {
+  CanonicalPipelineStage,
+  normalizeToCanonicalStage,
+  sanitizeLeadMetadata,
+} from './crmAdapter.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -277,15 +282,7 @@ export interface WebhookEventLog {
   error?: string;
 }
 
-export type ManagementLeadStatus =
-  | 'new'
-  | 'contacted'
-  | 'discussion'
-  | 'awaiting_agreement'
-  | 'approved'
-  | 'invitation_sent'
-  | 'active_client'
-  | 'not_proceeding';
+export type ManagementLeadStatus = CanonicalPipelineStage;
 
 export type AgreementStatus = 'none' | 'drafted' | 'sent' | 'signed';
 export type PaymentStatus = 'none' | 'deposit_pending' | 'paid' | 'waived';
@@ -293,22 +290,33 @@ export type PaymentStatus = 'none' | 'deposit_pending' | 'paid' | 'waived';
 export interface ManagementLead {
   id: string;
   fullName: string;
+  contactName?: string;
   email: string;
   normalizedEmail: string;
   phone: string;
   businessName?: string;
   requestedService: string;
+  serviceInterested?: string;
+  budgetRange?: string;
   websiteUrl?: string;
   requirements: string;
   preferredContactMethod?: string;
   status: ManagementLeadStatus;
+  pipelineStage?: ManagementLeadStatus;
   sourcePage: string;
   leadType?: 'management' | 'design' | 'project' | 'general';
   assignedAdminId?: string;
+  assignedTo?: string | null;
   assignedAdminName?: string;
   internalNotes?: string;
+  notes?: string;
   agreementStatus: AgreementStatus;
   paymentStatus: PaymentStatus;
+  dealValueCents?: number;
+  dealValueRands?: number;
+  probabilityPercent?: number;
+  lostReason?: string;
+  metadata?: Record<string, any>;
   contactedAt?: string;
   approvedAt?: string;
   approvedBy?: string;
@@ -316,7 +324,11 @@ export interface ManagementLead {
   convertedClientId?: string;
   referralCode?: string;
   source?: string;
+  leadSource?: string;
   affiliateId?: string;
+  nextFollowupAt?: string | null;
+  openFollowupsCount?: number;
+  overdueFollowupsCount?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -503,6 +515,7 @@ interface DatabaseSchema {
   affiliatePayouts: AffiliatePayout[];
   affiliateSettings: AffiliateSettings;
   directOrders: DirectOrderRecord[];
+  followups?: any[];
 }
 
 
@@ -625,7 +638,36 @@ export class DatabaseManager {
       directOrders: Array.isArray(data.directOrders) ? data.directOrders : [],
     };
 
-    // Ensure genuine arrays without injecting fabricated seed data
+    // Normalize managementLeads to canonical 7-stage pipeline & sanitize metadata
+    schema.managementLeads = schema.managementLeads.map((l: any) => {
+      const rawStatus = l.status ?? l.pipeline_stage;
+      const stageCheck = normalizeToCanonicalStage(rawStatus);
+      const existingMeta = l.metadata && typeof l.metadata === 'object' ? { ...l.metadata } : {};
+      let canonicalStatus: CanonicalPipelineStage;
+
+      if (stageCheck.valid) {
+        canonicalStatus = stageCheck.canonicalStage;
+        if (stageCheck.legacyStage) {
+          existingMeta.legacy_stage = stageCheck.legacyStage;
+          if (stageCheck.legacyStage === 'invitation_sent' && l.convertedClientId) {
+            canonicalStatus = 'won';
+          }
+        }
+      } else {
+        console.warn(
+          `[dbManager] Unrecognized legacy lead stage "${rawStatus}" on lead ${l.id}; defaulting to 'new' with reconciliation flag.`
+        );
+        existingMeta.legacy_stage_unrecognized = rawStatus ?? null;
+        existingMeta.stage_reconciliation_required = true;
+        canonicalStatus = 'new';
+      }
+
+      return {
+        ...l,
+        status: canonicalStatus,
+        metadata: sanitizeLeadMetadata(existingMeta),
+      };
+    });
 
     // Sanitize and enhance invoices with integer cents arithmetic
     schema.invoices = schema.invoices.map((inv: any) => {
@@ -2168,50 +2210,100 @@ export class DatabaseManager {
   // --- Management Leads & Onboarding Workflows ---
 
   public createManagementLead(data: {
-    fullName: string;
+    fullName?: string;
+    contactName?: string;
     email: string;
-    phone: string;
+    phone?: string;
     businessName?: string;
-    requestedService: string;
+    requestedService?: string;
+    serviceInterested?: string;
+    budgetRange?: string;
     websiteUrl?: string;
-    requirements: string;
+    requirements?: string;
+    notes?: string;
+    internalNotes?: string;
     preferredContactMethod?: string;
     sourcePage?: string;
+    source?: string;
+    leadSource?: string;
+    status?: string;
+    pipelineStage?: string;
+    dealValueCents?: number;
+    probabilityPercent?: number;
+    assignedAdminId?: string | null;
+    assignedTo?: string | null;
     leadType?: 'management' | 'design' | 'project';
     referralCode?: string;
   }): { success: boolean; lead?: ManagementLead; error?: string } {
-    if (!data.fullName?.trim() || !data.email?.trim() || !data.phone?.trim() || !data.requestedService?.trim() || !data.requirements?.trim()) {
-      return { success: false, error: 'Full name, email address, phone/WhatsApp, service, and requirements are mandatory.' };
+    const contactName = (data.fullName || data.contactName || '').trim();
+    const cleanEmail = (data.email || '').toLowerCase().trim();
+    const serviceName = (data.requestedService || data.serviceInterested || 'Managed Hosting').trim();
+    if (!contactName || !cleanEmail) {
+      return { success: false, error: 'Contact name and email address are required.' };
     }
-
-    const cleanEmail = data.email.toLowerCase().trim();
-    if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return { success: false, error: 'Please enter a valid email address.' };
     }
+
+    const stageCheck = normalizeToCanonicalStage(data.pipelineStage || data.status || 'new');
+    if (!stageCheck.valid) {
+      return { success: false, error: stageCheck.error };
+    }
+
+    const dealValueCents =
+      data.dealValueCents !== undefined && data.dealValueCents !== null
+        ? Math.max(0, Math.round(Number(data.dealValueCents) || 0))
+        : 0;
+    const rawProb = data.probabilityPercent;
+    const probabilityPercent =
+      rawProb !== undefined && rawProb !== null
+        ? Math.min(100, Math.max(0, Math.round(Number(rawProb))))
+        : stageCheck.canonicalStage === 'lost'
+        ? 0
+        : stageCheck.canonicalStage === 'won'
+        ? 100
+        : 20;
+
+    const assignedId = data.assignedAdminId ?? data.assignedTo ?? null;
+    const assignedUser = assignedId ? this.data.users.find((u) => u.id === assignedId) : undefined;
 
     const now = new Date().toISOString();
     const leadId = `lead_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
     const cleanRefCode = data.referralCode ? String(data.referralCode).toUpperCase().trim() : undefined;
+    const resolvedSource = cleanRefCode
+      ? 'affiliate'
+      : String(data.leadSource || data.source || 'direct').trim().toLowerCase() || 'direct';
 
     const newLead: ManagementLead = {
       id: leadId,
-      fullName: data.fullName.trim(),
+      fullName: contactName,
+      contactName,
       email: cleanEmail,
       normalizedEmail: cleanEmail,
-      phone: data.phone.trim(),
+      phone: (data.phone || '').trim(),
       businessName: data.businessName?.trim() || undefined,
-      requestedService: data.requestedService.trim(),
+      requestedService: serviceName,
+      serviceInterested: serviceName,
+      budgetRange: data.budgetRange?.trim() || undefined,
+      dealValueCents,
+      dealValueRands: Math.round(dealValueCents / 100),
+      probabilityPercent,
       websiteUrl: data.websiteUrl?.trim() || undefined,
-      requirements: data.requirements.trim(),
+      requirements: (data.requirements || '').trim(),
       preferredContactMethod: data.preferredContactMethod || 'Email',
-      status: 'new',
+      status: stageCheck.canonicalStage,
+      pipelineStage: stageCheck.canonicalStage,
+      assignedAdminId: assignedId || undefined,
+      assignedAdminName: assignedUser?.fullName || undefined,
       sourcePage: data.sourcePage || '/managed-hosting',
       leadType: data.leadType || 'management',
-      internalNotes: '',
+      internalNotes: data.internalNotes ?? data.notes ?? '',
+      notes: data.internalNotes ?? data.notes ?? '',
       agreementStatus: 'none',
       paymentStatus: 'none',
       referralCode: cleanRefCode,
-      source: cleanRefCode ? 'affiliate' : 'direct',
+      source: resolvedSource,
+      leadSource: resolvedSource,
       createdAt: now,
       updatedAt: now,
     };
@@ -2225,8 +2317,8 @@ export class DatabaseManager {
       targetType: 'lead' as any,
       targetId: newLead.id,
       action: 'MANAGEMENT_LEAD_SUBMITTED',
-      description: `New Management inquiry submitted by ${newLead.fullName} for ${newLead.requestedService}`,
-      metadata: { requestedService: newLead.requestedService, businessName: newLead.businessName },
+      description: `New lead created for ${newLead.fullName} (${newLead.requestedService})`,
+      metadata: { requestedService: newLead.requestedService, businessName: newLead.businessName, toStage: newLead.status },
     });
 
     this.save();
@@ -2365,6 +2457,7 @@ export class DatabaseManager {
   public getAllManagementLeads(query?: {
     search?: string;
     status?: string;
+    source?: string;
     sortBy?: string;
     sortOrder?: 'asc' | 'desc';
     page?: number;
@@ -2386,7 +2479,12 @@ export class DatabaseManager {
     }
 
     if (query?.status && query.status !== 'all') {
-      leads = leads.filter((l) => l.status === query.status);
+      const stageCheck = normalizeToCanonicalStage(query.status);
+      if (stageCheck.valid) {
+        leads = leads.filter((l) => l.status === stageCheck.canonicalStage);
+      } else {
+        leads = [];
+      }
     }
 
     if ((query as any)?.source === 'affiliate') {
@@ -2405,22 +2503,93 @@ export class DatabaseManager {
       return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * sortOrder;
     });
 
+    const normalizedAll = this.data.managementLeads.map((l: any) => {
+      const check = normalizeToCanonicalStage(l.status || l.pipelineStage);
+      return { ...l, status: check.valid ? check.canonicalStage : 'new' };
+    });
+
     const page = Math.max(1, query?.page || 1);
     const limit = Math.max(1, query?.limit || 20);
     const totalCount = leads.length;
     const startIndex = (page - 1) * limit;
     const paginated = leads.slice(startIndex, startIndex + limit).map((l: any) => {
+      const check = normalizeToCanonicalStage(l.status || l.pipelineStage);
+      const canonicalStatus = check.valid ? check.canonicalStage : 'new';
       let affName = l.affiliateName;
       if (!affName && l.affiliateId) {
         const aff = this.data.affiliates.find((a) => a.id === l.affiliateId);
         if (aff) affName = aff.fullName;
       }
+      const assignedUser = l.assignedAdminId ? this.data.users.find((u) => u.id === l.assignedAdminId) : null;
+      const dealCents = Math.max(0, Math.round(Number(l.dealValueCents) || 0));
+      const probPct =
+        l.probabilityPercent !== undefined && l.probabilityPercent !== null
+          ? Math.min(100, Math.max(0, Math.round(Number(l.probabilityPercent))))
+          : canonicalStatus === 'lost'
+          ? 0
+          : canonicalStatus === 'won'
+          ? 100
+          : 20;
+      const leadFollowups = (this.data.followups || []).filter(
+        (f: any) => f.leadId === l.id && !f.completed && f.status !== 'completed' && f.status !== 'cancelled'
+      );
+      const nextFollowupAt =
+        leadFollowups.length > 0
+          ? leadFollowups
+              .map((f: any) => f.scheduledAt)
+              .filter(Boolean)
+              .sort()[0] || null
+          : null;
+      const nowMs = Date.now();
+      const overdueFollowupsCount = leadFollowups.filter(
+        (f: any) => f.scheduledAt && new Date(f.scheduledAt).getTime() < nowMs
+      ).length;
+
       return {
         ...l,
+        contactName: l.contactName || l.fullName,
+        serviceInterested: l.serviceInterested || l.requestedService,
+        status: canonicalStatus,
+        pipelineStage: canonicalStatus,
+        dealValueCents: dealCents,
+        dealValueRands: Math.round(dealCents / 100),
+        probabilityPercent: probPct,
+        assignedTo: l.assignedAdminId || null,
+        assignedAdminName: l.assignedAdminName || assignedUser?.fullName || null,
         affiliateName: affName || null,
-        source: (l.affiliateId || l.referralCode || l.source === 'affiliate') ? 'affiliate' : 'direct',
+        source: (l.affiliateId || l.referralCode || l.source === 'affiliate') ? 'affiliate' : (l.source || 'direct'),
+        leadSource: (l.affiliateId || l.referralCode || l.source === 'affiliate') ? 'affiliate' : (l.source || 'direct'),
+        nextFollowupAt,
+        openFollowupsCount: leadFollowups.length,
+        overdueFollowupsCount,
       };
     });
+
+    let openPipelineCount = 0;
+    let openPipelineValueCents = 0;
+    let wonDealValueCents = 0;
+    let weightedPipelineValueCents = 0;
+    const openLeadIds = new Set<string>();
+    for (const l of normalizedAll) {
+      const dealCents = Math.max(0, Math.round(Number(l.dealValueCents) || 0));
+      const probPct =
+        l.probabilityPercent !== undefined && l.probabilityPercent !== null
+          ? Math.min(100, Math.max(0, Math.round(Number(l.probabilityPercent))))
+          : 20;
+      if (l.status === 'won') {
+        wonDealValueCents += dealCents;
+      } else if (l.status !== 'lost') {
+        openPipelineCount++;
+        openPipelineValueCents += dealCents;
+        weightedPipelineValueCents += Math.round((dealCents * probPct) / 100);
+        openLeadIds.add(l.id);
+      }
+    }
+    const leadsRequiringFollowupCount = new Set(
+      (this.data.followups || [])
+        .filter((f: any) => f.leadId && openLeadIds.has(f.leadId) && !f.completed && f.status !== 'completed' && f.status !== 'cancelled')
+        .map((f: any) => f.leadId)
+    ).size;
 
     return {
       leads: paginated,
@@ -2428,11 +2597,22 @@ export class DatabaseManager {
       page,
       totalPages: Math.ceil(totalCount / limit),
       metrics: {
-        totalLeads: this.data.managementLeads.length,
-        newLeads: this.data.managementLeads.filter((l) => l.status === 'new').length,
-        discussionLeads: this.data.managementLeads.filter((l) => l.status === 'discussion' || l.status === 'contacted').length,
-        approvedLeads: this.data.managementLeads.filter((l) => l.status === 'approved').length,
-        activeClients: this.data.managementLeads.filter((l) => l.status === 'active_client').length,
+        totalLeads: normalizedAll.length,
+        openPipelineCount,
+        newLeads: normalizedAll.filter((l) => l.status === 'new').length,
+        contactedLeads: normalizedAll.filter((l) => l.status === 'contacted').length,
+        discoveryLeads: normalizedAll.filter((l) => l.status === 'discovery').length,
+        proposalLeads: normalizedAll.filter((l) => l.status === 'proposal').length,
+        negotiationLeads: normalizedAll.filter((l) => l.status === 'negotiation').length,
+        wonLeads: normalizedAll.filter((l) => l.status === 'won').length,
+        lostLeads: normalizedAll.filter((l) => l.status === 'lost').length,
+        leadsRequiringFollowupCount,
+        openPipelineValueCents,
+        wonDealValueCents,
+        weightedPipelineValueCents,
+        discussionLeads: normalizedAll.filter((l) => l.status === 'discovery' || l.status === 'contacted').length,
+        approvedLeads: normalizedAll.filter((l) => l.status === 'proposal').length,
+        activeClients: normalizedAll.filter((l) => l.status === 'won').length,
       },
     };
   }
@@ -2441,46 +2621,127 @@ export class DatabaseManager {
     const lead = this.data.managementLeads.find((l) => l.id === id);
     if (!lead) return null;
 
+    const stageCheck = normalizeToCanonicalStage(lead.status || (lead as any).pipelineStage);
+    const canonicalStatus = stageCheck.valid ? stageCheck.canonicalStage : 'new';
+    const assignedUser = lead.assignedAdminId ? this.data.users.find((u) => u.id === lead.assignedAdminId) : null;
+    const dealCents = Math.max(0, Math.round(Number(lead.dealValueCents) || 0));
+    const probPct =
+      lead.probabilityPercent !== undefined && lead.probabilityPercent !== null
+        ? Math.min(100, Math.max(0, Math.round(Number(lead.probabilityPercent))))
+        : canonicalStatus === 'lost'
+        ? 0
+        : canonicalStatus === 'won'
+        ? 100
+        : 20;
+
+    const hydratedLead = {
+      ...lead,
+      contactName: (lead as any).contactName || lead.fullName,
+      serviceInterested: (lead as any).serviceInterested || lead.requestedService,
+      status: canonicalStatus,
+      pipelineStage: canonicalStatus,
+      dealValueCents: dealCents,
+      dealValueRands: Math.round(dealCents / 100),
+      probabilityPercent: probPct,
+      assignedAdminName: lead.assignedAdminName || assignedUser?.fullName || null,
+      assignedAdmin: assignedUser
+        ? { id: assignedUser.id, fullName: assignedUser.fullName, email: assignedUser.email, role: assignedUser.role }
+        : null,
+    };
+
     const client = lead.convertedClientId
       ? this.data.clients.find((c) => c.id === lead.convertedClientId)
       : this.data.clients.find((c) => c.email.toLowerCase() === lead.email.toLowerCase());
 
     const invitations = this.data.invitations.filter((i) => i.leadId === lead.id || (client && i.clientId === client.id));
     const services = client ? this.data.managementServices.filter((s) => s.clientId === client.id) : [];
+    const invoices = client ? this.data.invoices.filter((inv) => inv.clientId === client.id) : [];
+    const followups = (this.data.followups || []).filter((f: any) => f.leadId === lead.id);
+    const allLogs = this.data.auditLogs.filter((a: any) => a.targetId === lead.id);
+    const stageHistory = allLogs
+      .filter((a: any) => a.action === 'LEAD_STATUS_UPDATED' || a.action === 'LEAD_STAGE_UPDATED')
+      .map((a: any) => ({
+        id: a.id,
+        leadId: lead.id,
+        fromStage: a.metadata?.oldStatus || a.metadata?.previousStage || null,
+        toStage: a.metadata?.newStatus || a.metadata?.newStage || canonicalStatus,
+        previous_stage: a.metadata?.oldStatus || a.metadata?.previousStage || null,
+        new_stage: a.metadata?.newStatus || a.metadata?.newStage || canonicalStatus,
+        changedBy: a.actorId || null,
+        reason: a.metadata?.reason || null,
+        actorName: a.actorName || 'Administrator',
+        actor_name: a.actorName || 'Administrator',
+        createdAt: a.timestamp,
+        created_at: a.timestamp,
+      }));
+    const activities = allLogs.filter(
+      (a: any) => a.action !== 'LEAD_STATUS_UPDATED' && a.action !== 'LEAD_STAGE_UPDATED'
+    );
+    const affiliate = lead.affiliateId
+      ? this.data.affiliates.find((a) => a.id === lead.affiliateId) || null
+      : null;
 
     return {
-      lead,
+      lead: hydratedLead,
       client: client || null,
       invitations,
+      invitation: invitations[0] || null,
       services,
+      invoices,
+      followups,
+      stageHistory,
+      activities,
+      affiliate,
     };
   }
 
   public updateManagementLead(
     id: string,
-    updates: Partial<ManagementLead>,
+    updates: Partial<ManagementLead> & {
+      status?: string;
+      pipelineStage?: string;
+      pipeline_stage?: string;
+      contactName?: string;
+      serviceInterested?: string;
+      notes?: string;
+      reason?: string;
+      assignedTo?: string | null;
+      leadSource?: string;
+    },
     adminUser: { id: string; fullName: string }
   ): { success: boolean; lead?: ManagementLead; error?: string } {
     const lead = this.data.managementLeads.find((l) => l.id === id);
     if (!lead) return { success: false, error: 'Lead not found.' };
 
+    const rawStage = updates.status ?? updates.pipelineStage ?? updates.pipeline_stage;
+    let nextStatus: CanonicalPipelineStage | undefined;
+    let legacyStageRecorded: string | undefined;
+
+    if (rawStage !== undefined && rawStage !== null && String(rawStage).trim() !== '') {
+      const stageCheck = normalizeToCanonicalStage(rawStage);
+      if (!stageCheck.valid) {
+        return { success: false, error: stageCheck.error };
+      }
+      nextStatus = stageCheck.canonicalStage;
+      legacyStageRecorded = stageCheck.legacyStage;
+    }
+
     const oldStatus = lead.status;
+    const oldProbability = lead.probabilityPercent;
+    const oldConvertedClientId = lead.convertedClientId;
     const now = new Date().toISOString();
 
-    if (updates.status) lead.status = updates.status;
-    if (updates.internalNotes !== undefined) lead.internalNotes = updates.internalNotes;
-    if (updates.agreementStatus) lead.agreementStatus = updates.agreementStatus;
-    if (updates.paymentStatus) lead.paymentStatus = updates.paymentStatus;
-    if (updates.assignedAdminId) {
-      lead.assignedAdminId = updates.assignedAdminId;
-      lead.assignedAdminName = updates.assignedAdminName || adminUser.fullName;
-    }
-    if (updates.contactedAt) lead.contactedAt = updates.contactedAt;
-    lead.updatedAt = now;
-
-    if (updates.status === 'active_client') {
-      const cleanEmail = lead.email.toLowerCase().trim();
-      let client = this.data.clients.find((c) => c.email.toLowerCase() === cleanEmail);
+    if (nextStatus === 'won') {
+      const cleanEmail = (updates.email || lead.email || '').toLowerCase().trim();
+      let client = oldConvertedClientId
+        ? this.data.clients.find((c) => c.id === oldConvertedClientId)
+        : undefined;
+      if (!client && !cleanEmail) {
+        return { success: false, error: 'Cannot convert lead to client profile without a valid email address.' };
+      }
+      if (!client) {
+        client = this.data.clients.find((c) => c.email.toLowerCase().trim() === cleanEmail);
+      }
       if (!client) {
         const clientId = `cli_${crypto.randomBytes(6).toString('hex')}`;
         client = {
@@ -2497,20 +2758,98 @@ export class DatabaseManager {
           updatedAt: now,
         };
         this.data.clients.unshift(client);
+      } else if (client.status === 'Lead') {
+        client.status = 'Active';
+        client.updatedAt = now;
       }
-      lead.convertedClientId = client.id;
+      lead.convertedClientId = oldConvertedClientId || client.id;
     }
 
-    if (updates.status && updates.status !== oldStatus) {
+    if (nextStatus) {
+      lead.status = nextStatus;
+      (lead as any).pipelineStage = nextStatus;
+      if (nextStatus === 'won' && updates.probabilityPercent === undefined) lead.probabilityPercent = 100;
+      if (nextStatus === 'lost' && updates.probabilityPercent === undefined) lead.probabilityPercent = 0;
+    }
+    if (legacyStageRecorded) {
+      lead.metadata = sanitizeLeadMetadata({ ...(lead.metadata || {}), legacy_stage: legacyStageRecorded });
+    }
+    if (updates.fullName !== undefined || updates.contactName !== undefined) {
+      const nextName = String(updates.fullName ?? updates.contactName ?? '').trim();
+      if (nextName) {
+        lead.fullName = nextName;
+        (lead as any).contactName = nextName;
+      }
+    }
+    if (updates.businessName !== undefined) lead.businessName = updates.businessName?.trim() || undefined;
+    if (updates.email !== undefined && String(updates.email).trim()) {
+      lead.email = String(updates.email).toLowerCase().trim();
+      lead.normalizedEmail = lead.email;
+    }
+    if (updates.phone !== undefined) lead.phone = String(updates.phone || '').trim();
+    if (updates.requestedService !== undefined || updates.serviceInterested !== undefined) {
+      const svc = String(updates.requestedService ?? updates.serviceInterested ?? '').trim();
+      if (svc) {
+        lead.requestedService = svc;
+        (lead as any).serviceInterested = svc;
+      }
+    }
+    if (updates.budgetRange !== undefined) (lead as any).budgetRange = updates.budgetRange?.trim() || undefined;
+    if (updates.websiteUrl !== undefined) lead.websiteUrl = updates.websiteUrl?.trim() || undefined;
+    if (updates.requirements !== undefined) lead.requirements = String(updates.requirements || '').trim();
+    if (updates.preferredContactMethod !== undefined) lead.preferredContactMethod = updates.preferredContactMethod;
+    if (updates.source !== undefined || updates.leadSource !== undefined) {
+      const src = String(updates.source ?? updates.leadSource ?? '').trim().toLowerCase();
+      if (src) {
+        lead.source = src;
+        (lead as any).leadSource = src;
+      }
+    }
+    if (updates.internalNotes !== undefined || updates.notes !== undefined) {
+      const noteText = String(updates.internalNotes ?? updates.notes ?? '');
+      lead.internalNotes = noteText;
+      (lead as any).notes = noteText;
+    }
+    if (updates.agreementStatus) lead.agreementStatus = updates.agreementStatus;
+    if (updates.paymentStatus) lead.paymentStatus = updates.paymentStatus;
+    if (updates.dealValueCents !== undefined) {
+      lead.dealValueCents = Math.max(0, Math.round(Number(updates.dealValueCents) || 0));
+      (lead as any).dealValueRands = Math.round(lead.dealValueCents / 100);
+    }
+    if (updates.probabilityPercent !== undefined) {
+      lead.probabilityPercent = Math.min(100, Math.max(0, Math.round(Number(updates.probabilityPercent))));
+    }
+    if (updates.lostReason !== undefined || updates.reason !== undefined) {
+      const lr = String(updates.lostReason ?? updates.reason ?? '').trim();
+      if (lr) {
+        lead.lostReason = lr;
+        lead.metadata = sanitizeLeadMetadata({ ...(lead.metadata || {}), lostReason: lr });
+      }
+    }
+    if (updates.assignedAdminId !== undefined || updates.assignedTo !== undefined) {
+      const nextAssigned = updates.assignedAdminId ?? updates.assignedTo;
+      if (!nextAssigned || nextAssigned === 'unassigned') {
+        lead.assignedAdminId = undefined;
+        lead.assignedAdminName = undefined;
+      } else {
+        const adm = this.data.users.find((u) => u.id === nextAssigned);
+        lead.assignedAdminId = nextAssigned;
+        lead.assignedAdminName = updates.assignedAdminName || adm?.fullName || adminUser.fullName;
+      }
+    }
+    if (updates.contactedAt) lead.contactedAt = updates.contactedAt;
+    lead.updatedAt = now;
+
+    if (nextStatus && nextStatus !== oldStatus) {
       this.addAuditLog({
         actorId: adminUser.id,
         actorName: adminUser.fullName,
         actorRole: 'admin',
         targetType: 'lead' as any,
         targetId: lead.id,
-        action: 'LEAD_STATUS_UPDATED',
+        action: 'LEAD_STAGE_UPDATED',
         description: `Updated status for ${lead.fullName} from '${oldStatus}' to '${lead.status}'`,
-        metadata: { oldStatus, newStatus: lead.status },
+        metadata: { oldStatus, newStatus: lead.status, previousProbability: oldProbability, reason: updates.reason || null },
       });
     }
 
@@ -2526,9 +2865,14 @@ export class DatabaseManager {
     if (!lead) return { success: false, error: 'Lead not found.' };
 
     const now = new Date().toISOString();
-    lead.status = 'approved';
+    lead.status = 'proposal';
     lead.approvedAt = now;
     lead.approvedBy = adminUser.fullName;
+    lead.metadata = sanitizeLeadMetadata({
+      ...(lead.metadata || {}),
+      approvedAt: now,
+      approvedBy: adminUser.fullName,
+    });
     lead.updatedAt = now;
 
     this.addAuditLog({
@@ -2553,15 +2897,24 @@ export class DatabaseManager {
     const lead = this.data.managementLeads.find((l) => l.id === id);
     if (!lead) return { success: false, error: 'Lead not found.' };
 
-    if (lead.status !== 'approved' && lead.status !== 'invitation_sent' && lead.status !== 'active_client') {
+    if (!['proposal', 'negotiation', 'won'].includes(lead.status)) {
       return { success: false, error: 'Lead must be reviewed and approved by an administrator before issuing portal access.' };
     }
 
     const now = new Date().toISOString();
-    const cleanEmail = lead.email.toLowerCase().trim();
+    const cleanEmail = (lead.email || '').toLowerCase().trim();
+    if (!cleanEmail) {
+      return { success: false, error: 'Cannot issue client invitation without a valid email address.' };
+    }
 
-    // 1. Locate or create client profile
-    let client = this.data.clients.find((c) => c.email.toLowerCase() === cleanEmail);
+    // 1. Locate existing client profile (prefer existing convertedClientId, else case-insensitive email)
+    //    WITHOUT converting lead to 'won' and WITHOUT duplicating client profiles
+    let client = lead.convertedClientId
+      ? this.data.clients.find((c) => c.id === lead.convertedClientId)
+      : undefined;
+    if (!client) {
+      client = this.data.clients.find((c) => c.email.toLowerCase().trim() === cleanEmail);
+    }
     if (!client) {
       const clientId = `cli_${crypto.randomBytes(6).toString('hex')}`;
       client = {
@@ -2571,44 +2924,16 @@ export class DatabaseManager {
         email: cleanEmail,
         billingEmail: cleanEmail,
         phone: lead.phone,
-        status: 'Active',
+        status: 'Lead',
         portalStatus: 'Invited',
-        internalNotes: `Converted from management lead (${lead.requestedService}). ${lead.internalNotes || ''}`.trim(),
+        internalNotes: `Pending onboarding invitation (${lead.requestedService}). ${lead.internalNotes || ''}`.trim(),
         createdAt: now,
         updatedAt: now,
       };
       this.data.clients.unshift(client);
     }
 
-    lead.convertedClientId = client.id;
-
-    // 2. Provision Management Service if not already attached
-    const existingService = this.data.managementServices.find(
-      (s) => s.clientId === client!.id && s.serviceType.toLowerCase() === lead.requestedService.toLowerCase()
-    );
-
-    if (!existingService) {
-      let defaultPriceCents = 20000;
-      if (lead.requestedService === 'Website Care') defaultPriceCents = 100000;
-      if (lead.requestedService === 'Systems Management') defaultPriceCents = 500000;
-
-      const serviceId = `srv_${crypto.randomBytes(6).toString('hex')}`;
-      this.data.managementServices.unshift({
-        id: serviceId,
-        clientId: client.id,
-        leadId: lead.id,
-        serviceType: lead.requestedService,
-        serviceStatus: 'pending_activation',
-        agreedPriceCents: defaultPriceCents,
-        billingInterval: 'monthly',
-        domain: lead.websiteUrl ? lead.websiteUrl.replace(/^https?:\/\//, '').replace(/\/.*$/, '') : undefined,
-        scopeNotes: lead.requirements,
-        createdAt: now,
-        updatedAt: now,
-      });
-    }
-
-    // 3. Generate secure, expiring single-use invite token (valid for 7 days)
+    // 2. Generate secure, expiring single-use invite token (valid for 7 days)
     const inviteToken = `inv_${crypto.randomBytes(24).toString('hex')}`;
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -2626,8 +2951,12 @@ export class DatabaseManager {
 
     this.data.invitations.unshift(invitationRecord);
 
-    lead.status = 'invitation_sent';
+    // Record invitation timestamp ONLY — never auto-convert lead to 'won' or alter pipeline stage
     lead.invitationSentAt = now;
+    lead.metadata = sanitizeLeadMetadata({
+      ...(lead.metadata || {}),
+      invitationSentAt: now,
+    });
     lead.updatedAt = now;
 
     client.portalStatus = 'Invited';
@@ -2645,7 +2974,7 @@ export class DatabaseManager {
       targetId: invitationRecord.id,
       action: 'CLIENT_INVITATION_ISSUED',
       description: `Issued secure portal invitation to ${cleanEmail} for client ${client.businessName}`,
-      metadata: { inviteToken, expiresAt, leadId: lead.id, clientId: client.id },
+      metadata: { expiresAt, leadId: lead.id, clientId: client.id, stageAtInvite: lead.status },
     });
 
     this.save();
@@ -2666,7 +2995,12 @@ export class DatabaseManager {
       ? `\n[Declined on ${timestamp} by ${adminUser.fullName}: ${reason.trim()}]`
       : `\n[Declined on ${timestamp} by ${adminUser.fullName}]`;
 
-    lead.status = 'not_proceeding';
+    lead.status = 'lost';
+    lead.probabilityPercent = 0;
+    if (reason?.trim()) {
+      lead.lostReason = reason.trim();
+      lead.metadata = sanitizeLeadMetadata({ ...(lead.metadata || {}), lostReason: reason.trim() });
+    }
     lead.internalNotes = (existingNotes + declineNote).trim();
     lead.updatedAt = new Date().toISOString();
 
@@ -2733,7 +3067,12 @@ export class DatabaseManager {
         failedIds.push(id);
         continue;
       }
-      lead.status = 'not_proceeding';
+      lead.status = 'lost';
+      lead.probabilityPercent = 0;
+      if (reason?.trim()) {
+        lead.lostReason = reason.trim();
+        lead.metadata = sanitizeLeadMetadata({ ...(lead.metadata || {}), lostReason: reason.trim() });
+      }
       lead.internalNotes = ((lead.internalNotes || '') + declineNote).trim();
       lead.updatedAt = new Date().toISOString();
       updatedCount++;
@@ -2881,27 +3220,9 @@ export class DatabaseManager {
     client.portalStatus = 'Active';
     client.updatedAt = now;
 
-    // Mark invitation accepted
+    // Mark invitation accepted (portal access activated ONLY; does NOT convert lead to 'won' or activate paid services)
     invitation.status = 'accepted';
     invitation.acceptedAt = now;
-
-    // Update lead status
-    if (invitation.leadId) {
-      const lead = this.data.managementLeads.find((l) => l.id === invitation.leadId);
-      if (lead) {
-        lead.status = 'active_client';
-        lead.updatedAt = now;
-      }
-    }
-
-    // Activate any pending management services for this client
-    this.data.managementServices
-      .filter((s) => s.clientId === client.id && s.serviceStatus === 'pending_activation')
-      .forEach((s) => {
-        s.serviceStatus = 'active';
-        s.startDate = s.startDate || now.split('T')[0];
-        s.updatedAt = now;
-      });
 
     // Create session token for immediate portal entry
     const sessionToken = `tok_${crypto.randomBytes(32).toString('hex')}`;

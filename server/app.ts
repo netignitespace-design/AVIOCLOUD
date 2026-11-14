@@ -18,12 +18,19 @@ import {
   findExistingPaymentByReferenceInSupabase,
   formatSupabasePaymentRecord,
   getInvoiceByIdFromSupabase,
+  recordStageHistoryInSupabase,
+  createLeadActivityInSupabase,
 } from './supabasePortalService.js';
 import { createAutomatedFollowupInSupabase, runFollowupAutomationsAndReminders, isValidUuid } from './followupsService.js';
 import { registerPaystackRoutes } from './paystackRoutes.js';
 import { paystackConfigService } from './paystackConfigService.js';
 import { paystackPaymentGateway } from './paystackPaymentGateway.js';
-import { toCanonicalInsertPayload } from './crmAdapter.js';
+import {
+  CANONICAL_LEAD_COLUMNS,
+  CanonicalLeadRow,
+  toApplicationLead,
+  toCanonicalInsertPayload,
+} from './crmAdapter.js';
 
 dotenv.config();
 
@@ -792,10 +799,10 @@ export function createExpressApp() {
     const { data: sbInserted, error: sbError } = await supabase
       .from('management_leads')
       .insert(payload)
-      .select('id')
+      .select(CANONICAL_LEAD_COLUMNS)
       .single();
 
-    return { data: sbInserted, error: sbError };
+    return { data: sbInserted as CanonicalLeadRow | null, error: sbError };
   }
 
   // ====================================================================
@@ -1250,128 +1257,172 @@ export function createExpressApp() {
         }
       }
 
-      const result = dbManager.createManagementLead({
-        fullName: fullName.trim(),
-        email: emailTrim,
-        phone: phone.trim(),
-        businessName: businessName?.trim() || undefined,
-        requestedService: requestedService.trim(),
-        websiteUrl: websiteUrl?.trim() || undefined,
-        requirements: requirements.trim(),
-        preferredContactMethod: preferredContactMethod || 'Email',
-        sourcePage: sourcePage || '/managed-hosting',
-        referralCode: referralCode ? String(referralCode) : undefined,
-      });
+      let responseLeadId: string | undefined;
+      let responseLead: any;
 
-      if (!result.success) {
-        return res.status(400).json({ success: false, error: result.error });
-      }
-
-      // Attribution lock if referralCode supplied
-      if (referralCode && result.lead) {
-        dbManager.recordAffiliateReferral(String(referralCode), {
-          id: result.lead.id,
-          name: result.lead.fullName,
-          email: result.lead.email,
-          service: result.lead.requestedService,
-        });
-      }
-
-      // If Supabase is configured with privileged service-role key, sync lead to Supabase
+      // Authoritative Supabase persistence when privileged key is configured
       if (isSupabasePrivilegedConfigured()) {
-        try {
-          const supabase = getSupabaseAdmin();
-          if (supabase) {
-            let affId: string | null = null;
-            let affCode: string | null = null;
-            let affName: string | null = null;
-
-            if (referralCode) {
-              const codeStr = String(referralCode).toUpperCase().trim();
-              const { data: affData } = await supabase
-                .from('affiliates')
-                .select('id, referral_code, full_name, status')
-                .eq('referral_code', codeStr)
-                .maybeSingle();
-              if (affData) {
-                affId = affData.id;
-                affCode = affData.referral_code;
-                affName = affData.full_name;
-              }
-            }
-
-            const now = new Date().toISOString();
-            const { data: sbLead, error: sbError } = await safeInsertManagementLead(supabase, {
-              full_name: fullName.trim(),
-              email: emailTrim,
-              phone: phone.trim(),
-              business_name: businessName?.trim() || null,
-              requested_service: requestedService.trim(),
-              website_url: websiteUrl?.trim() || null,
-              requirements: requirements.trim(),
-              preferred_contact_method: preferredContactMethod || 'Email',
-              source_page: sourcePage || '/managed-hosting',
-              status: 'new',
-              lead_type: 'management',
-              affiliate_id: affId,
-              referral_code: affCode,
-              attribution_locked_at: affId ? now : null,
-              source: affId ? 'affiliate' : 'direct',
-            });
-
-            if (sbError) {
-              console.error('Supabase lead write error:', sbError.message);
-              return res.status(500).json({
-                success: false,
-                error: `Unable to save request to Supabase: ${sbError.message}`,
-              });
-            }
-
-            // Record authoritative referral record in Supabase
-            if (affCode && sbLead?.id) {
-              await recordAffiliateReferralInSupabase(supabase, affCode, {
-                id: sbLead.id,
-                name: fullName.trim(),
-                email: emailTrim,
-                service: requestedService.trim(),
-              });
-            }
-
-            // Create persistent admin notification in Supabase
-            await createNotificationInSupabase(supabase, {
-              role: 'admin',
-              type: 'lead',
-              title: affId ? 'New Affiliate-Referred Inquiry' : 'New Management Inquiry',
-              message: `${fullName.trim()} submitted a ${requestedService.trim()} inquiry${affName ? ` (Referred by ${affName})` : ''}.`,
-              link: '/admin/leads',
-            });
-
-            // Automated follow-up trigger (+24 hours, idempotent)
-            if (sbLead?.id) {
-              try {
-                await createAutomatedFollowupInSupabase(supabase, {
-                  automationKey: `lead_new_enquiry:${sbLead.id}`,
-                  recordType: 'lead',
-                  recordId: sbLead.id,
-                  title: `New Enquiry Follow-up: ${businessName?.trim() || fullName.trim()}`,
-                  category: 'sales',
-                  followupType: 'call',
-                  priority: 'high',
-                  scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-                  notes: `Automated 24-hour sales follow-up for new ${requestedService.trim()} enquiry from ${sourcePage || '/managed-hosting'}.`,
-                });
-              } catch (folErr) {
-                console.warn('Notice creating automated follow-up on lead creation:', folErr);
-              }
-            }
-          }
-        } catch (sbErr: any) {
-          console.error('Supabase sync error:', sbErr.message);
-          return res.status(500).json({
+        const supabase = getSupabaseAdmin();
+        if (!supabase) {
+          return res.status(503).json({
             success: false,
-            error: sbErr.message || 'Error saving request to database.',
+            error: 'Database service unavailable: Supabase client could not be initialized.',
           });
         }
+
+        let affId: string | null = null;
+        let affCode: string | null = null;
+        let affName: string | null = null;
+
+        if (referralCode) {
+          const codeStr = String(referralCode).toUpperCase().trim();
+          const { data: affData } = await supabase
+            .from('affiliates')
+            .select('id, referral_code, full_name, email, status')
+            .eq('referral_code', codeStr)
+            .maybeSingle();
+          if (
+            affData &&
+            String(affData.status || '').toLowerCase() === 'approved' &&
+            String(affData.email || '').toLowerCase().trim() !== emailTrim
+          ) {
+            affId = affData.id;
+            affCode = affData.referral_code;
+            affName = affData.full_name;
+          }
+        }
+
+        const now = new Date().toISOString();
+        const { data: sbLead, error: sbError } = await safeInsertManagementLead(supabase, {
+          full_name: fullName.trim(),
+          email: emailTrim,
+          phone: phone.trim(),
+          business_name: businessName?.trim() || null,
+          requested_service: requestedService.trim(),
+          website_url: websiteUrl?.trim() || null,
+          requirements: requirements.trim(),
+          preferred_contact_method: preferredContactMethod || 'Email',
+          source_page: sourcePage || '/managed-hosting',
+          status: 'new',
+          lead_type: 'management',
+          affiliate_id: affId,
+          referral_code: affCode,
+          attribution_locked_at: affId ? now : null,
+          source: affId ? 'affiliate' : 'direct',
+        });
+
+        if (sbError || !sbLead) {
+          console.error('Supabase lead write error:', sbError?.message || 'Unknown error');
+          return res.status(500).json({
+            success: false,
+            error: `Unable to save request to Supabase: ${sbError?.message || 'Insert failed'}`,
+          });
+        }
+
+        responseLeadId = sbLead.id;
+        responseLead = toApplicationLead(sbLead, {
+          affiliate: affId
+            ? { id: affId, full_name: affName || undefined, referral_code: affCode || undefined }
+            : null,
+        });
+
+        // Record initial canonical stage history & CRM activity
+        await recordStageHistoryInSupabase(supabase, {
+          leadId: sbLead.id,
+          fromStage: null,
+          toStage: sbLead.pipeline_stage,
+          changedBy: null,
+          reason: 'Public management inquiry submitted',
+        });
+
+        await createLeadActivityInSupabase(supabase, {
+          leadId: sbLead.id,
+          targetType: 'management_lead',
+          targetId: sbLead.id,
+          action: 'MANAGEMENT_LEAD_SUBMITTED',
+          description: `New management inquiry submitted by ${sbLead.contact_name} for ${sbLead.service_interested}`,
+          category: 'crm',
+          actorName: sbLead.contact_name,
+          actorRole: 'client',
+          metadata: {
+            requestedService: sbLead.service_interested,
+            sourcePage: sourcePage || '/managed-hosting',
+            referralCode: affCode,
+          },
+        });
+
+        // Record authoritative referral record in Supabase
+        if (affCode && sbLead.id) {
+          await recordAffiliateReferralInSupabase(supabase, affCode, {
+            id: sbLead.id,
+            name: fullName.trim(),
+            email: emailTrim,
+            service: requestedService.trim(),
+          });
+        }
+
+        // Create persistent admin notification in Supabase
+        await createNotificationInSupabase(supabase, {
+          role: 'admin',
+          type: 'lead',
+          title: affId ? 'New Affiliate-Referred Inquiry' : 'New Management Inquiry',
+          message: `${fullName.trim()} submitted a ${requestedService.trim()} inquiry${affName ? ` (Referred by ${affName})` : ''}.`,
+          link: '/admin/leads',
+        });
+
+        // Automated follow-up trigger (+24 hours, idempotent)
+        try {
+          await createAutomatedFollowupInSupabase(supabase, {
+            automationKey: `lead_new_enquiry:${sbLead.id}`,
+            recordType: 'lead',
+            recordId: sbLead.id,
+            title: `New Enquiry Follow-up: ${businessName?.trim() || fullName.trim()}`,
+            category: 'sales',
+            followupType: 'call',
+            priority: 'high',
+            scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+            notes: `Automated 24-hour sales follow-up for new ${requestedService.trim()} enquiry from ${sourcePage || '/managed-hosting'}.`,
+          });
+        } catch (folErr) {
+          console.warn('Notice creating automated follow-up on lead creation:', folErr);
+        }
+      } else {
+        if (process.env.NODE_ENV === 'production') {
+          return res.status(503).json({
+            success: false,
+            error: 'Database service unavailable: Supabase is not configured in production.',
+          });
+        }
+
+        const result = dbManager.createManagementLead({
+          fullName: fullName.trim(),
+          email: emailTrim,
+          phone: phone.trim(),
+          businessName: businessName?.trim() || undefined,
+          requestedService: requestedService.trim(),
+          websiteUrl: websiteUrl?.trim() || undefined,
+          requirements: requirements.trim(),
+          preferredContactMethod: preferredContactMethod || 'Email',
+          sourcePage: sourcePage || '/managed-hosting',
+          referralCode: referralCode ? String(referralCode) : undefined,
+        });
+
+        if (!result.success) {
+          return res.status(400).json({ success: false, error: result.error });
+        }
+
+        // Attribution lock if referralCode supplied
+        if (referralCode && result.lead) {
+          dbManager.recordAffiliateReferral(String(referralCode), {
+            id: result.lead.id,
+            name: result.lead.fullName,
+            email: result.lead.email,
+            service: result.lead.requestedService,
+          });
+        }
+
+        responseLeadId = result.lead?.id;
+        responseLead = result.lead;
       }
 
       // Optional transactional email alert via Resend if configured
@@ -1400,8 +1451,8 @@ export function createExpressApp() {
 
       return res.status(200).json({
         success: true,
-        leadId: result.lead?.id,
-        lead: result.lead,
+        leadId: responseLeadId,
+        lead: responseLead,
         message: "Your request has been received. We'll review your requirements and contact you to discuss the next steps.",
       });
     } catch (err: any) {
@@ -1487,130 +1538,173 @@ export function createExpressApp() {
         cleanUrl = urlStr.startsWith('http://') || urlStr.startsWith('https://') ? urlStr : `https://${urlStr}`;
       }
 
-      // Store lead in CRM dbManager
-      const result = dbManager.createDesignLead({
-        fullName: fullName.trim(),
-        email: emailTrim,
-        phone: phone.trim(),
-        businessName: businessName?.trim() || undefined,
-        requestedService: requestedService.trim(),
-        websiteUrl: cleanUrl,
-        requirements: requirements.trim(),
-        preferredContactMethod: preferredContactMethod || 'Email',
-        sourcePage: sourcePage || '/website-design',
-      });
+      let responseLeadId: string | undefined;
+      let responseLead: any;
 
-      if (!result.success) {
-        return res.status(400).json({ success: false, error: result.error });
-      }
-
-      // Attribution lock if referralCode supplied
-      if (referralCode && result.lead) {
-        dbManager.recordAffiliateReferral(String(referralCode), {
-          id: result.lead.id,
-          name: result.lead.fullName,
-          email: result.lead.email,
-          service: result.lead.requestedService,
-        });
-      }
-
-      // If Supabase is configured with privileged service-role key, sync lead to Supabase
+      // Authoritative Supabase persistence when privileged key is configured
       if (isSupabasePrivilegedConfigured()) {
-        try {
-          const supabase = getSupabaseAdmin();
-          if (supabase) {
-            let affId: string | null = null;
-            let affCode: string | null = null;
-            let affName: string | null = null;
-
-            if (referralCode) {
-              const { data: affData } = await supabase
-                .from('affiliates')
-                .select('id, referral_code, full_name, status')
-                .eq('referral_code', String(referralCode).toUpperCase().trim())
-                .maybeSingle();
-              if (affData && affData.status === 'Approved') {
-                affId = affData.id;
-                affCode = affData.referral_code;
-                affName = affData.full_name;
-              }
-            }
-
-            const now = new Date().toISOString();
-            const insertPayload: any = {
-              full_name: fullName.trim(),
-              email: emailTrim,
-              phone: phone.trim(),
-              business_name: businessName?.trim() || null,
-              requested_service: requestedService.trim(),
-              website_url: cleanUrl || null,
-              requirements: requirements.trim(),
-              preferred_contact_method: preferredContactMethod || 'Email',
-              source_page: sourcePage || '/website-design',
-              lead_type: 'design',
-              status: 'new',
-              internal_notes: 'Design inquiry submitted from /website-design',
-              affiliate_id: affId,
-              referral_code: affCode,
-              attribution_locked_at: affId ? now : null,
-              source: affId ? 'affiliate' : 'direct',
-            };
-
-            let { data: sbInserted, error: sbError } = await safeInsertManagementLead(supabase, insertPayload);
-
-            if (sbError) {
-              console.error('Supabase lead write error:', sbError.message);
-              return res.status(500).json({
-                success: false,
-                error: `Unable to save request to Supabase: ${sbError.message}`,
-              });
-            }
-
-            // Record authoritative referral record in Supabase
-            if (affCode && sbInserted?.id) {
-              await recordAffiliateReferralInSupabase(supabase, affCode, {
-                id: sbInserted.id,
-                name: fullName.trim(),
-                email: emailTrim,
-                service: requestedService.trim(),
-              });
-            }
-
-            // Create persistent admin notification in Supabase
-            await createNotificationInSupabase(supabase, {
-              role: 'admin',
-              type: 'lead',
-              title: affId ? 'New Affiliate-Referred Inquiry' : 'New Design Project Inquiry',
-              message: `${fullName.trim()} requested ${requestedService.trim()}${affName ? ` (Referred by ${affName})` : ''}.`,
-              link: '/admin/leads',
-            });
-
-            // Automated follow-up trigger (+24 hours, idempotent)
-            if (sbInserted?.id) {
-              try {
-                await createAutomatedFollowupInSupabase(supabase, {
-                  automationKey: `lead_new_enquiry:${sbInserted.id}`,
-                  recordType: 'lead',
-                  recordId: sbInserted.id,
-                  title: `New Enquiry Follow-up: ${businessName?.trim() || fullName.trim()}`,
-                  category: 'sales',
-                  followupType: 'call',
-                  priority: 'high',
-                  scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-                  notes: `Automated 24-hour sales follow-up for design enquiry (${requestedService.trim()}).`,
-                });
-              } catch (folErr) {
-                console.warn('Notice creating automated follow-up on design lead creation:', folErr);
-              }
-            }
-          }
-        } catch (sbErr: any) {
-          console.error('Supabase sync error:', sbErr.message);
-          return res.status(500).json({
+        const supabase = getSupabaseAdmin();
+        if (!supabase) {
+          return res.status(503).json({
             success: false,
-            error: sbErr.message || 'Error saving request to database.',
+            error: 'Database service unavailable: Supabase client could not be initialized.',
           });
         }
+
+        let affId: string | null = null;
+        let affCode: string | null = null;
+        let affName: string | null = null;
+
+        if (referralCode) {
+          const { data: affData } = await supabase
+            .from('affiliates')
+            .select('id, referral_code, full_name, email, status')
+            .eq('referral_code', String(referralCode).toUpperCase().trim())
+            .maybeSingle();
+          if (
+            affData &&
+            affData.status === 'Approved' &&
+            String(affData.email || '').toLowerCase().trim() !== emailTrim.toLowerCase()
+          ) {
+            affId = affData.id;
+            affCode = affData.referral_code;
+            affName = affData.full_name;
+          }
+        }
+
+        const now = new Date().toISOString();
+        const insertPayload: any = {
+          full_name: fullName.trim(),
+          email: emailTrim.toLowerCase(),
+          phone: phone.trim(),
+          business_name: businessName?.trim() || null,
+          requested_service: requestedService.trim(),
+          website_url: cleanUrl || null,
+          requirements: requirements.trim(),
+          preferred_contact_method: preferredContactMethod || 'Email',
+          source_page: sourcePage || '/website-design',
+          lead_type: 'design',
+          status: 'new',
+          internal_notes: 'Design inquiry submitted from /website-design',
+          affiliate_id: affId,
+          referral_code: affCode,
+          attribution_locked_at: affId ? now : null,
+          source: affId ? 'affiliate' : 'direct',
+        };
+
+        const { data: sbInserted, error: sbError } = await safeInsertManagementLead(supabase, insertPayload);
+
+        if (sbError || !sbInserted) {
+          console.error('Supabase lead write error:', sbError?.message || 'Unknown error');
+          return res.status(500).json({
+            success: false,
+            error: `Unable to save request to Supabase: ${sbError?.message || 'Insert failed'}`,
+          });
+        }
+
+        responseLeadId = sbInserted.id;
+        responseLead = toApplicationLead(sbInserted, {
+          affiliate: affId
+            ? { id: affId, full_name: affName || undefined, referral_code: affCode || undefined }
+            : null,
+        });
+
+        await recordStageHistoryInSupabase(supabase, {
+          leadId: sbInserted.id,
+          fromStage: null,
+          toStage: sbInserted.pipeline_stage,
+          changedBy: null,
+          reason: 'Public design inquiry submitted',
+        });
+
+        await createLeadActivityInSupabase(supabase, {
+          leadId: sbInserted.id,
+          targetType: 'management_lead',
+          targetId: sbInserted.id,
+          action: 'DESIGN_LEAD_SUBMITTED',
+          description: `New design inquiry submitted by ${sbInserted.contact_name} for ${sbInserted.service_interested}`,
+          category: 'crm',
+          actorName: sbInserted.contact_name,
+          actorRole: 'client',
+          metadata: {
+            requestedService: sbInserted.service_interested,
+            sourcePage: sourcePage || '/website-design',
+            referralCode: affCode,
+          },
+        });
+
+        // Record authoritative referral record in Supabase
+        if (affCode && sbInserted.id) {
+          await recordAffiliateReferralInSupabase(supabase, affCode, {
+            id: sbInserted.id,
+            name: fullName.trim(),
+            email: emailTrim,
+            service: requestedService.trim(),
+          });
+        }
+
+        // Create persistent admin notification in Supabase
+        await createNotificationInSupabase(supabase, {
+          role: 'admin',
+          type: 'lead',
+          title: affId ? 'New Affiliate-Referred Inquiry' : 'New Design Project Inquiry',
+          message: `${fullName.trim()} requested ${requestedService.trim()}${affName ? ` (Referred by ${affName})` : ''}.`,
+          link: '/admin/leads',
+        });
+
+        // Automated follow-up trigger (+24 hours, idempotent)
+        try {
+          await createAutomatedFollowupInSupabase(supabase, {
+            automationKey: `lead_new_enquiry:${sbInserted.id}`,
+            recordType: 'lead',
+            recordId: sbInserted.id,
+            title: `New Enquiry Follow-up: ${businessName?.trim() || fullName.trim()}`,
+            category: 'sales',
+            followupType: 'call',
+            priority: 'high',
+            scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+            notes: `Automated 24-hour sales follow-up for design enquiry (${requestedService.trim()}).`,
+          });
+        } catch (folErr) {
+          console.warn('Notice creating automated follow-up on design lead creation:', folErr);
+        }
+      } else {
+        if (process.env.NODE_ENV === 'production') {
+          return res.status(503).json({
+            success: false,
+            error: 'Database service unavailable: Supabase is not configured in production.',
+          });
+        }
+
+        // Store lead in CRM dbManager (dev/test fallback only)
+        const result = dbManager.createDesignLead({
+          fullName: fullName.trim(),
+          email: emailTrim,
+          phone: phone.trim(),
+          businessName: businessName?.trim() || undefined,
+          requestedService: requestedService.trim(),
+          websiteUrl: cleanUrl,
+          requirements: requirements.trim(),
+          preferredContactMethod: preferredContactMethod || 'Email',
+          sourcePage: sourcePage || '/website-design',
+        });
+
+        if (!result.success) {
+          return res.status(400).json({ success: false, error: result.error });
+        }
+
+        // Attribution lock if referralCode supplied
+        if (referralCode && result.lead) {
+          dbManager.recordAffiliateReferral(String(referralCode), {
+            id: result.lead.id,
+            name: result.lead.fullName,
+            email: result.lead.email,
+            service: result.lead.requestedService,
+          });
+        }
+
+        responseLeadId = result.lead?.id;
+        responseLead = result.lead;
       }
 
       // Optional transactional email alert via Resend if configured
@@ -1639,7 +1733,8 @@ export function createExpressApp() {
 
       const responseBody = {
         success: true,
-        leadId: result.lead?.id,
+        leadId: responseLeadId,
+        lead: responseLead,
         message: "Your inquiry has been received. We'll be in touch within 1 business day.",
       };
 
@@ -1711,127 +1806,163 @@ export function createExpressApp() {
         return res.status(400).json({ success: false, error: 'Please enter a message.' });
       }
 
-      // Save to local database manager
-      const dbResult = dbManager.createGeneralEnquiry({
-        fullName: fullName.trim(),
-        email: emailTrim,
-        phone: cleanPhone,
-        enquiryType: finalEnquiryType,
-        message: finalMessage,
-        sourcePage: '/contact',
-      });
+      let responseLeadId: string | undefined;
 
-      if (!dbResult.success) {
-        return res.status(400).json({ success: false, error: dbResult.error });
-      }
-
-      // Attribution lock if referralCode supplied
-      if (referralCode && dbResult.lead) {
-        dbManager.recordAffiliateReferral(String(referralCode), {
-          id: dbResult.lead.id,
-          name: dbResult.lead.fullName,
-          email: dbResult.lead.email,
-          service: dbResult.lead.requestedService,
-        });
-      }
-
-      // If Supabase is configured with privileged service-role key, sync lead to Supabase
+      // Authoritative Supabase persistence when privileged key is configured
       if (isSupabasePrivilegedConfigured()) {
-        try {
-          const supabase = getSupabaseAdmin();
-          if (supabase) {
-            let affId: string | null = null;
-            let affCode: string | null = null;
-            let affName: string | null = null;
-
-            if (referralCode) {
-              const { data: affData } = await supabase
-                .from('affiliates')
-                .select('id, referral_code, full_name, status')
-                .eq('referral_code', String(referralCode).toUpperCase().trim())
-                .maybeSingle();
-              if (affData && affData.status === 'Approved') {
-                affId = affData.id;
-                affCode = affData.referral_code;
-                affName = affData.full_name;
-              }
-            }
-
-            const now = new Date().toISOString();
-            const insertPayload: any = {
-              full_name: fullName.trim(),
-              email: emailTrim,
-              phone: cleanPhone || '',
-              business_name: businessName?.trim() || null,
-              requested_service: finalEnquiryType,
-              website_url: null,
-              requirements: finalMessage,
-              preferred_contact_method: 'Email',
-              source_page: '/contact',
-              lead_type: 'general',
-              status: 'new',
-              internal_notes: `General enquiry: ${finalEnquiryType} from /contact`,
-              affiliate_id: affId,
-              referral_code: affCode,
-              attribution_locked_at: affId ? now : null,
-              source: affId ? 'affiliate' : 'direct',
-            };
-
-            let { data: sbInserted, error: sbError } = await safeInsertManagementLead(supabase, insertPayload);
-
-            if (sbError) {
-              console.error('Supabase contact lead write error:', sbError.message);
-              return res.status(500).json({
-                success: false,
-                error: `Unable to save enquiry to Supabase: ${sbError.message}`,
-              });
-            }
-
-            // Record authoritative referral record in Supabase
-            if (affCode && sbInserted?.id) {
-              await recordAffiliateReferralInSupabase(supabase, affCode, {
-                id: sbInserted.id,
-                name: fullName.trim(),
-                email: emailTrim,
-                service: finalEnquiryType,
-              });
-            }
-
-            // Create persistent admin notification in Supabase
-            await createNotificationInSupabase(supabase, {
-              role: 'admin',
-              type: 'lead',
-              title: affId ? 'New Affiliate-Referred Enquiry' : 'New General Enquiry',
-              message: `${fullName.trim()} submitted an enquiry: ${finalEnquiryType}${affName ? ` (Referred by ${affName})` : ''}.`,
-              link: '/admin/leads',
-            });
-
-            // Automated follow-up trigger (+24 hours, idempotent)
-            if (sbInserted?.id) {
-              try {
-                await createAutomatedFollowupInSupabase(supabase, {
-                  automationKey: `lead_new_enquiry:${sbInserted.id}`,
-                  recordType: 'lead',
-                  recordId: sbInserted.id,
-                  title: `New Enquiry Follow-up: ${businessName?.trim() || fullName.trim()}`,
-                  category: 'sales',
-                  followupType: 'call',
-                  priority: 'high',
-                  scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-                  notes: `Automated 24-hour sales follow-up for contact enquiry (${finalEnquiryType}).`,
-                });
-              } catch (folErr) {
-                console.warn('Notice creating automated follow-up on contact enquiry:', folErr);
-              }
-            }
-          }
-        } catch (sbErr: any) {
-          console.error('Supabase contact sync error:', sbErr.message);
-          return res.status(500).json({
+        const supabase = getSupabaseAdmin();
+        if (!supabase) {
+          return res.status(503).json({
             success: false,
-            error: sbErr.message || 'Error saving enquiry to database.',
+            error: 'Database service unavailable: Supabase client could not be initialized.',
           });
         }
+
+        let affId: string | null = null;
+        let affCode: string | null = null;
+        let affName: string | null = null;
+
+        if (referralCode) {
+          const { data: affData } = await supabase
+            .from('affiliates')
+            .select('id, referral_code, full_name, email, status')
+            .eq('referral_code', String(referralCode).toUpperCase().trim())
+            .maybeSingle();
+          if (
+            affData &&
+            affData.status === 'Approved' &&
+            String(affData.email || '').toLowerCase().trim() !== emailTrim
+          ) {
+            affId = affData.id;
+            affCode = affData.referral_code;
+            affName = affData.full_name;
+          }
+        }
+
+        const now = new Date().toISOString();
+        const insertPayload: any = {
+          full_name: fullName.trim(),
+          email: emailTrim,
+          phone: cleanPhone || '',
+          business_name: businessName?.trim() || null,
+          requested_service: finalEnquiryType,
+          website_url: null,
+          requirements: finalMessage,
+          preferred_contact_method: 'Email',
+          source_page: '/contact',
+          lead_type: 'general',
+          status: 'new',
+          internal_notes: `General enquiry: ${finalEnquiryType} from /contact`,
+          affiliate_id: affId,
+          referral_code: affCode,
+          attribution_locked_at: affId ? now : null,
+          source: affId ? 'affiliate' : 'direct',
+        };
+
+        const { data: sbInserted, error: sbError } = await safeInsertManagementLead(supabase, insertPayload);
+
+        if (sbError || !sbInserted) {
+          console.error('Supabase contact lead write error:', sbError?.message || 'Unknown error');
+          return res.status(500).json({
+            success: false,
+            error: `Unable to save enquiry to Supabase: ${sbError?.message || 'Insert failed'}`,
+          });
+        }
+
+        responseLeadId = sbInserted.id;
+
+        await recordStageHistoryInSupabase(supabase, {
+          leadId: sbInserted.id,
+          fromStage: null,
+          toStage: sbInserted.pipeline_stage,
+          changedBy: null,
+          reason: 'Public contact enquiry submitted',
+        });
+
+        await createLeadActivityInSupabase(supabase, {
+          leadId: sbInserted.id,
+          targetType: 'management_lead',
+          targetId: sbInserted.id,
+          action: 'GENERAL_ENQUIRY_SUBMITTED',
+          description: `New general enquiry (${finalEnquiryType}) from ${sbInserted.contact_name}`,
+          category: 'crm',
+          actorName: sbInserted.contact_name,
+          actorRole: 'client',
+          metadata: {
+            enquiryType: finalEnquiryType,
+            sourcePage: '/contact',
+            referralCode: affCode,
+          },
+        });
+
+        // Record authoritative referral record in Supabase
+        if (affCode && sbInserted.id) {
+          await recordAffiliateReferralInSupabase(supabase, affCode, {
+            id: sbInserted.id,
+            name: fullName.trim(),
+            email: emailTrim,
+            service: finalEnquiryType,
+          });
+        }
+
+        // Create persistent admin notification in Supabase
+        await createNotificationInSupabase(supabase, {
+          role: 'admin',
+          type: 'lead',
+          title: affId ? 'New Affiliate-Referred Enquiry' : 'New General Enquiry',
+          message: `${fullName.trim()} submitted an enquiry: ${finalEnquiryType}${affName ? ` (Referred by ${affName})` : ''}.`,
+          link: '/admin/leads',
+        });
+
+        // Automated follow-up trigger (+24 hours, idempotent)
+        try {
+          await createAutomatedFollowupInSupabase(supabase, {
+            automationKey: `lead_new_enquiry:${sbInserted.id}`,
+            recordType: 'lead',
+            recordId: sbInserted.id,
+            title: `New Enquiry Follow-up: ${businessName?.trim() || fullName.trim()}`,
+            category: 'sales',
+            followupType: 'call',
+            priority: 'high',
+            scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+            notes: `Automated 24-hour sales follow-up for contact enquiry (${finalEnquiryType}).`,
+          });
+        } catch (folErr) {
+          console.warn('Notice creating automated follow-up on contact enquiry:', folErr);
+        }
+      } else {
+        if (process.env.NODE_ENV === 'production') {
+          return res.status(503).json({
+            success: false,
+            error: 'Database service unavailable: Supabase is not configured in production.',
+          });
+        }
+
+        // Save to local database manager (dev/test fallback only)
+        const dbResult = dbManager.createGeneralEnquiry({
+          fullName: fullName.trim(),
+          email: emailTrim,
+          phone: cleanPhone,
+          enquiryType: finalEnquiryType,
+          message: finalMessage,
+          sourcePage: '/contact',
+        });
+
+        if (!dbResult.success) {
+          return res.status(400).json({ success: false, error: dbResult.error });
+        }
+
+        // Attribution lock if referralCode supplied
+        if (referralCode && dbResult.lead) {
+          dbManager.recordAffiliateReferral(String(referralCode), {
+            id: dbResult.lead.id,
+            name: dbResult.lead.fullName,
+            email: dbResult.lead.email,
+            service: dbResult.lead.requestedService,
+          });
+        }
+
+        responseLeadId = dbResult.lead?.id;
       }
 
       // Optional transactional email alert via Resend if configured
@@ -1862,7 +1993,7 @@ export function createExpressApp() {
         success: true,
         delivered: true,
         message: 'Thank you for contacting AVIO CLOUD. We have received your message.',
-        leadId: dbResult.lead?.id,
+        leadId: responseLeadId,
       });
     } catch (err: any) {
       return res.status(500).json({
@@ -1976,7 +2107,7 @@ export function createExpressApp() {
 
   // Daily automated server-side background renewal scheduler (24-hour fallback)
   const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-  setInterval(async () => {
+  const renewalInterval = setInterval(async () => {
     try {
       const supabase = getSupabaseAdmin();
       if (supabase) {
@@ -1987,6 +2118,9 @@ export function createExpressApp() {
       console.warn('Background 24h monthly renewal execution notice:', err.message);
     }
   }, TWENTY_FOUR_HOURS);
+  if (renewalInterval && typeof renewalInterval.unref === 'function') {
+    renewalInterval.unref();
+  }
 
   return app;
 }

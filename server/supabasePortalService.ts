@@ -7,16 +7,37 @@
 
 import { SupabaseClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
-import { createAutomatedFollowupInSupabase, hydrateFollowupRows, isValidUuid } from './followupsService.js';
+import {
+  createAutomatedFollowupInSupabase,
+  hydrateFollowupRows,
+  isValidUuid,
+  resolveActorAdminRecord,
+  ValidationError,
+  NotFoundError,
+  ConflictError,
+} from './followupsService.js';
 import {
   CANONICAL_LEAD_COLUMNS,
+  CANONICAL_STAGE_HISTORY_COLUMNS,
+  CANONICAL_ADMIN_USER_COLUMNS,
+  CANONICAL_CLIENT_PROFILE_COLUMNS,
+  CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS,
+  CANONICAL_MANAGEMENT_SERVICE_COLUMNS,
+  CANONICAL_AUDIT_LOG_COLUMNS,
+  CANONICAL_FOLLOWUP_COLUMNS,
   CanonicalLeadRow,
+  CanonicalStageHistoryRow,
+  CanonicalAuditLogRow,
   CanonicalPipelineStage,
   isCanonicalStage,
   normalizeToCanonicalStage,
+  sanitizeLeadMetadata,
   toApplicationLead,
+  toApplicationStageHistory,
+  toApplicationLeadActivity,
   toCanonicalInsertPayload,
   toCanonicalUpdatePayload,
+  toCanonicalStageHistoryInsert,
 } from './crmAdapter.js';
 
 // --- 1. Admin Overview ---
@@ -517,16 +538,247 @@ export async function getAdminOverviewFromSupabase(
 
 // --- 2. Management Leads & CRM (Canonical Schema & Adapter Layer) ---
 
+export interface AdminActorInput {
+  id?: string | null;
+  authUserId?: string | null;
+  email?: string | null;
+  fullName?: string | null;
+}
+
+async function resolveAdminActorContext(
+  supabase: SupabaseClient,
+  adminUser?: AdminActorInput | null
+): Promise<{
+  adminUserId: string | null;
+  authUserId: string | null;
+  actorName: string;
+  actorRole: string;
+}> {
+  if (!adminUser) {
+    return {
+      adminUserId: null,
+      authUserId: null,
+      actorName: 'System',
+      actorRole: 'system',
+    };
+  }
+
+  const resolved = await resolveActorAdminRecord(supabase, {
+    id: adminUser.authUserId || adminUser.id || undefined,
+    email: adminUser.email || undefined,
+    fullName: adminUser.fullName || undefined,
+  });
+
+  if (resolved) {
+    return {
+      adminUserId: resolved.id,
+      authUserId: resolved.userId || (isValidUuid(adminUser.authUserId) ? adminUser.authUserId! : null),
+      actorName: resolved.fullName || adminUser.fullName || 'Administrator',
+      actorRole: resolved.role || 'admin',
+    };
+  }
+
+  return {
+    adminUserId: null,
+    authUserId: isValidUuid(adminUser.authUserId) ? adminUser.authUserId! : null,
+    actorName: adminUser.fullName || 'Administrator',
+    actorRole: 'admin',
+  };
+}
+
+/**
+ * Authoritative helper for writing canonical crm_stage_history entries.
+ * - Rejects invalid lead IDs and invalid stages.
+ * - Skips no-op updates where fromStage === toStage.
+ * - Deduplicates against DB trigger trg_record_crm_stage_history ('Stage progression update').
+ */
+export async function recordStageHistoryInSupabase(
+  supabase: SupabaseClient,
+  params: {
+    leadId: string;
+    fromStage: CanonicalPipelineStage | string | null;
+    toStage: CanonicalPipelineStage | string;
+    changedBy?: string | null;
+    reason?: string | null;
+  }
+) {
+  if (!isValidUuid(params.leadId)) {
+    throw new ValidationError(`Invalid lead UUID "${params.leadId}" for stage history.`);
+  }
+
+  const toCheck = normalizeToCanonicalStage(params.toStage);
+  if (!toCheck.valid) {
+    throw new ValidationError(toCheck.error);
+  }
+
+  let fromCanonical: CanonicalPipelineStage | null = null;
+  if (params.fromStage !== null && params.fromStage !== undefined && params.fromStage !== '') {
+    const fromCheck = normalizeToCanonicalStage(params.fromStage);
+    if (!fromCheck.valid) {
+      throw new ValidationError(fromCheck.error);
+    }
+    fromCanonical = fromCheck.canonicalStage;
+  }
+
+  if (fromCanonical !== null && fromCanonical === toCheck.canonicalStage) {
+    return { recorded: false, skipped: true };
+  }
+
+  const changedByUuid = isValidUuid(params.changedBy) ? params.changedBy : null;
+  const cleanReason =
+    params.reason && String(params.reason).trim() ? String(params.reason).trim() : null;
+
+  // Deduplicate if trg_record_crm_stage_history already inserted a row within the last 10s
+  if (fromCanonical !== null) {
+    try {
+      const { data: recentRows } = await supabase
+        .from('crm_stage_history')
+        .select(CANONICAL_STAGE_HISTORY_COLUMNS)
+        .eq('lead_id', params.leadId)
+        .eq('from_stage', fromCanonical)
+        .eq('to_stage', toCheck.canonicalStage)
+        .order('created_at', { ascending: false })
+        .limit(1);
+
+      const recent = recentRows?.[0] as CanonicalStageHistoryRow | undefined;
+      if (recent) {
+        const ageMs = Date.now() - new Date(recent.created_at).getTime();
+        if (ageMs >= 0 && ageMs < 10000 && recent.reason === 'Stage progression update') {
+          const patch: Record<string, any> = {};
+          if (changedByUuid && recent.changed_by !== changedByUuid) {
+            patch.changed_by = changedByUuid;
+          }
+          if (cleanReason && cleanReason !== recent.reason) {
+            patch.reason = cleanReason;
+          }
+          if (Object.keys(patch).length > 0) {
+            const { data: patchedRow } = await supabase
+              .from('crm_stage_history')
+              .update(patch)
+              .eq('id', recent.id)
+              .select(CANONICAL_STAGE_HISTORY_COLUMNS)
+              .single();
+            return { recorded: true, deduplicated: true, entry: patchedRow || recent };
+          }
+          return { recorded: true, deduplicated: true, entry: recent };
+        }
+      }
+    } catch {
+      // Proceed to insert if recent check is not supported or returns nothing
+    }
+  }
+
+  const insertPayload = toCanonicalStageHistoryInsert({
+    leadId: params.leadId,
+    fromStage: fromCanonical,
+    toStage: toCheck.canonicalStage,
+    changedBy: changedByUuid,
+    reason: cleanReason,
+  });
+
+  const { data: inserted, error } = await supabase
+    .from('crm_stage_history')
+    .insert(insertPayload)
+    .select(CANONICAL_STAGE_HISTORY_COLUMNS)
+    .single();
+
+  if (error) throw error;
+  return { recorded: true, deduplicated: false, entry: inserted };
+}
+
+/**
+ * Records a non-stage CRM activity into public.audit_logs.
+ * - Uses authUserId (auth.users.id) for audit_logs.actor_id FK compliance.
+ * - Sanitizes metadata so no tokens/secrets are ever persisted.
+ */
+export async function createLeadActivityInSupabase(
+  supabase: SupabaseClient,
+  params: {
+    leadId?: string | null;
+    targetType?: string;
+    targetId?: string | null;
+    action: string;
+    description: string;
+    category?: 'security' | 'financial' | 'crm' | 'system' | 'affiliate';
+    metadata?: Record<string, any>;
+    actor?: AdminActorInput | null;
+    actorName?: string;
+    actorRole?: string;
+    ipAddress?: string | null;
+  }
+) {
+  if (!params.action || !String(params.action).trim()) {
+    throw new ValidationError('Activity action is required.');
+  }
+  if (!params.description || !String(params.description).trim()) {
+    throw new ValidationError('Activity description is required.');
+  }
+
+  const actorCtx = await resolveAdminActorContext(supabase, params.actor);
+  const targetId = params.targetId || params.leadId || null;
+  const sanitizedMeta = sanitizeLeadMetadata(params.metadata || {});
+
+  const { data: inserted, error } = await supabase
+    .from('audit_logs')
+    .insert({
+      actor_id: actorCtx.authUserId,
+      actor_name: params.actorName || actorCtx.actorName,
+      actor_role: params.actorRole || actorCtx.actorRole,
+      category: params.category || 'crm',
+      target_type: params.targetType || 'management_lead',
+      target_id: targetId,
+      action: String(params.action).trim(),
+      description: String(params.description).trim(),
+      metadata: sanitizedMeta,
+      ip_address: params.ipAddress || null,
+    })
+    .select(CANONICAL_AUDIT_LOG_COLUMNS)
+    .single();
+
+  if (error) throw error;
+  return toApplicationLeadActivity(inserted as CanonicalAuditLogRow);
+}
+
+/**
+ * Retrieves non-stage CRM activity timeline from canonical public.audit_logs.
+ * Never falls back silently to notifications on database errors.
+ */
+export async function getLeadActivitiesFromSupabase(
+  supabase: SupabaseClient,
+  options?: { leadId?: string; clientId?: string; limit?: number }
+) {
+  const limit = Math.min(100, Math.max(1, options?.limit || 40));
+  let query = supabase
+    .from('audit_logs')
+    .select(CANONICAL_AUDIT_LOG_COLUMNS)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+
+  if (options?.leadId) {
+    query = query.eq('target_id', options.leadId);
+  } else if (options?.clientId) {
+    query = query.eq('target_id', options.clientId);
+  }
+
+  const { data: logs, error } = await query;
+  if (error) throw error;
+
+  return (logs || []).map((row: any) => toApplicationLeadActivity(row as CanonicalAuditLogRow));
+}
+
 export async function getAllManagementLeadsFromSupabase(
   supabase: SupabaseClient,
   query: { search?: string; status?: string; source?: string; sortBy?: string; sortOrder?: 'asc' | 'desc'; page?: number; limit?: number }
 ) {
   let dbQuery = supabase.from('management_leads').select(CANONICAL_LEAD_COLUMNS, { count: 'exact' });
 
-  // 1. Status / Pipeline Stage Filter
+  // 1. Status / Pipeline Stage Filter (strictly canonical)
   if (query.status && query.status !== 'all') {
-    const { canonicalStage } = normalizeToCanonicalStage(query.status);
-    dbQuery = dbQuery.eq('pipeline_stage', canonicalStage);
+    const stageCheck = normalizeToCanonicalStage(query.status);
+    if (!stageCheck.valid) {
+      throw new ValidationError(stageCheck.error);
+    }
+    dbQuery = dbQuery.eq('pipeline_stage', stageCheck.canonicalStage);
   }
 
   // 2. Source Filter
@@ -544,7 +796,7 @@ export async function getAllManagementLeadsFromSupabase(
     );
   }
 
-  // 4. Sort: maps 'fullName' to 'contact_name'
+  // 4. Sort: maps application fields to canonical DB columns
   let sortCol = 'created_at';
   if (query.sortBy === 'fullName' || query.sortBy === 'contactName') {
     sortCol = 'contact_name';
@@ -574,15 +826,12 @@ export async function getAllManagementLeadsFromSupabase(
   ) as string[];
   const adminMap = new Map<string, { id: string; full_name: string; email: string; role: string }>();
   if (adminIds.length > 0) {
-    try {
-      const { data: admins } = await supabase
-        .from('admin_users')
-        .select('id, full_name, email, role')
-        .in('id', adminIds);
-      (admins || []).forEach((a: any) => adminMap.set(a.id, a));
-    } catch {
-      // Non-blocking if table in transition
-    }
+    const { data: admins, error: admErr } = await supabase
+      .from('admin_users')
+      .select(CANONICAL_ADMIN_USER_COLUMNS)
+      .in('id', adminIds);
+    if (admErr) throw admErr;
+    (admins || []).forEach((a: any) => adminMap.set(a.id, a));
   }
 
   // Fetch linked affiliate referrals in batch
@@ -600,13 +849,17 @@ export async function getAllManagementLeadsFromSupabase(
         }
       });
     } catch {
-      // Non-blocking if table or view in transition
+      // Non-blocking if referral lookup has no records
     }
   }
 
   // Compute metrics across all leads using canonical pipeline_stage
-  const { data: allStages } = await supabase.from('management_leads').select('pipeline_stage');
-  const stageCounts: Record<string, number> = {
+  const { data: allLeadMetricsRows, error: stageErr } = await supabase
+    .from('management_leads')
+    .select('id, pipeline_stage, deal_value_cents, probability_percent');
+  if (stageErr) throw stageErr;
+
+  const stageCounts: Record<CanonicalPipelineStage, number> = {
     new: 0,
     contacted: 0,
     discovery: 0,
@@ -615,15 +868,69 @@ export async function getAllManagementLeadsFromSupabase(
     won: 0,
     lost: 0,
   };
-  for (const row of allStages || []) {
-    const st = String((row as any).pipeline_stage || '').toLowerCase();
+  let openPipelineCount = 0;
+  let openPipelineValueCents = 0;
+  let wonDealValueCents = 0;
+  let weightedPipelineValueCents = 0;
+  const openLeadIds = new Set<string>();
+
+  for (const row of allLeadMetricsRows || []) {
+    const r = row as any;
+    const st = String(r.pipeline_stage || '').toLowerCase() as CanonicalPipelineStage;
     if (stageCounts[st] !== undefined) {
       stageCounts[st]++;
     }
+    const dealCents = Math.max(0, Math.round(Number(r.deal_value_cents) || 0));
+    const probPct = Math.min(100, Math.max(0, Math.round(Number(r.probability_percent ?? 20))));
+    if (st === 'won') {
+      wonDealValueCents += dealCents;
+    } else if (st !== 'lost') {
+      openPipelineCount++;
+      openPipelineValueCents += dealCents;
+      weightedPipelineValueCents += Math.round((dealCents * probPct) / 100);
+      if (r.id) openLeadIds.add(r.id);
+    }
+  }
+
+  // Fetch active follow-ups linked to leads (non-blocking) for card badges and KPI count
+  const followupSummaryMap = new Map<string, { nextFollowupAt: string | null; openCount: number; overdueCount: number }>();
+  const leadsWithFollowups = new Set<string>();
+  try {
+    const { data: openFollowupRows } = await supabase
+      .from('crm_followups')
+      .select('lead_id, scheduled_at, status')
+      .in('status', ['pending', 'in_progress', 'overdue']);
+
+    const nowMs = Date.now();
+    for (const f of openFollowupRows || []) {
+      const fRow = f as any;
+      if (!fRow.lead_id) continue;
+      if (openLeadIds.has(fRow.lead_id)) {
+        leadsWithFollowups.add(fRow.lead_id);
+      }
+      const existing = followupSummaryMap.get(fRow.lead_id) || {
+        nextFollowupAt: null,
+        openCount: 0,
+        overdueCount: 0,
+      };
+      existing.openCount++;
+      const schedIso = fRow.scheduled_at ? String(fRow.scheduled_at) : null;
+      const schedMs = schedIso ? new Date(schedIso).getTime() : NaN;
+      if (fRow.status === 'overdue' || (!Number.isNaN(schedMs) && schedMs < nowMs)) {
+        existing.overdueCount++;
+      }
+      if (schedIso && (!existing.nextFollowupAt || schedIso < existing.nextFollowupAt)) {
+        existing.nextFollowupAt = schedIso;
+      }
+      followupSummaryMap.set(fRow.lead_id, existing);
+    }
+  } catch {
+    // Non-blocking if followups query fails in isolated unit mocks
   }
 
   const metrics = {
-    totalLeads: allStages?.length || 0,
+    totalLeads: allLeadMetricsRows?.length || 0,
+    openPipelineCount,
     newLeads: stageCounts.new || 0,
     contactedLeads: stageCounts.contacted || 0,
     discoveryLeads: stageCounts.discovery || 0,
@@ -631,6 +938,10 @@ export async function getAllManagementLeadsFromSupabase(
     negotiationLeads: stageCounts.negotiation || 0,
     wonLeads: stageCounts.won || 0,
     lostLeads: stageCounts.lost || 0,
+    leadsRequiringFollowupCount: leadsWithFollowups.size,
+    openPipelineValueCents,
+    wonDealValueCents,
+    weightedPipelineValueCents,
     // Backwards compatibility aliases for existing UI:
     discussionLeads: stageCounts.discovery || 0,
     approvedLeads: stageCounts.proposal || 0,
@@ -640,19 +951,34 @@ export async function getAllManagementLeadsFromSupabase(
   const leads = (rows || []).map((row: any) => {
     const assignedAdmin = row.assigned_to ? adminMap.get(row.assigned_to) : null;
     const affiliate = affMap.get(row.id) || null;
-    return toApplicationLead(row as CanonicalLeadRow, { assignedAdmin, affiliate });
+    const appLead = toApplicationLead(row as CanonicalLeadRow, { assignedAdmin, affiliate });
+    const folSum = followupSummaryMap.get(row.id);
+    if (folSum) {
+      appLead.nextFollowupAt = folSum.nextFollowupAt;
+      appLead.openFollowupsCount = folSum.openCount;
+      appLead.overdueFollowupsCount = folSum.overdueCount;
+    } else {
+      appLead.nextFollowupAt = null;
+      appLead.openFollowupsCount = 0;
+      appLead.overdueFollowupsCount = 0;
+    }
+    return appLead;
   });
 
   return {
     leads,
-    total: totalCount || leads.length,
+    total: totalCount ?? leads.length,
     page,
-    totalPages: Math.ceil((totalCount || leads.length) / limit) || 1,
+    totalPages: Math.ceil((totalCount ?? leads.length) / limit) || 1,
     metrics,
   };
 }
 
 export async function getManagementLeadFromSupabase(supabase: SupabaseClient, id: string) {
+  if (!isValidUuid(id)) {
+    throw new ValidationError(`Invalid lead UUID "${id}".`);
+  }
+
   const { data: lead, error } = await supabase
     .from('management_leads')
     .select(CANONICAL_LEAD_COLUMNS)
@@ -665,14 +991,12 @@ export async function getManagementLeadFromSupabase(supabase: SupabaseClient, id
   // Hydrate assigned admin from admin_users
   let assignedAdmin: any = null;
   if (lead.assigned_to) {
-    try {
-      const { data: adm } = await supabase
-        .from('admin_users')
-        .select('id, full_name, email, role')
-        .eq('id', lead.assigned_to)
-        .maybeSingle();
-      if (adm) assignedAdmin = adm;
-    } catch {}
+    const { data: adm } = await supabase
+      .from('admin_users')
+      .select(CANONICAL_ADMIN_USER_COLUMNS)
+      .eq('id', lead.assigned_to)
+      .maybeSingle();
+    if (adm) assignedAdmin = adm;
   }
 
   // Hydrate affiliate attribution from affiliate_referrals or affiliates
@@ -697,43 +1021,51 @@ export async function getManagementLeadFromSupabase(supabase: SupabaseClient, id
     }
   } catch {}
 
-  // Related stage history from crm_stage_history
-  const { data: rawStageHistory } = await supabase
+  // Related stage history from crm_stage_history (explicit canonical columns)
+  const { data: rawStageHistory, error: shErr } = await supabase
     .from('crm_stage_history')
-    .select('*')
+    .select(CANONICAL_STAGE_HISTORY_COLUMNS)
     .eq('lead_id', id)
     .order('created_at', { ascending: false });
 
-  // Enrich stage history with backwards compatible field names
-  const stageHistory = (rawStageHistory || []).map((sh: any) => ({
-    id: sh.id,
-    leadId: sh.lead_id,
-    fromStage: sh.from_stage,
-    toStage: sh.to_stage,
-    previous_stage: sh.from_stage,
-    new_stage: sh.to_stage,
-    changedBy: sh.changed_by,
-    reason: sh.reason,
-    actor_name: 'Administrator',
-    created_at: sh.created_at,
-    createdAt: sh.created_at,
-  }));
+  if (shErr) throw shErr;
 
-  // Related follow-ups from unified crm_followups
-  const { data: rawFollowups } = await supabase
+  const historyAdminIds = Array.from(
+    new Set((rawStageHistory || []).map((sh: any) => sh.changed_by).filter(Boolean))
+  ) as string[];
+  const historyAdminMap = new Map<string, { id: string; full_name?: string; email?: string; role?: string }>();
+  if (assignedAdmin) {
+    historyAdminMap.set(assignedAdmin.id, assignedAdmin);
+  }
+  const missingAdminIds = historyAdminIds.filter((aid) => !historyAdminMap.has(aid));
+  if (missingAdminIds.length > 0) {
+    const { data: admins } = await supabase
+      .from('admin_users')
+      .select(CANONICAL_ADMIN_USER_COLUMNS)
+      .in('id', missingAdminIds);
+    (admins || []).forEach((a: any) => historyAdminMap.set(a.id, a));
+  }
+
+  const stageHistory = (rawStageHistory || []).map((sh: any) =>
+    toApplicationStageHistory(sh as CanonicalStageHistoryRow, historyAdminMap)
+  );
+
+  // Related follow-ups from unified crm_followups (explicit canonical columns)
+  const { data: rawFollowups, error: folErr } = await supabase
     .from('crm_followups')
-    .select('*')
+    .select(CANONICAL_FOLLOWUP_COLUMNS)
     .eq('lead_id', id)
     .order('scheduled_at', { ascending: true });
 
+  if (folErr) throw folErr;
   const followups = await hydrateFollowupRows(supabase, rawFollowups || []);
 
-  // Associated client profile
+  // Associated client profile (canonical columns only)
   let clientProfile: any = null;
   if (lead.converted_client_id) {
     const { data: c } = await supabase
       .from('client_profiles')
-      .select('*')
+      .select(CANONICAL_CLIENT_PROFILE_COLUMNS)
       .eq('id', lead.converted_client_id)
       .maybeSingle();
     clientProfile = c;
@@ -741,59 +1073,133 @@ export async function getManagementLeadFromSupabase(supabase: SupabaseClient, id
   if (!clientProfile && lead.email) {
     const { data: c } = await supabase
       .from('client_profiles')
-      .select('*')
+      .select(CANONICAL_CLIENT_PROFILE_COLUMNS)
       .eq('email', lead.email.toLowerCase().trim())
       .maybeSingle();
     clientProfile = c;
   }
 
-  // Associated invoices
+  // Associated client invitation (safe columns — NEVER expose invitation_token)
+  let latestInvitation: any = null;
+  let clientServices: any[] = [];
   let invoices: any[] = [];
+
   if (clientProfile?.id) {
-    const { data: invs } = await supabase
-      .from('invoices')
-      .select('*, invoice_items(*)')
-      .eq('client_id', clientProfile.id)
-      .order('created_at', { ascending: false });
+    const [{ data: invs }, { data: invRec }, { data: srvRows }] = await Promise.all([
+      supabase
+        .from('invoices')
+        .select('id, invoice_number, client_id, issue_date, due_date, subtotal_cents, vat_cents, total_cents, paid_cents, remaining_balance_cents, status, notes, created_at')
+        .eq('client_id', clientProfile.id)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('client_invitations')
+        .select(CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS)
+        .eq('client_id', clientProfile.id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from('management_services')
+        .select(CANONICAL_MANAGEMENT_SERVICE_COLUMNS)
+        .eq('client_id', clientProfile.id)
+        .order('created_at', { ascending: false }),
+    ]);
+
     if (invs) invoices = invs;
+    if (invRec) {
+      latestInvitation = {
+        id: invRec.id,
+        clientId: invRec.client_id,
+        email: invRec.email,
+        status: invRec.status,
+        expiresAt: invRec.expires_at,
+        acceptedAt: invRec.accepted_at,
+        createdBy: invRec.created_by,
+        createdAt: invRec.created_at,
+      };
+    }
+    if (srvRows) {
+      clientServices = srvRows.map((s: any) => ({
+        id: s.id,
+        clientId: s.client_id,
+        packageId: s.package_id || null,
+        leadId: s.metadata?.leadId || null,
+        serviceType: s.service_type,
+        serviceStatus: s.service_status,
+        agreedPriceCents: Number(s.agreed_price_cents) || 0,
+        packagePriceCents: Number(s.package_price_cents) || 0,
+        billingInterval: s.billing_interval,
+        billingFrequency: s.billing_frequency,
+        domain: s.domain || null,
+        scopeNotes: s.metadata?.scopeNotes || '',
+        startDate: s.start_date,
+        nextRenewalDate: s.next_renewal_date || null,
+        metadata: s.metadata || {},
+        createdAt: s.created_at,
+        updatedAt: s.updated_at,
+      }));
+    }
   }
+
+  // Non-stage CRM activities from audit_logs
+  const activities = await getLeadActivitiesFromSupabase(supabase, { leadId: id, limit: 30 });
 
   const appLead = toApplicationLead(lead as CanonicalLeadRow, { affiliate: affiliateData, assignedAdmin });
 
   return {
     lead: appLead,
-    client: clientProfile,
+    client: clientProfile
+      ? {
+          id: clientProfile.id,
+          userId: clientProfile.user_id || null,
+          businessName: clientProfile.business_name,
+          contactName: clientProfile.contact_name,
+          email: clientProfile.email,
+          phone: clientProfile.phone || '',
+          vatNumber: clientProfile.vat_number || null,
+          billingAddress: clientProfile.billing_address || {},
+          status: clientProfile.status,
+          currency: clientProfile.currency || 'ZAR',
+          createdAt: clientProfile.created_at,
+          updatedAt: clientProfile.updated_at,
+        }
+      : null,
     stageHistory,
     followups,
+    services: clientServices,
     invoices: invoices || [],
     affiliate: affiliateData,
+    activities,
     agreement: null,
-    invitation: null,
+    invitation: latestInvitation,
   };
 }
 
 export async function createManagementLeadInSupabase(
   supabase: SupabaseClient,
   leadInput: Record<string, any>,
-  adminUser?: { id: string; fullName: string }
+  adminUser?: AdminActorInput | null
 ) {
   const { payload, error: valErr } = toCanonicalInsertPayload(leadInput);
-  if (valErr) throw new Error(valErr);
+  if (valErr) throw new ValidationError(valErr);
 
   // Validate admin assignment if specified
+  let assignedAdminRow: { id: string; full_name: string; email: string; role: string; is_active: boolean } | null = null;
   if (payload.assigned_to) {
-    const { data: adminRow } = await supabase
+    const { data: adminRow, error: admErr } = await supabase
       .from('admin_users')
-      .select('id, is_active, full_name')
+      .select(CANONICAL_ADMIN_USER_COLUMNS)
       .eq('id', payload.assigned_to)
       .maybeSingle();
 
+    if (admErr) throw admErr;
     if (!adminRow) {
-      throw new Error(`Assigned administrator with ID "${payload.assigned_to}" does not exist.`);
+      throw new ValidationError(`Assigned administrator with ID "${payload.assigned_to}" does not exist.`);
     }
     if (!adminRow.is_active) {
-      throw new Error(`Assigned administrator "${adminRow.full_name}" is inactive and cannot receive new assignments.`);
+      throw new ValidationError(`Assigned administrator "${adminRow.full_name}" is inactive and cannot receive new assignments.`);
     }
+    assignedAdminRow = adminRow;
   }
 
   const { data: inserted, error: insErr } = await supabase
@@ -804,47 +1210,123 @@ export async function createManagementLeadInSupabase(
 
   if (insErr) throw insErr;
 
-  const appLead = toApplicationLead(inserted as CanonicalLeadRow);
+  const actorCtx = await resolveAdminActorContext(supabase, adminUser);
 
-  // Record initial stage history entry in crm_stage_history
-  try {
-    await supabase.from('crm_stage_history').insert({
-      lead_id: inserted.id,
-      from_stage: null,
-      to_stage: inserted.pipeline_stage,
-      changed_by: isValidUuid(adminUser?.id) ? adminUser.id : null,
-      reason: 'Initial lead creation',
-      created_at: new Date().toISOString(),
-    });
-  } catch {
-    // Non-blocking if table trigger handles it
+  // Record initial stage history entry in canonical crm_stage_history
+  await recordStageHistoryInSupabase(supabase, {
+    leadId: inserted.id,
+    fromStage: null,
+    toStage: inserted.pipeline_stage,
+    changedBy: actorCtx.adminUserId,
+    reason: 'Initial lead creation',
+  });
+
+  // Record non-stage audit activity in canonical audit_logs
+  await createLeadActivityInSupabase(supabase, {
+    leadId: inserted.id,
+    targetType: 'management_lead',
+    targetId: inserted.id,
+    action: 'LEAD_CREATED',
+    description: `New lead created for "${inserted.contact_name}" (${inserted.business_name || 'Individual'})`,
+    category: 'crm',
+    metadata: {
+      leadSource: inserted.lead_source,
+      pipelineStage: inserted.pipeline_stage,
+    },
+    actor: adminUser,
+  });
+
+  const appLead = toApplicationLead(inserted as CanonicalLeadRow, { assignedAdmin: assignedAdminRow });
+  return { success: true, lead: appLead };
+}
+
+type AtomicStageRpcResult = {
+  lead: CanonicalLeadRow;
+  clientId: string | null;
+  isNewClient: boolean;
+  stageChanged: boolean;
+  fromStage: string | null;
+  toStage: string;
+};
+
+async function invokeUpdateManagementLeadStageAtomic(
+  supabase: SupabaseClient,
+  params: {
+    leadId: string;
+    targetStage: CanonicalPipelineStage;
+    updates: Record<string, any>;
+    changedBy: string | null;
+    reason: string | null;
+  }
+): Promise<AtomicStageRpcResult> {
+  if (!supabase || typeof (supabase as any).rpc !== 'function') {
+    throw new Error('Atomic CRM database transition service (supabase.rpc) is unavailable.');
   }
 
-  // Audit log
-  try {
-    await supabase.from('audit_logs').insert({
-      actor_id: isValidUuid(adminUser?.id) ? adminUser.id : null,
-      actor_name: adminUser?.fullName || 'System',
-      actor_role: 'admin',
-      category: 'crm',
-      target_type: 'management_lead',
-      target_id: inserted.id,
-      action: 'LEAD_CREATED',
-      description: `New lead created for "${inserted.contact_name}" (${inserted.business_name || 'Individual'})`,
-      metadata: { leadId: inserted.id, pipelineStage: inserted.pipeline_stage },
-    });
-  } catch {}
+  const { data: rpcRes, error: rpcErr } = await (supabase as any).rpc(
+    'update_management_lead_stage_atomic',
+    {
+      p_lead_id: params.leadId,
+      p_target_stage: params.targetStage,
+      p_updates: params.updates || {},
+      p_changed_by: params.changedBy || null,
+      p_reason: params.reason || null,
+    }
+  );
 
-  return { success: true, lead: appLead };
+  if (rpcErr) {
+    if (isRpcMissingError(rpcErr)) {
+      throw new Error(
+        'Atomic CRM stage transition RPC (update_management_lead_stage_atomic) is unavailable. Apply migration 0011 before executing CRM stage transitions.'
+      );
+    }
+    if (rpcErr.code === 'P0001') {
+      throw new ValidationError(rpcErr.message || 'Invalid CRM stage transition.');
+    }
+    throw rpcErr;
+  }
+
+  if (!rpcRes || typeof rpcRes !== 'object') {
+    throw new Error('Atomic CRM stage transition RPC returned an invalid response.');
+  }
+
+  if (rpcRes.success === false) {
+    const code = String(rpcRes.code || '');
+    const msg = String(rpcRes.error || 'Atomic CRM stage transition failed.');
+    if (code === 'LEAD_NOT_FOUND') throw new NotFoundError(msg);
+    if (
+      code === 'INVALID_STAGE' ||
+      code === 'INVALID_ASSIGNED_ADMIN' ||
+      code === 'INACTIVE_ADMIN' ||
+      code === 'INVALID_EMAIL' ||
+      code === 'INVALID_LEAD_ID'
+    ) {
+      throw new ValidationError(msg);
+    }
+    throw new Error(msg);
+  }
+
+  return {
+    lead: rpcRes.lead as CanonicalLeadRow,
+    clientId: rpcRes.client_id || rpcRes.lead?.converted_client_id || null,
+    isNewClient: Boolean(rpcRes.is_new_client),
+    stageChanged: Boolean(rpcRes.stage_changed),
+    fromStage: rpcRes.from_stage ?? null,
+    toStage: rpcRes.to_stage || params.targetStage,
+  };
 }
 
 export async function updateManagementLeadInSupabase(
   supabase: SupabaseClient,
   id: string,
   updates: any,
-  adminUser?: { id: string; fullName: string }
+  adminUser?: AdminActorInput | null
 ) {
-  // 1. Fetch existing lead state to validate transition and resolve current stage
+  if (!isValidUuid(id)) {
+    throw new ValidationError(`Invalid lead UUID "${id}".`);
+  }
+
+  // 1. Fetch existing lead state
   const { data: existingLead, error: fetchErr } = await supabase
     .from('management_leads')
     .select(CANONICAL_LEAD_COLUMNS)
@@ -852,77 +1334,100 @@ export async function updateManagementLeadInSupabase(
     .maybeSingle();
 
   if (fetchErr) throw fetchErr;
-  if (!existingLead) throw new Error('Lead not found.');
+  if (!existingLead) throw new NotFoundError('Lead not found.');
 
   // 2. Build canonical update payload
-  const { payload, stageTransition, error: valErr } = toCanonicalUpdatePayload(updates, existingLead as CanonicalLeadRow);
-  if (valErr) throw new Error(valErr);
+  const { payload, stageTransition, error: valErr } = toCanonicalUpdatePayload(
+    updates,
+    existingLead as CanonicalLeadRow
+  );
+  if (valErr) throw new ValidationError(valErr);
 
-  // 3. Validate Administrator Assignment if changed
-  if (payload.assigned_to !== undefined && payload.assigned_to !== null && payload.assigned_to !== existingLead.assigned_to) {
-    const { data: adminRow, error: admErr } = await supabase
-      .from('admin_users')
-      .select('id, full_name, is_active')
-      .eq('id', payload.assigned_to)
-      .maybeSingle();
-
-    if (admErr || !adminRow) {
-      throw new Error(`Assigned administrator with ID "${payload.assigned_to}" does not exist.`);
-    }
-    if (!adminRow.is_active) {
-      throw new Error(`Administrator "${adminRow.full_name}" is inactive and cannot receive new assignments.`);
-    }
+  // Preserve existing converted_client_id unconditionally
+  if (existingLead.converted_client_id) {
+    payload.converted_client_id = existingLead.converted_client_id;
   }
 
-  // 4. Execute atomic update on management_leads
-  const { data: updated, error: updErr } = await supabase
-    .from('management_leads')
-    .update(payload)
-    .eq('id', id)
-    .select(CANONICAL_LEAD_COLUMNS)
-    .single();
+  // 3. Validate Administrator Assignment if changed
+  let assignedAdminRow: { id: string; full_name: string; email: string; role: string; is_active: boolean } | null = null;
+  if (payload.assigned_to !== undefined) {
+    if (payload.assigned_to !== null) {
+      const { data: adminRow, error: admErr } = await supabase
+        .from('admin_users')
+        .select(CANONICAL_ADMIN_USER_COLUMNS)
+        .eq('id', payload.assigned_to)
+        .maybeSingle();
 
-  if (updErr) throw updErr;
-
-  const actorName = adminUser?.fullName || 'Administrator';
-  const actorId = adminUser?.id || null;
-
-  // 5. Record Stage History if canonical stage actually transitioned
-  if (stageTransition) {
-    try {
-      await supabase.from('crm_stage_history').insert({
-        lead_id: id,
-        from_stage: stageTransition.fromStage,
-        to_stage: stageTransition.toStage,
-        changed_by: isValidUuid(actorId) ? actorId : null,
-        reason: stageTransition.reason || null,
-        created_at: new Date().toISOString(),
-      });
-    } catch {
-      // Non-blocking if table trigger trg_record_crm_stage_history handled it
+      if (admErr) throw admErr;
+      if (!adminRow) {
+        throw new ValidationError(`Assigned administrator with ID "${payload.assigned_to}" does not exist.`);
+      }
+      if (!adminRow.is_active) {
+        throw new ValidationError(`Administrator "${adminRow.full_name}" is inactive and cannot receive new assignments.`);
+      }
+      assignedAdminRow = adminRow;
     }
+  } else if (existingLead.assigned_to) {
+    const { data: existingAdmin } = await supabase
+      .from('admin_users')
+      .select(CANONICAL_ADMIN_USER_COLUMNS)
+      .eq('id', existingLead.assigned_to)
+      .maybeSingle();
+    if (existingAdmin) assignedAdminRow = existingAdmin;
+  }
 
-    try {
-      await supabase.from('audit_logs').insert({
-        actor_id: isValidUuid(actorId) ? actorId : null,
-        actor_name: actorName,
-        actor_role: 'admin',
-        category: 'crm',
-        target_type: 'management_lead',
-        target_id: id,
-        action: 'LEAD_STAGE_UPDATED',
-        description: `Lead "${updated.contact_name || updated.business_name || id}" moved from "${stageTransition.fromStage}" to "${stageTransition.toStage}"${stageTransition.reason ? ` (Reason: ${stageTransition.reason})` : ''}`,
-        metadata: {
-          leadId: id,
-          previousStage: stageTransition.fromStage,
-          newStage: stageTransition.toStage,
-          reason: stageTransition.reason || null,
-        },
-      });
-    } catch {}
+  const actorCtx = await resolveAdminActorContext(supabase, adminUser);
+  const targetStage = (stageTransition?.toStage || payload.pipeline_stage || existingLead.pipeline_stage) as CanonicalPipelineStage;
+
+  // 4. Execute single-transaction atomic update + stage history (+ atomic conversion if 'won')
+  const atomicRes = await invokeUpdateManagementLeadStageAtomic(supabase, {
+    leadId: id,
+    targetStage,
+    updates: payload,
+    changedBy: actorCtx.adminUserId,
+    reason: stageTransition?.reason || null,
+  });
+
+  const updated = atomicRes.lead;
+
+  // 5. Record assignment change activity if assigned_to changed
+  if (payload.assigned_to !== undefined && payload.assigned_to !== existingLead.assigned_to) {
+    await createLeadActivityInSupabase(supabase, {
+      leadId: id,
+      targetType: 'management_lead',
+      targetId: id,
+      action: payload.assigned_to ? 'LEAD_ASSIGNED' : 'LEAD_UNASSIGNED',
+      description: payload.assigned_to
+        ? `Lead assigned to ${assignedAdminRow?.full_name || payload.assigned_to}`
+        : 'Lead administrator assignment cleared',
+      category: 'crm',
+      metadata: {
+        previousAssignedTo: existingLead.assigned_to || null,
+        newAssignedTo: payload.assigned_to,
+      },
+      actor: adminUser,
+    });
+  }
+
+  // 6. Record Stage Update Activity & Proposal Automation ONLY after atomic transaction committed
+  if (atomicRes.stageChanged) {
+    await createLeadActivityInSupabase(supabase, {
+      leadId: id,
+      targetType: 'management_lead',
+      targetId: id,
+      action: 'LEAD_STAGE_UPDATED',
+      description: `Lead "${updated.contact_name || updated.business_name || id}" moved from "${atomicRes.fromStage}" to "${atomicRes.toStage}"${stageTransition?.reason ? ` (Reason: ${stageTransition.reason})` : ''}`,
+      category: 'crm',
+      metadata: {
+        previousStage: atomicRes.fromStage,
+        newStage: atomicRes.toStage,
+        reason: stageTransition?.reason || null,
+      },
+      actor: adminUser,
+    });
 
     // Proposal trigger: automated follow-up (+48h, idempotent via automation_key)
-    if (stageTransition.toStage === 'proposal') {
+    if (atomicRes.toStage === 'proposal') {
       try {
         const leadDisplay = updated.business_name || updated.contact_name || updated.email || 'Lead';
         await createAutomatedFollowupInSupabase(supabase, {
@@ -941,145 +1446,192 @@ export async function updateManagementLeadInSupabase(
         console.warn('Notice creating automated proposal follow-up:', err);
       }
     }
-
-    // Won Stage: Idempotent client profile conversion
-    if (stageTransition.toStage === 'won') {
-      try {
-        await convertLeadToClientInSupabase(supabase, updated as CanonicalLeadRow, adminUser);
-      } catch (convErr) {
-        console.warn('Notice linking client profile upon won stage:', convErr);
-      }
-    }
   }
 
-  const appLead = toApplicationLead(updated as CanonicalLeadRow);
+  // 7. Record Conversion Activity if new client created during 'won' conversion
+  if (atomicRes.isNewClient && atomicRes.clientId) {
+    await createLeadActivityInSupabase(supabase, {
+      leadId: id,
+      targetType: 'client_profile',
+      targetId: atomicRes.clientId,
+      action: 'LEAD_CONVERTED_TO_CLIENT',
+      description: `Lead "${updated.contact_name}" (${updated.business_name}) converted to client profile.`,
+      category: 'crm',
+      metadata: { clientId: atomicRes.clientId, isNewClient: true },
+      actor: adminUser,
+    });
+  }
+
+  const appLead = toApplicationLead(updated, { assignedAdmin: assignedAdminRow });
   return { success: true, lead: appLead };
 }
 
 /**
- * Converts a lead to a client profile idempotently.
+ * Converts a lead to a client profile atomically & idempotently via PostgreSQL RPC.
  * Enforces authoritative rules:
- * - Verifies lead existence
- * - Checks existing converted_client_id
- * - Prevents duplicate client profiles by email
- * - Sets converted_client_id and pipeline_stage = 'won'
- * - Preserves all history, notes, and follow-ups
+ * - Row-locked management_leads + advisory lock + case-insensitive email unique protection
+ * - Preserves existing converted_client_id
+ * - Prevents duplicate client profiles under concurrent conversion requests
+ * - Sets converted_client_id and pipeline_stage = 'won' + single crm_stage_history row atomically
+ * - Syncs affiliate_referrals in the same transaction
+ * - Rolls back completely on any failure (never leaves lead marked 'won' without conversion)
  */
 export async function convertLeadToClientInSupabase(
   supabase: SupabaseClient,
   lead: CanonicalLeadRow,
-  adminUser?: { id: string; fullName: string }
+  adminUser?: AdminActorInput | null,
+  reason?: string
 ): Promise<{ clientId: string; isNew: boolean }> {
-  // 1. Check if lead already has a valid converted_client_id
+  if (!lead || !isValidUuid(lead.id)) {
+    throw new ValidationError('Invalid lead UUID for conversion.');
+  }
+
+  if (!supabase || typeof (supabase as any).rpc !== 'function') {
+    throw new Error('Atomic CRM lead conversion service (supabase.rpc) is unavailable.');
+  }
+
+  const actorCtx = await resolveAdminActorContext(supabase, adminUser);
+  const { data: rpcRes, error: rpcErr } = await (supabase as any).rpc(
+    'convert_lead_to_client_atomic',
+    {
+      p_lead_id: lead.id,
+      p_changed_by: actorCtx.adminUserId,
+      p_reason: reason || 'Lead converted to client profile',
+    }
+  );
+
+  if (rpcErr) {
+    if (isRpcMissingError(rpcErr)) {
+      throw new Error(
+        'Atomic lead conversion RPC (convert_lead_to_client_atomic) is unavailable. Apply migration 0011 before converting leads.'
+      );
+    }
+    if (rpcErr.code === 'P0001') {
+      throw new ValidationError(rpcErr.message || 'Lead conversion validation failed.');
+    }
+    throw rpcErr;
+  }
+
+  if (!rpcRes || typeof rpcRes !== 'object') {
+    throw new Error('Atomic lead conversion RPC returned an invalid response.');
+  }
+
+  if (rpcRes.success === false) {
+    const code = String(rpcRes.code || '');
+    const msg = String(rpcRes.error || 'Lead conversion failed.');
+    if (code === 'LEAD_NOT_FOUND') throw new NotFoundError(msg);
+    if (code === 'INVALID_EMAIL' || code === 'INVALID_LEAD_ID') throw new ValidationError(msg);
+    throw new Error(msg);
+  }
+
+  const clientId = String(rpcRes.client_id || '');
+  const isNew = Boolean(rpcRes.is_new_client);
+  if (!clientId) {
+    throw new Error('Failed to resolve or create client profile during lead conversion.');
+  }
+
+  lead.converted_client_id = clientId;
+  lead.pipeline_stage = 'won';
+  lead.probability_percent = 100;
+
+  if (isNew) {
+    await createLeadActivityInSupabase(supabase, {
+      leadId: lead.id,
+      targetType: 'client_profile',
+      targetId: clientId,
+      action: 'LEAD_CONVERTED_TO_CLIENT',
+      description: `Lead "${lead.contact_name}" (${lead.business_name}) converted to client profile.`,
+      category: 'crm',
+      metadata: { clientId, isNewClient: isNew },
+      actor: adminUser,
+    });
+  }
+
+  return { clientId, isNew };
+}
+
+/**
+ * Resolves or creates a pre-onboarding client_profiles record for an invitation
+ * WITHOUT converting the lead to 'won', WITHOUT overwriting an existing converted_client_id,
+ * and WITHOUT creating duplicate client_profiles on concurrent/repeated invites.
+ */
+async function ensureClientProfileForInvitationInSupabase(
+  supabase: SupabaseClient,
+  lead: CanonicalLeadRow
+): Promise<string> {
+  // 1. Reuse existing converted_client_id when valid and present
   if (lead.converted_client_id && isValidUuid(lead.converted_client_id)) {
-    const { data: existingLinked } = await supabase
+    const { data: existingLinked, error: linkErr } = await supabase
       .from('client_profiles')
       .select('id')
       .eq('id', lead.converted_client_id)
       .maybeSingle();
 
-    if (existingLinked) {
-      return { clientId: existingLinked.id, isNew: false };
+    if (linkErr) throw linkErr;
+    if (existingLinked?.id) {
+      return existingLinked.id;
     }
   }
 
-  // 2. Check for existing client profile by email
   const cleanEmail = (lead.email || '').toLowerCase().trim();
-  const { data: existingClient } = await supabase
+  if (!cleanEmail) {
+    throw new ValidationError('Cannot issue client invitation without a valid email address.');
+  }
+
+  // 2. Reuse existing client_profiles row matched by email (prevents duplicate client profiles on invite/resend)
+  const { data: existingByEmail, error: emailErr } = await supabase
     .from('client_profiles')
     .select('id')
     .eq('email', cleanEmail)
     .maybeSingle();
 
-  let clientId: string;
-  let isNew = false;
-
-  if (existingClient) {
-    clientId = existingClient.id;
-  } else {
-    // 3. Create client profile
-    const { data: newClient, error: clientErr } = await supabase
-      .from('client_profiles')
-      .insert({
-        business_name: lead.business_name || lead.contact_name,
-        contact_name: lead.contact_name,
-        email: cleanEmail,
-        phone: lead.phone || '',
-        status: 'active',
-      })
-      .select('id')
-      .single();
-
-    if (clientErr) {
-      // Race condition check: re-query in case another request created the client simultaneously
-      const { data: raceClient } = await supabase
-        .from('client_profiles')
-        .select('id')
-        .eq('email', cleanEmail)
-        .maybeSingle();
-
-      if (raceClient) {
-        clientId = raceClient.id;
-      } else {
-        throw clientErr;
-      }
-    } else {
-      clientId = newClient.id;
-      isNew = true;
-    }
+  if (emailErr) throw emailErr;
+  if (existingByEmail?.id) {
+    return existingByEmail.id;
   }
 
-  // 4. Update management_leads with converted_client_id and pipeline_stage = 'won'
-  await supabase
-    .from('management_leads')
-    .update({
-      converted_client_id: clientId,
-      pipeline_stage: 'won',
-      updated_at: new Date().toISOString(),
+  // 3. Create pending_onboarding client profile (invitation FK target only; lead stays at current stage)
+  const { data: insertedClient, error: insertErr } = await supabase
+    .from('client_profiles')
+    .insert({
+      business_name: lead.business_name || lead.contact_name || cleanEmail,
+      contact_name: lead.contact_name || cleanEmail,
+      email: cleanEmail,
+      phone: lead.phone || '',
+      billing_address: {},
+      status: 'pending_onboarding',
+      currency: 'ZAR',
     })
-    .eq('id', lead.id);
+    .select('id')
+    .single();
 
-  lead.converted_client_id = clientId;
-  lead.pipeline_stage = 'won';
+  if (insertErr) {
+    // Concurrent invitation insert race fallback: re-select existing row by email
+    const { data: raceClient, error: raceErr } = await supabase
+      .from('client_profiles')
+      .select('id')
+      .eq('email', cleanEmail)
+      .maybeSingle();
 
-  // 5. Update affiliate_referrals if lead is linked to an affiliate
-  try {
-    await supabase
-      .from('affiliate_referrals')
-      .update({
-        client_id: clientId,
-        status: 'Active Client',
-        converted_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .or(`lead_id.eq.${lead.id},referred_email.eq.${cleanEmail}`);
-  } catch {
-    // Non-blocking
+    if (raceErr) throw raceErr;
+    if (raceClient?.id) {
+      return raceClient.id;
+    }
+    throw insertErr;
   }
 
-  // 6. Audit log
-  try {
-    await supabase.from('audit_logs').insert({
-      actor_id: isValidUuid(adminUser?.id) ? adminUser.id : null,
-      actor_name: adminUser?.fullName || 'System',
-      actor_role: 'admin',
-      category: 'crm',
-      target_type: 'client_profile',
-      target_id: clientId,
-      action: 'LEAD_CONVERTED_TO_CLIENT',
-      description: `Lead "${lead.contact_name}" (${lead.business_name}) converted to client profile.`,
-      metadata: { leadId: lead.id, clientId, isNewClient: isNew },
-    });
-  } catch {}
-
-  return { clientId, isNew };
+  return insertedClient.id;
 }
 
 export async function approveManagementLeadInSupabase(
   supabase: SupabaseClient,
   id: string,
-  adminUser: { id: string; fullName: string }
+  adminUser: AdminActorInput
 ) {
+  if (!isValidUuid(id)) {
+    throw new ValidationError(`Invalid lead UUID "${id}".`);
+  }
+
   const { data: lead, error: fetchErr } = await supabase
     .from('management_leads')
     .select(CANONICAL_LEAD_COLUMNS)
@@ -1087,89 +1639,118 @@ export async function approveManagementLeadInSupabase(
     .maybeSingle();
 
   if (fetchErr) throw fetchErr;
-  if (!lead) throw new Error('Lead not found.');
+  if (!lead) throw new NotFoundError('Lead not found.');
 
+  const actorCtx = await resolveAdminActorContext(supabase, adminUser);
   const now = new Date().toISOString();
-  const meta = { ...(lead.metadata || {}), approvedAt: now, approvedBy: adminUser.fullName };
+  const meta = sanitizeLeadMetadata({
+    ...(lead.metadata || {}),
+    approvedAt: now,
+    approvedBy: actorCtx.actorName,
+  });
 
-  const { data: updated, error: updErr } = await supabase
-    .from('management_leads')
-    .update({
+  const atomicRes = await invokeUpdateManagementLeadStageAtomic(supabase, {
+    leadId: id,
+    targetStage: 'proposal',
+    updates: {
       pipeline_stage: 'proposal',
       metadata: meta,
-      updated_at: now,
-    })
-    .eq('id', id)
-    .select(CANONICAL_LEAD_COLUMNS)
-    .single();
+    },
+    changedBy: actorCtx.adminUserId,
+    reason: `Lead approved for onboarding by ${actorCtx.actorName}`,
+  });
 
-  if (updErr) throw updErr;
+  await createLeadActivityInSupabase(supabase, {
+    leadId: id,
+    targetType: 'management_lead',
+    targetId: id,
+    action: 'LEAD_APPROVED',
+    description: `Lead "${lead.contact_name}" approved for onboarding by ${actorCtx.actorName}`,
+    category: 'crm',
+    metadata: { approvedAt: now, approvedBy: actorCtx.actorName },
+    actor: adminUser,
+  });
 
-  // Record stage history
-  try {
-    await supabase.from('crm_stage_history').insert({
-      lead_id: id,
-      from_stage: lead.pipeline_stage,
-      to_stage: 'proposal',
-      changed_by: isValidUuid(adminUser?.id) ? adminUser.id : null,
-      reason: `Lead approved for onboarding by ${adminUser.fullName}`,
-      created_at: now,
-    });
-  } catch {}
-
-  const appLead = toApplicationLead(updated as CanonicalLeadRow);
+  const appLead = toApplicationLead(atomicRes.lead);
   return { success: true, lead: appLead, message: 'Lead approved for onboarding.' };
 }
 
-export async function inviteManagementLeadInSupabase(supabase: SupabaseClient, id: string) {
+export async function inviteManagementLeadInSupabase(
+  supabase: SupabaseClient,
+  id: string,
+  adminUser?: AdminActorInput | null
+) {
+  if (!isValidUuid(id)) {
+    throw new ValidationError(`Invalid lead UUID "${id}".`);
+  }
+
   const { data: lead, error: fetchErr } = await supabase
     .from('management_leads')
     .select(CANONICAL_LEAD_COLUMNS)
     .eq('id', id)
     .maybeSingle();
 
-  if (fetchErr || !lead) throw new Error('Lead not found.');
+  if (fetchErr) throw fetchErr;
+  if (!lead) throw new NotFoundError('Lead not found.');
 
-  // Ensure client profile exists and is linked
-  const { clientId } = await convertLeadToClientInSupabase(supabase, lead as CanonicalLeadRow);
+  const actorCtx = await resolveAdminActorContext(supabase, adminUser);
+
+  // Resolve or create pending_onboarding client_profiles row WITHOUT converting lead to 'won'
+  // and WITHOUT overwriting existing converted_client_id or changing lead.pipeline_stage
+  const clientId = await ensureClientProfileForInvitationInSupabase(supabase, lead as CanonicalLeadRow);
 
   const token = `inv_${crypto.randomBytes(24).toString('hex')}`;
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
   const cleanEmail = (lead.email || '').toLowerCase().trim();
 
-  // Insert into portal_invitations
-  await supabase.from('portal_invitations').insert({
-    client_id: clientId,
-    email: cleanEmail,
-    token,
-    status: 'pending',
-  });
-
-  // Also insert into client_invitations table for canonical compatibility
-  try {
-    await supabase.from('client_invitations').insert({
+  // Insert exclusively into canonical public.client_invitations (NEVER portal_invitations)
+  const { data: invRow, error: invErr } = await supabase
+    .from('client_invitations')
+    .insert({
       client_id: clientId,
       email: cleanEmail,
       invitation_token: token,
       status: 'pending',
       expires_at: expiresAt,
-    });
-  } catch {
-    // client_invitations fallback
-  }
+      created_by: actorCtx.adminUserId,
+    })
+    .select(CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS)
+    .single();
+
+  if (invErr) throw invErr;
 
   const now = new Date().toISOString();
-  const meta = { ...(lead.metadata || {}), invitationSentAt: now };
+  // Record invitationSentAt in metadata ONLY; NEVER alter pipeline_stage or overwrite converted_client_id
+  const meta = sanitizeLeadMetadata({
+    ...(lead.metadata || {}),
+    invitationSentAt: now,
+  });
 
-  await supabase
+  const { error: leadUpdErr } = await supabase
     .from('management_leads')
     .update({
-      pipeline_stage: 'won',
-      converted_client_id: clientId,
       metadata: meta,
       updated_at: now,
     })
     .eq('id', id);
+
+  if (leadUpdErr) throw leadUpdErr;
+
+  await createLeadActivityInSupabase(supabase, {
+    leadId: id,
+    targetType: 'management_lead',
+    targetId: id,
+    action: 'CLIENT_INVITATION_ISSUED',
+    description: `Issued secure portal invitation to ${cleanEmail} for ${lead.business_name || lead.contact_name}`,
+    category: 'crm',
+    metadata: {
+      clientId,
+      invitationId: invRow?.id || null,
+      expiresAt,
+      stageAtInvite: lead.pipeline_stage,
+    },
+    actor: adminUser,
+  });
 
   const inviteLink = `/login?invite_token=${token}`;
 
@@ -1220,86 +1801,81 @@ export async function inviteManagementLeadInSupabase(supabase: SupabaseClient, i
 export async function declineManagementLeadInSupabase(
   supabase: SupabaseClient,
   id: string,
-  adminUser: { id: string; fullName: string },
+  adminUser: AdminActorInput,
   reason?: string
 ) {
+  if (!isValidUuid(id)) {
+    throw new ValidationError(`Invalid lead UUID "${id}".`);
+  }
+
   const { data: lead, error: fetchErr } = await supabase
     .from('management_leads')
     .select(CANONICAL_LEAD_COLUMNS)
     .eq('id', id)
     .maybeSingle();
 
-  if (fetchErr || !lead) {
-    throw new Error('Lead not found.');
-  }
+  if (fetchErr) throw fetchErr;
+  if (!lead) throw new NotFoundError('Lead not found.');
 
+  const actorCtx = await resolveAdminActorContext(supabase, adminUser);
   const existingNotes = lead.notes || '';
   const timestamp = new Date().toISOString().split('T')[0];
   const declineNote = reason?.trim()
-    ? `\n[Declined on ${timestamp} by ${adminUser.fullName}: ${reason.trim()}]`
-    : `\n[Declined on ${timestamp} by ${adminUser.fullName}]`;
+    ? `\n[Declined on ${timestamp} by ${actorCtx.actorName}: ${reason.trim()}]`
+    : `\n[Declined on ${timestamp} by ${actorCtx.actorName}]`;
   const updatedNotes = (existingNotes + declineNote).trim();
 
-  const meta = { ...(lead.metadata || {}), lostReason: reason?.trim() || 'Declined', legacy_stage: 'not_proceeding' };
+  const cleanReason = reason?.trim() || 'Declined';
+  const meta = sanitizeLeadMetadata({
+    ...(lead.metadata || {}),
+    lostReason: cleanReason,
+  });
 
-  const { data: updatedLead, error: updateErr } = await supabase
-    .from('management_leads')
-    .update({
+  const atomicRes = await invokeUpdateManagementLeadStageAtomic(supabase, {
+    leadId: id,
+    targetStage: 'lost',
+    updates: {
       pipeline_stage: 'lost',
+      probability_percent: 0,
       notes: updatedNotes,
       metadata: meta,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', id)
-    .select(CANONICAL_LEAD_COLUMNS)
-    .single();
+    },
+    changedBy: actorCtx.adminUserId,
+    reason: reason?.trim() || `Declined by ${actorCtx.actorName}`,
+  });
 
-  if (updateErr) throw updateErr;
+  await createLeadActivityInSupabase(supabase, {
+    leadId: id,
+    targetType: 'management_lead',
+    targetId: id,
+    action: 'LEAD_DECLINED',
+    description: `Lead "${lead.contact_name}" declined by ${actorCtx.actorName}${reason ? `: ${reason.trim()}` : ''}`,
+    category: 'crm',
+    metadata: { contactName: lead.contact_name, email: lead.email, lostReason: cleanReason },
+    actor: adminUser,
+  });
 
-  // Record stage transition in crm_stage_history
-  try {
-    await supabase.from('crm_stage_history').insert({
-      lead_id: id,
-      from_stage: lead.pipeline_stage,
-      to_stage: 'lost',
-      changed_by: isValidUuid(adminUser.id) ? adminUser.id : null,
-      reason: reason?.trim() || `Declined by ${adminUser.fullName}`,
-      created_at: new Date().toISOString(),
-    });
-  } catch {}
-
-  try {
-    await supabase.from('audit_logs').insert({
-      actor_id: isValidUuid(adminUser.id) ? adminUser.id : null,
-      actor_name: adminUser.fullName,
-      actor_role: 'admin',
-      category: 'crm',
-      target_type: 'management_lead',
-      target_id: id,
-      action: 'LEAD_DECLINED',
-      description: `Lead "${lead.contact_name}" declined by ${adminUser.fullName}${reason ? `: ${reason.trim()}` : ''}`,
-      metadata: { leadId: id, contactName: lead.contact_name, email: lead.email, reason: reason?.trim() || null },
-    });
-  } catch {}
-
-  const appLead = toApplicationLead(updatedLead as CanonicalLeadRow);
+  const appLead = toApplicationLead(atomicRes.lead);
   return { success: true, lead: appLead };
 }
 
 export async function deleteManagementLeadInSupabase(
   supabase: SupabaseClient,
   id: string,
-  adminUser: { id: string; fullName: string }
+  adminUser: AdminActorInput
 ) {
+  if (!isValidUuid(id)) {
+    throw new ValidationError(`Invalid lead UUID "${id}".`);
+  }
+
   const { data: lead, error: fetchErr } = await supabase
     .from('management_leads')
     .select('id, contact_name, email')
     .eq('id', id)
     .maybeSingle();
 
-  if (fetchErr || !lead) {
-    throw new Error('Lead not found.');
-  }
+  if (fetchErr) throw fetchErr;
+  if (!lead) throw new NotFoundError('Lead not found.');
 
   const { error: deleteErr } = await supabase
     .from('management_leads')
@@ -1308,19 +1884,17 @@ export async function deleteManagementLeadInSupabase(
 
   if (deleteErr) throw deleteErr;
 
-  try {
-    await supabase.from('audit_logs').insert({
-      actor_id: isValidUuid(adminUser.id) ? adminUser.id : null,
-      actor_name: adminUser.fullName,
-      actor_role: 'admin',
-      category: 'crm',
-      target_type: 'management_lead',
-      target_id: id,
-      action: 'LEAD_DELETED',
-      description: `Lead "${lead.contact_name}" (${lead.email}) permanently deleted by ${adminUser.fullName}`,
-      metadata: { leadId: id, contactName: lead.contact_name, email: lead.email },
-    });
-  } catch {}
+  const actorCtx = await resolveAdminActorContext(supabase, adminUser);
+  await createLeadActivityInSupabase(supabase, {
+    leadId: id,
+    targetType: 'management_lead',
+    targetId: id,
+    action: 'LEAD_DELETED',
+    description: `Lead "${lead.contact_name}" (${lead.email}) permanently deleted by ${actorCtx.actorName}`,
+    category: 'crm',
+    metadata: { contactName: lead.contact_name, email: lead.email },
+    actor: adminUser,
+  });
 
   return { success: true, message: `Lead "${lead.contact_name}" permanently deleted.` };
 }
@@ -1328,16 +1902,16 @@ export async function deleteManagementLeadInSupabase(
 export async function bulkDeclineManagementLeadsInSupabase(
   supabase: SupabaseClient,
   leadIds: string[],
-  adminUser: { id: string; fullName: string },
+  adminUser: AdminActorInput,
   reason?: string
 ) {
   if (!Array.isArray(leadIds) || leadIds.length === 0) {
-    throw new Error('No leads specified for bulk decline.');
+    throw new ValidationError('No leads specified for bulk decline.');
   }
 
-  const validIds = leadIds.filter((id) => typeof id === 'string' && id.trim().length > 0);
+  const validIds = leadIds.filter((id) => typeof id === 'string' && isValidUuid(id.trim()));
   if (validIds.length === 0) {
-    throw new Error('No valid lead IDs provided.');
+    throw new ValidationError('No valid lead UUIDs provided.');
   }
 
   const { data: leads, error: fetchErr } = await supabase
@@ -1353,58 +1927,50 @@ export async function bulkDeclineManagementLeadsInSupabase(
     if (!foundIds.has(id)) failedIds.push(id);
   });
 
+  const actorCtx = await resolveAdminActorContext(supabase, adminUser);
   const timestamp = new Date().toISOString().split('T')[0];
   const declineSuffix = reason?.trim()
-    ? `\n[Bulk declined on ${timestamp} by ${adminUser.fullName}: ${reason.trim()}]`
-    : `\n[Bulk declined on ${timestamp} by ${adminUser.fullName}]`;
+    ? `\n[Bulk declined on ${timestamp} by ${actorCtx.actorName}: ${reason.trim()}]`
+    : `\n[Bulk declined on ${timestamp} by ${actorCtx.actorName}]`;
+  const cleanReason = reason?.trim() || 'Bulk declined';
 
   let updatedCount = 0;
-  for (const lead of (leads || [])) {
+  for (const lead of leads || []) {
     const existingNotes = lead.notes || '';
     const updatedNotes = (existingNotes + declineSuffix).trim();
-    const meta = { ...(lead.metadata || {}), lostReason: reason?.trim() || 'Bulk declined', legacy_stage: 'not_proceeding' };
+    const meta = sanitizeLeadMetadata({
+      ...(lead.metadata || {}),
+      lostReason: cleanReason,
+    });
 
-    const { error: updErr } = await supabase
-      .from('management_leads')
-      .update({
-        pipeline_stage: 'lost',
-        notes: updatedNotes,
-        metadata: meta,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', lead.id);
-
-    if (updErr) {
-      failedIds.push(lead.id);
-    } else {
+    try {
+      await invokeUpdateManagementLeadStageAtomic(supabase, {
+        leadId: lead.id,
+        targetStage: 'lost',
+        updates: {
+          pipeline_stage: 'lost',
+          probability_percent: 0,
+          notes: updatedNotes,
+          metadata: meta,
+        },
+        changedBy: actorCtx.adminUserId,
+        reason: reason?.trim() || `Bulk declined by ${actorCtx.actorName}`,
+      });
       updatedCount++;
-      // Record stage transition
-      try {
-        await supabase.from('crm_stage_history').insert({
-          lead_id: lead.id,
-          from_stage: lead.pipeline_stage,
-          to_stage: 'lost',
-          changed_by: isValidUuid(adminUser.id) ? adminUser.id : null,
-          reason: reason?.trim() || `Bulk declined by ${adminUser.fullName}`,
-          created_at: new Date().toISOString(),
-        });
-      } catch {}
+    } catch {
+      failedIds.push(lead.id);
     }
   }
 
-  try {
-    await supabase.from('audit_logs').insert({
-      actor_id: isValidUuid(adminUser.id) ? adminUser.id : null,
-      actor_name: adminUser.fullName,
-      actor_role: 'admin',
-      category: 'crm',
-      target_type: 'management_lead',
-      target_id: 'bulk',
-      action: 'LEADS_BULK_DECLINED',
-      description: `Bulk declined ${updatedCount} leads by ${adminUser.fullName}${reason ? `: ${reason.trim()}` : ''}`,
-      metadata: { updatedCount, failedCount: failedIds.length, leadIds: validIds, reason: reason?.trim() || null },
-    });
-  } catch {}
+  await createLeadActivityInSupabase(supabase, {
+    targetType: 'management_lead',
+    targetId: 'bulk',
+    action: 'LEADS_BULK_DECLINED',
+    description: `Bulk declined ${updatedCount} leads by ${actorCtx.actorName}${reason ? `: ${reason.trim()}` : ''}`,
+    category: 'crm',
+    metadata: { updatedCount, failedCount: failedIds.length, leadIds: validIds, lostReason: cleanReason },
+    actor: adminUser,
+  });
 
   return {
     success: true,
@@ -1418,15 +1984,15 @@ export async function bulkDeclineManagementLeadsInSupabase(
 export async function bulkDeleteManagementLeadsInSupabase(
   supabase: SupabaseClient,
   leadIds: string[],
-  adminUser: { id: string; fullName: string }
+  adminUser: AdminActorInput
 ) {
   if (!Array.isArray(leadIds) || leadIds.length === 0) {
-    throw new Error('No leads specified for bulk deletion.');
+    throw new ValidationError('No leads specified for bulk deletion.');
   }
 
-  const validIds = leadIds.filter((id) => typeof id === 'string' && id.trim().length > 0);
+  const validIds = leadIds.filter((id) => typeof id === 'string' && isValidUuid(id.trim()));
   if (validIds.length === 0) {
-    throw new Error('No valid lead IDs provided.');
+    throw new ValidationError('No valid lead UUIDs provided.');
   }
 
   const { data: leads, error: fetchErr } = await supabase
@@ -1456,19 +2022,16 @@ export async function bulkDeleteManagementLeadsInSupabase(
 
   if (delErr) throw delErr;
 
-  try {
-    await supabase.from('audit_logs').insert({
-      actor_id: isValidUuid(adminUser.id) ? adminUser.id : null,
-      actor_name: adminUser.fullName,
-      actor_role: 'admin',
-      category: 'crm',
-      target_type: 'management_lead',
-      target_id: 'bulk',
-      action: 'LEADS_BULK_DELETED',
-      description: `Bulk deleted ${foundIds.length} leads by ${adminUser.fullName}`,
-      metadata: { deletedCount: foundIds.length, leadIds: foundIds },
-    });
-  } catch {}
+  const actorCtx = await resolveAdminActorContext(supabase, adminUser);
+  await createLeadActivityInSupabase(supabase, {
+    targetType: 'management_lead',
+    targetId: 'bulk',
+    action: 'LEADS_BULK_DELETED',
+    description: `Bulk deleted ${foundIds.length} leads by ${actorCtx.actorName}`,
+    category: 'crm',
+    metadata: { deletedCount: foundIds.length, leadIds: foundIds },
+    actor: adminUser,
+  });
 
   return {
     success: true,
@@ -1479,10 +2042,177 @@ export async function bulkDeleteManagementLeadsInSupabase(
   };
 }
 
+export async function updateManagementLeadServicesInSupabase(
+  supabase: SupabaseClient,
+  leadId: string,
+  serviceInput: {
+    packageId?: string | null;
+    serviceType?: string;
+    agreedPriceCents?: number;
+    packagePriceCents?: number;
+    billingInterval?: 'monthly' | 'annual' | 'quarterly';
+    domain?: string | null;
+    scopeNotes?: string;
+    startDate?: string;
+    serviceStatus?: string;
+  },
+  adminUser?: AdminActorInput | null
+) {
+  if (!isValidUuid(leadId)) {
+    throw new ValidationError(`Invalid lead UUID "${leadId}".`);
+  }
+
+  const { data: lead, error: leadErr } = await supabase
+    .from('management_leads')
+    .select(CANONICAL_LEAD_COLUMNS)
+    .eq('id', leadId)
+    .maybeSingle();
+
+  if (leadErr) throw leadErr;
+  if (!lead) throw new NotFoundError('Lead not found in Supabase.');
+
+  let clientId = lead.converted_client_id;
+  if (!clientId && lead.email) {
+    const { data: client } = await supabase
+      .from('client_profiles')
+      .select('id')
+      .eq('email', lead.email.toLowerCase().trim())
+      .maybeSingle();
+    if (client) clientId = client.id;
+  }
+
+  if (!clientId) {
+    throw new ValidationError('Lead must be converted to a client before attaching management services.');
+  }
+
+  return createClientServiceInSupabase(
+    supabase,
+    clientId,
+    {
+      ...serviceInput,
+      leadId: lead.id,
+      serviceType: serviceInput.serviceType || lead.service_interested || 'Managed Hosting',
+      domain: serviceInput.domain ?? (lead.metadata as any)?.websiteUrl ?? null,
+    },
+    adminUser
+  );
+}
+
+export async function createClientServiceInSupabase(
+  supabase: SupabaseClient,
+  clientId: string,
+  serviceInput: {
+    leadId?: string;
+    packageId?: string | null;
+    serviceType?: string;
+    agreedPriceCents?: number;
+    packagePriceCents?: number;
+    billingInterval?: string;
+    domain?: string | null;
+    scopeNotes?: string;
+    startDate?: string;
+    serviceStatus?: string;
+  },
+  adminUser?: AdminActorInput | null
+) {
+  if (!isValidUuid(clientId)) {
+    throw new ValidationError(`Invalid client UUID "${clientId}".`);
+  }
+
+  const agreedPriceCents =
+    serviceInput.agreedPriceCents !== undefined && serviceInput.agreedPriceCents !== null
+      ? Math.round(Number(serviceInput.agreedPriceCents))
+      : 20000;
+  if (Number.isNaN(agreedPriceCents) || agreedPriceCents < 0) {
+    throw new ValidationError('Agreed price must be a non-negative integer in cents.');
+  }
+
+  const packagePriceCents =
+    serviceInput.packagePriceCents !== undefined && serviceInput.packagePriceCents !== null
+      ? Math.round(Number(serviceInput.packagePriceCents))
+      : agreedPriceCents;
+  if (Number.isNaN(packagePriceCents) || packagePriceCents < 0) {
+    throw new ValidationError('Package price must be a non-negative integer in cents.');
+  }
+
+  const rawInterval = String(serviceInput.billingInterval || 'monthly').toLowerCase().trim();
+  const billingInterval = (['monthly', 'annual', 'quarterly'].includes(rawInterval)
+    ? rawInterval
+    : 'monthly') as 'monthly' | 'annual' | 'quarterly';
+
+  let rawStatus = String(serviceInput.serviceStatus || 'active').toLowerCase().trim();
+  if (rawStatus === 'pending_activation') rawStatus = 'pending';
+  const serviceStatus = (['active', 'suspended', 'cancelled', 'pending'].includes(rawStatus)
+    ? rawStatus
+    : 'active') as 'active' | 'suspended' | 'cancelled' | 'pending';
+
+  const startDate = serviceInput.startDate
+    ? String(serviceInput.startDate).split('T')[0]
+    : new Date().toISOString().split('T')[0];
+
+  const actorCtx = await resolveAdminActorContext(supabase, adminUser);
+  const metadata = sanitizeLeadMetadata({
+    ...(serviceInput.leadId ? { leadId: serviceInput.leadId } : {}),
+    ...(serviceInput.scopeNotes ? { scopeNotes: String(serviceInput.scopeNotes).trim() } : {}),
+    attachedBy: actorCtx.actorName,
+  });
+
+  const { data: newSrv, error: srvErr } = await supabase
+    .from('management_services')
+    .insert({
+      client_id: clientId,
+      package_id: serviceInput.packageId || null,
+      service_type: String(serviceInput.serviceType || 'Managed Hosting').trim(),
+      service_status: serviceStatus,
+      agreed_price_cents: agreedPriceCents,
+      package_price_cents: packagePriceCents,
+      billing_interval: billingInterval,
+      billing_frequency: billingInterval,
+      domain: serviceInput.domain ? String(serviceInput.domain).trim() : null,
+      start_date: startDate,
+      metadata,
+    })
+    .select(CANONICAL_MANAGEMENT_SERVICE_COLUMNS)
+    .single();
+
+  if (srvErr) throw srvErr;
+
+  await createLeadActivityInSupabase(supabase, {
+    leadId: serviceInput.leadId || null,
+    targetType: serviceInput.leadId ? 'management_lead' : 'client_profile',
+    targetId: serviceInput.leadId || clientId,
+    action: 'SERVICE_ATTACHED',
+    description: `Attached service "${newSrv.service_type}" (${billingInterval}, R${(agreedPriceCents / 100).toFixed(2)})`,
+    category: 'crm',
+    metadata: { serviceId: newSrv.id, clientId, serviceType: newSrv.service_type, agreedPriceCents },
+    actor: adminUser,
+  });
+
+  return {
+    id: newSrv.id,
+    clientId: newSrv.client_id,
+    packageId: newSrv.package_id || null,
+    leadId: newSrv.metadata?.leadId || serviceInput.leadId || null,
+    serviceType: newSrv.service_type,
+    serviceStatus: newSrv.service_status,
+    agreedPriceCents: Number(newSrv.agreed_price_cents),
+    packagePriceCents: Number(newSrv.package_price_cents),
+    billingInterval: newSrv.billing_interval,
+    billingFrequency: newSrv.billing_frequency,
+    domain: newSrv.domain || null,
+    scopeNotes: newSrv.metadata?.scopeNotes || '',
+    startDate: newSrv.start_date,
+    nextRenewalDate: newSrv.next_renewal_date || null,
+    metadata: newSrv.metadata || {},
+    createdAt: newSrv.created_at,
+    updatedAt: newSrv.updated_at,
+  };
+}
+
 export async function getAssignableAdminsFromSupabase(supabase: SupabaseClient) {
   const { data, error } = await supabase
     .from('admin_users')
-    .select('id, full_name, email, role, is_active')
+    .select(CANONICAL_ADMIN_USER_COLUMNS)
     .eq('is_active', true)
     .order('full_name', { ascending: true });
 
@@ -1502,10 +2232,10 @@ export async function getAllClientsDirectoryFromSupabase(
   supabase: SupabaseClient,
   query: { search?: string; status?: string; hasBalance?: string; sortBy?: string; sortOrder?: 'asc' | 'desc'; page?: number; limit?: number }
 ) {
-  let dbQuery = supabase.from('client_profiles').select('*', { count: 'exact' });
+  let dbQuery = supabase.from('client_profiles').select(CANONICAL_CLIENT_PROFILE_COLUMNS, { count: 'exact' });
 
   if (query.status && query.status !== 'all') {
-    dbQuery = dbQuery.eq('status', query.status);
+    dbQuery = dbQuery.eq('status', query.status.toLowerCase());
   }
 
   if (query.search) {
@@ -1547,10 +2277,16 @@ export async function getAllClientsDirectoryFromSupabase(
     { data: allProjects },
     { data: allWebsites },
     { data: allInvoices },
+    { data: allInvitations },
   ] = await Promise.all([
     supabase.from('projects').select('id, client_id, stage').in('client_id', clientIds),
     supabase.from('management_services').select('id, client_id').in('client_id', clientIds),
     supabase.from('invoices').select('id, client_id, remaining_balance_cents, status').in('client_id', clientIds),
+    supabase
+      .from('client_invitations')
+      .select(CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS)
+      .in('client_id', clientIds)
+      .order('created_at', { ascending: false }),
   ]);
 
   const clients = rows.map((r: any) => {
@@ -1560,17 +2296,26 @@ export async function getAllClientsDirectoryFromSupabase(
     const clientInvoices = (allInvoices || []).filter((i: any) => i.client_id === r.id && i.status !== 'Paid' && i.status !== 'Void');
     const outstandingBalanceCents = clientInvoices.reduce((sum: number, i: any) => sum + (Number(i.remaining_balance_cents) || 0), 0);
 
+    const latestInv = (allInvitations || []).find((inv: any) => inv.client_id === r.id);
+    const derivedPortalStatus = r.user_id
+      ? 'Active'
+      : latestInv?.status === 'pending'
+        ? 'Invited'
+        : 'Not Invited';
+
     return {
       id: r.id,
       userId: r.user_id,
       businessName: r.business_name,
       contactName: r.contact_name,
       email: r.email,
-      billingEmail: r.billing_email || r.email,
+      billingEmail: r.email,
       phone: r.phone || '',
       vatNumber: r.vat_number || '',
+      billingAddress: r.billing_address || {},
       status: r.status,
-      portalStatus: r.portal_status,
+      portalStatus: derivedPortalStatus,
+      currency: r.currency || 'ZAR',
       createdAt: r.created_at,
       updatedAt: r.updated_at,
       activeProjectsCount,
@@ -1585,17 +2330,17 @@ export async function getAllClientsDirectoryFromSupabase(
   const { data: allProfiles } = await supabase.from('client_profiles').select('status');
   const metrics = {
     totalClients: allProfiles?.length || 0,
-    activeClients: allProfiles?.filter((p: any) => p.status === 'Active').length || 0,
-    leadClients: allProfiles?.filter((p: any) => p.status === 'Lead').length || 0,
+    activeClients: allProfiles?.filter((p: any) => String(p.status).toLowerCase() === 'active').length || 0,
+    leadClients: allProfiles?.filter((p: any) => String(p.status).toLowerCase() === 'pending_onboarding').length || 0,
     totalOutstandingCents: clients.reduce((sum: number, c: any) => sum + c.outstandingBalanceCents, 0),
     totalOutstandingRands: Math.round(clients.reduce((sum: number, c: any) => sum + c.outstandingBalanceCents, 0) / 100),
   };
 
   return {
     clients,
-    total: totalCount || clients.length,
+    total: totalCount ?? clients.length,
     page,
-    totalPages: Math.ceil((totalCount || clients.length) / limit) || 1,
+    totalPages: Math.ceil((totalCount ?? clients.length) / limit) || 1,
     metrics,
   };
 }
@@ -1609,75 +2354,121 @@ export async function createClientRecordInSupabase(supabase: SupabaseClient, dat
       email: data.email.trim().toLowerCase(),
       phone: data.phone?.trim() || '',
       vat_number: data.vatNumber?.trim() || null,
+      billing_address: data.billingAddress && typeof data.billingAddress === 'object' ? data.billingAddress : {},
       status: (data.status || 'active').toLowerCase(),
+      currency: 'ZAR',
     })
-    .select()
+    .select(CANONICAL_CLIENT_PROFILE_COLUMNS)
     .single();
 
   if (error) throw error;
   return {
     id: newClient.id,
+    userId: newClient.user_id || null,
     businessName: newClient.business_name,
     contactName: newClient.contact_name,
     email: newClient.email,
-    phone: newClient.phone,
+    billingEmail: newClient.email,
+    phone: newClient.phone || '',
+    vatNumber: newClient.vat_number || '',
+    billingAddress: newClient.billing_address || {},
     status: newClient.status,
-    portalStatus: 'Active',
+    portalStatus: newClient.user_id ? 'Active' : 'Not Invited',
+    currency: newClient.currency || 'ZAR',
     createdAt: newClient.created_at,
     updatedAt: newClient.updated_at,
   };
 }
 
 export async function updateClientRecordInSupabase(supabase: SupabaseClient, id: string, updates: any) {
-  const payload: any = { updated_at: new Date().toISOString() };
-  if (updates.businessName !== undefined) payload.business_name = updates.businessName.trim();
-  if (updates.contactName !== undefined) payload.contact_name = updates.contactName.trim();
-  if (updates.email !== undefined) payload.email = updates.email.trim().toLowerCase();
-  if (updates.phone !== undefined) payload.phone = updates.phone.trim();
-  if (updates.billingEmail !== undefined) payload.billing_email = updates.billingEmail.trim().toLowerCase();
-  if (updates.address !== undefined) payload.address = updates.address.trim();
-  if (updates.vatNumber !== undefined) payload.vat_number = updates.vatNumber.trim();
-  if (updates.status !== undefined) payload.status = updates.status;
-  if (updates.portalStatus !== undefined) payload.portal_status = updates.portalStatus;
-  if (updates.internalNotes !== undefined) payload.internal_notes = updates.internalNotes;
+  if (!isValidUuid(id)) {
+    throw new ValidationError(`Invalid client UUID "${id}".`);
+  }
+
+  const payload: Record<string, any> = { updated_at: new Date().toISOString() };
+  if (updates.businessName !== undefined) payload.business_name = String(updates.businessName).trim();
+  if (updates.contactName !== undefined) payload.contact_name = String(updates.contactName).trim();
+  if (updates.email !== undefined) payload.email = String(updates.email).trim().toLowerCase();
+  if (updates.phone !== undefined) payload.phone = String(updates.phone || '').trim();
+  if (updates.vatNumber !== undefined) payload.vat_number = updates.vatNumber ? String(updates.vatNumber).trim() : null;
+  if (updates.billingAddress !== undefined) {
+    payload.billing_address =
+      typeof updates.billingAddress === 'object' && updates.billingAddress !== null
+        ? updates.billingAddress
+        : { line1: String(updates.billingAddress || '').trim() };
+  } else if (updates.address !== undefined) {
+    payload.billing_address = { line1: String(updates.address || '').trim() };
+  }
+  if (updates.status !== undefined) {
+    const st = String(updates.status).toLowerCase().trim();
+    if (!['active', 'suspended', 'archived', 'pending_onboarding'].includes(st)) {
+      throw new ValidationError(`Invalid client status "${updates.status}".`);
+    }
+    payload.status = st;
+  }
 
   const { data, error } = await supabase
     .from('client_profiles')
     .update(payload)
     .eq('id', id)
-    .select()
+    .select(CANONICAL_CLIENT_PROFILE_COLUMNS)
     .single();
 
   if (error) throw error;
   return {
     id: data.id,
+    userId: data.user_id || null,
     businessName: data.business_name,
     contactName: data.contact_name,
     email: data.email,
-    phone: data.phone,
+    billingEmail: data.email,
+    phone: data.phone || '',
+    vatNumber: data.vat_number || '',
+    billingAddress: data.billing_address || {},
     status: data.status,
-    portalStatus: data.portal_status,
+    portalStatus: data.user_id ? 'Active' : 'Not Invited',
+    currency: data.currency || 'ZAR',
     createdAt: data.created_at,
     updatedAt: data.updated_at,
   };
 }
 
-export async function inviteClientRecordInSupabase(supabase: SupabaseClient, clientId: string) {
+export async function inviteClientRecordInSupabase(
+  supabase: SupabaseClient,
+  clientId: string,
+  adminUser?: AdminActorInput | null
+) {
+  if (!isValidUuid(clientId)) {
+    throw new ValidationError(`Invalid client UUID "${clientId}".`);
+  }
+
   const { data: client, error: cErr } = await supabase
     .from('client_profiles')
-    .select('*')
+    .select(CANONICAL_CLIENT_PROFILE_COLUMNS)
     .eq('id', clientId)
+    .maybeSingle();
+
+  if (cErr) throw cErr;
+  if (!client) throw new NotFoundError('Client record not found.');
+
+  const actorCtx = await resolveAdminActorContext(supabase, adminUser);
+  const token = `inv_${crypto.randomBytes(24).toString('hex')}`;
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+  const { data: invRow, error: invErr } = await supabase
+    .from('client_invitations')
+    .insert({
+      client_id: client.id,
+      email: client.email.toLowerCase().trim(),
+      invitation_token: token,
+      status: 'pending',
+      expires_at: expiresAt,
+      created_by: actorCtx.adminUserId,
+    })
+    .select(CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS)
     .single();
 
-  if (cErr || !client) throw new Error('Client record not found.');
-
-  const token = `inv_${crypto.randomBytes(24).toString('hex')}`;
-  await supabase.from('portal_invitations').insert({
-    client_id: client.id,
-    email: client.email.toLowerCase().trim(),
-    token,
-    status: 'pending',
-  });
+  if (invErr) throw invErr;
 
   await supabase
     .from('client_profiles')
@@ -1686,58 +2477,88 @@ export async function inviteClientRecordInSupabase(supabase: SupabaseClient, cli
     })
     .eq('id', clientId);
 
+  await createLeadActivityInSupabase(supabase, {
+    targetType: 'client_profile',
+    targetId: clientId,
+    action: 'CLIENT_INVITATION_ISSUED',
+    description: `Issued portal invitation to ${client.email}`,
+    category: 'crm',
+    metadata: { clientId, invitationId: invRow?.id || null, expiresAt },
+    actor: adminUser,
+  });
+
   return {
     success: true,
-    inviteLink: `/login?invitation=${token}`,
+    inviteLink: `/login?invite_token=${token}`,
     token,
   };
 }
 
 export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: string) {
+  if (!isValidUuid(id)) {
+    throw new ValidationError(`Invalid client UUID "${id}".`);
+  }
+
   const [
     { data: client, error: cErr },
     { data: projects },
     { data: websites },
     { data: invoices },
     { data: tickets },
+    { data: invitations },
   ] = await Promise.all([
-    supabase.from('client_profiles').select('*').eq('id', id).maybeSingle(),
-    supabase.from('projects').select('*').eq('client_id', id),
-    supabase.from('management_services').select('*').eq('client_id', id),
-    supabase.from('invoices').select('*, invoice_items(*)').eq('client_id', id),
-    supabase.from('support_tickets').select('*').eq('client_id', id),
+    supabase.from('client_profiles').select(CANONICAL_CLIENT_PROFILE_COLUMNS).eq('id', id).maybeSingle(),
+    supabase.from('projects').select('id, client_id, title, description, stage, start_date, target_delivery_date, completed_at, budget_cents, created_at, updated_at').eq('client_id', id),
+    supabase.from('management_services').select(CANONICAL_MANAGEMENT_SERVICE_COLUMNS).eq('client_id', id),
+    supabase.from('invoices').select('id, invoice_number, client_id, issue_date, due_date, subtotal_cents, vat_cents, total_cents, paid_cents, remaining_balance_cents, status, notes, created_at, invoice_items(*)').eq('client_id', id),
+    supabase.from('support_tickets').select('id, client_id, subject, category, priority, status, created_at, updated_at').eq('client_id', id),
+    supabase.from('client_invitations').select(CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS).eq('client_id', id).order('created_at', { ascending: false }),
   ]);
 
-  if (cErr || !client) return null;
+  if (cErr) throw cErr;
+  if (!client) return null;
 
-  // Query affiliate attribution if present
+  // Query affiliate attribution via affiliate_referrals or management_leads metadata
   let affiliateData: any = null;
-  if (client.affiliate_id) {
-    const { data: aff } = await supabase.from('affiliates').select('*').eq('id', client.affiliate_id).maybeSingle();
-    if (aff) affiliateData = aff;
-  }
-  if (!affiliateData && client.email) {
-    const { data: lead } = await supabase.from('management_leads').select('id, metadata').eq('email', client.email.toLowerCase()).maybeSingle();
-    const affId = (lead?.metadata as any)?.affiliateId;
-    if (affId) {
-      const { data: aff } = await supabase.from('affiliates').select('*').eq('id', affId).maybeSingle();
-      if (aff) affiliateData = { ...aff, referralCode: (lead?.metadata as any)?.referralCode || aff.referral_code };
+  try {
+    const { data: refRow } = await supabase
+      .from('affiliate_referrals')
+      .select('affiliate_id, affiliates(id, full_name, email, referral_code)')
+      .eq('client_id', id)
+      .maybeSingle();
+    if (refRow?.affiliates) {
+      affiliateData = refRow.affiliates;
+    } else if (client.email) {
+      const { data: lead } = await supabase
+        .from('management_leads')
+        .select('id, metadata')
+        .eq('email', client.email.toLowerCase())
+        .maybeSingle();
+      const affId = (lead?.metadata as any)?.affiliateId;
+      if (affId) {
+        const { data: aff } = await supabase
+          .from('affiliates')
+          .select('id, full_name, email, referral_code')
+          .eq('id', affId)
+          .maybeSingle();
+        if (aff) affiliateData = { ...aff, referralCode: (lead?.metadata as any)?.referralCode || aff.referral_code };
+      }
     }
-  }
+  } catch {}
 
-  // Related audit events / activity
-  const { data: auditEvents } = await supabase
-    .from('audit_events')
-    .select('*')
-    .or(`target_id.eq.${id},actor_id.eq.${id}`)
+  // Related audit logs (canonical table: audit_logs, NEVER audit_events)
+  const { data: auditLogs } = await supabase
+    .from('audit_logs')
+    .select(CANONICAL_AUDIT_LOG_COLUMNS)
+    .eq('target_id', id)
     .order('created_at', { ascending: false })
     .limit(30);
 
-  const mappedActivities = (auditEvents || []).map((ev: any) => ({
+  const mappedActivities = (auditLogs || []).map((ev: any) => ({
     id: ev.id,
     clientId: id,
     action: ev.action,
-    description: ev.details ? (typeof ev.details === 'string' ? ev.details : JSON.stringify(ev.details)) : ev.action,
+    description: ev.description,
     actorName: ev.actor_name || 'System Admin',
     timestamp: ev.created_at,
   }));
@@ -1765,6 +2586,13 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
     .filter((i: any) => i.status !== 'Void' && i.status !== 'Paid')
     .reduce((sum: number, inv: any) => sum + (inv.remainingBalanceCents || 0), 0);
 
+  const latestInv = (invitations || [])[0];
+  const derivedPortalStatus = client.user_id
+    ? 'Active'
+    : latestInv?.status === 'pending'
+      ? 'Invited'
+      : 'Not Invited';
+
   return {
     client: {
       id: client.id,
@@ -1772,13 +2600,13 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
       businessName: client.business_name,
       contactName: client.contact_name,
       email: client.email,
-      billingEmail: client.billing_email || client.email,
+      billingEmail: client.email,
       phone: client.phone || '',
       status: client.status,
-      portalStatus: client.portal_status,
+      portalStatus: derivedPortalStatus,
       vatNumber: client.vat_number,
-      internalNotes: client.internal_notes || '',
-      billingAddress: client.billing_address || '',
+      billingAddress: client.billing_address || {},
+      currency: client.currency || 'ZAR',
       createdAt: client.created_at,
       updatedAt: client.updated_at,
     },
@@ -1788,12 +2616,13 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
     payments: [],
     tickets: tickets || [],
     documents: [],
+    invitations: invitations || [],
     activities: mappedActivities,
     metrics: {
       totalInvoicedCents,
       totalPaidCents,
       outstandingBalanceCents,
-      activeProjectsCount: (projects || []).filter((p: any) => p.stage !== 'Live / Completed').length,
+      activeProjectsCount: (projects || []).filter((p: any) => p.stage !== 'Completed' && p.stage !== 'On Hold').length,
       managedWebsitesCount: (websites || []).length,
       openTicketsCount: (tickets || []).filter((t: any) => t.status !== 'Resolved' && t.status !== 'Closed').length,
     },
@@ -2368,7 +3197,7 @@ export async function getClientOverviewFromSupabase(
   ] = await Promise.all([
     supabase.from('projects').select('*').eq('client_id', clientId),
     supabase.from('support_tickets').select('*').eq('client_id', clientId),
-    supabase.from('management_services').select('*').eq('client_id', clientId),
+    supabase.from('management_services').select(CANONICAL_MANAGEMENT_SERVICE_COLUMNS).eq('client_id', clientId),
     supabase.from('invoices').select('*').eq('client_id', clientId),
   ]);
 
@@ -2448,11 +3277,11 @@ export async function getClientOverviewFromSupabase(
       outstandingInvoiceTotal: Math.round(outstandingTotalCents / 100),
       outstandingInvoiceTotalCents: outstandingTotalCents,
       outstandingInvoiceCount: outstandingInvoices.length,
-      websiteStatus: primaryWebsite ? primaryWebsite.status : 'Active Environment',
+      websiteStatus: primaryWebsite ? (primaryWebsite.service_status || 'active') : 'Active Environment',
       primaryDomain: primaryWebsite ? primaryWebsite.domain : null,
       nextRenewalDate: primaryWebsite ? primaryWebsite.next_renewal_date : null,
-      sslStatus: primaryWebsite ? primaryWebsite.ssl_status : 'Active',
-      lastBackupDate: primaryWebsite ? primaryWebsite.last_backup_date : 'Daily Automated Backup',
+      sslStatus: primaryWebsite ? ((primaryWebsite.metadata as any)?.sslStatus || 'Active') : 'Active',
+      lastBackupDate: primaryWebsite ? ((primaryWebsite.metadata as any)?.lastBackupDate || 'Daily Automated Backup') : 'Daily Automated Backup',
     },
     pendingDeliverables,
     recentActivity,
@@ -4776,38 +5605,17 @@ export async function updateAffiliateSettingsInSupabase(
 }
 
 export async function getInvitationByTokenInSupabase(supabase: SupabaseClient, token: string) {
-  if (!token || typeof token !== 'string') {
+  if (!token || typeof token !== 'string' || !token.trim()) {
     return { valid: false, error: 'Token is required.' };
   }
 
-  // 1. Try portal_invitations
-  let invRecord: any = null;
-  const { data: pInv } = await supabase
-    .from('portal_invitations')
-    .select('*')
-    .eq('token', token.trim())
+  const { data: invRecord, error: invErr } = await supabase
+    .from('client_invitations')
+    .select(CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS)
+    .eq('invitation_token', token.trim())
     .maybeSingle();
 
-  if (pInv) {
-    invRecord = pInv;
-  } else {
-    // Try client_invitations with both invitation_token (canonical) and fallback
-    try {
-      const { data: cInv } = await supabase
-        .from('client_invitations')
-        .select('*')
-        .or(`invitation_token.eq.${token.trim()}`)
-        .maybeSingle();
-      if (cInv) {
-        invRecord = {
-          ...cInv,
-          token: cInv.invitation_token,
-        };
-      }
-    } catch {
-      // fallback
-    }
-  }
+  if (invErr) throw invErr;
 
   if (!invRecord) {
     return { valid: false, error: 'Invitation not found or link has expired.' };
@@ -4817,11 +5625,15 @@ export async function getInvitationByTokenInSupabase(supabase: SupabaseClient, t
     return { valid: false, error: 'This invitation has already been accepted. Please sign in.' };
   }
 
+  if (invRecord.status === 'revoked' || invRecord.status === 'expired') {
+    return { valid: false, error: 'This invitation has expired or been revoked. Please contact support.' };
+  }
+
   if (invRecord.expires_at && new Date(invRecord.expires_at).getTime() < Date.now()) {
     return { valid: false, error: 'This invitation link has expired. Please contact support for a new invitation.' };
   }
 
-  // Fetch client profile
+  // Fetch client profile (canonical columns)
   let clientProfile: any = null;
   if (invRecord.client_id) {
     const { data: client } = await supabase
@@ -4851,22 +5663,15 @@ export async function acceptInvitationInSupabase(supabase: SupabaseClient, token
   const emailClean = inv.email.toLowerCase().trim();
   const now = new Date().toISOString();
 
-  // 1. Mark invitation accepted in portal_invitations & client_invitations
-  await supabase
-    .from('portal_invitations')
-    .update({ status: 'accepted', updated_at: now })
-    .eq('token', token.trim());
+  // 1. Mark invitation accepted exclusively in canonical public.client_invitations
+  const { error: invUpdErr } = await supabase
+    .from('client_invitations')
+    .update({ status: 'accepted', accepted_at: now })
+    .eq('invitation_token', token.trim());
 
-  try {
-    await supabase
-      .from('client_invitations')
-      .update({ status: 'accepted', accepted_at: now })
-      .eq('invitation_token', token.trim());
-  } catch (e) {
-    // non-fatal
-  }
+  if (invUpdErr) throw invUpdErr;
 
-  // 2. Update client_profiles
+  // 2. Activate client portal profile ONLY (never auto-converts leads to 'won' and never activates paid management_services)
   if (inv.clientId) {
     await supabase
       .from('client_profiles')
@@ -4877,16 +5682,7 @@ export async function acceptInvitationInSupabase(supabase: SupabaseClient, token
       .eq('id', inv.clientId);
   }
 
-  // 3. Update management_leads if linked
-  await supabase
-    .from('management_leads')
-    .update({
-      pipeline_stage: 'won',
-      updated_at: now,
-    })
-    .or(`converted_client_id.eq.${inv.clientId},email.eq.${emailClean}`);
-
-  // 4. Create or update user in Supabase Auth
+  // 3. Create or update user in Supabase Auth
   let authUserId: string | null = null;
   try {
     const { data: createData, error: createErr } = await supabase.auth.admin.createUser({
@@ -4932,6 +5728,17 @@ export async function acceptInvitationInSupabase(supabase: SupabaseClient, token
       // non-fatal
     }
   }
+
+  // 4. Record invitation acceptance activity in audit_logs
+  await createLeadActivityInSupabase(supabase, {
+    targetType: 'client_profile',
+    targetId: inv.clientId || emailClean,
+    action: 'PORTAL_INVITATION_ACCEPTED',
+    description: `${inv.contactName || inv.businessName} (${emailClean}) accepted their client portal invitation.`,
+    category: 'crm',
+    metadata: { clientId: inv.clientId || null, email: emailClean },
+    actor: null,
+  });
 
   // 5. Create persistent notification for admin
   await createNotificationInSupabase(supabase, {

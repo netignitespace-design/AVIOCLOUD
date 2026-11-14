@@ -293,45 +293,104 @@ export interface OverviewDashboardData {
 export type ManagementLeadStatus =
   | 'new'
   | 'contacted'
-  | 'discussion'
-  | 'awaiting_agreement'
-  | 'approved'
-  | 'invitation_sent'
-  | 'active_client'
-  | 'not_proceeding';
+  | 'discovery'
+  | 'proposal'
+  | 'negotiation'
+  | 'won'
+  | 'lost';
 
 export type AgreementStatus = 'none' | 'drafted' | 'sent' | 'signed';
 export type PaymentStatus = 'none' | 'deposit_pending' | 'paid' | 'waived';
 
+export interface AssignableAdminOption {
+  id: string;
+  fullName: string;
+  email: string;
+  role: string;
+  isActive: boolean;
+}
+
+export interface LeadStageHistoryEntry {
+  id: string;
+  leadId: string;
+  fromStage: ManagementLeadStatus | null;
+  toStage: ManagementLeadStatus;
+  previous_stage?: ManagementLeadStatus | null;
+  new_stage?: ManagementLeadStatus;
+  changedBy: string | null;
+  reason: string | null;
+  actorName: string;
+  actor_name?: string;
+  createdAt: string;
+  created_at?: string;
+}
+
+export interface LeadActivityEntry {
+  id: string;
+  timestamp: string;
+  createdAt: string;
+  actorId: string | null;
+  actorName: string;
+  actorRole: string;
+  category: string;
+  targetType: string;
+  targetId: string | null;
+  action: string;
+  description: string;
+  metadata: Record<string, any>;
+  type: string;
+}
+
 export interface ManagementLead {
   id: string;
   fullName: string;
+  contactName?: string;
   email: string;
   normalizedEmail: string;
   phone: string;
   businessName?: string;
   requestedService: string;
+  serviceInterested?: string;
+  budgetRange?: string;
+  dealValueCents?: number;
+  dealValueRands?: number;
+  probabilityPercent?: number;
   websiteUrl?: string;
   requirements: string;
   preferredContactMethod?: string;
   status: ManagementLeadStatus;
+  pipelineStage?: ManagementLeadStatus;
   sourcePage: string;
   leadType?: 'management' | 'design' | 'project' | 'general';
-  assignedAdminId?: string;
-  assignedAdminName?: string;
+  assignedAdminId?: string | null;
+  assignedTo?: string | null;
+  assignedAdmin?: {
+    id: string;
+    fullName: string;
+    email: string;
+    role: string;
+  } | null;
+  assignedAdminName?: string | null;
   internalNotes?: string;
+  notes?: string;
+  metadata?: Record<string, any>;
   agreementStatus: AgreementStatus;
   paymentStatus: PaymentStatus;
-  contactedAt?: string;
-  approvedAt?: string;
-  approvedBy?: string;
-  invitationSentAt?: string;
-  convertedClientId?: string;
-  affiliateId?: string;
-  referralCode?: string;
-  affiliateName?: string;
-  attributionLockedAt?: string;
+  contactedAt?: string | null;
+  approvedAt?: string | null;
+  approvedBy?: string | null;
+  invitationSentAt?: string | null;
+  convertedClientId?: string | null;
+  affiliateId?: string | null;
+  referralCode?: string | null;
+  affiliateName?: string | null;
+  attributionLockedAt?: string | null;
   source?: string;
+  leadSource?: string;
+  lostReason?: string | null;
+  nextFollowupAt?: string | null;
+  openFollowupsCount?: number;
+  overdueFollowupsCount?: number;
   createdAt: string;
   updatedAt: string;
 }

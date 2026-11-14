@@ -2,8 +2,9 @@
  * AVIO CLOUD — Canonical CRM Bidirectional Adapter
  *
  * Implements a strict, typed bidirectional mapping layer between the canonical
- * Supabase PostgreSQL schema (defined in supabase/migrations/0001_identity_and_crm.sql)
- * and the application-facing CRM domain model.
+ * Supabase PostgreSQL schema (defined in supabase/migrations/0001_identity_and_crm.sql,
+ * 0002_services_and_deliverables.sql, 0005_affiliate_engine_and_governance.sql,
+ * and 0008_followups_and_reminders.sql) and the application-facing CRM domain model.
  *
  * Authoritative Canonical Columns on public.management_leads:
  * - id (UUID)
@@ -40,6 +41,30 @@ export type CanonicalPipelineStage = typeof CANONICAL_STAGES[number];
 export const CANONICAL_LEAD_COLUMNS =
   'id, lead_source, business_name, contact_name, email, phone, service_interested, budget_range, pipeline_stage, deal_value_cents, probability_percent, assigned_to, converted_client_id, notes, metadata, created_at, updated_at';
 
+export const CANONICAL_STAGE_HISTORY_COLUMNS =
+  'id, lead_id, from_stage, to_stage, changed_by, reason, created_at';
+
+export const CANONICAL_ADMIN_USER_COLUMNS =
+  'id, user_id, email, full_name, role, is_active, last_login_at, created_at, updated_at';
+
+export const CANONICAL_CLIENT_PROFILE_COLUMNS =
+  'id, user_id, business_name, contact_name, email, phone, vat_number, billing_address, status, currency, created_at, updated_at';
+
+export const CANONICAL_CLIENT_INVITATION_COLUMNS =
+  'id, client_id, email, invitation_token, status, expires_at, accepted_at, created_by, created_at';
+
+export const CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS =
+  'id, client_id, email, status, expires_at, accepted_at, created_by, created_at';
+
+export const CANONICAL_MANAGEMENT_SERVICE_COLUMNS =
+  'id, client_id, package_id, service_type, service_status, agreed_price_cents, package_price_cents, billing_interval, billing_frequency, domain, start_date, next_renewal_date, metadata, created_at, updated_at';
+
+export const CANONICAL_AUDIT_LOG_COLUMNS =
+  'id, actor_id, actor_name, actor_role, category, target_type, target_id, action, description, metadata, ip_address, created_at';
+
+export const CANONICAL_FOLLOWUP_COLUMNS =
+  'id, lead_id, client_id, project_id, invoice_id, management_service_id, affiliate_id, assigned_to, created_by, completed_by, title, category, priority, followup_type, status, notes, outcome, scheduled_at, completed_at, automation_key, reminder_sent_at, source, created_at, updated_at';
+
 export interface CanonicalLeadRow {
   id: string;
   lead_source: string;
@@ -58,6 +83,62 @@ export interface CanonicalLeadRow {
   metadata: Record<string, any> | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface CanonicalStageHistoryRow {
+  id: string;
+  lead_id: string;
+  from_stage: CanonicalPipelineStage | null;
+  to_stage: CanonicalPipelineStage;
+  changed_by: string | null;
+  reason: string | null;
+  created_at: string;
+}
+
+export interface CanonicalAuditLogRow {
+  id: string;
+  actor_id: string | null;
+  actor_name: string;
+  actor_role: string;
+  category: string;
+  target_type: string;
+  target_id: string | null;
+  action: string;
+  description: string;
+  metadata: Record<string, any> | null;
+  ip_address: string | null;
+  created_at: string;
+}
+
+export interface ApplicationStageHistoryEntry {
+  id: string;
+  leadId: string;
+  fromStage: CanonicalPipelineStage | null;
+  toStage: CanonicalPipelineStage;
+  previous_stage: CanonicalPipelineStage | null;
+  new_stage: CanonicalPipelineStage;
+  changedBy: string | null;
+  reason: string | null;
+  actorName: string;
+  actor_name: string;
+  createdAt: string;
+  created_at: string;
+}
+
+export interface ApplicationLeadActivity {
+  id: string;
+  timestamp: string;
+  createdAt: string;
+  actorId: string | null;
+  actorName: string;
+  actorRole: string;
+  category: string;
+  targetType: string;
+  targetId: string | null;
+  action: string;
+  description: string;
+  metadata: Record<string, any>;
+  type: string;
 }
 
 export interface ApplicationLead {
@@ -107,8 +188,107 @@ export interface ApplicationLead {
   source: string;
   leadSource: string;
   lostReason?: string | null;
+  nextFollowupAt?: string | null;
+  openFollowupsCount?: number;
+  overdueFollowupsCount?: number;
   createdAt: string;
   updatedAt: string;
+}
+
+const SENSITIVE_METADATA_KEYS = new Set([
+  'password',
+  'passwordhash',
+  'password_hash',
+  'token',
+  'invitetoken',
+  'invite_token',
+  'invitationtoken',
+  'invitation_token',
+  'accesstoken',
+  'access_token',
+  'refreshtoken',
+  'refresh_token',
+  'secret',
+  'secretkey',
+  'secret_key',
+  'apikey',
+  'api_key',
+  'authorization',
+  'creditcard',
+  'credit_card',
+  'cardnumber',
+  'card_number',
+  'cvv',
+  'cvc',
+  'pin',
+  'paystacksecret',
+  'paystack_secret',
+  'servicerolekey',
+  'service_role_key',
+]);
+
+// Canonical management_leads columns that must NOT be duplicated in JSONB metadata
+const REDUNDANT_CANONICAL_METADATA_KEYS = new Set([
+  'id',
+  'lead_source',
+  'leadsource',
+  'source',
+  'business_name',
+  'businessname',
+  'contact_name',
+  'contactname',
+  'full_name',
+  'fullname',
+  'email',
+  'normalizedemail',
+  'normalized_email',
+  'phone',
+  'service_interested',
+  'serviceinterested',
+  'requested_service',
+  'requestedservice',
+  'budget_range',
+  'budgetrange',
+  'pipeline_stage',
+  'pipelinestage',
+  'status',
+  'deal_value_cents',
+  'dealvaluecents',
+  'probability_percent',
+  'probabilitypercent',
+  'assigned_to',
+  'assignedto',
+  'assignedadminid',
+  'assigned_admin_id',
+  'converted_client_id',
+  'convertedclientid',
+  'notes',
+  'internal_notes',
+  'internalnotes',
+  'created_at',
+  'createdat',
+  'updated_at',
+  'updatedat',
+]);
+
+/**
+ * Strips sensitive credentials/tokens AND redundant canonical database fields
+ * from lead metadata JSONB.
+ */
+export function sanitizeLeadMetadata(rawMetadata: Record<string, any> | null | undefined): Record<string, any> {
+  if (!rawMetadata || typeof rawMetadata !== 'object' || Array.isArray(rawMetadata)) {
+    return {};
+  }
+
+  const clean: Record<string, any> = {};
+  for (const [key, value] of Object.entries(rawMetadata)) {
+    if (value === undefined) continue;
+    const lowered = key.toLowerCase();
+    if (SENSITIVE_METADATA_KEYS.has(lowered)) continue;
+    if (REDUNDANT_CANONICAL_METADATA_KEYS.has(lowered)) continue;
+    clean[key] = value;
+  }
+  return clean;
 }
 
 export function isCanonicalStage(value: any): value is CanonicalPipelineStage {
@@ -116,84 +296,103 @@ export function isCanonicalStage(value: any): value is CanonicalPipelineStage {
 }
 
 /**
- * Validates a UUID v4 string.
+ * Validates a UUID v1-v5 string (or Postgres UUID format).
  */
 export function isValidUuid(id: any): id is string {
   if (typeof id !== 'string') return false;
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id.trim());
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id.trim());
+}
+
+export function isValidEmail(email: any): boolean {
+  if (typeof email !== 'string') return false;
+  const trimmed = email.trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
 }
 
 /**
- * Normalizes any legacy or canonical stage to one of the 7 approved canonical stages.
- * If mapping an ambiguous legacy value, records the original legacy stage name for metadata preservation.
+ * Normalizes canonical stages and explicitly recognized legacy pipeline values
+ * to one of the 7 approved canonical stages:
+ *   new, contacted, discovery, proposal, negotiation, won, lost.
+ *
+ * Rejects invalid/unknown stages instead of silently defaulting to 'new'.
  */
 export function normalizeToCanonicalStage(
-  inputStage: string | null | undefined,
-  existingMetadata?: Record<string, any> | null
-): { canonicalStage: CanonicalPipelineStage; legacyStage?: string } {
-  if (!inputStage) {
-    return { canonicalStage: 'new' };
+  inputStage: string | null | undefined
+):
+  | { valid: true; canonicalStage: CanonicalPipelineStage; legacyStage?: string }
+  | { valid: false; canonicalStage?: undefined; error: string } {
+  if (inputStage === undefined || inputStage === null) {
+    return { valid: true, canonicalStage: 'new' };
   }
 
-  const raw = String(inputStage).trim().toLowerCase();
+  if (typeof inputStage !== 'string') {
+    return {
+      valid: false,
+      error: `Invalid pipeline stage "${String(inputStage)}". Must be one of: ${CANONICAL_STAGES.join(', ')}.`,
+    };
+  }
+
+  const raw = inputStage.trim().toLowerCase();
+  if (!raw) {
+    return {
+      valid: false,
+      error: `Pipeline stage cannot be empty. Must be one of: ${CANONICAL_STAGES.join(', ')}.`,
+    };
+  }
 
   switch (raw) {
     case 'new':
-      return { canonicalStage: 'new' };
+      return { valid: true, canonicalStage: 'new' };
 
     case 'contacted':
-      return { canonicalStage: 'contacted' };
+      return { valid: true, canonicalStage: 'contacted' };
 
     case 'in_progress':
     case 'in progress':
-      // Ambiguous legacy stage: preserve original in metadata
-      return { canonicalStage: 'contacted', legacyStage: 'in_progress' };
+      return { valid: true, canonicalStage: 'contacted', legacyStage: 'in_progress' };
+
+    case 'discovery':
+      return { valid: true, canonicalStage: 'discovery' };
 
     case 'discussion':
-    case 'discovery':
     case 'qualified':
-      return {
-        canonicalStage: 'discovery',
-        legacyStage: raw === 'discussion' ? 'discussion' : undefined,
-      };
+      return { valid: true, canonicalStage: 'discovery', legacyStage: raw };
 
     case 'proposal':
+      return { valid: true, canonicalStage: 'proposal' };
+
     case 'quote_sent':
     case 'awaiting_agreement':
     case 'approved':
-      return {
-        canonicalStage: 'proposal',
-        legacyStage: raw !== 'proposal' ? raw : undefined,
-      };
+      return { valid: true, canonicalStage: 'proposal', legacyStage: raw };
 
     case 'negotiation':
+      return { valid: true, canonicalStage: 'negotiation' };
+
     case 'awaiting_payment':
     case 'invitation_sent':
-      return {
-        canonicalStage: 'negotiation',
-        legacyStage: raw !== 'negotiation' ? raw : undefined,
-      };
+      return { valid: true, canonicalStage: 'negotiation', legacyStage: raw };
 
     case 'won':
+      return { valid: true, canonicalStage: 'won' };
+
     case 'active_client':
     case 'converted':
-      return {
-        canonicalStage: 'won',
-        legacyStage: raw !== 'won' ? raw : undefined,
-      };
+      return { valid: true, canonicalStage: 'won', legacyStage: raw };
 
     case 'lost':
+      return { valid: true, canonicalStage: 'lost' };
+
     case 'not_proceeding':
     case 'declined':
     case 'rejected':
-      return {
-        canonicalStage: 'lost',
-        legacyStage: raw !== 'lost' ? raw : undefined,
-      };
+      return { valid: true, canonicalStage: 'lost', legacyStage: raw };
 
     default:
-      // Fallback closed: default to 'new' and record unknown string in legacy metadata
-      return { canonicalStage: 'new', legacyStage: raw };
+      return {
+        valid: false,
+        error: `Invalid pipeline stage "${inputStage}". Must be one of: ${CANONICAL_STAGES.join(', ')}.`,
+      };
   }
 }
 
@@ -207,10 +406,34 @@ export function toApplicationLead(
     assignedAdmin?: { id: string; full_name?: string; email?: string; role?: string } | null;
   }
 ): ApplicationLead {
-  const meta: Record<string, any> = (row.metadata && typeof row.metadata === 'object') ? { ...row.metadata } : {};
-  const stage = isCanonicalStage(row.pipeline_stage) ? row.pipeline_stage : 'new';
-  const dealValueCents = Number(row.deal_value_cents) || 0;
-  const probabilityPercent = Number(row.probability_percent) || 20;
+  const meta = sanitizeLeadMetadata(row.metadata);
+
+  let stage: CanonicalPipelineStage = 'new';
+  if (isCanonicalStage(row.pipeline_stage)) {
+    stage = row.pipeline_stage.toLowerCase().trim() as CanonicalPipelineStage;
+  } else {
+    const normalized = normalizeToCanonicalStage(row.pipeline_stage);
+    if (normalized.valid) {
+      stage = normalized.canonicalStage;
+      if (normalized.legacyStage && !meta.legacy_stage) {
+        meta.legacy_stage = normalized.legacyStage;
+      }
+    }
+  }
+
+  const parsedDeal =
+    row.deal_value_cents !== null && row.deal_value_cents !== undefined && row.deal_value_cents !== ''
+      ? Number(row.deal_value_cents)
+      : 0;
+  const dealValueCents = Number.isNaN(parsedDeal) ? 0 : Math.max(0, Math.round(parsedDeal));
+
+  const parsedProb =
+    row.probability_percent !== null && row.probability_percent !== undefined
+      ? Number(row.probability_percent)
+      : 20;
+  const probabilityPercent = Number.isNaN(parsedProb)
+    ? 20
+    : Math.min(100, Math.max(0, Math.round(parsedProb)));
 
   const affiliateId = meta.affiliateId || options?.affiliate?.id || null;
   const referralCode = meta.referralCode || options?.affiliate?.referral_code || null;
@@ -275,7 +498,7 @@ export function toApplicationLead(
 /**
  * Transforms an application-level creation payload into the canonical database insert payload.
  * Stores appropriate auxiliary non-canonical fields in metadata JSONB.
- * Never stores sensitive secrets, auth tokens, or passwords in metadata.
+ * Never stores sensitive secrets, auth tokens, or invitation tokens in metadata.
  */
 export function toCanonicalInsertPayload(
   input: Record<string, any>
@@ -298,76 +521,154 @@ export function toCanonicalInsertPayload(
   };
   error?: string;
 } {
-  const contactName = (input.contactName || input.fullName || input.contact_name || '').trim();
-  const email = (input.email || '').toLowerCase().trim();
-  const businessName = (input.businessName || input.business_name || contactName || 'Individual').trim();
-  const serviceInterested = (input.serviceInterested || input.requestedService || input.service_interested || 'General Inquiry').trim();
+  const contactName = String(input.contactName ?? input.fullName ?? input.contact_name ?? input.full_name ?? '').trim();
+  const email = String(input.email ?? '').toLowerCase().trim();
+  const businessName = String(input.businessName ?? input.business_name ?? contactName ?? '').trim() || 'Individual';
+  const serviceInterested =
+    String(
+      input.serviceInterested ??
+        input.requestedService ??
+        input.service_interested ??
+        input.requested_service ??
+        ''
+    ).trim() || 'General Inquiry';
 
-  if (!email || !email.includes('@')) {
+  if (!isValidEmail(email)) {
     return { payload: {} as any, error: 'A valid email address is required.' };
   }
-  if (!contactName && !businessName) {
+  if (!contactName && !String(input.businessName ?? input.business_name ?? '').trim()) {
     return { payload: {} as any, error: 'Contact name or business name is required.' };
   }
 
-  const { canonicalStage, legacyStage } = normalizeToCanonicalStage(input.pipelineStage || input.pipeline_stage || input.status || 'new');
-
-  const dealValueCents = Number(input.dealValueCents ?? input.deal_value_cents ?? 0) || 0;
-  const probabilityPercent = Math.min(100, Math.max(0, Number(input.probabilityPercent ?? input.probability_percent ?? 20) || 20));
-
-  const assignedTo = isValidUuid(input.assignedTo || input.assigned_to || input.assignedAdminId)
-    ? (input.assignedTo || input.assigned_to || input.assignedAdminId)
-    : null;
-
-  const convertedClientId = isValidUuid(input.convertedClientId || input.converted_client_id)
-    ? (input.convertedClientId || input.converted_client_id)
-    : null;
-
-  const leadSource = (input.leadSource || input.source || input.lead_source || 'website').trim().toLowerCase();
-
-  // Auxiliary fields preserved in metadata JSONB
-  const metadata: Record<string, any> = {
-    ...(input.metadata && typeof input.metadata === 'object' ? input.metadata : {}),
-  };
-
-  if (input.requirements) metadata.requirements = String(input.requirements).trim();
-  if (input.websiteUrl || input.website_url) metadata.websiteUrl = String(input.websiteUrl || input.website_url).trim();
-  if (input.preferredContactMethod || input.preferred_contact_method) {
-    metadata.preferredContactMethod = String(input.preferredContactMethod || input.preferred_contact_method).trim();
+  const rawStage = input.pipelineStage ?? input.pipeline_stage ?? input.status;
+  const stageCheck = normalizeToCanonicalStage(rawStage);
+  if (!stageCheck.valid) {
+    return { payload: {} as any, error: stageCheck.error };
   }
-  if (input.sourcePage || input.source_page) metadata.sourcePage = String(input.sourcePage || input.source_page).trim();
-  if (input.leadType || input.lead_type) metadata.leadType = String(input.leadType || input.lead_type).trim();
-  if (input.agreementStatus) metadata.agreementStatus = input.agreementStatus;
-  if (input.paymentStatus) metadata.paymentStatus = input.paymentStatus;
-  if (input.referralCode || input.referral_code) metadata.referralCode = String(input.referralCode || input.referral_code).trim();
-  if (input.affiliateId || input.affiliate_id) metadata.affiliateId = String(input.affiliateId || input.affiliate_id).trim();
-  if (input.attributionLockedAt || input.attribution_locked_at) {
-    metadata.attributionLockedAt = input.attributionLockedAt || input.attribution_locked_at;
-  }
-  if (input.lostReason || input.reason) metadata.lostReason = String(input.lostReason || input.reason).trim();
-  if (legacyStage) metadata.legacy_stage = legacyStage;
 
-  // Security sanitation: Never store passwords, tokens or client secrets in metadata
-  delete metadata.password;
-  delete metadata.token;
-  delete metadata.invite_token;
-  delete metadata.secret;
+  const rawDeal = input.dealValueCents ?? input.deal_value_cents;
+  let dealValueCents = 0;
+  if (rawDeal !== undefined && rawDeal !== null && rawDeal !== '') {
+    const parsedDeal = Number(rawDeal);
+    if (Number.isNaN(parsedDeal) || parsedDeal < 0) {
+      return { payload: {} as any, error: 'Deal value must be a non-negative integer in cents.' };
+    }
+    dealValueCents = Math.round(parsedDeal);
+  }
+
+  const rawProb = input.probabilityPercent ?? input.probability_percent;
+  let probabilityPercent = stageCheck.canonicalStage === 'lost' ? 0 : stageCheck.canonicalStage === 'won' ? 100 : 20;
+  if (rawProb !== undefined && rawProb !== null && rawProb !== '') {
+    const parsedProb = Number(rawProb);
+    if (Number.isNaN(parsedProb) || parsedProb < 0 || parsedProb > 100) {
+      return { payload: {} as any, error: 'Probability percent must be between 0 and 100.' };
+    }
+    probabilityPercent = Math.round(parsedProb);
+  }
+
+  const rawAssigned = input.assignedTo ?? input.assigned_to ?? input.assignedAdminId ?? input.assigned_admin_id;
+  let assignedTo: string | null = null;
+  if (rawAssigned !== undefined && rawAssigned !== null && rawAssigned !== '' && rawAssigned !== 'unassigned') {
+    if (!isValidUuid(rawAssigned)) {
+      return {
+        payload: {} as any,
+        error: `Invalid administrator assignment UUID: "${rawAssigned}". Must be a valid UUID.`,
+      };
+    }
+    assignedTo = String(rawAssigned).trim();
+  }
+
+  const rawConverted = input.convertedClientId ?? input.converted_client_id;
+  let convertedClientId: string | null = null;
+  if (rawConverted !== undefined && rawConverted !== null && rawConverted !== '') {
+    if (!isValidUuid(rawConverted)) {
+      return {
+        payload: {} as any,
+        error: `Invalid converted client UUID: "${rawConverted}". Must be a valid UUID.`,
+      };
+    }
+    convertedClientId = String(rawConverted).trim();
+  }
+
+  const leadSource =
+    String(input.leadSource ?? input.source ?? input.lead_source ?? 'website').trim().toLowerCase() || 'website';
+
+  const metadata: Record<string, any> =
+    input.metadata && typeof input.metadata === 'object' && !Array.isArray(input.metadata)
+      ? { ...input.metadata }
+      : {};
+
+  if (input.requirements !== undefined && input.requirements !== null && String(input.requirements).trim()) {
+    metadata.requirements = String(input.requirements).trim();
+  }
+  const websiteUrl = input.websiteUrl ?? input.website_url;
+  if (websiteUrl !== undefined && websiteUrl !== null && String(websiteUrl).trim()) {
+    metadata.websiteUrl = String(websiteUrl).trim();
+  }
+  const preferredContactMethod = input.preferredContactMethod ?? input.preferred_contact_method;
+  if (preferredContactMethod !== undefined && preferredContactMethod !== null && String(preferredContactMethod).trim()) {
+    metadata.preferredContactMethod = String(preferredContactMethod).trim();
+  }
+  const sourcePage = input.sourcePage ?? input.source_page;
+  if (sourcePage !== undefined && sourcePage !== null && String(sourcePage).trim()) {
+    metadata.sourcePage = String(sourcePage).trim();
+  }
+  const leadType = input.leadType ?? input.lead_type;
+  if (leadType !== undefined && leadType !== null && String(leadType).trim()) {
+    metadata.leadType = String(leadType).trim();
+  }
+  const agreementStatus = input.agreementStatus ?? input.agreement_status;
+  if (agreementStatus !== undefined && agreementStatus !== null) {
+    metadata.agreementStatus = agreementStatus;
+  }
+  const paymentStatus = input.paymentStatus ?? input.payment_status;
+  if (paymentStatus !== undefined && paymentStatus !== null) {
+    metadata.paymentStatus = paymentStatus;
+  }
+  const referralCode = input.referralCode ?? input.referral_code;
+  if (referralCode !== undefined && referralCode !== null && String(referralCode).trim()) {
+    metadata.referralCode = String(referralCode).trim();
+  }
+  const affiliateId = input.affiliateId ?? input.affiliate_id;
+  if (affiliateId !== undefined && affiliateId !== null && String(affiliateId).trim()) {
+    metadata.affiliateId = String(affiliateId).trim();
+  }
+  const affiliateName = input.affiliateName ?? input.affiliate_name;
+  if (affiliateName !== undefined && affiliateName !== null && String(affiliateName).trim()) {
+    metadata.affiliateName = String(affiliateName).trim();
+  }
+  const attributionLockedAt = input.attributionLockedAt ?? input.attribution_locked_at;
+  if (attributionLockedAt !== undefined && attributionLockedAt !== null) {
+    metadata.attributionLockedAt = attributionLockedAt;
+  }
+  const lostReason = input.lostReason ?? input.lost_reason ?? input.reason;
+  if (lostReason !== undefined && lostReason !== null && String(lostReason).trim()) {
+    metadata.lostReason = String(lostReason).trim();
+  }
+  if (stageCheck.legacyStage) {
+    metadata.legacy_stage = stageCheck.legacyStage;
+  }
+
+  const sanitizedMetadata = sanitizeLeadMetadata(metadata);
+
+  const notesRaw = input.notes ?? input.internalNotes ?? input.internal_notes;
+  const budgetRaw = input.budgetRange ?? input.budget_range;
 
   const payload = {
-    lead_source: leadSource || 'website',
+    lead_source: leadSource,
     business_name: businessName,
     contact_name: contactName || businessName,
     email,
-    phone: input.phone ? String(input.phone).trim() : null,
+    phone: input.phone !== undefined && input.phone !== null && String(input.phone).trim() ? String(input.phone).trim() : null,
     service_interested: serviceInterested,
-    budget_range: input.budgetRange || input.budget_range || null,
-    pipeline_stage: canonicalStage,
+    budget_range: budgetRaw !== undefined && budgetRaw !== null && String(budgetRaw).trim() ? String(budgetRaw).trim() : null,
+    pipeline_stage: stageCheck.canonicalStage,
     deal_value_cents: dealValueCents,
     probability_percent: probabilityPercent,
     assigned_to: assignedTo,
     converted_client_id: convertedClientId,
-    notes: input.notes || input.internalNotes || input.internal_notes || null,
-    metadata,
+    notes: notesRaw !== undefined && notesRaw !== null ? String(notesRaw) : null,
+    metadata: sanitizedMetadata,
   };
 
   return { payload };
@@ -375,7 +676,7 @@ export function toCanonicalInsertPayload(
 
 /**
  * Transforms an update request payload into canonical database update fields.
- * Validates stage transitions and merges metadata safely without overwriting.
+ * Validates stage transitions, UUIDs, and merges metadata safely without overwriting or leaking secrets.
  */
 export function toCanonicalUpdatePayload(
   updates: Record<string, any>,
@@ -393,54 +694,122 @@ export function toCanonicalUpdatePayload(
     updated_at: new Date().toISOString(),
   };
 
-  const existingMeta = (existingLead?.metadata && typeof existingLead.metadata === 'object') ? { ...existingLead.metadata } : {};
+  const existingMeta = sanitizeLeadMetadata(existingLead?.metadata);
   let metadataChanged = false;
-  const newMeta = { ...existingMeta };
+  const newMeta: Record<string, any> = { ...existingMeta };
 
-  // 1. Contact / Business Info
-  if (updates.contactName !== undefined || updates.fullName !== undefined || updates.contact_name !== undefined) {
-    const val = (updates.contactName || updates.fullName || updates.contact_name || '').trim();
-    if (val) payload.contact_name = val;
+  // 1. Canonical Contact / Business / Financial Info
+  if (updates.leadSource !== undefined || updates.source !== undefined || updates.lead_source !== undefined) {
+    const val = String(updates.leadSource ?? updates.source ?? updates.lead_source ?? '').trim().toLowerCase();
+    if (!val) {
+      return { payload: {}, error: 'Lead source cannot be empty.' };
+    }
+    payload.lead_source = val;
   }
+
+  if (
+    updates.contactName !== undefined ||
+    updates.fullName !== undefined ||
+    updates.contact_name !== undefined ||
+    updates.full_name !== undefined
+  ) {
+    const val = String(
+      updates.contactName ?? updates.fullName ?? updates.contact_name ?? updates.full_name ?? ''
+    ).trim();
+    if (!val) {
+      return { payload: {}, error: 'Contact name cannot be empty.' };
+    }
+    payload.contact_name = val;
+  }
+
   if (updates.businessName !== undefined || updates.business_name !== undefined) {
-    const val = (updates.businessName || updates.business_name || '').trim();
-    if (val) payload.business_name = val;
+    const val = String(updates.businessName ?? updates.business_name ?? '').trim();
+    if (!val) {
+      return { payload: {}, error: 'Business name cannot be empty.' };
+    }
+    payload.business_name = val;
   }
+
   if (updates.email !== undefined) {
-    const val = String(updates.email).trim().toLowerCase();
-    if (val && val.includes('@')) payload.email = val;
+    if (!isValidEmail(updates.email)) {
+      return { payload: {}, error: 'A valid email address is required.' };
+    }
+    payload.email = String(updates.email).trim().toLowerCase();
   }
+
   if (updates.phone !== undefined) {
-    payload.phone = updates.phone ? String(updates.phone).trim() : null;
+    payload.phone = updates.phone !== null && String(updates.phone).trim() ? String(updates.phone).trim() : null;
   }
-  if (updates.serviceInterested !== undefined || updates.requestedService !== undefined || updates.service_interested !== undefined) {
-    const val = (updates.serviceInterested || updates.requestedService || updates.service_interested || '').trim();
-    if (val) payload.service_interested = val;
+
+  if (
+    updates.serviceInterested !== undefined ||
+    updates.requestedService !== undefined ||
+    updates.service_interested !== undefined ||
+    updates.requested_service !== undefined
+  ) {
+    const val = String(
+      updates.serviceInterested ??
+        updates.requestedService ??
+        updates.service_interested ??
+        updates.requested_service ??
+        ''
+    ).trim();
+    if (!val) {
+      return { payload: {}, error: 'Service interested cannot be empty.' };
+    }
+    payload.service_interested = val;
   }
+
   if (updates.budgetRange !== undefined || updates.budget_range !== undefined) {
-    payload.budget_range = updates.budgetRange || updates.budget_range || null;
+    const val = updates.budgetRange ?? updates.budget_range;
+    payload.budget_range = val !== null && String(val).trim() ? String(val).trim() : null;
   }
+
   if (updates.dealValueCents !== undefined || updates.deal_value_cents !== undefined) {
-    const cents = Number(updates.dealValueCents ?? updates.deal_value_cents);
-    if (!isNaN(cents) && cents >= 0) payload.deal_value_cents = cents;
+    const rawCents = updates.dealValueCents ?? updates.deal_value_cents;
+    if (rawCents === null) {
+      payload.deal_value_cents = 0;
+    } else {
+      const cents = Number(rawCents);
+      if (Number.isNaN(cents) || cents < 0) {
+        return { payload: {}, error: 'Deal value must be a non-negative number in cents.' };
+      }
+      payload.deal_value_cents = Math.round(cents);
+    }
   }
+
   if (updates.probabilityPercent !== undefined || updates.probability_percent !== undefined) {
-    const pct = Number(updates.probabilityPercent ?? updates.probability_percent);
-    if (!isNaN(pct)) payload.probability_percent = Math.min(100, Math.max(0, pct));
+    const rawPct = updates.probabilityPercent ?? updates.probability_percent;
+    if (rawPct === null) {
+      payload.probability_percent = 20;
+    } else {
+      const pct = Number(rawPct);
+      if (Number.isNaN(pct) || pct < 0 || pct > 100) {
+        return { payload: {}, error: 'Probability percent must be a number between 0 and 100.' };
+      }
+      payload.probability_percent = Math.round(pct);
+    }
   }
 
   // 2. Notes
   if (updates.notes !== undefined || updates.internalNotes !== undefined || updates.internal_notes !== undefined) {
-    payload.notes = updates.notes ?? updates.internalNotes ?? updates.internal_notes ?? null;
+    const noteVal = updates.notes ?? updates.internalNotes ?? updates.internal_notes;
+    payload.notes = noteVal !== undefined && noteVal !== null ? String(noteVal) : null;
   }
 
   // 3. Admin Assignment
-  if (updates.assignedTo !== undefined || updates.assigned_to !== undefined || updates.assignedAdminId !== undefined) {
-    const assignedVal = updates.assignedTo ?? updates.assigned_to ?? updates.assignedAdminId;
+  if (
+    updates.assignedTo !== undefined ||
+    updates.assigned_to !== undefined ||
+    updates.assignedAdminId !== undefined ||
+    updates.assigned_admin_id !== undefined
+  ) {
+    const assignedVal =
+      updates.assignedTo ?? updates.assigned_to ?? updates.assignedAdminId ?? updates.assigned_admin_id;
     if (assignedVal === null || assignedVal === '' || assignedVal === 'unassigned') {
       payload.assigned_to = null;
     } else if (isValidUuid(assignedVal)) {
-      payload.assigned_to = assignedVal;
+      payload.assigned_to = String(assignedVal).trim();
     } else {
       return { payload: {}, error: `Invalid administrator assignment UUID: "${assignedVal}". Must be a valid UUID.` };
     }
@@ -449,87 +818,202 @@ export function toCanonicalUpdatePayload(
   // 4. Converted Client ID
   if (updates.convertedClientId !== undefined || updates.converted_client_id !== undefined) {
     const cId = updates.convertedClientId ?? updates.converted_client_id;
-    if (cId === null || isValidUuid(cId)) {
-      payload.converted_client_id = cId;
+    if (cId === null || cId === '') {
+      payload.converted_client_id = null;
+    } else if (isValidUuid(cId)) {
+      payload.converted_client_id = String(cId).trim();
+    } else {
+      return { payload: {}, error: `Invalid converted client UUID: "${cId}". Must be a valid UUID.` };
     }
   }
 
   // 5. Stage Transition
-  let stageTransition: { fromStage: CanonicalPipelineStage; toStage: CanonicalPipelineStage; reason?: string | null } | undefined;
+  let stageTransition:
+    | { fromStage: CanonicalPipelineStage; toStage: CanonicalPipelineStage; reason?: string | null }
+    | undefined;
   const stageInput = updates.pipelineStage ?? updates.pipeline_stage ?? updates.status;
-  if (stageInput !== undefined && stageInput !== null) {
-    const { canonicalStage, legacyStage } = normalizeToCanonicalStage(stageInput, existingMeta);
-    payload.pipeline_stage = canonicalStage;
+  if (stageInput !== undefined) {
+    if (stageInput === null) {
+      return {
+        payload: {},
+        error: `Pipeline stage cannot be null. Must be one of: ${CANONICAL_STAGES.join(', ')}.`,
+      };
+    }
 
-    if (legacyStage) {
-      newMeta.legacy_stage = legacyStage;
+    const stageCheck = normalizeToCanonicalStage(stageInput);
+    if (!stageCheck.valid) {
+      return { payload: {}, error: stageCheck.error };
+    }
+
+    payload.pipeline_stage = stageCheck.canonicalStage;
+
+    if (stageCheck.legacyStage) {
+      newMeta.legacy_stage = stageCheck.legacyStage;
       metadataChanged = true;
     }
 
-    const currentCanonicalStage: CanonicalPipelineStage = existingLead?.pipeline_stage
-      ? (isCanonicalStage(existingLead.pipeline_stage) ? existingLead.pipeline_stage : 'new')
-      : 'new';
+    let currentCanonicalStage: CanonicalPipelineStage = 'new';
+    if (existingLead?.pipeline_stage) {
+      const existingCheck = normalizeToCanonicalStage(existingLead.pipeline_stage);
+      currentCanonicalStage = existingCheck.valid ? existingCheck.canonicalStage : 'new';
+    }
 
-    if (currentCanonicalStage !== canonicalStage) {
+    if (currentCanonicalStage !== stageCheck.canonicalStage) {
       stageTransition = {
         fromStage: currentCanonicalStage,
-        toStage: canonicalStage,
-        reason: updates.reason || updates.lostReason || null,
+        toStage: stageCheck.canonicalStage,
+        reason: updates.reason ?? updates.lostReason ?? updates.lost_reason ?? null,
       };
     }
   }
 
-  // 6. Auxiliary Metadata Fields
+  // 6. Auxiliary Metadata Fields (camelCase and snake_case parity)
   if (updates.requirements !== undefined) {
     newMeta.requirements = updates.requirements;
     metadataChanged = true;
   }
-  if (updates.websiteUrl !== undefined) {
-    newMeta.websiteUrl = updates.websiteUrl;
+  if (updates.websiteUrl !== undefined || updates.website_url !== undefined) {
+    newMeta.websiteUrl = updates.websiteUrl ?? updates.website_url;
     metadataChanged = true;
   }
-  if (updates.preferredContactMethod !== undefined) {
-    newMeta.preferredContactMethod = updates.preferredContactMethod;
+  if (updates.preferredContactMethod !== undefined || updates.preferred_contact_method !== undefined) {
+    newMeta.preferredContactMethod = updates.preferredContactMethod ?? updates.preferred_contact_method;
     metadataChanged = true;
   }
-  if (updates.agreementStatus !== undefined) {
-    newMeta.agreementStatus = updates.agreementStatus;
+  if (updates.sourcePage !== undefined || updates.source_page !== undefined) {
+    newMeta.sourcePage = updates.sourcePage ?? updates.source_page;
     metadataChanged = true;
   }
-  if (updates.paymentStatus !== undefined) {
-    newMeta.paymentStatus = updates.paymentStatus;
+  if (updates.leadType !== undefined || updates.lead_type !== undefined) {
+    newMeta.leadType = updates.leadType ?? updates.lead_type;
     metadataChanged = true;
   }
-  if (updates.lostReason !== undefined || updates.reason !== undefined) {
-    newMeta.lostReason = updates.lostReason || updates.reason;
+  if (updates.agreementStatus !== undefined || updates.agreement_status !== undefined) {
+    newMeta.agreementStatus = updates.agreementStatus ?? updates.agreement_status;
     metadataChanged = true;
   }
-  if (updates.contactedAt !== undefined) {
-    newMeta.contactedAt = updates.contactedAt;
+  if (updates.paymentStatus !== undefined || updates.payment_status !== undefined) {
+    newMeta.paymentStatus = updates.paymentStatus ?? updates.payment_status;
     metadataChanged = true;
   }
-  if (updates.approvedAt !== undefined) {
-    newMeta.approvedAt = updates.approvedAt;
+  if (updates.lostReason !== undefined || updates.lost_reason !== undefined || updates.reason !== undefined) {
+    newMeta.lostReason = updates.lostReason ?? updates.lost_reason ?? updates.reason;
     metadataChanged = true;
   }
-  if (updates.approvedBy !== undefined) {
-    newMeta.approvedBy = updates.approvedBy;
+  if (updates.contactedAt !== undefined || updates.contacted_at !== undefined) {
+    newMeta.contactedAt = updates.contactedAt ?? updates.contacted_at;
     metadataChanged = true;
   }
-  if (updates.invitationSentAt !== undefined) {
-    newMeta.invitationSentAt = updates.invitationSentAt;
+  if (updates.approvedAt !== undefined || updates.approved_at !== undefined) {
+    newMeta.approvedAt = updates.approvedAt ?? updates.approved_at;
     metadataChanged = true;
   }
-  if (updates.metadata && typeof updates.metadata === 'object') {
+  if (updates.approvedBy !== undefined || updates.approved_by !== undefined) {
+    newMeta.approvedBy = updates.approvedBy ?? updates.approved_by;
+    metadataChanged = true;
+  }
+  if (updates.invitationSentAt !== undefined || updates.invitation_sent_at !== undefined) {
+    newMeta.invitationSentAt = updates.invitationSentAt ?? updates.invitation_sent_at;
+    metadataChanged = true;
+  }
+  if (updates.affiliateId !== undefined || updates.affiliate_id !== undefined) {
+    newMeta.affiliateId = updates.affiliateId ?? updates.affiliate_id;
+    metadataChanged = true;
+  }
+  if (updates.referralCode !== undefined || updates.referral_code !== undefined) {
+    newMeta.referralCode = updates.referralCode ?? updates.referral_code;
+    metadataChanged = true;
+  }
+  if (updates.affiliateName !== undefined || updates.affiliate_name !== undefined) {
+    newMeta.affiliateName = updates.affiliateName ?? updates.affiliate_name;
+    metadataChanged = true;
+  }
+  if (updates.attributionLockedAt !== undefined || updates.attribution_locked_at !== undefined) {
+    newMeta.attributionLockedAt = updates.attributionLockedAt ?? updates.attribution_locked_at;
+    metadataChanged = true;
+  }
+  if (updates.metadata && typeof updates.metadata === 'object' && !Array.isArray(updates.metadata)) {
     Object.assign(newMeta, updates.metadata);
     metadataChanged = true;
   }
 
   if (metadataChanged) {
-    delete newMeta.password;
-    delete newMeta.token;
-    payload.metadata = newMeta;
+    payload.metadata = sanitizeLeadMetadata(newMeta);
   }
 
   return { payload, stageTransition };
+}
+
+/**
+ * Canonical mapper for public.crm_stage_history insert payloads.
+ */
+export function toCanonicalStageHistoryInsert(params: {
+  leadId: string;
+  fromStage: CanonicalPipelineStage | null;
+  toStage: CanonicalPipelineStage;
+  changedBy?: string | null;
+  reason?: string | null;
+  createdAt?: string;
+}): {
+  lead_id: string;
+  from_stage: CanonicalPipelineStage | null;
+  to_stage: CanonicalPipelineStage;
+  changed_by: string | null;
+  reason: string | null;
+  created_at: string;
+} {
+  return {
+    lead_id: params.leadId,
+    from_stage: params.fromStage,
+    to_stage: params.toStage,
+    changed_by: isValidUuid(params.changedBy) ? params.changedBy : null,
+    reason: params.reason && String(params.reason).trim() ? String(params.reason).trim() : null,
+    created_at: params.createdAt || new Date().toISOString(),
+  };
+}
+
+/**
+ * Canonical mapper from public.crm_stage_history row to application timeline entry.
+ */
+export function toApplicationStageHistory(
+  row: CanonicalStageHistoryRow,
+  adminMap?: Map<string, { id: string; full_name?: string; email?: string; role?: string }>
+): ApplicationStageHistoryEntry {
+  const admin = row.changed_by && adminMap ? adminMap.get(row.changed_by) : null;
+  const actorName = admin?.full_name || 'System Administrator';
+  return {
+    id: row.id,
+    leadId: row.lead_id,
+    fromStage: row.from_stage,
+    toStage: row.to_stage,
+    previous_stage: row.from_stage,
+    new_stage: row.to_stage,
+    changedBy: row.changed_by || null,
+    reason: row.reason || null,
+    actorName,
+    actor_name: actorName,
+    createdAt: row.created_at,
+    created_at: row.created_at,
+  };
+}
+
+/**
+ * Canonical mapper from public.audit_logs row to non-stage CRM activity item.
+ */
+export function toApplicationLeadActivity(row: CanonicalAuditLogRow): ApplicationLeadActivity {
+  return {
+    id: row.id,
+    timestamp: row.created_at,
+    createdAt: row.created_at,
+    actorId: row.actor_id || null,
+    actorName: row.actor_name || 'Administrator',
+    actorRole: row.actor_role || 'admin',
+    category: row.category || 'crm',
+    targetType: row.target_type || 'management_lead',
+    targetId: row.target_id || null,
+    action: row.action,
+    description: row.description,
+    metadata: sanitizeLeadMetadata(row.metadata),
+    type: row.target_type || row.category || 'crm',
+  };
 }

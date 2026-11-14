@@ -1,8 +1,28 @@
 import { createExpressApp } from '../server/app.js';
-import { dbManager } from '../server/db.js';
+import { setSupabaseAdminOverrideForTests } from '../server/supabase.js';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
+
+function createOverviewMockSupabase() {
+  const makeBuilder = () => {
+    const res = { data: [], count: 0, error: null };
+    const builder: any = {
+      select: () => builder,
+      eq: () => builder,
+      in: () => builder,
+      not: () => builder,
+      order: () => builder,
+      limit: () => builder,
+      maybeSingle: async () => ({ data: null, error: null }),
+      then: (resolve: (val: any) => void) => resolve(res),
+    };
+    return builder;
+  };
+  return {
+    from: () => makeBuilder(),
+  };
+}
 
 async function runTests() {
   console.log('🧪 Starting AVIO CLOUD Private Admin Access & Security Test Suite...\n');
@@ -80,11 +100,38 @@ async function runTests() {
     });
     assert(resClientOverview.status === 200, 'Client token can access /api/portal/overview for client portal');
 
-    // D. Authorized Administrator can access admin endpoints (200 OK)
+    // D. Authorized Administrator access:
+    //    1) /api/portal/admin/overview intentionally fails closed (503) when SUPABASE_SERVICE_ROLE_KEY is absent
+    const resAdminOverviewUnconfigured = await fetch(`${baseUrl}/api/portal/admin/overview`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert(
+      resAdminOverviewUnconfigured.status === 503,
+      'Admin /api/portal/admin/overview fails closed with 503 when SUPABASE_SERVICE_ROLE_KEY is absent',
+      `Actual HTTP ${resAdminOverviewUnconfigured.status}`
+    );
+
+    //    2) With privileged Supabase client configured (mocked), /api/portal/admin/overview returns 200 OK
+    setSupabaseAdminOverrideForTests(createOverviewMockSupabase());
     const resAdminOverview = await fetch(`${baseUrl}/api/portal/admin/overview`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
-    assert(resAdminOverview.status === 200, 'Admin token can access /api/portal/admin/overview');
+    const adminOverviewBody = await resAdminOverview.json();
+    assert(
+      resAdminOverview.status === 200 && adminOverviewBody.success === true,
+      'Admin token can access /api/portal/admin/overview (200 OK) when Supabase is configured',
+      `Actual HTTP ${resAdminOverview.status}`
+    );
+
+    //    3) Confirm role guards remain enforced even when Supabase is configured
+    const resClientAdminOverviewWithSb = await fetch(`${baseUrl}/api/portal/admin/overview`, {
+      headers: { Authorization: `Bearer ${clientToken}` },
+    });
+    assert(
+      resClientAdminOverviewWithSb.status === 403,
+      'Client token remains blocked from /api/portal/admin/overview (403 Forbidden) when Supabase is configured'
+    );
+    setSupabaseAdminOverrideForTests(null);
 
     const resAdminLeads = await fetch(`${baseUrl}/api/portal/admin/management-leads`, {
       headers: { Authorization: `Bearer ${adminToken}` },
@@ -113,6 +160,7 @@ async function runTests() {
     console.error('Test execution error:', err);
     failed++;
   } finally {
+    setSupabaseAdminOverrideForTests(null);
     server.close();
   }
 

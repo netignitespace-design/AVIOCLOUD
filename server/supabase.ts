@@ -2,6 +2,14 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 let supabaseServiceClient: SupabaseClient | null = null;
 let supabaseAnonClient: SupabaseClient | null = null;
+let testSupabaseAdminOverride: SupabaseClient | null = null;
+
+export function setSupabaseAdminOverrideForTests(client: any): void {
+  if (process.env.NODE_ENV !== 'test') {
+    throw new Error('setSupabaseAdminOverrideForTests may only be used when NODE_ENV === "test".');
+  }
+  testSupabaseAdminOverride = client || null;
+}
 
 function resolveCredentials() {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
@@ -16,6 +24,9 @@ function resolveCredentials() {
 }
 
 export function isSupabaseConfigured(): boolean {
+  if (process.env.NODE_ENV === 'test' && testSupabaseAdminOverride) {
+    return true;
+  }
   const { supabaseUrl, serviceRoleKey, anonOrPublishableKey } = resolveCredentials();
   if (!supabaseUrl || supabaseUrl.includes('your-project') || supabaseUrl.includes('placeholder')) {
     return false;
@@ -31,6 +42,9 @@ export function isSupabaseConfigured(): boolean {
  * Returns true if both Supabase URL and privileged service-role key are configured.
  */
 export function isSupabasePrivilegedConfigured(): boolean {
+  if (process.env.NODE_ENV === 'test' && testSupabaseAdminOverride) {
+    return true;
+  }
   const { supabaseUrl, serviceRoleKey } = resolveCredentials();
   if (!supabaseUrl || supabaseUrl.includes('your-project') || supabaseUrl.includes('placeholder')) {
     return false;
@@ -47,6 +61,9 @@ export function isSupabasePrivilegedConfigured(): boolean {
  * Returns null if the service-role key is not configured on the server.
  */
 export function getSupabaseAdmin(): SupabaseClient | null {
+  if (process.env.NODE_ENV === 'test' && testSupabaseAdminOverride) {
+    return testSupabaseAdminOverride;
+  }
   const { supabaseUrl, serviceRoleKey } = resolveCredentials();
   if (!supabaseUrl || !serviceRoleKey) return null;
   if (serviceRoleKey.includes('your_') || serviceRoleKey.includes('placeholder')) return null;
