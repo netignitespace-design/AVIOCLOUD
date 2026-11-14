@@ -275,7 +275,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
   };
 
   const handleConvertToClient = async () => {
-    if (!token || !leadData?.lead) return;
+    if (!token || !leadData?.lead || isUpdatingStatus) return;
     try {
       setIsUpdatingStatus(true);
       setActionNotice(null);

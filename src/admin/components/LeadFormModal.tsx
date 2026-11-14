@@ -464,11 +464,15 @@ export function LeadFormModal({
                   onChange={(e) => handleStageSelect(e.target.value as CanonicalPipelineStage)}
                   className={inputCls}
                 >
-                  {CANONICAL_PIPELINE_STAGES.map((st) => (
-                    <option key={st.value} value={st.value}>
-                      {st.label}
-                    </option>
-                  ))}
+                  {CANONICAL_PIPELINE_STAGES.map((st) => {
+                    const isWonDisabled =
+                      st.value === 'won' && (mode === 'create' || initialStage !== 'won');
+                    return (
+                      <option key={st.value} value={st.value} disabled={isWonDisabled}>
+                        {st.label} {isWonDisabled ? '(Use Convert to Client)' : ''}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 

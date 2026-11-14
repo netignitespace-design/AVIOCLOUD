@@ -2538,7 +2538,7 @@ export class DatabaseManager {
           ? leadFollowups
               .map((f: any) => f.scheduledAt)
               .filter(Boolean)
-              .sort()[0] || null
+              .sort((a: string, b: string) => new Date(a).getTime() - new Date(b).getTime())[0] || null
           : null;
       const nowMs = Date.now();
       const overdueFollowupsCount = leadFollowups.filter(

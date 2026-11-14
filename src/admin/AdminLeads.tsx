@@ -38,6 +38,7 @@ import {
 import { LeadDetailView } from './pages/LeadDetailView';
 import { LeadFormModal } from './components/LeadFormModal';
 import { LostLeadModal } from './components/LostLeadModal';
+import { ConvertLeadModal } from './components/ConvertLeadModal';
 
 interface BackendPipelineMetrics {
   totalLeads?: number;
@@ -86,6 +87,8 @@ export function AdminLeads() {
   const [updatingLeadId, setUpdatingLeadId] = useState<string | null>(null);
   const [pendingLostLead, setPendingLostLead] = useState<ManagementLead | null>(null);
   const [isSubmittingLost, setIsSubmittingLost] = useState(false);
+  const [pendingConvertLead, setPendingConvertLead] = useState<ManagementLead | null>(null);
+  const [isSubmittingConvert, setIsSubmittingConvert] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [actionBanner, setActionBanner] = useState<{
     type: 'success' | 'error';
@@ -316,17 +319,34 @@ export function AdminLeads() {
       setPendingLostLead(lead);
       return;
     }
+    if (targetStage === 'won') {
+      setPendingConvertLead(lead);
+      return;
+    }
     performStageTransition(lead, targetStage);
   };
 
   const handleConfirmLost = async (reason: string) => {
-    if (!pendingLostLead) return;
+    if (!pendingLostLead || isSubmittingLost) return;
     try {
       setIsSubmittingLost(true);
       await performStageTransition(pendingLostLead, 'lost', reason);
       setPendingLostLead(null);
     } finally {
       setIsSubmittingLost(false);
+    }
+  };
+
+  const handleConfirmConvert = async () => {
+    if (!pendingConvertLead || isSubmittingConvert) return;
+    try {
+      setIsSubmittingConvert(true);
+      await performStageTransition(pendingConvertLead, 'won');
+      setPendingConvertLead(null);
+    } catch {
+      // performStageTransition already handles rollback and sets action banner
+    } finally {
+      setIsSubmittingConvert(false);
     }
   };
 
@@ -1240,8 +1260,29 @@ export function AdminLeads() {
         <LostLeadModal
           leadName={pendingLostLead.businessName || pendingLostLead.fullName}
           isSubmitting={isSubmittingLost}
-          onCancel={() => setPendingLostLead(null)}
+          onCancel={() => {
+            if (!isSubmittingLost) {
+              setPendingLostLead(null);
+            }
+          }}
           onConfirm={handleConfirmLost}
+        />
+      )}
+
+      {/* CONVERT LEAD MODAL (Guarantees explicit confirmation for all Kanban & dropdown actions) */}
+      {pendingConvertLead && (
+        <ConvertLeadModal
+          leadName={pendingConvertLead.businessName || pendingConvertLead.fullName}
+          email={pendingConvertLead.email}
+          dealValueCents={resolveLeadDealValueCents(pendingConvertLead)}
+          hasExistingClient={Boolean(pendingConvertLead.convertedClientId)}
+          isSubmitting={isSubmittingConvert}
+          onCancel={() => {
+            if (!isSubmittingConvert) {
+              setPendingConvertLead(null);
+            }
+          }}
+          onConfirm={handleConfirmConvert}
         />
       )}
     </div>

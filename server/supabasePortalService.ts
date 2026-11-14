@@ -899,7 +899,7 @@ export async function getAllManagementLeadsFromSupabase(
     const { data: openFollowupRows } = await supabase
       .from('crm_followups')
       .select('lead_id, scheduled_at, status')
-      .in('status', ['pending', 'in_progress', 'overdue']);
+      .in('status', ['pending', 'in_progress']);
 
     const nowMs = Date.now();
     for (const f of openFollowupRows || []) {
@@ -916,11 +916,18 @@ export async function getAllManagementLeadsFromSupabase(
       existing.openCount++;
       const schedIso = fRow.scheduled_at ? String(fRow.scheduled_at) : null;
       const schedMs = schedIso ? new Date(schedIso).getTime() : NaN;
-      if (fRow.status === 'overdue' || (!Number.isNaN(schedMs) && schedMs < nowMs)) {
+      if (!Number.isNaN(schedMs) && schedMs < nowMs && (fRow.status === 'pending' || fRow.status === 'in_progress')) {
         existing.overdueCount++;
       }
-      if (schedIso && (!existing.nextFollowupAt || schedIso < existing.nextFollowupAt)) {
-        existing.nextFollowupAt = schedIso;
+      if (!Number.isNaN(schedMs) && schedIso) {
+        if (!existing.nextFollowupAt) {
+          existing.nextFollowupAt = schedIso;
+        } else {
+          const currentNextMs = new Date(existing.nextFollowupAt).getTime();
+          if (schedMs < currentNextMs) {
+            existing.nextFollowupAt = schedIso;
+          }
+        }
       }
       followupSummaryMap.set(fRow.lead_id, existing);
     }
