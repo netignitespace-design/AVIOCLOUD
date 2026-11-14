@@ -25,7 +25,7 @@ BEGIN
     SELECT COUNT(*) INTO v_dup_clients FROM (
         SELECT LOWER(BTRIM(email)) AS norm_email
         FROM public.client_profiles
-        WHERE email IS NOT NULL AND BTRIM(email) <> ''
+        WHERE email IS NOT NULL
         GROUP BY LOWER(BTRIM(email))
         HAVING COUNT(*) > 1
     ) d;
@@ -276,6 +276,7 @@ BEGIN
     UPDATE public.affiliate_referrals
     SET client_id = COALESCE(v_lead.converted_client_id, v_client_id),
         status = 'Active Client',
+        is_locked = true,
         converted_at = COALESCE(converted_at, timezone('utc'::text, now())),
         updated_at = timezone('utc'::text, now())
     WHERE lead_id = v_lead.id
@@ -457,7 +458,7 @@ BEGIN
         ELSE v_lead.deal_value_cents
     END;
 
-    IF v_deal_val < 0 OR v_prob < 0 OR v_prob > 100 THEN
+    IF COALESCE(v_deal_val, 0) < 0 OR COALESCE(v_prob, 0) < 0 OR COALESCE(v_prob, 0) > 100 THEN
         RETURN jsonb_build_object(
             'success', false,
             'code', 'INVALID_COMMERCIAL_VALUE',

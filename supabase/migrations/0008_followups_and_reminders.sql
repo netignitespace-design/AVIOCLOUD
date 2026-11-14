@@ -121,6 +121,14 @@ END;
 $$;
 
 ALTER TABLE public.crm_followups
+    DROP CONSTRAINT IF EXISTS chk_crm_followups_title_not_blank,
+    DROP CONSTRAINT IF EXISTS chk_crm_followups_category,
+    DROP CONSTRAINT IF EXISTS chk_crm_followups_priority,
+    DROP CONSTRAINT IF EXISTS chk_crm_followups_status,
+    DROP CONSTRAINT IF EXISTS chk_crm_followups_source,
+    DROP CONSTRAINT IF EXISTS chk_crm_followups_single_primary_link;
+
+ALTER TABLE public.crm_followups
     ADD CONSTRAINT chk_crm_followups_title_not_blank
         CHECK (length(btrim(title)) > 0),
     ADD CONSTRAINT chk_crm_followups_category

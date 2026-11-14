@@ -68,6 +68,23 @@ ALTER FUNCTION public.handle_updated_at() SET search_path = public, pg_temp;
 ALTER FUNCTION public.record_crm_stage_history() SET search_path = public, pg_temp;
 ALTER FUNCTION public.reconcile_invoice_on_payment() SET search_path = public, pg_temp;
 
+-- Safely pin search_path on optional auxiliary admin RPCs if present in live DB
+DO $$
+DECLARE
+    v_sig TEXT;
+BEGIN
+    FOR v_sig IN
+        SELECT p.oid::regprocedure::text
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+          AND p.proname = 'delete_affiliate_safely'
+    LOOP
+        EXECUTE format('ALTER FUNCTION %s SET search_path = public, pg_temp', v_sig);
+    END LOOP;
+END;
+$$;
+
 -- RLS helper allowlist ONLY for `authenticated`:
 --   - is_admin(), get_current_client_id(), get_current_affiliate_id() are evaluated
 --     inside authenticated RLS policies across portal tables.
@@ -190,6 +207,19 @@ CREATE POLICY "Admins manage crm_followups"
     USING (public.is_admin())
     WITH CHECK (public.is_admin());
 
+-- J. Account for preserved auxiliary tables (portal_invitations, service_agreements)
+--    without dropping them: keep RLS enabled if present and zero anon/authenticated grants.
+DO $$
+BEGIN
+    IF to_regclass('public.portal_invitations') IS NOT NULL THEN
+        EXECUTE 'ALTER TABLE public.portal_invitations ENABLE ROW LEVEL SECURITY';
+    END IF;
+    IF to_regclass('public.service_agreements') IS NOT NULL THEN
+        EXECUTE 'ALTER TABLE public.service_agreements ENABLE ROW LEVEL SECURITY';
+    END IF;
+END;
+$$;
+
 -- ====================================================================
 -- 5. Least-Privilege Grants: Anonymous / Public Role
 -- ====================================================================
@@ -246,6 +276,8 @@ GRANT SELECT ON public.affiliate_settings TO authenticated;
 -- Explicitly kept backend-only (service_role only, ZERO anon/authenticated privileges per 0008/0006):
 --   public.crm_followups
 --   public.webhook_events
+--   public.portal_invitations (preserved auxiliary table, never dropped)
+--   public.service_agreements (preserved auxiliary table, never dropped)
 
 -- ====================================================================
 -- 7. Backend Service Role Full Administrative Privileges
@@ -257,31 +289,49 @@ GRANT ALL ON public.public_affiliate_settings TO service_role;
 
 -- ====================================================================
 -- 8. Safe, Idempotent Admin Provisioning for kay@aviocloud.space
---    Verifies auth.users record and refuses silent user_id reassignment.
+--    Resolves existing auth.users account by normalized email (no hardcoded UUID)
+--    and fails clearly if the account is missing, ambiguous, or conflicted.
 -- ====================================================================
 DO $$
 DECLARE
-    v_target_user_id CONSTANT UUID := '9885c44e-b700-4564-8e5f-94d65f0a18ae'::uuid;
-    v_target_email   CONSTANT TEXT := 'kay@aviocloud.space';
-    v_auth_email     TEXT;
+    v_target_email      CONSTANT TEXT := 'kay@aviocloud.space';
+    v_auth_match_count  INT := 0;
+    v_target_user_id    UUID;
+    v_admin_email_count INT := 0;
     v_existing_by_email RECORD;
     v_existing_by_uid   RECORD;
 BEGIN
-    -- Verify target auth.users account exists and email matches
-    SELECT lower(btrim(email)) INTO v_auth_email
+    -- Resolve auth.users account dynamically by email
+    SELECT COUNT(*)
+    INTO v_auth_match_count
     FROM auth.users
-    WHERE id = v_target_user_id;
+    WHERE lower(btrim(email)) = v_target_email;
 
-    IF v_auth_email IS NULL THEN
-        RAISE EXCEPTION 'Admin provisioning aborted: auth.users record % does not exist.', v_target_user_id;
+    IF v_auth_match_count = 0 THEN
+        RAISE EXCEPTION 'Admin provisioning aborted: no auth.users record exists for email %.', v_target_email;
     END IF;
 
-    IF v_auth_email <> v_target_email THEN
-        RAISE EXCEPTION 'Admin provisioning aborted: auth.users % has email %, expected %.',
-            v_target_user_id, v_auth_email, v_target_email;
+    IF v_auth_match_count > 1 THEN
+        RAISE EXCEPTION 'Admin provisioning aborted: % auth.users records match email % (ambiguous account).',
+            v_auth_match_count, v_target_email;
     END IF;
 
-    -- Inspect existing admin_users matches on both unique keys
+    SELECT id
+    INTO STRICT v_target_user_id
+    FROM auth.users
+    WHERE lower(btrim(email)) = v_target_email;
+
+    -- Inspect existing admin_users matches on normalized email and user_id
+    SELECT COUNT(*)
+    INTO v_admin_email_count
+    FROM public.admin_users
+    WHERE lower(btrim(email)) = v_target_email;
+
+    IF v_admin_email_count > 1 THEN
+        RAISE EXCEPTION 'Admin provisioning aborted: % admin_users records match email % (ambiguous admin record).',
+            v_admin_email_count, v_target_email;
+    END IF;
+
     SELECT id, user_id, email INTO v_existing_by_email
     FROM public.admin_users
     WHERE lower(btrim(email)) = v_target_email
@@ -301,8 +351,8 @@ BEGIN
     IF v_existing_by_email.id IS NOT NULL
        AND v_existing_by_email.user_id IS NOT NULL
        AND v_existing_by_email.user_id <> v_target_user_id THEN
-        RAISE EXCEPTION 'Conflict: admin_users email % is already linked to a different user_id (%). Refusing silent reassignment.',
-            v_target_email, v_existing_by_email.user_id;
+        RAISE EXCEPTION 'Conflict: admin_users email % is already linked to a different user_id (% vs resolved %). Refusing silent reassignment.',
+            v_target_email, v_existing_by_email.user_id, v_target_user_id;
     END IF;
 
     IF v_existing_by_email.id IS NOT NULL THEN
@@ -334,6 +384,8 @@ BEGIN
             timezone('utc'::text, now())
         );
     END IF;
+
+    RAISE NOTICE 'Verified super_admin provisioning for % linked to auth.users id %.', v_target_email, v_target_user_id;
 END;
 $$;
 
