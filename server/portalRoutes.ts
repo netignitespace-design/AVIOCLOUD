@@ -135,6 +135,12 @@ export function getTargetAffiliateId(clientUser: UserProfile): string {
   return clientUser.id;
 }
 
+/**
+ * Canonical authorized roles permitted by public.admin_users CHECK constraint
+ * (supabase/migrations/0001_identity_and_crm.sql).
+ */
+export const AUTHORIZED_ADMIN_ROLES = new Set(['super_admin', 'admin', 'operator']);
+
 export async function resolvePortalUserProfile(
   sbUser: { id: string; email?: string | null; created_at?: string; user_metadata?: Record<string, any>; app_metadata?: Record<string, any> },
   supabase: any,
@@ -145,10 +151,11 @@ export async function resolvePortalUserProfile(
   const userId = sbUser.id;
 
   // 1. Authoritative check: Administrator in public.admin_users
-  // Rule: Match auth.uid() against admin_users.user_id, require is_active = true, retrieve role
+  // Rule: Match auth.uid() against admin_users.user_id, require is_active = true, verify authorized role
   let adminRecord: any = null;
   let isActiveAdmin = false;
   let isInactiveAdmin = false;
+  let isUnauthorizedAdminRole = false;
 
   if (supabase) {
     try {
@@ -193,8 +200,16 @@ export async function resolvePortalUserProfile(
       }
 
       if (adminRecord && adminRecord.user_id === userId) {
+        const normalizedAdminRole = String(adminRecord.role || '').trim().toLowerCase();
         if (adminRecord.is_active === true) {
-          isActiveAdmin = true;
+          if (AUTHORIZED_ADMIN_ROLES.has(normalizedAdminRole)) {
+            isActiveAdmin = true;
+          } else {
+            isUnauthorizedAdminRole = true;
+            console.warn(
+              `Security: Refused admin access for admin_users (${adminRecord.id}) due to unauthorized role "${adminRecord.role}".`
+            );
+          }
         } else {
           isInactiveAdmin = true;
         }
@@ -385,6 +400,8 @@ export async function resolvePortalUserProfile(
 
     if (isInactiveAdmin) {
       accessDeniedReason = 'Administrator account has been deactivated. Please contact operations desk.';
+    } else if (isUnauthorizedAdminRole) {
+      accessDeniedReason = 'Administrator account does not hold an authorized portal role.';
     } else if (affRecord && affRecord.status === 'Pending') {
       accessDeniedReason = 'Your affiliate partner application is currently under review by our executive partnerships team.';
     } else if (affRecord && affRecord.status === 'Suspended') {
@@ -445,7 +462,7 @@ export async function resolvePortalUserProfile(
     phone,
     role: primaryRole,
     availableRoles,
-    adminRole: adminRecord?.role,
+    adminRole: isActiveAdmin ? adminRecord?.role : undefined,
     portalAccess,
     isAffiliate: Boolean(affRecord || affLocal),
     affiliateStatus,
@@ -617,11 +634,14 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
 
   try {
     const { data: { user: sbUser }, error: sbError } = await supabase.auth.getUser(token);
-    if (sbError || !sbUser || !sbUser.email) {
+    if (sbError || !sbUser || !sbUser.id || !sbUser.email) {
       return res.status(401).json({ success: false, error: 'Session expired or invalid. Please sign in again.' });
     }
 
     const profileClient = getSupabaseAdmin() || getSupabaseUserClient(token) || supabase;
+    if (!profileClient) {
+      return res.status(503).json({ success: false, error: 'Authorization verification client unavailable.' });
+    }
     const userPayload = await resolvePortalUserProfile(sbUser, profileClient, token);
     req.clientUser = userPayload;
     req.token = token;
@@ -636,8 +656,13 @@ export function requireAdminAuth(req: AuthenticatedRequest, res: Response, next:
   if (!req.clientUser) {
     return res.status(401).json({ success: false, error: 'Unauthorized: Authentication required.' });
   }
-  const isAdmin = req.clientUser.role === 'admin' || Boolean(req.clientUser.availableRoles?.includes('admin'));
-  if (!isAdmin) {
+  const hasAdminRole =
+    req.clientUser.role === 'admin' || Boolean(req.clientUser.availableRoles?.includes('admin'));
+  const hasAdminPortalAccess = req.clientUser.portalAccess?.admin === true;
+  const adminRoleNormalized = String(req.clientUser.adminRole || '').trim().toLowerCase();
+  const hasAuthorizedAdminRole = AUTHORIZED_ADMIN_ROLES.has(adminRoleNormalized);
+
+  if (!hasAdminRole || !hasAdminPortalAccess || !hasAuthorizedAdminRole) {
     return res.status(403).json({ success: false, error: 'Forbidden: Administrative privileges required.' });
   }
   next();

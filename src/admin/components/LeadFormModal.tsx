@@ -174,6 +174,11 @@ export function LeadFormModal({
     }
     const probabilityPercent = Math.round(rawProb);
 
+    if (pipelineStage === 'won' && (mode === 'create' || initialStage !== 'won')) {
+      setError('Use the Convert Lead confirmation workflow to transition a lead to Won.');
+      return;
+    }
+
     if (pipelineStage === 'lost' && mode === 'edit' && !lostReason.trim()) {
       setError('Please provide a reason when moving a lead to Lost.');
       return;
@@ -281,8 +286,11 @@ export function LeadFormModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
-            className="p-2 rounded-lg opacity-70 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+            disabled={isSubmitting}
+            onClick={() => {
+              if (!isSubmitting) onClose();
+            }}
+            className="p-2 rounded-lg opacity-70 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
             aria-label="Close modal"
           >
             <X className="w-4 h-4" />
@@ -593,8 +601,11 @@ export function LeadFormModal({
           <div className="pt-4 border-t border-inherit flex items-center justify-end gap-2.5">
             <button
               type="button"
-              onClick={onClose}
-              className={`px-4 py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+              disabled={isSubmitting}
+              onClick={() => {
+                if (!isSubmitting) onClose();
+              }}
+              className={`px-4 py-2 rounded-lg border text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors ${
                 isDark
                   ? 'border-[#526984]/50 text-[#AAB7C7] hover:bg-white/5'
                   : 'border-[#DCE3EB] text-[#526984] hover:bg-[#F4F6F9]'

@@ -425,13 +425,9 @@ BEGIN
         END IF;
     END IF;
 
-    -- 3. Never overwrite an existing converted_client_id
+    -- 3. Never accept or modify converted_client_id via generic stage update;
+    --    only convert_lead_to_client_atomic sets converted_client_id on 'won' conversion.
     v_converted_id := v_lead.converted_client_id;
-    IF v_converted_id IS NULL
-       AND (v_updates ? 'converted_client_id')
-       AND NULLIF(BTRIM(v_updates->>'converted_client_id'), '') IS NOT NULL THEN
-        v_converted_id := NULLIF(BTRIM(v_updates->>'converted_client_id'), '')::uuid;
-    END IF;
 
     -- Pre-validate conversion email requirement before mutating lead row
     v_effective_email := LOWER(BTRIM(COALESCE(
@@ -460,6 +456,14 @@ BEGIN
             THEN (v_updates->>'deal_value_cents')::bigint
         ELSE v_lead.deal_value_cents
     END;
+
+    IF v_deal_val < 0 OR v_prob < 0 OR v_prob > 100 THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'code', 'INVALID_COMMERCIAL_VALUE',
+            'error', 'Deal value cents must be non-negative and probability percent must be between 0 and 100.'
+        );
+    END IF;
 
     -- Suppress duplicate trigger; atomic function records authoritative stage history
     PERFORM set_config('app.skip_stage_history_trigger', 'true', true);

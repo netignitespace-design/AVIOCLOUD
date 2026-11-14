@@ -38,6 +38,131 @@ export const CANONICAL_STAGES = [
 
 export type CanonicalPipelineStage = typeof CANONICAL_STAGES[number];
 
+/**
+ * Authoritative stage default probabilities matching src/portal/crmPipeline.ts.
+ */
+export const STAGE_DEFAULT_PROBABILITY: Record<CanonicalPipelineStage, number> = {
+  new: 15,
+  contacted: 25,
+  discovery: 40,
+  proposal: 65,
+  negotiation: 85,
+  won: 100,
+  lost: 0,
+};
+
+/**
+ * Normalizes a persisted/read deal value into safe non-negative integer cents.
+ * Invalid, NaN, infinite, or negative read values default safely to 0 cents.
+ */
+export function sanitizeDealValueCents(raw: unknown): number {
+  if (raw === null || raw === undefined || raw === '') return 0;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 0) return 0;
+  return Math.round(parsed);
+}
+
+/**
+ * Resolves win probability percentage [0..100] with strict 0% preservation.
+ * Only falls back to the stage default when null, undefined, or non-finite.
+ */
+export function resolveCanonicalProbabilityPercent(
+  raw: unknown,
+  stage: CanonicalPipelineStage
+): number {
+  if (raw === null || raw === undefined || raw === '') {
+    return STAGE_DEFAULT_PROBABILITY[stage] ?? 20;
+  }
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) {
+    return STAGE_DEFAULT_PROBABILITY[stage] ?? 20;
+  }
+  return Math.min(100, Math.max(0, Math.round(parsed)));
+}
+
+/**
+ * Canonical integer-cent weighted deal value formula:
+ *   weightedDealCents = Math.round((dealValueCents * probabilityPercent) / 100)
+ * Rounded half-up via Math.round to the nearest integer cent in ZAR.
+ */
+export function calculateWeightedDealCents(
+  dealValueCents: unknown,
+  probabilityPercent: unknown
+): number {
+  const safeCents = sanitizeDealValueCents(dealValueCents);
+  const rawPct =
+    probabilityPercent === null || probabilityPercent === undefined || probabilityPercent === ''
+      ? 0
+      : Number(probabilityPercent);
+  const safePct = !Number.isFinite(rawPct) ? 0 : Math.min(100, Math.max(0, Math.round(rawPct)));
+  return Math.round((safeCents * safePct) / 100);
+}
+
+/**
+ * Canonical pipeline aggregation across leads (integer ZAR cents):
+ * - Open Pipeline Value: sum(deal_value_cents) where pipeline_stage NOT IN ('won', 'lost')
+ * - Won Deal Value: sum(deal_value_cents) where pipeline_stage === 'won'
+ * - Weighted Pipeline Value: sum(Math.round((deal_value_cents * probability_percent) / 100)) over OPEN stages only
+ */
+export function computeCanonicalPipelineMetrics(
+  rows: Array<{
+    id?: string;
+    pipeline_stage?: string | null;
+    status?: string | null;
+    deal_value_cents?: unknown;
+    dealValueCents?: unknown;
+    probability_percent?: unknown;
+    probabilityPercent?: unknown;
+  }>
+) {
+  const stageCounts: Record<CanonicalPipelineStage, number> = {
+    new: 0,
+    contacted: 0,
+    discovery: 0,
+    proposal: 0,
+    negotiation: 0,
+    won: 0,
+    lost: 0,
+  };
+  let openPipelineCount = 0;
+  let openPipelineValueCents = 0;
+  let wonDealValueCents = 0;
+  let weightedPipelineValueCents = 0;
+  const openLeadIds = new Set<string>();
+
+  for (const r of rows || []) {
+    const rawStage = r.pipeline_stage ?? r.status ?? 'new';
+    const stageCheck = normalizeToCanonicalStage(rawStage);
+    const st: CanonicalPipelineStage = stageCheck.valid ? stageCheck.canonicalStage : 'new';
+    stageCounts[st]++;
+
+    const dealCents = sanitizeDealValueCents(r.deal_value_cents ?? r.dealValueCents);
+    const probPct = resolveCanonicalProbabilityPercent(
+      r.probability_percent !== undefined ? r.probability_percent : r.probabilityPercent,
+      st
+    );
+
+    if (st === 'won') {
+      wonDealValueCents += dealCents;
+    } else if (st !== 'lost') {
+      openPipelineCount++;
+      openPipelineValueCents += dealCents;
+      weightedPipelineValueCents += calculateWeightedDealCents(dealCents, probPct);
+      if (r.id) openLeadIds.add(String(r.id));
+    }
+  }
+
+  return {
+    totalLeads: (rows || []).length,
+    stageCounts,
+    openPipelineCount,
+    openPipelineValueCents,
+    wonDealValueCents,
+    weightedPipelineValueCents,
+    openLeadIds,
+  };
+}
+
 export const CANONICAL_LEAD_COLUMNS =
   'id, lead_source, business_name, contact_name, email, phone, service_interested, budget_range, pipeline_stage, deal_value_cents, probability_percent, assigned_to, converted_client_id, notes, metadata, created_at, updated_at';
 
@@ -421,19 +546,8 @@ export function toApplicationLead(
     }
   }
 
-  const parsedDeal =
-    row.deal_value_cents !== null && row.deal_value_cents !== undefined && row.deal_value_cents !== ''
-      ? Number(row.deal_value_cents)
-      : 0;
-  const dealValueCents = Number.isNaN(parsedDeal) ? 0 : Math.max(0, Math.round(parsedDeal));
-
-  const parsedProb =
-    row.probability_percent !== null && row.probability_percent !== undefined
-      ? Number(row.probability_percent)
-      : 20;
-  const probabilityPercent = Number.isNaN(parsedProb)
-    ? 20
-    : Math.min(100, Math.max(0, Math.round(parsedProb)));
+  const dealValueCents = sanitizeDealValueCents(row.deal_value_cents);
+  const probabilityPercent = resolveCanonicalProbabilityPercent(row.probability_percent, stage);
 
   const affiliateId = meta.affiliateId || options?.affiliate?.id || null;
   const referralCode = meta.referralCode || options?.affiliate?.referral_code || null;
@@ -550,17 +664,17 @@ export function toCanonicalInsertPayload(
   let dealValueCents = 0;
   if (rawDeal !== undefined && rawDeal !== null && rawDeal !== '') {
     const parsedDeal = Number(rawDeal);
-    if (Number.isNaN(parsedDeal) || parsedDeal < 0) {
+    if (!Number.isFinite(parsedDeal) || parsedDeal < 0) {
       return { payload: {} as any, error: 'Deal value must be a non-negative integer in cents.' };
     }
     dealValueCents = Math.round(parsedDeal);
   }
 
   const rawProb = input.probabilityPercent ?? input.probability_percent;
-  let probabilityPercent = stageCheck.canonicalStage === 'lost' ? 0 : stageCheck.canonicalStage === 'won' ? 100 : 20;
+  let probabilityPercent = STAGE_DEFAULT_PROBABILITY[stageCheck.canonicalStage];
   if (rawProb !== undefined && rawProb !== null && rawProb !== '') {
     const parsedProb = Number(rawProb);
-    if (Number.isNaN(parsedProb) || parsedProb < 0 || parsedProb > 100) {
+    if (!Number.isFinite(parsedProb) || parsedProb < 0 || parsedProb > 100) {
       return { payload: {} as any, error: 'Probability percent must be between 0 and 100.' };
     }
     probabilityPercent = Math.round(parsedProb);
@@ -771,20 +885,26 @@ export function toCanonicalUpdatePayload(
       payload.deal_value_cents = 0;
     } else {
       const cents = Number(rawCents);
-      if (Number.isNaN(cents) || cents < 0) {
+      if (!Number.isFinite(cents) || cents < 0) {
         return { payload: {}, error: 'Deal value must be a non-negative number in cents.' };
       }
       payload.deal_value_cents = Math.round(cents);
     }
   }
 
-  if (updates.probabilityPercent !== undefined || updates.probability_percent !== undefined) {
+  const explicitProbabilityProvided =
+    updates.probabilityPercent !== undefined || updates.probability_percent !== undefined;
+  if (explicitProbabilityProvided) {
     const rawPct = updates.probabilityPercent ?? updates.probability_percent;
     if (rawPct === null) {
-      payload.probability_percent = 20;
+      const currentCheck = normalizeToCanonicalStage(
+        updates.pipelineStage ?? updates.pipeline_stage ?? updates.status ?? existingLead?.pipeline_stage ?? 'new'
+      );
+      const fallbackStage: CanonicalPipelineStage = currentCheck.valid ? currentCheck.canonicalStage : 'new';
+      payload.probability_percent = STAGE_DEFAULT_PROBABILITY[fallbackStage];
     } else {
       const pct = Number(rawPct);
-      if (Number.isNaN(pct) || pct < 0 || pct > 100) {
+      if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
         return { payload: {}, error: 'Probability percent must be a number between 0 and 100.' };
       }
       payload.probability_percent = Math.round(pct);
@@ -815,15 +935,18 @@ export function toCanonicalUpdatePayload(
     }
   }
 
-  // 4. Converted Client ID
+  // 4. Converted Client ID — managed exclusively by convert_lead_to_client_atomic
   if (updates.convertedClientId !== undefined || updates.converted_client_id !== undefined) {
-    const cId = updates.convertedClientId ?? updates.converted_client_id;
-    if (cId === null || cId === '') {
-      payload.converted_client_id = null;
-    } else if (isValidUuid(cId)) {
-      payload.converted_client_id = String(cId).trim();
-    } else {
-      return { payload: {}, error: `Invalid converted client UUID: "${cId}". Must be a valid UUID.` };
+    const rawConverted = updates.convertedClientId ?? updates.converted_client_id;
+    const normalizedRequested =
+      rawConverted === null || rawConverted === '' ? null : String(rawConverted).trim();
+    const existingConverted = existingLead?.converted_client_id ?? null;
+    if (normalizedRequested !== existingConverted) {
+      return {
+        payload: {},
+        error:
+          'converted_client_id is managed exclusively by atomic lead conversion and cannot be set or modified via generic lead updates.',
+      };
     }
   }
 
@@ -846,6 +969,14 @@ export function toCanonicalUpdatePayload(
     }
 
     payload.pipeline_stage = stageCheck.canonicalStage;
+
+    if (!explicitProbabilityProvided) {
+      if (stageCheck.canonicalStage === 'won') {
+        payload.probability_percent = 100;
+      } else if (stageCheck.canonicalStage === 'lost') {
+        payload.probability_percent = 0;
+      }
+    }
 
     if (stageCheck.legacyStage) {
       newMeta.legacy_stage = stageCheck.legacyStage;

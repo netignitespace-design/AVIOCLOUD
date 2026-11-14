@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, UserCheck, Loader2, CheckCircle2 } from 'lucide-react';
+import { X, UserCheck, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { formatZarFromCents } from '../../portal/crmPipeline';
 
@@ -9,6 +9,7 @@ interface ConvertLeadModalProps {
   dealValueCents?: number;
   hasExistingClient?: boolean;
   isSubmitting?: boolean;
+  error?: string | null;
   onCancel: () => void;
   onConfirm: () => void | Promise<void>;
 }
@@ -19,6 +20,7 @@ export function ConvertLeadModal({
   dealValueCents = 0,
   hasExistingClient = false,
   isSubmitting = false,
+  error = null,
   onCancel,
   onConfirm,
 }: ConvertLeadModalProps) {
@@ -54,13 +56,26 @@ export function ConvertLeadModal({
           </div>
           <button
             type="button"
-            onClick={onCancel}
-            className="p-1.5 rounded-lg opacity-65 hover:opacity-100 cursor-pointer"
+            disabled={isSubmitting}
+            onClick={() => {
+              if (!isSubmitting) onCancel();
+            }}
+            className="p-1.5 rounded-lg opacity-65 hover:opacity-100 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="p-3 rounded-lg border border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
 
         <div
           className={`p-3.5 rounded-lg border text-xs space-y-2 ${
@@ -108,8 +123,10 @@ export function ConvertLeadModal({
           <button
             type="button"
             disabled={isSubmitting}
-            onClick={onCancel}
-            className={`px-3.5 py-2 rounded-lg border text-xs font-semibold cursor-pointer ${
+            onClick={() => {
+              if (!isSubmitting) onCancel();
+            }}
+            className={`px-3.5 py-2 rounded-lg border text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
               isDark
                 ? 'border-[#526984]/50 text-[#AAB7C7] hover:bg-white/5'
                 : 'border-[#DCE3EB] text-[#526984] hover:bg-[#F4F6F9]'
@@ -121,7 +138,7 @@ export function ConvertLeadModal({
             type="button"
             disabled={isSubmitting}
             onClick={onConfirm}
-            className="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+            className="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             <span>Confirm & Convert</span>

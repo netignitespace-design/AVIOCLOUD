@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useRouter } from '../router/RouterContext';
@@ -89,6 +89,8 @@ export function AdminLeads() {
   const [isSubmittingLost, setIsSubmittingLost] = useState(false);
   const [pendingConvertLead, setPendingConvertLead] = useState<ManagementLead | null>(null);
   const [isSubmittingConvert, setIsSubmittingConvert] = useState(false);
+  const [convertError, setConvertError] = useState<string | null>(null);
+  const convertInFlightRef = useRef(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [actionBanner, setActionBanner] = useState<{
     type: 'success' | 'error';
@@ -239,19 +241,25 @@ export function AdminLeads() {
     return CANONICAL_PIPELINE_STAGES.filter((s) => s.value !== 'lost');
   }, [showLostLeads, filters.stage]);
 
-  // Stage transition with optimistic UI + automatic rollback on failure
+  // Non-conversion stage transition with optimistic UI + automatic rollback on failure.
+  // Conversion to 'won' is strictly disallowed here and always routed through ConvertLeadModal.
   const performStageTransition = async (
     lead: ManagementLead,
     nextStage: CanonicalPipelineStage,
     reason?: string
   ) => {
     if (!token) return;
+    if (nextStage === 'won') {
+      setConvertError(null);
+      setPendingConvertLead(lead);
+      return;
+    }
     const prevStage = resolveLeadStage(lead);
     if (prevStage === nextStage && !reason) return;
 
     const previousSnapshot = leads;
 
-    // Optimistic update
+    // Optimistic update (non-'won' stages only)
     setUpdatingLeadId(lead.id);
     setActionBanner(null);
     setLeads((prev) =>
@@ -262,9 +270,7 @@ export function AdminLeads() {
               status: nextStage,
               pipelineStage: nextStage,
               probabilityPercent:
-                nextStage === 'won'
-                  ? 100
-                  : nextStage === 'lost'
+                nextStage === 'lost'
                   ? 0
                   : item.probabilityPercent,
               lostReason: nextStage === 'lost' ? reason || item.lostReason : item.lostReason,
@@ -314,13 +320,16 @@ export function AdminLeads() {
     targetStage: CanonicalPipelineStage
   ) => {
     const currentStage = resolveLeadStage(lead);
+    const alreadyConverted = currentStage === 'won' && Boolean(lead.convertedClientId);
+    if (targetStage === 'won') {
+      if (alreadyConverted) return;
+      setConvertError(null);
+      setPendingConvertLead(lead);
+      return;
+    }
     if (currentStage === targetStage) return;
     if (targetStage === 'lost') {
       setPendingLostLead(lead);
-      return;
-    }
-    if (targetStage === 'won') {
-      setPendingConvertLead(lead);
       return;
     }
     performStageTransition(lead, targetStage);
@@ -337,15 +346,64 @@ export function AdminLeads() {
     }
   };
 
+  // Explicit confirmed conversion to 'won' — zero optimistic stage mutation before server confirmation
   const handleConfirmConvert = async () => {
-    if (!pendingConvertLead || isSubmittingConvert) return;
+    if (!token || !pendingConvertLead || isSubmittingConvert || convertInFlightRef.current) return;
+    const targetLead = pendingConvertLead;
+    convertInFlightRef.current = true;
+    setIsSubmittingConvert(true);
+    setConvertError(null);
+    setActionBanner(null);
+
     try {
-      setIsSubmittingConvert(true);
-      await performStageTransition(pendingConvertLead, 'won');
+      const res = await fetch(`/api/portal/admin/management-leads/${targetLead.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          status: 'won',
+          pipelineStage: 'won',
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !json?.lead) {
+        throw new Error(json?.error || 'Failed to convert lead to Won.');
+      }
+
+      const updatedCanonical = resolveLeadStage(json.lead);
+      setLeads((prev) =>
+        prev.map((item) =>
+          item.id === targetLead.id
+            ? {
+                ...item,
+                ...json.lead,
+                status: updatedCanonical,
+                pipelineStage: updatedCanonical,
+              }
+            : item
+        )
+      );
+
       setPendingConvertLead(null);
-    } catch {
-      // performStageTransition already handles rollback and sets action banner
+      setConvertError(null);
+      setActionBanner({
+        type: 'success',
+        message: `${targetLead.businessName || targetLead.fullName} converted to Won and linked to Client Account.`,
+      });
+      await loadPipelineData(true);
+    } catch (err: any) {
+      // Original stage remains untouched on failure; display actionable error inside modal
+      const msg = err?.message || 'Lead conversion failed. Original stage has been preserved.';
+      setConvertError(msg);
+      setActionBanner({
+        type: 'error',
+        message: msg,
+      });
     } finally {
+      convertInFlightRef.current = false;
       setIsSubmittingConvert(false);
     }
   };
@@ -1277,9 +1335,11 @@ export function AdminLeads() {
           dealValueCents={resolveLeadDealValueCents(pendingConvertLead)}
           hasExistingClient={Boolean(pendingConvertLead.convertedClientId)}
           isSubmitting={isSubmittingConvert}
+          error={convertError}
           onCancel={() => {
             if (!isSubmittingConvert) {
               setPendingConvertLead(null);
+              setConvertError(null);
             }
           }}
           onConfirm={handleConfirmConvert}

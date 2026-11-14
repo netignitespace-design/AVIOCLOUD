@@ -35,6 +35,19 @@
   ],
   "clients": [
     {
+      "id": "cli_03af89d748ce",
+      "businessName": "Concurrent Dynamics Ltd",
+      "contactName": "Concurrent Test Prospect",
+      "email": "concurrent_test_1794674697096@testavio.co.za",
+      "billingEmail": "concurrent_test_1794674697096@testavio.co.za",
+      "phone": "0820009988",
+      "status": "Active",
+      "portalStatus": "Not Invited",
+      "internalNotes": "Converted from management lead (Managed Hosting).",
+      "createdAt": "2026-11-14T16:44:57.134Z",
+      "updatedAt": "2026-11-14T16:44:57.134Z"
+    },
+    {
       "id": "cli_d6a975e46c7d",
       "businessName": "Khumalo Tech Solutions",
       "contactName": "Zanele Khumalo",
@@ -170,6 +183,38 @@
   ],
   "managementLeads": [
     {
+      "id": "lead_1794674697119_a0ada3",
+      "fullName": "Concurrent Test Prospect",
+      "contactName": "Concurrent Test Prospect",
+      "email": "concurrent_test_1794674697096@testavio.co.za",
+      "normalizedEmail": "concurrent_test_1794674697096@testavio.co.za",
+      "phone": "0820009988",
+      "businessName": "Concurrent Dynamics Ltd",
+      "requestedService": "Managed Hosting",
+      "serviceInterested": "Managed Hosting",
+      "dealValueCents": 0,
+      "dealValueRands": 0,
+      "probabilityPercent": 100,
+      "requirements": "Managed hosting cloud server setup and migration",
+      "preferredContactMethod": "Email",
+      "status": "won",
+      "pipelineStage": "won",
+      "sourcePage": "/managed-hosting",
+      "leadType": "management",
+      "internalNotes": "",
+      "notes": "",
+      "agreementStatus": "none",
+      "paymentStatus": "none",
+      "source": "direct",
+      "leadSource": "direct",
+      "createdAt": "2026-11-14T16:44:57.119Z",
+      "updatedAt": "2026-11-14T16:44:57.138Z",
+      "convertedClientId": "cli_03af89d748ce",
+      "metadata": {
+        "legacy_stage": "active_client"
+      }
+    },
+    {
       "id": "lead_contact_1794643456965_6469a0",
       "fullName": "A",
       "email": "test@example.co.za",
@@ -185,7 +230,8 @@
       "agreementStatus": "none",
       "paymentStatus": "none",
       "createdAt": "2026-11-14T08:04:16.965Z",
-      "updatedAt": "2026-11-14T08:04:16.965Z"
+      "updatedAt": "2026-11-14T08:04:16.965Z",
+      "metadata": {}
     },
     {
       "id": "lead_contact_1794643455736_679b97",
@@ -203,7 +249,8 @@
       "agreementStatus": "none",
       "paymentStatus": "none",
       "createdAt": "2026-11-14T08:04:15.736Z",
-      "updatedAt": "2026-11-14T08:04:15.736Z"
+      "updatedAt": "2026-11-14T08:04:15.736Z",
+      "metadata": {}
     },
     {
       "id": "lead_1794643455727_95c55e",
@@ -222,7 +269,8 @@
       "paymentStatus": "none",
       "source": "direct",
       "createdAt": "2026-11-14T08:04:15.727Z",
-      "updatedAt": "2026-11-14T08:04:15.727Z"
+      "updatedAt": "2026-11-14T08:04:15.727Z",
+      "metadata": {}
     },
     {
       "id": "lead_design_1794643455721_ace644",
@@ -240,7 +288,8 @@
       "agreementStatus": "none",
       "paymentStatus": "none",
       "createdAt": "2026-11-14T08:04:15.721Z",
-      "updatedAt": "2026-11-14T08:04:15.721Z"
+      "updatedAt": "2026-11-14T08:04:15.721Z",
+      "metadata": {}
     },
     {
       "id": "lead_design_1794643455712_ceef2a",
@@ -260,7 +309,8 @@
       "agreementStatus": "none",
       "paymentStatus": "none",
       "createdAt": "2026-11-14T08:04:15.712Z",
-      "updatedAt": "2026-11-14T08:04:15.712Z"
+      "updatedAt": "2026-11-14T08:04:15.712Z",
+      "metadata": {}
     },
     {
       "id": "lead_design_1794643455706_62f32b",
@@ -278,7 +328,8 @@
       "agreementStatus": "none",
       "paymentStatus": "none",
       "createdAt": "2026-11-14T08:04:15.706Z",
-      "updatedAt": "2026-11-14T08:04:15.706Z"
+      "updatedAt": "2026-11-14T08:04:15.706Z",
+      "metadata": {}
     },
     {
       "id": "lead_1794643454469_d58aa4",
@@ -297,7 +348,8 @@
       "paymentStatus": "none",
       "source": "direct",
       "createdAt": "2026-11-14T08:04:14.469Z",
-      "updatedAt": "2026-11-14T08:04:14.469Z"
+      "updatedAt": "2026-11-14T08:04:14.469Z",
+      "metadata": {}
     },
     {
       "id": "lead_design_1794643454462_d8cd32",
@@ -315,7 +367,8 @@
       "agreementStatus": "none",
       "paymentStatus": "none",
       "createdAt": "2026-11-14T08:04:14.462Z",
-      "updatedAt": "2026-11-14T08:04:14.462Z"
+      "updatedAt": "2026-11-14T08:04:14.462Z",
+      "metadata": {}
     },
     {
       "id": "lead_contact_1794643454456_0ff8df",
@@ -333,7 +386,8 @@
       "agreementStatus": "none",
       "paymentStatus": "none",
       "createdAt": "2026-11-14T08:04:14.456Z",
-      "updatedAt": "2026-11-14T08:04:14.456Z"
+      "updatedAt": "2026-11-14T08:04:14.456Z",
+      "metadata": {}
     },
     {
       "id": "lead_contact_1794643454452_b29402",
@@ -351,7 +405,8 @@
       "agreementStatus": "none",
       "paymentStatus": "none",
       "createdAt": "2026-11-14T08:04:14.452Z",
-      "updatedAt": "2026-11-14T08:04:14.452Z"
+      "updatedAt": "2026-11-14T08:04:14.452Z",
+      "metadata": {}
     },
     {
       "id": "lead_1794643435721_502657",
@@ -375,7 +430,8 @@
       "updatedAt": "2026-11-14T08:03:55.721Z",
       "affiliateId": "aff_5d8fad9663af",
       "affiliateName": "Sipho Dlamini",
-      "attributionLockedAt": "2026-11-14T08:03:55.722Z"
+      "attributionLockedAt": "2026-11-14T08:03:55.722Z",
+      "metadata": {}
     },
     {
       "id": "lead_1794643435676_2fb98b",
@@ -504,7 +560,8 @@
       "agreementStatus": "none",
       "paymentStatus": "none",
       "createdAt": "2026-11-13T17:41:07.518Z",
-      "updatedAt": "2026-11-13T17:41:07.518Z"
+      "updatedAt": "2026-11-13T17:41:07.518Z",
+      "metadata": {}
     },
     {
       "id": "lead_contact_1794591574508_f6c4a0",
@@ -522,7 +579,8 @@
       "agreementStatus": "none",
       "paymentStatus": "none",
       "createdAt": "2026-11-13T17:39:34.508Z",
-      "updatedAt": "2026-11-13T17:39:34.508Z"
+      "updatedAt": "2026-11-13T17:39:34.508Z",
+      "metadata": {}
     },
     {
       "id": "lead_contact_1794590761093_639592",
@@ -540,7 +598,8 @@
       "agreementStatus": "none",
       "paymentStatus": "none",
       "createdAt": "2026-11-13T17:26:01.093Z",
-      "updatedAt": "2026-11-13T17:26:01.093Z"
+      "updatedAt": "2026-11-13T17:26:01.093Z",
+      "metadata": {}
     }
   ],
   "managementServices": [
@@ -1822,6 +1881,39 @@
     }
   ],
   "auditLogs": [
+    {
+      "id": "aud_1794674697134_04a070",
+      "timestamp": "2026-11-14T16:44:57.134Z",
+      "actorId": "usr_test_super_admin",
+      "actorName": "AVIO Cloud Operations",
+      "actorRole": "admin",
+      "targetType": "lead",
+      "targetId": "lead_1794674697119_a0ada3",
+      "action": "LEAD_STAGE_UPDATED",
+      "description": "Updated status for Concurrent Test Prospect from 'new' to 'won'",
+      "metadata": {
+        "oldStatus": "new",
+        "newStatus": "won",
+        "previousProbability": 15,
+        "reason": null
+      }
+    },
+    {
+      "id": "aud_1794674697120_cd55ba",
+      "timestamp": "2026-11-14T16:44:57.120Z",
+      "actorId": "public_visitor",
+      "actorName": "Concurrent Test Prospect",
+      "actorRole": "client",
+      "targetType": "lead",
+      "targetId": "lead_1794674697119_a0ada3",
+      "action": "MANAGEMENT_LEAD_SUBMITTED",
+      "description": "New lead created for Concurrent Test Prospect (Managed Hosting)",
+      "metadata": {
+        "requestedService": "Managed Hosting",
+        "businessName": "Concurrent Dynamics Ltd",
+        "toStage": "new"
+      }
+    },
     {
       "id": "aud_1794643456965_5058e5",
       "timestamp": "2026-11-14T08:04:16.965Z",

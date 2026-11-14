@@ -36,6 +36,11 @@ export const VALID_CATEGORIES: FollowupCategory[] = ['sales', 'client', 'operati
 export const VALID_FOLLOWUP_TYPES: FollowupType[] = ['call', 'email', 'meeting', 'task'];
 export const VALID_PRIORITIES: FollowupPriority[] = ['low', 'normal', 'high', 'urgent'];
 export const VALID_STATUSES: FollowupStatus[] = ['pending', 'in_progress', 'completed', 'cancelled'];
+export const OPEN_FOLLOWUP_STATUSES: readonly FollowupStatus[] = ['pending', 'in_progress'];
+
+export function isOpenFollowupStatus(status: unknown): boolean {
+  return status === 'pending' || status === 'in_progress';
+}
 export const VALID_RECORD_TYPES: PrimaryRecordType[] = [
   'lead',
   'client',
@@ -1899,11 +1904,21 @@ export async function createAutomatedFollowupInSupabase(
       return { created: false, followup: null };
     }
 
-    const { data: existing } = await supabase
+    const { data: existing, error: existingErr } = await supabase
       .from('crm_followups')
       .select('id, status')
       .eq('automation_key', params.automationKey)
       .maybeSingle();
+
+    if (existingErr) {
+      // Schema without migration 0008 columns (42703 = undefined_column): fail safely without crashing caller
+      if (existingErr.code === '42703') {
+        console.warn(`Notice checking automation_key (${params.automationKey}): migration 0008 column missing.`);
+        return { created: false, followup: null };
+      }
+      console.warn(`Notice checking automated follow-up (${params.automationKey}):`, existingErr.message);
+      return { created: false, followup: null };
+    }
 
     if (existing) {
       return { created: false, followup: existing };
@@ -1919,40 +1934,67 @@ export async function createAutomatedFollowupInSupabase(
     };
 
     const nowIso = new Date().toISOString();
+    const rowPayload = {
+      ...fkPayload,
+      title: params.title,
+      category: params.category,
+      followup_type: params.followupType || 'task',
+      priority: params.priority || 'normal',
+      status: 'pending' as const,
+      notes: params.notes || null,
+      scheduled_at: new Date(params.scheduledAt).toISOString(),
+      assigned_to: params.assignedTo && isValidUuid(params.assignedTo) ? params.assignedTo : null,
+      created_by: null,
+      source: 'automation' as const,
+      automation_key: params.automationKey,
+      updated_at: nowIso,
+    };
 
+    let createdRow: any = null;
     const { data, error } = await supabase
       .from('crm_followups')
-      .upsert(
-        {
-          ...fkPayload,
-          title: params.title,
-          category: params.category,
-          followup_type: params.followupType || 'task',
-          priority: params.priority || 'normal',
-          status: 'pending',
-          notes: params.notes || null,
-          scheduled_at: new Date(params.scheduledAt).toISOString(),
-          assigned_to: params.assignedTo && isValidUuid(params.assignedTo) ? params.assignedTo : null,
-          created_by: null,
-          source: 'automation',
-          automation_key: params.automationKey,
-          updated_at: nowIso,
-        },
-        { onConflict: 'automation_key', ignoreDuplicates: true }
-      )
+      .upsert(rowPayload, { onConflict: 'automation_key', ignoreDuplicates: true })
       .select()
       .maybeSingle();
 
     if (error) {
-      console.warn(`Notice upserting automated follow-up (${params.automationKey}):`, error.message);
-      return { created: false, followup: null };
+      // 42P10: Live DB lacks uq_crm_followups_automation_key UNIQUE constraint (e.g. if migration 0008
+      // was partially applied without unique constraint). Fall back safely to plain insert after prior lookup.
+      const isMissingConflictConstraint =
+        error.code === '42P10' ||
+        /no unique or exclusion constraint matching the on conflict/i.test(error.message || '');
+
+      if (isMissingConflictConstraint) {
+        const { data: insertedRow, error: insertErr } = await supabase
+          .from('crm_followups')
+          .insert(rowPayload)
+          .select()
+          .maybeSingle();
+
+        if (insertErr) {
+          if (insertErr.code === '23505') {
+            return { created: false, followup: null };
+          }
+          console.warn(
+            `Notice fallback-inserting automated follow-up (${params.automationKey}):`,
+            insertErr.message
+          );
+          return { created: false, followup: null };
+        }
+        createdRow = insertedRow;
+      } else {
+        console.warn(`Notice upserting automated follow-up (${params.automationKey}):`, error.message);
+        return { created: false, followup: null };
+      }
+    } else {
+      createdRow = data;
     }
 
-    if (data) {
+    if (createdRow) {
       await writeFollowupAuditLog(supabase, {
         actor: null,
         fallbackActorName: 'AVIO Automation',
-        followupId: data.id,
+        followupId: createdRow.id,
         action: 'FOLLOWUP_AUTOMATED_CREATED',
         description: `Automated follow-up created: "${params.title}" (${params.automationKey})`,
         metadata: {
@@ -1962,7 +2004,7 @@ export async function createAutomatedFollowupInSupabase(
           priority: params.priority || 'normal',
         },
       });
-      return { created: true, followup: data };
+      return { created: true, followup: createdRow };
     }
 
     return { created: false, followup: null };

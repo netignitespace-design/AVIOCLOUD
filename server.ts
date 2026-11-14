@@ -1,5 +1,6 @@
 import express from 'express';
 import http from 'http';
+import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -7,6 +8,14 @@ import dotenv from 'dotenv';
 import { createExpressApp } from './server/app.js';
 
 dotenv.config();
+
+process.on('uncaughtException', (err) => {
+  console.error('AVIO CLOUD uncaught exception caught gracefully:', err);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('AVIO CLOUD unhandled rejection caught gracefully at:', promise, 'reason:', reason);
+});
 
 // Auto-sync Supabase environment variables so the user never has to enter duplicate credentials
 const resolvedSupabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
@@ -63,18 +72,39 @@ async function startServer() {
       res.sendFile(path.join(__dirname, 'dist', 'index.html'));
     });
   } else {
+    const isHmrDisabled = process.env.DISABLE_HMR === 'true';
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: { server },
+        hmr: isHmrDisabled ? false : undefined,
       },
       appType: 'spa',
     });
     app.use(vite.middlewares);
+
+    // Development SPA fallback for unmatched non-API routes
+    app.use('*', async (req, res, next) => {
+      if (req.originalUrl.startsWith('/api')) {
+        return next();
+      }
+      try {
+        const url = req.originalUrl;
+        let template = await fs.promises.readFile(path.resolve(__dirname, 'index.html'), 'utf-8');
+        template = await vite.transformIndexHtml(url, template);
+        res.status(200).set({ 'Content-Type': 'text/html' }).end(template);
+      } catch (e) {
+        vite.ssrFixStacktrace(e as Error);
+        next(e);
+      }
+    });
   }
 
   server.on('error', (err: any) => {
-    console.error('AVIO CLOUD server runtime error:', err);
+    if (err.code === 'EADDRINUSE') {
+      console.warn(`AVIO CLOUD notice: Port ${PORT} already occupied or transitioning.`);
+    } else {
+      console.error('AVIO CLOUD server runtime error:', err);
+    }
   });
 
   server.listen(PORT, '0.0.0.0', () => {

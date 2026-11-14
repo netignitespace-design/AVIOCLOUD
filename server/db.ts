@@ -4,9 +4,14 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import {
   CanonicalPipelineStage,
+  STAGE_DEFAULT_PROBABILITY,
+  computeCanonicalPipelineMetrics,
   normalizeToCanonicalStage,
+  resolveCanonicalProbabilityPercent,
+  sanitizeDealValueCents,
   sanitizeLeadMetadata,
 } from './crmAdapter.js';
+import { isOpenFollowupStatus } from './followupsService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2250,19 +2255,25 @@ export class DatabaseManager {
       return { success: false, error: stageCheck.error };
     }
 
-    const dealValueCents =
-      data.dealValueCents !== undefined && data.dealValueCents !== null
-        ? Math.max(0, Math.round(Number(data.dealValueCents) || 0))
-        : 0;
-    const rawProb = data.probabilityPercent;
-    const probabilityPercent =
-      rawProb !== undefined && rawProb !== null
-        ? Math.min(100, Math.max(0, Math.round(Number(rawProb))))
-        : stageCheck.canonicalStage === 'lost'
-        ? 0
-        : stageCheck.canonicalStage === 'won'
-        ? 100
-        : 20;
+    const rawDeal = data.dealValueCents ?? (data as any).deal_value_cents;
+    let dealValueCents = 0;
+    if (rawDeal !== undefined && rawDeal !== null && rawDeal !== '') {
+      const parsedDeal = Number(rawDeal);
+      if (!Number.isFinite(parsedDeal) || parsedDeal < 0) {
+        return { success: false, error: 'Deal value must be a non-negative integer in cents.' };
+      }
+      dealValueCents = Math.round(parsedDeal);
+    }
+
+    const rawProb = data.probabilityPercent ?? (data as any).probability_percent;
+    let probabilityPercent = STAGE_DEFAULT_PROBABILITY[stageCheck.canonicalStage];
+    if (rawProb !== undefined && rawProb !== null && rawProb !== '') {
+      const parsedProb = Number(rawProb);
+      if (!Number.isFinite(parsedProb) || parsedProb < 0 || parsedProb > 100) {
+        return { success: false, error: 'Probability percent must be between 0 and 100.' };
+      }
+      probabilityPercent = Math.round(parsedProb);
+    }
 
     const assignedId = data.assignedAdminId ?? data.assignedTo ?? null;
     const assignedUser = assignedId ? this.data.users.find((u) => u.id === assignedId) : undefined;
@@ -2521,17 +2532,10 @@ export class DatabaseManager {
         if (aff) affName = aff.fullName;
       }
       const assignedUser = l.assignedAdminId ? this.data.users.find((u) => u.id === l.assignedAdminId) : null;
-      const dealCents = Math.max(0, Math.round(Number(l.dealValueCents) || 0));
-      const probPct =
-        l.probabilityPercent !== undefined && l.probabilityPercent !== null
-          ? Math.min(100, Math.max(0, Math.round(Number(l.probabilityPercent))))
-          : canonicalStatus === 'lost'
-          ? 0
-          : canonicalStatus === 'won'
-          ? 100
-          : 20;
+      const dealCents = sanitizeDealValueCents(l.dealValueCents);
+      const probPct = resolveCanonicalProbabilityPercent(l.probabilityPercent, canonicalStatus);
       const leadFollowups = (this.data.followups || []).filter(
-        (f: any) => f.leadId === l.id && !f.completed && f.status !== 'completed' && f.status !== 'cancelled'
+        (f: any) => f.leadId === l.id && (f.status ? isOpenFollowupStatus(f.status) : !f.completed)
       );
       const nextFollowupAt =
         leadFollowups.length > 0
@@ -2542,7 +2546,7 @@ export class DatabaseManager {
           : null;
       const nowMs = Date.now();
       const overdueFollowupsCount = leadFollowups.filter(
-        (f: any) => f.scheduledAt && new Date(f.scheduledAt).getTime() < nowMs
+        (f: any) => f.scheduledAt && !Number.isNaN(new Date(f.scheduledAt).getTime()) && new Date(f.scheduledAt).getTime() < nowMs
       ).length;
 
       return {
@@ -2565,29 +2569,21 @@ export class DatabaseManager {
       };
     });
 
-    let openPipelineCount = 0;
-    let openPipelineValueCents = 0;
-    let wonDealValueCents = 0;
-    let weightedPipelineValueCents = 0;
-    const openLeadIds = new Set<string>();
-    for (const l of normalizedAll) {
-      const dealCents = Math.max(0, Math.round(Number(l.dealValueCents) || 0));
-      const probPct =
-        l.probabilityPercent !== undefined && l.probabilityPercent !== null
-          ? Math.min(100, Math.max(0, Math.round(Number(l.probabilityPercent))))
-          : 20;
-      if (l.status === 'won') {
-        wonDealValueCents += dealCents;
-      } else if (l.status !== 'lost') {
-        openPipelineCount++;
-        openPipelineValueCents += dealCents;
-        weightedPipelineValueCents += Math.round((dealCents * probPct) / 100);
-        openLeadIds.add(l.id);
-      }
-    }
+    const {
+      openPipelineCount,
+      openPipelineValueCents,
+      wonDealValueCents,
+      weightedPipelineValueCents,
+      openLeadIds,
+    } = computeCanonicalPipelineMetrics(normalizedAll);
     const leadsRequiringFollowupCount = new Set(
       (this.data.followups || [])
-        .filter((f: any) => f.leadId && openLeadIds.has(f.leadId) && !f.completed && f.status !== 'completed' && f.status !== 'cancelled')
+        .filter(
+          (f: any) =>
+            f.leadId &&
+            openLeadIds.has(f.leadId) &&
+            (f.status ? isOpenFollowupStatus(f.status) : !f.completed)
+        )
         .map((f: any) => f.leadId)
     ).size;
 
@@ -2624,15 +2620,8 @@ export class DatabaseManager {
     const stageCheck = normalizeToCanonicalStage(lead.status || (lead as any).pipelineStage);
     const canonicalStatus = stageCheck.valid ? stageCheck.canonicalStage : 'new';
     const assignedUser = lead.assignedAdminId ? this.data.users.find((u) => u.id === lead.assignedAdminId) : null;
-    const dealCents = Math.max(0, Math.round(Number(lead.dealValueCents) || 0));
-    const probPct =
-      lead.probabilityPercent !== undefined && lead.probabilityPercent !== null
-        ? Math.min(100, Math.max(0, Math.round(Number(lead.probabilityPercent))))
-        : canonicalStatus === 'lost'
-        ? 0
-        : canonicalStatus === 'won'
-        ? 100
-        : 20;
+    const dealCents = sanitizeDealValueCents(lead.dealValueCents);
+    const probPct = resolveCanonicalProbabilityPercent(lead.probabilityPercent, canonicalStatus);
 
     const hydratedLead = {
       ...lead,
@@ -2729,6 +2718,51 @@ export class DatabaseManager {
     const oldStatus = lead.status;
     const oldProbability = lead.probabilityPercent;
     const oldConvertedClientId = lead.convertedClientId;
+
+    // Protect converted_client_id from generic PATCH mutations
+    const requestedConverted = updates.convertedClientId ?? (updates as any).converted_client_id;
+    if (requestedConverted !== undefined) {
+      const normReq = requestedConverted === null || requestedConverted === '' ? null : String(requestedConverted).trim();
+      const normExisting = oldConvertedClientId ?? null;
+      if (normReq !== normExisting) {
+        return {
+          success: false,
+          error:
+            'converted_client_id is managed exclusively by atomic lead conversion and cannot be set or modified via generic lead updates.',
+        };
+      }
+    }
+
+    // Validate commercial inputs before mutating state
+    const rawDealInput = updates.dealValueCents ?? (updates as any).deal_value_cents;
+    let validatedDealCents: number | undefined;
+    if (rawDealInput !== undefined) {
+      if (rawDealInput === null) {
+        validatedDealCents = 0;
+      } else {
+        const parsedDeal = Number(rawDealInput);
+        if (!Number.isFinite(parsedDeal) || parsedDeal < 0) {
+          return { success: false, error: 'Deal value must be a non-negative number in cents.' };
+        }
+        validatedDealCents = Math.round(parsedDeal);
+      }
+    }
+
+    const rawProbInput = updates.probabilityPercent ?? (updates as any).probability_percent;
+    let validatedProbPct: number | undefined;
+    if (rawProbInput !== undefined) {
+      if (rawProbInput === null) {
+        const targetStage = nextStatus || (normalizeToCanonicalStage(oldStatus).valid ? normalizeToCanonicalStage(oldStatus).canonicalStage : 'new');
+        validatedProbPct = STAGE_DEFAULT_PROBABILITY[targetStage as CanonicalPipelineStage] ?? 20;
+      } else {
+        const parsedProb = Number(rawProbInput);
+        if (!Number.isFinite(parsedProb) || parsedProb < 0 || parsedProb > 100) {
+          return { success: false, error: 'Probability percent must be a number between 0 and 100.' };
+        }
+        validatedProbPct = Math.round(parsedProb);
+      }
+    }
+
     const now = new Date().toISOString();
 
     if (nextStatus === 'won') {
@@ -2768,8 +2802,8 @@ export class DatabaseManager {
     if (nextStatus) {
       lead.status = nextStatus;
       (lead as any).pipelineStage = nextStatus;
-      if (nextStatus === 'won' && updates.probabilityPercent === undefined) lead.probabilityPercent = 100;
-      if (nextStatus === 'lost' && updates.probabilityPercent === undefined) lead.probabilityPercent = 0;
+      if (nextStatus === 'won' && validatedProbPct === undefined) lead.probabilityPercent = 100;
+      if (nextStatus === 'lost' && validatedProbPct === undefined) lead.probabilityPercent = 0;
     }
     if (legacyStageRecorded) {
       lead.metadata = sanitizeLeadMetadata({ ...(lead.metadata || {}), legacy_stage: legacyStageRecorded });
@@ -2812,12 +2846,12 @@ export class DatabaseManager {
     }
     if (updates.agreementStatus) lead.agreementStatus = updates.agreementStatus;
     if (updates.paymentStatus) lead.paymentStatus = updates.paymentStatus;
-    if (updates.dealValueCents !== undefined) {
-      lead.dealValueCents = Math.max(0, Math.round(Number(updates.dealValueCents) || 0));
+    if (validatedDealCents !== undefined) {
+      lead.dealValueCents = validatedDealCents;
       (lead as any).dealValueRands = Math.round(lead.dealValueCents / 100);
     }
-    if (updates.probabilityPercent !== undefined) {
-      lead.probabilityPercent = Math.min(100, Math.max(0, Math.round(Number(updates.probabilityPercent))));
+    if (validatedProbPct !== undefined) {
+      lead.probabilityPercent = validatedProbPct;
     }
     if (updates.lostReason !== undefined || updates.reason !== undefined) {
       const lr = String(updates.lostReason ?? updates.reason ?? '').trim();

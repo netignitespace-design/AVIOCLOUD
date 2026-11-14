@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useRouter } from '../../router/RouterContext';
@@ -147,6 +147,8 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showLostModal, setShowLostModal] = useState(false);
   const [showConvertModal, setShowConvertModal] = useState(false);
+  const [convertError, setConvertError] = useState<string | null>(null);
+  const convertInFlightRef = useRef(false);
   const [showScheduleFollowupModal, setShowScheduleFollowupModal] = useState(false);
   const [showInvoiceBuilder, setShowInvoiceBuilder] = useState(false);
 
@@ -219,8 +221,13 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
 
   const handleStageChange = async (nextStage: CanonicalPipelineStage, reason?: string) => {
     if (!token || !leadData?.lead) return;
+    if (nextStage === 'won') {
+      setConvertError(null);
+      setShowConvertModal(true);
+      return;
+    }
     const currentStage = resolveLeadStage(leadData.lead);
-    if (nextStage === currentStage && nextStage !== 'won') return;
+    if (nextStage === currentStage) return;
 
     try {
       setIsUpdatingStatus(true);
@@ -258,27 +265,36 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
     } finally {
       setIsUpdatingStatus(false);
       setShowLostModal(false);
-      setShowConvertModal(false);
     }
   };
 
   const handleStageRequest = (nextStage: CanonicalPipelineStage) => {
-    if (nextStage === 'lost') {
-      setShowLostModal(true);
+    if (isUpdatingStatus || convertInFlightRef.current) return;
+    const current = leadData?.lead ? resolveLeadStage(leadData.lead) : 'new';
+    const alreadyConverted =
+      current === 'won' && Boolean(leadData?.client?.id || leadData?.lead?.convertedClientId);
+
+    if (nextStage === 'won') {
+      if (alreadyConverted) return;
+      setConvertError(null);
+      setShowConvertModal(true);
       return;
     }
-    if (nextStage === 'won') {
-      setShowConvertModal(true);
+    if (nextStage === current) return;
+    if (nextStage === 'lost') {
+      setShowLostModal(true);
       return;
     }
     handleStageChange(nextStage);
   };
 
   const handleConvertToClient = async () => {
-    if (!token || !leadData?.lead || isUpdatingStatus) return;
+    if (!token || !leadData?.lead || isUpdatingStatus || convertInFlightRef.current) return;
+    convertInFlightRef.current = true;
+    setIsUpdatingStatus(true);
+    setConvertError(null);
+    setActionNotice(null);
     try {
-      setIsUpdatingStatus(true);
-      setActionNotice(null);
       const res = await fetch(`/api/portal/admin/management-leads/${leadId}`, {
         method: 'PATCH',
         headers: {
@@ -291,21 +307,37 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
         }),
       });
       const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
+      if (!res.ok || !json?.success || !json?.lead) {
         throw new Error(json?.error || 'Lead conversion failed.');
       }
+
+      setLeadData((prev: any) =>
+        prev
+          ? {
+              ...prev,
+              lead: {
+                ...prev.lead,
+                ...json.lead,
+              },
+            }
+          : prev
+      );
       setActionNotice({
         type: 'success',
         message: 'Lead converted to Won and linked to Client Profile.',
       });
+      setConvertError(null);
       setShowConvertModal(false);
       await loadLead();
     } catch (err: any) {
+      const msg = err?.message || 'Failed to convert lead to client.';
+      setConvertError(msg);
       setActionNotice({
         type: 'error',
-        message: err.message || 'Failed to convert lead to client.',
+        message: msg,
       });
     } finally {
+      convertInFlightRef.current = false;
       setIsUpdatingStatus(false);
     }
   };
@@ -583,8 +615,10 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
     (assignedId ? adminNameById.get(assignedId) : null) ||
     'Unassigned';
 
+  // Open follow-ups are strictly persisted statuses 'pending' or 'in_progress'.
+  // Overdue is calculated dynamically via scheduledAt < now and is never persisted as a status.
   const openFollowupsCount = followups.filter((f: any) =>
-    f.status ? f.status === 'pending' || f.status === 'in_progress' || f.status === 'overdue' : !f.completed
+    f.status ? f.status === 'pending' || f.status === 'in_progress' : !f.completed
   ).length;
 
   const isConverted = currentStage === 'won' && Boolean(client?.id || lead.convertedClientId);
@@ -626,15 +660,28 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
     }
 
     for (const fol of followups) {
-      const ts = fol.completedAt || fol.updatedAt || fol.dueAt || fol.createdAt;
+      const scheduled = fol.scheduledAt || fol.dueAt || fol.createdAt;
+      const ts = fol.completedAt || fol.updatedAt || scheduled || fol.createdAt;
+      const baseStatus = fol.status || (fol.completed ? 'completed' : 'pending');
+      const isDynOverdue =
+        Boolean(fol.isOverdue) ||
+        ((baseStatus === 'pending' || baseStatus === 'in_progress') &&
+          Boolean(scheduled) &&
+          !Number.isNaN(new Date(scheduled).getTime()) &&
+          new Date(scheduled).getTime() < Date.now());
+      const statusLabel = isDynOverdue ? 'overdue' : baseStatus;
+
       items.push({
         id: `fol_${fol.id}`,
         source: 'followup',
         timestamp: ts,
         title: fol.title || 'Follow-up Reminder',
-        subtitle: `Status: ${fol.status || 'pending'} • Due ${formatShortDate(fol.dueAt)}`,
-        detail: fol.completionNotes || fol.description || null,
-        actor: fol.assignedAdminName || (fol.source === 'automation' ? 'Automation' : 'CRM'),
+        subtitle: `Status: ${statusLabel} • Scheduled ${formatShortDate(scheduled)}`,
+        detail: fol.outcome || fol.notes || fol.completionNotes || fol.description || null,
+        actor:
+          fol.assignedAdmin?.fullName ||
+          fol.assignedAdminName ||
+          (fol.source === 'automation' ? 'Automation' : 'CRM'),
       });
     }
 
@@ -881,7 +928,10 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
             {!isConverted && (
               <button
                 type="button"
-                onClick={() => setShowConvertModal(true)}
+                onClick={() => {
+                  setConvertError(null);
+                  setShowConvertModal(true);
+                }}
                 disabled={isUpdatingStatus}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer disabled:opacity-50"
               >
@@ -1524,7 +1574,10 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
             ) : (
               <button
                 type="button"
-                onClick={() => setShowConvertModal(true)}
+                onClick={() => {
+                  setConvertError(null);
+                  setShowConvertModal(true);
+                }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
               >
                 <UserCheck className="w-3.5 h-3.5" />
@@ -1667,7 +1720,13 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
           dealValueCents={dealValueCents}
           hasExistingClient={Boolean(connectedClientId)}
           isSubmitting={isUpdatingStatus}
-          onCancel={() => setShowConvertModal(false)}
+          error={convertError}
+          onCancel={() => {
+            if (!isUpdatingStatus) {
+              setShowConvertModal(false);
+              setConvertError(null);
+            }
+          }}
           onConfirm={handleConvertToClient}
         />
       )}

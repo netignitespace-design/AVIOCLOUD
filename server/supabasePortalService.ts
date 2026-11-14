@@ -10,6 +10,7 @@ import crypto from 'crypto';
 import {
   createAutomatedFollowupInSupabase,
   hydrateFollowupRows,
+  isOpenFollowupStatus,
   isValidUuid,
   resolveActorAdminRecord,
   ValidationError,
@@ -29,6 +30,7 @@ import {
   CanonicalStageHistoryRow,
   CanonicalAuditLogRow,
   CanonicalPipelineStage,
+  computeCanonicalPipelineMetrics,
   isCanonicalStage,
   normalizeToCanonicalStage,
   sanitizeLeadMetadata,
@@ -859,38 +861,14 @@ export async function getAllManagementLeadsFromSupabase(
     .select('id, pipeline_stage, deal_value_cents, probability_percent');
   if (stageErr) throw stageErr;
 
-  const stageCounts: Record<CanonicalPipelineStage, number> = {
-    new: 0,
-    contacted: 0,
-    discovery: 0,
-    proposal: 0,
-    negotiation: 0,
-    won: 0,
-    lost: 0,
-  };
-  let openPipelineCount = 0;
-  let openPipelineValueCents = 0;
-  let wonDealValueCents = 0;
-  let weightedPipelineValueCents = 0;
-  const openLeadIds = new Set<string>();
-
-  for (const row of allLeadMetricsRows || []) {
-    const r = row as any;
-    const st = String(r.pipeline_stage || '').toLowerCase() as CanonicalPipelineStage;
-    if (stageCounts[st] !== undefined) {
-      stageCounts[st]++;
-    }
-    const dealCents = Math.max(0, Math.round(Number(r.deal_value_cents) || 0));
-    const probPct = Math.min(100, Math.max(0, Math.round(Number(r.probability_percent ?? 20))));
-    if (st === 'won') {
-      wonDealValueCents += dealCents;
-    } else if (st !== 'lost') {
-      openPipelineCount++;
-      openPipelineValueCents += dealCents;
-      weightedPipelineValueCents += Math.round((dealCents * probPct) / 100);
-      if (r.id) openLeadIds.add(r.id);
-    }
-  }
+  const {
+    stageCounts,
+    openPipelineCount,
+    openPipelineValueCents,
+    wonDealValueCents,
+    weightedPipelineValueCents,
+    openLeadIds,
+  } = computeCanonicalPipelineMetrics(allLeadMetricsRows || []);
 
   // Fetch active follow-ups linked to leads (non-blocking) for card badges and KPI count
   const followupSummaryMap = new Map<string, { nextFollowupAt: string | null; openCount: number; overdueCount: number }>();
@@ -905,6 +883,7 @@ export async function getAllManagementLeadsFromSupabase(
     for (const f of openFollowupRows || []) {
       const fRow = f as any;
       if (!fRow.lead_id) continue;
+      if (!isOpenFollowupStatus(fRow.status)) continue;
       if (openLeadIds.has(fRow.lead_id)) {
         leadsWithFollowups.add(fRow.lead_id);
       }
@@ -916,7 +895,7 @@ export async function getAllManagementLeadsFromSupabase(
       existing.openCount++;
       const schedIso = fRow.scheduled_at ? String(fRow.scheduled_at) : null;
       const schedMs = schedIso ? new Date(schedIso).getTime() : NaN;
-      if (!Number.isNaN(schedMs) && schedMs < nowMs && (fRow.status === 'pending' || fRow.status === 'in_progress')) {
+      if (!Number.isNaN(schedMs) && schedMs < nowMs) {
         existing.overdueCount++;
       }
       if (!Number.isNaN(schedMs) && schedIso) {
@@ -1152,6 +1131,13 @@ export async function getManagementLeadFromSupabase(supabase: SupabaseClient, id
   const activities = await getLeadActivitiesFromSupabase(supabase, { leadId: id, limit: 30 });
 
   const appLead = toApplicationLead(lead as CanonicalLeadRow, { affiliate: affiliateData, assignedAdmin });
+  const openFollowups = followups.filter((f) => isOpenFollowupStatus(f.status));
+  const sortedOpenFollowups = [...openFollowups]
+    .filter((f) => Boolean(f.scheduledAt) && !Number.isNaN(new Date(f.scheduledAt).getTime()))
+    .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
+  appLead.openFollowupsCount = openFollowups.length;
+  appLead.overdueFollowupsCount = openFollowups.filter((f) => f.isOverdue).length;
+  appLead.nextFollowupAt = sortedOpenFollowups[0]?.scheduledAt || null;
 
   return {
     lead: appLead,
@@ -1306,7 +1292,8 @@ async function invokeUpdateManagementLeadStageAtomic(
       code === 'INVALID_ASSIGNED_ADMIN' ||
       code === 'INACTIVE_ADMIN' ||
       code === 'INVALID_EMAIL' ||
-      code === 'INVALID_LEAD_ID'
+      code === 'INVALID_LEAD_ID' ||
+      code === 'INVALID_COMMERCIAL_VALUE'
     ) {
       throw new ValidationError(msg);
     }
@@ -1350,10 +1337,8 @@ export async function updateManagementLeadInSupabase(
   );
   if (valErr) throw new ValidationError(valErr);
 
-  // Preserve existing converted_client_id unconditionally
-  if (existingLead.converted_client_id) {
-    payload.converted_client_id = existingLead.converted_client_id;
-  }
+  // converted_client_id is managed exclusively by convert_lead_to_client_atomic
+  delete payload.converted_client_id;
 
   // 3. Validate Administrator Assignment if changed
   let assignedAdminRow: { id: string; full_name: string; email: string; role: string; is_active: boolean } | null = null;

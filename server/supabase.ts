@@ -11,14 +11,30 @@ export function setSupabaseAdminOverrideForTests(client: any): void {
   testSupabaseAdminOverride = client || null;
 }
 
+function cleanEnvValue(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.trim().replace(/^['"]+|['"]+$/g, '').trim();
+}
+
+function isValidHttpUrl(value: string): boolean {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 function resolveCredentials() {
-  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const anonOrPublishableKey =
+  const supabaseUrl = cleanEnvValue(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL);
+  const serviceRoleKey = cleanEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const anonOrPublishableKey = cleanEnvValue(
     process.env.SUPABASE_ANON_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY ||
-    process.env.SUPABASE_PUBLISHABLE_KEY ||
-    process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+      process.env.VITE_SUPABASE_ANON_KEY ||
+      process.env.SUPABASE_PUBLISHABLE_KEY ||
+      process.env.VITE_SUPABASE_PUBLISHABLE_KEY
+  );
 
   return { supabaseUrl, serviceRoleKey, anonOrPublishableKey };
 }
@@ -28,7 +44,12 @@ export function isSupabaseConfigured(): boolean {
     return true;
   }
   const { supabaseUrl, serviceRoleKey, anonOrPublishableKey } = resolveCredentials();
-  if (!supabaseUrl || supabaseUrl.includes('your-project') || supabaseUrl.includes('placeholder')) {
+  if (
+    !supabaseUrl ||
+    supabaseUrl.includes('your-project') ||
+    supabaseUrl.includes('placeholder') ||
+    !isValidHttpUrl(supabaseUrl)
+  ) {
     return false;
   }
   const keyToUse = serviceRoleKey || anonOrPublishableKey;
@@ -46,7 +67,12 @@ export function isSupabasePrivilegedConfigured(): boolean {
     return true;
   }
   const { supabaseUrl, serviceRoleKey } = resolveCredentials();
-  if (!supabaseUrl || supabaseUrl.includes('your-project') || supabaseUrl.includes('placeholder')) {
+  if (
+    !supabaseUrl ||
+    supabaseUrl.includes('your-project') ||
+    supabaseUrl.includes('placeholder') ||
+    !isValidHttpUrl(supabaseUrl)
+  ) {
     return false;
   }
   if (!serviceRoleKey || serviceRoleKey.includes('your_') || serviceRoleKey.includes('placeholder')) {
@@ -65,16 +91,21 @@ export function getSupabaseAdmin(): SupabaseClient | null {
     return testSupabaseAdminOverride;
   }
   const { supabaseUrl, serviceRoleKey } = resolveCredentials();
-  if (!supabaseUrl || !serviceRoleKey) return null;
+  if (!supabaseUrl || !serviceRoleKey || !isValidHttpUrl(supabaseUrl)) return null;
   if (serviceRoleKey.includes('your_') || serviceRoleKey.includes('placeholder')) return null;
 
   if (!supabaseServiceClient) {
-    supabaseServiceClient = createClient(supabaseUrl, serviceRoleKey, {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-      },
-    });
+    try {
+      supabaseServiceClient = createClient(supabaseUrl, serviceRoleKey, {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        },
+      });
+    } catch (err) {
+      console.warn('Invalid server Supabase admin configuration:', err);
+      return null;
+    }
   }
   return supabaseServiceClient;
 }
@@ -98,14 +129,19 @@ export function requireSupabaseAdmin(): SupabaseClient {
  */
 export function getSupabaseClient(): SupabaseClient | null {
   const { supabaseUrl, anonOrPublishableKey } = resolveCredentials();
-  if (!supabaseUrl || !anonOrPublishableKey) {
+  if (!supabaseUrl || !anonOrPublishableKey || !isValidHttpUrl(supabaseUrl)) {
     return null;
   }
   if (anonOrPublishableKey.includes('your_') || anonOrPublishableKey.includes('placeholder')) {
     return null;
   }
   if (!supabaseAnonClient) {
-    supabaseAnonClient = createClient(supabaseUrl, anonOrPublishableKey);
+    try {
+      supabaseAnonClient = createClient(supabaseUrl, anonOrPublishableKey);
+    } catch (err) {
+      console.warn('Invalid server Supabase client configuration:', err);
+      return null;
+    }
   }
   return supabaseAnonClient;
 }
@@ -115,22 +151,27 @@ export function getSupabaseClient(): SupabaseClient | null {
  */
 export function getSupabaseUserClient(token: string): SupabaseClient | null {
   const { supabaseUrl, anonOrPublishableKey } = resolveCredentials();
-  if (!supabaseUrl || !anonOrPublishableKey || !token) {
+  if (!supabaseUrl || !anonOrPublishableKey || !token || !isValidHttpUrl(supabaseUrl)) {
     return null;
   }
   if (anonOrPublishableKey.includes('your_') || anonOrPublishableKey.includes('placeholder')) {
     return null;
   }
-  return createClient(supabaseUrl, anonOrPublishableKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-    global: {
-      headers: {
-        Authorization: `Bearer ${token}`,
+  try {
+    return createClient(supabaseUrl, anonOrPublishableKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
       },
-    },
-  });
+      global: {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      },
+    });
+  } catch (err) {
+    console.warn('Invalid server Supabase user client configuration:', err);
+    return null;
+  }
 }
 
