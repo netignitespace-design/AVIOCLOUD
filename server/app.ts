@@ -33,7 +33,7 @@ import {
   toCanonicalInsertPayload,
 } from './crmAdapter.js';
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 export interface ServicePaymentHandlerDeps {
   supabaseAdmin?: any;

@@ -523,6 +523,7 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
       const availableRoles: Array<'admin' | 'client' | 'affiliate'> = isDual ? ['admin', 'client'] : ['admin'];
       req.clientUser = {
         id: 'usr_test_super_admin',
+        authUserId: '11111111-1111-4111-8111-111111111111',
         clientId: isDual ? 'cli_apex_law' : undefined,
         email: 'kay@aviocloud.space',
         fullName: 'AVIO Cloud Operations',
@@ -1435,6 +1436,7 @@ function getAdminActorFromReq(req: AuthenticatedRequest) {
     authUserId: req.clientUser!.authUserId || null,
     email: req.clientUser!.email,
     fullName: req.clientUser!.fullName,
+    role: req.clientUser!.adminRole || req.clientUser!.role || 'admin',
   };
 }
 

@@ -36,6 +36,8 @@ export const VALID_PACKAGE_BILLING_INTERVALS: readonly ServicePackageBillingInte
   'once_off',
 ];
 
+export const AUTHORIZED_PACKAGE_ADMIN_ROLES = new Set(['super_admin', 'admin', 'operator']);
+
 export const CANONICAL_SERVICE_PACKAGE_COLUMNS =
   'id, name, category, description, subtotal_cents, vat_rate, total_cents, billing_interval, features, is_active, display_order, created_at, updated_at';
 
@@ -324,40 +326,73 @@ function buildAuditSnapshot(row: any) {
   };
 }
 
-async function resolvePackageAuditActor(supabase: SupabaseClient, actor?: PackageAdminActor | null) {
-  let actorId: string | null = null;
-  let actorName = actor?.fullName?.trim() || 'Administrator';
-  let actorEmail = actor?.email?.trim() || null;
+async function resolvePackageAuditActor(
+  supabase: SupabaseClient,
+  actor?: PackageAdminActor | null
+): Promise<{
+  actorId: string;
+  actorName: string;
+  actorEmail: string | null;
+  actorRole: string;
+}> {
+  if (!actor) {
+    throw new ValidationError('Authenticated administrator context is required for service package operations.');
+  }
 
-  if (actor) {
-    try {
-      const resolved = await resolveActorAdminRecord(supabase, {
-        id: actor.authUserId || actor.id || undefined,
-        email: actor.email || undefined,
-        fullName: actor.fullName || undefined,
-      });
-      if (resolved?.id && isValidUuid(resolved.id)) {
-        actorId = resolved.id;
-      } else if (resolved?.userId && isValidUuid(resolved.userId)) {
-        actorId = resolved.userId;
-      } else if (actor.authUserId && isValidUuid(actor.authUserId)) {
-        actorId = actor.authUserId;
-      } else if (actor.id && isValidUuid(actor.id)) {
-        actorId = actor.id;
+  let actorId: string | null = null;
+  let actorName = actor.fullName?.trim() || 'Administrator';
+  let actorEmail = actor.email?.trim() || null;
+  let actorRole = actor.role?.trim() || 'admin';
+
+  try {
+    const resolved = await resolveActorAdminRecord(supabase, {
+      id: actor.authUserId || actor.id || undefined,
+      email: actor.email || undefined,
+      fullName: actor.fullName || undefined,
+    });
+
+    if (resolved) {
+      if (resolved.isActive === false) {
+        throw new ValidationError('Inactive administrator account cannot perform service package operations.');
       }
-      if (resolved?.fullName) actorName = resolved.fullName;
-      if (resolved?.email) actorEmail = resolved.email;
-    } catch {
-      if (actor.authUserId && isValidUuid(actor.authUserId)) actorId = actor.authUserId;
-      else if (actor.id && isValidUuid(actor.id)) actorId = actor.id;
+      if (resolved.role && !AUTHORIZED_PACKAGE_ADMIN_ROLES.has(String(resolved.role).trim().toLowerCase())) {
+        throw new ValidationError('Unauthorized administrator role for service package operations.');
+      }
+      // Note: audit_logs.actor_id REFERENCES auth.users(id).
+      // We must strictly use resolved.userId (admin_users.user_id), NEVER resolved.id (admin_users.id).
+      if (resolved.userId && isValidUuid(resolved.userId)) {
+        actorId = resolved.userId;
+      }
+      if (resolved.fullName) actorName = resolved.fullName;
+      if (resolved.email) actorEmail = resolved.email;
+      if (resolved.role) actorRole = resolved.role;
     }
+  } catch (err) {
+    if (err instanceof ValidationError) throw err;
+    console.warn('[PackagesService] Notice resolving actor admin_users record:', err);
+  }
+
+  // Fallback to verified authUserId from authenticated session context
+  if (!actorId && actor.authUserId && isValidUuid(actor.authUserId)) {
+    actorId = actor.authUserId;
+  }
+
+  // Fail safely if no valid auth.users UUID can be resolved for audit logging
+  if (!actorId || !isValidUuid(actorId)) {
+    throw new ValidationError(
+      'Authenticated administrator auth user ID could not be resolved for audit logging.'
+    );
+  }
+
+  if (!actorRole || !AUTHORIZED_PACKAGE_ADMIN_ROLES.has(String(actorRole).trim().toLowerCase())) {
+    throw new ValidationError('Unauthorized administrator role for service package operations.');
   }
 
   return {
     actorId,
     actorName,
     actorEmail,
-    actorRole: 'admin',
+    actorRole,
   };
 }
 
@@ -365,6 +400,12 @@ async function recordPackageAuditLog(
   supabase: SupabaseClient,
   params: {
     actor?: PackageAdminActor | null;
+    actorCtx?: {
+      actorId: string;
+      actorName: string;
+      actorEmail: string | null;
+      actorRole: string;
+    };
     ipAddress?: string | null;
     packageId: string;
     action: 'PACKAGE_CREATED' | 'PACKAGE_UPDATED' | 'PACKAGE_ACTIVATED' | 'PACKAGE_DEACTIVATED' | 'PACKAGE_DELETED';
@@ -374,7 +415,7 @@ async function recordPackageAuditLog(
     changedFields?: string[];
   }
 ) {
-  const actorCtx = await resolvePackageAuditActor(supabase, params.actor);
+  const actorCtx = params.actorCtx || (await resolvePackageAuditActor(supabase, params.actor));
 
   const { error } = await supabase.from('audit_logs').insert({
     actor_id: actorCtx.actorId,
@@ -546,6 +587,7 @@ export async function createServicePackageInSupabase(
   actor?: PackageAdminActor | null,
   ipAddress?: string | null
 ): Promise<ServicePackageDTO> {
+  const actorCtx = await resolvePackageAuditActor(supabase, actor);
   const id = validatePackageSlug(input?.id);
   const name = typeof input?.name === 'string' ? input.name.trim() : '';
   if (name.length < 2 || name.length > 120) {
@@ -606,6 +648,7 @@ export async function createServicePackageInSupabase(
 
   await recordPackageAuditLog(supabase, {
     actor,
+    actorCtx,
     ipAddress,
     packageId: inserted.id,
     action: 'PACKAGE_CREATED',
@@ -634,6 +677,7 @@ export async function updateServicePackageInSupabase(
   actor?: PackageAdminActor | null,
   ipAddress?: string | null
 ): Promise<ServicePackageDTO> {
+  const actorCtx = await resolvePackageAuditActor(supabase, actor);
   const id = validatePackageSlug(rawId);
 
   if (patch?.id !== undefined && String(patch.id).trim().toLowerCase() !== id) {
@@ -751,6 +795,7 @@ export async function updateServicePackageInSupabase(
 
     await recordPackageAuditLog(supabase, {
       actor,
+      actorCtx,
       ipAddress,
       packageId: id,
       action,
@@ -774,6 +819,7 @@ export async function deleteServicePackageInSupabase(
   actor?: PackageAdminActor | null,
   ipAddress?: string | null
 ): Promise<{ deleted: true; id: string }> {
+  const actorCtx = await resolvePackageAuditActor(supabase, actor);
   const id = validatePackageSlug(rawId);
 
   const { data: existing, error: fetchErr } = await supabase
@@ -824,6 +870,7 @@ export async function deleteServicePackageInSupabase(
 
   await recordPackageAuditLog(supabase, {
     actor,
+    actorCtx,
     ipAddress,
     packageId: id,
     action: 'PACKAGE_DELETED',

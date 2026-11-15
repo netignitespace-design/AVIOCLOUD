@@ -8,6 +8,9 @@ import {
   calculatePackageFinancials,
   calculateVatCents,
   parseVatBasisPoints,
+  createServicePackageInSupabase,
+  updateServicePackageInSupabase,
+  deleteServicePackageInSupabase,
 } from '../server/packagesService.js';
 
 let passed = 0;
@@ -69,6 +72,9 @@ const CANONICAL_COLUMNS: Record<string, Set<string>> = {
     'id', 'actor_id', 'actor_name', 'actor_role', 'category', 'target_type', 'target_id',
     'action', 'description', 'metadata', 'ip_address', 'created_at',
   ]),
+  admin_users: new Set([
+    'id', 'user_id', 'email', 'full_name', 'role', 'is_active', 'last_login_at', 'created_at', 'updated_at',
+  ]),
   notifications: new Set([
     'id', 'user_id', 'client_id', 'affiliate_id', 'role', 'type', 'title', 'message', 'link', 'is_read', 'created_at',
   ]),
@@ -76,11 +82,55 @@ const CANONICAL_COLUMNS: Record<string, Set<string>> = {
 
 function createCanonicalSupabaseMock() {
   const nowIso = '2026-10-01T10:00:00.000Z';
-  const existingClientId = '11111111-1111-4111-8111-111111111111';
+  const adminAuthUserId = '11111111-1111-4111-8111-111111111111';
+  const adminUserRowId = 'aaaa1111-2222-4333-8444-555566667777';
+  const inactiveAdminRowId = 'bbbb1111-2222-4333-8444-555566667777';
+  const inactiveAdminAuthId = 'cccccccc-1111-4111-8111-111111111111';
+  const unlinkedAdminRowId = 'dddd1111-2222-4333-8444-555566667777';
+  const existingClientId = '44444444-4444-4444-8444-444444444444';
   const legacySubscriptionId = '22222222-2222-4222-8222-222222222222';
   const customBuildInvoiceId = '33333333-3333-4333-8333-333333333333';
 
   const state: Record<string, any[]> = {
+    auth_users: [
+      { id: adminAuthUserId, email: 'kay@aviocloud.space' },
+      { id: inactiveAdminAuthId, email: 'inactive_admin@aviocloud.co.za' },
+    ],
+    admin_users: [
+      {
+        id: adminUserRowId,
+        user_id: adminAuthUserId,
+        email: 'kay@aviocloud.space',
+        full_name: 'AVIO Cloud Operations',
+        role: 'super_admin',
+        is_active: true,
+        last_login_at: nowIso,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      {
+        id: inactiveAdminRowId,
+        user_id: inactiveAdminAuthId,
+        email: 'inactive_admin@aviocloud.co.za',
+        full_name: 'Inactive Administrator',
+        role: 'admin',
+        is_active: false,
+        last_login_at: null,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      {
+        id: unlinkedAdminRowId,
+        user_id: null,
+        email: 'unlinked_admin@aviocloud.co.za',
+        full_name: 'Unlinked Admin',
+        role: 'admin',
+        is_active: true,
+        last_login_at: null,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    ],
     service_packages: [
       {
         id: 'hosting-essential',
@@ -300,6 +350,28 @@ function createCanonicalSupabaseMock() {
 
     if (table === 'audit_logs') {
       delete row.updated_at;
+      // Enforce real PostgreSQL FK constraint:
+      // audit_logs.actor_id UUID REFERENCES auth.users(id) ON DELETE SET NULL
+      if (row.actor_id !== null && row.actor_id !== undefined) {
+        if (!UUID_REGEX.test(String(row.actor_id))) {
+          return {
+            data: null,
+            error: {
+              code: '22P02',
+              message: `invalid input syntax for type uuid: "${row.actor_id}"`,
+            },
+          };
+        }
+        if (!state.auth_users.some((u) => u.id === row.actor_id)) {
+          return {
+            data: null,
+            error: {
+              code: '23503',
+              message: 'insert or update on table "audit_logs" violates foreign key constraint "audit_logs_actor_id_fkey"',
+            },
+          };
+        }
+      }
     }
 
     if (!state[table]) state[table] = [];
@@ -475,7 +547,17 @@ function createCanonicalSupabaseMock() {
     },
   };
 
-  return { client, state, existingClientId, legacySubscriptionId, customBuildInvoiceId };
+  return {
+    client,
+    state,
+    adminAuthUserId,
+    adminUserRowId,
+    inactiveAdminRowId,
+    unlinkedAdminRowId,
+    existingClientId,
+    legacySubscriptionId,
+    customBuildInvoiceId,
+  };
 }
 
 async function runTests() {
@@ -592,6 +674,19 @@ async function runTests() {
         headers: { Authorization: 'Bearer test_auth_inactive_admin' },
       });
       check(inactiveAdminForbidden.status === 403, `Inactive admin token rejected with 403 (got ${inactiveAdminForbidden.status})`);
+
+      const clientWriteForbidden = await originalFetch(`${baseUrl}/api/portal/admin/packages/hosting-essential`, {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer test_auth_client', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subtotalCents: 1 }),
+      });
+      check(clientWriteForbidden.status === 403, `Client token rejected on PATCH /api/portal/admin/packages/:id with 403 (got ${clientWriteForbidden.status})`);
+
+      const affWriteForbidden = await originalFetch(`${baseUrl}/api/portal/admin/packages/hosting-essential`, {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer test_affiliate_token_partner@test.com' },
+      });
+      check(affWriteForbidden.status === 403, `Affiliate token rejected on DELETE /api/portal/admin/packages/:id with 403 (got ${affWriteForbidden.status})`);
     }
 
     // -------------------------------------------------------------------------
@@ -712,7 +807,28 @@ async function runTests() {
         'Newly created package appears immediately on GET /api/services/packages'
       );
 
-      // Update package via PUT (zero VAT)
+      // Edit package name, description, and features via PATCH
+      const patchMetaRes = await originalFetch(`${baseUrl}/api/portal/admin/packages/hosting-pro`, {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Managed Hosting Pro v2',
+          description: 'Upgraded dedicated NVMe cloud tier with continuous backups and SLA.',
+          features: ['Dedicated vCPU', 'Hourly Snapshots', '24/7 Priority SLA', 'WAF Protection'],
+        }),
+      });
+      const patchMetaJson = await patchMetaRes.json();
+      check(
+        patchMetaRes.status === 200 &&
+          patchMetaJson.package?.name === 'Managed Hosting Pro v2' &&
+          patchMetaJson.package?.description === 'Upgraded dedicated NVMe cloud tier with continuous backups and SLA.' &&
+          Array.isArray(patchMetaJson.package?.features) &&
+          patchMetaJson.package.features.length === 4 &&
+          patchMetaJson.package.features.includes('WAF Protection'),
+        'PATCH update persists edited package name, description, and features list'
+      );
+
+      // Update package pricing & interval via PUT (zero VAT)
       const putRes = await originalFetch(`${baseUrl}/api/portal/admin/packages/hosting-pro`, {
         method: 'PUT',
         headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
@@ -1011,15 +1127,16 @@ async function runTests() {
     }
 
     // -------------------------------------------------------------------------
-    // 10. Append-Only Audit Log Trail Verification
+    // 10. Append-Only Audit Log Trail & Actor FK Compliance Verification
     // -------------------------------------------------------------------------
-    console.log('\n10. Append-Only Audit Log Trail Verification');
+    console.log('\n10. Append-Only Audit Log Trail & FK Actor UUID Verification');
     {
       const auditRes = await originalFetch(`${baseUrl}/api/portal/admin/packages/audit-logs`, {
         headers: { Authorization: 'Bearer test_auth_admin' },
       });
       const auditJson = await auditRes.json();
-      const actions = new Set((auditJson.logs || []).map((l: any) => l.action));
+      const logs: any[] = auditJson.logs || [];
+      const actions = new Set(logs.map((l: any) => l.action));
       check(auditRes.status === 200 && auditJson.success === true, 'GET /api/portal/admin/packages/audit-logs returns 200');
       check(
         actions.has('PACKAGE_CREATED') &&
@@ -1029,13 +1146,117 @@ async function runTests() {
           actions.has('PACKAGE_DELETED'),
         `Audit trail records create/update/deactivate/activate/delete actions (got: ${Array.from(actions).join(', ')})`
       );
-      const updateLog = (auditJson.logs || []).find(
+      check(
+        logs.length >= 6 &&
+          logs.every((l) => l.actorId === mock.adminAuthUserId && l.actorId !== mock.adminUserRowId),
+        `All ${logs.length} audit logs store auth.users.id (${mock.adminAuthUserId}) and NEVER admin_users.id (${mock.adminUserRowId})`
+      );
+
+      const metaUpdateLog = logs.find(
+        (l: any) =>
+          l.action === 'PACKAGE_UPDATED' &&
+          l.targetId === 'hosting-pro' &&
+          Array.isArray(l.metadata?.changedFields) &&
+          l.metadata.changedFields.includes('name') &&
+          l.metadata.changedFields.includes('features')
+      );
+      check(
+        Boolean(metaUpdateLog) &&
+          metaUpdateLog.metadata?.previousValues?.name === 'Managed Hosting Pro' &&
+          metaUpdateLog.metadata?.newValues?.name === 'Managed Hosting Pro v2' &&
+          metaUpdateLog.metadata?.newValues?.description === 'Upgraded dedicated NVMe cloud tier with continuous backups and SLA.' &&
+          Array.isArray(metaUpdateLog.metadata?.newValues?.features) &&
+          metaUpdateLog.metadata.newValues.features.length === 4,
+        'Update audit log captures exact before/after snapshots for name, description, and features'
+      );
+
+      const updateLog = logs.find(
         (l: any) => l.action === 'PACKAGE_UPDATED' && l.targetId === 'hosting-essential'
       );
       check(
         updateLog?.metadata?.previousValues?.subtotalCents === 20000 &&
           updateLog?.metadata?.newValues?.subtotalCents === 35000,
         'Update audit log captures exact before/after subtotalCents'
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. Fail-Safe Actor Resolution Guards (No Silent Null / Unlinked PK)
+    // -------------------------------------------------------------------------
+    console.log('\n11. Fail-Safe Actor Resolution & Auth UUID Integrity');
+    {
+      const countBefore = mock.state.service_packages.length;
+
+      // Missing actor fails safely before any mutation
+      let missingActorRejected = false;
+      try {
+        await createServicePackageInSupabase(
+          mock.client,
+          {
+            id: 'fail-safe-test',
+            name: 'Fail Safe Test',
+            category: 'hosting',
+            description: 'Must not be created without actor',
+            subtotalCents: 10000,
+            billingInterval: 'monthly',
+          },
+          null
+        );
+      } catch (err: any) {
+        missingActorRejected = err?.name === 'ValidationError';
+      }
+      check(
+        missingActorRejected && mock.state.service_packages.length === countBefore,
+        'Missing actor throws ValidationError before mutating service_packages'
+      );
+
+      // Admin record with user_id = null and no authUserId fails safely (never falls back to admin_users.id)
+      let unlinkedAdminRejected = false;
+      try {
+        await updateServicePackageInSupabase(
+          mock.client,
+          'hosting-essential',
+          { name: 'Should Never Apply' },
+          { id: mock.unlinkedAdminRowId, authUserId: null, email: 'unlinked_admin@aviocloud.co.za', role: 'admin' }
+        );
+      } catch (err: any) {
+        unlinkedAdminRejected = err?.name === 'ValidationError';
+      }
+      const essRow = mock.state.service_packages.find((p) => p.id === 'hosting-essential');
+      check(
+        unlinkedAdminRejected && essRow?.name === 'Managed Hosting Essential',
+        'Unlinked admin without auth.users UUID fails safely without inserting admin_users.id into audit_logs'
+      );
+
+      // Inactive admin in admin_users fails safely even with authUserId present
+      let inactiveServiceRejected = false;
+      try {
+        await deleteServicePackageInSupabase(
+          mock.client,
+          'legacy-archive-pkg',
+          { id: mock.inactiveAdminRowId, email: 'inactive_admin@aviocloud.co.za', role: 'admin' }
+        );
+      } catch (err: any) {
+        inactiveServiceRejected = err?.name === 'ValidationError';
+      }
+      check(
+        inactiveServiceRejected && mock.state.service_packages.some((p) => p.id === 'legacy-archive-pkg'),
+        'Inactive admin in admin_users is rejected before deleting unreferenced package'
+      );
+
+      // Admin passing only admin_users.id (and email) still resolves linked user_id -> auth.users.id cleanly
+      const directUpdate = await updateServicePackageInSupabase(
+        mock.client,
+        'legacy-archive-pkg',
+        { description: 'Updated via admin_users.id lookup resolving to user_id FK.' },
+        { id: mock.adminUserRowId, email: 'kay@aviocloud.space', role: 'super_admin' }
+      );
+      const directLog = mock.state.audit_logs[mock.state.audit_logs.length - 1];
+      check(
+        directUpdate.id === 'legacy-archive-pkg' &&
+          directLog?.actor_id === mock.adminAuthUserId &&
+          directLog?.actor_id !== mock.adminUserRowId,
+        'Passing admin_users.id resolves linked admin_users.user_id for audit_logs.actor_id FK compliance'
       );
     }
   } finally {

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { createExpressApp } from './server/app.js';
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 process.on('uncaughtException', (err) => {
   console.error('AVIO CLOUD uncaught exception caught gracefully:', err);
@@ -76,7 +76,8 @@ async function startServer() {
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: isHmrDisabled ? false : undefined,
+        hmr: isHmrDisabled ? false : { server },
+        watch: isHmrDisabled ? null : undefined,
       },
       appType: 'spa',
     });
@@ -99,11 +100,17 @@ async function startServer() {
     });
   }
 
+  let listenRetries = 0;
   server.on('error', (err: any) => {
-    if (err.code === 'EADDRINUSE') {
-      console.warn(`AVIO CLOUD notice: Port ${PORT} already occupied or transitioning.`);
+    if (err.code === 'EADDRINUSE' && listenRetries < 3) {
+      listenRetries += 1;
+      console.warn(`AVIO CLOUD notice: Port ${PORT} transitioning, retrying (${listenRetries}/3)...`);
+      setTimeout(() => {
+        server.listen(PORT, '0.0.0.0');
+      }, 500);
     } else {
       console.error('AVIO CLOUD server runtime error:', err);
+      process.exit(1);
     }
   });
 
