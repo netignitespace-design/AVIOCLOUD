@@ -52,24 +52,6 @@ async function resolveDirectOrderAndInvoice(params: {
   orderId?: string;
   invoiceId?: string;
 }): Promise<{ order: any; invoice: any; memOrder: any; memInvoice: any }> {
-  const allOrders = dbManager.getDirectOrders();
-  const allInvoices = dbManager.getAllInvoices();
-
-  let memOrder = params.orderId
-    ? allOrders.find((o) => o.id === params.orderId || o.orderNumber === params.orderId) || null
-    : null;
-  let memInvoice = params.invoiceId
-    ? allInvoices.find((i: any) => i.id === params.invoiceId || i.invoiceNumber === params.invoiceId) || null
-    : null;
-
-  if (!memOrder && memInvoice) {
-    const targetInvoiceId = memInvoice.id;
-    memOrder = allOrders.find((o) => o.invoiceId === targetInvoiceId) || null;
-  }
-  if (!memInvoice && memOrder?.invoiceId) {
-    memInvoice = allInvoices.find((i: any) => i.id === memOrder.invoiceId) || null;
-  }
-
   let sbOrder: any = null;
   let sbInvoice: any = null;
 
@@ -77,12 +59,29 @@ async function resolveDirectOrderAndInvoice(params: {
     if (params.orderId) {
       try {
         const cleanOrderId = params.orderId.trim();
-        let oq = params.supabaseAdmin.from('direct_orders').select('*');
-        oq = isValidUuid(cleanOrderId)
-          ? oq.or(`id.eq.${cleanOrderId},order_number.eq.${cleanOrderId}`)
-          : oq.eq('order_number', cleanOrderId);
-        const { data } = await oq.maybeSingle();
-        if (data) sbOrder = data;
+        if (isValidUuid(cleanOrderId)) {
+          const { data } = await params.supabaseAdmin
+            .from('direct_orders')
+            .select('*')
+            .eq('id', cleanOrderId)
+            .maybeSingle();
+          if (data) sbOrder = data;
+        } else {
+          // Optional fallback if an ORD-... reference from invoices.metadata is provided
+          const { data: invByMeta } = await params.supabaseAdmin
+            .from('invoices')
+            .select('id, order_id')
+            .contains('metadata', { orderNumber: cleanOrderId })
+            .maybeSingle();
+          if (invByMeta?.order_id) {
+            const { data } = await params.supabaseAdmin
+              .from('direct_orders')
+              .select('*')
+              .eq('id', invByMeta.order_id)
+              .maybeSingle();
+            if (data) sbOrder = data;
+          }
+        }
       } catch {}
     }
 
@@ -101,11 +100,37 @@ async function resolveDirectOrderAndInvoice(params: {
         if (data) sbOrder = data;
       } catch {}
     }
+
+    // When Supabase is configured, never silently fall back to non-UUID in-memory dbManager IDs
+    return {
+      order: sbOrder,
+      invoice: sbInvoice,
+      memOrder: null,
+      memInvoice: null,
+    };
+  }
+
+  const allOrders = dbManager.getDirectOrders();
+  const allInvoices = dbManager.getAllInvoices();
+
+  let memOrder = params.orderId
+    ? allOrders.find((o) => o.id === params.orderId || o.orderNumber === params.orderId) || null
+    : null;
+  let memInvoice = params.invoiceId
+    ? allInvoices.find((i: any) => i.id === params.invoiceId || i.invoiceNumber === params.invoiceId) || null
+    : null;
+
+  if (!memOrder && memInvoice) {
+    const targetInvoiceId = memInvoice.id;
+    memOrder = allOrders.find((o) => o.invoiceId === targetInvoiceId) || null;
+  }
+  if (!memInvoice && memOrder?.invoiceId) {
+    memInvoice = allInvoices.find((i: any) => i.id === memOrder.invoiceId) || null;
   }
 
   return {
-    order: sbOrder || memOrder,
-    invoice: sbInvoice || memInvoice,
+    order: memOrder,
+    invoice: memInvoice,
     memOrder,
     memInvoice,
   };
@@ -129,6 +154,13 @@ export async function handlePublicOnboardingPaystackInitRequest(
     }
 
     const supabaseAdmin = deps && 'supabaseAdmin' in deps ? deps.supabaseAdmin : getSupabaseAdmin();
+    if (!supabaseAdmin && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Authoritative database checkout service is unavailable.',
+      });
+    }
+
     const { order, invoice } = await resolveDirectOrderAndInvoice({
       supabaseAdmin,
       orderId: rawOrderId,
@@ -139,6 +171,17 @@ export async function handlePublicOnboardingPaystackInitRequest(
       return res.status(404).json({
         success: false,
         error: 'Direct onboarding order or invoice not found.',
+      });
+    }
+
+    if (supabaseAdmin && !isValidUuid(invoice.id)) {
+      console.error('[PublicOnboardingPaystackInit] Refusing checkout session for non-UUID invoice:', {
+        orderId: order.id,
+        invoiceId: invoice.id,
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Unable to record onboarding checkout session in database.',
       });
     }
 
@@ -223,23 +266,43 @@ export async function handlePublicOnboardingPaystackInitRequest(
       deps?.gateway?.createCheckoutSession ||
       paystackPaymentGateway.createCheckoutSession.bind(paystackPaymentGateway);
 
-    const session = await createCheckoutSessionFn(
-      {
-        id: invoice.id,
-        invoiceNumber: invoice.invoiceNumber || invoice.invoice_number,
-        remainingBalanceCents: authoritativeAmountCents,
-        clientBusiness:
-          order.business_name ||
-          order.customer_business_name ||
-          order.customerBusinessName ||
-          order.contact_name ||
-          order.customerFullName ||
-          'AVIO CLOUD Client',
-        recipientEmail: expectedEmail,
-        currency: authoritativeCurrency,
-      },
-      origin
-    );
+    let session: any;
+    try {
+      session = await createCheckoutSessionFn(
+        {
+          id: invoice.id,
+          invoiceNumber: invoice.invoiceNumber || invoice.invoice_number,
+          remainingBalanceCents: authoritativeAmountCents,
+          clientBusiness:
+            order.business_name ||
+            order.customer_business_name ||
+            order.customerBusinessName ||
+            order.contact_name ||
+            order.customerFullName ||
+            'AVIO CLOUD Client',
+          recipientEmail: expectedEmail,
+          currency: authoritativeCurrency,
+        },
+        origin
+      );
+    } catch (paystackErr: any) {
+      console.error('[PublicOnboardingPaystackInit] Paystack initialization failed (no checkout_sessions row written):', {
+        orderId: order.id,
+        invoiceId: invoice.id,
+        error: paystackErr?.message || 'Paystack error',
+      });
+      return res.status(502).json({
+        success: false,
+        error: paystackErr?.message || 'Unable to initialize Paystack checkout session.',
+      });
+    }
+
+    if (!session?.reference || !session?.checkoutUrl) {
+      return res.status(502).json({
+        success: false,
+        error: 'Paystack did not return a valid checkout session reference or URL.',
+      });
+    }
 
     if (supabaseAdmin) {
       const persistRes = await recordCheckoutSessionInSupabase(supabaseAdmin, {
@@ -268,6 +331,7 @@ export async function handlePublicOnboardingPaystackInitRequest(
         console.error('[PublicOnboardingPaystackInit] Failed to persist checkout_sessions:', {
           orderId: order.id,
           invoiceId: invoice.id,
+          code: persistRes.code || null,
           error: persistRes.error,
         });
         return res.status(500).json({
@@ -289,6 +353,256 @@ export async function handlePublicOnboardingPaystackInitRequest(
       success: false,
       error: err?.message || 'Error initializing onboarding Paystack payment.',
     });
+  }
+}
+
+export async function handleDirectCheckoutRequest(
+  req: Request,
+  res: Response,
+  deps?: ServicePaymentHandlerDeps
+) {
+  try {
+    const {
+      packageId,
+      fullName,
+      businessName,
+      email,
+      phone,
+      websiteUrl,
+      requirements,
+      referralCode,
+      honeypot,
+    } = req.body || {};
+
+    if (honeypot && typeof honeypot === 'string' && honeypot.trim().length > 0) {
+      return res.status(400).json({ success: false, error: 'Spam submission detected.' });
+    }
+
+    if (!fullName || typeof fullName !== 'string' || !fullName.trim()) {
+      return res.status(400).json({ success: false, error: 'Full name is required.' });
+    }
+
+    const emailTrim = email ? String(email).trim().toLowerCase() : '';
+    if (!emailTrim || !emailTrim.includes('@') || !emailTrim.includes('.')) {
+      return res.status(400).json({ success: false, error: 'A valid email address is required.' });
+    }
+
+    if (!phone || typeof phone !== 'string' || !phone.trim()) {
+      return res.status(400).json({ success: false, error: 'Phone/WhatsApp number is required.' });
+    }
+
+    if (!packageId || typeof packageId !== 'string' || !packageId.trim()) {
+      return res.status(400).json({ success: false, error: 'Managed Services package selection is required.' });
+    }
+
+    const origin =
+      (req.headers?.origin as string) || `${req.protocol || 'https'}://${req.get?.('host') || 'aviocloud.space'}`;
+    const supabaseAdmin = deps && 'supabaseAdmin' in deps ? deps.supabaseAdmin : getSupabaseAdmin();
+
+    if (!supabaseAdmin && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Authoritative database checkout service is unavailable.',
+      });
+    }
+
+    let order: any = null;
+    let invoice: any = null;
+
+    if (supabaseAdmin) {
+      try {
+        const sbRes = await createDirectOrderInSupabase(supabaseAdmin, {
+          packageId: packageId.trim(),
+          fullName: fullName.trim(),
+          businessName: businessName?.trim(),
+          email: emailTrim,
+          phone: phone.trim(),
+          websiteUrl: websiteUrl?.trim(),
+          requirements: requirements?.trim(),
+          referralCode: referralCode ? String(referralCode) : undefined,
+          origin,
+        });
+        order = sbRes.order;
+        invoice = sbRes.invoice;
+      } catch (sbErr: any) {
+        if (sbErr?.isValidation) {
+          return res.status(400).json({ success: false, error: sbErr.message });
+        }
+        console.error('[CheckoutDirect] Failed to initialize onboarding order/invoice in Supabase:', {
+          message: sbErr?.message || 'Database error',
+        });
+        return res.status(500).json({
+          success: false,
+          error: 'Unable to initialize onboarding order in database.',
+        });
+      }
+    } else {
+      const dbRes = dbManager.createDirectOrder({
+        packageId: packageId.trim(),
+        fullName: fullName.trim(),
+        businessName: businessName?.trim(),
+        email: emailTrim,
+        phone: phone.trim(),
+        websiteUrl: websiteUrl?.trim(),
+        requirements: requirements?.trim(),
+        referralCode: referralCode ? String(referralCode) : undefined,
+      });
+
+      order = dbRes.order;
+      invoice = dbRes.invoice;
+
+      if (!invoice || !order) {
+        return res.status(400).json({ success: false, error: dbRes.error || 'Failed to initialize order.' });
+      }
+    }
+
+    if (!invoice || !order) {
+      return res.status(500).json({ success: false, error: 'Failed to initialize order and invoice.' });
+    }
+
+    const authoritativeAmountCents = Number(
+      invoice.remainingBalanceCents ??
+        invoice.remaining_balance_cents ??
+        invoice.totalAmountCents ??
+        invoice.total_cents ??
+        0
+    );
+    const authoritativeCurrency = String(invoice.currency || 'ZAR').toUpperCase();
+
+    // Reuse an existing active checkout session if one is already initialized for this unpaid invoice
+    if (supabaseAdmin) {
+      if (!isValidUuid(invoice.id)) {
+        console.error('[CheckoutDirect] Refusing checkout_sessions insert for non-UUID invoice:', {
+          orderId: order.id,
+          invoiceId: invoice.id,
+        });
+        return res.status(500).json({
+          success: false,
+          error: 'Unable to record onboarding checkout session in database.',
+        });
+      }
+
+      const existingActive = await findActiveCheckoutSessionInSupabase(supabaseAdmin, {
+        invoiceId: invoice.id,
+        amountCents: authoritativeAmountCents,
+        currency: authoritativeCurrency,
+        provider: 'paystack',
+      });
+
+      if (existingActive) {
+        const reusedSession = {
+          sessionId: existingActive.metadata?.sessionId || existingActive.session_reference,
+          invoiceId: existingActive.invoice_id,
+          invoiceNumber: existingActive.metadata?.invoiceNumber || invoice.invoiceNumber || invoice.invoice_number,
+          amountCents: Number(existingActive.amount_cents),
+          currency: existingActive.currency || authoritativeCurrency,
+          clientEmail: emailTrim,
+          clientBusiness: businessName?.trim() || fullName.trim(),
+          checkoutUrl: existingActive.authorization_url,
+          reference: existingActive.session_reference,
+          expiresAt: existingActive.expires_at,
+          status: 'open' as const,
+          provider: 'paystack' as const,
+          environment: existingActive.metadata?.environment || 'test',
+        };
+        return res.status(200).json({
+          success: true,
+          reused: true,
+          order,
+          invoice,
+          checkoutUrl: reusedSession.checkoutUrl,
+          reference: reusedSession.reference,
+          session: reusedSession,
+          message: 'Direct order and invoice initialized successfully.',
+        });
+      }
+    }
+
+    const createCheckoutSessionFn =
+      deps?.gateway?.createCheckoutSession ||
+      paystackPaymentGateway.createCheckoutSession.bind(paystackPaymentGateway);
+
+    let session: any = null;
+    try {
+      session = await createCheckoutSessionFn(
+        {
+          id: invoice.id,
+          invoiceNumber: invoice.invoiceNumber || invoice.invoice_number,
+          remainingBalanceCents: authoritativeAmountCents,
+          clientBusiness: businessName?.trim() || fullName.trim(),
+          recipientEmail: emailTrim,
+          currency: authoritativeCurrency,
+        },
+        origin
+      );
+    } catch (gateErr: any) {
+      console.error('[CheckoutDirect] Paystack session initialization failed (no checkout_sessions row written):', {
+        orderId: order.id,
+        invoiceId: invoice.id,
+        error: gateErr?.message || 'Paystack error',
+      });
+      return res.status(502).json({
+        success: false,
+        error: gateErr?.message || 'Unable to initialize Paystack checkout session.',
+      });
+    }
+
+    if (!session?.reference || !session?.checkoutUrl) {
+      return res.status(502).json({
+        success: false,
+        error: 'Paystack did not return a valid checkout session reference or URL.',
+      });
+    }
+
+    if (supabaseAdmin) {
+      const persistRes = await recordCheckoutSessionInSupabase(supabaseAdmin, {
+        sessionReference: session.reference,
+        clientId: invoice.clientId || invoice.client_id || order.client_id || order.clientId || null,
+        orderId: isValidUuid(order.id) ? order.id : null,
+        invoiceId: invoice.id,
+        amountCents: authoritativeAmountCents,
+        currency: authoritativeCurrency,
+        authorizationUrl: session.checkoutUrl,
+        expiresAt: session.expiresAt,
+        metadata: {
+          flow: 'direct_onboarding',
+          sessionId: session.sessionId,
+          reference: session.reference,
+          orderId: order.id,
+          invoiceNumber: invoice.invoiceNumber || invoice.invoice_number,
+          customerEmail: emailTrim,
+          provider: 'paystack',
+          environment: session.environment,
+          ...(session.accessCode ? { accessCode: session.accessCode } : {}),
+        },
+      });
+
+      if (!persistRes.success) {
+        console.error('[CheckoutDirect] Failed to persist checkout_sessions:', {
+          orderId: order.id,
+          invoiceId: invoice.id,
+          code: persistRes.code || null,
+          error: persistRes.error,
+        });
+        return res.status(500).json({
+          success: false,
+          error: 'Unable to record onboarding checkout session in database.',
+        });
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      order,
+      invoice,
+      checkoutUrl: session.checkoutUrl,
+      reference: session.reference,
+      session,
+      message: 'Direct order and invoice initialized successfully.',
+    });
+  } catch (err: any) {
+    console.error('[CheckoutDirect] Unexpected error:', err?.message || err);
+    return res.status(500).json({ success: false, error: err?.message || 'Error processing direct order.' });
   }
 }
 
@@ -965,162 +1279,8 @@ export function createExpressApp() {
   // ====================================================================
   // Path A: Direct Managed Services Package Purchase Endpoint
   // ====================================================================
-  app.post('/api/services/checkout-direct', managementLimiter, async (req, res) => {
-    try {
-      const {
-        packageId,
-        fullName,
-        businessName,
-        email,
-        phone,
-        websiteUrl,
-        requirements,
-        referralCode,
-        honeypot,
-      } = req.body || {};
-
-      if (honeypot && typeof honeypot === 'string' && honeypot.trim().length > 0) {
-        return res.status(400).json({ success: false, error: 'Spam submission detected.' });
-      }
-
-      if (!fullName || typeof fullName !== 'string' || !fullName.trim()) {
-        return res.status(400).json({ success: false, error: 'Full name is required.' });
-      }
-
-      const emailTrim = email ? String(email).trim().toLowerCase() : '';
-      if (!emailTrim || !emailTrim.includes('@') || !emailTrim.includes('.')) {
-        return res.status(400).json({ success: false, error: 'A valid email address is required.' });
-      }
-
-      if (!phone || typeof phone !== 'string' || !phone.trim()) {
-        return res.status(400).json({ success: false, error: 'Phone/WhatsApp number is required.' });
-      }
-
-      if (!packageId || typeof packageId !== 'string' || !packageId.trim()) {
-        return res.status(400).json({ success: false, error: 'Managed Services package selection is required.' });
-      }
-
-      const origin = `${req.protocol}://${req.get('host')}`;
-
-      // 1. Process in Supabase if configured
-      let order: any = null;
-      let invoice: any = null;
-      let checkoutUrl: string | undefined = undefined;
-
-      const supabaseAdmin = getSupabaseAdmin();
-      if (supabaseAdmin) {
-        try {
-          const sbRes = await createDirectOrderInSupabase(supabaseAdmin, {
-            packageId: packageId.trim(),
-            fullName: fullName.trim(),
-            businessName: businessName?.trim(),
-            email: emailTrim,
-            phone: phone.trim(),
-            websiteUrl: websiteUrl?.trim(),
-            requirements: requirements?.trim(),
-            referralCode: referralCode ? String(referralCode) : undefined,
-            origin,
-          });
-          order = sbRes.order;
-          invoice = sbRes.invoice;
-        } catch (sbErr: any) {
-          console.warn('Notice in Supabase direct order creation:', sbErr.message);
-        }
-      }
-
-      // 2. Process in dbManager for fallback & dual-source consistency
-      const dbRes = dbManager.createDirectOrder({
-        packageId: packageId.trim(),
-        fullName: fullName.trim(),
-        businessName: businessName?.trim(),
-        email: emailTrim,
-        phone: phone.trim(),
-        websiteUrl: websiteUrl?.trim(),
-        requirements: requirements?.trim(),
-        referralCode: referralCode ? String(referralCode) : undefined,
-      });
-
-      if (!order && dbRes.order) order = dbRes.order;
-      if (!invoice && dbRes.invoice) invoice = dbRes.invoice;
-
-      if (!invoice) {
-        return res.status(400).json({ success: false, error: dbRes.error || 'Failed to initialize order.' });
-      }
-
-      // 3. Generate Hosted Checkout Session for the First Invoice via Paystack
-      let session: any = null;
-      try {
-        const authoritativeAmountCents = Number(
-          invoice.remainingBalanceCents ??
-            invoice.remaining_balance_cents ??
-            invoice.totalAmountCents ??
-            invoice.total_cents ??
-            0
-        );
-        session = await paystackPaymentGateway.createCheckoutSession(
-          {
-            id: invoice.id,
-            invoiceNumber: invoice.invoiceNumber || invoice.invoice_number,
-            remainingBalanceCents: authoritativeAmountCents,
-            clientBusiness: businessName?.trim() || fullName.trim(),
-            recipientEmail: emailTrim,
-            currency: 'ZAR',
-          },
-          origin
-        );
-        checkoutUrl = session.checkoutUrl;
-
-        if (supabaseAdmin && session) {
-          const persistRes = await recordCheckoutSessionInSupabase(supabaseAdmin, {
-            sessionReference: session.reference,
-            clientId: invoice.clientId || invoice.client_id || order.client_id || null,
-            orderId: isValidUuid(order.id) ? order.id : null,
-            invoiceId: invoice.id,
-            amountCents: authoritativeAmountCents,
-            currency: 'ZAR',
-            authorizationUrl: session.checkoutUrl,
-            expiresAt: session.expiresAt,
-            metadata: {
-              flow: 'direct_onboarding',
-              sessionId: session.sessionId,
-              reference: session.reference,
-              orderId: order.id,
-              invoiceNumber: invoice.invoiceNumber || invoice.invoice_number,
-              customerEmail: emailTrim,
-              provider: 'paystack',
-              environment: session.environment,
-              ...(session.accessCode ? { accessCode: session.accessCode } : {}),
-            },
-          });
-
-          if (!persistRes.success) {
-            console.error('[CheckoutDirect] Failed to persist checkout_sessions:', {
-              orderId: order.id,
-              invoiceId: invoice.id,
-              error: persistRes.error,
-            });
-            return res.status(500).json({
-              success: false,
-              error: 'Unable to record onboarding checkout session in database.',
-            });
-          }
-        }
-      } catch (gateErr: any) {
-        console.warn('Notice generating Paystack checkout session for direct order:', gateErr.message);
-      }
-
-      return res.status(200).json({
-        success: true,
-        order,
-        invoice,
-        checkoutUrl: checkoutUrl || null,
-        reference: session?.reference || null,
-        session,
-        message: 'Direct order and invoice initialized successfully.',
-      });
-    } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message || 'Error processing direct order.' });
-    }
+  app.post('/api/services/checkout-direct', managementLimiter, (req, res) => {
+    return handleDirectCheckoutRequest(req, res);
   });
 
   // GET /api/services/checkout-order/:orderId: Resume abandoned checkout by order ID
@@ -1131,61 +1291,118 @@ export function createExpressApp() {
         return res.status(400).json({ success: false, error: 'Order ID is required.' });
       }
 
-      // Check dbManager
-      const dbOrder = dbManager.getDirectOrders().find((o) => o.id === orderId || o.orderNumber === orderId);
-      let invoice: any = null;
-      if (dbOrder) {
-        invoice = dbManager.getAllInvoices().find((i: any) => i.id === dbOrder.invoiceId);
-      }
-
-      // Check Supabase if configured
+      const cleanOrderId = orderId.trim();
       const supabaseAdmin = getSupabaseAdmin();
-      let sbOrder: any = null;
-      let sbInvoice: any = null;
+
       if (supabaseAdmin) {
-        try {
+        let sbOrder: any = null;
+        let sbInvoice: any = null;
+
+        if (isValidUuid(cleanOrderId)) {
           const { data } = await supabaseAdmin
             .from('direct_orders')
-            .select('*, invoices(*)')
-            .or(`id.eq.${orderId},order_number.eq.${orderId}`)
+            .select('*')
+            .eq('id', cleanOrderId)
             .maybeSingle();
-          if (data) {
-            sbOrder = data;
-            sbInvoice = data.invoices;
+          if (data) sbOrder = data;
+        } else {
+          const { data: invByMeta } = await supabaseAdmin
+            .from('invoices')
+            .select('id, order_id')
+            .contains('metadata', { orderNumber: cleanOrderId })
+            .maybeSingle();
+          if (invByMeta?.order_id) {
+            const { data } = await supabaseAdmin
+              .from('direct_orders')
+              .select('*')
+              .eq('id', invByMeta.order_id)
+              .maybeSingle();
+            if (data) sbOrder = data;
           }
-        } catch {}
+        }
+
+        if (!sbOrder) {
+          return res.status(404).json({ success: false, error: 'Order not found.' });
+        }
+
+        if (sbOrder.invoice_id) {
+          sbInvoice = await getInvoiceByIdFromSupabase(supabaseAdmin, sbOrder.invoice_id);
+        }
+
+        const totalAmountCents = Number(
+          sbInvoice?.totalAmountCents ?? sbOrder.total_amount_cents ?? Math.round(Number(sbOrder.package_price_cents || 0) * 1.15)
+        );
+
+        return res.status(200).json({
+          success: true,
+          order: {
+            id: sbOrder.id,
+            orderNumber: sbInvoice?.invoiceNumber?.replace(/^INV-/, 'ORD-') || sbOrder.order_number || `ORD-${sbOrder.id.slice(0, 8)}`,
+            packageId: sbOrder.package_id,
+            packageName: sbOrder.package_name,
+            totalAmountCents,
+            customerFullName: sbOrder.contact_name || sbOrder.customer_full_name,
+            customerEmail: sbOrder.contact_email || sbOrder.customer_email,
+            customerPhone: sbOrder.contact_phone || sbOrder.customer_phone,
+            customerBusinessName: sbOrder.business_name || sbOrder.customer_business_name,
+            websiteUrl: sbOrder.website_url,
+            status: sbOrder.status,
+            invoiceId: sbInvoice?.id || sbOrder.invoice_id,
+          },
+          invoice: sbInvoice
+            ? {
+                id: sbInvoice.id,
+                invoiceNumber: sbInvoice.invoiceNumber,
+                totalAmountCents: sbInvoice.totalAmountCents,
+                remainingBalanceCents: sbInvoice.remainingBalanceCents,
+                status: sbInvoice.status,
+              }
+            : null,
+        });
       }
 
-      const order = sbOrder || dbOrder;
-      const inv = sbInvoice || invoice;
+      // Isolated non-production fallback store
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({
+          success: false,
+          error: 'Authoritative database order lookup service is unavailable.',
+        });
+      }
 
-      if (!order) {
+      const dbOrder = dbManager.getDirectOrders().find((o) => o.id === cleanOrderId || o.orderNumber === cleanOrderId);
+      const invoice = dbOrder
+        ? dbManager.getAllInvoices().find((i: any) => i.id === dbOrder.invoiceId) || null
+        : null;
+
+      if (!dbOrder) {
         return res.status(404).json({ success: false, error: 'Order not found.' });
       }
 
       return res.status(200).json({
         success: true,
         order: {
-          id: order.id,
-          orderNumber: order.order_number || order.orderNumber,
-          packageId: order.package_id || order.packageId,
-          packageName: order.package_name || order.packageName,
-          totalAmountCents: order.total_amount_cents || order.totalAmountCents,
-          customerFullName: order.customer_full_name || order.customerFullName,
-          customerEmail: order.customer_email || order.customerEmail,
-          customerPhone: order.customer_phone || order.customerPhone,
-          customerBusinessName: order.customer_business_name || order.customerBusinessName,
-          websiteUrl: order.website_url || order.websiteUrl,
-          status: order.status,
-          invoiceId: inv?.id || order.invoice_id || order.invoiceId,
+          id: dbOrder.id,
+          orderNumber: dbOrder.orderNumber,
+          packageId: dbOrder.packageId,
+          packageName: dbOrder.packageName,
+          totalAmountCents: dbOrder.totalAmountCents,
+          customerFullName: dbOrder.customerFullName,
+          customerEmail: dbOrder.customerEmail,
+          customerPhone: dbOrder.customerPhone,
+          customerBusinessName: dbOrder.customerBusinessName,
+          websiteUrl: dbOrder.websiteUrl,
+          status: dbOrder.status,
+          invoiceId: invoice?.id || dbOrder.invoiceId,
         },
-        invoice: inv ? {
-          id: inv.id,
-          invoiceNumber: inv.invoice_number || inv.invoiceNumber,
-          totalAmountCents: inv.total_amount_cents || inv.totalAmountCents,
-          remainingBalanceCents: inv.remaining_balance_cents !== undefined ? inv.remaining_balance_cents : inv.remainingBalanceCents,
-          status: inv.status,
-        } : null,
+        invoice: invoice
+          ? {
+              id: invoice.id,
+              invoiceNumber: invoice.invoiceNumber,
+              totalAmountCents: invoice.totalAmountCents,
+              remainingBalanceCents: invoice.remainingBalanceCents,
+              status: invoice.status,
+            }
+          : null,
       });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err.message || 'Error fetching order.' });

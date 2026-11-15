@@ -104,7 +104,7 @@ class PaystackPaymentGateway {
     }
 
     const sessionId = `ps_sess_${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
-    const reference = `INV_${invoice.invoiceNumber.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}`;
+    const reference = `INV_${invoice.invoiceNumber.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const cleanOrigin = clientOrigin.replace(/\/$/, '');
 

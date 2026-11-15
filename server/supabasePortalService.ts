@@ -2661,39 +2661,43 @@ export async function getAllInvoicesFromSupabase(supabase: SupabaseClient) {
 
   if (error) throw error;
 
-  return (data || []).map((i: any) => ({
-    id: i.id,
-    invoiceNumber: i.invoice_number,
-    clientId: i.client_id,
-    clientBusiness: i.client_profiles?.business_name || '',
-    clientContact: i.client_profiles?.contact_name || '',
-    recipientEmail: i.client_profiles?.email || '',
-    issueDate: i.issue_date,
-    dueDate: i.due_date,
-    currency: i.currency,
-    subtotalCents: Number(i.subtotal_cents),
-    vatRatePercent: Number(i.vat_rate_percent),
-    vatAmountCents: Number(i.vat_amount_cents),
-    totalAmountCents: Number(i.total_amount_cents),
-    amountPaidCents: Number(i.amount_paid_cents),
-    remainingBalanceCents: Number(i.remaining_balance_cents),
-    status: i.status,
-    paymentTerms: i.payment_terms,
-    bankingDetails: i.banking_details,
-    sentAt: i.sent_at,
-    paidAt: i.paid_at,
-    paymentMethod: i.payment_method,
-    notes: i.notes,
-    items: (i.invoice_items || []).map((it: any) => ({
-      id: it.id,
-      description: it.description,
-      quantity: it.quantity,
-      unitPriceCents: Number(it.unit_price_cents),
-      totalCents: Number(it.total_cents),
-    })),
-    createdAt: i.created_at,
-    updatedAt: i.updated_at,
-  }));
+  return (data || []).map((i: any) => {
+    const totalCents = Number(i.total_amount_cents ?? i.total_cents ?? 0);
+    const remainingCents = Number(i.remaining_balance_cents ?? totalCents);
+    return {
+      id: i.id,
+      invoiceNumber: i.invoice_number,
+      clientId: i.client_id,
+      clientBusiness: i.client_profiles?.business_name || '',
+      clientContact: i.client_profiles?.contact_name || '',
+      recipientEmail: i.client_profiles?.email || '',
+      issueDate: i.issue_date,
+      dueDate: i.due_date,
+      currency: i.currency || 'ZAR',
+      subtotalCents: Number(i.subtotal_cents ?? 0),
+      vatRatePercent: Number(i.vat_rate_percent ?? i.vat_rate ?? 15),
+      vatAmountCents: Number(i.vat_amount_cents ?? i.vat_cents ?? 0),
+      totalAmountCents: totalCents,
+      amountPaidCents: Number(i.amount_paid_cents ?? Math.max(0, totalCents - remainingCents)),
+      remainingBalanceCents: remainingCents,
+      status: i.status,
+      paymentTerms: i.payment_terms ?? i.metadata?.paymentTerms,
+      bankingDetails: i.banking_details,
+      sentAt: i.sent_at,
+      paidAt: i.paid_at,
+      paymentMethod: i.payment_method,
+      notes: i.notes ?? i.metadata?.notes,
+      items: (i.invoice_items || []).map((it: any) => ({
+        id: it.id,
+        description: it.description,
+        quantity: it.quantity,
+        unitPriceCents: Number(it.unit_price_cents ?? 0),
+        totalCents: Number(it.total_cents ?? it.amount_cents ?? 0),
+      })),
+      createdAt: i.created_at,
+      updatedAt: i.updated_at,
+    };
+  });
 }
 
 export async function getAllPaymentsFromSupabase(supabase: SupabaseClient) {
@@ -3738,39 +3742,43 @@ export async function getClientInvoicesFromSupabase(supabase: SupabaseClient, cl
 
   if (error) throw error;
 
-  return (data || []).map((i: any) => ({
-    id: i.id,
-    invoiceNumber: i.invoice_number,
-    clientId: i.client_id,
-    clientBusiness: i.client_profiles?.business_name || '',
-    clientContact: i.client_profiles?.contact_name || '',
-    recipientEmail: i.client_profiles?.email || '',
-    issueDate: i.issue_date,
-    dueDate: i.due_date,
-    currency: i.currency,
-    subtotalCents: Number(i.subtotal_cents),
-    vatRatePercent: Number(i.vat_rate_percent),
-    vatAmountCents: Number(i.vat_amount_cents),
-    totalAmountCents: Number(i.total_amount_cents),
-    amountPaidCents: Number(i.amount_paid_cents),
-    remainingBalanceCents: Number(i.remaining_balance_cents),
-    status: i.status,
-    paymentTerms: i.payment_terms,
-    bankingDetails: i.banking_details,
-    sentAt: i.sent_at,
-    paidAt: i.paid_at,
-    paymentMethod: i.payment_method,
-    notes: i.notes,
-    items: (i.invoice_items || []).map((it: any) => ({
-      id: it.id,
-      description: it.description,
-      quantity: it.quantity,
-      unitPriceCents: Number(it.unit_price_cents),
-      totalCents: Number(it.total_cents),
-    })),
-    createdAt: i.created_at,
-    updatedAt: i.updated_at,
-  }));
+  return (data || []).map((i: any) => {
+    const totalCents = Number(i.total_amount_cents ?? i.total_cents ?? 0);
+    const remainingCents = Number(i.remaining_balance_cents ?? totalCents);
+    return {
+      id: i.id,
+      invoiceNumber: i.invoice_number,
+      clientId: i.client_id,
+      clientBusiness: i.client_profiles?.business_name || '',
+      clientContact: i.client_profiles?.contact_name || '',
+      recipientEmail: i.client_profiles?.email || '',
+      issueDate: i.issue_date,
+      dueDate: i.due_date,
+      currency: i.currency || 'ZAR',
+      subtotalCents: Number(i.subtotal_cents ?? 0),
+      vatRatePercent: Number(i.vat_rate_percent ?? i.vat_rate ?? 15),
+      vatAmountCents: Number(i.vat_amount_cents ?? i.vat_cents ?? 0),
+      totalAmountCents: totalCents,
+      amountPaidCents: Number(i.amount_paid_cents ?? Math.max(0, totalCents - remainingCents)),
+      remainingBalanceCents: remainingCents,
+      status: i.status,
+      paymentTerms: i.payment_terms ?? i.metadata?.paymentTerms,
+      bankingDetails: i.banking_details,
+      sentAt: i.sent_at,
+      paidAt: i.paid_at,
+      paymentMethod: i.payment_method,
+      notes: i.notes ?? i.metadata?.notes,
+      items: (i.invoice_items || []).map((it: any) => ({
+        id: it.id,
+        description: it.description,
+        quantity: it.quantity,
+        unitPriceCents: Number(it.unit_price_cents ?? 0),
+        totalCents: Number(it.total_cents ?? it.amount_cents ?? 0),
+      })),
+      createdAt: i.created_at,
+      updatedAt: i.updated_at,
+    };
+  });
 }
 
 export async function getInvoiceByIdFromSupabase(supabase: SupabaseClient, id: string) {
@@ -3918,11 +3926,19 @@ export async function getCheckoutSessionByReferenceInSupabase(
 export async function recordCheckoutSessionInSupabase(
   supabase: SupabaseClient,
   params: CanonicalCheckoutSessionInput
-): Promise<{ success: boolean; duplicate?: boolean; sessionRow?: any; error?: string }> {
+): Promise<{ success: boolean; duplicate?: boolean; sessionRow?: any; error?: string; code?: string }> {
   const cleanRef = String(params.sessionReference || '').trim();
   if (!cleanRef || !isValidUuid(params.invoiceId) || !params.authorizationUrl) {
+    console.error('[CheckoutSession] Rejected invalid checkout_sessions parameters before insert:', {
+      hasReference: Boolean(cleanRef),
+      validInvoiceUuid: isValidUuid(params.invoiceId),
+      validOrderUuid: params.orderId ? isValidUuid(params.orderId) : null,
+      validClientUuid: params.clientId ? isValidUuid(params.clientId) : null,
+      hasAuthorizationUrl: Boolean(params.authorizationUrl),
+    });
     return {
       success: false,
+      code: 'INVALID_PARAMETERS',
       error: 'Invalid checkout session parameters: sessionReference, UUID invoiceId, and authorizationUrl are required.',
     };
   }
@@ -3933,6 +3949,8 @@ export async function recordCheckoutSessionInSupabase(
     return { success: true, duplicate: true, sessionRow: existing };
   }
 
+  const cleanMetadata: Record<string, any> = { ...(params.metadata || {}) };
+  // Never store raw PII inside unencrypted telemetry/session JSON if omitted unnecessarily
   const insertRow = {
     session_reference: cleanRef,
     client_id: params.clientId && isValidUuid(params.clientId) ? params.clientId : null,
@@ -3943,7 +3961,7 @@ export async function recordCheckoutSessionInSupabase(
     status: 'initialized' as const,
     authorization_url: params.authorizationUrl,
     expires_at: params.expiresAt,
-    metadata: params.metadata || {},
+    metadata: cleanMetadata,
   };
 
   const { data, error } = await supabase
@@ -3961,15 +3979,18 @@ export async function recordCheckoutSessionInSupabase(
       }
     }
     console.error('[CheckoutSession] Database insertion failed on public.checkout_sessions:', {
-      code: error.code,
-      message: error.message,
-      details: error.details,
-      hint: error.hint,
+      code: error.code || null,
+      message: error.message || 'Unknown database error',
+      details: error.details || null,
+      hint: error.hint || null,
       invoiceId: params.invoiceId,
+      orderId: insertRow.order_id,
+      hasClientId: Boolean(insertRow.client_id),
       sessionReference: cleanRef,
     });
     return {
       success: false,
+      code: error.code || 'DB_INSERT_ERROR',
       error: error.message || 'Database insertion failed for checkout_sessions.',
     };
   }
@@ -4960,7 +4981,7 @@ export async function triggerAffiliateCommissionInSupabase(
 export async function recordAffiliateReferralInSupabase(
   supabase: SupabaseClient,
   referralCode: string,
-  lead: { id?: string; name: string; email: string; service: string }
+  lead: { id?: string; leadId?: string; clientId?: string; name: string; email: string; service: string }
 ) {
   const cleanCode = referralCode?.toUpperCase()?.trim();
   if (!cleanCode) return { success: false, error: 'Missing referral code.' };
@@ -4980,20 +5001,36 @@ export async function recordAffiliateReferralInSupabase(
     return { success: false, error: 'Self-referral is not permitted.' };
   }
 
-  // Check if this lead or this email has already been locked in affiliate_referrals
-  const orFilters = [
-    lead.id && isValidUuid(lead.id) ? `lead_id.eq.${lead.id}` : null,
-    cleanEmail ? `referred_email.eq.${cleanEmail}` : null,
-  ].filter(Boolean);
+  const targetLeadId = lead.leadId && isValidUuid(lead.leadId)
+    ? lead.leadId
+    : (!lead.clientId && lead.id && isValidUuid(lead.id) ? lead.id : null);
+  const targetClientId = lead.clientId && isValidUuid(lead.clientId) ? lead.clientId : null;
 
+  // Check if this lead, client, or email has already been locked in affiliate_referrals
   let existingRef: any = null;
-  if (orFilters.length > 0) {
-    const { data: foundRef } = await supabase
+  if (targetLeadId) {
+    const { data: byLead } = await supabase
       .from('affiliate_referrals')
       .select('*')
-      .or(orFilters.join(','))
+      .eq('lead_id', targetLeadId)
       .maybeSingle();
-    existingRef = foundRef;
+    existingRef = byLead;
+  }
+  if (!existingRef && targetClientId) {
+    const { data: byClient } = await supabase
+      .from('affiliate_referrals')
+      .select('*')
+      .eq('client_id', targetClientId)
+      .maybeSingle();
+    existingRef = byClient;
+  }
+  if (!existingRef && cleanEmail) {
+    const { data: byEmail } = await supabase
+      .from('affiliate_referrals')
+      .select('*')
+      .eq('referred_email', cleanEmail)
+      .maybeSingle();
+    existingRef = byEmail;
   }
 
   if (existingRef) {
@@ -5006,7 +5043,8 @@ export async function recordAffiliateReferralInSupabase(
     .from('affiliate_referrals')
     .insert({
       affiliate_id: affiliate.id,
-      lead_id: lead.id && isValidUuid(lead.id) ? lead.id : null,
+      lead_id: targetLeadId,
+      client_id: targetClientId,
       referred_email: cleanEmail || null,
       status: 'Lead',
       is_locked: true,
@@ -5016,7 +5054,11 @@ export async function recordAffiliateReferralInSupabase(
     .single();
 
   if (refErr) {
-    console.error('Error recording affiliate referral in Supabase:', refErr);
+    console.error('Error recording affiliate referral in Supabase:', {
+      code: refErr.code,
+      message: refErr.message,
+      details: refErr.details,
+    });
     return { success: false, error: refErr.message };
   }
 
@@ -5748,6 +5790,10 @@ export async function acceptInvitationInSupabase(supabase: SupabaseClient, token
 // 13. Path A Direct Managed Services Purchase & Monthly Renewal Engine
 // ====================================================================
 
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
 export async function createDirectOrderInSupabase(
   supabase: SupabaseClient,
   data: {
@@ -5763,86 +5809,212 @@ export async function createDirectOrderInSupabase(
   }
 ) {
   const cleanEmail = data.email?.toLowerCase()?.trim();
-  if (!data.fullName?.trim() || !cleanEmail || !data.phone?.trim() || !data.packageId?.trim()) {
-    throw new Error('Full name, email, phone/WhatsApp number, and package selection are required.');
+  const cleanFullName = data.fullName?.trim();
+  const cleanPhone = data.phone?.trim();
+  const cleanPkgInput = data.packageId?.trim();
+
+  if (!cleanFullName || !cleanEmail || !cleanPhone || !cleanPkgInput) {
+    const validationErr: any = new Error('Full name, email, phone/WhatsApp number, and package selection are required.');
+    validationErr.isValidation = true;
+    throw validationErr;
   }
 
-  const packageCatalogue: Record<string, { name: string; priceCents: number }> = {
-    'hosting-essential': { name: 'Managed Hosting Essential', priceCents: 20000 },
-    'hosting-plus': { name: 'Managed Hosting Plus', priceCents: 100000 },
-    'hosting-enterprise': { name: 'Managed Hosting Enterprise', priceCents: 500000 },
-    'Managed Hosting': { name: 'Managed Hosting Essential', priceCents: 20000 },
-    'Website Care': { name: 'Managed Hosting Plus', priceCents: 100000 },
-    'Systems Management': { name: 'Managed Hosting Enterprise', priceCents: 500000 },
+  const packageCatalogue: Record<
+    string,
+    { canonicalId: 'hosting-essential' | 'hosting-plus' | 'hosting-enterprise'; name: string; priceCents: number; billingInterval: 'monthly' }
+  > = {
+    'hosting-essential': {
+      canonicalId: 'hosting-essential',
+      name: 'Managed Hosting Essential',
+      priceCents: 20000,
+      billingInterval: 'monthly',
+    },
+    'hosting-plus': {
+      canonicalId: 'hosting-plus',
+      name: 'Managed Hosting Plus',
+      priceCents: 100000,
+      billingInterval: 'monthly',
+    },
+    'hosting-enterprise': {
+      canonicalId: 'hosting-enterprise',
+      name: 'Managed Hosting Enterprise',
+      priceCents: 500000,
+      billingInterval: 'monthly',
+    },
+    'Managed Hosting': {
+      canonicalId: 'hosting-essential',
+      name: 'Managed Hosting Essential',
+      priceCents: 20000,
+      billingInterval: 'monthly',
+    },
+    'Website Care': {
+      canonicalId: 'hosting-plus',
+      name: 'Managed Hosting Plus',
+      priceCents: 100000,
+      billingInterval: 'monthly',
+    },
+    'Systems Management': {
+      canonicalId: 'hosting-enterprise',
+      name: 'Managed Hosting Enterprise',
+      priceCents: 500000,
+      billingInterval: 'monthly',
+    },
   };
 
-  const pkg = packageCatalogue[data.packageId] || packageCatalogue[data.packageId.trim()];
+  const pkg = packageCatalogue[cleanPkgInput];
   if (!pkg) {
-    throw new Error('Invalid or unrecognized Managed Services package selection.');
+    const validationErr: any = new Error('Invalid or unrecognized Managed Services package selection.');
+    validationErr.isValidation = true;
+    throw validationErr;
   }
 
   const subtotalCents = pkg.priceCents;
-  const vatRatePercent = 15;
-  const vatAmountCents = Math.round((subtotalCents * vatRatePercent) / 100);
-  const totalAmountCents = subtotalCents + vatAmountCents;
+  const vatRate = 15;
+  const vatCents = Math.round((subtotalCents * vatRate) / 100);
+  const totalCents = subtotalCents + vatCents;
+  const cleanBusinessName = data.businessName?.trim() || cleanFullName;
+  const cleanWebsiteUrl = data.websiteUrl?.trim() || null;
+  const cleanRequirements = data.requirements?.trim() || null;
 
-  // Check if existing client profile exists
-  const { data: existingClient } = await supabase
-    .from('client_profiles')
-    .select('id, business_name, contact_name, email')
-    .eq('email', cleanEmail)
-    .maybeSingle();
+  // 1. Resolve existing client_profiles row or create a 'pending_onboarding' client row.
+  //    public.invoices.client_id and public.payments.client_id are strictly NOT NULL UUIDs (Migration 0003).
+  const lookupClientByEmail = async () => {
+    const { data: exactClient, error: exactErr } = await supabase
+      .from('client_profiles')
+      .select('id, business_name, contact_name, email, status')
+      .eq('email', cleanEmail)
+      .maybeSingle();
 
-  let clientId = existingClient ? existingClient.id : null;
+    if (exactErr) {
+      console.error('[DirectOnboarding] Error querying client_profiles:', {
+        code: exactErr.code || null,
+        message: exactErr.message || null,
+      });
+    }
+    if (exactClient) return exactClient;
 
-  // Generate sequential invoice number
-  const { count: invCount } = await supabase.from('invoices').select('*', { count: 'exact', head: true });
-  const invoiceNum = `INV-${new Date().getFullYear()}-${String((invCount || 0) + 1).padStart(4, '0')}`;
-  const now = new Date().toISOString();
+    // Fallback case-insensitive match if query builder supports .ilike (for legacy mixed-case emails)
+    const clientQuery: any = supabase
+      .from('client_profiles')
+      .select('id, business_name, contact_name, email, status');
+    if (typeof clientQuery.ilike === 'function') {
+      const { data: ciClient } = await clientQuery
+        .ilike('email', escapeLikePattern(cleanEmail))
+        .maybeSingle();
+      if (ciClient && String(ciClient.email || '').toLowerCase().trim() === cleanEmail) {
+        return ciClient;
+      }
+    }
+    return null;
+  };
 
-  // Create invoice row
-  const { data: invoiceRow, error: invErr } = await supabase
-    .from('invoices')
-    .insert({
-      invoice_number: invoiceNum,
-      client_id: clientId,
-      issue_date: now.split('T')[0],
-      due_date: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-      currency: 'ZAR',
-      subtotal_cents: subtotalCents,
-      vat_rate_percent: vatRatePercent,
-      vat_amount_cents: vatAmountCents,
-      total_amount_cents: totalAmountCents,
-      amount_paid_cents: 0,
-      remaining_balance_cents: totalAmountCents,
-      status: 'Sent',
-      payment_terms: 'Due on Receipt',
-      banking_details: {
-        bankName: 'First National Bank (FNB)',
-        accountHolder: 'AVIO CLOUD (PTY) LTD',
-        accountNumber: '62849102914',
-        branchCode: '250655',
-        accountType: 'Commercial Cheque Account',
-        paymentReference: invoiceNum,
-      },
-    })
-    .select()
-    .single();
+  let clientRow = await lookupClientByEmail();
 
-  if (invErr) {
-    throw new Error(`Failed to generate invoice in Supabase: ${invErr.message}`);
+  if (!clientRow) {
+    const { data: insertedClient, error: clientInsertErr } = await supabase
+      .from('client_profiles')
+      .insert({
+        business_name: cleanBusinessName,
+        contact_name: cleanFullName,
+        email: cleanEmail,
+        phone: cleanPhone,
+        billing_address: {},
+        status: 'pending_onboarding',
+        currency: 'ZAR',
+      })
+      .select('id, business_name, contact_name, email, status')
+      .single();
+
+    if (clientInsertErr) {
+      if (clientInsertErr.code === '23505') {
+        clientRow = await lookupClientByEmail();
+      } else {
+        console.error('[DirectOnboarding] Failed to create pending_onboarding client_profiles row:', {
+          code: clientInsertErr.code || null,
+          message: clientInsertErr.message || null,
+          details: clientInsertErr.details || null,
+          hint: clientInsertErr.hint || null,
+        });
+        throw new Error(`Failed to initialize onboarding client profile: ${clientInsertErr.message}`);
+      }
+    } else {
+      clientRow = insertedClient;
+    }
   }
 
-  // Insert invoice line item
-  await supabase.from('invoice_items').insert({
-    invoice_id: invoiceRow.id,
-    description: `First Month — ${pkg.name} (${data.websiteUrl || 'Direct Order'})`,
-    quantity: 1,
-    unit_price_cents: subtotalCents,
-    total_cents: subtotalCents,
-  });
+  if (!clientRow || !isValidUuid(clientRow.id)) {
+    throw new Error('Failed to resolve valid client profile UUID for onboarding invoice.');
+  }
+  const clientId: string = clientRow.id;
 
-  // Check affiliate referral
+  // 2. Idempotent reuse of an existing recent active pending order + issued invoice for same client, package & website
+  try {
+    const recentCutoffIso = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    const pendingQuery: any = supabase
+      .from('direct_orders')
+      .select('*')
+      .eq('client_id', clientId)
+      .eq('package_id', pkg.canonicalId)
+      .eq('status', 'pending');
+
+    const orderedPending =
+      typeof pendingQuery.order === 'function'
+        ? await pendingQuery.order('created_at', { ascending: false }).limit(5)
+        : await pendingQuery.maybeSingle();
+
+    const pendingRows: any[] = Array.isArray(orderedPending?.data)
+      ? orderedPending.data
+      : orderedPending?.data
+        ? [orderedPending.data]
+        : [];
+
+    const matchingOrder = pendingRows.find((o: any) => {
+      const sameWebsite = (o.website_url || null) === cleanWebsiteUrl;
+      const createdAtMs = o.created_at ? new Date(o.created_at).getTime() : Date.now();
+      return sameWebsite && o.invoice_id && createdAtMs >= new Date(recentCutoffIso).getTime();
+    });
+
+    if (matchingOrder?.invoice_id) {
+      const existingInv = await getInvoiceByIdFromSupabase(supabase, matchingOrder.invoice_id);
+      const invStatusLower = String(existingInv?.status || '').toLowerCase();
+      if (
+        existingInv &&
+        invStatusLower === 'issued' &&
+        Number(existingInv.totalAmountCents) === totalCents &&
+        Number(existingInv.remainingBalanceCents) === totalCents
+      ) {
+        return {
+          success: true,
+          reused: true,
+          order: {
+            id: matchingOrder.id,
+            orderNumber: existingInv.invoiceNumber ? existingInv.invoiceNumber.replace(/^INV-/, 'ORD-') : `ORD-${matchingOrder.id.slice(0, 8)}`,
+            clientId,
+            client_id: clientId,
+            packageId: matchingOrder.package_id,
+            package_id: matchingOrder.package_id,
+            packageName: matchingOrder.package_name,
+            package_name: matchingOrder.package_name,
+            totalAmountCents: totalCents,
+            customerFullName: matchingOrder.contact_name,
+            customerBusinessName: matchingOrder.business_name,
+            customerEmail: matchingOrder.contact_email,
+            contact_email: matchingOrder.contact_email,
+            customerPhone: matchingOrder.contact_phone,
+            websiteUrl: matchingOrder.website_url,
+            invoiceId: existingInv.id,
+            invoice_id: existingInv.id,
+            status: matchingOrder.status,
+          },
+          invoice: existingInv,
+        };
+      }
+    }
+  } catch (reuseErr: any) {
+    console.warn('[DirectOnboarding] Non-fatal notice checking existing pending orders:', reuseErr?.message);
+  }
+
+  // 3. Resolve optional affiliate attribution before creating invoice metadata
   let affiliateId: string | null = null;
   const cleanRefCode = data.referralCode ? String(data.referralCode).toUpperCase().trim() : null;
   if (cleanRefCode) {
@@ -5852,64 +6024,222 @@ export async function createDirectOrderInSupabase(
       .eq('referral_code', cleanRefCode)
       .eq('status', 'Approved')
       .maybeSingle();
-    if (aff) affiliateId = aff.id;
+    if (aff?.id) affiliateId = aff.id;
   }
 
-  // Generate order number
-  const { count: ordCount } = await supabase.from('direct_orders').select('*', { count: 'exact', head: true });
-  const orderNum = `ORD-${new Date().getFullYear()}-${String((ordCount || 0) + 1).padStart(4, '0')}`;
+  // 4. Create canonical public.invoices row (Migration 0003) with 23505 invoice_number retry
+  const { count: invCount } = await supabase.from('invoices').select('*', { count: 'exact', head: true });
+  const currentYear = new Date().getFullYear();
+  const baseSeq = (invCount || 0) + 1;
+  const nowIso = new Date().toISOString();
+  const issueDate = nowIso.split('T')[0];
+  const dueDate = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
+  const orderNum = `ORD-${currentYear}-${String(baseSeq).padStart(4, '0')}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
+  let invoiceRow: any = null;
+  let invoiceNum = '';
+  let lastInvErr: any = null;
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    invoiceNum =
+      attempt === 0
+        ? `INV-${currentYear}-${String(baseSeq).padStart(4, '0')}`
+        : `INV-${currentYear}-${String(baseSeq).padStart(4, '0')}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
+    const { data: insertedInv, error: invErr } = await supabase
+      .from('invoices')
+      .insert({
+        invoice_number: invoiceNum,
+        client_id: clientId,
+        issue_date: issueDate,
+        due_date: dueDate,
+        currency: 'ZAR',
+        subtotal_cents: subtotalCents,
+        vat_rate: vatRate,
+        vat_cents: vatCents,
+        total_cents: totalCents,
+        remaining_balance_cents: totalCents,
+        status: 'issued',
+        banking_details: {
+          bankName: 'First National Bank (FNB)',
+          accountHolder: 'AVIO CLOUD (PTY) LTD',
+          accountNumber: '62849102914',
+          branchCode: '250655',
+          accountType: 'Commercial Cheque Account',
+          paymentReference: invoiceNum,
+        },
+        metadata: {
+          source: 'direct_onboarding',
+          orderNumber: orderNum,
+          packageId: pkg.canonicalId,
+          packageName: pkg.name,
+          paymentTerms: 'Due on Receipt',
+          ...(cleanRefCode ? { referralCode: cleanRefCode } : {}),
+          ...(affiliateId ? { affiliateId } : {}),
+          ...(cleanRequirements ? { requirements: cleanRequirements } : {}),
+        },
+      })
+      .select('*')
+      .single();
+
+    if (!invErr && insertedInv) {
+      invoiceRow = insertedInv;
+      lastInvErr = null;
+      break;
+    }
+
+    lastInvErr = invErr;
+    if (invErr?.code !== '23505') {
+      break;
+    }
+  }
+
+  if (lastInvErr || !invoiceRow || !isValidUuid(invoiceRow.id)) {
+    console.error('[DirectOnboarding] Failed to insert public.invoices row:', {
+      code: lastInvErr?.code || null,
+      message: lastInvErr?.message || null,
+      details: lastInvErr?.details || null,
+      hint: lastInvErr?.hint || null,
+      clientId,
+      packageId: pkg.canonicalId,
+    });
+    throw new Error(`Failed to generate invoice in Supabase: ${lastInvErr?.message || 'Unknown database error'}`);
+  }
+
+  // 5. Insert canonical public.invoice_items row (Migration 0003 uses amount_cents)
+  const { error: itemErr } = await supabase.from('invoice_items').insert({
+    invoice_id: invoiceRow.id,
+    description: `First Month — ${pkg.name} (${cleanWebsiteUrl || 'Direct Order'})`,
+    quantity: 1,
+    unit_price_cents: subtotalCents,
+    amount_cents: subtotalCents,
+  });
+
+  if (itemErr) {
+    console.error('[DirectOnboarding] Failed to insert public.invoice_items row:', {
+      code: itemErr.code || null,
+      message: itemErr.message || null,
+      details: itemErr.details || null,
+      hint: itemErr.hint || null,
+      invoiceId: invoiceRow.id,
+    });
+    try {
+      await supabase.from('invoices').delete().eq('id', invoiceRow.id);
+    } catch {}
+    throw new Error(`Failed to create invoice line item in Supabase: ${itemErr.message}`);
+  }
+
+  // 6. Insert canonical public.direct_orders row (Migration 0003)
+  const orderNotesParts = [
+    cleanRequirements,
+    cleanRefCode ? `Referral: ${cleanRefCode}` : null,
+  ].filter(Boolean);
 
   const { data: orderRow, error: ordErr } = await supabase
     .from('direct_orders')
     .insert({
-      order_number: orderNum,
-      package_id: data.packageId,
+      client_id: clientId,
+      package_id: pkg.canonicalId,
       package_name: pkg.name,
       package_price_cents: subtotalCents,
-      vat_amount_cents: vatAmountCents,
-      total_amount_cents: totalAmountCents,
-      customer_full_name: data.fullName.trim(),
-      customer_business_name: data.businessName?.trim() || null,
-      customer_email: cleanEmail,
-      customer_phone: data.phone.trim(),
-      website_url: data.websiteUrl?.trim() || null,
-      requirements: data.requirements?.trim() || null,
-      status: 'pending_payment',
+      billing_interval: pkg.billingInterval,
+      business_name: cleanBusinessName,
+      contact_name: cleanFullName,
+      contact_email: cleanEmail,
+      contact_phone: cleanPhone,
+      website_url: cleanWebsiteUrl,
+      notes: orderNotesParts.length > 0 ? orderNotesParts.join(' | ') : null,
+      status: 'pending',
       invoice_id: invoiceRow.id,
-      client_id: clientId,
-      affiliate_id: affiliateId,
-      referral_code: cleanRefCode,
     })
-    .select()
+    .select('*')
     .single();
 
-  if (ordErr) {
-    console.warn('Notice creating direct_orders row in Supabase:', ordErr.message);
+  if (ordErr || !orderRow || !isValidUuid(orderRow.id)) {
+    console.error('[DirectOnboarding] Failed to insert public.direct_orders row:', {
+      code: ordErr?.code || null,
+      message: ordErr?.message || null,
+      details: ordErr?.details || null,
+      hint: ordErr?.hint || null,
+      invoiceId: invoiceRow.id,
+      packageId: pkg.canonicalId,
+    });
+    try {
+      await supabase.from('invoices').delete().eq('id', invoiceRow.id);
+    } catch {}
+    throw new Error(`Failed to create onboarding order in Supabase: ${ordErr?.message || 'Unknown database error'}`);
   }
 
-  // Record referral click & attribution if referral code provided
-  if (cleanRefCode) {
-    await recordAffiliateReferralInSupabase(supabase, cleanRefCode, {
-      id: orderRow?.id || invoiceRow.id,
-      name: data.fullName.trim(),
-      email: cleanEmail,
-      service: pkg.name,
+  // 7. Link invoices.order_id to the newly created direct_orders row
+  const { error: linkErr } = await supabase
+    .from('invoices')
+    .update({ order_id: orderRow.id })
+    .eq('id', invoiceRow.id);
+
+  if (linkErr) {
+    console.warn('[DirectOnboarding] Notice linking invoices.order_id:', {
+      code: linkErr.code || null,
+      message: linkErr.message || null,
+      invoiceId: invoiceRow.id,
+      orderId: orderRow.id,
     });
+  }
+
+  // 8. Non-blocking affiliate referral attribution (pass clientId, NEVER orderId as lead_id)
+  if (cleanRefCode) {
+    try {
+      await recordAffiliateReferralInSupabase(supabase, cleanRefCode, {
+        clientId,
+        name: cleanFullName,
+        email: cleanEmail,
+        service: pkg.name,
+      });
+    } catch (refErr: any) {
+      console.warn('[DirectOnboarding] Notice attributing affiliate referral:', refErr?.message);
+    }
   }
 
   return {
     success: true,
-    order: orderRow || {
-      id: invoiceRow.id,
+    order: {
+      id: orderRow.id,
       orderNumber: orderNum,
-      packageName: pkg.name,
-      totalAmountCents,
+      clientId,
+      client_id: clientId,
+      packageId: orderRow.package_id,
+      package_id: orderRow.package_id,
+      packageName: orderRow.package_name,
+      package_name: orderRow.package_name,
+      totalAmountCents: totalCents,
+      customerFullName: orderRow.contact_name,
+      customerBusinessName: orderRow.business_name,
+      customerEmail: orderRow.contact_email,
+      contact_email: orderRow.contact_email,
+      customerPhone: orderRow.contact_phone,
+      websiteUrl: orderRow.website_url,
+      invoiceId: invoiceRow.id,
+      invoice_id: invoiceRow.id,
+      status: orderRow.status,
     },
     invoice: {
       id: invoiceRow.id,
       invoiceNumber: invoiceNum,
-      totalAmountCents,
+      invoice_number: invoiceNum,
+      clientId,
+      client_id: clientId,
+      orderId: orderRow.id,
+      order_id: orderRow.id,
+      clientBusiness: cleanBusinessName,
+      clientContact: cleanFullName,
       recipientEmail: cleanEmail,
+      currency: 'ZAR',
+      subtotalCents,
+      vatRatePercent: vatRate,
+      vatAmountCents: vatCents,
+      totalAmountCents: totalCents,
+      remainingBalanceCents: totalCents,
+      status: invoiceRow.status,
+      bankingDetails: invoiceRow.banking_details,
     },
   };
 }
@@ -5931,17 +6261,29 @@ export async function fulfillDirectOrderOnPaymentInSupabase(
   const now = new Date().toISOString();
   const cleanEmail = (order.contact_email || order.customer_email || '').toLowerCase().trim();
 
-  // 1. Match or Create Client Profile
+  // 1. Match, Upgrade ('pending_onboarding' -> 'active'), or Create Client Profile
   let clientId = order.client_id;
-  if (!clientId) {
+  if (clientId) {
+    await supabase
+      .from('client_profiles')
+      .update({ status: 'active', updated_at: now })
+      .eq('id', clientId)
+      .eq('status', 'pending_onboarding');
+  } else {
     const { data: existingClient } = await supabase
       .from('client_profiles')
-      .select('id')
+      .select('id, status')
       .eq('email', cleanEmail)
       .maybeSingle();
 
     if (existingClient) {
       clientId = existingClient.id;
+      if (existingClient.status === 'pending_onboarding') {
+        await supabase
+          .from('client_profiles')
+          .update({ status: 'active', updated_at: now })
+          .eq('id', clientId);
+      }
     } else {
       const { data: newClient, error: cErr } = await supabase
         .from('client_profiles')
@@ -5989,13 +6331,12 @@ export async function fulfillDirectOrderOnPaymentInSupabase(
     .select('id')
     .single();
 
-  // 4. Update Direct Order
+  // 4. Update Direct Order (strictly canonical Migration 0003 columns)
   await supabase
     .from('direct_orders')
     .update({
       status: 'completed',
       client_id: clientId,
-      service_id: newService?.id || null,
       updated_at: now,
     })
     .eq('id', order.id);
