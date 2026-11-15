@@ -2,7 +2,8 @@ import express, { Request, Response } from 'express';
 import dotenv from 'dotenv';
 import { portalRouter } from './portalRoutes.js';
 import { dbManager } from './db.js';
-import { getSupabaseAdmin, isSupabaseConfigured, isSupabasePrivilegedConfigured } from './supabase.js';
+import { getSupabaseAdmin, getSupabaseClient, isSupabaseConfigured, isSupabasePrivilegedConfigured } from './supabase.js';
+import { listPublicServicePackagesFromSupabase } from './packagesService.js';
 import { contactLimiter, designLimiter, managementLimiter } from './rateLimiter.js';
 import {
   recordAffiliateReferralInSupabase,
@@ -1057,6 +1058,38 @@ export async function handleServiceChargeTokenRequest(
   }
 }
 
+export async function handleListPublicServicePackagesRequest(
+  _req: Request,
+  res: Response,
+  deps?: ServicePaymentHandlerDeps
+) {
+  try {
+    const supabase =
+      deps && 'supabaseAdmin' in deps
+        ? deps.supabaseAdmin
+        : getSupabaseAdmin() || getSupabaseClient();
+
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Authoritative service pricing database is unavailable.',
+      });
+    }
+
+    const packages = await listPublicServicePackagesFromSupabase(supabase);
+    return res.status(200).json({
+      success: true,
+      packages,
+    });
+  } catch (err: any) {
+    console.error('[PublicServicePackages] Failed to load active packages from Supabase:', err?.message || err);
+    return res.status(500).json({
+      success: false,
+      error: err?.message || 'Unable to load active service packages.',
+    });
+  }
+}
+
 export function createExpressApp() {
   const app = express();
 
@@ -1277,8 +1310,12 @@ export function createExpressApp() {
   });
 
   // ====================================================================
-  // Path A: Direct Managed Services Package Purchase Endpoint
+  // Path A: Public Service Packages Catalogue & Direct Onboarding Checkout
   // ====================================================================
+  app.get('/api/services/packages', (req, res) => {
+    return handleListPublicServicePackagesRequest(req, res);
+  });
+
   app.post('/api/services/checkout-direct', managementLimiter, (req, res) => {
     return handleDirectCheckoutRequest(req, res);
   });

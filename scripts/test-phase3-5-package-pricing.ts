@@ -1,0 +1,1056 @@
+process.env.NODE_ENV = 'test';
+
+import crypto from 'node:crypto';
+import type { AddressInfo } from 'node:net';
+import { createExpressApp } from '../server/app.js';
+import { setSupabaseAdminOverrideForTests } from '../server/supabase.js';
+import {
+  calculatePackageFinancials,
+  calculateVatCents,
+  parseVatBasisPoints,
+} from '../server/packagesService.js';
+
+let passed = 0;
+let failed = 0;
+
+function check(condition: boolean, name: string, detail?: string) {
+  if (condition) {
+    console.log(`  [PASS] ${name}`);
+    passed++;
+  } else {
+    console.error(`  [FAIL] ${name}${detail ? ` — ${detail}` : ''}`);
+    failed++;
+  }
+}
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const CANONICAL_COLUMNS: Record<string, Set<string>> = {
+  client_profiles: new Set([
+    'id', 'user_id', 'business_name', 'contact_name', 'email', 'phone',
+    'vat_number', 'billing_address', 'status', 'currency', 'created_at', 'updated_at',
+  ]),
+  service_packages: new Set([
+    'id', 'name', 'category', 'description', 'subtotal_cents', 'vat_rate',
+    'total_cents', 'billing_interval', 'features', 'is_active', 'display_order',
+    'created_at', 'updated_at',
+  ]),
+  invoices: new Set([
+    'id', 'client_id', 'order_id', 'invoice_number', 'subtotal_cents', 'vat_rate',
+    'vat_cents', 'total_cents', 'remaining_balance_cents', 'currency', 'status',
+    'issue_date', 'due_date', 'paid_at', 'payment_method', 'banking_details',
+    'metadata', 'created_at', 'updated_at',
+  ]),
+  invoice_items: new Set([
+    'id', 'invoice_id', 'description', 'quantity', 'unit_price_cents', 'amount_cents', 'created_at',
+  ]),
+  direct_orders: new Set([
+    'id', 'client_id', 'package_id', 'package_name', 'package_price_cents', 'billing_interval',
+    'business_name', 'contact_name', 'contact_email', 'contact_phone', 'website_url',
+    'notes', 'status', 'invoice_id', 'created_at', 'updated_at',
+  ]),
+  checkout_sessions: new Set([
+    'id', 'session_reference', 'client_id', 'order_id', 'invoice_id', 'amount_cents',
+    'currency', 'status', 'authorization_url', 'expires_at', 'metadata', 'created_at', 'updated_at',
+  ]),
+  payments: new Set([
+    'id', 'invoice_id', 'client_id', 'amount_cents', 'currency', 'gateway',
+    'gateway_reference', 'gateway_channel', 'payment_status', 'paid_at', 'raw_payload', 'created_at',
+  ]),
+  management_services: new Set([
+    'id', 'client_id', 'package_id', 'service_type', 'service_status', 'agreed_price_cents',
+    'package_price_cents', 'billing_interval', 'billing_frequency', 'domain', 'start_date',
+    'next_renewal_date', 'metadata', 'created_at', 'updated_at',
+  ]),
+  client_invitations: new Set([
+    'id', 'client_id', 'email', 'invitation_token', 'status', 'expires_at', 'accepted_at', 'created_by', 'created_at',
+  ]),
+  audit_logs: new Set([
+    'id', 'actor_id', 'actor_name', 'actor_role', 'category', 'target_type', 'target_id',
+    'action', 'description', 'metadata', 'ip_address', 'created_at',
+  ]),
+  notifications: new Set([
+    'id', 'user_id', 'client_id', 'affiliate_id', 'role', 'type', 'title', 'message', 'link', 'is_read', 'created_at',
+  ]),
+};
+
+function createCanonicalSupabaseMock() {
+  const nowIso = '2026-10-01T10:00:00.000Z';
+  const existingClientId = '11111111-1111-4111-8111-111111111111';
+  const legacySubscriptionId = '22222222-2222-4222-8222-222222222222';
+  const customBuildInvoiceId = '33333333-3333-4333-8333-333333333333';
+
+  const state: Record<string, any[]> = {
+    service_packages: [
+      {
+        id: 'hosting-essential',
+        name: 'Managed Hosting Essential',
+        category: 'hosting',
+        description: 'High-speed cloud hosting environment, automated SSL, offsite backups.',
+        subtotal_cents: 20000,
+        vat_rate: 15,
+        total_cents: 23000,
+        billing_interval: 'monthly',
+        features: ['Fast NVMe hosting', 'Automated SSL', 'Daily backups'],
+        is_active: true,
+        display_order: 1,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      {
+        id: 'hosting-plus',
+        name: 'Managed Hosting Plus (Website Care)',
+        category: 'care',
+        description: 'Managed hosting plus routine updates, content edits, and support.',
+        subtotal_cents: 100000,
+        vat_rate: 15,
+        total_cents: 115000,
+        billing_interval: 'monthly',
+        features: ['Everything in Essential', 'Routine updates', 'Priority support'],
+        is_active: true,
+        display_order: 2,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      {
+        id: 'hosting-enterprise',
+        name: 'Managed Hosting Enterprise',
+        category: 'hosting',
+        description: 'Tailored infrastructure care for custom platforms and APIs.',
+        subtotal_cents: 500000,
+        vat_rate: 15,
+        total_cents: 575000,
+        billing_interval: 'monthly',
+        features: ['Dedicated resources', 'DB monitoring', 'Emergency SLA'],
+        is_active: true,
+        display_order: 3,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      {
+        id: 'custom-build',
+        name: 'Custom Cloud Application & Engineering',
+        category: 'custom',
+        description: 'Bespoke cloud architecture and custom web applications.',
+        subtotal_cents: 500000,
+        vat_rate: 15,
+        total_cents: 575000,
+        billing_interval: 'once_off',
+        features: ['Bespoke architecture', 'API integration'],
+        is_active: true,
+        display_order: 4,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      {
+        id: 'legacy-archive-pkg',
+        name: 'Legacy Archived Plan',
+        category: 'hosting',
+        description: 'Retired plan hidden from public checkout.',
+        subtotal_cents: 15000,
+        vat_rate: 15,
+        total_cents: 17250,
+        billing_interval: 'monthly',
+        features: ['Legacy tier'],
+        is_active: false,
+        display_order: 99,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    ],
+    client_profiles: [
+      {
+        id: existingClientId,
+        user_id: null,
+        business_name: 'Legacy Partner Corp',
+        contact_name: 'Sarah Mokoena',
+        email: 'sarah@legacypartner.co.za',
+        phone: '+27 82 555 0101',
+        status: 'active',
+        currency: 'ZAR',
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    ],
+    management_services: [
+      {
+        id: legacySubscriptionId,
+        client_id: existingClientId,
+        package_id: 'hosting-essential',
+        service_type: 'Managed Hosting Essential',
+        service_status: 'active',
+        agreed_price_cents: 20000,
+        package_price_cents: 20000,
+        billing_interval: 'monthly',
+        billing_frequency: 'monthly',
+        domain: 'legacypartner.co.za',
+        start_date: '2026-01-01',
+        next_renewal_date: '2026-11-01',
+        metadata: {},
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    ],
+    invoices: [
+      {
+        id: customBuildInvoiceId,
+        client_id: existingClientId,
+        order_id: null,
+        invoice_number: 'INV-2026-0001',
+        subtotal_cents: 500000,
+        vat_rate: 15,
+        vat_cents: 75000,
+        total_cents: 575000,
+        remaining_balance_cents: 575000,
+        currency: 'ZAR',
+        status: 'issued',
+        issue_date: '2026-09-01',
+        due_date: '2026-09-08',
+        metadata: { packageIds: ['custom-build'] },
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    ],
+    invoice_items: [
+      {
+        id: crypto.randomUUID(),
+        invoice_id: customBuildInvoiceId,
+        description: 'Custom Cloud Application & Engineering',
+        quantity: 1,
+        unit_price_cents: 500000,
+        amount_cents: 500000,
+        created_at: nowIso,
+      },
+    ],
+    direct_orders: [],
+    checkout_sessions: [],
+    payments: [],
+    client_invitations: [],
+    affiliates: [],
+    affiliate_referrals: [],
+    affiliate_commissions: [],
+    audit_logs: [],
+    notifications: [],
+  };
+
+  function validateColumns(table: string, row: Record<string, any>): { code: string; message: string } | null {
+    const allowed = CANONICAL_COLUMNS[table];
+    if (!allowed) return null;
+    for (const key of Object.keys(row)) {
+      if (!allowed.has(key)) {
+        return {
+          code: 'PGRST204',
+          message: `Could not find the '${key}' column of '${table}' in the schema cache`,
+        };
+      }
+    }
+    return null;
+  }
+
+  function validateAndInsert(table: string, payload: Record<string, any>) {
+    const colErr = validateColumns(table, payload);
+    if (colErr) return { data: null, error: colErr };
+
+    const ts = new Date().toISOString();
+    const row: Record<string, any> = {
+      ...(table === 'service_packages' ? {} : { id: crypto.randomUUID() }),
+      created_at: ts,
+      updated_at: ts,
+      ...payload,
+    };
+
+    if (table === 'service_packages') {
+      if (!row.id || !row.name || !row.category || !row.description) {
+        return { data: null, error: { code: '23502', message: 'null value in service_packages violates not-null constraint' } };
+      }
+      if (!['hosting', 'care', 'design', 'custom'].includes(row.category)) {
+        return { data: null, error: { code: '23514', message: 'violates service_packages_category_check' } };
+      }
+      if (!['monthly', 'annual', 'once_off'].includes(row.billing_interval)) {
+        return { data: null, error: { code: '23514', message: 'violates service_packages_billing_interval_check' } };
+      }
+      if (state.service_packages.some((p) => p.id === row.id)) {
+        return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "service_packages_pkey"' } };
+      }
+    }
+
+    if (table === 'invoices') {
+      if (!row.client_id || !UUID_REGEX.test(row.client_id)) {
+        return { data: null, error: { code: '23502', message: 'null value in column "client_id" of invoices' } };
+      }
+      if (!['draft', 'issued', 'paid', 'overdue', 'cancelled', 'refunded'].includes(row.status)) {
+        return { data: null, error: { code: '23514', message: `violates invoices_status_check (got "${row.status}")` } };
+      }
+    }
+
+    if (table === 'direct_orders') {
+      if (!row.package_id || !state.service_packages.some((p) => p.id === row.package_id)) {
+        return { data: null, error: { code: '23503', message: 'violates direct_orders_package_id_fkey' } };
+      }
+    }
+
+    if (table === 'management_services') {
+      if (row.package_id && !state.service_packages.some((p) => p.id === row.package_id)) {
+        return { data: null, error: { code: '23503', message: 'violates management_services_package_id_fkey' } };
+      }
+      if (!['monthly', 'annual', 'quarterly'].includes(row.billing_interval)) {
+        return { data: null, error: { code: '23514', message: `violates management_services_billing_interval_check (got "${row.billing_interval}")` } };
+      }
+    }
+
+    if (table === 'audit_logs') {
+      delete row.updated_at;
+    }
+
+    if (!state[table]) state[table] = [];
+    state[table].push(row);
+    return { data: row, error: null };
+  }
+
+  function validateAndUpdate(table: string, patch: Record<string, any>, matched: any[]) {
+    const colErr = validateColumns(table, patch);
+    if (colErr) return { data: null, error: colErr };
+
+    for (const r of matched) {
+      if (table === 'service_packages') {
+        if (patch.category && !['hosting', 'care', 'design', 'custom'].includes(patch.category)) {
+          return { data: null, error: { code: '23514', message: 'violates service_packages_category_check' } };
+        }
+        if (patch.billing_interval && !['monthly', 'annual', 'once_off'].includes(patch.billing_interval)) {
+          return { data: null, error: { code: '23514', message: 'violates service_packages_billing_interval_check' } };
+        }
+      }
+      Object.assign(r, patch);
+    }
+    return { data: matched, error: null };
+  }
+
+  const client: any = {
+    from: (table: string) => {
+      const filters: Array<(r: any) => boolean> = [];
+      let selectOpts: any = null;
+      let selectCols = '*';
+      const orderSpecs: Array<{ col: string; ascending: boolean }> = [];
+      let limitVal: number | null = null;
+      let pendingOp: 'select' | 'insert' | 'update' | 'delete' = 'select';
+      let opPayload: any = null;
+
+      const execute = async (): Promise<{ data: any; error: any; count?: number }> => {
+        const rows = state[table] || [];
+
+        if (pendingOp === 'insert') {
+          const items = Array.isArray(opPayload) ? opPayload : [opPayload];
+          const inserted: any[] = [];
+          for (const item of items) {
+            const res = validateAndInsert(table, item);
+            if (res.error) return { data: null, error: res.error };
+            inserted.push(res.data);
+          }
+          return { data: Array.isArray(opPayload) ? inserted : inserted[0], error: null };
+        }
+
+        const matched = rows.filter((r) => filters.every((fn) => fn(r)));
+
+        if (pendingOp === 'update') {
+          const res = validateAndUpdate(table, opPayload, matched);
+          if (res.error) return { data: null, error: res.error };
+          return { data: res.data, error: null };
+        }
+
+        if (pendingOp === 'delete') {
+          if (table === 'service_packages') {
+            for (const target of matched) {
+              const usedInServices = state.management_services.some((s) => s.package_id === target.id);
+              const usedInOrders = state.direct_orders.some((o) => o.package_id === target.id);
+              if (usedInServices || usedInOrders) {
+                return {
+                  data: null,
+                  error: {
+                    code: '23503',
+                    message: 'update or delete on table "service_packages" violates foreign key constraint',
+                  },
+                };
+              }
+            }
+          }
+          state[table] = rows.filter((r) => !filters.every((fn) => fn(r)));
+          return { data: matched, error: null };
+        }
+
+        if (selectOpts?.count === 'exact' && selectOpts?.head) {
+          return { data: null, error: null, count: matched.length };
+        }
+
+        let result = [...matched];
+        if (orderSpecs.length > 0) {
+          result.sort((a, b) => {
+            for (const spec of orderSpecs) {
+              if (a[spec.col] === b[spec.col]) continue;
+              return spec.ascending
+                ? a[spec.col] > b[spec.col] ? 1 : -1
+                : a[spec.col] < b[spec.col] ? 1 : -1;
+            }
+            return 0;
+          });
+        }
+        if (limitVal !== null) {
+          result = result.slice(0, limitVal);
+        }
+
+        if (table === 'invoices' && selectCols.includes('client_profiles')) {
+          result = result.map((inv) => ({
+            ...inv,
+            client_profiles: state.client_profiles.find((c) => c.id === inv.client_id) || null,
+            invoice_items: state.invoice_items.filter((it) => it.invoice_id === inv.id),
+          }));
+        }
+
+        return { data: result, error: null };
+      };
+
+      const qb: any = {
+        select: (cols = '*', opts?: any) => {
+          selectCols = cols;
+          if (opts) selectOpts = opts;
+          return qb;
+        },
+        insert: (data: any) => {
+          pendingOp = 'insert';
+          opPayload = data;
+          return qb;
+        },
+        update: (patch: any) => {
+          pendingOp = 'update';
+          opPayload = patch;
+          return qb;
+        },
+        delete: () => {
+          pendingOp = 'delete';
+          return qb;
+        },
+        eq: (col: string, val: any) => {
+          filters.push((r) => r[col] === val);
+          return qb;
+        },
+        ilike: (col: string, pattern: string) => {
+          const unescaped = pattern.replace(/\\(.)/g, '$1').toLowerCase();
+          filters.push((r) => String(r[col] || '').toLowerCase() === unescaped);
+          return qb;
+        },
+        gt: (col: string, val: any) => {
+          filters.push((r) => String(r[col] || '') > String(val));
+          return qb;
+        },
+        contains: (col: string, obj: Record<string, any>) => {
+          filters.push((r) => {
+            const target = r[col] || {};
+            return Object.entries(obj).every(([k, v]) => target[k] === v);
+          });
+          return qb;
+        },
+        order: (col: string, opts?: { ascending?: boolean }) => {
+          orderSpecs.push({ col, ascending: opts?.ascending !== false });
+          return qb;
+        },
+        limit: (n: number) => {
+          limitVal = n;
+          return qb;
+        },
+        maybeSingle: async () => {
+          const res = await execute();
+          if (res.error) return { data: null, error: res.error };
+          const row = Array.isArray(res.data) ? res.data[0] || null : res.data || null;
+          return { data: row, error: null };
+        },
+        single: async () => {
+          const res = await execute();
+          if (res.error) return { data: null, error: res.error };
+          const row = Array.isArray(res.data) ? res.data[0] || null : res.data || null;
+          return row ? { data: row, error: null } : { data: null, error: { code: 'PGRST116', message: 'Row not found' } };
+        },
+        then: (resolve: any, reject: any) => execute().then(resolve, reject),
+      };
+
+      return qb;
+    },
+  };
+
+  return { client, state, existingClientId, legacySubscriptionId, customBuildInvoiceId };
+}
+
+async function runTests() {
+  console.log('\n============================================================');
+  console.log('AVIO CLOUD Phase 3.5: Service & Package Pricing Manager Tests');
+  console.log('============================================================\n');
+
+  // -------------------------------------------------------------------------
+  // 1. Unit Tests: Integer Cents & Basis Points VAT Calculations
+  // -------------------------------------------------------------------------
+  console.log('1. Pure Integer-Cents & VAT Basis-Points Math');
+  check(parseVatBasisPoints(15) === 1500, 'parseVatBasisPoints(15) === 1500');
+  check(parseVatBasisPoints(15.5) === 1550, 'parseVatBasisPoints(15.5) === 1550');
+  check(parseVatBasisPoints(0) === 0, 'parseVatBasisPoints(0) === 0');
+  check(calculateVatCents(19999, 15) === 3000, 'calculateVatCents(19999, 15) === 3000');
+  const fin = calculatePackageFinancials(100000, 15);
+  check(
+    fin.subtotalCents === 100000 && fin.vatCents === 15000 && fin.totalCents === 115000,
+    'calculatePackageFinancials(100000, 15) -> 115000 exact'
+  );
+  const finZero = calculatePackageFinancials(25000, 0);
+  check(
+    finZero.vatCents === 0 && finZero.totalCents === 25000,
+    'calculatePackageFinancials(25000, 0) -> 0 VAT exempt exact'
+  );
+  const finHalfPct = calculatePackageFinancials(100000, 15.5);
+  check(
+    finHalfPct.vatCents === 15500 && finHalfPct.totalCents === 115500,
+    'calculatePackageFinancials(100000, 15.5) -> 115500 exact'
+  );
+
+  // Boot real Express server over loopback ephemeral port
+  const originalFetch = globalThis.fetch;
+  let lastPaystackInitAmountKobo: number | null = null;
+  let lastPaystackInitReference: string | null = null;
+
+  const mock = createCanonicalSupabaseMock();
+  setSupabaseAdminOverrideForTests(null);
+
+  const app = createExpressApp();
+  const server = await new Promise<import('node:http').Server>((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  const port = (server.address() as AddressInfo).port;
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  // Intercept Paystack outbound calls only while letting localhost API calls through
+  globalThis.fetch = (async (input: any, init?: any) => {
+    const url = typeof input === 'string' ? input : input?.url || '';
+    if (url.startsWith('https://api.paystack.co/transaction/initialize')) {
+      const parsedBody = init?.body ? JSON.parse(String(init.body)) : {};
+      lastPaystackInitAmountKobo = Number(parsedBody.amount ?? 0);
+      lastPaystackInitReference = parsedBody.reference || `AVIO_TEST_${Date.now()}`;
+      return new Response(
+        JSON.stringify({
+          status: true,
+          message: 'Authorization URL created',
+          data: {
+            authorization_url: `https://checkout.paystack.com/${lastPaystackInitReference}`,
+            access_code: 'test_access_code',
+            reference: lastPaystackInitReference,
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return originalFetch(input, init);
+  }) as typeof fetch;
+
+  try {
+    // -------------------------------------------------------------------------
+    // 2. Fail-Closed 503 Behavior When Supabase Unavailable
+    // -------------------------------------------------------------------------
+    console.log('\n2. Fail-Closed 503 When Authoritative DB Unavailable');
+    {
+      const pub503 = await originalFetch(`${baseUrl}/api/services/packages`);
+      check(pub503.status === 503, `GET /api/services/packages returns 503 when DB unavailable (got ${pub503.status})`);
+
+      const adm503 = await originalFetch(`${baseUrl}/api/portal/admin/packages`, {
+        headers: { Authorization: 'Bearer test_auth_admin' },
+      });
+      check(adm503.status === 503, `GET /api/portal/admin/packages returns 503 when DB unavailable (got ${adm503.status})`);
+    }
+
+    // Activate canonical Supabase mock
+    setSupabaseAdminOverrideForTests(mock.client);
+
+    // -------------------------------------------------------------------------
+    // 3. RBAC & Authentication Enforcement
+    // -------------------------------------------------------------------------
+    console.log('\n3. Authentication & Admin RBAC Enforcement');
+    {
+      const unauthGet = await originalFetch(`${baseUrl}/api/portal/admin/packages`);
+      check(unauthGet.status === 401, `Unauthenticated GET /api/portal/admin/packages rejected with 401 (got ${unauthGet.status})`);
+
+      const unauthPost = await originalFetch(`${baseUrl}/api/portal/admin/packages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: 'unauth-pkg', name: 'X', category: 'hosting', description: 'X', subtotalCents: 1000, vatRate: 15, billingInterval: 'monthly' }),
+      });
+      check(unauthPost.status === 401, `Unauthenticated POST /api/portal/admin/packages rejected with 401`);
+
+      const clientForbidden = await originalFetch(`${baseUrl}/api/portal/admin/packages`, {
+        headers: { Authorization: 'Bearer test_auth_client' },
+      });
+      check(clientForbidden.status === 403, `Client token rejected on admin packages with 403 (got ${clientForbidden.status})`);
+
+      const affForbidden = await originalFetch(`${baseUrl}/api/portal/admin/packages`, {
+        headers: { Authorization: 'Bearer test_affiliate_token_partner@test.com' },
+      });
+      check(affForbidden.status === 403, `Affiliate token rejected on admin packages with 403 (got ${affForbidden.status})`);
+
+      const inactiveAdminForbidden = await originalFetch(`${baseUrl}/api/portal/admin/packages`, {
+        headers: { Authorization: 'Bearer test_auth_inactive_admin' },
+      });
+      check(inactiveAdminForbidden.status === 403, `Inactive admin token rejected with 403 (got ${inactiveAdminForbidden.status})`);
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Public Package Catalogue Endpoint
+    // -------------------------------------------------------------------------
+    console.log('\n4. Public GET /api/services/packages Filtering & Hygiene');
+    {
+      const pubRes = await originalFetch(`${baseUrl}/api/services/packages`);
+      const pubJson = await pubRes.json();
+      check(pubRes.status === 200 && pubJson.success === true, 'GET /api/services/packages returns 200');
+      check(
+        pubJson.packages.length === 4 && !pubJson.packages.some((p: any) => p.id === 'legacy-archive-pkg'),
+        'Public catalogue returns only active packages and excludes inactive packages'
+      );
+      check(
+        pubJson.packages.every((p: any) => !('referenceCounts' in p)),
+        'Public catalogue strips internal referenceCounts metadata'
+      );
+      check(
+        pubJson.packages[0]?.id === 'hosting-essential' && pubJson.packages[0]?.subtotalCents === 20000,
+        'Public catalogue sorted by displayOrder with exact subtotalCents'
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. Validation & Admin Package CRUD + Audit Trail
+    // -------------------------------------------------------------------------
+    console.log('\n5. Input Validation, CRUD Lifecycle & Immediate Public Sync');
+    {
+      const badFloatRes = await originalFetch(`${baseUrl}/api/portal/admin/packages`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: 'bad-float',
+          name: 'Bad Float',
+          category: 'hosting',
+          description: 'Invalid price type',
+          subtotalCents: 199.5,
+          vatRate: 15,
+          billingInterval: 'monthly',
+        }),
+      });
+      check(badFloatRes.status === 400, `Float subtotalCents rejected with 400 (got ${badFloatRes.status})`);
+
+      const badVatRes = await originalFetch(`${baseUrl}/api/portal/admin/packages`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: 'bad-vat',
+          name: 'Bad VAT',
+          category: 'hosting',
+          description: 'Invalid VAT',
+          subtotalCents: 10000,
+          vatRate: 150,
+          billingInterval: 'monthly',
+        }),
+      });
+      check(badVatRes.status === 400, `Out-of-range vatRate > 100 rejected with 400 (got ${badVatRes.status})`);
+
+      const badSlugRes = await originalFetch(`${baseUrl}/api/portal/admin/packages`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: 'Invalid Slug!',
+          name: 'Invalid Slug',
+          category: 'hosting',
+          description: 'Bad slug',
+          subtotalCents: 10000,
+          vatRate: 15,
+          billingInterval: 'monthly',
+        }),
+      });
+      check(badSlugRes.status === 400, `Invalid package slug rejected with 400 (got ${badSlugRes.status})`);
+
+      // Create valid new package
+      const createRes = await originalFetch(`${baseUrl}/api/portal/admin/packages`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: 'hosting-pro',
+          name: 'Managed Hosting Pro',
+          category: 'hosting',
+          description: 'Dedicated high-throughput managed cloud tier.',
+          subtotalCents: 250000,
+          vatRate: 15,
+          billingInterval: 'monthly',
+          features: ['Dedicated vCPU', 'Hourly Snapshots'],
+          isActive: true,
+          displayOrder: 5,
+        }),
+      });
+      const createJson = await createRes.json();
+      check(
+        createRes.status === 201 && createJson.package?.totalCents === 287500,
+        `Created hosting-pro (201) with exact totalCents=287500 (got ${createJson.package?.totalCents})`
+      );
+
+      // Duplicate slug rejection -> 409
+      const dupRes = await originalFetch(`${baseUrl}/api/portal/admin/packages`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: 'hosting-pro',
+          name: 'Duplicate Hosting Pro',
+          category: 'hosting',
+          description: 'Duplicate',
+          subtotalCents: 250000,
+          vatRate: 15,
+          billingInterval: 'monthly',
+        }),
+      });
+      check(dupRes.status === 409, `Duplicate slug returns 409 Conflict (got ${dupRes.status})`);
+
+      // Public API immediately exposes new package
+      const pubAfterCreate = await (await originalFetch(`${baseUrl}/api/services/packages`)).json();
+      check(
+        pubAfterCreate.packages.some((p: any) => p.id === 'hosting-pro' && p.totalCents === 287500),
+        'Newly created package appears immediately on GET /api/services/packages'
+      );
+
+      // Update package via PUT (zero VAT)
+      const putRes = await originalFetch(`${baseUrl}/api/portal/admin/packages/hosting-pro`, {
+        method: 'PUT',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subtotalCents: 19999,
+          vatRate: 0,
+          billingInterval: 'annual',
+        }),
+      });
+      const putJson = await putRes.json();
+      check(
+        putRes.status === 200 &&
+          putJson.package?.totalCents === 19999 &&
+          putJson.package?.billingInterval === 'annual',
+        'PUT update sets zero VAT & annual interval accurately'
+      );
+
+      // Deactivate hosting-pro
+      const deactRes = await originalFetch(`${baseUrl}/api/portal/admin/packages/hosting-pro/status`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: false }),
+      });
+      const deactJson = await deactRes.json();
+      check(deactRes.status === 200 && deactJson.package?.isActive === false, 'Deactivate status endpoint succeeds');
+
+      const pubAfterDeact = await (await originalFetch(`${baseUrl}/api/services/packages`)).json();
+      check(
+        !pubAfterDeact.packages.some((p: any) => p.id === 'hosting-pro'),
+        'Deactivated package immediately disappears from public GET /api/services/packages'
+      );
+
+      // Checkout referencing inactive package must be rejected cleanly
+      const inactiveCheckoutRes = await originalFetch(`${baseUrl}/api/services/checkout-direct`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          packageId: 'hosting-pro',
+          fullName: 'Inactive Test',
+          email: 'inactive.test@example.co.za',
+          phone: '+27 83 111 2222',
+        }),
+      });
+      check(
+        inactiveCheckoutRes.status === 400,
+        `Checkout for inactive package rejected cleanly (got ${inactiveCheckoutRes.status})`
+      );
+
+      // Invoice creation referencing inactive package must be rejected cleanly
+      const inactiveInvRes = await originalFetch(`${baseUrl}/api/portal/admin/invoices`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clientId: mock.existingClientId,
+          items: [{ packageId: 'hosting-pro', quantity: 1 }],
+          status: 'issued',
+        }),
+      });
+      check(
+        inactiveInvRes.status === 400,
+        `Invoice creation referencing inactive package rejected cleanly with 400 (got ${inactiveInvRes.status})`
+      );
+
+      // Reactivate hosting-pro
+      const reactRes = await originalFetch(`${baseUrl}/api/portal/admin/packages/hosting-pro/status`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: true }),
+      });
+      check(reactRes.status === 200 && (await reactRes.json()).package?.isActive === true, 'Reactivation restores package');
+
+      // Delete unreferenced package -> 200
+      const delOkRes = await originalFetch(`${baseUrl}/api/portal/admin/packages/hosting-pro`, {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer test_auth_admin' },
+      });
+      check(delOkRes.status === 200, `Deleting unreferenced package succeeds with 200 (got ${delOkRes.status})`);
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. Public Checkout + Paystack Init Live Sync & Historical Order Preservation
+    // -------------------------------------------------------------------------
+    console.log('\n6. Checkout & Paystack Live Pricing + Historical Invoice Integrity');
+    {
+      // Checkout #1 for hosting-plus @ R1,000 ex VAT (115000 incl VAT)
+      const order1Res = await originalFetch(`${baseUrl}/api/services/checkout-direct`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          packageId: 'hosting-plus',
+          fullName: 'First Buyer',
+          email: 'buyer1@example.co.za',
+          phone: '+27 83 100 0001',
+        }),
+      });
+      const order1Json = await order1Res.json();
+      check(
+        order1Res.status === 200 &&
+          order1Json.invoice?.subtotalCents === 100000 &&
+          order1Json.invoice?.totalAmountCents === 115000,
+        `Checkout #1 uses current DB price 115000 incl VAT`
+      );
+
+      // Paystack init #1
+      process.env.PAYSTACK_SECRET_KEY = 'sk_test_mock_phase35';
+      process.env.PAYSTACK_PUBLIC_KEY = 'pk_test_mock_phase35';
+      const psInit1 = await originalFetch(`${baseUrl}/api/services/paystack/initialize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: order1Json.order.id,
+          invoiceId: order1Json.invoice.id,
+          email: 'buyer1@example.co.za',
+        }),
+      });
+      check(
+        psInit1.status === 200 && lastPaystackInitAmountKobo === 115000,
+        `Paystack init #1 sends live amount 115000 cents (got ${lastPaystackInitAmountKobo})`
+      );
+
+      // Admin updates hosting-plus price from R1,000 (100000) to R1,250 (125000) ex VAT (143750 incl VAT)
+      const patchPlusRes = await originalFetch(`${baseUrl}/api/portal/admin/packages/hosting-plus`, {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subtotalCents: 125000,
+          vatRate: 15,
+        }),
+      });
+      const patchPlusJson = await patchPlusRes.json();
+      check(
+        patchPlusRes.status === 200 && patchPlusJson.package?.totalCents === 143750,
+        'Admin price update changes hosting-plus to 125000 ex / 143750 incl VAT'
+      );
+
+      // Historical Order #1 & Invoice #1 remain unchanged
+      const historicalInv1 = mock.state.invoices.find((i) => i.id === order1Json.invoice.id);
+      const historicalOrd1 = mock.state.direct_orders.find((o) => o.id === order1Json.order.id);
+      check(
+        historicalInv1?.total_cents === 115000 && historicalOrd1?.package_price_cents === 100000,
+        'Historical invoice (115000) and order (100000) remain untouched after catalogue price edit'
+      );
+
+      // Checkout #2 + Paystack init #2 reflect the updated 143750 cents price
+      const order2Res = await originalFetch(`${baseUrl}/api/services/checkout-direct`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          packageId: 'hosting-plus',
+          fullName: 'Second Buyer',
+          email: 'buyer2@example.co.za',
+          phone: '+27 83 100 0002',
+        }),
+      });
+      const order2Json = await order2Res.json();
+      check(
+        order2Res.status === 200 &&
+          order2Json.invoice?.subtotalCents === 125000 &&
+          order2Json.invoice?.totalAmountCents === 143750,
+        'Checkout #2 immediately uses updated DB price 143750 incl VAT'
+      );
+
+      const psInit2 = await originalFetch(`${baseUrl}/api/services/paystack/initialize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: order2Json.order.id,
+          invoiceId: order2Json.invoice.id,
+          email: 'buyer2@example.co.za',
+        }),
+      });
+      check(
+        psInit2.status === 200 && lastPaystackInitAmountKobo === 143750,
+        `Paystack init #2 sends updated amount 143750 cents (got ${lastPaystackInitAmountKobo})`
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. Server-Authoritative Invoice Builder & Historical Invoice Protection
+    // -------------------------------------------------------------------------
+    console.log('\n7. Admin Invoice Builder Server-Side Pricing & Tamper Resistance');
+    {
+      // Attempt client-tampered price (1 cent) on packageId='hosting-plus' (currently 125000 ex VAT)
+      const invCreateRes = await originalFetch(`${baseUrl}/api/portal/admin/invoices`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clientId: mock.existingClientId,
+          status: 'issued',
+          items: [
+            {
+              packageId: 'hosting-plus',
+              description: 'Tampered Description Ignored Price',
+              quantity: 2,
+              unitPriceCents: 1, // Should be ignored!
+            },
+          ],
+        }),
+      });
+      const invCreateJson = await invCreateRes.json();
+      check(
+        invCreateRes.status === 201 &&
+          invCreateJson.invoice?.subtotalCents === 250000 &&
+          invCreateJson.invoice?.vatAmountCents === 37500 &&
+          invCreateJson.invoice?.totalAmountCents === 287500,
+        `Admin invoice overrides tampered price and calculates exact 250000 subtotal / 37500 VAT / 287500 total`
+      );
+      check(
+        Array.isArray(invCreateJson.invoice?.metadata?.packageIds) &&
+          invCreateJson.invoice.metadata.packageIds.includes('hosting-plus'),
+        'Admin invoice persists authoritative packageIds inside metadata'
+      );
+
+      // Update hosting-plus again to R1,500 (150000) and verify created invoice stays 287500
+      await originalFetch(`${baseUrl}/api/portal/admin/packages/hosting-plus`, {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subtotalCents: 150000 }),
+      });
+      const createdInvRow = mock.state.invoices.find((i) => i.id === invCreateJson.invoice.id);
+      check(
+        createdInvRow?.subtotal_cents === 250000 && createdInvRow?.total_cents === 287500,
+        'Previously created admin invoice totals remain immutable after later package edit'
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. Client Subscriptions (management_services) Historical Protection & Provisioning
+    // -------------------------------------------------------------------------
+    console.log('\n8. Client Subscriptions Historical Protection & Provisioning Sync');
+    {
+      // Update hosting-essential from R200 (20000) to R350 (35000)
+      const patchEss = await originalFetch(`${baseUrl}/api/portal/admin/packages/hosting-essential`, {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subtotalCents: 35000 }),
+      });
+      check(patchEss.status === 200, 'Updated hosting-essential price to 35000 cents');
+
+      // Existing legacy subscription must keep agreed_price_cents = 20000
+      const legacySub = mock.state.management_services.find((s) => s.id === mock.legacySubscriptionId);
+      check(
+        legacySub?.agreed_price_cents === 20000 && legacySub?.package_price_cents === 20000,
+        'Existing active client subscription agreed_price_cents remains 20000 after catalogue increase'
+      );
+
+      // Newly provisioned service for client uses updated 35000 price
+      const provRes = await originalFetch(`${baseUrl}/api/portal/admin/clients/${mock.existingClientId}/services`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          packageId: 'hosting-essential',
+          domain: 'fresh-branch.co.za',
+        }),
+      });
+      const provJson = await provRes.json();
+      check(
+        provRes.status === 201 &&
+          provJson.service?.agreedPriceCents === 35000 &&
+          provJson.service?.packageId === 'hosting-essential',
+        `Newly provisioned client service uses updated 35000 price (got ${provJson.service?.agreedPriceCents})`
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. Safe Delete Conflict Protection (409) Across All Referencing Tables
+    // -------------------------------------------------------------------------
+    console.log('\n9. Referenced Package Deletion Protection (409 Conflict)');
+    {
+      const delServiceRef = await originalFetch(`${baseUrl}/api/portal/admin/packages/hosting-essential`, {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer test_auth_admin' },
+      });
+      check(
+        delServiceRef.status === 409,
+        `Cannot delete package referenced by management_services (got ${delServiceRef.status})`
+      );
+
+      const delOrderRef = await originalFetch(`${baseUrl}/api/portal/admin/packages/hosting-plus`, {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer test_auth_admin' },
+      });
+      check(
+        delOrderRef.status === 409,
+        `Cannot delete package referenced by direct_orders (got ${delOrderRef.status})`
+      );
+
+      const delInvRef = await originalFetch(`${baseUrl}/api/portal/admin/packages/custom-build`, {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer test_auth_admin' },
+      });
+      check(
+        delInvRef.status === 409,
+        `Cannot delete package referenced by invoices.metadata (got ${delInvRef.status})`
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. Append-Only Audit Log Trail Verification
+    // -------------------------------------------------------------------------
+    console.log('\n10. Append-Only Audit Log Trail Verification');
+    {
+      const auditRes = await originalFetch(`${baseUrl}/api/portal/admin/packages/audit-logs`, {
+        headers: { Authorization: 'Bearer test_auth_admin' },
+      });
+      const auditJson = await auditRes.json();
+      const actions = new Set((auditJson.logs || []).map((l: any) => l.action));
+      check(auditRes.status === 200 && auditJson.success === true, 'GET /api/portal/admin/packages/audit-logs returns 200');
+      check(
+        actions.has('PACKAGE_CREATED') &&
+          actions.has('PACKAGE_UPDATED') &&
+          actions.has('PACKAGE_DEACTIVATED') &&
+          actions.has('PACKAGE_ACTIVATED') &&
+          actions.has('PACKAGE_DELETED'),
+        `Audit trail records create/update/deactivate/activate/delete actions (got: ${Array.from(actions).join(', ')})`
+      );
+      const updateLog = (auditJson.logs || []).find(
+        (l: any) => l.action === 'PACKAGE_UPDATED' && l.targetId === 'hosting-essential'
+      );
+      check(
+        updateLog?.metadata?.previousValues?.subtotalCents === 20000 &&
+          updateLog?.metadata?.newValues?.subtotalCents === 35000,
+        'Update audit log captures exact before/after subtotalCents'
+      );
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    setSupabaseAdminOverrideForTests(null);
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+
+  console.log(`\n------------------------------------------------------------`);
+  console.log(`Summary: ${passed} passed, ${failed} failed`);
+  console.log(`------------------------------------------------------------\n`);
+  if (failed > 0) process.exit(1);
+}
+
+runTests().catch((err) => {
+  console.error('Fatal test failure:', err);
+  process.exit(1);
+});

@@ -9,6 +9,7 @@ import { AdminProjects } from './AdminProjects';
 import { AdminSupport } from './AdminSupport';
 import { AdminWebsites } from './AdminWebsites';
 import { AdminBilling } from './AdminBilling';
+import { AdminServicePricing } from './AdminServicePricing';
 import { AdminAffiliates } from './AdminAffiliates';
 import { AdminFollowups } from './AdminFollowups';
 import { AdminPaymentSettings } from './pages/AdminPaymentSettings';
@@ -262,6 +263,19 @@ export function AdminPortal() {
         breadcrumb="Services"
       >
         <AdminWebsites />
+      </AdminLayout>
+    );
+  }
+
+  if (path === '/admin/pricing' || path.startsWith('/admin/pricing/')) {
+    return (
+      <AdminLayout
+        activeTab="pricing"
+        pageTitle="Service & Package Pricing"
+        pageSubtitle="Authoritative service catalogue, ZAR pricing, VAT rules, availability, and audit history."
+        breadcrumb="Service Pricing"
+      >
+        <AdminServicePricing />
       </AdminLayout>
     );
   }

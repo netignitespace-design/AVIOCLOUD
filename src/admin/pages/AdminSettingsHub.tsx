@@ -1,29 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useRouter } from '../../router/RouterContext';
 import { AdminPaymentSettings } from './AdminPaymentSettings';
 import {
   Building2,
   CreditCard,
   Shield,
   Bell,
-  Mail,
   Save,
   Loader2,
   CheckCircle2,
   AlertCircle,
   Globe,
-  Lock,
-  Smartphone,
-  Server,
-  Key,
-  Database,
-  Users
+  Tags,
+  ArrowRight,
 } from 'lucide-react';
 
 export function AdminSettingsHub() {
   const { token, user } = usePortalAuth();
   const { isDark } = useTheme();
+  const { navigate } = useRouter();
 
   const [activeTab, setActiveTab] = useState<'company' | 'payments' | 'notifications' | 'security' | 'integrations'>('company');
   const [isSaving, setIsSaving] = useState(false);
@@ -240,7 +237,30 @@ export function AdminSettingsHub() {
 
       {/* TAB 1: COMPANY & INVOICING PROFILE */}
       {activeTab === 'company' && (
-        <form onSubmit={handleSaveCompanyProfile} className="flex flex-col gap-6">
+        <div className="flex flex-col gap-6">
+          <div className={`p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
+            <div className="flex items-start gap-3">
+              <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isDark ? 'bg-white/10 text-white' : 'bg-[#F4F4F5] text-[#171717]'}`}>
+                <Tags className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold">Service & Package Pricing Manager</h3>
+                <p className="text-xs opacity-65 mt-0.5">
+                  Configure authoritative package pricing, VAT rates, billing intervals, and public checkout availability in Supabase.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/admin/pricing')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 shrink-0 cursor-pointer transition-colors ${isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-[#171717] text-white hover:bg-neutral-800'}`}
+            >
+              <span>Manage Packages</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <form onSubmit={handleSaveCompanyProfile} className="flex flex-col gap-6">
           <div className={`p-6 rounded-2xl border flex flex-col gap-5 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
             <div>
               <h3 className="text-base font-bold">Company Profile & Legal Details</h3>
@@ -404,7 +424,8 @@ export function AdminSettingsHub() {
               <span>Save Company Profile</span>
             </button>
           </div>
-        </form>
+          </form>
+        </div>
       )}
 
       {/* TAB 2: PAYMENT GATEWAY (PAYSTACK) */}

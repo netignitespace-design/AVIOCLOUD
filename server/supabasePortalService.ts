@@ -41,6 +41,13 @@ import {
   toCanonicalUpdatePayload,
   toCanonicalStageHistoryInsert,
 } from './crmAdapter.js';
+import {
+  calculatePackageFinancials,
+  calculateVatCents,
+  getServicePackageByIdFromSupabase,
+  parseVatBasisPoints,
+  resolvePackageLookupId,
+} from './packagesService.js';
 
 // --- 1. Admin Overview ---
 
@@ -2111,23 +2118,48 @@ export async function createClientServiceInSupabase(
     throw new ValidationError(`Invalid client UUID "${clientId}".`);
   }
 
+  let resolvedPkg: Awaited<ReturnType<typeof getServicePackageByIdFromSupabase>> = null;
+  if (serviceInput.packageId && String(serviceInput.packageId).trim()) {
+    resolvedPkg = await getServicePackageByIdFromSupabase(supabase, String(serviceInput.packageId), {
+      activeOnly: true,
+    });
+    if (!resolvedPkg) {
+      throw new ValidationError(
+        `Selected service package "${serviceInput.packageId}" does not exist or is inactive.`
+      );
+    }
+  } else if (serviceInput.serviceType && String(serviceInput.serviceType).trim()) {
+    // Opportunistically look up catalog pricing if a canonical package or display alias matches
+    resolvedPkg = await getServicePackageByIdFromSupabase(supabase, String(serviceInput.serviceType), {
+      activeOnly: true,
+    });
+  }
+
   const agreedPriceCents =
     serviceInput.agreedPriceCents !== undefined && serviceInput.agreedPriceCents !== null
       ? Math.round(Number(serviceInput.agreedPriceCents))
-      : 20000;
-  if (Number.isNaN(agreedPriceCents) || agreedPriceCents < 0) {
+      : resolvedPkg
+        ? resolvedPkg.subtotalCents
+        : 20000;
+  if (!Number.isSafeInteger(agreedPriceCents) || agreedPriceCents < 0) {
     throw new ValidationError('Agreed price must be a non-negative integer in cents.');
   }
 
   const packagePriceCents =
     serviceInput.packagePriceCents !== undefined && serviceInput.packagePriceCents !== null
       ? Math.round(Number(serviceInput.packagePriceCents))
-      : agreedPriceCents;
-  if (Number.isNaN(packagePriceCents) || packagePriceCents < 0) {
+      : resolvedPkg
+        ? resolvedPkg.subtotalCents
+        : agreedPriceCents;
+  if (!Number.isSafeInteger(packagePriceCents) || packagePriceCents < 0) {
     throw new ValidationError('Package price must be a non-negative integer in cents.');
   }
 
-  const rawInterval = String(serviceInput.billingInterval || 'monthly').toLowerCase().trim();
+  const defaultIntervalFromPkg =
+    resolvedPkg?.billingInterval === 'annual' ? 'annual' : 'monthly';
+  const rawInterval = String(serviceInput.billingInterval || defaultIntervalFromPkg)
+    .toLowerCase()
+    .trim();
   const billingInterval = (['monthly', 'annual', 'quarterly'].includes(rawInterval)
     ? rawInterval
     : 'monthly') as 'monthly' | 'annual' | 'quarterly';
@@ -2142,9 +2174,14 @@ export async function createClientServiceInSupabase(
     ? String(serviceInput.startDate).split('T')[0]
     : new Date().toISOString().split('T')[0];
 
+  const resolvedServiceType = String(
+    serviceInput.serviceType || resolvedPkg?.name || 'Managed Hosting'
+  ).trim();
+
   const actorCtx = await resolveAdminActorContext(supabase, adminUser);
   const metadata = sanitizeLeadMetadata({
     ...(serviceInput.leadId ? { leadId: serviceInput.leadId } : {}),
+    ...(resolvedPkg ? { packageName: resolvedPkg.name, packageVatRate: resolvedPkg.vatRate } : {}),
     ...(serviceInput.scopeNotes ? { scopeNotes: String(serviceInput.scopeNotes).trim() } : {}),
     attachedBy: actorCtx.actorName,
   });
@@ -2153,8 +2190,8 @@ export async function createClientServiceInSupabase(
     .from('management_services')
     .insert({
       client_id: clientId,
-      package_id: serviceInput.packageId || null,
-      service_type: String(serviceInput.serviceType || 'Managed Hosting').trim(),
+      package_id: resolvedPkg?.id || serviceInput.packageId || null,
+      service_type: resolvedServiceType,
       service_status: serviceStatus,
       agreed_price_cents: agreedPriceCents,
       package_price_cents: packagePriceCents,
@@ -2832,8 +2869,8 @@ export async function createInvoiceInSupabase(
   _adminUser: { id: string; fullName: string },
   data: any
 ) {
-  if (!data.clientId) {
-    throw new Error('Client selection is required.');
+  if (!data?.clientId) {
+    throw new ValidationError('Client selection is required.');
   }
 
   // Verify client exists
@@ -2844,38 +2881,109 @@ export async function createInvoiceInSupabase(
     .single();
 
   if (cErr || !client) {
-    throw new Error('Client record not found.');
+    throw new NotFoundError('Client record not found.');
   }
 
   const { count } = await supabase.from('invoices').select('*', { count: 'exact', head: true });
-  const nextNum = data.invoiceNumber || data.number || `INV-2026-${String((count || 0) + 1).padStart(3, '0')}`;
+  const nextNum =
+    data.invoiceNumber || data.number || `INV-2026-${String((count || 0) + 1).padStart(3, '0')}`;
 
   const rawItems = Array.isArray(data.items) && data.items.length > 0 ? data.items : [];
-  const items = rawItems.map((it: any) => {
-    const quantity = Number(it.quantity) || 1;
-    const unitPriceCents =
-      it.unitPriceCents !== undefined
-        ? Math.round(Number(it.unitPriceCents))
-        : Math.round((Number(it.unitPrice) || 0) * 100);
-    const totalCents = Math.round(quantity * unitPriceCents);
-    return {
-      description: String(it.description || 'Professional Services').trim(),
-      quantity,
-      unitPriceCents,
-      totalCents,
-    };
-  });
-
-  if (items.length === 0) {
-    throw new Error('At least one valid line item is required.');
+  if (rawItems.length === 0) {
+    throw new ValidationError('At least one valid line item is required.');
   }
 
-  const subtotalCents = data.subtotalCents !== undefined ? Number(data.subtotalCents) : items.reduce((s: number, it: any) => s + it.totalCents, 0);
-  const vatRatePercent = data.vatRatePercent !== undefined ? Number(data.vatRatePercent) : 15;
-  const vatAmountCents = data.vatCents !== undefined ? Number(data.vatCents) : Math.round((subtotalCents * vatRatePercent) / 100);
-  const totalAmountCents = data.totalCents !== undefined ? Number(data.totalCents) : (subtotalCents + vatAmountCents);
-  const remainingBalanceCents = totalAmountCents;
-  const amountPaidCents = 0;
+  const packageSnapshots: Array<{
+    packageId: string;
+    packageName: string;
+    subtotalCents: number;
+    vatRate: number;
+    billingInterval: string;
+  }> = [];
+  const packageIds = new Set<string>();
+
+  const items: Array<{
+    packageId?: string;
+    description: string;
+    quantity: number;
+    unitPriceCents: number;
+    amountCents: number;
+  }> = [];
+
+  for (const it of rawItems) {
+    const rawQty = Number(it?.quantity ?? 1);
+    if (!Number.isSafeInteger(rawQty) || rawQty <= 0) {
+      throw new ValidationError('Invoice line item quantity must be a positive integer.');
+    }
+
+    let unitPriceCents: number;
+    let description = String(it?.description || '').trim();
+    const rawPkgId = typeof it?.packageId === 'string' && it.packageId.trim() ? it.packageId.trim() : null;
+
+    if (rawPkgId) {
+      const pkg = await getServicePackageByIdFromSupabase(supabase, rawPkgId, { activeOnly: true });
+      if (!pkg) {
+        throw new ValidationError(
+          `Service package "${rawPkgId}" does not exist or is currently inactive.`
+        );
+      }
+      unitPriceCents = pkg.subtotalCents;
+      if (!description) {
+        description = pkg.name;
+      }
+      packageIds.add(pkg.id);
+      packageSnapshots.push({
+        packageId: pkg.id,
+        packageName: pkg.name,
+        subtotalCents: pkg.subtotalCents,
+        vatRate: pkg.vatRate,
+        billingInterval: pkg.billingInterval,
+      });
+    } else {
+      unitPriceCents =
+        it?.unitPriceCents !== undefined && it?.unitPriceCents !== null
+          ? Math.round(Number(it.unitPriceCents))
+          : Math.round((Number(it?.unitPrice) || 0) * 100);
+      if (!Number.isSafeInteger(unitPriceCents) || unitPriceCents < 0) {
+        throw new ValidationError('Line item unit price must be a non-negative integer in cents.');
+      }
+      if (!description) {
+        description = 'Professional Services';
+      }
+    }
+
+    const amountCents = rawQty * unitPriceCents;
+    items.push({
+      ...(rawPkgId ? { packageId: packageSnapshots[packageSnapshots.length - 1].packageId } : {}),
+      description,
+      quantity: rawQty,
+      unitPriceCents,
+      amountCents,
+    });
+  }
+
+  // Always compute totals strictly server-side from validated line items (never trust client totals)
+  const subtotalCents = items.reduce((sum, it) => sum + it.amountCents, 0);
+  const defaultPkgVatRate =
+    packageSnapshots.length > 0 && packageSnapshots.every((s) => s.vatRate === packageSnapshots[0].vatRate)
+      ? packageSnapshots[0].vatRate
+      : 15;
+  const requestedVatRate =
+    data.vatRatePercent !== undefined && data.vatRatePercent !== null
+      ? Number(data.vatRatePercent)
+      : data.vatRate !== undefined && data.vatRate !== null
+        ? Number(data.vatRate)
+        : defaultPkgVatRate;
+  const vatBps = parseVatBasisPoints(requestedVatRate);
+  const vatRate = Number((vatBps / 100).toFixed(2));
+  const vatCents = calculateVatCents(subtotalCents, vatRate);
+  const totalCents = subtotalCents + vatCents;
+  if (totalCents <= 0) {
+    throw new ValidationError('Invoice total must be greater than zero.');
+  }
+
+  const rawStatus = String(data.status || 'draft').toLowerCase().trim();
+  const dbStatus = rawStatus === 'sent' || rawStatus === 'issued' ? 'issued' : 'draft';
 
   const bankingDetails = {
     bankName: 'First National Bank (FNB)',
@@ -2884,6 +2992,20 @@ export async function createInvoiceInSupabase(
     branchCode: '250655',
     accountType: 'Commercial Cheque Account',
     paymentReference: nextNum,
+  };
+
+  const invoiceMetadata: Record<string, any> = {
+    source: 'admin_invoice_builder',
+    paymentTerms: data.paymentTerms || 'Net 15 Days',
+    notes: data.notes || 'Payment due within invoice terms via EFT transfer.',
+    ...(data.internalNotes ? { internalNotes: String(data.internalNotes) } : {}),
+    ...(packageIds.size > 0
+      ? {
+          packageId: Array.from(packageIds)[0],
+          packageIds: Array.from(packageIds),
+          packageSnapshots,
+        }
+      : {}),
   };
 
   const { data: invRow, error: invErr } = await supabase
@@ -2895,28 +3017,25 @@ export async function createInvoiceInSupabase(
       due_date: data.dueDate || new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
       currency: 'ZAR',
       subtotal_cents: subtotalCents,
-      vat_rate_percent: vatRatePercent,
-      vat_amount_cents: vatAmountCents,
-      total_amount_cents: totalAmountCents,
-      amount_paid_cents: amountPaidCents,
-      remaining_balance_cents: remainingBalanceCents,
-      status: 'Draft',
-      payment_terms: data.paymentTerms || 'Net 15 Days',
+      vat_rate: vatRate,
+      vat_cents: vatCents,
+      total_cents: totalCents,
+      remaining_balance_cents: totalCents,
+      status: dbStatus,
       banking_details: bankingDetails,
-      notes: data.notes || 'Payment due within invoice terms via EFT transfer.',
-      internal_notes: data.internalNotes || '',
+      metadata: invoiceMetadata,
     })
     .select('*, client_profiles(business_name, contact_name, email)')
     .single();
 
   if (invErr) throw invErr;
 
-  const itemRows = items.map((it: any) => ({
+  const itemRows = items.map((it) => ({
     invoice_id: invRow.id,
     description: it.description,
     quantity: it.quantity,
     unit_price_cents: it.unitPriceCents,
-    total_cents: it.totalCents,
+    amount_cents: it.amountCents,
   }));
 
   const { data: insertedItems, error: itemsErr } = await supabase
@@ -2924,7 +3043,12 @@ export async function createInvoiceInSupabase(
     .insert(itemRows)
     .select('*');
 
-  if (itemsErr) throw itemsErr;
+  if (itemsErr) {
+    try {
+      await supabase.from('invoices').delete().eq('id', invRow.id);
+    } catch {}
+    throw itemsErr;
+  }
 
   return {
     id: invRow.id,
@@ -2935,23 +3059,24 @@ export async function createInvoiceInSupabase(
     recipientEmail: client.email,
     issueDate: invRow.issue_date,
     dueDate: invRow.due_date,
-    currency: invRow.currency,
-    subtotalCents: Number(invRow.subtotal_cents),
-    vatRatePercent: Number(invRow.vat_rate_percent),
-    vatAmountCents: Number(invRow.vat_amount_cents),
-    totalAmountCents: Number(invRow.total_amount_cents),
-    amountPaidCents: Number(invRow.amount_paid_cents),
-    remainingBalanceCents: Number(invRow.remaining_balance_cents),
-    status: invRow.status,
-    paymentTerms: invRow.payment_terms,
+    currency: invRow.currency || 'ZAR',
+    subtotalCents: Number(invRow.subtotal_cents ?? subtotalCents),
+    vatRatePercent: Number(invRow.vat_rate ?? vatRate),
+    vatAmountCents: Number(invRow.vat_cents ?? vatCents),
+    totalAmountCents: Number(invRow.total_cents ?? totalCents),
+    amountPaidCents: 0,
+    remainingBalanceCents: Number(invRow.remaining_balance_cents ?? totalCents),
+    status: dbStatus === 'issued' ? 'Sent' : 'Draft',
+    paymentTerms: invoiceMetadata.paymentTerms,
     bankingDetails: invRow.banking_details,
-    notes: invRow.notes,
+    notes: invoiceMetadata.notes,
+    metadata: invoiceMetadata,
     items: (insertedItems || []).map((it: any) => ({
       id: it.id,
       description: it.description,
       quantity: it.quantity,
       unitPriceCents: Number(it.unit_price_cents),
-      totalCents: Number(it.total_cents),
+      totalCents: Number(it.amount_cents ?? it.total_cents ?? 0),
     })),
     createdAt: invRow.created_at,
     updatedAt: invRow.updated_at,
@@ -5819,59 +5944,36 @@ export async function createDirectOrderInSupabase(
     throw validationErr;
   }
 
-  const packageCatalogue: Record<
-    string,
-    { canonicalId: 'hosting-essential' | 'hosting-plus' | 'hosting-enterprise'; name: string; priceCents: number; billingInterval: 'monthly' }
-  > = {
-    'hosting-essential': {
-      canonicalId: 'hosting-essential',
-      name: 'Managed Hosting Essential',
-      priceCents: 20000,
-      billingInterval: 'monthly',
-    },
-    'hosting-plus': {
-      canonicalId: 'hosting-plus',
-      name: 'Managed Hosting Plus',
-      priceCents: 100000,
-      billingInterval: 'monthly',
-    },
-    'hosting-enterprise': {
-      canonicalId: 'hosting-enterprise',
-      name: 'Managed Hosting Enterprise',
-      priceCents: 500000,
-      billingInterval: 'monthly',
-    },
-    'Managed Hosting': {
-      canonicalId: 'hosting-essential',
-      name: 'Managed Hosting Essential',
-      priceCents: 20000,
-      billingInterval: 'monthly',
-    },
-    'Website Care': {
-      canonicalId: 'hosting-plus',
-      name: 'Managed Hosting Plus',
-      priceCents: 100000,
-      billingInterval: 'monthly',
-    },
-    'Systems Management': {
-      canonicalId: 'hosting-enterprise',
-      name: 'Managed Hosting Enterprise',
-      priceCents: 500000,
-      billingInterval: 'monthly',
-    },
-  };
+  const canonicalLookupId = resolvePackageLookupId(cleanPkgInput);
+  const dbPkg = await getServicePackageByIdFromSupabase(supabase, cleanPkgInput, { activeOnly: false });
 
-  const pkg = packageCatalogue[cleanPkgInput];
-  if (!pkg) {
+  if (!dbPkg) {
+    // Missing 'hosting-enterprise' indicates Migration 0012 has not been executed on Supabase (config error -> 500)
+    if (canonicalLookupId === 'hosting-enterprise') {
+      throw new Error('Failed to create onboarding order in Supabase: required package hosting-enterprise is not seeded in public.service_packages.');
+    }
     const validationErr: any = new Error('Invalid or unrecognized Managed Services package selection.');
     validationErr.isValidation = true;
     throw validationErr;
   }
 
-  const subtotalCents = pkg.priceCents;
-  const vatRate = 15;
-  const vatCents = Math.round((subtotalCents * vatRate) / 100);
-  const totalCents = subtotalCents + vatCents;
+  if (!dbPkg.isActive) {
+    const validationErr: any = new Error('The selected service package is currently unavailable or inactive.');
+    validationErr.isValidation = true;
+    throw validationErr;
+  }
+
+  const pkg = {
+    canonicalId: dbPkg.id,
+    name: dbPkg.name,
+    billingInterval: dbPkg.billingInterval,
+  };
+
+  const financials = calculatePackageFinancials(dbPkg.subtotalCents, dbPkg.vatRate);
+  const subtotalCents = financials.subtotalCents;
+  const vatRate = financials.vatRate;
+  const vatCents = financials.vatCents;
+  const totalCents = financials.totalCents;
   const cleanBusinessName = data.businessName?.trim() || cleanFullName;
   const cleanWebsiteUrl = data.websiteUrl?.trim() || null;
   const cleanRequirements = data.requirements?.trim() || null;
@@ -5979,7 +6081,7 @@ export async function createDirectOrderInSupabase(
       const invStatusLower = String(existingInv?.status || '').toLowerCase();
       if (
         existingInv &&
-        invStatusLower === 'issued' &&
+        (invStatusLower === 'issued' || invStatusLower === 'sent') &&
         Number(existingInv.totalAmountCents) === totalCents &&
         Number(existingInv.remainingBalanceCents) === totalCents
       ) {
@@ -6311,8 +6413,11 @@ export async function fulfillDirectOrderOnPaymentInSupabase(
     .update({ client_id: clientId })
     .eq('id', invoiceId);
 
-  // 3. Provision Management Service
-  const nextRenewalDate = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+  // 3. Provision Management Service (preserving historical order package_price_cents snapshot)
+  const resolvedServiceInterval =
+    order.billing_interval === 'annual' ? 'annual' : 'monthly';
+  const renewalDays = resolvedServiceInterval === 'annual' ? 365 : 30;
+  const nextRenewalDate = new Date(Date.now() + renewalDays * 86400000).toISOString().split('T')[0];
   const { data: newService } = await supabase
     .from('management_services')
     .insert({
@@ -6322,8 +6427,8 @@ export async function fulfillDirectOrderOnPaymentInSupabase(
       agreed_price_cents: order.package_price_cents,
       package_id: order.package_id,
       package_price_cents: order.package_price_cents,
-      billing_interval: 'monthly',
-      billing_frequency: 'monthly',
+      billing_interval: resolvedServiceInterval,
+      billing_frequency: resolvedServiceInterval,
       domain: order.website_url,
       start_date: now.split('T')[0],
       next_renewal_date: nextRenewalDate,

@@ -91,7 +91,15 @@ import {
   FollowupView,
   isValidUuid,
 } from './followupsService.js';
-import { CANONICAL_LEAD_COLUMNS, CANONICAL_MANAGEMENT_SERVICE_COLUMNS } from './crmAdapter.js';
+import { CANONICAL_LEAD_COLUMNS, CANONICAL_MANAGEMENT_SERVICE_COLUMNS, CANONICAL_AUDIT_LOG_COLUMNS } from './crmAdapter.js';
+import {
+  listAdminServicePackagesFromSupabase,
+  getServicePackageByIdFromSupabase,
+  createServicePackageInSupabase,
+  updateServicePackageInSupabase,
+  deleteServicePackageInSupabase,
+  listServicePackageAuditLogsFromSupabase,
+} from './packagesService.js';
 import { paystackConfigService } from './paystackConfigService.js';
 import { paystackPaymentGateway } from './paystackPaymentGateway.js';
 
@@ -2012,11 +2020,28 @@ portalRouter.get('/admin/assignable-admins', requirePortalAuth, requireAdminAuth
   }
 });
 
-portalRouter.post('/admin/services', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+const handleAdminProvisionClientService = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  clientIdOverride?: string
+) => {
   try {
     const adminUser = getAdminActorFromReq(req);
-    const { clientId, packageId, serviceType, agreedPriceCents, packagePriceCents, billingInterval, domain, scopeNotes, startDate, serviceStatus } = req.body || {};
-    if (!clientId) {
+    const body = req.body || {};
+    const targetClientId = clientIdOverride || body.clientId;
+    const {
+      packageId,
+      serviceType,
+      agreedPriceCents,
+      packagePriceCents,
+      billingInterval,
+      domain,
+      scopeNotes,
+      startDate,
+      serviceStatus,
+    } = body;
+
+    if (!targetClientId) {
       return res.status(400).json({ success: false, error: 'Client ID is required.' });
     }
 
@@ -2024,10 +2049,10 @@ portalRouter.post('/admin/services', requirePortalAuth, requireAdminAuth, async 
     if (supabase) {
       const service = await createClientServiceInSupabase(
         supabase,
-        clientId,
+        targetClientId,
         {
           packageId,
-          serviceType: serviceType || 'Systems Management',
+          serviceType,
           agreedPriceCents,
           packagePriceCents,
           billingInterval,
@@ -2049,7 +2074,7 @@ portalRouter.post('/admin/services', requirePortalAuth, requireAdminAuth, async 
     }
 
     const result = dbManager.addManagementService(
-      clientId,
+      targetClientId,
       {
         serviceType: serviceType || 'Systems Management',
         agreedPriceCents: Number(agreedPriceCents) || 500000,
@@ -2070,6 +2095,14 @@ portalRouter.post('/admin/services', requirePortalAuth, requireAdminAuth, async 
   } catch (err: any) {
     return handleCrmRouteError(res, err, 'Error attaching service.');
   }
+};
+
+portalRouter.post('/admin/services', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+  return handleAdminProvisionClientService(req, res);
+});
+
+portalRouter.post('/admin/clients/:id/services', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
+  return handleAdminProvisionClientService(req, res, req.params.id);
 });
 
 portalRouter.get('/admin/services', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
@@ -2535,7 +2568,7 @@ portalRouter.post('/admin/invoices', requirePortalAuth, requireAdminAuth, async 
     }
     return res.status(201).json({ success: true, invoice: result.invoice });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error creating invoice.' });
+    return handleCrmRouteError(res, err, 'Error creating invoice.');
   }
 });
 
@@ -2746,14 +2779,191 @@ portalRouter.post('/admin/billing/process-renewals', requirePortalAuth, requireA
   }
 });
 
-portalRouter.get('/admin/audit-logs', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
-  const { clientId, targetType, limit } = req.query;
-  const logs = dbManager.getAuditLogs({
-    clientId: clientId as string,
-    targetType: targetType as string,
-    limit: limit ? parseInt(limit as string, 10) : 50,
-  });
-  return res.status(200).json({ success: true, logs });
+portalRouter.get('/admin/audit-logs', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { clientId, targetType, targetId, limit } = req.query;
+    const parsedLimit = Math.min(Math.max(limit ? parseInt(String(limit), 10) : 50, 1), 200);
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      let query = supabase
+        .from('audit_logs')
+        .select(CANONICAL_AUDIT_LOG_COLUMNS)
+        .order('created_at', { ascending: false })
+        .limit(parsedLimit);
+
+      if (targetType && typeof targetType === 'string' && targetType.trim()) {
+        query = query.eq('target_type', targetType.trim());
+      }
+      if (targetId && typeof targetId === 'string' && targetId.trim()) {
+        query = query.eq('target_id', targetId.trim());
+      } else if (clientId && typeof clientId === 'string' && clientId.trim()) {
+        query = query.eq('target_id', clientId.trim());
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+      const logs = (data || []).map((row: any) => ({
+        id: row.id,
+        timestamp: row.created_at,
+        createdAt: row.created_at,
+        actorId: row.actor_id,
+        actorName: row.actor_name || 'Administrator',
+        actorRole: row.actor_role || 'admin',
+        category: row.category || 'system',
+        targetType: row.target_type,
+        targetId: row.target_id,
+        action: row.action,
+        description: row.description,
+        metadata: row.metadata || {},
+        ipAddress: row.ip_address || null,
+      }));
+      return res.status(200).json({ success: true, logs });
+    }
+
+    const logs = dbManager.getAuditLogs({
+      clientId: clientId as string,
+      targetType: targetType as string,
+      limit: parsedLimit,
+    });
+    return res.status(200).json({ success: true, logs });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error fetching audit logs.');
+  }
+});
+
+// --- Authoritative Admin Service & Package Pricing Management (Supabase ONLY) ---
+
+portalRouter.get('/admin/packages', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
+    }
+    const packages = await listAdminServicePackagesFromSupabase(supabase);
+    return res.status(200).json({ success: true, packages });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error loading service packages.');
+  }
+});
+
+portalRouter.get('/admin/packages/audit-logs', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
+    }
+    const packageId = typeof req.query.packageId === 'string' ? req.query.packageId : undefined;
+    const limit = typeof req.query.limit === 'string' ? parseInt(req.query.limit, 10) : 50;
+    const logs = await listServicePackageAuditLogsFromSupabase(supabase, { packageId, limit });
+    return res.status(200).json({ success: true, logs });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error loading package audit logs.');
+  }
+});
+
+portalRouter.get('/admin/packages/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
+    }
+    const pkg = await getServicePackageByIdFromSupabase(supabase, req.params.id, { activeOnly: false });
+    if (!pkg) {
+      return res.status(404).json({ success: false, error: `Service package "${req.params.id}" was not found.` });
+    }
+    return res.status(200).json({ success: true, package: pkg });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error fetching service package.');
+  }
+});
+
+portalRouter.post('/admin/packages', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
+    }
+    const actor = getAdminActorFromReq(req);
+    const pkg = await createServicePackageInSupabase(supabase, req.body || {}, actor, req.ip);
+    return res.status(201).json({ success: true, package: pkg });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error creating service package.');
+  }
+});
+
+const handleAdminUpdateServicePackage = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
+    }
+    const actor = getAdminActorFromReq(req);
+    const pkg = await updateServicePackageInSupabase(supabase, req.params.id, req.body || {}, actor, req.ip);
+    return res.status(200).json({ success: true, package: pkg });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error updating service package.');
+  }
+};
+
+portalRouter.patch('/admin/packages/:id', requirePortalAuth, requireAdminAuth, handleAdminUpdateServicePackage);
+portalRouter.put('/admin/packages/:id', requirePortalAuth, requireAdminAuth, handleAdminUpdateServicePackage);
+
+portalRouter.post('/admin/packages/:id/status', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
+    }
+    if (typeof req.body?.isActive !== 'boolean') {
+      return res.status(400).json({ success: false, error: 'Boolean isActive flag is required.' });
+    }
+    const actor = getAdminActorFromReq(req);
+    const pkg = await updateServicePackageInSupabase(
+      supabase,
+      req.params.id,
+      { isActive: req.body.isActive },
+      actor,
+      req.ip
+    );
+    return res.status(200).json({ success: true, package: pkg });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error updating package availability status.');
+  }
+});
+
+portalRouter.delete('/admin/packages/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
+      });
+    }
+    const actor = getAdminActorFromReq(req);
+    const result = await deleteServicePackageInSupabase(supabase, req.params.id, actor, req.ip);
+    return res.status(200).json({ success: true, ...result });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error deleting service package.');
+  }
 });
 
 // Admin Projects, Tickets, Websites (Authoritative Supabase with offline fallback)

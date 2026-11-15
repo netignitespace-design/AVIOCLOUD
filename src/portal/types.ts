@@ -150,6 +150,7 @@ export interface ClientWebsite {
 
 export interface InvoiceLineItem {
   id: string;
+  packageId?: string;
   description: string;
   quantity: number;
   unitPriceCents: number;
@@ -398,11 +399,13 @@ export interface ManagementLead {
 export interface ClientManagementService {
   id: string;
   clientId: string;
+  packageId?: string | null;
   leadId?: string;
   serviceType: 'Managed Hosting' | 'Website Care' | 'Systems Management' | string;
-  serviceStatus: 'pending_activation' | 'active' | 'suspended' | 'cancelled';
+  serviceStatus: 'pending_activation' | 'active' | 'suspended' | 'cancelled' | 'pending';
   agreedPriceCents: number;
-  billingInterval: 'monthly' | 'annual';
+  packagePriceCents?: number;
+  billingInterval: 'monthly' | 'annual' | 'quarterly' | string;
   domain?: string;
   scopeNotes?: string;
   startDate?: string;
@@ -421,6 +424,55 @@ export interface ClientInvitation {
   expiresAt: string;
   acceptedAt?: string;
   createdBy: string;
+  createdAt: string;
+}
+
+export type ServicePackageCategory = 'hosting' | 'care' | 'design' | 'custom';
+export type ServicePackageBillingInterval = 'monthly' | 'annual' | 'once_off';
+
+export interface ServicePackageReferenceCounts {
+  subscriptions: number;
+  orders: number;
+  invoices: number;
+  totalReferences: number;
+}
+
+export interface ServicePackage {
+  id: string;
+  name: string;
+  category: ServicePackageCategory;
+  description: string;
+  subtotalCents: number;
+  vatRate: number;
+  vatCents: number;
+  totalCents: number;
+  billingInterval: ServicePackageBillingInterval;
+  features: string[];
+  isActive: boolean;
+  displayOrder: number;
+  createdAt: string;
+  updatedAt: string;
+  referenceCounts?: ServicePackageReferenceCounts;
+}
+
+export interface ServicePackageAuditLog {
+  id: string;
+  actorId?: string | null;
+  actorName: string;
+  actorRole: string;
+  category: string;
+  targetType: string;
+  targetId: string;
+  action: 'PACKAGE_CREATED' | 'PACKAGE_UPDATED' | 'PACKAGE_ACTIVATED' | 'PACKAGE_DEACTIVATED' | 'PACKAGE_DELETED' | string;
+  description: string;
+  metadata?: {
+    packageId?: string;
+    actorEmail?: string | null;
+    changedFields?: string[];
+    previousValues?: Record<string, any> | null;
+    newValues?: Record<string, any> | null;
+  };
+  ipAddress?: string | null;
   createdAt: string;
 }
 

@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { ClientInvoice, ClientRecord } from '../../portal/types';
-import { X, Plus, Trash2, Eye, Send, FileText, Loader2, AlertCircle } from 'lucide-react';
+import { ClientInvoice, ClientRecord, ServicePackage } from '../../portal/types';
+import { X, Plus, Trash2, Eye, Send, FileText, Loader2, AlertCircle, Package } from 'lucide-react';
 import { PrintableInvoiceModal } from './PrintableInvoiceModal';
 
 interface InvoiceBuilderModalProps {
@@ -14,6 +14,7 @@ interface InvoiceBuilderModalProps {
 
 interface ItemInput {
   id: string;
+  packageId?: string;
   description: string;
   quantity: number;
   unitPriceRands: string;
@@ -51,27 +52,42 @@ export function InvoiceBuilderModal({
     },
   ]);
 
+  const [packages, setPackages] = useState<ServicePackage[]>([]);
+  const [selectedQuickPkgId, setSelectedQuickPkgId] = useState<string>('');
   const [previewInvoice, setPreviewInvoice] = useState<ClientInvoice | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Load next invoice number
+  // Load next invoice number & authoritative service packages
   useEffect(() => {
     if (!token) return;
-    async function fetchNextNumber() {
+    async function fetchBuilderBootstrap() {
       try {
-        const res = await fetch('/api/portal/admin/invoices/next-number', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const json = await res.json();
+        const [numRes, pkgRes] = await Promise.all([
+          fetch('/api/portal/admin/invoices/next-number', {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+          fetch('/api/portal/admin/packages', {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+        ]);
+        const json = await numRes.json().catch(() => ({}));
         if (json.success && json.nextInvoiceNumber) {
           setInvoiceNumber(json.nextInvoiceNumber);
+        }
+        const pkgJson = await pkgRes.json().catch(() => ({}));
+        if (pkgRes.ok && pkgJson.success && Array.isArray(pkgJson.packages)) {
+          const active: ServicePackage[] = pkgJson.packages.filter((p: ServicePackage) => p.isActive);
+          setPackages(active);
+          if (active.length > 0) {
+            setSelectedQuickPkgId(active[0].id);
+          }
         }
       } catch (e) {
         setInvoiceNumber('INV-2026-103');
       }
     }
-    fetchNextNumber();
+    fetchBuilderBootstrap();
   }, [token]);
 
   // Update recipient email when client changes
@@ -94,6 +110,28 @@ export function InvoiceBuilderModal({
     ]);
   };
 
+  const handleAddPackageItem = () => {
+    const pkg = packages.find((p) => p.id === selectedQuickPkgId);
+    if (!pkg) return;
+    const cycleSuffix =
+      pkg.billingInterval === 'annual'
+        ? 'Annual Service'
+        : pkg.billingInterval === 'once_off'
+          ? 'Once-off Service'
+          : 'Monthly Service';
+    setVatRatePercent(pkg.vatRate);
+    setItems((prev) => [
+      ...prev,
+      {
+        id: `item_${Date.now()}_${pkg.id}`,
+        packageId: pkg.id,
+        description: `${pkg.name} (${cycleSuffix})`,
+        quantity: 1,
+        unitPriceRands: (pkg.subtotalCents / 100).toFixed(2),
+      },
+    ]);
+  };
+
   const handleRemoveItem = (id: string) => {
     if (items.length <= 1) return;
     setItems((prev) => prev.filter((it) => it.id !== id));
@@ -101,7 +139,14 @@ export function InvoiceBuilderModal({
 
   const handleItemChange = (id: string, field: keyof ItemInput, value: any) => {
     setItems((prev) =>
-      prev.map((it) => (it.id === id ? { ...it, [field]: value } : it))
+      prev.map((it) => {
+        if (it.id !== id) return it;
+        if (field === 'unitPriceRands' && it.packageId) {
+          // Editing unit price converts a package-linked item into a custom line item
+          return { ...it, packageId: undefined, unitPriceRands: value };
+        }
+        return { ...it, [field]: value };
+      })
     );
   };
 
@@ -144,6 +189,7 @@ export function InvoiceBuilderModal({
       internalNotes,
       status,
       items: items.map((it) => ({
+        ...(it.packageId ? { packageId: it.packageId } : {}),
         description: it.description || 'Professional Services',
         quantity: Number(it.quantity) || 1,
         unitPriceCents: Math.round((parseFloat(it.unitPriceRands) || 0) * 100),
@@ -380,18 +426,45 @@ export function InvoiceBuilderModal({
 
             {/* Line Items Builder */}
             <div className="flex flex-col gap-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="font-semibold text-[11px] opacity-80 uppercase tracking-wider font-mono">
                   Invoice Line Items
                 </label>
-                <button
-                  type="button"
-                  onClick={handleAddItem}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold border border-inherit hover:bg-neutral-500/10 flex items-center gap-1 transition-colors"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Line Item</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {packages.length > 0 && (
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        value={selectedQuickPkgId}
+                        onChange={(e) => setSelectedQuickPkgId(e.target.value)}
+                        className={`px-2.5 py-1 rounded-lg border text-xs focus:outline-hidden ${
+                          isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
+                        }`}
+                      >
+                        {packages.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} (R {(p.subtotalCents / 100).toFixed(2)})
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={handleAddPackageItem}
+                        className="px-2.5 py-1 rounded-lg text-xs font-semibold border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <Package className="w-3.5 h-3.5" />
+                        <span>Insert Package</span>
+                      </button>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleAddItem}
+                    className="px-2.5 py-1 rounded-lg text-xs font-semibold border border-inherit hover:bg-neutral-500/10 flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Line Item</span>
+                  </button>
+                </div>
               </div>
 
               <div className="flex flex-col gap-2.5">

@@ -21,11 +21,12 @@ import {
   Share2,
   Clock,
   Bell,
+  Tags,
 } from 'lucide-react';
 
 interface AdminLayoutProps {
   children: ReactNode;
-  activeTab: 'overview' | 'pipeline' | 'clients' | 'followups' | 'projects' | 'services' | 'websites' | 'finance' | 'billing' | 'support' | 'affiliates' | 'settings';
+  activeTab: 'overview' | 'pipeline' | 'clients' | 'followups' | 'projects' | 'services' | 'pricing' | 'websites' | 'finance' | 'billing' | 'support' | 'affiliates' | 'settings';
   pageTitle: string;
   pageSubtitle?: string;
   breadcrumb?: string;
@@ -93,6 +94,7 @@ export function AdminLayout({
         { id: 'followups', label: 'Follow-ups', path: '/admin/followups', icon: Clock },
         { id: 'projects', label: 'Projects', path: '/admin/projects', icon: FolderGit2 },
         { id: 'services', label: 'Services & Subscriptions', path: '/admin/services', icon: Globe, aliases: ['websites'] },
+        { id: 'pricing', label: 'Service Pricing', path: '/admin/pricing', icon: Tags },
         { id: 'finance', label: 'Finance', path: '/admin/finance', icon: Receipt, aliases: ['billing'] },
         { id: 'support', label: 'Support Desk', path: '/admin/support', icon: LifeBuoy },
         { id: 'affiliates', label: 'Affiliates', path: '/admin/affiliates', icon: Share2 },

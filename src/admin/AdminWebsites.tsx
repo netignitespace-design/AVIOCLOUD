@@ -2,25 +2,28 @@ import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useRouter } from '../router/RouterContext';
-import { Globe, ExternalLink, Loader2, Plus, Server, CheckCircle2, ShieldCheck, Clock, RefreshCw, CalendarClock, X } from 'lucide-react';
-import { ClientRecord, ClientManagementService } from '../portal/types';
+import { Globe, ExternalLink, Loader2, Plus, Server, CheckCircle2, ShieldCheck, Clock, RefreshCw, CalendarClock, X, Tags } from 'lucide-react';
+import { ClientRecord, ClientManagementService, ServicePackage } from '../portal/types';
 import { RecordFollowupsPanel } from './components/RecordFollowupsPanel';
 
 export function AdminWebsites() {
   const { token } = usePortalAuth();
   const { isDark } = useTheme();
-  const { getSearchParam } = useRouter();
+  const { getSearchParam, navigate } = useRouter();
 
   const [websites, setWebsites] = useState<any[]>([]);
   const [services, setServices] = useState<ClientManagementService[]>([]);
   const [clients, setClients] = useState<ClientRecord[]>([]);
+  const [packages, setPackages] = useState<ServicePackage[]>([]);
+  const [packagesError, setPackagesError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   // Attach Service Form
   const [showAttachModal, setShowAttachModal] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState('');
-  const [serviceType, setServiceType] = useState('Managed Hosting');
-  const [priceRands, setPriceRands] = useState('200');
+  const [selectedPackageId, setSelectedPackageId] = useState('');
+  const [serviceType, setServiceType] = useState('');
+  const [priceRands, setPriceRands] = useState('0');
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'annual'>('monthly');
   const [domain, setDomain] = useState('');
   const [scopeNotes, setScopeNotes] = useState('');
@@ -35,10 +38,12 @@ export function AdminWebsites() {
     if (!token) return;
     try {
       setIsLoading(true);
-      const [webRes, srvRes, cliRes] = await Promise.all([
+      setPackagesError(null);
+      const [webRes, srvRes, cliRes, pkgRes] = await Promise.all([
         fetch('/api/portal/admin/websites', { headers: { Authorization: `Bearer ${token}` } }),
         fetch('/api/portal/admin/services', { headers: { Authorization: `Bearer ${token}` } }),
         fetch('/api/portal/admin/clients', { headers: { Authorization: `Bearer ${token}` } }),
+        fetch('/api/portal/admin/packages', { headers: { Authorization: `Bearer ${token}` } }),
       ]);
 
       if (webRes.ok) {
@@ -52,6 +57,22 @@ export function AdminWebsites() {
       if (cliRes.ok) {
         const cliJson = await cliRes.json();
         if (cliJson.success && Array.isArray(cliJson.clients)) setClients(cliJson.clients);
+      }
+      if (pkgRes.ok) {
+        const pkgJson = await pkgRes.json();
+        if (pkgJson.success && Array.isArray(pkgJson.packages)) {
+          const activePkgs: ServicePackage[] = pkgJson.packages.filter((p: ServicePackage) => p.isActive);
+          setPackages(activePkgs);
+          if (activePkgs.length > 0 && !selectedPackageId) {
+            setSelectedPackageId(activePkgs[0].id);
+            setServiceType(activePkgs[0].name);
+            setPriceRands((activePkgs[0].subtotalCents / 100).toFixed(2));
+            setBillingInterval(activePkgs[0].billingInterval === 'annual' ? 'annual' : 'monthly');
+          }
+        }
+      } else {
+        const errJson = await pkgRes.json().catch(() => ({}));
+        setPackagesError(errJson.error || 'Unable to load authoritative service packages.');
       }
     } catch (err) {
       console.warn('Notice loading websites data:', err);
@@ -80,6 +101,7 @@ export function AdminWebsites() {
     try {
       setIsSubmitting(true);
       const priceCents = Math.round(parseFloat(priceRands || '0') * 100);
+      const chosenPkg = packages.find((p) => p.id === selectedPackageId);
       const res = await fetch(`/api/portal/admin/clients/${selectedClientId}/services`, {
         method: 'POST',
         headers: {
@@ -87,8 +109,10 @@ export function AdminWebsites() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          serviceType,
+          ...(chosenPkg ? { packageId: chosenPkg.id } : {}),
+          serviceType: serviceType.trim() || chosenPkg?.name || 'Custom Service',
           agreedPriceCents: priceCents,
+          ...(chosenPkg ? { packagePriceCents: chosenPkg.subtotalCents } : {}),
           billingInterval,
           domain,
           scopeNotes,
@@ -188,14 +212,25 @@ export function AdminWebsites() {
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowAttachModal(true)}
-          className="px-4 py-2 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-xs shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Provision New Service</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => navigate('/admin/pricing')}
+            className="px-3.5 py-2 rounded-xl border border-inherit text-xs font-semibold flex items-center gap-1.5 hover:bg-zinc-500/10 transition-colors cursor-pointer"
+          >
+            <Tags className="w-3.5 h-3.5" />
+            <span>Manage Package Pricing</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowAttachModal(true)}
+            className="px-4 py-2 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-xs shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Provision New Service</span>
+          </button>
+        </div>
       </div>
 
       {/* Services Table */}
@@ -348,29 +383,59 @@ export function AdminWebsites() {
               </div>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase opacity-60 mb-1">Service Offering *</label>
+                <label className="block text-[10px] font-mono uppercase opacity-60 mb-1">Service Package *</label>
+                {packagesError && (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400 mb-1">{packagesError}</p>
+                )}
                 <select
-                  value={serviceType}
+                  value={selectedPackageId || '__custom__'}
                   onChange={(e) => {
-                    setServiceType(e.target.value);
-                    if (e.target.value === 'Website Care') setPriceRands('1000');
-                    else if (e.target.value === 'Systems Management') setPriceRands('5000');
-                    else setPriceRands('200');
+                    const val = e.target.value;
+                    if (val === '__custom__') {
+                      setSelectedPackageId('');
+                      setServiceType('Custom Service');
+                      return;
+                    }
+                    const found = packages.find((p) => p.id === val);
+                    if (found) {
+                      setSelectedPackageId(found.id);
+                      setServiceType(found.name);
+                      setPriceRands((found.subtotalCents / 100).toFixed(2));
+                      setBillingInterval(found.billingInterval === 'annual' ? 'annual' : 'monthly');
+                    }
                   }}
                   className="w-full p-2.5 rounded-xl border border-inherit bg-transparent focus:outline-none"
                 >
-                  <option value="Managed Hosting">Managed Hosting (R 200/mo)</option>
-                  <option value="Website Care">Website Care & Maintenance (R 1,000/mo)</option>
-                  <option value="Systems Management">Systems Management & DevSecOps (R 5,000/mo)</option>
-                  <option value="Custom Development">Custom Platform Development</option>
+                  {packages.map((pkg) => (
+                    <option key={pkg.id} value={pkg.id}>
+                      {pkg.name} — R {(pkg.subtotalCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2 })} ex VAT ({pkg.billingInterval})
+                    </option>
+                  ))}
+                  <option value="__custom__">Custom / Bespoke Agreement</option>
                 </select>
               </div>
 
+              {!selectedPackageId && (
+                <div>
+                  <label className="block text-[10px] font-mono uppercase opacity-60 mb-1">Custom Service Label *</label>
+                  <input
+                    type="text"
+                    required
+                    value={serviceType}
+                    onChange={(e) => setServiceType(e.target.value)}
+                    placeholder="e.g. Custom Platform Retainer"
+                    className="w-full p-2.5 rounded-xl border border-inherit bg-transparent focus:outline-none"
+                  />
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[10px] font-mono uppercase opacity-60 mb-1">Agreed Rate (ZAR) *</label>
+                  <label className="block text-[10px] font-mono uppercase opacity-60 mb-1">Agreed Rate Excl. VAT (ZAR) *</label>
                   <input
                     type="number"
+                    step="0.01"
+                    min="0"
                     required
                     value={priceRands}
                     onChange={(e) => setPriceRands(e.target.value)}
