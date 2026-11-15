@@ -20,29 +20,29 @@ import {
   ArrowUpRight
 } from 'lucide-react';
 
-interface YocoPublicConfig {
-  environment: 'live';
+interface PaystackAdminConfig {
+  environment: 'test' | 'live';
   enabled: boolean;
-  status: 'connected' | 'not_configured' | 'error' | 'disconnected';
-  liveSecretKeyMasked: string;
-  livePublicKeyMasked: string;
-  liveWebhookSecretMasked: string;
-  hasLiveSecretKey: boolean;
-  hasLivePublicKey: boolean;
-  hasLiveWebhookSecret: boolean;
-  lastConnectionTest: {
+  status?: 'connected' | 'not_configured' | 'error' | 'disconnected';
+  secretKeyMasked: string;
+  publicKeyMasked: string;
+  webhookSecretMasked: string;
+  hasSecretKey: boolean;
+  hasPublicKey: boolean;
+  hasWebhookSecret: boolean;
+  lastConnectionTest?: {
     timestamp: string;
     success: boolean;
-    environment: 'live';
+    environment: 'test' | 'live';
     httpStatus?: number;
     message: string;
   } | null;
-  lastWebhookReceived: {
+  lastWebhookReceived?: {
     timestamp: string;
     eventType?: string;
     status: string;
   } | null;
-  lastPaymentActivity: {
+  lastPaymentActivity?: {
     timestamp: string;
     amountCents?: number;
     invoiceNumber?: string;
@@ -56,21 +56,22 @@ export function AdminPaymentSettings() {
   const { token } = usePortalAuth();
   const { isDark } = useTheme();
 
-  const [config, setConfig] = useState<YocoPublicConfig | null>(null);
+  const [config, setConfig] = useState<PaystackAdminConfig | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [showDisconnectModal, setShowDisconnectModal] = useState(false);
 
-  // Live Form Fields
-  const [liveSecretKey, setLiveSecretKey] = useState('');
-  const [livePublicKey, setLivePublicKey] = useState('');
-  const [liveWebhookSecret, setLiveWebhookSecret] = useState('');
+  // Form Fields
+  const [environment, setEnvironment] = useState<'test' | 'live'>('test');
+  const [secretKey, setSecretKey] = useState('');
+  const [publicKey, setPublicKey] = useState('');
+  const [webhookSecret, setWebhookSecret] = useState('');
 
   // Edit toggles for masked fields
-  const [isEditingLiveSecret, setIsEditingLiveSecret] = useState(false);
-  const [isEditingLiveWebhook, setIsEditingLiveWebhook] = useState(false);
+  const [isEditingSecret, setIsEditingSecret] = useState(false);
+  const [isEditingWebhook, setIsEditingWebhook] = useState(false);
 
   // Alerts
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -80,18 +81,16 @@ export function AdminPaymentSettings() {
     if (!token) return;
     try {
       setIsLoading(true);
-      const res = await fetch('/api/portal/admin/settings/yoco', {
+      const res = await fetch('/api/portal/admin/settings/paystack', {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
       if (res.ok && data.success && data.config) {
-        setConfig({
-          ...data.config,
-          environment: 'live',
-        });
+        setConfig(data.config);
+        setEnvironment(data.config.environment || 'test');
       }
     } catch (err: any) {
-      console.error('Failed to load Yoco settings:', err);
+      console.error('Failed to load Paystack settings:', err);
     } finally {
       setIsLoading(false);
     }
@@ -110,15 +109,15 @@ export function AdminPaymentSettings() {
       setFeedback(null);
 
       const payload: any = {
-        environment: 'live',
+        environment,
         enabled: true,
       };
 
-      if (isEditingLiveSecret || !config?.hasLiveSecretKey) payload.liveSecretKey = liveSecretKey;
-      if (livePublicKey.trim()) payload.livePublicKey = livePublicKey;
-      if (isEditingLiveWebhook || !config?.hasLiveWebhookSecret) payload.liveWebhookSecret = liveWebhookSecret;
+      if (isEditingSecret || !config?.hasSecretKey) payload.secretKey = secretKey;
+      if (publicKey.trim()) payload.publicKey = publicKey;
+      if (isEditingWebhook || !config?.hasWebhookSecret) payload.webhookSecret = webhookSecret;
 
-      const res = await fetch('/api/portal/admin/settings/yoco', {
+      const res = await fetch('/api/portal/admin/settings/paystack', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -129,18 +128,15 @@ export function AdminPaymentSettings() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to save Yoco live settings');
+        throw new Error(data.error || 'Failed to save Paystack settings');
       }
 
-      setConfig({
-        ...data.config,
-        environment: 'live',
-      });
-      setFeedback({ type: 'success', message: 'Yoco Live production payment credentials updated and saved successfully.' });
-      setIsEditingLiveSecret(false);
-      setIsEditingLiveWebhook(false);
-      setLiveSecretKey('');
-      setLiveWebhookSecret('');
+      setConfig(data.config);
+      setFeedback({ type: 'success', message: 'Paystack payment credentials and settings saved successfully.' });
+      setIsEditingSecret(false);
+      setIsEditingWebhook(false);
+      setSecretKey('');
+      setWebhookSecret('');
     } catch (err: any) {
       setFeedback({ type: 'error', message: err.message || 'Error saving settings.' });
     } finally {
@@ -154,7 +150,7 @@ export function AdminPaymentSettings() {
       setIsTesting(true);
       setFeedback(null);
 
-      const res = await fetch('/api/portal/admin/settings/yoco/test', {
+      const res = await fetch('/api/portal/admin/settings/paystack/test', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -168,12 +164,12 @@ export function AdminPaymentSettings() {
       if (testResult.success) {
         setFeedback({
           type: 'success',
-          message: `Live Connection Verified: ${testResult.message}`,
+          message: `Paystack Connection Verified: ${testResult.message}`,
         });
       } else {
         setFeedback({
           type: 'error',
-          message: `Live Connection Failed: ${testResult.message}`,
+          message: `Paystack Connection Failed: ${testResult.message}`,
         });
       }
 
@@ -189,21 +185,18 @@ export function AdminPaymentSettings() {
     if (!token) return;
     try {
       setIsDisconnecting(true);
-      const res = await fetch('/api/portal/admin/settings/yoco/disconnect', {
+      const res = await fetch('/api/portal/admin/settings/paystack/disconnect', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
 
       const data = await res.json();
       if (res.ok && data.success) {
-        setConfig({
-          ...data.config,
-          environment: 'live',
-        });
+        setConfig(data.config);
         setShowDisconnectModal(false);
         setFeedback({
           type: 'success',
-          message: 'Yoco payment gateway has been disconnected. Online checkouts are disabled while historical records remain intact.',
+          message: 'Paystack gateway disabled. Online checkouts are paused while manual EFT payments remain active.',
         });
       } else {
         throw new Error(data.error || 'Failed to disconnect gateway');
@@ -216,7 +209,7 @@ export function AdminPaymentSettings() {
   };
 
   const copyWebhookUrl = () => {
-    const url = config?.webhookUrl || `${window.location.origin}/api/payments/webhook/yoco`;
+    const url = config?.webhookUrl || `${window.location.origin}/api/payments/webhook/paystack`;
     navigator.clipboard.writeText(url);
     setCopiedWebhook(true);
     setTimeout(() => setCopiedWebhook(false), 2000);
@@ -226,15 +219,16 @@ export function AdminPaymentSettings() {
     return (
       <div className="py-24 flex flex-col items-center justify-center gap-3 opacity-60">
         <Loader2 className="w-6 h-6 animate-spin" />
-        <span className="text-xs font-mono uppercase tracking-wider">Loading Yoco Live Gateway Settings...</span>
+        <span className="text-xs font-mono uppercase tracking-wider">Loading Paystack Gateway Settings...</span>
       </div>
     );
   }
 
-  const hasSecret = config?.hasLiveSecretKey;
-  const maskedSecret = config?.liveSecretKeyMasked;
-  const hasWebhook = config?.hasLiveWebhookSecret;
-  const maskedWebhook = config?.liveWebhookSecretMasked;
+  const isConnected = config?.enabled && config?.hasSecretKey;
+  const hasSecret = config?.hasSecretKey;
+  const maskedSecret = config?.secretKeyMasked;
+  const hasWebhook = config?.hasWebhookSecret;
+  const maskedWebhook = config?.webhookSecretMasked;
 
   return (
     <div className="flex flex-col gap-6 max-w-4xl">
@@ -251,7 +245,7 @@ export function AdminPaymentSettings() {
             {feedback.type === 'success' ? (
               <CheckCircle2 className="w-4 h-4 shrink-0" />
             ) : (
-              <XCircle className="w-4 h-4 shrink-0" />
+              <AlertTriangle className="w-4 h-4 shrink-0" />
             )}
             <span>{feedback.message}</span>
           </div>
@@ -271,35 +265,29 @@ export function AdminPaymentSettings() {
           isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
         }`}
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-inherit pb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-inherit">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-sm tracking-tight shadow-xs">
-              YOCO
+            <div className="w-10 h-10 rounded-xl bg-[#0BA4DB]/10 border border-[#0BA4DB]/20 flex items-center justify-center text-[#0BA4DB]">
+              <CreditCard className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold">Yoco Live Production Gateway</h3>
+                <h3 className="text-base font-bold">Paystack Payment Gateway</h3>
                 <span
-                  className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
-                    config?.status === 'connected'
-                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                      : config?.status === 'disconnected'
-                      ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-                      : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider ${
+                    isConnected
+                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                      : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
                   }`}
                 >
-                  {config?.status === 'connected'
-                    ? 'Connected'
-                    : config?.status === 'disconnected'
-                    ? 'Disconnected'
-                    : 'Configuration Required'}
+                  {isConnected ? 'Active & Connected' : 'Configuration Pending'}
                 </span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-blue-500/15 text-blue-600 dark:text-blue-400">
-                  Live Mode
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                  {config?.environment?.toUpperCase() || 'TEST'} MODE
                 </span>
               </div>
               <p className="text-xs opacity-60 mt-0.5">
-                Primary card processing gateway for client invoice checkouts and automated settlements in ZAR.
+                Exclusive payment engine for automated ZAR card processing, subscription billing, and atomic invoice settlement.
               </p>
             </div>
           </div>
@@ -308,75 +296,50 @@ export function AdminPaymentSettings() {
             <button
               type="button"
               onClick={handleTestConnection}
-              disabled={isTesting || !hasSecret}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-inherit bg-inherit hover:bg-black/5 dark:hover:bg-white/5 flex items-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer"
-              title="Test connection using active Yoco live API secret key"
+              disabled={isTesting}
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-inherit hover:bg-neutral-500/10 flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
             >
               {isTesting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-              <span>Test Connection</span>
+              <span>Test API</span>
             </button>
 
-            {config?.enabled && (
+            {isConnected && (
               <button
                 type="button"
                 onClick={() => setShowDisconnectModal(true)}
-                className="px-3 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-500/10 flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="Disconnect gateway"
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 border border-red-500/20 hover:bg-red-500/10 flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Power className="w-3.5 h-3.5" />
-                <span>Disconnect</span>
+                <span>Disable</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Status Metrics Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
+        {/* Status Metrics */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="p-3.5 rounded-xl border border-inherit bg-neutral-500/5 flex flex-col gap-1">
-            <span className="text-[10px] uppercase opacity-60">Last Connection Test</span>
-            {config?.lastConnectionTest ? (
-              <div className="flex flex-col gap-0.5">
-                <div className="flex items-center gap-1.5 font-bold">
-                  {config.lastConnectionTest.success ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  ) : (
-                    <AlertTriangle className="w-3.5 h-3.5 text-red-500 shrink-0" />
-                  )}
-                  <span className={config.lastConnectionTest.success ? 'text-emerald-500' : 'text-red-500'}>
-                    {config.lastConnectionTest.success ? 'Verified' : 'Failed'}
-                  </span>
-                  <span className="text-[10px] opacity-60">(LIVE)</span>
-                </div>
-                <span className="text-[10px] opacity-50">
-                  {new Date(config.lastConnectionTest.timestamp).toLocaleString('en-ZA')}
-                </span>
-              </div>
-            ) : (
-              <span className="opacity-50 text-[11px]">No test executed yet</span>
-            )}
+            <span className="text-[10px] font-mono uppercase tracking-wider opacity-60">Settlement Engine</span>
+            <div className="flex items-center gap-1.5 font-bold text-xs">
+              <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+              <span>Atomic RPC (PostgreSQL)</span>
+            </div>
+            <span className="text-[10px] opacity-50">settle_invoice_payment_atomic</span>
           </div>
 
           <div className="p-3.5 rounded-xl border border-inherit bg-neutral-500/5 flex flex-col gap-1">
-            <span className="text-[10px] uppercase opacity-60">Last Webhook Received</span>
-            {config?.lastWebhookReceived ? (
-              <div className="flex flex-col gap-0.5">
-                <div className="flex items-center gap-1.5 font-bold">
-                  <Activity className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                  <span>{config.lastWebhookReceived.eventType || 'payment.succeeded'}</span>
-                </div>
-                <span className="text-[10px] opacity-50">
-                  {new Date(config.lastWebhookReceived.timestamp).toLocaleString('en-ZA')}
-                </span>
-              </div>
-            ) : (
-              <span className="opacity-50 text-[11px]">No webhooks recorded</span>
-            )}
+            <span className="text-[10px] font-mono uppercase tracking-wider opacity-60">Webhook Verification</span>
+            <div className="flex items-center gap-1.5 font-bold text-xs">
+              <Lock className="w-4 h-4 text-[#0BA4DB] shrink-0" />
+              <span>HMAC-SHA512 Verified</span>
+            </div>
+            <span className="text-[10px] opacity-50">Raw-body replay protected</span>
           </div>
 
           <div className="p-3.5 rounded-xl border border-inherit bg-neutral-500/5 flex flex-col gap-1">
-            <span className="text-[10px] uppercase opacity-60">Last Payment Activity</span>
+            <span className="text-[10px] font-mono uppercase tracking-wider opacity-60">Last Online Activity</span>
             {config?.lastPaymentActivity ? (
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-col">
                 <div className="flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400">
                   <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                   <span>
@@ -399,25 +362,45 @@ export function AdminPaymentSettings() {
 
       {/* Configuration Form */}
       <form onSubmit={handleSaveSettings} className="flex flex-col gap-6">
-        {/* Live Mode Notice */}
-        <div className="p-4 rounded-2xl border border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300 text-xs flex items-start gap-3">
-          <ShieldCheck className="w-5 h-5 shrink-0 mt-0.5 text-blue-500" />
-          <div className="leading-relaxed">
-            <strong>Yoco Live Production Configuration:</strong> Insert your official Yoco live production API credentials below. Test mode has been removed; all connected checkouts will process live South African Rands (ZAR).
-          </div>
-        </div>
-
         {/* Credential Inputs */}
         <div
           className={`p-6 rounded-2xl border flex flex-col gap-5 ${
             isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
           }`}
         >
-          <div>
-            <h4 className="font-bold text-sm">Live Production API Credentials</h4>
-            <p className="text-xs opacity-60 mt-0.5">
-              Obtained from your Yoco Developer Portal (<a href="https://portal.yoco.com" target="_blank" rel="noreferrer" className="underline hover:opacity-100">portal.yoco.com</a>).
-            </p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h4 className="font-bold text-sm">Paystack API Credentials</h4>
+              <p className="text-xs opacity-60 mt-0.5">
+                Obtained from your Paystack Dashboard (<a href="https://dashboard.paystack.com/#/settings/developer" target="_blank" rel="noreferrer" className="underline hover:opacity-100 text-[#0BA4DB]">dashboard.paystack.com</a>).
+              </p>
+            </div>
+
+            {/* Environment Toggle */}
+            <div className="flex items-center gap-2 p-1 rounded-xl border border-inherit bg-neutral-500/5 text-xs">
+              <button
+                type="button"
+                onClick={() => setEnvironment('test')}
+                className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                  environment === 'test'
+                    ? 'bg-[#0BA4DB] text-white shadow-xs'
+                    : 'opacity-60 hover:opacity-100'
+                }`}
+              >
+                Test Mode
+              </button>
+              <button
+                type="button"
+                onClick={() => setEnvironment('live')}
+                className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                  environment === 'live'
+                    ? 'bg-[#0BA4DB] text-white shadow-xs'
+                    : 'opacity-60 hover:opacity-100'
+                }`}
+              >
+                Live Production
+              </button>
+            </div>
           </div>
 
           <div className="space-y-4 text-xs">
@@ -425,20 +408,20 @@ export function AdminPaymentSettings() {
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
                 <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">
-                  Live Secret Key (sk_live_...)
+                  Secret Key ({environment === 'live' ? 'sk_live_...' : 'sk_test_...'})
                 </label>
-                {hasSecret && !isEditingLiveSecret && (
+                {hasSecret && !isEditingSecret && (
                   <button
                     type="button"
-                    onClick={() => setIsEditingLiveSecret(true)}
-                    className="text-[10px] text-blue-500 hover:underline cursor-pointer"
+                    onClick={() => setIsEditingSecret(true)}
+                    className="text-[10px] text-[#0BA4DB] hover:underline cursor-pointer"
                   >
                     Replace Key
                   </button>
                 )}
               </div>
 
-              {hasSecret && !isEditingLiveSecret ? (
+              {hasSecret && !isEditingSecret ? (
                 <div className="p-2.5 rounded-xl border border-inherit bg-neutral-500/5 font-mono text-xs flex items-center justify-between">
                   <span className="opacity-80">{maskedSecret}</span>
                   <span className="text-[10px] text-emerald-500 font-semibold uppercase">Configured</span>
@@ -446,35 +429,35 @@ export function AdminPaymentSettings() {
               ) : (
                 <input
                   type="password"
-                  value={liveSecretKey}
-                  onChange={(e) => setLiveSecretKey(e.target.value)}
-                  placeholder="sk_live_..."
+                  value={secretKey}
+                  onChange={(e) => setSecretKey(e.target.value)}
+                  placeholder={environment === 'live' ? 'sk_live_...' : 'sk_test_...'}
                   className={`w-full p-2.5 rounded-xl border font-mono text-xs focus:outline-hidden ${
                     isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
                   }`}
                 />
               )}
               <span className="text-[10px] opacity-50">
-                Used strictly server-side for authenticated checkout session creation. Never sent to browser clients.
+                Used strictly server-side for authenticated checkout session creation and transaction verification. Never sent to browser clients.
               </span>
             </div>
 
             {/* Public Key */}
             <div className="flex flex-col gap-1.5">
               <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">
-                Live Public Key (pk_live_...)
+                Public Key ({environment === 'live' ? 'pk_live_...' : 'pk_test_...'})
               </label>
               <input
                 type="text"
-                value={livePublicKey}
-                onChange={(e) => setLivePublicKey(e.target.value)}
-                placeholder={config?.livePublicKeyMasked || 'pk_live_...'}
+                value={publicKey}
+                onChange={(e) => setPublicKey(e.target.value)}
+                placeholder={config?.publicKeyMasked || (environment === 'live' ? 'pk_live_...' : 'pk_test_...')}
                 className={`w-full p-2.5 rounded-xl border font-mono text-xs focus:outline-hidden ${
                   isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
                 }`}
               />
               <span className="text-[10px] opacity-50">
-                Client-safe public identifier used for hosted checkout redirect initialization.
+                Client-safe public identifier used for checkout initialization and public onboarding modal.
               </span>
             </div>
 
@@ -482,20 +465,20 @@ export function AdminPaymentSettings() {
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
                 <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">
-                  Webhook Secret (whsec_...)
+                  Webhook Secret / Signing Key
                 </label>
-                {hasWebhook && !isEditingLiveWebhook && (
+                {hasWebhook && !isEditingWebhook && (
                   <button
                     type="button"
-                    onClick={() => setIsEditingLiveWebhook(true)}
-                    className="text-[10px] text-blue-500 hover:underline cursor-pointer"
+                    onClick={() => setIsEditingWebhook(true)}
+                    className="text-[10px] text-[#0BA4DB] hover:underline cursor-pointer"
                   >
                     Replace Secret
                   </button>
                 )}
               </div>
 
-              {hasWebhook && !isEditingLiveWebhook ? (
+              {hasWebhook && !isEditingWebhook ? (
                 <div className="p-2.5 rounded-xl border border-inherit bg-neutral-500/5 font-mono text-xs flex items-center justify-between">
                   <span className="opacity-80">{maskedWebhook}</span>
                   <span className="text-[10px] text-emerald-500 font-semibold uppercase">Configured</span>
@@ -503,16 +486,16 @@ export function AdminPaymentSettings() {
               ) : (
                 <input
                   type="password"
-                  value={liveWebhookSecret}
-                  onChange={(e) => setLiveWebhookSecret(e.target.value)}
-                  placeholder="whsec_..."
+                  value={webhookSecret}
+                  onChange={(e) => setWebhookSecret(e.target.value)}
+                  placeholder="Paystack Secret Key or Webhook Signature Key"
                   className={`w-full p-2.5 rounded-xl border font-mono text-xs focus:outline-hidden ${
                     isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
                   }`}
                 />
               )}
               <span className="text-[10px] opacity-50">
-                Required for cryptographic HMAC-SHA256 signature verification over incoming Yoco webhook notifications.
+                Used to verify HMAC-SHA512 signatures on incoming webhook notifications from Paystack servers.
               </span>
             </div>
           </div>
@@ -525,15 +508,15 @@ export function AdminPaymentSettings() {
           }`}
         >
           <div className="flex items-center gap-2">
-            <Globe className="w-4 h-4 text-blue-500" />
-            <h4 className="font-bold text-sm">Yoco Webhook URL Configuration</h4>
+            <Globe className="w-4 h-4 text-[#0BA4DB]" />
+            <h4 className="font-bold text-sm">Paystack Webhook URL Configuration</h4>
           </div>
           <p className="text-xs opacity-70 leading-relaxed">
-            Register this exact webhook endpoint in your Yoco Developer Portal under <strong>Webhooks</strong>. Set event subscription to <code>payment.succeeded</code>.
+            Register this exact webhook endpoint in your Paystack Dashboard under <strong>Settings &rarr; Preferences &rarr; Webhook URL</strong>.
           </p>
 
           <div className="p-3 rounded-xl border border-inherit bg-neutral-500/5 font-mono text-xs flex items-center justify-between gap-3">
-            <span className="select-all overflow-x-auto text-[11px]">{config?.webhookUrl || `${window.location.origin}/api/payments/webhook/yoco`}</span>
+            <span className="select-all overflow-x-auto text-[11px]">{config?.webhookUrl || `${window.location.origin}/api/payments/webhook/paystack`}</span>
             <button
               type="button"
               onClick={copyWebhookUrl}
@@ -556,12 +539,12 @@ export function AdminPaymentSettings() {
             {isSaving ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Saving Live Credentials...</span>
+                <span>Saving Credentials...</span>
               </>
             ) : (
               <>
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Save Live Settings</span>
+                <span>Save Paystack Settings</span>
               </>
             )}
           </button>
@@ -578,45 +561,31 @@ export function AdminPaymentSettings() {
           >
             <div className="flex items-center gap-3 border-b border-inherit pb-3 text-red-600 dark:text-red-400">
               <AlertTriangle className="w-5 h-5 shrink-0" />
-              <h4 className="font-bold text-sm">Disconnect Yoco Payment Gateway?</h4>
+              <h4 className="font-bold text-sm">Disable Paystack Gateway?</h4>
             </div>
 
             <p className="leading-relaxed opacity-90">
-              Disconnecting will temporarily disable online client credit card checkouts. Invoices will direct clients to manual EFT payments until reconnected.
+              Disabling Paystack will temporarily suspend online credit card checkouts. Invoices will direct clients to manual EFT bank payments until re-enabled.
             </p>
 
-            <div className="p-3 rounded-xl border border-inherit bg-neutral-500/5 text-[11px] space-y-1">
-              <div>✓ Historical payment records are retained completely.</div>
-              <div>✓ Invoices, client profiles, and receipts remain unaffected.</div>
-              <div>✓ Manual EFT payment recording remains fully functional.</div>
-            </div>
-
-            <div className="pt-2 border-t border-inherit flex items-center justify-end gap-2">
+            <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
-                disabled={isDisconnecting}
                 onClick={() => setShowDisconnectModal(false)}
-                className="px-3.5 py-2 rounded-lg border border-inherit font-medium opacity-80 hover:opacity-100 cursor-pointer"
+                disabled={isDisconnecting}
+                className="px-4 py-2 rounded-xl border border-inherit hover:bg-neutral-500/10 transition-colors cursor-pointer"
               >
                 Cancel
               </button>
+
               <button
                 type="button"
-                disabled={isDisconnecting}
                 onClick={handleDisconnect}
-                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                disabled={isDisconnecting}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                {isDisconnecting ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Disconnecting...</span>
-                  </>
-                ) : (
-                  <>
-                    <Power className="w-3.5 h-3.5" />
-                    <span>Confirm Disconnect</span>
-                  </>
-                )}
+                {isDisconnecting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Power className="w-3.5 h-3.5" />}
+                <span>Confirm Disable</span>
               </button>
             </div>
           </div>

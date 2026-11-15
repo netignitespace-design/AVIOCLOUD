@@ -164,7 +164,7 @@ export function AdminSettingsHub() {
           }`}
         >
           <CreditCard className="w-3.5 h-3.5" />
-          <span>Payment Gateways (Yoco)</span>
+          <span>Payment Gateway (Paystack)</span>
         </button>
 
         <button
@@ -407,7 +407,7 @@ export function AdminSettingsHub() {
         </form>
       )}
 
-      {/* TAB 2: PAYMENT GATEWAY (YOCO) */}
+      {/* TAB 2: PAYMENT GATEWAY (PAYSTACK) */}
       {activeTab === 'payments' && <AdminPaymentSettings />}
 
       {/* TAB 3: NOTIFICATIONS */}
@@ -433,7 +433,7 @@ export function AdminSettingsHub() {
               <label className="flex items-center justify-between p-3.5 rounded-xl border border-inherit bg-neutral-500/5 cursor-pointer">
                 <div className="flex flex-col">
                   <span className="font-bold">Invoice Payments & Settlements</span>
-                  <span className="opacity-60 text-[11px]">Get alerted when a Yoco online card payment or manual EFT is confirmed.</span>
+                  <span className="opacity-60 text-[11px]">Get alerted when a Paystack online card payment or manual EFT is confirmed.</span>
                 </div>
                 <input type="checkbox" checked={notifyInvoices} onChange={(e) => setNotifyInvoices(e.target.checked)} className="w-4 h-4 cursor-pointer" />
               </label>

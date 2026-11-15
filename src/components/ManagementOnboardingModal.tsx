@@ -150,12 +150,6 @@ function normalizeService(raw?: string): string {
   return 'Managed Hosting';
 }
 
-declare global {
-  interface Window {
-    YocoSDK?: any;
-  }
-}
-
 export function ManagementOnboardingModal({
   isOpen,
   onClose,
@@ -190,9 +184,8 @@ export function ManagementOnboardingModal({
   const [createdCheckoutSession, setCreatedCheckoutSession] = useState<{ checkoutUrl?: string; reference?: string } | null>(null);
   const [completedPayment, setCompletedPayment] = useState<any | null>(null);
   const [invitationUrl, setInvitationUrl] = useState<string | null>(null);
-  const [yocoPublicKey, setYocoPublicKey] = useState<string>('');
-  const [yocoEnv, setYocoEnv] = useState<'test' | 'live'>('test');
-  const [isYocoLoaded, setIsYocoLoaded] = useState(false);
+  const [gatewayPublicKey, setGatewayPublicKey] = useState<string>('');
+  const [gatewayEnv, setGatewayEnv] = useState<'test' | 'live'>('test');
 
   // Field validation errors
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -212,9 +205,7 @@ export function ManagementOnboardingModal({
       setCompletedPayment(null);
       setInvitationUrl(null);
 
-      // Load Yoco Web SDK script and public key
-      loadYocoSdk();
-      fetchYocoPublicKey();
+      fetchGatewayConfig();
 
       // If initialOrderId provided, attempt to resume checkout
       if (initialOrderId) {
@@ -223,39 +214,19 @@ export function ManagementOnboardingModal({
     }
   }, [isOpen, initialService, initialOrderId]);
 
-  // Load Yoco Web SDK
-  const loadYocoSdk = () => {
-    if (window.YocoSDK) {
-      setIsYocoLoaded(true);
-      return;
-    }
-    const existingScript = document.getElementById('yoco-sdk-script');
-    if (!existingScript) {
-      const script = document.createElement('script');
-      script.id = 'yoco-sdk-script';
-      script.src = 'https://js.yoco.com/sdk/v1/yoco-sdk-web.js';
-      script.async = true;
-      script.onload = () => setIsYocoLoaded(true);
-      script.onerror = () => console.warn('Could not load Yoco SDK script.');
-      document.head.appendChild(script);
-    } else {
-      setIsYocoLoaded(true);
-    }
-  };
-
-  // Fetch Public Key
-  const fetchYocoPublicKey = async () => {
+  // Fetch Payment Gateway Configuration
+  const fetchGatewayConfig = async () => {
     try {
       const res = await fetch('/api/payments/public-key');
       if (res.ok) {
         const data = await res.json();
         if (data.publicKey) {
-          setYocoPublicKey(data.publicKey);
-          setYocoEnv(data.environment || 'test');
+          setGatewayPublicKey(data.publicKey);
+          setGatewayEnv(data.environment || 'test');
         }
       }
     } catch (err) {
-      console.warn('Notice fetching Yoco public key:', err);
+      console.warn('Notice fetching payment gateway configuration:', err);
     }
   };
 
@@ -440,7 +411,7 @@ export function ManagementOnboardingModal({
   };
 
   // Execute Paystack Secure Hosted Checkout via public direct onboarding flow
-  const handlePayWithYoco = async () => {
+  const handlePayWithCard = async () => {
     if (!createdInvoice && !createdOrder) {
       setErrorMessage('Order details missing. Please go back and try again.');
       return;
@@ -570,7 +541,7 @@ export function ManagementOnboardingModal({
     },
     3: {
       heading: 'Complete On-Site Payment',
-      supportingText: 'Pay securely on-site with your card via Yoco, or choose direct EFT bank transfer.',
+      supportingText: 'Pay securely online with your card via Paystack, or choose direct EFT bank transfer.',
     },
   };
 
@@ -656,7 +627,7 @@ export function ManagementOnboardingModal({
         {paymentMethodTab === 'card' ? (
           <button
             type="button"
-            onClick={handlePayWithYoco}
+            onClick={handlePayWithCard}
             disabled={isCharging}
             className="btn-mirage-primary text-xs gap-2 px-6 py-2.5"
           >
@@ -1118,7 +1089,7 @@ export function ManagementOnboardingModal({
                   }`}
                 >
                   <CreditCard className="w-4 h-4" />
-                  <span>Card (Instant Yoco)</span>
+                  <span>Card (Instant Paystack)</span>
                 </button>
 
                 <button
@@ -1148,12 +1119,12 @@ export function ManagementOnboardingModal({
                   </div>
 
                   <p className="text-[11px] text-light-text-secondary dark:text-[#AAB7C7] leading-relaxed">
-                    Click the button below to open the secure Yoco card form on <strong>aviocloud.space</strong>. All Visa and Mastercard credit and debit cards are supported.
+                    Click the button below to proceed to the secure Paystack card payment checkout. All Visa and Mastercard credit and debit cards are supported.
                   </p>
 
                   <button
                     type="button"
-                    onClick={handlePayWithYoco}
+                    onClick={handlePayWithCard}
                     disabled={isCharging}
                     className="btn-mirage-primary w-full text-xs uppercase tracking-wider py-3 px-4 gap-2 cursor-pointer disabled:opacity-50"
                   >
@@ -1171,7 +1142,7 @@ export function ManagementOnboardingModal({
                   </button>
 
                   {/* Sandbox / Test Simulation Notice */}
-                  {yocoEnv === 'test' && (
+                  {gatewayEnv === 'test' && (
                     <div className="pt-2 border-t border-light-border dark:border-[#526984]/30 text-[11px] flex items-center justify-between text-light-text-muted dark:text-[#7F91A8]">
                       <span>Test Gateway Active</span>
                       <button

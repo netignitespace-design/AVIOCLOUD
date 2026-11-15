@@ -4039,7 +4039,11 @@ export interface AtomicPaymentSettlementInput {
   invoiceId: string;
   amountCents: number;
   transactionId: string;
-  gateway?: 'paystack' | 'yoco' | 'manual_eft' | 'bank_transfer' | string;
+  /**
+   * Gateway engine. Paystack is the exclusive payment gateway for all new settlements.
+   * Direct EFT options include 'manual_eft' or 'bank_transfer'.
+   */
+  gateway?: 'paystack' | 'manual_eft' | 'bank_transfer' | string;
   currency?: string;
   gatewayChannel?: string;
   sessionReference?: string;
@@ -4087,6 +4091,13 @@ export async function findExistingPaymentByReferenceInSupabase(
   return byBankRef || null;
 }
 
+/**
+ * Formats a Supabase payment row for client/admin display.
+ * NOTE: Historical payment records created prior to the Paystack migration may have
+ * payment_method or gateway_provider set to 'Yoco' or legacy identifiers.
+ * These are preserved as-is strictly for read-only accounting and financial reporting history.
+ * No new payments may be initialized, verified, settled, or refunded via Yoco.
+ */
 export function formatSupabasePaymentRecord(paymentRow: any, fallbackInvoice?: any) {
   if (!paymentRow) return null;
   return {
@@ -4140,16 +4151,15 @@ export async function settlePaymentAtomicallyInSupabase(
   }
 
   const normalizedGateway =
-    (data.gateway || 'paystack').toLowerCase() === 'yoco'
-      ? 'paystack'
-      : (data.gateway || 'paystack').toLowerCase() === 'manual_eft'
+    (data.gateway || 'paystack').toLowerCase() === 'manual_eft'
       ? 'manual_eft'
       : (data.gateway || 'paystack').toLowerCase() === 'bank_transfer'
       ? 'bank_transfer'
       : 'paystack';
 
+  // Paystack is the exclusive online gateway for all new settlements.
   const displayGatewayLabel =
-    (data.gateway || 'paystack').toLowerCase() === 'yoco' ? 'Yoco' : 'Paystack';
+    normalizedGateway === 'manual_eft' || normalizedGateway === 'bank_transfer' ? 'EFT' : 'Paystack';
   const currencyUpper = String(data.currency || 'ZAR').toUpperCase();
 
   // Strictly require PostgreSQL single-transaction atomic settlement RPC (no non-atomic fallback)
@@ -4306,28 +4316,6 @@ export async function settlePaymentAtomicallyInSupabase(
     clientId: fulfillmentRes?.clientId || rpcRes.client_id || null,
     serviceId: fulfillmentRes?.serviceId || null,
   };
-}
-
-export async function processYocoPaymentInSupabase(
-  supabase: SupabaseClient,
-  data: {
-    eventId: string;
-    invoiceId: string;
-    amountCents: number;
-    transactionId: string;
-    customerEmail?: string;
-    paymentMethodDetails?: any;
-  }
-): Promise<AtomicPaymentSettlementResult> {
-  return settlePaymentAtomicallyInSupabase(supabase, {
-    eventId: data.eventId,
-    invoiceId: data.invoiceId,
-    amountCents: data.amountCents,
-    transactionId: data.transactionId,
-    gateway: 'paystack',
-    customerEmail: data.customerEmail,
-    paymentMethodDetails: data.paymentMethodDetails,
-  });
 }
 
 // ==========================================

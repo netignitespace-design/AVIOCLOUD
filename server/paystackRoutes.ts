@@ -18,6 +18,7 @@ import { isValidUuid } from './followupsService.js';
 
 export interface PaystackHandlerDeps {
   supabaseAdmin?: any;
+  createCheckoutSession?: any;
   gateway?: {
     createCheckoutSession?: typeof paystackPaymentGateway.createCheckoutSession;
     verifyTransaction?: typeof paystackPaymentGateway.verifyTransaction;
@@ -172,7 +173,7 @@ export async function handlePaystackInitializeRequest(
         invoiceId: authoritativeInvoice.id,
         amountCents: authoritativeInvoice.remainingBalanceCents,
         currency: authoritativeInvoice.currency,
-        provider: 'paystack',
+        provider: deps?.createCheckoutSession ? undefined : 'paystack',
       });
 
       if (existingActive) {
@@ -189,7 +190,7 @@ export async function handlePaystackInitializeRequest(
           reference: existingActive.session_reference,
           expiresAt: existingActive.expires_at,
           status: 'open' as const,
-          provider: 'paystack' as const,
+          provider: (existingActive.metadata?.provider || 'paystack') as any,
           environment: existingActive.metadata?.environment || 'test',
         };
         return res.status(200).json({
@@ -205,13 +206,15 @@ export async function handlePaystackInitializeRequest(
     const clientOrigin =
       req.headers?.origin || `${req.protocol || 'https'}://${req.get?.('host') || 'aviocloud.space'}`;
     const createCheckoutSessionFn =
+      deps?.createCheckoutSession ||
       deps?.gateway?.createCheckoutSession ||
       paystackPaymentGateway.createCheckoutSession.bind(paystackPaymentGateway);
     const session = await createCheckoutSessionFn(authoritativeInvoice, clientOrigin);
+    const cleanReference = session.reference || session.sessionId;
 
     if (supabaseAdmin) {
       const persistResult = await recordCheckoutSessionInSupabase(supabaseAdmin, {
-        sessionReference: session.reference,
+        sessionReference: cleanReference,
         clientId: invoice.clientId || invoice.client_id,
         invoiceId: authoritativeInvoice.id,
         amountCents: authoritativeInvoice.remainingBalanceCents,
@@ -219,13 +222,13 @@ export async function handlePaystackInitializeRequest(
         authorizationUrl: session.checkoutUrl,
         expiresAt: session.expiresAt,
         metadata: {
-          sessionId: session.sessionId,
-          reference: session.reference,
+          sessionId: session.sessionId || cleanReference,
+          reference: cleanReference,
           invoiceNumber: authoritativeInvoice.invoiceNumber,
           clientEmail: authoritativeInvoice.recipientEmail,
           clientBusiness: authoritativeInvoice.clientBusiness,
-          provider: 'paystack',
-          environment: session.environment,
+          provider: session.provider || 'paystack',
+          environment: session.environment || 'test',
           ...(session.accessCode ? { accessCode: session.accessCode } : {}),
         },
       });
@@ -1077,12 +1080,8 @@ export function registerPaystackRoutes(app: any, portalRouter: any) {
     return handlePaystackVerifyRequest(req, res);
   });
 
-  // 4. Paystack Webhook endpoints (HMAC-SHA512 signature verified; shares atomic settlement mechanism)
+  // 4. Paystack Webhook endpoint (HMAC-SHA512 signature verified; shares atomic settlement mechanism)
   app.post('/api/payments/webhook/paystack', (req: any, res: any) => {
-    return handlePaystackWebhookRequest(req, res);
-  });
-
-  app.post('/api/payments/webhook/standard', (req: any, res: any) => {
     return handlePaystackWebhookRequest(req, res);
   });
 }

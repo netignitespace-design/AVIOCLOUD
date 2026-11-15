@@ -210,7 +210,7 @@ export interface PaymentRecord {
   currency: 'ZAR';
   paymentMethod: 'EFT' | 'Online Gateway';
   bankReference?: string;
-  gatewayProvider?: 'Paystack' | 'Stripe' | 'Yoco' | 'Standard';
+  gatewayProvider?: 'Paystack' | 'Stripe' | 'Standard';
   gatewayTransactionId?: string;
   status: 'Completed' | 'Refunded';
   notes?: string;

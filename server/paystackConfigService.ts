@@ -86,6 +86,28 @@ class PaystackConfigService {
     this.saveConfig();
     return this.config;
   }
+
+  public getMaskedAdminConfig(hostOrigin?: string) {
+    const creds = this.getActiveCredentials(hostOrigin);
+    const mask = (str: string, prefixLen: number = 7) => {
+      if (!str) return '';
+      if (str.length <= prefixLen) return '••••••••';
+      return `${str.substring(0, prefixLen)}••••••••${str.slice(-4)}`;
+    };
+
+    return {
+      enabled: creds.enabled,
+      environment: creds.environment,
+      publicKeyMasked: creds.publicKey ? `${creds.publicKey.substring(0, 10)}••••••••` : '',
+      secretKeyMasked: mask(creds.secretKey, 7),
+      webhookSecretMasked: mask(creds.webhookSecret, 6),
+      hasSecretKey: Boolean(creds.secretKey),
+      hasPublicKey: Boolean(creds.publicKey),
+      hasWebhookSecret: Boolean(creds.webhookSecret),
+      webhookUrl: creds.webhookUrl,
+      updatedAt: creds.updatedAt || new Date().toISOString(),
+    };
+  }
 }
 
 export const paystackConfigService = new PaystackConfigService();

@@ -1,7 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { dbManager, UserProfile, decryptBankAccountNumber, maskBankAccountNumber } from './db.js';
-import { paymentGatewayService } from './paymentGateway.js';
 import { getSupabaseAdmin, getSupabaseClient, getSupabaseUserClient, isSupabasePrivilegedConfigured } from './supabase.js';
 import { authLoginLimiter, passwordResetLimiter } from './rateLimiter.js';
 import {
@@ -51,7 +50,6 @@ import {
   bulkDeleteManagementLeadsInSupabase,
   getInvoiceByIdFromSupabase,
   processMonthlyRenewalsInSupabase,
-  processYocoPaymentInSupabase,
   getAdminAffiliatesOverviewFromSupabase,
   getAdminAffiliatesListFromSupabase,
   canDeleteAffiliateInSupabase,
@@ -93,8 +91,9 @@ import {
   FollowupView,
   isValidUuid,
 } from './followupsService.js';
-import { yocoConfigService } from './yocoConfigService.js';
 import { CANONICAL_LEAD_COLUMNS, CANONICAL_MANAGEMENT_SERVICE_COLUMNS } from './crmAdapter.js';
+import { paystackConfigService } from './paystackConfigService.js';
+import { paystackPaymentGateway } from './paystackPaymentGateway.js';
 
 export const portalRouter = Router();
 
@@ -2832,543 +2831,109 @@ portalRouter.get('/admin/websites', requirePortalAuth, requireAdminAuth, async (
 });
 
 // ==========================================
-// 4. Payment Gateway Layer & Webhooks
+// 4. Payment Gateway Layer (Paystack Exclusive)
 // ==========================================
-
-// ==========================================
-// YOCO ADMIN SETTINGS & MANAGEMENT ROUTES
-// ==========================================
-
-// Get Yoco payment gateway settings (Secrets are masked, never exposed)
-portalRouter.get('/admin/settings/yoco', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const origin = req.headers.origin || `${req.protocol}://${req.get('host')}`;
-    const publicConfig = yocoConfigService.getPublicConfig(origin);
-    return res.status(200).json({ success: true, config: publicConfig });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error loading Yoco settings.' });
-  }
-});
-
-// Update Yoco payment gateway settings
-portalRouter.post('/admin/settings/yoco', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const {
-      environment,
-      enabled,
-      testSecretKey,
-      testPublicKey,
-      testWebhookSecret,
-      liveSecretKey,
-      livePublicKey,
-      liveWebhookSecret,
-    } = req.body || {};
-
-    const result = yocoConfigService.updateSettings({
-      environment,
-      enabled,
-      testSecretKey,
-      testPublicKey,
-      testWebhookSecret,
-      liveSecretKey,
-      livePublicKey,
-      liveWebhookSecret,
-    });
-
-    return res.status(200).json({
-      success: true,
-      message: 'Yoco payment settings updated successfully.',
-      config: result.config,
-    });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error saving Yoco settings.' });
-  }
-});
-
-// Test connection to Yoco API
-portalRouter.post('/admin/settings/yoco/test', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
-  try {
-    const result = await yocoConfigService.testConnection();
-    return res.status(200).json({ success: true, result });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error executing connection test.' });
-  }
-});
-
-// Disconnect Yoco payment gateway
-portalRouter.post('/admin/settings/yoco/disconnect', requirePortalAuth, requireAdminAuth, (_req: AuthenticatedRequest, res: Response) => {
-  try {
-    const result = yocoConfigService.disconnect();
-    return res.status(200).json({
-      success: true,
-      message: 'Yoco gateway disconnected. Online checkouts are disabled while historical records and EFT remain active.',
-      config: result.config,
-    });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error disconnecting Yoco gateway.' });
-  }
-});
-
-// ==========================================
-// YOCO CHECKOUT & PAYMENT PROCESSING
-// ==========================================
-
-// Create hosted checkout session (Authenticated Client owner or Active Admin only)
-export async function handleCheckoutSessionCreateRequest(
-  req: AuthenticatedRequest,
-  res: Response,
-  deps?: { supabaseAdmin?: any; createCheckoutSession?: typeof paymentGatewayService.createCheckoutSession }
-) {
-  try {
-    const isAdmin =
-      req.clientUser?.role === 'admin' || Boolean(req.clientUser?.availableRoles?.includes('admin'));
-    const isClient =
-      req.clientUser?.role === 'client' || Boolean(req.clientUser?.availableRoles?.includes('client'));
-
-    // Strictly reject affiliates, 'none', and any non-admin/non-client account
-    if (!isAdmin && !isClient) {
-      return res.status(403).json({
-        success: false,
-        error: 'Access denied: Only authorized clients or administrators can initiate checkout sessions.',
-      });
-    }
-
-    const { invoiceId } = req.body || {};
-    if (!invoiceId || typeof invoiceId !== 'string' || !invoiceId.trim()) {
-      return res.status(400).json({ success: false, error: 'Invoice ID is required.' });
-    }
-    const cleanInvoiceId = invoiceId.trim();
-
-    const supabaseAdmin = deps && 'supabaseAdmin' in deps ? deps.supabaseAdmin : getSupabaseAdmin();
-    let invoice: any = null;
-
-    if (supabaseAdmin) {
-      invoice = await getInvoiceByIdFromSupabase(supabaseAdmin, cleanInvoiceId);
-    }
-    if (!invoice) {
-      const allInvoices = dbManager.getAllInvoices();
-      invoice = allInvoices.find((i) => i.id === cleanInvoiceId);
-    }
-
-    if (!invoice) {
-      return res.status(404).json({ success: false, error: 'Invoice not found.' });
-    }
-
-    // RBAC: non-admin client can only checkout their own invoice (resolved strictly from DB)
-    if (!isAdmin) {
-      const callerClientId = getTargetClientId(req.clientUser!);
-      const ownedIds = dbManager.getClientOwnershipIds(callerClientId);
-      if (req.clientUser?.authUserId && !ownedIds.includes(req.clientUser.authUserId)) {
-        ownedIds.push(req.clientUser.authUserId);
-      }
-
-      const invoiceOwnerId = invoice.clientId || invoice.client_id;
-      if (!invoiceOwnerId || !ownedIds.includes(invoiceOwnerId)) {
-        return res.status(403).json({ success: false, error: 'Access denied.' });
-      }
-    }
-
-    if (['void', 'cancelled', 'refunded'].includes(String(invoice.status || '').toLowerCase())) {
-      return res.status(400).json({ success: false, error: 'Cannot create checkout session for a void or cancelled invoice.' });
-    }
-
-    if (invoice.remainingBalanceCents <= 0) {
-      return res.status(400).json({ success: false, error: 'Invoice is already settled in full.' });
-    }
-
-    const origin = req.headers?.origin || `${req.protocol || 'https'}://${req.get?.('host') || 'aviocloud.space'}`;
-
-    // Reuse active non-expired initialized checkout session for idempotency when available
-    if (supabaseAdmin) {
-      const existingActiveSession = await findActiveCheckoutSessionInSupabase(supabaseAdmin, {
-        invoiceId: invoice.id,
-        amountCents: invoice.remainingBalanceCents,
-        currency: invoice.currency || 'ZAR',
-        provider: 'yoco',
-      });
-      if (existingActiveSession) {
-        return res.status(200).json({
-          success: true,
-          reused: true,
-          session: {
-            sessionId: existingActiveSession.metadata?.sessionId || existingActiveSession.session_reference,
-            reference: existingActiveSession.session_reference,
-            invoiceId: existingActiveSession.invoice_id,
-            invoiceNumber: existingActiveSession.metadata?.invoiceNumber || invoice.invoiceNumber,
-            amountCents: Number(existingActiveSession.amount_cents),
-            currency: existingActiveSession.currency || 'ZAR',
-            clientEmail: existingActiveSession.metadata?.clientEmail || invoice.recipientEmail,
-            clientBusiness: existingActiveSession.metadata?.clientBusiness || invoice.clientBusiness,
-            checkoutUrl: existingActiveSession.authorization_url,
-            expiresAt: existingActiveSession.expires_at,
-            status: 'open',
-            provider: 'yoco',
-            environment: existingActiveSession.metadata?.environment || 'test',
-          },
-        });
-      }
-    }
-
-    const createSessionFn = deps?.createCheckoutSession || ((inv: any, orig: string) => paymentGatewayService.createCheckoutSession(inv, orig));
-    const session = await createSessionFn(invoice, origin);
-
-    // Record checkout session to Supabase database strictly aligned with Migration 0003 schema
-    if (supabaseAdmin) {
-      const persistResult = await recordCheckoutSessionInSupabase(supabaseAdmin, {
-        sessionReference: session.sessionId,
-        clientId: invoice.clientId,
-        invoiceId: invoice.id,
-        amountCents: invoice.remainingBalanceCents,
-        currency: invoice.currency || 'ZAR',
-        authorizationUrl: session.checkoutUrl,
-        expiresAt: session.expiresAt,
-        metadata: {
-          sessionId: session.sessionId,
-          invoiceNumber: invoice.invoiceNumber,
-          clientEmail: invoice.recipientEmail,
-          clientBusiness: invoice.clientBusiness,
-          provider: session.provider,
-          environment: session.environment,
-          ...(session.yocoCheckoutId ? { yocoCheckoutId: session.yocoCheckoutId } : {}),
-        },
-      });
-
-      if (!persistResult.success) {
-        console.error('[PortalCheckout] Failed to persist checkout session:', {
-          invoiceId: invoice.id,
-          sessionId: session.sessionId,
-          error: persistResult.error,
-        });
-        return res.status(500).json({
-          success: false,
-          error: 'Unable to initialize checkout session in database. Please try again.',
-        });
-      }
-    }
-
-    return res.status(200).json({ success: true, session });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error creating checkout session.' });
-  }
-}
 
 portalRouter.post('/payments/checkout-session', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
-  return handleCheckoutSessionCreateRequest(req, res);
+  try {
+    const { handlePaystackInitializeRequest } = await import('./paystackRoutes.js');
+    return await handlePaystackInitializeRequest(req, res);
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error creating Paystack checkout session.' });
+  }
 });
 
-// Dedicated Yoco Webhook Handler (Standard Webhooks Specification & Fail-Closed Security)
-portalRouter.post('/payments/webhook/yoco', async (req: Request, res: Response) => {
-  return handleYocoWebhook(req, res);
-});
-
-// Fallback webhook route supporting provider params
 portalRouter.post('/payments/webhook/:provider', async (req: Request, res: Response) => {
   const provider = (req.params.provider || '').toLowerCase().trim();
-  if (provider === 'yoco' || provider === 'standard') {
-    return handleYocoWebhook(req, res);
+  if (provider === 'paystack') {
+    const { handlePaystackWebhookRequest } = await import('./paystackRoutes.js');
+    return handlePaystackWebhookRequest(req, res);
   }
   return res.status(400).json({
     success: false,
-    error: `Unsupported payment provider: ${provider}. AVIO CLOUD exclusively processes online payments via Yoco.`,
+    error: `Unsupported payment provider: ${provider}. AVIO CLOUD exclusively processes online payments via Paystack.`,
   });
 });
 
-async function handleYocoWebhook(req: Request, res: Response) {
+// GET /api/portal/admin/settings/paystack: Retrieve masked Paystack configuration
+portalRouter.get('/admin/settings/paystack', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const rawBody = (req as any).rawBody || JSON.stringify(req.body);
-    const verification = paymentGatewayService.verifyYocoWebhook(rawBody, req.headers as Record<string, string | string[]>);
-
-    if (!verification.valid) {
-      console.warn('Yoco webhook rejected:', verification.reason);
-      return res.status(401).json({
-        success: false,
-        error: verification.reason || 'Invalid Yoco webhook signature.',
-      });
-    }
-
-    const payload = req.body || {};
-    const eventType = payload.type || payload.eventType || 'payment.succeeded';
-    const eventId = payload.eventId || payload.id || verification.eventId || `evt_${Date.now()}`;
-
-    // Record raw webhook receipt in Yoco activity monitor
-    yocoConfigService.recordWebhookActivity(eventType, 'received');
-
-    // Filter event types: We reconcile payment.succeeded and checkout.completed
-    const isPaymentSuccess =
-      eventType === 'payment.succeeded' ||
-      eventType === 'charge.completed' ||
-      eventType === 'checkout.completed' ||
-      (payload.payload && (payload.payload.status === 'successful' || payload.payload.status === 'succeeded'));
-
-    if (!isPaymentSuccess) {
-      // Return 200 for other informational events so Yoco doesn't retry
-      return res.status(200).json({
-        success: true,
-        message: `Event type "${eventType}" acknowledged and skipped.`,
-      });
-    }
-
-    // Extract transaction metadata
-    const yocoData = payload.payload || payload.data || payload;
-    const metadata = yocoData.metadata || payload.metadata || {};
-
-    const invoiceId = metadata.invoiceId || yocoData.invoiceId || payload.invoiceId;
-    const amountCents = yocoData.amount ?? payload.amountCents ?? metadata.amountCents;
-    const transactionId = yocoData.id || yocoData.transactionId || payload.transactionId || `yoco_txn_${Date.now()}`;
-    const customerEmail = metadata.clientEmail || yocoData.customerEmail || payload.customerEmail;
-
-    if (!invoiceId || !amountCents) {
-      return res.status(400).json({
-        success: false,
-        error: 'Missing required invoiceId or amount attributes in Yoco payload metadata.',
-      });
-    }
-
-    const supabaseAdmin = getSupabaseAdmin();
-    if (!supabaseAdmin && process.env.NODE_ENV === 'production') {
-      return res.status(503).json({
-        success: false,
-        error: 'Authoritative database payment settlement service is unavailable.',
-      });
-    }
-
-    const idempotencyKey = `yoco:${eventId}`;
-
-    // 1. Database-backed Idempotency check via webhook_events
-    if (supabaseAdmin) {
-      try {
-        const { data: existingEvt } = await supabaseAdmin
-          .from('webhook_events')
-          .select('status')
-          .eq('idempotency_key', idempotencyKey)
-          .maybeSingle();
-
-        if (existingEvt && existingEvt.status === 'processed') {
-          return res.status(200).json({
-            success: true,
-            duplicate: true,
-            message: 'Yoco payment event already processed (idempotent duplicate).',
-          });
-        }
-
-        if (!existingEvt) {
-          await supabaseAdmin.from('webhook_events').insert({
-            provider: 'yoco',
-            event_id: String(eventId),
-            idempotency_key: idempotencyKey,
-            status: 'received',
-            payload: {
-              eventId,
-              eventType,
-              invoiceId,
-              amountCents,
-              transactionId,
-              customerEmail,
-            },
-          });
-        }
-      } catch (sbLogErr) {
-        console.warn('Notice logging webhook_event to Supabase:', sbLogErr);
-      }
-
-      // 2. Single authoritative atomic settlement in Supabase (never double-settle in dbManager)
-      const supabaseResult = await processYocoPaymentInSupabase(supabaseAdmin, {
-        eventId,
-        invoiceId,
-        amountCents: Number(amountCents),
-        transactionId,
-        customerEmail,
-        paymentMethodDetails: yocoData.paymentMethodDetails,
-      });
-
-      if (supabaseResult.duplicate) {
-        try {
-          await supabaseAdmin
-            .from('webhook_events')
-            .update({ status: 'processed', processed_at: new Date().toISOString() })
-            .eq('idempotency_key', idempotencyKey);
-        } catch {}
-        return res.status(200).json({
-          success: true,
-          duplicate: true,
-          message: 'Yoco payment event already processed (idempotent duplicate).',
-          payment: supabaseResult.payment,
-        });
-      }
-
-      if (!supabaseResult.success) {
-        try {
-          await supabaseAdmin
-            .from('webhook_events')
-            .update({ status: 'failed', error: supabaseResult.error })
-            .eq('idempotency_key', idempotencyKey);
-        } catch {}
-        if (supabaseResult.rpcUnavailable || supabaseResult.rpcFailed) {
-          return res.status(supabaseResult.rpcUnavailable ? 503 : 500).json({
-            success: false,
-            error: supabaseResult.error || 'Atomic payment settlement failed.',
-          });
-        }
-        return res.status(supabaseResult.conflict ? 409 : 400).json({
-          success: false,
-          conflict: Boolean(supabaseResult.conflict),
-          error: supabaseResult.error || 'Payment validation failed.',
-        });
-      }
-
-      try {
-        await supabaseAdmin
-          .from('webhook_events')
-          .update({ status: 'processed', processed_at: new Date().toISOString() })
-          .eq('idempotency_key', idempotencyKey);
-      } catch {}
-
-      yocoConfigService.recordWebhookActivity(eventType, 'processed');
-      yocoConfigService.recordPaymentActivity(
-        Number(amountCents),
-        supabaseResult.payment?.invoiceNumber || invoiceId
-      );
-
-      return res.status(200).json({
-        success: true,
-        message: 'Yoco payment verified and reconciled successfully.',
-        payment: supabaseResult.payment,
-      });
-    }
-
-    // 3. Isolated non-production in-memory store (only when Supabase is not configured)
-    const dbResult = dbManager.processGatewayPayment({
-      provider: 'yoco',
-      eventId,
-      invoiceId,
-      amountCents: Number(amountCents),
-      transactionId,
-      customerEmail,
-    });
-
-    if (dbResult.duplicate) {
-      return res.status(200).json({
-        success: true,
-        duplicate: true,
-        message: 'Yoco payment event already processed (idempotent duplicate).',
-        payment: dbResult.payment,
-      });
-    }
-
-    if (!dbResult.success) {
-      return res.status(400).json({
-        success: false,
-        error: dbResult.error || 'Payment validation failed.',
-      });
-    }
-
-    // 4. Log activity metrics
-    yocoConfigService.recordWebhookActivity(eventType, 'processed');
-    yocoConfigService.recordPaymentActivity(
-      Number(amountCents),
-      dbResult.payment?.invoiceNumber || invoiceId
-    );
+    const origin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
+    const masked = paystackConfigService.getMaskedAdminConfig(origin);
+    const payments = dbManager.getAllPayments();
+    const lastPayment = payments.length > 0 ? payments[payments.length - 1] : null;
 
     return res.status(200).json({
       success: true,
-      message: 'Yoco payment verified and reconciled successfully.',
-      payment: dbResult.payment,
+      config: {
+        ...masked,
+        lastPaymentActivity: lastPayment
+          ? {
+              timestamp: lastPayment.recordedAt,
+              amountCents: lastPayment.amountCents,
+              invoiceNumber: lastPayment.invoiceNumber,
+              status: 'success',
+            }
+          : null,
+      },
     });
   } catch (err: any) {
-    console.error('Error handling Yoco webhook:', err);
-    return res.status(500).json({
-      success: false,
-      error: err.message || 'Internal server error processing Yoco webhook.',
-    });
-  }
-}
-
-// Interactive Gateway Simulation endpoint for test and developer environment
-portalRouter.post('/payments/simulate-gateway-payment', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { invoiceId, amountCents } = req.body || {};
-    if (!invoiceId) {
-      return res.status(400).json({ success: false, error: 'Invoice ID is required.' });
-    }
-
-    const eventId = `evt_yoco_sim_${Date.now()}`;
-    const transactionId = `yoco_sim_${crypto.randomBytes(6).toString('hex')}`;
-    const cents = Number(amountCents);
-
-    const supabaseAdmin = getSupabaseAdmin();
-    if (!supabaseAdmin && process.env.NODE_ENV === 'production') {
-      return res.status(503).json({
-        success: false,
-        error: 'Authoritative database payment settlement service is unavailable.',
-      });
-    }
-
-    if (supabaseAdmin) {
-      const sbResult = await processYocoPaymentInSupabase(supabaseAdmin, {
-        eventId,
-        invoiceId,
-        amountCents: cents,
-        transactionId,
-      });
-
-      if (sbResult.rpcUnavailable || sbResult.rpcFailed) {
-        return res.status(sbResult.rpcUnavailable ? 503 : 500).json({
-          success: false,
-          error: sbResult.error || 'Atomic payment settlement failed.',
-        });
-      }
-
-      if (!sbResult.success && !sbResult.duplicate) {
-        return res.status(sbResult.conflict ? 409 : 400).json({
-          success: false,
-          conflict: Boolean(sbResult.conflict),
-          error: sbResult.error || 'Simulated gateway payment failed.',
-        });
-      }
-
-      yocoConfigService.recordPaymentActivity(cents, sbResult.payment?.invoiceNumber || invoiceId);
-
-      return res.status(200).json({
-        success: true,
-        duplicate: Boolean(sbResult.duplicate),
-        payment: sbResult.payment,
-        message: 'Simulated Yoco webhook reconciled atomically in database.',
-      });
-    }
-
-    const dbResult = dbManager.processGatewayPayment({
-      provider: 'yoco',
-      eventId,
-      invoiceId,
-      amountCents: cents,
-      transactionId,
-    });
-
-    if (!dbResult.success && !dbResult.duplicate) {
-      return res.status(dbResult.conflict ? 409 : 400).json({
-        success: false,
-        conflict: Boolean(dbResult.conflict),
-        error: dbResult.error || 'Simulated gateway payment failed.',
-      });
-    }
-
-    yocoConfigService.recordPaymentActivity(cents, dbResult.payment?.invoiceNumber || invoiceId);
-
-    return res.status(200).json({
-      success: true,
-      duplicate: Boolean(dbResult.duplicate),
-      payment: dbResult.payment,
-      message: 'Simulated Yoco webhook reconciled atomically in database.',
-    });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error simulating Yoco payment.' });
+    return res.status(500).json({ success: false, error: err.message || 'Error loading Paystack settings.' });
   }
 });
 
-// Admin portal route alias for gateway webhook simulation
-portalRouter.post('/admin/payments/gateway-webhook-simulate', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response, next) => {
-  req.url = '/payments/simulate-gateway-payment';
-  return (portalRouter as any)(req, res, next);
+// POST /api/portal/admin/settings/paystack: Update Paystack configuration
+portalRouter.post('/admin/settings/paystack', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { environment, enabled, secretKey, publicKey, webhookSecret } = req.body || {};
+    const updates: any = {};
+    if (typeof enabled === 'boolean') updates.enabled = enabled;
+    if (environment === 'test' || environment === 'live') updates.environment = environment;
+    if (secretKey && typeof secretKey === 'string' && secretKey.trim()) updates.secretKey = secretKey.trim();
+    if (publicKey && typeof publicKey === 'string' && publicKey.trim()) updates.publicKey = publicKey.trim();
+    if (webhookSecret && typeof webhookSecret === 'string' && webhookSecret.trim()) updates.webhookSecret = webhookSecret.trim();
+
+    paystackConfigService.updateCredentials(updates);
+    const origin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
+    const masked = paystackConfigService.getMaskedAdminConfig(origin);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Paystack settings updated successfully.',
+      config: masked,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error updating Paystack settings.' });
+  }
+});
+
+// POST /api/portal/admin/settings/paystack/test: Test Paystack connection
+portalRouter.post('/admin/settings/paystack/test', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const testResult = await paystackPaymentGateway.testConnection();
+    return res.status(200).json({
+      success: true,
+      result: testResult,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error testing Paystack connection.' });
+  }
+});
+
+// POST /api/portal/admin/settings/paystack/disconnect: Disconnect Paystack gateway
+portalRouter.post('/admin/settings/paystack/disconnect', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    paystackConfigService.updateCredentials({ enabled: false });
+    const origin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
+    const masked = paystackConfigService.getMaskedAdminConfig(origin);
+    return res.status(200).json({
+      success: true,
+      message: 'Paystack gateway disconnected.',
+      config: masked,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error disconnecting Paystack gateway.' });
+  }
 });
 
 // ====================================================================
@@ -4026,5 +3591,15 @@ portalRouter.post('/admin/affiliates/:id/notes', requirePortalAuth, requireAdmin
     return res.status(500).json({ success: false, error: err.message || 'Error updating affiliate notes.' });
   }
 });
+
+export async function handleCheckoutSessionCreateRequest(req: AuthenticatedRequest, res: Response, deps?: any) {
+  try {
+    const { handlePaystackInitializeRequest } = await import('./paystackRoutes.js');
+    return await handlePaystackInitializeRequest(req, res, deps);
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error creating checkout session.' });
+  }
+}
+
 
 

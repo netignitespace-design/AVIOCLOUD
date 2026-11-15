@@ -144,7 +144,7 @@ export function ServiceVisualPlatforms() {
           </div>
           <div>
             <span className="text-[11px] font-bold text-[#F1F4F8] block">Custom API & Integrations</span>
-            <span className="text-[9px] font-mono text-[#AAB7C7]">Yoco · Accounting · CRM</span>
+            <span className="text-[9px] font-mono text-[#AAB7C7]">Paystack · Accounting · CRM</span>
           </div>
         </motion.div>
       </div>

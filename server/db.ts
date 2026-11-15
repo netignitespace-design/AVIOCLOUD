@@ -222,7 +222,7 @@ export interface PaymentRecord {
   currency: 'ZAR';
   paymentMethod: 'EFT' | 'Online Gateway';
   bankReference?: string;
-  gatewayProvider?: 'Paystack' | 'Stripe' | 'Yoco' | 'Standard';
+  gatewayProvider?: 'Paystack' | 'Stripe' | 'Standard';
   gatewayTransactionId?: string;
   status: 'Completed' | 'Refunded';
   notes?: string;
@@ -1651,10 +1651,9 @@ export class DatabaseManager {
     const currentYear = new Date().getFullYear();
     const receiptNumber = `RCT-${currentYear}-${String(receiptSeq).padStart(3, '0')}`;
 
-    const normalizedProvider: 'Paystack' | 'Standard' | 'Stripe' | 'Yoco' =
+    const normalizedProvider: 'Paystack' | 'Standard' | 'Stripe' =
       (data.provider || '').toLowerCase() === 'standard' ? 'Standard' :
-      (data.provider || '').toLowerCase() === 'paystack' ? 'Paystack' :
-      (data.provider || '').toLowerCase() === 'stripe' ? 'Stripe' : 'Yoco';
+      (data.provider || '').toLowerCase() === 'stripe' ? 'Stripe' : 'Paystack';
 
     const paymentRecord: PaymentRecord = {
       id: `pay_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,

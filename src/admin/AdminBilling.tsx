@@ -670,7 +670,7 @@ export function AdminBilling() {
         </div>
       )}
 
-      {/* TAB 3: YOCO PAYMENT GATEWAY SANDBOX SIMULATOR */}
+      {/* TAB 3: PAYSTACK PAYMENT GATEWAY SANDBOX SIMULATOR */}
       {activeTab === 'gateway_simulator' && (
         <div
           className={`p-6 sm:p-8 rounded-2xl border flex flex-col gap-6 ${
@@ -680,10 +680,10 @@ export function AdminBilling() {
           <div>
             <div className="flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-emerald-500" />
-              <h3 className="text-base font-bold">Yoco Webhook Sandbox Simulator</h3>
+              <h3 className="text-base font-bold">Paystack Webhook Sandbox Simulator</h3>
             </div>
             <p className="text-xs opacity-70 mt-1 max-w-2xl leading-relaxed">
-              Test automated Yoco online card payment reconciliation via signed <code>payment.succeeded</code> webhook callbacks. Simulates real-time status transitions, balance recalculation, idempotency checks, and official receipt generation.
+              Test automated Paystack online card payment reconciliation via signed <code>charge.success</code> webhook callbacks. Simulates real-time status transitions, balance recalculation, idempotency checks, and official receipt generation.
             </p>
           </div>
 
@@ -784,7 +784,7 @@ export function AdminBilling() {
                 ) : (
                   <>
                     <CreditCard className="w-4 h-4" />
-                    <span>Simulate Yoco Webhook Event</span>
+                    <span>Simulate Paystack Webhook Event</span>
                   </>
                 )}
               </button>

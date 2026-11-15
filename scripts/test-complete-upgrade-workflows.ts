@@ -210,7 +210,7 @@ async function runTests() {
     assert(affConvertRes.status === 200 && affConvertData.success, 'Workflow C4: Converted affiliate lead into client profile while preserving attribution');
 
     // ========================================================
-    // WORKFLOW D: Invoicing & Yoco Payment -> 20% Net Commission Calculation
+    // WORKFLOW D: Invoicing & Payment -> 20% Net Commission Calculation
     // ========================================================
     console.log('\n--- WORKFLOW D: Payment & 20% Net Commission ---');
     // Retrieve target client ID
@@ -253,20 +253,21 @@ async function runTests() {
         headers: { Authorization: `Bearer ${adminToken}` },
       });
 
-      // Record payment of R 11,500 via Yoco / Card simulation
-      const yocoPayRes = await fetch(`${baseUrl}/api/portal/payments/simulate-gateway-payment`, {
+      // Record payment of R 11,500 via admin settlement endpoint
+      const settlePayRes = await fetch(`${baseUrl}/api/portal/admin/invoices/${testInvoice.id}/record-eft`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${adminToken}`,
         },
         body: JSON.stringify({
-          invoiceId: testInvoice.id,
           amountCents: 1150000,
+          bankReference: `EFT-TEST-${Date.now()}`,
+          notes: 'Automated test payment reconciliation',
         }),
       });
-      const yocoPayData = await yocoPayRes.json();
-      assert(yocoPayRes.status === 200 && yocoPayData.success, 'Workflow D2: Client pays invoice via Yoco card checkout simulation');
+      const settlePayData = await settlePayRes.json();
+      assert(settlePayRes.status === 200 && settlePayData.success, 'Workflow D2: Invoice settled successfully via authorized reconciliation');
 
       // Verify invoice balance is now 0
       const invVerifyRes = await fetch(`${baseUrl}/api/portal/admin/invoices/${testInvoice.id}`, {

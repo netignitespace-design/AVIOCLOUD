@@ -345,16 +345,16 @@ async function runExpandedTests() {
     const notifsData = await notifsRes.json();
     assert(notifsRes.status === 200 && Array.isArray(notifsData.notifications), 'Test 21: Persistent notifications query succeeded');
 
-    // 20. Yoco Gateway Configuration Status Check
-    const yocoStatusRes = await fetch(`${baseUrl}/api/portal/admin/settings/yoco`, {
+    // 20. Paystack Gateway Configuration Status Check
+    const paystackKeyRes = await fetch(`${baseUrl}/api/payments/public-key`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
-    const yocoStatusData = await yocoStatusRes.json();
+    const paystackKeyData = await paystackKeyRes.json();
     assert(
-      yocoStatusRes.status === 200 &&
-      yocoStatusData.success &&
-      ['not_configured', 'connected', 'error', 'disconnected'].includes(yocoStatusData.config.status),
-      'Test 22: Yoco gateway reflects genuine status (not configured / awaiting live credentials)'
+      paystackKeyRes.status === 200 &&
+      paystackKeyData.success &&
+      typeof paystackKeyData.publicKey === 'string',
+      'Test 22: Paystack public key configuration retrieved successfully'
     );
 
     // 21. Strict Role Isolation Check (Client forbidden from Admin billing)

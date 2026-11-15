@@ -284,7 +284,7 @@ export function AdminPortal() {
       <AdminLayout
         activeTab="settings"
         pageTitle="Administration & Settings Hub"
-        pageSubtitle="Manage your company profile, invoicing details, Yoco payment gateways, alerts, and security policies."
+        pageSubtitle="Manage your company profile, invoicing details, Paystack payment gateways, alerts, and security policies."
         breadcrumb="Settings"
       >
         <AdminSettingsHub />
