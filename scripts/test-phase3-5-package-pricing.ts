@@ -1,6 +1,8 @@
 process.env.NODE_ENV = 'test';
 
 import crypto from 'node:crypto';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import type { AddressInfo } from 'node:net';
 import { createExpressApp } from '../server/app.js';
 import { setSupabaseAdminOverrideForTests } from '../server/supabase.js';
@@ -12,6 +14,14 @@ import {
   updateServicePackageInSupabase,
   deleteServicePackageInSupabase,
 } from '../server/packagesService.js';
+import { PackageActionConfirmModal } from '../src/admin/components/PackageActionConfirmModal.js';
+import {
+  createDeletePendingAction,
+  canDismissPendingAction,
+  executePackagePendingAction,
+  type PackagePendingAction,
+  type PackageActionNotice,
+} from '../src/admin/packagePricingActions.js';
 
 let passed = 0;
 let failed = 0;
@@ -1257,6 +1267,435 @@ async function runTests() {
           directLog?.actor_id === mock.adminAuthUserId &&
           directLog?.actor_id !== mock.adminUserRowId,
         'Passing admin_users.id resolves linked admin_users.user_id for audit_logs.actor_id FK compliance'
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. Phase 3.5.2: Package Deletion Repair, Confirmation Modal & UX Flow
+    // -------------------------------------------------------------------------
+    console.log('\n12. Phase 3.5.2 Package Deletion Workflow, Confirmation Modal & Edge Cases');
+    {
+      // Create a temporary unreferenced package & a checkout_session-referenced package
+      const tempPkgRes = await originalFetch(`${baseUrl}/api/portal/admin/packages`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: 'temp-delete-ux-pkg',
+          name: 'Temporary Delete UX Plan',
+          category: 'hosting',
+          description: 'Package created specifically to verify Phase 3.5.2 delete UX & backend cleanup.',
+          subtotalCents: 45000,
+          vatRate: 15,
+          billingInterval: 'monthly',
+          features: ['Temp SLA'],
+          isActive: true,
+          displayOrder: 25,
+        }),
+      });
+      const tempPkgJson = await tempPkgRes.json();
+      check(tempPkgRes.status === 201 && tempPkgJson.package?.id === 'temp-delete-ux-pkg', 'Created temporary package for deletion workflow tests');
+
+      // Seed a checkout_session referencing 'hosting-enterprise' ONLY in metadata
+      mock.state.checkout_sessions.push({
+        id: crypto.randomUUID(),
+        session_reference: 'AVIO_CHK_REF_TEST',
+        client_id: mock.existingClientId,
+        order_id: null,
+        invoice_id: null,
+        amount_cents: 575000,
+        currency: 'ZAR',
+        status: 'pending',
+        authorization_url: null,
+        expires_at: new Date(Date.now() + 86400000).toISOString(),
+        metadata: { packageSnapshots: [{ packageId: 'hosting-enterprise' }] },
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
+
+      // Test Case 1: Clicking Delete opens confirmation modal WITHOUT calling DELETE API
+      const listBeforeRes = await originalFetch(`${baseUrl}/api/portal/admin/packages`, {
+        headers: { Authorization: 'Bearer test_auth_admin' },
+      });
+      const listBeforeJson = await listBeforeRes.json();
+      let uiPackages = [...(listBeforeJson.packages || [])];
+      const targetPkg = uiPackages.find((p: any) => p.id === 'temp-delete-ux-pkg');
+
+      let apiCallsDuringOpenOrCancel = 0;
+      const countedFetcher: typeof fetch = (input, init) => {
+        const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+        const method = String(init?.method || 'GET').toUpperCase();
+        if (method === 'DELETE') apiCallsDuringOpenOrCancel += 1;
+        const resolvedUrl = url.startsWith('/') ? `${baseUrl}${url}` : url;
+        return originalFetch(resolvedUrl, init);
+      };
+
+      let modalPending: PackagePendingAction | null = createDeletePendingAction(targetPkg);
+      const modalHtml = renderToStaticMarkup(
+        React.createElement(PackageActionConfirmModal, {
+          pendingAction: modalPending,
+          isDark: true,
+          isExecuting: false,
+          errorMessage: null,
+          onCancel: () => {},
+          onConfirm: () => {},
+        })
+      );
+
+      check(
+        apiCallsDuringOpenOrCancel === 0 &&
+          modalHtml.includes('role="dialog"') &&
+          modalHtml.includes('Delete Service Package') &&
+          modalHtml.includes('Temporary Delete UX Plan') &&
+          modalHtml.includes('permanent') &&
+          modalHtml.includes('referenced by existing client services, direct orders, or invoices cannot be deleted') &&
+          modalHtml.includes('Cancel') &&
+          modalHtml.includes('Delete Package'),
+        '1. Clicking Delete opens confirmation modal with package name, permanence/reference warnings, Cancel & Delete Package actions without calling API'
+      );
+
+      // Test Case 2: Cancelling closes modal cleanly without deleting anything
+      const canCancelIdle = canDismissPendingAction(false);
+      if (canCancelIdle) {
+        modalPending = null;
+      }
+      check(
+        canCancelIdle &&
+          modalPending === null &&
+          apiCallsDuringOpenOrCancel === 0 &&
+          mock.state.service_packages.some((p) => p.id === 'temp-delete-ux-pkg'),
+        '2. Cancelling closes confirmation modal without calling DELETE API or altering DB'
+      );
+
+      // Test Case 7 (concurrent / loading guard): Loading state prevents dismiss & rapid duplicate confirm triggers only 1 DELETE
+      const loadingHtml = renderToStaticMarkup(
+        React.createElement(PackageActionConfirmModal, {
+          pendingAction: createDeletePendingAction(targetPkg),
+          isDark: true,
+          isExecuting: true,
+          errorMessage: null,
+          onCancel: () => {},
+          onConfirm: () => {},
+        })
+      );
+      check(
+        canDismissPendingAction(true) === false &&
+          loadingHtml.includes('Deleting...') &&
+          loadingHtml.includes('disabled'),
+        '7a. Loading state disables Cancel/Delete buttons, shows Deleting... indicator, and blocks modal dismissal'
+      );
+
+      // Test Case 3 & 7b: Rapid duplicate confirmations send strictly 1 DELETE request, update UI list/count, show success notice, close modal
+      modalPending = createDeletePendingAction(targetPkg);
+      let uiNotice: PackageActionNotice | null = null;
+      let uiError: string | null = null;
+      let uiExecuting = false;
+      const lockRef = { current: false };
+      let deleteCallCount = 0;
+
+      const trackedDeleteFetcher: typeof fetch = (input, init) => {
+        const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+        const method = String(init?.method || 'GET').toUpperCase();
+        if (method === 'DELETE') deleteCallCount += 1;
+        const resolvedUrl = url.startsWith('/') ? `${baseUrl}${url}` : url;
+        return originalFetch(resolvedUrl, init);
+      };
+
+      const refreshFromServer = async () => {
+        const r = await originalFetch(`${baseUrl}/api/portal/admin/packages`, {
+          headers: { Authorization: 'Bearer test_auth_admin' },
+        });
+        const j = await r.json();
+        if (r.ok && j.success) uiPackages = j.packages;
+      };
+
+      const [firstConfirmResult, secondConfirmResult] = await Promise.all([
+        executePackagePendingAction({
+          action: modalPending,
+          token: 'test_auth_admin',
+          lockRef,
+          fetcher: trackedDeleteFetcher,
+          onSetExecuting: (v) => {
+            uiExecuting = v;
+          },
+          onSetPendingError: (e) => {
+            uiError = e;
+          },
+          onCloseModal: () => {
+            modalPending = null;
+          },
+          onSetNotice: (n) => {
+            uiNotice = n;
+          },
+          onPackageRemoved: (id) => {
+            uiPackages = uiPackages.filter((p: any) => p.id !== id);
+          },
+          onRefreshCatalogue: refreshFromServer,
+        }),
+        executePackagePendingAction({
+          action: modalPending,
+          token: 'test_auth_admin',
+          lockRef,
+          fetcher: trackedDeleteFetcher,
+          onSetExecuting: (v) => {
+            uiExecuting = v;
+          },
+          onSetPendingError: (e) => {
+            uiError = e;
+          },
+          onCloseModal: () => {
+            modalPending = null;
+          },
+          onSetNotice: (n) => {
+            uiNotice = n;
+          },
+          onPackageRemoved: (id) => {
+            uiPackages = uiPackages.filter((p: any) => p.id !== id);
+          },
+          onRefreshCatalogue: refreshFromServer,
+        }),
+      ]);
+
+      check(
+        deleteCallCount === 1 &&
+          firstConfirmResult === true &&
+          secondConfirmResult === false &&
+          lockRef.current === false &&
+          uiExecuting === false,
+        `3 & 7b. Rapid double-click confirmation submits strictly 1 DELETE request (count=${deleteCallCount})`
+      );
+
+      const finalUiNotice = uiNotice as PackageActionNotice | null;
+      check(
+        modalPending === null &&
+          uiError === null &&
+          finalUiNotice?.type === 'success' &&
+          finalUiNotice.text.includes('Temporary Delete UX Plan') &&
+          !uiPackages.some((p: any) => p.id === 'temp-delete-ux-pkg') &&
+          uiPackages.length === listBeforeJson.packages.length - 1,
+        '3. Confirming deletion removes package, updates displayed package count, sets success notice, and closes modal'
+      );
+
+      // Test Case 4: Refreshing confirms deleted package stays deleted in both admin & public endpoints
+      const adminAfterDel = await (
+        await originalFetch(`${baseUrl}/api/portal/admin/packages`, {
+          headers: { Authorization: 'Bearer test_auth_admin' },
+        })
+      ).json();
+      const pubAfterDel = await (await originalFetch(`${baseUrl}/api/services/packages`)).json();
+      check(
+        !adminAfterDel.packages.some((p: any) => p.id === 'temp-delete-ux-pkg') &&
+          !pubAfterDel.packages.some((p: any) => p.id === 'temp-delete-ux-pkg'),
+        '4. Reloading admin & public package catalogues confirms deleted package remains deleted'
+      );
+
+      // Test Case 8: PACKAGE_DELETED audit log recorded with auth.users.id UUID (never admin_users.id)
+      const deletedAuditLog = mock.state.audit_logs.find(
+        (l) => l.action === 'PACKAGE_DELETED' && l.target_id === 'temp-delete-ux-pkg'
+      );
+      check(
+        Boolean(deletedAuditLog) &&
+          deletedAuditLog?.actor_id === mock.adminAuthUserId &&
+          deletedAuditLog?.actor_id !== mock.adminUserRowId,
+        `8. PACKAGE_DELETED audit log stores verified auth.users.id (${mock.adminAuthUserId}) and never admin_users.id`
+      );
+
+      // Test Case 5: Deleting referenced packages returns 409 Conflict, protects records, keeps modal open with error
+      const delCheckoutSessRef = await originalFetch(`${baseUrl}/api/portal/admin/packages/hosting-enterprise`, {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer test_auth_admin' },
+      });
+      const delCheckoutSessJson = await delCheckoutSessRef.json();
+      check(
+        delCheckoutSessRef.status === 409 &&
+          String(delCheckoutSessJson.error || '').toLowerCase().includes('checkout sessions') &&
+          mock.state.service_packages.some((p) => p.id === 'hosting-enterprise'),
+        `5a. Checkout session metadata reference blocks deletion with 409 Conflict (got ${delCheckoutSessRef.status})`
+      );
+
+      const essCountBefore = mock.state.management_services.length;
+      const ordCountBefore = mock.state.direct_orders.length;
+      const invCountBefore = mock.state.invoices.length;
+      const essPkg = uiPackages.find((p: any) => p.id === 'hosting-essential');
+      let refModalPending: PackagePendingAction | null = createDeletePendingAction(essPkg);
+      let refModalError: string | null = null;
+      let refUiNotice: PackageActionNotice | null = null;
+      const refLock = { current: false };
+
+      const refConfirmOk = await executePackagePendingAction({
+        action: refModalPending,
+        token: 'test_auth_admin',
+        lockRef: refLock,
+        fetcher: countedFetcher,
+        onSetExecuting: () => {},
+        onSetPendingError: (e) => {
+          refModalError = e;
+        },
+        onCloseModal: () => {
+          refModalPending = null;
+        },
+        onSetNotice: (n) => {
+          refUiNotice = n;
+        },
+        onPackageRemoved: (id) => {
+          uiPackages = uiPackages.filter((p: any) => p.id !== id);
+        },
+        onRefreshCatalogue: refreshFromServer,
+      });
+
+      const refErrorModalHtml = refModalPending
+        ? renderToStaticMarkup(
+            React.createElement(PackageActionConfirmModal, {
+              pendingAction: refModalPending,
+              isDark: false,
+              isExecuting: false,
+              errorMessage: refModalError,
+              onCancel: () => {},
+              onConfirm: () => {},
+            })
+          )
+        : '';
+
+      check(
+        refConfirmOk === false &&
+          refModalPending !== null &&
+          refLock.current === false &&
+          refUiNotice === null &&
+          Boolean(refModalError) &&
+          String(refModalError).includes('client subscriptions') &&
+          refErrorModalHtml.includes('role="alert"') &&
+          uiPackages.some((p: any) => p.id === 'hosting-essential') &&
+          mock.state.management_services.length === essCountBefore &&
+          mock.state.direct_orders.length === ordCountBefore &&
+          mock.state.invoices.length === invCountBefore,
+        '5b. Referenced package delete preserves all historical records, keeps modal open & usable with error alert, and never shows false success'
+      );
+
+      // Test Case 6: Backend / audit failure rolls back deletion and restores modal to usable state without false success
+      const rollbackPkgRes = await originalFetch(`${baseUrl}/api/portal/admin/packages`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: 'audit-rollback-pkg',
+          name: 'Audit Rollback Test Plan',
+          category: 'hosting',
+          description: 'Verifies compensating rollback if audit_logs insert fails after delete.',
+          subtotalCents: 30000,
+          vatRate: 15,
+          billingInterval: 'monthly',
+        }),
+      });
+      const rollbackPkg = (await rollbackPkgRes.json()).package;
+
+      // Wrap mock client temporarily to simulate audit_logs DB failure on PACKAGE_DELETED
+      const failingAuditMock: any = {
+        from: (table: string) => {
+          const qb = mock.client.from(table);
+          if (table === 'audit_logs') {
+            const origInsert = qb.insert;
+            qb.insert = (payload: any) => {
+              if (payload?.action === 'PACKAGE_DELETED') {
+                return Promise.resolve({
+                  data: null,
+                  error: { code: '23503', message: 'simulated audit_logs failure during delete' },
+                });
+              }
+              return origInsert(payload);
+            };
+          }
+          return qb;
+        },
+      };
+
+      setSupabaseAdminOverrideForTests(failingAuditMock);
+      let failModalPending: PackagePendingAction | null = createDeletePendingAction(rollbackPkg);
+      let failModalError: string | null = null;
+      let failNotice: PackageActionNotice | null = null;
+      let failExecuting = false;
+      const failLock = { current: false };
+
+      const failOk = await executePackagePendingAction({
+        action: failModalPending,
+        token: 'test_auth_admin',
+        lockRef: failLock,
+        fetcher: countedFetcher,
+        onSetExecuting: (v) => {
+          failExecuting = v;
+        },
+        onSetPendingError: (e) => {
+          failModalError = e;
+        },
+        onCloseModal: () => {
+          failModalPending = null;
+        },
+        onSetNotice: (n) => {
+          failNotice = n;
+        },
+        onPackageRemoved: () => {
+          throw new Error('onPackageRemoved must not run when deletion fails');
+        },
+        onRefreshCatalogue: refreshFromServer,
+      });
+      setSupabaseAdminOverrideForTests(mock.client);
+
+      check(
+        failOk === false &&
+          failModalPending !== null &&
+          failExecuting === false &&
+          failLock.current === false &&
+          failNotice === null &&
+          Boolean(failModalError) &&
+          mock.state.service_packages.some((p) => p.id === 'audit-rollback-pkg'),
+        '6. Backend/audit failure restores package via compensating rollback, keeps modal open & usable, displays error, and emits no false success'
+      );
+
+      // Test Case 9: Unauthorized deletion requests (401/403) cannot delete audit-rollback-pkg
+      const auditCountBeforeUnauth = mock.state.audit_logs.length;
+      const unauthDel = await originalFetch(`${baseUrl}/api/portal/admin/packages/audit-rollback-pkg`, {
+        method: 'DELETE',
+      });
+      const clientDel = await originalFetch(`${baseUrl}/api/portal/admin/packages/audit-rollback-pkg`, {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer test_auth_client' },
+      });
+      const inactiveAdminDel = await originalFetch(`${baseUrl}/api/portal/admin/packages/audit-rollback-pkg`, {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer test_auth_inactive_admin' },
+      });
+      check(
+        unauthDel.status === 401 &&
+          clientDel.status === 403 &&
+          inactiveAdminDel.status === 403 &&
+          mock.state.service_packages.some((p) => p.id === 'audit-rollback-pkg') &&
+          mock.state.audit_logs.length === auditCountBeforeUnauth,
+        `9. Unauthorized DELETE requests rejected (401=${unauthDel.status}, client 403=${clientDel.status}, inactive admin 403=${inactiveAdminDel.status}) without mutations`
+      );
+
+      // Clean up audit-rollback-pkg cleanly and verify 10. create/edit/deactivate/activate still intact
+      const cleanDelRes = await originalFetch(`${baseUrl}/api/portal/admin/packages/audit-rollback-pkg`, {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer test_auth_admin' },
+      });
+      const stillEditRes = await originalFetch(`${baseUrl}/api/portal/admin/packages/hosting-essential`, {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subtotalCents: 36000 }),
+      });
+      const stillDeactRes = await originalFetch(`${baseUrl}/api/portal/admin/packages/legacy-archive-pkg/status`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: true }),
+      });
+      const stillReactRes = await originalFetch(`${baseUrl}/api/portal/admin/packages/legacy-archive-pkg/status`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: false }),
+      });
+      check(
+        cleanDelRes.status === 200 &&
+          stillEditRes.status === 200 &&
+          stillDeactRes.status === 200 &&
+          stillReactRes.status === 200,
+        '10. Post-delete create, edit, activate, and deactivate workflows remain intact and operational'
       );
     }
   } finally {

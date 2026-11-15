@@ -512,26 +512,25 @@ export async function listAdminServicePackagesFromSupabase(
       c.totalReferences += 1;
     }
   }
-  for (const inv of invRows || []) {
-    const meta = inv?.metadata;
-    if (!meta || typeof meta !== 'object') continue;
+  const extractMetaPkgIds = (meta: any): string[] => {
+    if (!meta || typeof meta !== 'object') return [];
     const ids = new Set<string>();
-    if (typeof meta.packageId === 'string' && meta.packageId.trim()) {
-      ids.add(meta.packageId.trim());
-    }
+    const add = (val: unknown) => {
+      if (typeof val === 'string' && val.trim()) ids.add(val.trim().toLowerCase());
+    };
+    add(meta.packageId);
+    add(meta.package_id);
     if (Array.isArray(meta.packageIds)) {
-      for (const pid of meta.packageIds) {
-        if (typeof pid === 'string' && pid.trim()) ids.add(pid.trim());
-      }
+      for (const pid of meta.packageIds) add(pid);
     }
     if (Array.isArray(meta.packageSnapshots)) {
-      for (const snap of meta.packageSnapshots) {
-        if (typeof snap?.packageId === 'string' && snap.packageId.trim()) {
-          ids.add(snap.packageId.trim());
-        }
-      }
+      for (const snap of meta.packageSnapshots) add(snap?.packageId || snap?.id);
     }
-    for (const pid of ids) {
+    return Array.from(ids);
+  };
+
+  for (const inv of invRows || []) {
+    for (const pid of extractMetaPkgIds(inv?.metadata)) {
       const c = ensureCounts(pid);
       c.invoices += 1;
       c.totalReferences += 1;
@@ -833,52 +832,112 @@ export async function deleteServicePackageInSupabase(
     throw new NotFoundError(`Service package "${id}" was not found.`);
   }
 
-  const [{ data: srvRefs }, { data: ordRefs }, { data: invRows }] = await Promise.all([
+  const [
+    { data: srvRefs, error: srvErr },
+    { data: ordRefs, error: ordErr },
+    { data: invRows, error: invErr },
+    { data: sessRows, error: sessErr },
+  ] = await Promise.all([
     supabase.from('management_services').select('id').eq('package_id', id).limit(1),
     supabase.from('direct_orders').select('id').eq('package_id', id).limit(1),
     supabase.from('invoices').select('id, metadata'),
+    supabase.from('checkout_sessions').select('id, metadata'),
   ]);
 
-  const hasInvRef = (invRows || []).some((inv: any) => {
-    const meta = inv?.metadata;
+  if (srvErr) throw srvErr;
+  if (ordErr) throw ordErr;
+  if (invErr) throw invErr;
+  if (sessErr) throw sessErr;
+
+  const metadataReferencesPackage = (meta: any): boolean => {
     if (!meta || typeof meta !== 'object') return false;
-    if (meta.packageId === id) return true;
-    if (Array.isArray(meta.packageIds) && meta.packageIds.includes(id)) return true;
-    if (Array.isArray(meta.packageSnapshots) && meta.packageSnapshots.some((s: any) => s?.packageId === id)) {
+    const norm = (val: unknown) => (typeof val === 'string' ? val.trim().toLowerCase() : '');
+    if (norm(meta.packageId) === id || norm(meta.package_id) === id) return true;
+    if (Array.isArray(meta.packageIds) && meta.packageIds.some((pid: any) => norm(pid) === id)) {
+      return true;
+    }
+    if (
+      Array.isArray(meta.packageSnapshots) &&
+      meta.packageSnapshots.some((s: any) => norm(s?.packageId || s?.id) === id)
+    ) {
       return true;
     }
     return false;
-  });
+  };
 
-  if ((srvRefs && srvRefs.length > 0) || (ordRefs && ordRefs.length > 0) || hasInvRef) {
+  const hasSrvRef = Boolean(srvRefs && srvRefs.length > 0);
+  const hasOrdRef = Boolean(ordRefs && ordRefs.length > 0);
+  const hasInvRef = (invRows || []).some((inv: any) => metadataReferencesPackage(inv?.metadata));
+  const hasSessRef = (sessRows || []).some((sess: any) => metadataReferencesPackage(sess?.metadata));
+
+  const blockingSources: string[] = [];
+  if (hasSrvRef) blockingSources.push('client subscriptions');
+  if (hasOrdRef) blockingSources.push('direct orders');
+  if (hasInvRef) blockingSources.push('invoices');
+  if (hasSessRef) blockingSources.push('checkout sessions');
+
+  if (blockingSources.length > 0) {
     throw new ConflictError(
-      `Cannot delete package "${id}" because it is referenced by existing orders, subscriptions, or invoices. Deactivate the package instead.`
+      `Cannot permanently delete "${existing.name}" (${id}) because it is referenced by existing ${blockingSources.join(', ')}. Deactivate the package instead to preserve historical records.`
     );
   }
 
   const prevSnapshot = buildAuditSnapshot(existing);
 
-  const { error: delErr } = await supabase.from('service_packages').delete().eq('id', id);
+  const { data: deletedRows, error: delErr } = await supabase
+    .from('service_packages')
+    .delete()
+    .eq('id', id)
+    .select('id');
+
   if (delErr) {
     if (delErr.code === '23503') {
       throw new ConflictError(
-        `Cannot delete package "${id}" because it is referenced by existing records. Deactivate the package instead.`
+        `Cannot permanently delete "${existing.name}" (${id}) because it is referenced by existing database records. Deactivate the package instead.`
       );
     }
     throw delErr;
   }
 
-  await recordPackageAuditLog(supabase, {
-    actor,
-    actorCtx,
-    ipAddress,
-    packageId: id,
-    action: 'PACKAGE_DELETED',
-    description: `Deleted unreferenced service package "${existing.name}" (${id}).`,
-    previousValues: prevSnapshot,
-    newValues: null,
-    changedFields: ['deleted'],
-  });
+  if (!deletedRows || deletedRows.length === 0) {
+    throw new NotFoundError(`Service package "${id}" was not found or was already deleted.`);
+  }
+
+  try {
+    await recordPackageAuditLog(supabase, {
+      actor,
+      actorCtx,
+      ipAddress,
+      packageId: id,
+      action: 'PACKAGE_DELETED',
+      description: `Deleted unreferenced service package "${existing.name}" (${id}).`,
+      previousValues: prevSnapshot,
+      newValues: null,
+      changedFields: ['deleted'],
+    });
+  } catch (auditErr) {
+    // Compensating rollback to avoid an unaudited deletion when executing outside a single SQL transaction
+    try {
+      await supabase.from('service_packages').insert({
+        id: existing.id,
+        name: existing.name,
+        category: existing.category,
+        description: existing.description,
+        subtotal_cents: existing.subtotal_cents,
+        vat_rate: existing.vat_rate,
+        total_cents: existing.total_cents,
+        billing_interval: existing.billing_interval,
+        features: existing.features,
+        is_active: existing.is_active,
+        display_order: existing.display_order,
+        created_at: existing.created_at,
+        updated_at: existing.updated_at,
+      });
+    } catch (rollbackErr) {
+      console.error('[PackagesService] Failed compensating rollback after audit_logs error:', rollbackErr);
+    }
+    throw auditErr;
+  }
 
   return { deleted: true, id };
 }

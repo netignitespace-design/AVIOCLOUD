@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { useTheme } from '../context/ThemeContext';
 import {
@@ -7,6 +7,15 @@ import {
   ServicePackageBillingInterval,
   ServicePackageCategory,
 } from '../portal/types';
+import { PackageActionConfirmModal } from './components/PackageActionConfirmModal';
+import {
+  PackagePendingAction,
+  PackageActionNotice,
+  createDeletePendingAction,
+  createTogglePendingAction,
+  canDismissPendingAction,
+  executePackagePendingAction,
+} from './packagePricingActions';
 import {
   Plus,
   Search,
@@ -108,7 +117,7 @@ export function AdminServicePricing() {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingLogs, setIsLoadingLogs] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [actionNotice, setActionNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [actionNotice, setActionNotice] = useState<PackageActionNotice | null>(null);
 
   // Filters
   const [categoryFilter, setCategoryFilter] = useState<'all' | ServicePackageCategory>('all');
@@ -124,12 +133,10 @@ export function AdminServicePricing() {
   const [isSaving, setIsSaving] = useState(false);
 
   // Confirm Deactivate / Delete Dialog
-  const [pendingAction, setPendingAction] = useState<
-    | { type: 'toggle'; pkg: ServicePackage; targetActive: boolean }
-    | { type: 'delete'; pkg: ServicePackage }
-    | null
-  >(null);
+  const [pendingAction, setPendingAction] = useState<PackagePendingAction | null>(null);
   const [isExecutingAction, setIsExecutingAction] = useState(false);
+  const [pendingActionError, setPendingActionError] = useState<string | null>(null);
+  const actionLockRef = useRef(false);
 
   const loadPackagesAndLogs = useCallback(async () => {
     if (!token) return;
@@ -357,62 +364,42 @@ export function AdminServicePricing() {
     }
   };
 
+  const openToggleModal = (pkg: ServicePackage) => {
+    setPendingActionError(null);
+    setPendingAction(createTogglePendingAction(pkg));
+  };
+
+  const openDeleteModal = (pkg: ServicePackage) => {
+    setPendingActionError(null);
+    setPendingAction(createDeletePendingAction(pkg));
+  };
+
+  const handleClosePendingModal = () => {
+    if (!canDismissPendingAction(isExecutingAction)) return;
+    setPendingAction(null);
+    setPendingActionError(null);
+  };
+
   const handleConfirmPendingAction = async () => {
-    if (!token || !pendingAction) return;
-    try {
-      setIsExecutingAction(true);
-
-      if (pendingAction.type === 'toggle') {
-        const res = await fetch(
-          `/api/portal/admin/packages/${encodeURIComponent(pendingAction.pkg.id)}/status`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ isActive: pendingAction.targetActive }),
-          }
-        );
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok || !json.success) {
-          throw new Error(json.error || 'Failed to update package status.');
-        }
-        setActionNotice({
-          type: 'success',
-          text: pendingAction.targetActive
-            ? `Activated "${pendingAction.pkg.name}" — now visible in public pricing & checkout.`
-            : `Deactivated "${pendingAction.pkg.name}" — hidden from public pricing while preserving historical records.`,
-        });
-      } else {
-        const res = await fetch(
-          `/api/portal/admin/packages/${encodeURIComponent(pendingAction.pkg.id)}`,
-          {
-            method: 'DELETE',
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok || !json.success) {
-          throw new Error(json.error || 'Unable to delete package.');
-        }
-        setActionNotice({
-          type: 'success',
-          text: `Deleted unreferenced package "${pendingAction.pkg.name}" (${pendingAction.pkg.id}).`,
-        });
-      }
-
-      setPendingAction(null);
-      await loadPackagesAndLogs();
-    } catch (err: any) {
-      setActionNotice({
-        type: 'error',
-        text: err?.message || 'Operation could not be completed.',
-      });
-      setPendingAction(null);
-    } finally {
-      setIsExecutingAction(false);
-    }
+    await executePackagePendingAction({
+      action: pendingAction,
+      token,
+      lockRef: actionLockRef,
+      onSetExecuting: setIsExecutingAction,
+      onSetPendingError: setPendingActionError,
+      onCloseModal: () => {
+        setPendingAction(null);
+        setPendingActionError(null);
+      },
+      onSetNotice: setActionNotice,
+      onPackageRemoved: (removedId) => {
+        setPackages((prev) => prev.filter((p) => p.id !== removedId));
+      },
+      onPackageUpdated: (updatedPkg) => {
+        setPackages((prev) => prev.map((p) => (p.id === updatedPkg.id ? updatedPkg : p)));
+      },
+      onRefreshCatalogue: loadPackagesAndLogs,
+    });
   };
 
   const surfaceClass = isDark
@@ -604,7 +591,7 @@ export function AdminServicePricing() {
               </tr>
             </thead>
             <tbody className="divide-y divide-inherit">
-              {isLoading ? (
+              {isLoading && packages.length === 0 ? (
                 Array.from({ length: 4 }).map((_, i) => (
                   <tr key={i}>
                     <td colSpan={8} className="py-4 px-4">
@@ -713,13 +700,7 @@ export function AdminServicePricing() {
 
                           <button
                             type="button"
-                            onClick={() =>
-                              setPendingAction({
-                                type: 'toggle',
-                                pkg,
-                                targetActive: !pkg.isActive,
-                              })
-                            }
+                            onClick={() => openToggleModal(pkg)}
                             className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
                               pkg.isActive
                                 ? 'border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10'
@@ -733,16 +714,15 @@ export function AdminServicePricing() {
 
                           <button
                             type="button"
-                            disabled={refTotal > 0}
-                            onClick={() => setPendingAction({ type: 'delete', pkg })}
-                            className={`p-1.5 rounded-lg border transition-colors ${
+                            onClick={() => openDeleteModal(pkg)}
+                            className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                               refTotal > 0
-                                ? 'border-transparent opacity-30 cursor-not-allowed'
-                                : 'border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer'
+                                ? 'border-zinc-500/25 opacity-60 hover:opacity-100 hover:border-red-500/40 hover:text-red-500'
+                                : 'border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10'
                             }`}
                             title={
                               refTotal > 0
-                                ? 'Cannot delete referenced package. Deactivate it instead.'
+                                ? 'View deletion rules or delete package (referenced packages are protected)'
                                 : 'Delete unreferenced package'
                             }
                             aria-label={`Delete ${pkg.name}`}
@@ -1109,76 +1089,14 @@ export function AdminServicePricing() {
 
       {/* Confirmation Dialog for Deactivate / Activate / Delete */}
       {pendingAction && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
-          <div className={`w-full max-w-md p-6 rounded-2xl border shadow-2xl flex flex-col gap-4 ${surfaceClass}`}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold">
-                {pendingAction.type === 'delete'
-                  ? 'Delete Service Package'
-                  : pendingAction.targetActive
-                    ? 'Activate Service Package'
-                    : 'Deactivate Service Package'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPendingAction(null)}
-                className="p-1 opacity-60 hover:opacity-100 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-xs leading-relaxed opacity-85">
-              {pendingAction.type === 'delete' ? (
-                <>
-                  Are you sure you want to permanently delete <strong>{pendingAction.pkg.name}</strong> ({pendingAction.pkg.id})? This package has zero linked subscriptions, orders, or invoices. This action is recorded in the audit log.
-                </>
-              ) : pendingAction.targetActive ? (
-                <>
-                  Make <strong>{pendingAction.pkg.name}</strong> active again? It will immediately become visible and purchasable across public pages, onboarding checkout, and invoicing.
-                </>
-              ) : (
-                <>
-                  Deactivate <strong>{pendingAction.pkg.name}</strong>? New checkouts and invoices will no longer accept this package, while all existing client subscriptions and historical invoices remain intact.
-                </>
-              )}
-            </p>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setPendingAction(null)}
-                disabled={isExecutingAction}
-                className={`px-4 py-2 rounded-xl border text-xs font-medium cursor-pointer ${
-                  isDark ? 'border-[#27272A] hover:bg-white/5' : 'border-[#E2E8F0] hover:bg-zinc-50'
-                }`}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmPendingAction}
-                disabled={isExecutingAction}
-                className={`px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-                  pendingAction.type === 'delete'
-                    ? 'bg-red-600 text-white hover:bg-red-500'
-                    : pendingAction.targetActive
-                      ? 'bg-emerald-600 text-white hover:bg-emerald-500'
-                      : 'bg-amber-600 text-white hover:bg-amber-500'
-                }`}
-              >
-                {isExecutingAction && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>
-                  {pendingAction.type === 'delete'
-                    ? 'Delete Package'
-                    : pendingAction.targetActive
-                      ? 'Activate'
-                      : 'Deactivate'}
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
+        <PackageActionConfirmModal
+          pendingAction={pendingAction}
+          isDark={isDark}
+          isExecuting={isExecutingAction}
+          errorMessage={pendingActionError}
+          onCancel={handleClosePendingModal}
+          onConfirm={handleConfirmPendingAction}
+        />
       )}
     </div>
   );
