@@ -28,7 +28,7 @@ import { createAutomatedFollowupInSupabase, runFollowupAutomationsAndReminders, 
 import { registerPaystackRoutes } from './paystackRoutes.js';
 import { paystackConfigService } from './paystackConfigService.js';
 import { paystackPaymentGateway } from './paystackPaymentGateway.js';
-import { queueAndAttemptTransactionalEmail, processEmailOutbox } from './emailService.js';
+import { queueAndAttemptTransactionalEmail, processEmailOutbox, processResendWebhook } from './emailService.js';
 import {
   CANONICAL_LEAD_COLUMNS,
   CanonicalLeadRow,
@@ -2115,6 +2115,47 @@ export function createExpressApp() {
 
   app.get('/api/cron/process-renewals', handleCronRenewals);
   app.post('/api/cron/process-renewals', handleCronRenewals);
+
+  // Resend webhook: verify Svix signature against the exact raw request body before processing.
+  app.post('/api/webhooks/resend', async (req: any, res: express.Response) => {
+    try {
+      const secret = String(process.env.RESEND_WEBHOOK_SECRET || '').trim();
+      if (!secret) {
+        return res.status(503).json({ success: false, error: 'Resend webhook signing secret is not configured.' });
+      }
+      const eventId = String(req.headers['svix-id'] || '');
+      const timestamp = String(req.headers['svix-timestamp'] || '');
+      const signatures = String(req.headers['svix-signature'] || '');
+      const rawBody = Buffer.isBuffer(req.rawBody) ? req.rawBody.toString('utf8') : '';
+      const timestampSeconds = Number(timestamp);
+      if (!eventId || !timestamp || !signatures || !rawBody || !Number.isFinite(timestampSeconds) ||
+          Math.abs(Date.now() / 1000 - timestampSeconds) > 5 * 60) {
+        return res.status(400).json({ success: false, error: 'Invalid or expired webhook signature headers.' });
+      }
+
+      const signingKey = secret.startsWith('whsec_') ? secret.slice(6) : secret;
+      const expected = crypto.createHmac('sha256', Buffer.from(signingKey, 'base64'))
+        .update(`${eventId}.${timestamp}.${rawBody}`)
+        .digest('base64');
+      const valid = signatures.split(' ').some((part: string) => {
+        const [version, candidate] = part.split(',');
+        if (version !== 'v1' || !candidate) return false;
+        const a = Buffer.from(expected);
+        const b = Buffer.from(candidate);
+        return a.length === b.length && crypto.timingSafeEqual(a, b);
+      });
+      if (!valid) return res.status(401).json({ success: false, error: 'Invalid Resend webhook signature.' });
+
+      const supabase = getSupabaseAdmin();
+      if (!supabase) return res.status(503).json({ success: false, error: 'Database service unavailable.' });
+      const event = JSON.parse(rawBody);
+      const result = await processResendWebhook(supabase, event);
+      return res.status(200).json({ success: true, ...result });
+    } catch (err: any) {
+      console.error('[ResendWebhook] Event processing failed:', err?.message || 'Unknown error');
+      return res.status(500).json({ success: false, error: 'Unable to process Resend webhook event.' });
+    }
+  });
 
   const handleCronEmailOutbox = async (req: express.Request, res: express.Response) => {
     try {
