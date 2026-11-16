@@ -28,6 +28,7 @@ import { createAutomatedFollowupInSupabase, runFollowupAutomationsAndReminders, 
 import { registerPaystackRoutes } from './paystackRoutes.js';
 import { paystackConfigService } from './paystackConfigService.js';
 import { paystackPaymentGateway } from './paystackPaymentGateway.js';
+import { processEmailOutbox } from './emailService.js';
 import {
   CANONICAL_LEAD_COLUMNS,
   CanonicalLeadRow,
@@ -2360,6 +2361,34 @@ export function createExpressApp() {
 
   app.get('/api/cron/process-renewals', handleCronRenewals);
   app.post('/api/cron/process-renewals', handleCronRenewals);
+
+  const handleCronEmailOutbox = async (req: express.Request, res: express.Response) => {
+    try {
+      if (!verifyCronAuth(req, res)) return;
+      const supabase = getSupabaseAdmin();
+      if (!supabase) {
+        return res.status(503).json({
+          success: false,
+          error: 'Database service unavailable: Supabase service-role client is not configured.',
+        });
+      }
+      const result = await processEmailOutbox(supabase, 25);
+      return res.status(200).json({
+        success: true,
+        executedAt: new Date().toISOString(),
+        ...result,
+      });
+    } catch (err: any) {
+      console.error('[EmailOutboxCron] Processing failed:', err?.message || 'Unknown error');
+      return res.status(500).json({
+        success: false,
+        error: 'Transactional email queue processing failed.',
+      });
+    }
+  };
+
+  app.get('/api/cron/process-email-outbox', handleCronEmailOutbox);
+  app.post('/api/cron/process-email-outbox', handleCronEmailOutbox);
 
   const handleCronFollowupReminders = async (req: express.Request, res: express.Response) => {
     try {
