@@ -87,6 +87,19 @@ export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): 
   if (row.status === 'sent') return true;
   if (row.attempts >= row.max_attempts) return false;
 
+  let config: { apiKey: string; from: string };
+  try {
+    config = getResendConfig();
+  } catch (configError) {
+    await supabase.from('email_outbox').update({
+      status: 'pending',
+      next_attempt_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+      last_error: cleanString(configError instanceof Error ? configError.message : 'Email provider configuration is missing.', 500),
+      updated_at: new Date().toISOString(),
+    }).eq('id', id).in('status', ['pending', 'failed']);
+    return false;
+  }
+
   const { data: claimed, error: claimError } = await supabase.from('email_outbox').update({
     status: 'processing',
     attempts: row.attempts + 1,
@@ -97,10 +110,14 @@ export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): 
   if (!claimed?.id) return false;
 
   try {
-    const { apiKey, from } = getResendConfig();
+    const { apiKey, from } = config;
     const response = await fetch(RESEND_API_URL, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': cleanString((row as any).idempotency_key, 200),
+      },
       body: JSON.stringify({
         from,
         to: [row.recipient_email],
@@ -140,6 +157,14 @@ export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): 
 /** Processes a bounded batch. Safe to invoke from a protected cron/worker endpoint. */
 export async function processEmailOutbox(supabase: SupabaseClient, limit = 20): Promise<{ processed: number; sent: number }> {
   const batchSize = Math.max(1, Math.min(50, Math.floor(Number(limit) || 20)));
+  // Recover rows abandoned by a crashed worker after the ten-minute processing lease.
+  const staleBefore = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const { error: recoveryError } = await supabase.from('email_outbox')
+    .update({ status: 'pending', next_attempt_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .eq('status', 'processing')
+    .lt('updated_at', staleBefore);
+  if (recoveryError) throw recoveryError;
+
   const { data, error } = await supabase.from('email_outbox')
     .select('id')
     .in('status', ['pending', 'failed'])
