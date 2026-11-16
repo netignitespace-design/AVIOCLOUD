@@ -15,6 +15,20 @@ export interface PaystackConfig {
 
 const CONFIG_FILE_PATH = path.resolve(process.cwd(), 'server/data/paystack-config.json');
 
+export function isUsablePaystackSecretKey(key: string | undefined | null): boolean {
+  if (!key || typeof key !== 'string') return false;
+  const trimmed = key.trim();
+  if (!trimmed || trimmed.includes('placeholder')) return false;
+  return trimmed.startsWith('sk_test_') || trimmed.startsWith('sk_live_');
+}
+
+export function isUsablePaystackPublicKey(key: string | undefined | null): boolean {
+  if (!key || typeof key !== 'string') return false;
+  const trimmed = key.trim();
+  if (!trimmed || trimmed.includes('placeholder')) return false;
+  return trimmed.startsWith('pk_test_') || trimmed.startsWith('pk_live_');
+}
+
 class PaystackConfigService {
   private config: PaystackConfig = {
     enabled: true,
@@ -31,15 +45,11 @@ class PaystackConfigService {
 
   private loadConfig(): void {
     try {
-      const dir = path.dirname(CONFIG_FILE_PATH);
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-      }
       if (fs.existsSync(CONFIG_FILE_PATH)) {
         const raw = fs.readFileSync(CONFIG_FILE_PATH, 'utf8');
         const parsed = JSON.parse(raw);
         this.config = { ...this.config, ...parsed };
-      } else {
+      } else if (!process.env.VERCEL && process.env.NODE_ENV !== 'production') {
         this.saveConfig();
       }
     } catch (err) {
@@ -55,24 +65,61 @@ class PaystackConfigService {
       }
       this.config.updatedAt = new Date().toISOString();
       fs.writeFileSync(CONFIG_FILE_PATH, JSON.stringify(this.config, null, 2), 'utf8');
-    } catch (err) {
+    } catch (err: any) {
+      if (process.env.VERCEL || err?.code === 'EROFS' || err?.code === 'EACCES') {
+        console.warn('Notice: Read-only filesystem prevents persisting paystack-config.json; configure PAYSTACK_* environment variables for persistent production settings.');
+        return;
+      }
       console.error('Error saving paystack config:', err);
     }
   }
 
   public getActiveCredentials(hostOrigin?: string): PaystackConfig & { webhookUrl: string } {
-    const origin = hostOrigin || process.env.PUBLIC_URL || 'https://aviocloud.space';
+    const origin = hostOrigin || process.env.PUBLIC_URL || process.env.APP_URL || 'https://aviocloud.space';
     const webhookUrl = `${origin.replace(/\/$/, '')}/api/payments/webhook/paystack`;
 
-    const envPubKey = process.env.PAYSTACK_PUBLIC_KEY;
-    const envSecretKey = process.env.PAYSTACK_SECRET_KEY;
-    const envWebhookSec = process.env.PAYSTACK_WEBHOOK_SECRET;
+    const isProd = process.env.NODE_ENV === 'production';
+    const envPubKey = process.env.PAYSTACK_PUBLIC_KEY?.trim();
+    const envSecretKey = process.env.PAYSTACK_SECRET_KEY?.trim();
+    const envWebhookSec = process.env.PAYSTACK_WEBHOOK_SECRET?.trim();
+    const envMode = (process.env.PAYSTACK_ENV || '').toLowerCase().trim();
+    const envEnabled = (process.env.PAYSTACK_ENABLED || '').toLowerCase().trim();
+
+    const rawPublicKey = envPubKey || (isProd ? '' : this.config.publicKey);
+    const rawSecretKey = envSecretKey || (isProd ? '' : this.config.secretKey);
+    const webhookSecret = envWebhookSec || (isProd ? '' : this.config.webhookSecret);
+
+    const publicKey = isProd && !isUsablePaystackPublicKey(rawPublicKey) ? '' : rawPublicKey;
+    const secretKey = isProd && !isUsablePaystackSecretKey(rawSecretKey) ? '' : rawSecretKey;
+
+    const inferredEnv: PaystackEnvironment | undefined =
+      publicKey.startsWith('pk_live_') || secretKey.startsWith('sk_live_')
+        ? 'live'
+        : publicKey.startsWith('pk_test_') || secretKey.startsWith('sk_test_')
+          ? 'test'
+          : undefined;
+
+    const environment: PaystackEnvironment =
+      envMode === 'live' || envMode === 'test'
+        ? envMode
+        : inferredEnv || this.config.environment;
+
+    const enabled =
+      envEnabled === 'false'
+        ? false
+        : envEnabled === 'true'
+          ? true
+          : isProd
+            ? Boolean(this.config.enabled && isUsablePaystackPublicKey(publicKey) && isUsablePaystackSecretKey(secretKey))
+            : this.config.enabled;
 
     return {
       ...this.config,
-      publicKey: envPubKey || this.config.publicKey,
-      secretKey: envSecretKey || this.config.secretKey,
-      webhookSecret: envWebhookSec || this.config.webhookSecret,
+      enabled,
+      environment,
+      publicKey,
+      secretKey,
+      webhookSecret,
       webhookUrl,
     };
   }

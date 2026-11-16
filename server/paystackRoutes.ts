@@ -1,6 +1,6 @@
 import { Response } from 'express';
 import { paystackPaymentGateway } from './paystackPaymentGateway.js';
-import { paystackConfigService } from './paystackConfigService.js';
+import { isUsablePaystackSecretKey, paystackConfigService } from './paystackConfigService.js';
 import { getSupabaseAdmin } from './supabase.js';
 import {
   settlePaymentAtomicallyInSupabase,
@@ -861,9 +861,7 @@ export async function handlePaystackWebhookRequest(
 
       // Verify transaction via Paystack API when a real secret key is configured or gateway verifier injected
       const creds = paystackConfigService.getActiveCredentials();
-      const hasRealKey = Boolean(
-        creds.secretKey && (creds.secretKey.startsWith('sk_test_') || creds.secretKey.startsWith('sk_live_'))
-      );
+      const hasRealKey = isUsablePaystackSecretKey(creds.secretKey);
       if (deps?.gateway?.verifyTransaction || hasRealKey) {
         const verifyFn =
           deps?.gateway?.verifyTransaction ||
@@ -1090,9 +1088,10 @@ export function registerPaystackRoutes(app: any, portalRouter: any) {
   app.get('/api/payments/paystack/public-key', (_req: any, res: any) => {
     try {
       const creds = paystackConfigService.getActiveCredentials();
+      const fallbackPublicKey = process.env.NODE_ENV === 'production' ? '' : 'pk_test_aviocloud_placeholder';
       return res.status(200).json({
         success: true,
-        publicKey: creds.publicKey || 'pk_test_aviocloud_placeholder',
+        publicKey: creds.publicKey || fallbackPublicKey,
         environment: creds.environment,
         enabled: creds.enabled,
       });

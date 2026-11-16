@@ -8,7 +8,13 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { createExpressApp } from '../server/app.js';
-import { dbManager } from '../server/db.js';
+import { dbManager, encryptBankAccountNumber } from '../server/db.js';
+import {
+  isUsablePaystackPublicKey,
+  isUsablePaystackSecretKey,
+  paystackConfigService,
+} from '../server/paystackConfigService.js';
+import { paystackPaymentGateway } from '../server/paystackPaymentGateway.js';
 import {
   roundMulDivHalfUpBigInt,
   calculateVatCentsBigInt,
@@ -915,6 +921,158 @@ async function runTestSuite() {
       ),
       'getClientOverviewFromSupabase recognizes lowercase paid status and total_cents'
     );
+  }
+
+  // =========================================================================
+  // 10. Production Rollout Hardening Checks (Live Keys, Cron Auth, Fail-Closed)
+  // =========================================================================
+  console.log('\n--- Section 10: Production Rollout Security & Live Config Checks ---');
+  {
+    check(
+      !isUsablePaystackPublicKey('pk_test_aviocloud_placeholder') &&
+        !isUsablePaystackSecretKey('sk_test_aviocloud_placeholder'),
+      'Placeholder Paystack keys are rejected as usable gateway credentials'
+    );
+    check(
+      isUsablePaystackPublicKey('pk_live_1234567890abcdef') &&
+        isUsablePaystackSecretKey('sk_live_1234567890abcdef'),
+      'Genuine Paystack pk_live_/sk_live_ keys pass usability check'
+    );
+
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevPub = process.env.PAYSTACK_PUBLIC_KEY;
+    const prevSec = process.env.PAYSTACK_SECRET_KEY;
+    const prevWh = process.env.PAYSTACK_WEBHOOK_SECRET;
+    const prevPsEnv = process.env.PAYSTACK_ENV;
+    const prevCron = process.env.CRON_SECRET;
+    const prevSched = process.env.SCHEDULE_SECRET;
+    const prevEnc = process.env.ENCRYPTION_SECRET;
+    const prevSbRole = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    let prodServer: http.Server | null = null;
+    try {
+      process.env.NODE_ENV = 'production';
+      process.env.PAYSTACK_PUBLIC_KEY = 'pk_live_prod_key_check_999';
+      process.env.PAYSTACK_SECRET_KEY = 'sk_live_prod_key_check_999';
+      process.env.PAYSTACK_WEBHOOK_SECRET = 'whsec_live_prod_check_999';
+      delete process.env.PAYSTACK_ENV;
+
+      const liveCreds = paystackConfigService.getActiveCredentials('https://aviocloud.space');
+      check(
+        liveCreds.environment === 'live' &&
+          liveCreds.enabled === true &&
+          liveCreds.publicKey === 'pk_live_prod_key_check_999' &&
+          liveCreds.webhookUrl === 'https://aviocloud.space/api/payments/webhook/paystack',
+        'paystackConfigService infers environment=live when live keys are set in production'
+      );
+
+      // Missing keys in production fail closed instead of exposing placeholder keys
+      delete process.env.PAYSTACK_PUBLIC_KEY;
+      delete process.env.PAYSTACK_SECRET_KEY;
+      delete process.env.PAYSTACK_WEBHOOK_SECRET;
+      const missingCreds = paystackConfigService.getActiveCredentials('https://aviocloud.space');
+      check(
+        missingCreds.publicKey === '' && missingCreds.secretKey === '' && missingCreds.enabled === false,
+        'paystackConfigService strips placeholder keys and disables gateway when live/test keys are absent in production'
+      );
+
+      const prodVerifyRes = await paystackPaymentGateway.verifyTransaction('INV_TEST_REF');
+      check(
+        prodVerifyRes.valid === false,
+        'paystackPaymentGateway.verifyTransaction fails closed in production when secret key is unconfigured'
+      );
+
+      // Encryption key guard in production
+      delete process.env.ENCRYPTION_SECRET;
+      delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      let encThrew = false;
+      try {
+        encryptBankAccountNumber('1234567890');
+      } catch {
+        encThrew = true;
+      }
+      check(
+        encThrew,
+        'encryptBankAccountNumber throws in production if neither ENCRYPTION_SECRET nor SUPABASE_SERVICE_ROLE_KEY is set'
+      );
+
+      // Cron auth in production: missing CRON_SECRET => 503; spoofed User-Agent / default secret => 401; real CRON_SECRET => 200
+      delete process.env.CRON_SECRET;
+      delete process.env.SCHEDULE_SECRET;
+      const prodApp = createExpressApp();
+      prodServer = await new Promise<http.Server>((resolve) => {
+        const s = prodApp.listen(0, '127.0.0.1', () => resolve(s));
+      });
+      const port = (prodServer.address() as AddressInfo).port;
+      const baseUrl = `http://127.0.0.1:${port}`;
+
+      const unsetCronRes = await fetch(`${baseUrl}/api/cron/process-renewals`, {
+        method: 'POST',
+        headers: {
+          'x-cron-secret': 'avio_cron_secret_2026',
+          'user-agent': 'vercel-cron/1.0',
+        },
+      });
+      check(
+        unsetCronRes.status === 503,
+        `Production cron fails closed (503) when CRON_SECRET is unset even with legacy/spoofed headers (got ${unsetCronRes.status})`
+      );
+
+      process.env.CRON_SECRET = 'prod_super_secret_cron_token_2026';
+      const spoofedCronRes = await fetch(`${baseUrl}/api/cron/process-renewals`, {
+        method: 'POST',
+        headers: {
+          'x-vercel-cron': '1',
+          'user-agent': 'vercel-cron/1.0',
+          'x-cron-secret': 'avio_cron_secret_2026',
+        },
+      });
+      check(
+        spoofedCronRes.status === 401,
+        `Production cron rejects spoofed x-vercel-cron/user-agent and legacy fallback secret (401, got ${spoofedCronRes.status})`
+      );
+
+      const validCronRes = await fetch(`${baseUrl}/api/cron/process-renewals`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer prod_super_secret_cron_token_2026',
+        },
+      });
+      check(
+        validCronRes.status === 200,
+        `Production cron accepts authoritative Authorization Bearer CRON_SECRET (200, got ${validCronRes.status})`
+      );
+
+      const pubKeyMissingRes = await fetch(`${baseUrl}/api/payments/paystack/public-key`);
+      const pubKeyMissingJson = await pubKeyMissingRes.json();
+      check(
+        pubKeyMissingRes.status === 200 &&
+          pubKeyMissingJson.publicKey === '' &&
+          pubKeyMissingJson.enabled === false,
+        'Production /api/payments/paystack/public-key never leaks placeholder public key when unset'
+      );
+    } finally {
+      if (prodServer) {
+        await new Promise<void>((resolve) => prodServer!.close(() => resolve()));
+      }
+      process.env.NODE_ENV = prevNodeEnv;
+      if (prevPub === undefined) delete process.env.PAYSTACK_PUBLIC_KEY;
+      else process.env.PAYSTACK_PUBLIC_KEY = prevPub;
+      if (prevSec === undefined) delete process.env.PAYSTACK_SECRET_KEY;
+      else process.env.PAYSTACK_SECRET_KEY = prevSec;
+      if (prevWh === undefined) delete process.env.PAYSTACK_WEBHOOK_SECRET;
+      else process.env.PAYSTACK_WEBHOOK_SECRET = prevWh;
+      if (prevPsEnv === undefined) delete process.env.PAYSTACK_ENV;
+      else process.env.PAYSTACK_ENV = prevPsEnv;
+      if (prevCron === undefined) delete process.env.CRON_SECRET;
+      else process.env.CRON_SECRET = prevCron;
+      if (prevSched === undefined) delete process.env.SCHEDULE_SECRET;
+      else process.env.SCHEDULE_SECRET = prevSched;
+      if (prevEnc === undefined) delete process.env.ENCRYPTION_SECRET;
+      else process.env.ENCRYPTION_SECRET = prevEnc;
+      if (prevSbRole === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      else process.env.SUPABASE_SERVICE_ROLE_KEY = prevSbRole;
+    }
   }
 
   console.log('\n============================================================');

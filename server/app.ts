@@ -1,4 +1,5 @@
 import express, { Request, Response } from 'express';
+import crypto from 'crypto';
 import dotenv from 'dotenv';
 import { portalRouter } from './portalRoutes.js';
 import { dbManager } from './db.js';
@@ -1134,9 +1135,10 @@ export function createExpressApp() {
   app.get('/api/payments/public-key', (_req, res) => {
     try {
       const creds = paystackConfigService.getActiveCredentials();
+      const fallbackPublicKey = process.env.NODE_ENV === 'production' ? '' : 'pk_test_aviocloud_placeholder';
       return res.status(200).json({
         success: true,
-        publicKey: creds.publicKey || 'pk_test_aviocloud_placeholder',
+        publicKey: creds.publicKey || fallbackPublicKey,
         environment: creds.environment,
         enabled: creds.enabled,
       });
@@ -2281,29 +2283,51 @@ export function createExpressApp() {
     }
   });
 
-  // Dedicated Cron Renewal Endpoint (Vercel Cron, External Cron, or Secret-authenticated triggers)
+  const verifyCronAuth = (req: express.Request, res: express.Response): boolean => {
+    const configuredSecret = (process.env.CRON_SECRET || process.env.SCHEDULE_SECRET || '').trim();
+    const isProd = process.env.NODE_ENV === 'production';
+
+    if (isProd && !configuredSecret) {
+      res.status(503).json({
+        success: false,
+        error: 'Cron scheduler secret (CRON_SECRET) is not configured in production.',
+      });
+      return false;
+    }
+
+    const expectedSecret = configuredSecret || 'avio_cron_secret_2026';
+    const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : '';
+    const headerSecret = typeof req.headers['x-cron-secret'] === 'string' ? req.headers['x-cron-secret'].trim() : '';
+    const candidateSecret = bearerToken || headerSecret;
+
+    const timingSafeMatch = (a: string, b: string): boolean => {
+      if (!a || !b) return false;
+      const bufA = Buffer.from(a, 'utf8');
+      const bufB = Buffer.from(b, 'utf8');
+      return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+    };
+
+    const isNonProdVercelMock =
+      !isProd &&
+      (req.headers['x-vercel-cron'] === '1' ||
+        Boolean(req.headers['user-agent'] && req.headers['user-agent'].includes('vercel-cron')));
+
+    if (!timingSafeMatch(candidateSecret, expectedSecret) && !isNonProdVercelMock) {
+      res.status(401).json({
+        success: false,
+        error: 'Unauthorized: Invalid or missing cron authentication token.',
+      });
+      return false;
+    }
+
+    return true;
+  };
+
+  // Dedicated Cron Renewal Endpoint (Vercel Cron with CRON_SECRET Authorization Bearer header)
   const handleCronRenewals = async (req: express.Request, res: express.Response) => {
     try {
-      const cronSecretEnv = process.env.CRON_SECRET || process.env.SCHEDULE_SECRET || 'avio_cron_secret_2026';
-      const authHeader = req.headers.authorization;
-      const cronSecretHeader = req.headers['x-cron-secret'];
-      const isVercelCron = req.headers['x-vercel-cron'] === '1' || (req.headers['user-agent'] && req.headers['user-agent'].includes('vercel-cron'));
-
-      let isAuthorized = false;
-      if (isVercelCron) {
-        isAuthorized = true;
-      } else if (cronSecretHeader && cronSecretHeader === cronSecretEnv) {
-        isAuthorized = true;
-      } else if (authHeader && authHeader.startsWith('Bearer ') && authHeader.substring(7).trim() === cronSecretEnv) {
-        isAuthorized = true;
-      }
-
-      if (!isAuthorized) {
-        return res.status(401).json({
-          success: false,
-          error: 'Unauthorized: Invalid or missing cron authentication token.',
-        });
-      }
+      if (!verifyCronAuth(req, res)) return;
 
       let supabaseResult: any = null;
       const supabase = getSupabaseAdmin();
@@ -2339,28 +2363,7 @@ export function createExpressApp() {
 
   const handleCronFollowupReminders = async (req: express.Request, res: express.Response) => {
     try {
-      const cronSecretEnv = process.env.CRON_SECRET || process.env.SCHEDULE_SECRET || 'avio_cron_secret_2026';
-      const authHeader = req.headers.authorization;
-      const cronSecretHeader = req.headers['x-cron-secret'];
-      const isVercelCron =
-        req.headers['x-vercel-cron'] === '1' ||
-        (req.headers['user-agent'] && req.headers['user-agent'].includes('vercel-cron'));
-
-      let isAuthorized = false;
-      if (isVercelCron) {
-        isAuthorized = true;
-      } else if (cronSecretHeader && cronSecretHeader === cronSecretEnv) {
-        isAuthorized = true;
-      } else if (authHeader && authHeader.startsWith('Bearer ') && authHeader.substring(7).trim() === cronSecretEnv) {
-        isAuthorized = true;
-      }
-
-      if (!isAuthorized) {
-        return res.status(401).json({
-          success: false,
-          error: 'Unauthorized: Invalid or missing cron authentication token.',
-        });
-      }
+      if (!verifyCronAuth(req, res)) return;
 
       const supabase = getSupabaseAdmin();
       if (!supabase) {

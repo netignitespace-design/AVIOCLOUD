@@ -554,7 +554,11 @@ interface DatabaseSchema {
 
 // --- Server-Side AES-256-GCM Banking Encryption Helpers ---
 function getEncryptionKey(): Buffer {
-  const secret = process.env.ENCRYPTION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'avio_cloud_secure_banking_vault_2026_key_32bytes!';
+  const configuredSecret = process.env.ENCRYPTION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!configuredSecret && process.env.NODE_ENV === 'production') {
+    throw new Error('ENCRYPTION_SECRET (or SUPABASE_SERVICE_ROLE_KEY) must be configured in production.');
+  }
+  const secret = configuredSecret || 'avio_cloud_secure_banking_vault_2026_key_32bytes!';
   return crypto.createHash('sha256').update(secret).digest();
 }
 

@@ -1,5 +1,9 @@
 import crypto from 'crypto';
-import { paystackConfigService, PaystackEnvironment } from './paystackConfigService.js';
+import {
+  isUsablePaystackSecretKey,
+  paystackConfigService,
+  PaystackEnvironment,
+} from './paystackConfigService.js';
 
 export interface PaystackCheckoutSession {
   sessionId: string;
@@ -113,7 +117,12 @@ class PaystackPaymentGateway {
     let checkoutUrl = '';
     let accessCode: string | undefined = undefined;
 
-    const isRealKey = creds.secretKey && (creds.secretKey.startsWith('sk_test_') || creds.secretKey.startsWith('sk_live_'));
+    const isRealKey = isUsablePaystackSecretKey(creds.secretKey);
+    const isProd = process.env.NODE_ENV === 'production';
+
+    if (isProd && !isRealKey) {
+      throw new Error('Paystack secret key is not configured for production.');
+    }
 
     if (isRealKey) {
       try {
@@ -146,20 +155,23 @@ class PaystackPaymentGateway {
           accessCode = data.data.access_code;
         } else {
           console.warn('Paystack Initialize API error:', response.status, data);
-          if (creds.environment === 'live') {
-            throw new Error(`Paystack live checkout error: ${data.message || response.statusText}`);
+          if (isProd || creds.environment === 'live') {
+            throw new Error(`Paystack checkout error: ${data.message || response.statusText}`);
           }
         }
       } catch (err: any) {
-        if (creds.environment === 'live') {
-          throw new Error(`Unable to initialize Paystack live checkout: ${err.message || 'Connection error'}`);
+        if (isProd || creds.environment === 'live') {
+          throw new Error(`Unable to initialize Paystack checkout: ${err.message || 'Connection error'}`);
         }
         console.warn('Notice calling Paystack API in test mode, falling back to local test checkout:', err.message);
       }
     }
 
-    // Fallback URL if API call didn't return checkout url (e.g. test mode placeholder)
+    // Fallback URL ONLY outside production and ONLY when not in live mode
     if (!checkoutUrl) {
+      if (isProd || creds.environment === 'live') {
+        throw new Error('Paystack did not return a hosted checkout authorization URL.');
+      }
       checkoutUrl = `${cleanOrigin}/portal/billing?paystack_checkout=test_pending&invoice_id=${invoice.id}&reference=${reference}&session_id=${sessionId}&amount=${invoice.remainingBalanceCents}`;
     }
 
@@ -195,7 +207,16 @@ class PaystackPaymentGateway {
    */
   public async verifyTransaction(reference: string): Promise<PaystackVerificationResult> {
     const creds = paystackConfigService.getActiveCredentials();
-    const isRealKey = creds.secretKey && (creds.secretKey.startsWith('sk_test_') || creds.secretKey.startsWith('sk_live_'));
+    const isRealKey = isUsablePaystackSecretKey(creds.secretKey);
+    const isProd = process.env.NODE_ENV === 'production';
+
+    if (isProd && !isRealKey) {
+      return {
+        valid: false,
+        provider: 'paystack',
+        reason: 'Paystack verification secret key is not configured in production.',
+      };
+    }
 
     if (isRealKey) {
       try {
@@ -239,7 +260,7 @@ class PaystackPaymentGateway {
       }
     }
 
-    // Sandbox / Test fallback verification
+    // Sandbox / Test fallback verification (strictly non-production)
     const session = this.activeSessions.get(reference);
     if (session) {
       return {
@@ -334,11 +355,16 @@ class PaystackPaymentGateway {
    */
   public async testConnection(): Promise<{ success: boolean; message: string; httpStatus?: number }> {
     const creds = paystackConfigService.getActiveCredentials();
-    const isRealKey = Boolean(
-      creds.secretKey && (creds.secretKey.startsWith('sk_test_') || creds.secretKey.startsWith('sk_live_'))
-    );
+    const isRealKey = isUsablePaystackSecretKey(creds.secretKey);
 
     if (!isRealKey) {
+      if (process.env.NODE_ENV === 'production') {
+        return {
+          success: false,
+          message: 'Paystack live/test secret key is not configured in production environment variables.',
+          httpStatus: 503,
+        };
+      }
       return {
         success: true,
         message: 'Sandbox / Test Mode Active (Placeholder test keys are functional in developer environment).',

@@ -7,6 +7,7 @@
 
 import { SupabaseClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
+import { isUsablePaystackSecretKey, paystackConfigService } from './paystackConfigService.js';
 import {
   createAutomatedFollowupInSupabase,
   hydrateFollowupRows,
@@ -1843,7 +1844,7 @@ export async function inviteManagementLeadInSupabase(
   const resendApiKey = process.env.RESEND_API_KEY;
   if (resendApiKey) {
     try {
-      const appUrl = process.env.APP_URL || 'https://aviocloud.co.za';
+      const appUrl = (process.env.APP_URL || process.env.PUBLIC_URL || 'https://aviocloud.space').replace(/\/$/, '');
       await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
@@ -4146,8 +4147,18 @@ export async function findActiveCheckoutSessionInSupabase(
   }
 
   const rows = Array.isArray(data) ? data : [];
+  const activeSecret = paystackConfigService.getActiveCredentials().secretKey;
+  const disallowPlaceholderSession =
+    process.env.NODE_ENV === 'production' || isUsablePaystackSecretKey(activeSecret);
+
   for (const row of rows) {
     if (!row.authorization_url) continue;
+    if (
+      disallowPlaceholderSession &&
+      String(row.authorization_url).includes('paystack_checkout=test_pending')
+    ) {
+      continue;
+    }
     if (params.provider && row.metadata?.provider && row.metadata.provider !== params.provider) {
       continue;
     }
