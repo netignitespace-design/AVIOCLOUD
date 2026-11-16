@@ -379,6 +379,14 @@ function createAtomicMockSupabase() {
           state.filters.push((r) => r[col] === val);
           return builder;
         },
+        is(col: string, val: any) {
+          state.filters.push((r) => r[col] === val);
+          return builder;
+        },
+        gt(col: string, val: any) {
+          state.filters.push((r) => r[col] > val);
+          return builder;
+        },
         in(col: string, vals: any[]) {
           state.filters.push((r) => vals.includes(r[col]));
           return builder;
