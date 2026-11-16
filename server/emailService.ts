@@ -138,6 +138,7 @@ export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): 
       status: 'sent',
       provider_message_id: payload.id,
       sent_at: new Date().toISOString(),
+      delivery_status: 'unknown',
       last_error: null,
       updated_at: new Date().toISOString(),
     }).eq('id', id);
@@ -199,4 +200,61 @@ export function escapeEmailHtml(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[char] as string);
+}
+
+
+export async function processResendWebhook(
+  supabase: SupabaseClient,
+  payload: Record<string, any>
+): Promise<{ received: boolean; duplicate: boolean; matched: boolean }> {
+  const eventType = cleanString(payload.type, 100);
+  const eventData = payload.data && typeof payload.data === 'object' ? payload.data : {};
+  const eventId = cleanString(payload.id, 200);
+  const messageId = cleanString(eventData.email_id || eventData.id, 200);
+  if (!eventType || !eventId || !messageId) throw new Error('Resend webhook event is missing required identifiers.');
+
+  const { data: existing, error: lookupError } = await supabase
+    .from('email_delivery_events').select('id').eq('provider_event_id', eventId).maybeSingle();
+  if (lookupError) throw lookupError;
+  if (existing?.id) return { received: true, duplicate: true, matched: true };
+
+  const { data: outbox, error: outboxError } = await supabase
+    .from('email_outbox').select('id, delivery_status').eq('provider_message_id', messageId).maybeSingle();
+  if (outboxError) throw outboxError;
+
+  const eventMap: Record<string, string> = {
+    'email.delivered': 'delivered',
+    'email.bounced': 'bounced',
+    'email.complained': 'complained',
+    'email.delivery_delayed': 'delivery_delayed',
+  };
+  const deliveryStatus = eventMap[eventType];
+  if (!deliveryStatus) return { received: true, duplicate: false, matched: Boolean(outbox?.id) };
+
+  const occurredAt = cleanString(eventData.created_at, 80) || new Date().toISOString();
+  const { error: eventInsertError } = await supabase.from('email_delivery_events').insert({
+    provider_event_id: eventId,
+    provider_message_id: messageId,
+    email_outbox_id: outbox?.id || null,
+    event_type: eventType,
+    event_payload: payload,
+    occurred_at: occurredAt,
+  });
+  if (eventInsertError && eventInsertError.code !== '23505') throw eventInsertError;
+
+  if (outbox?.id) {
+    const rank: Record<string, number> = { unknown: 0, delivery_delayed: 1, delivered: 2, bounced: 3, complained: 4 };
+    const current = String(outbox.delivery_status || 'unknown');
+    // Do not allow an older or less severe event to overwrite a terminal event.
+    if ((rank[deliveryStatus] || 0) >= (rank[current] || 0)) {
+      const stamp = new Date(occurredAt).toISOString();
+      const update: Record<string, unknown> = { delivery_status: deliveryStatus, last_event_at: stamp, updated_at: new Date().toISOString() };
+      if (deliveryStatus === 'delivered') update.delivered_at = stamp;
+      if (deliveryStatus === 'bounced') update.bounced_at = stamp;
+      if (deliveryStatus === 'complained') update.complained_at = stamp;
+      const { error: updateError } = await supabase.from('email_outbox').update(update).eq('id', outbox.id);
+      if (updateError) throw updateError;
+    }
+  }
+  return { received: true, duplicate: false, matched: Boolean(outbox?.id) };
 }
