@@ -2720,7 +2720,8 @@ portalRouter.post('/admin/invoices/:id/send', requirePortalAuth, requireAdminAut
         .eq('id', req.params.id)
         .single();
       if (invoiceError || !record) throw invoiceError || new Error('Invoice details could not be loaded for email delivery.');
-      const recipient = record.client_profiles?.email || recipientEmail;
+      const clientProfile = Array.isArray(record.client_profiles) ? record.client_profiles[0] : record.client_profiles;
+      const recipient = clientProfile?.email || recipientEmail;
       if (!recipient) throw new Error('Invoice recipient email address is missing.');
       const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
       const invoiceUrl = `${appUrl}/login`;
@@ -2730,15 +2731,15 @@ portalRouter.post('/admin/invoices/:id/send', requirePortalAuth, requireAdminAut
       const itemLines = (record.invoice_items || []).map((item: any) =>
         `<tr><td style="padding:8px;border-bottom:1px solid #eee">${escapeEmailHtml(item.description || 'Service')}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${escapeEmailHtml(item.quantity ?? 1)}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${new Intl.NumberFormat('en-ZA', { style: 'currency', currency: record.currency || 'ZAR' }).format(Number(item.amount_cents || 0) / 100)}</td></tr>`
       ).join('');
-      const safeName = escapeEmailHtml(record.client_profiles?.contact_name || record.client_profiles?.business_name || 'there');
+      const safeName = escapeEmailHtml(clientProfile?.contact_name || clientProfile?.business_name || 'there');
       const html = `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#171717"><h2>Invoice ${escapeEmailHtml(record.invoice_number)}</h2><p>Hello ${safeName},</p><p>Your AVIO CLOUD invoice has been issued.</p><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:8px">Description</th><th style="text-align:right;padding:8px">Qty</th><th style="text-align:right;padding:8px">Amount</th></tr></thead><tbody>${itemLines}</tbody></table><p><strong>Balance due: ${escapeEmailHtml(amount)}</strong></p><p>Due date: ${escapeEmailHtml(due)}</p><p><a href="${escapeEmailHtml(invoiceUrl)}">Sign in to your AVIO CLOUD portal to view invoice and payment options.</a></p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`;
       const emailResult = await queueAndAttemptTransactionalEmail(supabase, {
         idempotencyKey: `invoice-issued:${record.id}:${record.total_cents}:${record.due_date || 'no-due-date'}`,
         to: recipient,
-        toName: record.client_profiles?.contact_name || undefined,
+        toName: clientProfile?.contact_name || undefined,
         subject: `AVIO CLOUD invoice ${record.invoice_number}`,
         type: 'invoice_issued',
-        text: `Hello ${record.client_profiles?.contact_name || 'there'}, invoice ${record.invoice_number} has been issued. Balance due: ${amount}. Due: ${due}. Sign in at ${invoiceUrl} to view and pay.`,
+        text: `Hello ${clientProfile?.contact_name || 'there'}, invoice ${record.invoice_number} has been issued. Balance due: ${amount}. Due: ${due}. Sign in at ${invoiceUrl} to view and pay.`,
         html,
         metadata: { invoiceId: record.id, invoiceNumber: record.invoice_number },
       });
@@ -2860,10 +2861,11 @@ portalRouter.post(
           .select('id, invoice_number, currency, client_profiles(contact_name, business_name, email)')
           .eq('id', req.params.id)
           .single();
-        const recipient = invoiceRecord?.client_profiles?.email;
+        const eftClientProfile = Array.isArray(invoiceRecord?.client_profiles) ? invoiceRecord.client_profiles[0] : invoiceRecord?.client_profiles;
+        const recipient = eftClientProfile?.email;
         if (recipient) {
           const amount = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: invoiceRecord.currency || 'ZAR' }).format(Number(amountCents) / 100);
-          const name = invoiceRecord.client_profiles.contact_name || invoiceRecord.client_profiles.business_name || 'there';
+          const name = eftClientProfile.contact_name || eftClientProfile.business_name || 'there';
           const portalUrl = `${(process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '')}/login`;
           await queueAndAttemptTransactionalEmail(supabase, {
             idempotencyKey: `eft-payment-confirmation:${req.params.id}:${String(bankReference || receivedDate || Date.now())}:${Number(amountCents)}`,
