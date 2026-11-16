@@ -6075,91 +6075,97 @@ export async function getInvitationByTokenInSupabase(supabase: SupabaseClient, t
 
 export async function acceptInvitationInSupabase(supabase: SupabaseClient, token: string, password: string) {
   const inv = await getInvitationByTokenInSupabase(supabase, token);
-  if (!inv.valid) {
-    return { success: false, error: inv.error };
-  }
+  if (!inv.valid) return { success: false, error: inv.error };
 
   const emailClean = inv.email.toLowerCase().trim();
   const now = new Date().toISOString();
+  const userMetadata = {
+    full_name: inv.contactName || inv.businessName,
+    business_name: inv.businessName,
+    role: 'client',
+  };
 
-  // 1. Mark invitation accepted exclusively in canonical public.client_invitations
-  const { error: invUpdErr } = await supabase
-    .from('client_invitations')
-    .update({ status: 'accepted', accepted_at: now })
-    .eq('invitation_token', token.trim());
+  // Provision Auth first. Never mark an invitation accepted or activate a profile
+  // until the identity exists and can be linked successfully.
+  const { data: createData, error: createErr } = await supabase.auth.admin.createUser({
+    email: emailClean,
+    password,
+    email_confirm: true,
+    user_metadata: userMetadata,
+  });
 
-  if (invUpdErr) throw invUpdErr;
-
-  // 2. Activate client portal profile ONLY (never auto-converts leads to 'won' and never activates paid management_services)
-  if (inv.clientId) {
-    await supabase
-      .from('client_profiles')
-      .update({
-        status: 'active',
-        updated_at: now,
-      })
-      .eq('id', inv.clientId);
+  if (createErr) {
+    const alreadyExists = /already registered|already been registered|user already exists/i.test(createErr.message || '');
+    if (alreadyExists) {
+      return {
+        success: false,
+        error: 'An AVIO CLOUD login already exists for this email. Sign in with that account or use password recovery, then contact support to link this invitation.',
+      };
+    }
+    throw createErr;
   }
 
-  // 3. Create or update user in Supabase Auth
-  let authUserId: string | null = null;
+  const authUserId = createData?.user?.id;
+  if (!authUserId) throw new Error('Supabase Auth did not return a user ID. The invitation remains pending.');
+
   try {
-    const { data: createData, error: createErr } = await supabase.auth.admin.createUser({
-      email: emailClean,
-      password: password,
-      email_confirm: true,
-      user_metadata: {
-        full_name: inv.contactName || inv.businessName,
-        business_name: inv.businessName,
-        role: 'client',
-      },
-    });
-
-    if (createErr && createErr.message.includes('already registered')) {
-      const { data: listData } = await supabase.auth.admin.listUsers();
-      const existing = listData?.users.find((u) => u.email?.toLowerCase() === emailClean);
-      if (existing) {
-        authUserId = existing.id;
-        await supabase.auth.admin.updateUserById(existing.id, {
-          password,
-          user_metadata: {
-            full_name: inv.contactName || inv.businessName,
-            business_name: inv.businessName,
-            role: 'client',
-          },
-        });
-      }
-    } else if (createData?.user) {
-      authUserId = createData.user.id;
-    }
-  } catch (authErr: any) {
-    console.warn('Notice in acceptInvitationInSupabase Auth user provisioning:', authErr.message);
-  }
-
-  // If authUserId created and client_profiles has user_id column, link it
-  if (authUserId && inv.clientId) {
-    try {
-      await supabase
+    if (inv.clientId) {
+      const { data: linked, error: linkErr } = await supabase
         .from('client_profiles')
-        .update({ user_id: authUserId })
-        .eq('id', inv.clientId);
-    } catch (e) {
-      // non-fatal
+        .update({ user_id: authUserId, updated_at: now })
+        .eq('id', inv.clientId)
+        .is('user_id', null)
+        .select('id')
+        .maybeSingle();
+      if (linkErr) throw linkErr;
+      if (!linked?.id) throw new Error('Client profile could not be safely linked to the new Auth identity.');
     }
+
+    const { data: accepted, error: invUpdErr } = await supabase
+      .from('client_invitations')
+      .update({ status: 'accepted', accepted_at: now })
+      .eq('invitation_token', token.trim())
+      .eq('status', 'pending')
+      .gt('expires_at', now)
+      .select('id')
+      .maybeSingle();
+    if (invUpdErr) throw invUpdErr;
+    if (!accepted?.id) throw new Error('Invitation is no longer pending or has expired.');
+
+    if (inv.clientId) {
+      const { data: activated, error: activateErr } = await supabase
+        .from('client_profiles')
+        .update({ status: 'active', updated_at: now })
+        .eq('id', inv.clientId)
+        .eq('user_id', authUserId)
+        .select('id')
+        .maybeSingle();
+      if (activateErr) throw activateErr;
+      if (!activated?.id) throw new Error('Client profile activation could not be confirmed.');
+    }
+  } catch (error) {
+    // Compensate partial provisioning: remove the newly created Auth user and
+    // restore the profile to its onboarding state; do not leave a half-active account.
+    if (inv.clientId) {
+      await supabase.from('client_profiles')
+        .update({ user_id: null, status: 'pending_onboarding', updated_at: new Date().toISOString() })
+        .eq('id', inv.clientId)
+        .eq('user_id', authUserId);
+    }
+    await supabase.auth.admin.deleteUser(authUserId);
+    throw error;
   }
 
-  // 4. Record invitation acceptance activity in audit_logs
   await createLeadActivityInSupabase(supabase, {
     targetType: 'client_profile',
     targetId: inv.clientId || emailClean,
     action: 'PORTAL_INVITATION_ACCEPTED',
     description: `${inv.contactName || inv.businessName} (${emailClean}) accepted their client portal invitation.`,
     category: 'crm',
-    metadata: { clientId: inv.clientId || null, email: emailClean },
+    metadata: { clientId: inv.clientId || null, email: emailClean, authUserId },
     actor: null,
   });
 
-  // 5. Create persistent notification for admin
   await createNotificationInSupabase(supabase, {
     role: 'admin',
     type: 'client',
@@ -6172,6 +6178,7 @@ export async function acceptInvitationInSupabase(supabase: SupabaseClient, token
     success: true,
     user: {
       id: inv.clientId || authUserId,
+      authUserId,
       email: emailClean,
       fullName: inv.contactName || inv.businessName,
       businessName: inv.businessName,
