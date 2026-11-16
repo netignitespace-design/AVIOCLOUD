@@ -380,7 +380,7 @@ function createAtomicMockSupabase() {
           return builder;
         },
         is(col: string, val: any) {
-          state.filters.push((r) => r[col] === val);
+          state.filters.push((r) => val === null ? r[col] == null : r[col] === val);
           return builder;
         },
         gt(col: string, val: any) {
