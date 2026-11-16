@@ -909,22 +909,44 @@ portalRouter.post('/auth/forgot-password', passwordResetLimiter, async (req: Req
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const supabase = getSupabaseAdmin() || getSupabaseClient();
-    if (supabase) {
-      const clientOrigin = req.headers.origin || `${req.protocol}://${req.get('host')}`;
-      const redirectUrl = `${clientOrigin}/reset-password`;
-
-      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-        redirectTo: redirectUrl,
+    const adminSupabase = getSupabaseAdmin();
+    const supabase = adminSupabase || getSupabaseClient();
+    if (adminSupabase) {
+      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\\/$/, '');
+      const { data, error } = await adminSupabase.auth.admin.generateLink({
+        type: 'recovery',
+        email: cleanEmail,
+        options: { redirectTo: `${appUrl}/reset-password` },
       });
-
       if (error) {
-        if (error.message.includes('rate limit') || error.message.includes('Too many requests')) {
+        if (/rate limit|too many requests/i.test(error.message || '')) {
           return res.status(429).json({
             success: false,
             error: 'Too many recovery requests. Please wait a few moments before trying again.',
           });
         }
+      } else if (data?.properties?.action_link) {
+        await queueAndAttemptTransactionalEmail(adminSupabase, {
+          idempotencyKey: `password-recovery:${cleanEmail}:${Math.floor(Date.now() / (15 * 60 * 1000))}`,
+          to: cleanEmail,
+          subject: 'Reset your AVIO CLOUD password',
+          type: 'password_recovery',
+          text: `A password reset was requested for your AVIO CLOUD account. Use this secure link to continue: ${data.properties.action_link} If you did not request this, ignore this email.`,
+          html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>Password reset</h2><p>A password reset was requested for your AVIO CLOUD account.</p><p><a href="${escapeEmailHtml(data.properties.action_link)}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;text-decoration:none;border-radius:6px">Reset password</a></p><p>If you did not request this, you can ignore this email.</p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
+          metadata: { purpose: 'password_recovery' },
+        });
+      }
+    } else if (supabase) {
+      // Non-privileged fallback retains Supabase's built-in recovery delivery outside production.
+      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\\/$/, '');
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: `${appUrl}/reset-password`,
+      });
+      if (error && /rate limit|too many requests/i.test(error.message || '')) {
+        return res.status(429).json({
+          success: false,
+          error: 'Too many recovery requests. Please wait a few moments before trying again.',
+        });
       }
     }
 
