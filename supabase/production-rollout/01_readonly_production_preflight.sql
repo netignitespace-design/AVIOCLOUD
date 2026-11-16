@@ -137,13 +137,14 @@ WITH expected_tables(tbl) AS (
 )
 SELECT
     e.tbl AS table_name,
-    (to_regclass(format('public.%I', e.tbl)) IS NOT NULL) AS exists_in_public,
-    COALESCE(c.relrowsecurity, false) AS rls_enabled
+    (c.oid IS NOT NULL) AS exists_in_public,
+    c.relkind::text AS table_relkind,
+    CASE WHEN c.oid IS NULL THEN NULL ELSE c.relrowsecurity END AS rls_enabled
 FROM expected_tables e
 LEFT JOIN pg_class c
     ON c.relname = e.tbl
     AND c.relnamespace = 'public'::regnamespace
-    AND c.relkind = 'r'
+    AND c.relkind IN ('r', 'p')
 ORDER BY e.tbl;
 
 -- Check required PostgreSQL extensions (0001)
@@ -572,10 +573,12 @@ WHERE n.nspname = 'public'
 ORDER BY cl.relname, con.contype, con.conname;
 
 -- ----------------------------------------------------------------------------
--- CHECK 10: Pre-0013 Data Conflict & Backfill Dry-Run Checks (CRITICAL)
+-- CHECK 10: Pre-0013 Data Conflict & Backfill Dry-Run Checks (FAIL-CLOSED)
 --   Verifies all required baseline tables & columns exist first so missing
 --   objects produce a clear diagnostic failure rather than raw SQL errors or
---   misleading zero counts. Every check below MUST return 0 before executing 0013.
+--   misleading zero counts.
+--   Fails closed with RAISE EXCEPTION 'PREFLIGHT BLOCKED: ...' if ANY of the
+--   nine blocking conflict checks detects offending rows.
 -- ----------------------------------------------------------------------------
 DO $$
 DECLARE
@@ -586,6 +589,11 @@ DECLARE
     v_cnt              BIGINT;
     v_blocking_checks  INT := 0;
     v_total_offending  BIGINT := 0;
+    v_failed_checks    TEXT[] := ARRAY[]::TEXT[];
+    v_pay_stat         RECORD;
+    v_total_pay_rows   BIGINT := 0;
+    v_non_success_rows BIGINT := 0;
+    v_inv_drift_cnt    BIGINT := 0;
 BEGIN
     FOR v_tbl_req IN
         SELECT * FROM (VALUES
@@ -606,6 +614,7 @@ BEGIN
     FOR v_col_req IN
         SELECT * FROM (VALUES
             ('public', 'invoices',          'id'),
+            ('public', 'invoices',          'status'),
             ('public', 'invoices',          'subtotal_cents'),
             ('public', 'invoices',          'vat_cents'),
             ('public', 'invoices',          'total_cents'),
@@ -643,6 +652,40 @@ BEGIN
         RAISE EXCEPTION 'PREFLIGHT DIAGNOSTIC FAILURE (Check 10 - conflict dry-run): Missing required baseline object(s): [%]. Refusing to silently treat missing objects as zero conflicts.', array_to_string(v_missing, ', ');
     END IF;
 
+    -- Non-excluding payment ledger breakdown for manual financial reconciliation:
+    -- public.payments tracks whole-row payment_status ('success'|'failed'|'refunded'|'disputed')
+    -- without a separate partial-refund or reversal amount ledger, so net collected cash
+    -- cannot be definitively computed from SQL alone when refunds, disputes, or partial
+    -- gateway adjustments exist.
+    FOR v_pay_stat IN EXECUTE
+        'SELECT COALESCE(payment_status, ''NULL'') AS payment_status, COUNT(*) AS row_count, COALESCE(SUM(amount_cents), 0) AS gross_cents
+         FROM public.payments
+         GROUP BY payment_status
+         ORDER BY payment_status'
+    LOOP
+        v_total_pay_rows := v_total_pay_rows + v_pay_stat.row_count;
+        IF v_pay_stat.payment_status <> 'success' THEN
+            v_non_success_rows := v_non_success_rows + v_pay_stat.row_count;
+        END IF;
+        RAISE NOTICE 'CHECK 10 [payment_status_inventory]: status=% | rows=% | sum_amount_cents=%',
+            v_pay_stat.payment_status, v_pay_stat.row_count, v_pay_stat.gross_cents;
+    END LOOP;
+
+    EXECUTE '
+        SELECT COUNT(*)
+        FROM (
+            SELECT i.id
+            FROM public.invoices i
+            JOIN public.payments p ON p.invoice_id = i.id
+            WHERE i.status IN (''cancelled'', ''refunded'')
+            GROUP BY i.id
+            HAVING COALESCE(SUM(p.amount_cents) FILTER (WHERE p.payment_status = ''success''), 0) > 0
+        ) drift
+    ' INTO v_inv_drift_cnt;
+
+    RAISE NOTICE 'CHECK 10 [manual_reconciliation_notice]: total_payment_rows=% | non_success_payment_rows=% | cancelled_or_refunded_invoices_with_success_payments=% (Schema stores whole-row payment_status without a separate partial/net refund ledger; manual financial reconciliation against Paystack/bank statements is REQUIRED before treating gross success sums as net collected amounts.)',
+        v_total_pay_rows, v_non_success_rows, v_inv_drift_cnt;
+
     FOR v_chk IN
         SELECT * FROM (VALUES
             (
@@ -654,8 +697,8 @@ BEGIN
                 'SELECT COUNT(*) FROM public.payments WHERE amount_cents <= 0'
             ),
             (
-                'overpaid_invoices_sum_gt_total',
-                'SELECT COUNT(*) FROM (SELECT i.id FROM public.invoices i JOIN public.payments p ON p.invoice_id = i.id WHERE p.payment_status = ''success'' GROUP BY i.id, i.total_cents HAVING SUM(p.amount_cents) > i.total_cents) t'
+                'success_payments_exceed_invoice_total_manual_reconciliation_required',
+                'SELECT COUNT(*) FROM (SELECT i.id FROM public.invoices i JOIN public.payments p ON p.invoice_id = i.id GROUP BY i.id, i.total_cents HAVING COALESCE(SUM(p.amount_cents) FILTER (WHERE p.payment_status = ''success''), 0) > i.total_cents) t'
             ),
             (
                 'duplicate_payment_gateway_references',
@@ -688,12 +731,14 @@ BEGIN
         IF v_cnt > 0 THEN
             v_blocking_checks := v_blocking_checks + 1;
             v_total_offending := v_total_offending + v_cnt;
+            v_failed_checks := array_append(v_failed_checks, format('%s(%s)', v_chk.conflict_check, v_cnt));
         END IF;
     END LOOP;
 
     IF v_blocking_checks > 0 THEN
-        RAISE WARNING 'PREFLIGHT CHECK 10 BLOCKED: % of 9 conflict check(s) detected % offending row(s). Resolve before executing Migration 0013.', v_blocking_checks, v_total_offending;
-    ELSE
-        RAISE NOTICE 'PREFLIGHT CHECK 10 PASS: All 9 pre-0013 data conflict checks returned 0 offending rows.';
+        RAISE EXCEPTION 'PREFLIGHT BLOCKED: % of 9 conflict check(s) detected % total offending row(s) [%]. Resolve all blocking conflicts before executing Migration 0013.',
+            v_blocking_checks, v_total_offending, array_to_string(v_failed_checks, ', ');
     END IF;
+
+    RAISE NOTICE 'PREFLIGHT CHECK 10 PASS: All 9 pre-0013 blocking conflict checks returned 0 offending rows (complete manual financial reconciliation if refunded/disputed/failed payment rows or invoice status mismatches are reported above).';
 END $$;
