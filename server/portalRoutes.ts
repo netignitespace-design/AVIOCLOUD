@@ -3993,7 +3993,7 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
         let updateBuilder = supabase.from('affiliates').update({
           status,
           updated_at: new Date().toISOString(),
-        });
+        }).select('id, email, full_name, status, user_id');
 
         let sbRes: any;
         const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -4006,12 +4006,7 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
         }
 
         if (sbRes?.error) throw sbRes.error;
-        const { data: affiliateRow, error: affiliateFetchError } = await supabase
-          .from('affiliates')
-          .select('id, email, full_name, status, user_id')
-          .or(uuidRegex.test(req.params.id) ? `id.eq.${req.params.id}` : matchEmail ? `email.ilike.${matchEmail}` : `referral_code.eq.${req.params.id.toUpperCase()}`)
-          .maybeSingle();
-        if (affiliateFetchError) throw affiliateFetchError;
+        const affiliateRow = Array.isArray(sbRes?.data) ? sbRes.data[0] : sbRes?.data;
         if (!affiliateRow) throw new Error('Affiliate record was not found in the authoritative database.');
 
         if (status === 'Approved') {
