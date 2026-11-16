@@ -154,3 +154,20 @@ export async function processEmailOutbox(supabase: SupabaseClient, limit = 20): 
   }
   return { processed: (data || []).length, sent };
 }
+
+
+/** Queue and make a best-effort immediate delivery attempt; queued failures remain retryable. */
+export async function queueAndAttemptTransactionalEmail(
+  supabase: SupabaseClient,
+  input: TransactionalEmailInput
+): Promise<{ queued: boolean; duplicate: boolean; sent: boolean; id: string }> {
+  const queued = await queueTransactionalEmail(supabase, input);
+  const sent = await deliverQueuedEmail(supabase, queued.id);
+  return { ...queued, sent };
+}
+
+export function escapeEmailHtml(value: unknown): string {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char] as string);
+}
