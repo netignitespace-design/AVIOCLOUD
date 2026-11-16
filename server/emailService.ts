@@ -87,12 +87,14 @@ export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): 
   if (row.status === 'sent') return true;
   if (row.attempts >= row.max_attempts) return false;
 
-  const { error: claimError } = await supabase.from('email_outbox').update({
+  const { data: claimed, error: claimError } = await supabase.from('email_outbox').update({
     status: 'processing',
     attempts: row.attempts + 1,
     updated_at: new Date().toISOString(),
-  }).eq('id', id).in('status', ['pending', 'failed']);
+  }).eq('id', id).in('status', ['pending', 'failed']).select('id').maybeSingle();
   if (claimError) throw claimError;
+  // Conditional update is the worker claim: only one concurrent worker can send this row.
+  if (!claimed?.id) return false;
 
   try {
     const { apiKey, from } = getResendConfig();
