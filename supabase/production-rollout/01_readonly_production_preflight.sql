@@ -419,7 +419,7 @@ ORDER BY p.proname, signature;
 SELECT
     COUNT(*) AS settle_fn_overload_count,
     COUNT(*) FILTER (
-        WHERE oid = to_regprocedure('public.settle_invoice_payment_atomic(uuid,bigint,text,text,text,text,jsonb,text,text,text,text)')
+        WHERE p.oid = to_regprocedure('public.settle_invoice_payment_atomic(uuid,bigint,text,text,text,text,jsonb,text,text,text,text)')
     ) AS expected_11_param_match_count
 FROM pg_proc p
 JOIN pg_namespace n ON n.oid = p.pronamespace
