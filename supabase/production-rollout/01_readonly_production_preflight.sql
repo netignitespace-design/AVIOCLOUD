@@ -690,7 +690,7 @@ BEGIN
         SELECT * FROM (VALUES
             (
                 'bad_invoice_totals_or_vat',
-                'SELECT COUNT(*) FROM public.invoices WHERE subtotal_cents < 0 OR vat_cents < 0 OR total_cents < 0 OR remaining_balance_cents < 0 OR vat_cents > total_cents OR vat_rate < 0 OR vat_rate > 100'
+                'SELECT COUNT(*) FROM public.invoices WHERE subtotal_cents < 0 OR vat_cents < 0 OR total_cents < 0 OR remaining_balance_cents < 0 OR vat_cents > total_cents OR remaining_balance_cents > total_cents OR vat_rate < 0 OR vat_rate > 100 OR (subtotal_cents::numeric + vat_cents::numeric <> total_cents::numeric)'
             ),
             (
                 'non_positive_payments',
