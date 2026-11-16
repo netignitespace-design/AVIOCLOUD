@@ -1280,6 +1280,28 @@ export function createExpressApp() {
         }
       }
 
+      const affiliateEmailSupabase = getSupabaseAdmin();
+      if (affiliateEmailSupabase && result.affiliate) {
+        try {
+          const applicantName = String(result.affiliate.fullName || 'there');
+          const applicantEmail = String(result.affiliate.normalizedEmail || result.affiliate.email || '').trim().toLowerCase();
+          if (applicantEmail) {
+            await queueAndAttemptTransactionalEmail(affiliateEmailSupabase, {
+              idempotencyKey: `affiliate-application-received:${result.affiliate.id || applicantEmail}`,
+              to: applicantEmail,
+              toName: applicantName,
+              subject: 'We received your AVIO CLOUD affiliate application',
+              type: 'affiliate_application_received',
+              text: `Hello ${applicantName}, we have received your AVIO CLOUD affiliate application. Our team will review it and contact you by email once a decision has been made. No account is activated until approval.`,
+              html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>Application received</h2><p>Hello ${applicantName.replace(/[&<>"]/g, (ch: string) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch] as string))},</p><p>We have received your AVIO CLOUD affiliate application.</p><p>Our team will review your application and contact you by email once a decision has been made.</p><p>Your affiliate account is not active until approval.</p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
+              metadata: { affiliateId: result.affiliate.id || null },
+            });
+          }
+        } catch (mailErr: any) {
+          console.warn('[AffiliateApplicationEmail] Application saved but confirmation could not be queued:', mailErr?.message || 'Unknown error.');
+        }
+      }
+
       return res.status(200).json({
         success: true,
         message: 'Your affiliate application has been submitted successfully. Our operations team will review your application and contact you via email.',
