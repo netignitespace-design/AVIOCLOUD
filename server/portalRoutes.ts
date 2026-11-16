@@ -2861,7 +2861,8 @@ portalRouter.post(
           .select('id, invoice_number, currency, client_profiles(contact_name, business_name, email)')
           .eq('id', req.params.id)
           .single();
-        const eftClientProfile = Array.isArray(invoiceRecord?.client_profiles) ? invoiceRecord.client_profiles[0] : invoiceRecord?.client_profiles;
+        if (!invoiceRecord) throw new Error('Invoice details could not be loaded for payment confirmation.');
+        const eftClientProfile = Array.isArray(invoiceRecord.client_profiles) ? invoiceRecord.client_profiles[0] : invoiceRecord.client_profiles;
         const recipient = eftClientProfile?.email;
         if (recipient) {
           const amount = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: invoiceRecord.currency || 'ZAR' }).format(Number(amountCents) / 100);
