@@ -6146,6 +6146,10 @@ export async function acceptInvitationInSupabase(supabase: SupabaseClient, token
   } catch (error) {
     // Compensate partial provisioning: remove the newly created Auth user and
     // restore the profile to its onboarding state; do not leave a half-active account.
+    await supabase.from('client_invitations')
+      .update({ status: 'pending', accepted_at: null })
+      .eq('invitation_token', token.trim())
+      .eq('status', 'accepted');
     if (inv.clientId) {
       await supabase.from('client_profiles')
         .update({ user_id: null, status: 'pending_onboarding', updated_at: new Date().toISOString() })
