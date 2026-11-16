@@ -2832,6 +2832,31 @@ portalRouter.post(
         receivedDate,
         notes,
       });
+      try {
+        const { data: invoiceRecord } = await supabase
+          .from('invoices')
+          .select('id, invoice_number, currency, client_profiles(contact_name, business_name, email)')
+          .eq('id', req.params.id)
+          .single();
+        const recipient = invoiceRecord?.client_profiles?.email;
+        if (recipient) {
+          const amount = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: invoiceRecord.currency || 'ZAR' }).format(Number(amountCents) / 100);
+          const name = invoiceRecord.client_profiles.contact_name || invoiceRecord.client_profiles.business_name || 'there';
+          const portalUrl = `${(process.env.APP_URL || 'https://aviocloud.space').replace(/\\/$/, '')}/login`;
+          await queueAndAttemptTransactionalEmail(supabase, {
+            idempotencyKey: `eft-payment-confirmation:${req.params.id}:${String(bankReference || receivedDate || Date.now())}:${Number(amountCents)}`,
+            to: recipient,
+            toName: name,
+            subject: `Payment recorded — invoice ${invoiceRecord.invoice_number}`,
+            type: 'payment_confirmation',
+            text: `Hello ${name}, AVIO CLOUD has recorded your EFT payment of ${amount} for invoice ${invoiceRecord.invoice_number}. Sign in to view your updated invoice and receipt: ${portalUrl}`,
+            html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>EFT payment recorded</h2><p>Hello ${escapeEmailHtml(name)},</p><p>AVIO CLOUD has recorded your EFT payment for invoice <strong>${escapeEmailHtml(invoiceRecord.invoice_number)}</strong>.</p><p><strong>Amount recorded: ${escapeEmailHtml(amount)}</strong></p><p>Bank reference: ${escapeEmailHtml(bankReference || 'Not supplied')}</p><p><a href="${escapeEmailHtml(portalUrl)}">Sign in to view your updated invoice and receipt.</a></p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
+            metadata: { invoiceId: req.params.id, invoiceNumber: invoiceRecord.invoice_number },
+          });
+        }
+      } catch (emailErr: any) {
+        console.error('[EFTPaymentEmail] Payment was recorded but confirmation email could not be queued:', emailErr?.message || 'Unknown error.');
+      }
       return res.status(200).json(sbResult);
     }
 
