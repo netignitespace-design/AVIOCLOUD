@@ -1,0 +1,154 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+const RESEND_API_URL = 'https://api.resend.com/emails';
+const DEFAULT_FROM = 'AVIO CLOUD <hello@aviocloud.space>';
+
+export type TransactionalEmailInput = {
+  idempotencyKey: string;
+  to: string;
+  toName?: string;
+  subject: string;
+  html: string;
+  text?: string;
+  type: string;
+  metadata?: Record<string, unknown>;
+};
+
+type OutboxRow = {
+  id: string;
+  recipient_email: string;
+  recipient_name: string | null;
+  subject: string;
+  html_body: string;
+  text_body: string | null;
+  email_type: string;
+  attempts: number;
+  max_attempts: number;
+};
+
+function cleanString(value: unknown, max = 500): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+function retryAt(attempt: number): string {
+  const delayMs = Math.min(60 * 60 * 1000, 60_000 * Math.pow(2, Math.max(0, attempt - 1)));
+  return new Date(Date.now() + delayMs).toISOString();
+}
+
+function getResendConfig() {
+  const apiKey = cleanString(process.env.RESEND_API_KEY, 500);
+  const from = cleanString(process.env.RESEND_FROM_EMAIL, 200) || DEFAULT_FROM;
+  if (!apiKey) throw new Error('RESEND_API_KEY is not configured on the server.');
+  if (!/^[^<>]+<[^<>@\s]+@aviocloud\.space>$|^[^<>@\s]+@aviocloud\.space$/i.test(from)) {
+    throw new Error('RESEND_FROM_EMAIL must use an approved @aviocloud.space sender address.');
+  }
+  return { apiKey, from };
+}
+
+/** Queue first, then attempt delivery. A duplicate idempotency key never creates a second email. */
+export async function queueTransactionalEmail(
+  supabase: SupabaseClient,
+  input: TransactionalEmailInput
+): Promise<{ queued: boolean; duplicate: boolean; id: string }> {
+  const to = cleanString(input.to, 320).toLowerCase();
+  const subject = cleanString(input.subject, 200);
+  const idempotencyKey = cleanString(input.idempotencyKey, 200);
+  const type = cleanString(input.type, 80);
+  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new Error('A valid recipient email is required.');
+  if (!subject || !idempotencyKey || !type || !input.html) throw new Error('Email subject, idempotency key, type, and HTML body are required.');
+
+  const row = {
+    idempotency_key: idempotencyKey,
+    recipient_email: to,
+    recipient_name: cleanString(input.toName, 120) || null,
+    subject,
+    html_body: input.html,
+    text_body: cleanString(input.text, 20_000) || null,
+    email_type: type,
+    metadata: input.metadata || {},
+  };
+  const { data, error } = await supabase.from('email_outbox').insert(row).select('id').single();
+  if (!error && data?.id) return { queued: true, duplicate: false, id: data.id };
+
+  if (error?.code === '23505') {
+    const { data: existing, error: lookupError } = await supabase
+      .from('email_outbox').select('id').eq('idempotency_key', idempotencyKey).single();
+    if (lookupError || !existing?.id) throw lookupError || error;
+    return { queued: true, duplicate: true, id: existing.id };
+  }
+  throw error || new Error('Unable to queue transactional email.');
+}
+
+/** Sends one queued record. Provider secrets and raw provider errors are never returned to clients. */
+export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): Promise<boolean> {
+  const { data: row, error: readError } = await supabase
+    .from('email_outbox').select('*').eq('id', id).single();
+  if (readError || !row) throw readError || new Error('Queued email was not found.');
+  if (row.status === 'sent') return true;
+  if (row.attempts >= row.max_attempts) return false;
+
+  const { error: claimError } = await supabase.from('email_outbox').update({
+    status: 'processing',
+    attempts: row.attempts + 1,
+    updated_at: new Date().toISOString(),
+  }).eq('id', id).in('status', ['pending', 'failed']);
+  if (claimError) throw claimError;
+
+  try {
+    const { apiKey, from } = getResendConfig();
+    const response = await fetch(RESEND_API_URL, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from,
+        to: [row.recipient_email],
+        subject: row.subject,
+        html: row.html_body,
+        ...(row.text_body ? { text: row.text_body } : {}),
+      }),
+    });
+    const payload = await response.json().catch(() => ({})) as { id?: string; message?: string };
+    if (!response.ok || !payload.id) {
+      throw new Error(`Resend request failed (HTTP ${response.status}): ${cleanString(payload.message, 300) || 'provider rejected request'}`);
+    }
+    const { error: updateError } = await supabase.from('email_outbox').update({
+      status: 'sent',
+      provider_message_id: payload.id,
+      sent_at: new Date().toISOString(),
+      last_error: null,
+      updated_at: new Date().toISOString(),
+    }).eq('id', id);
+    if (updateError) throw updateError;
+    return true;
+  } catch (error) {
+    const safeError = cleanString(error instanceof Error ? error.message : 'Email delivery failed.', 500);
+    const attempts = Number(row.attempts || 0) + 1;
+    const terminal = attempts >= Number(row.max_attempts || 5);
+    const { error: updateError } = await supabase.from('email_outbox').update({
+      status: terminal ? 'failed' : 'pending',
+      next_attempt_at: retryAt(attempts),
+      last_error: safeError,
+      updated_at: new Date().toISOString(),
+    }).eq('id', id);
+    if (updateError) throw updateError;
+    return false;
+  }
+}
+
+/** Processes a bounded batch. Safe to invoke from a protected cron/worker endpoint. */
+export async function processEmailOutbox(supabase: SupabaseClient, limit = 20): Promise<{ processed: number; sent: number }> {
+  const batchSize = Math.max(1, Math.min(50, Math.floor(Number(limit) || 20)));
+  const { data, error } = await supabase.from('email_outbox')
+    .select('id')
+    .in('status', ['pending', 'failed'])
+    .lte('next_attempt_at', new Date().toISOString())
+    .lt('attempts', 5)
+    .order('created_at', { ascending: true })
+    .limit(batchSize);
+  if (error) throw error;
+  let sent = 0;
+  for (const item of data || []) {
+    if (await deliverQueuedEmail(supabase, item.id)) sent += 1;
+  }
+  return { processed: (data || []).length, sent };
+}
