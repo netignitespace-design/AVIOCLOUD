@@ -28,6 +28,7 @@ import { createAutomatedFollowupInSupabase, runFollowupAutomationsAndReminders, 
 import { registerPaystackRoutes } from './paystackRoutes.js';
 import { paystackConfigService } from './paystackConfigService.js';
 import { paystackPaymentGateway } from './paystackPaymentGateway.js';
+import { queueAndAttemptTransactionalEmail } from './emailService.js';
 import { processEmailOutbox } from './emailService.js';
 import {
   CANONICAL_LEAD_COLUMNS,
@@ -1706,27 +1707,22 @@ export function createExpressApp() {
         responseLead = result.lead;
       }
 
-      // Optional transactional email alert via Resend if configured
-      const resendApiKey = process.env.RESEND_API_KEY;
+      // Queue the management enquiry alert through the retryable Resend outbox.
+      const emailSupabase = getSupabaseAdmin();
       const contactEmail = process.env.CONTACT_EMAIL || 'hello@aviocloud.space';
-      if (resendApiKey) {
+      if (emailSupabase) {
         try {
-          await fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${resendApiKey}`,
-            },
-            body: JSON.stringify({
-              from: 'AVIO CLOUD Operations <onboarding@resend.dev>',
-              to: [contactEmail],
-              reply_to: email.trim(),
-              subject: `New Management Request: ${requestedService} — ${fullName.trim()}`,
-              text: `AVIO CLOUD — Management Service Request\n--------------------------------------------\nFull Name: ${fullName.trim()}\nEmail: ${email.trim()}\nPhone: ${phone.trim()}\nBusiness: ${businessName?.trim() || 'N/A'}\nService: ${requestedService}\nWebsite: ${websiteUrl?.trim() || 'N/A'}\nContact Preference: ${preferredContactMethod || 'Email'}\n\nRequirements:\n${requirements.trim()}`,
-            }),
+          await queueAndAttemptTransactionalEmail(emailSupabase, {
+            idempotencyKey: `management-enquiry:${responseLeadId || email.trim()}:${Date.now()}`,
+            to: contactEmail, replyTo: email.trim(),
+            subject: `New Management Request: ${requestedService} — ${fullName.trim()}`,
+            type: 'management_enquiry',
+            text: `Full Name: ${fullName.trim()}\nEmail: ${email.trim()}\nPhone: ${phone.trim()}\nBusiness: ${businessName?.trim() || 'N/A'}\nService: ${requestedService}\nWebsite: ${websiteUrl?.trim() || 'N/A'}\nRequirements:\n${requirements.trim()}`,
+            html: `<div style="font-family:Arial,sans-serif"><h2>New Management Request</h2><p>Name: ${fullName.trim()}</p><p>Email: ${email.trim()}</p><p>Phone: ${phone.trim()}</p><p>Business: ${businessName?.trim() || 'N/A'}</p><p>Service: ${requestedService}</p><p>Website: ${websiteUrl?.trim() || 'N/A'}</p><p>Requirements:</p><p>${requirements.trim().replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch] as string)).replace(/\n/g, '<br/>')}</p></div>`,
+            metadata: { leadId: responseLeadId || null },
           });
-        } catch (mailErr) {
-          console.warn('Background email dispatch notice:', mailErr);
+        } catch (mailErr: any) {
+          console.warn('[ManagementEmail] Request saved but notification could not be queued:', mailErr?.message || 'Unknown error.');
         }
       }
 
@@ -1988,285 +1984,22 @@ export function createExpressApp() {
         responseLead = result.lead;
       }
 
-      // Optional transactional email alert via Resend if configured
-      const resendApiKey = process.env.RESEND_API_KEY;
+      // Queue the design enquiry alert through the retryable Resend outbox.
+      const emailSupabase = getSupabaseAdmin();
       const contactEmail = process.env.CONTACT_EMAIL || 'hello@aviocloud.space';
-      if (resendApiKey) {
+      if (emailSupabase) {
         try {
-          await fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${resendApiKey}`,
-            },
-            body: JSON.stringify({
-              from: 'AVIO CLOUD Inquiries <onboarding@resend.dev>',
-              to: [contactEmail],
-              reply_to: emailTrim,
-              subject: `New Design Inquiry: ${requestedService} — ${fullName.trim()}`,
-              text: `AVIO CLOUD — Design & Custom Development Inquiry\n------------------------------------------------\nFull Name: ${fullName.trim()}\nEmail: ${emailTrim}\nPhone: ${phone.trim()}\nService: ${requestedService}\nWebsite: ${cleanUrl || 'None provided'}\nBusiness: ${businessName?.trim() || 'N/A'}\nContact Preference: ${preferredContactMethod || 'Email'}\n\nProject Description:\n${requirements.trim()}`,
-            }),
+          await queueAndAttemptTransactionalEmail(emailSupabase, {
+            idempotencyKey: `design-enquiry:${responseLeadId || emailTrim}:${Date.now()}`,
+            to: contactEmail, replyTo: emailTrim,
+            subject: `New Design Inquiry: ${requestedService} — ${fullName.trim()}`,
+            type: 'design_enquiry',
+            text: `Full Name: ${fullName.trim()}\nEmail: ${emailTrim}\nPhone: ${phone.trim()}\nService: ${requestedService}\nWebsite: ${cleanUrl || 'None provided'}\nBusiness: ${businessName?.trim() || 'N/A'}\nRequirements:\n${requirements.trim()}`,
+            html: `<div style="font-family:Arial,sans-serif"><h2>New Design Inquiry</h2><p>Name: ${fullName.trim()}</p><p>Email: ${emailTrim}</p><p>Phone: ${phone.trim()}</p><p>Service: ${requestedService}</p><p>Website: ${cleanUrl || 'None provided'}</p><p>Business: ${businessName?.trim() || 'N/A'}</p><p>Requirements:</p><p>${requirements.trim().replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch] as string)).replace(/\n/g, '<br/>')}</p></div>`,
+            metadata: { leadId: responseLeadId || null },
           });
-        } catch (mailErr) {
-          console.warn('Background email dispatch notice:', mailErr);
-        }
-      }
-
-      const responseBody = {
-        success: true,
-        leadId: responseLeadId,
-        lead: responseLead,
-        message: "Your inquiry has been received. We'll be in touch within 1 business day.",
-      };
-
-      if (idempotencyKey && typeof idempotencyKey === 'string') {
-        designIdempotencyCache.set(idempotencyKey.trim(), {
-          status: 200,
-          body: responseBody,
-          timestamp: Date.now(),
-        });
-      }
-
-      return res.status(200).json(responseBody);
-    } catch (err: any) {
-      return res.status(500).json({
-        success: false,
-        error: err.message || 'Internal server error processing request.',
-      });
-    }
-  });
-
-  // API Route: POST /api/contact: General Enquiry Endpoint
-  app.post('/api/contact', contactLimiter, async (req, res) => {
-    try {
-      const {
-        fullName,
-        businessName,
-        email,
-        phone,
-        enquiryType,
-        message,
-        // Legacy compatibility
-        service,
-        description,
-        referralCode,
-        honeypot,
-      } = req.body || {};
-
-      // Basic bot spam protection (honeypot field)
-      if (honeypot && typeof honeypot === 'string' && honeypot.trim().length > 0) {
-        return res.status(400).json({ success: false, error: 'Spam submission detected.' });
-      }
-
-      // Required base contact fields
-      if (!fullName || typeof fullName !== 'string' || !fullName.trim()) {
-        return res.status(400).json({ success: false, error: 'Full name is required.' });
-      }
-
-      const emailTrim = typeof email === 'string' ? email.toLowerCase().trim() : '';
-      if (!emailTrim || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
-        return res.status(400).json({ success: false, error: 'A valid email address is required.' });
-      }
-
-      // Phone is optional for general enquiries, but if supplied, validate reasonably
-      let cleanPhone = '';
-      if (phone && typeof phone === 'string' && phone.trim().length > 0) {
-        const phoneTrim = phone.trim();
-        const digitsOnly = phoneTrim.replace(/\D/g, '');
-        if (digitsOnly.length < 6 || phoneTrim.length < 7) {
-          return res.status(400).json({ success: false, error: 'Please provide a valid phone or WhatsApp number.' });
-        }
-        cleanPhone = phoneTrim;
-      }
-
-      // Enquiry Type & Message (support both new and legacy names)
-      const finalEnquiryType = (enquiryType || service || 'General enquiry').toString().trim();
-      const finalMessage = (message || description || '').toString().trim();
-
-      if (!finalMessage) {
-        return res.status(400).json({ success: false, error: 'Please enter a message.' });
-      }
-
-      let responseLeadId: string | undefined;
-
-      // Authoritative Supabase persistence when privileged key is configured
-      if (isSupabasePrivilegedConfigured()) {
-        const supabase = getSupabaseAdmin();
-        if (!supabase) {
-          return res.status(503).json({
-            success: false,
-            error: 'Database service unavailable: Supabase client could not be initialized.',
-          });
-        }
-
-        let affId: string | null = null;
-        let affCode: string | null = null;
-        let affName: string | null = null;
-
-        if (referralCode) {
-          const { data: affData } = await supabase
-            .from('affiliates')
-            .select('id, referral_code, full_name, email, status')
-            .eq('referral_code', String(referralCode).toUpperCase().trim())
-            .maybeSingle();
-          if (
-            affData &&
-            affData.status === 'Approved' &&
-            String(affData.email || '').toLowerCase().trim() !== emailTrim
-          ) {
-            affId = affData.id;
-            affCode = affData.referral_code;
-            affName = affData.full_name;
-          }
-        }
-
-        const now = new Date().toISOString();
-        const insertPayload: any = {
-          full_name: fullName.trim(),
-          email: emailTrim,
-          phone: cleanPhone || '',
-          business_name: businessName?.trim() || null,
-          requested_service: finalEnquiryType,
-          website_url: null,
-          requirements: finalMessage,
-          preferred_contact_method: 'Email',
-          source_page: '/contact',
-          lead_type: 'general',
-          status: 'new',
-          internal_notes: `General enquiry: ${finalEnquiryType} from /contact`,
-          affiliate_id: affId,
-          referral_code: affCode,
-          attribution_locked_at: affId ? now : null,
-          source: affId ? 'affiliate' : 'direct',
-        };
-
-        const { data: sbInserted, error: sbError } = await safeInsertManagementLead(supabase, insertPayload);
-
-        if (sbError || !sbInserted) {
-          console.error('Supabase contact lead write error:', sbError?.message || 'Unknown error');
-          return res.status(500).json({
-            success: false,
-            error: `Unable to save enquiry to Supabase: ${sbError?.message || 'Insert failed'}`,
-          });
-        }
-
-        responseLeadId = sbInserted.id;
-
-        await recordStageHistoryInSupabase(supabase, {
-          leadId: sbInserted.id,
-          fromStage: null,
-          toStage: sbInserted.pipeline_stage,
-          changedBy: null,
-          reason: 'Public contact enquiry submitted',
-        });
-
-        await createLeadActivityInSupabase(supabase, {
-          leadId: sbInserted.id,
-          targetType: 'management_lead',
-          targetId: sbInserted.id,
-          action: 'GENERAL_ENQUIRY_SUBMITTED',
-          description: `New general enquiry (${finalEnquiryType}) from ${sbInserted.contact_name}`,
-          category: 'crm',
-          actorName: sbInserted.contact_name,
-          actorRole: 'client',
-          metadata: {
-            enquiryType: finalEnquiryType,
-            sourcePage: '/contact',
-            referralCode: affCode,
-          },
-        });
-
-        // Record authoritative referral record in Supabase
-        if (affCode && sbInserted.id) {
-          await recordAffiliateReferralInSupabase(supabase, affCode, {
-            id: sbInserted.id,
-            name: fullName.trim(),
-            email: emailTrim,
-            service: finalEnquiryType,
-          });
-        }
-
-        // Create persistent admin notification in Supabase
-        await createNotificationInSupabase(supabase, {
-          role: 'admin',
-          type: 'lead',
-          title: affId ? 'New Affiliate-Referred Enquiry' : 'New General Enquiry',
-          message: `${fullName.trim()} submitted an enquiry: ${finalEnquiryType}${affName ? ` (Referred by ${affName})` : ''}.`,
-          link: '/admin/leads',
-        });
-
-        // Automated follow-up trigger (+24 hours, idempotent)
-        try {
-          await createAutomatedFollowupInSupabase(supabase, {
-            automationKey: `lead_new_enquiry:${sbInserted.id}`,
-            recordType: 'lead',
-            recordId: sbInserted.id,
-            title: `New Enquiry Follow-up: ${businessName?.trim() || fullName.trim()}`,
-            category: 'sales',
-            followupType: 'call',
-            priority: 'high',
-            scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-            notes: `Automated 24-hour sales follow-up for contact enquiry (${finalEnquiryType}).`,
-          });
-        } catch (folErr) {
-          console.warn('Notice creating automated follow-up on contact enquiry:', folErr);
-        }
-      } else {
-        if (process.env.NODE_ENV === 'production') {
-          return res.status(503).json({
-            success: false,
-            error: 'Database service unavailable: Supabase is not configured in production.',
-          });
-        }
-
-        // Save to local database manager (dev/test fallback only)
-        const dbResult = dbManager.createGeneralEnquiry({
-          fullName: fullName.trim(),
-          email: emailTrim,
-          phone: cleanPhone,
-          enquiryType: finalEnquiryType,
-          message: finalMessage,
-          sourcePage: '/contact',
-        });
-
-        if (!dbResult.success) {
-          return res.status(400).json({ success: false, error: dbResult.error });
-        }
-
-        // Attribution lock if referralCode supplied
-        if (referralCode && dbResult.lead) {
-          dbManager.recordAffiliateReferral(String(referralCode), {
-            id: dbResult.lead.id,
-            name: dbResult.lead.fullName,
-            email: dbResult.lead.email,
-            service: dbResult.lead.requestedService,
-          });
-        }
-
-        responseLeadId = dbResult.lead?.id;
-      }
-
-      // Optional transactional email alert via Resend if configured
-      const resendApiKey = process.env.RESEND_API_KEY;
-      const contactEmail = process.env.CONTACT_EMAIL || 'hello@aviocloud.space';
-      if (resendApiKey) {
-        try {
-          await fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${resendApiKey}`,
-            },
-            body: JSON.stringify({
-              from: 'AVIO CLOUD Inquiries <onboarding@resend.dev>',
-              to: [contactEmail],
-              reply_to: emailTrim,
-              subject: `General Enquiry: ${finalEnquiryType} — ${fullName.trim()}`,
-              text: `AVIO CLOUD — General Contact Form Submission\n------------------------------------------------\nFull Name: ${fullName.trim()}\nEmail: ${emailTrim}\nPhone / WhatsApp: ${cleanPhone || 'Not provided'}\nEnquiry Type: ${finalEnquiryType}\n\nMessage:\n${finalMessage}`,
-            }),
-          });
-        } catch (mailErr) {
-          console.warn('Background email dispatch notice:', mailErr);
+        } catch (mailErr: any) {
+          console.warn('[DesignEmail] Request saved but notification could not be queued:', mailErr?.message || 'Unknown error.');
         }
       }
 
