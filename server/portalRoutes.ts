@@ -2692,7 +2692,35 @@ portalRouter.post('/admin/invoices/:id/send', requirePortalAuth, requireAdminAut
     const supabase = getSupabaseAdmin();
     if (supabase) {
       const invoice = await sendInvoiceInSupabase(supabase, req.params.id, adminUser);
-      return res.status(200).json({ success: true, invoice });
+      const { data: record, error: invoiceError } = await supabase
+        .from('invoices')
+        .select('id, invoice_number, total_cents, remaining_balance_cents, currency, due_date, client_profiles(business_name, contact_name, email), invoice_items(description, quantity, amount_cents)')
+        .eq('id', req.params.id)
+        .single();
+      if (invoiceError || !record) throw invoiceError || new Error('Invoice details could not be loaded for email delivery.');
+      const recipient = record.client_profiles?.email || recipientEmail;
+      if (!recipient) throw new Error('Invoice recipient email address is missing.');
+      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\\/$/, '');
+      const invoiceUrl = `${appUrl}/login`;
+      const amountCents = Number(record.remaining_balance_cents ?? record.total_cents ?? 0);
+      const amount = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: record.currency || 'ZAR' }).format(amountCents / 100);
+      const due = record.due_date ? new Date(record.due_date).toLocaleDateString('en-ZA') : 'Due on receipt';
+      const itemLines = (record.invoice_items || []).map((item: any) =>
+        `<tr><td style="padding:8px;border-bottom:1px solid #eee">${escapeEmailHtml(item.description || 'Service')}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${escapeEmailHtml(item.quantity ?? 1)}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${new Intl.NumberFormat('en-ZA', { style: 'currency', currency: record.currency || 'ZAR' }).format(Number(item.amount_cents || 0) / 100)}</td></tr>`
+      ).join('');
+      const safeName = escapeEmailHtml(record.client_profiles?.contact_name || record.client_profiles?.business_name || 'there');
+      const html = `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#171717"><h2>Invoice ${escapeEmailHtml(record.invoice_number)}</h2><p>Hello ${safeName},</p><p>Your AVIO CLOUD invoice has been issued.</p><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:8px">Description</th><th style="text-align:right;padding:8px">Qty</th><th style="text-align:right;padding:8px">Amount</th></tr></thead><tbody>${itemLines}</tbody></table><p><strong>Balance due: ${escapeEmailHtml(amount)}</strong></p><p>Due date: ${escapeEmailHtml(due)}</p><p><a href="${escapeEmailHtml(invoiceUrl)}">Sign in to your AVIO CLOUD portal to view invoice and payment options.</a></p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`;
+      const emailResult = await queueAndAttemptTransactionalEmail(supabase, {
+        idempotencyKey: `invoice-issued:${record.id}:${record.total_cents}:${record.due_date || 'no-due-date'}`,
+        to: recipient,
+        toName: record.client_profiles?.contact_name || undefined,
+        subject: `AVIO CLOUD invoice ${record.invoice_number}`,
+        type: 'invoice_issued',
+        text: `Hello ${record.client_profiles?.contact_name || 'there'}, invoice ${record.invoice_number} has been issued. Balance due: ${amount}. Due: ${due}. Sign in at ${invoiceUrl} to view and pay.`,
+        html,
+        metadata: { invoiceId: record.id, invoiceNumber: record.invoice_number },
+      });
+      return res.status(200).json({ success: true, invoice, email: { queued: emailResult.queued, sent: emailResult.sent } });
     }
     const result = dbManager.sendInvoice(req.params.id, adminUser, recipientEmail);
     if (!result.success) {
