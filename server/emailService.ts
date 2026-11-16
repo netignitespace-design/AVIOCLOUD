@@ -10,6 +10,7 @@ export type TransactionalEmailInput = {
   subject: string;
   html: string;
   text?: string;
+  replyTo?: string;
   type: string;
   metadata?: Record<string, unknown>;
 };
@@ -65,7 +66,7 @@ export async function queueTransactionalEmail(
     html_body: input.html,
     text_body: cleanString(input.text, 20_000) || null,
     email_type: type,
-    metadata: input.metadata || {},
+    metadata: { ...(input.metadata || {}), ...(input.replyTo ? { replyTo: cleanString(input.replyTo, 320) } : {}) },
   };
   const { data, error } = await supabase.from('email_outbox').insert(row).select('id').single();
   if (!error && data?.id) return { queued: true, duplicate: false, id: data.id };
@@ -124,6 +125,7 @@ export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): 
         subject: row.subject,
         html: row.html_body,
         ...(row.text_body ? { text: row.text_body } : {}),
+        ...(row.metadata?.replyTo ? { reply_to: row.metadata.replyTo } : {}),
       }),
     });
     const payload = await response.json().catch(() => ({})) as { id?: string; message?: string };
