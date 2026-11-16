@@ -81,6 +81,9 @@ function createAtomicMockSupabase() {
         async updateUserById(uid: string) {
           return { data: { user: { id: uid } }, error: null };
         },
+        async deleteUser(uid: string) {
+          return { data: { user: { id: uid } }, error: null };
+        },
         async listUsers() {
           return { data: { users: [] }, error: null };
         },
