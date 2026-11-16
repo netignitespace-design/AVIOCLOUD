@@ -1593,7 +1593,7 @@ portalRouter.post('/admin/clients/:id/invite', requirePortalAuth, requireAdminAu
         type: 'client_invitation',
         text: `Hello ${client.contact_name || client.business_name || 'there'},\\n\\nYour AVIO CLOUD client portal is ready for setup. Use this secure invitation link within 7 days: ${inviteUrl}\\n\\nIf you were not expecting this invitation, you can ignore this email.`,
         html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>Welcome to AVIO CLOUD</h2><p>Hello ${name},</p><p>Your client portal for <strong>${business}</strong> is ready.</p><p><a href="${escapeEmailHtml(inviteUrl)}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;text-decoration:none;border-radius:6px">Set up your account</a></p><p>This invitation expires in 7 days. If you were not expecting it, you can ignore this email.</p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
-        metadata: { clientId: req.params.id, invitationUrl: inviteUrl },
+        metadata: { clientId: req.params.id },
       });
       return res.status(200).json({
         success: true,
@@ -4005,8 +4005,51 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
           sbRes = await updateBuilder.eq('referral_code', req.params.id.toUpperCase());
         }
 
-        if (sbRes?.error) {
-          console.warn('Notice updating Supabase affiliate status:', sbRes.error.message);
+        if (sbRes?.error) throw sbRes.error;
+        const { data: affiliateRow, error: affiliateFetchError } = await supabase
+          .from('affiliates')
+          .select('id, email, full_name, status, user_id')
+          .or(uuidRegex.test(req.params.id) ? `id.eq.${req.params.id}` : matchEmail ? `email.ilike.${matchEmail}` : `referral_code.eq.${req.params.id.toUpperCase()}`)
+          .maybeSingle();
+        if (affiliateFetchError) throw affiliateFetchError;
+        if (!affiliateRow) throw new Error('Affiliate record was not found in the authoritative database.');
+
+        if (status === 'Approved') {
+          const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\\/$/, '');
+          let generated: any = null;
+          let linkError: any = null;
+          const inviteLink = await supabase.auth.admin.generateLink({
+            type: 'invite',
+            email: affiliateRow.email,
+            options: { redirectTo: `${appUrl}/login`, data: { full_name: affiliateRow.full_name, role: 'affiliate' } },
+          });
+          generated = inviteLink.data;
+          linkError = inviteLink.error;
+          if (linkError && /already|registered|exists/i.test(linkError.message || '')) {
+            const recovery = await supabase.auth.admin.generateLink({
+              type: 'recovery',
+              email: affiliateRow.email,
+              options: { redirectTo: `${appUrl}/login` },
+            });
+            generated = recovery.data;
+            linkError = recovery.error;
+          }
+          if (linkError || !generated?.properties?.action_link) {
+            throw linkError || new Error('Supabase Auth did not return an affiliate activation link.');
+          }
+          const safeName = escapeEmailHtml(affiliateRow.full_name || 'there');
+          const activationUrl = generated.properties.action_link;
+          const emailResult = await queueAndAttemptTransactionalEmail(supabase, {
+            idempotencyKey: `affiliate-activation:${affiliateRow.id}:${new Date().toISOString().slice(0, 10)}`,
+            to: affiliateRow.email,
+            toName: affiliateRow.full_name || undefined,
+            subject: 'Your AVIO CLOUD affiliate account is approved',
+            type: 'affiliate_activation',
+            text: `Hello ${affiliateRow.full_name || 'there'}, your AVIO CLOUD affiliate application has been approved. Set up your login using this secure link: ${activationUrl}`,
+            html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>Your application is approved</h2><p>Hello ${safeName},</p><p>Your AVIO CLOUD affiliate application has been approved. Set up your account using the secure link below.</p><p><a href="${escapeEmailHtml(activationUrl)}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;text-decoration:none;border-radius:6px">Activate affiliate account</a></p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
+            metadata: { affiliateId: affiliateRow.id },
+          });
+          console.info('[AffiliateActivationEmail]', { affiliateId: affiliateRow.id, queued: emailResult.queued, sent: emailResult.sent });
         }
       } catch (sbErr: any) {
         console.warn('Notice updating Supabase affiliate status:', sbErr?.message || sbErr);
