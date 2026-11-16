@@ -2396,7 +2396,7 @@ export async function getAllClientsDirectoryFromSupabase(
   ] = await Promise.all([
     supabase.from('projects').select('id, client_id, stage').in('client_id', clientIds),
     supabase.from('management_services').select('id, client_id').in('client_id', clientIds),
-    supabase.from('invoices').select('id, client_id, remaining_balance_cents, status').in('client_id', clientIds),
+    supabase.from('invoices').select('id, client_id, remaining_balance_cents, status, superseded_by_invoice_id').in('client_id', clientIds),
     supabase
       .from('client_invitations')
       .select(CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS)
@@ -2408,7 +2408,14 @@ export async function getAllClientsDirectoryFromSupabase(
     const clientProjects = (allProjects || []).filter((p: any) => p.client_id === r.id);
     const activeProjectsCount = clientProjects.filter((p: any) => p.stage !== 'Completed' && p.stage !== 'On Hold').length;
     const managedWebsitesCount = (allWebsites || []).filter((w: any) => w.client_id === r.id).length;
-    const clientInvoices = (allInvoices || []).filter((i: any) => i.client_id === r.id && i.status !== 'Paid' && i.status !== 'Void');
+    const clientInvoices = (allInvoices || []).filter((i: any) => {
+      const st = String(i.status || '').toLowerCase();
+      return (
+        i.client_id === r.id &&
+        !['paid', 'cancelled', 'void', 'refunded', 'superseded'].includes(st) &&
+        !i.superseded_by_invoice_id
+      );
+    });
     const outstandingBalanceCents = clientInvoices.reduce((sum: number, i: any) => sum + (Number(i.remaining_balance_cents) || 0), 0);
 
     const latestInv = (allInvitations || []).find((inv: any) => inv.client_id === r.id);
@@ -2625,7 +2632,7 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
     supabase.from('client_profiles').select(CANONICAL_CLIENT_PROFILE_COLUMNS).eq('id', id).maybeSingle(),
     supabase.from('projects').select('id, client_id, title, description, stage, start_date, target_delivery_date, completed_at, budget_cents, created_at, updated_at').eq('client_id', id),
     supabase.from('management_services').select(CANONICAL_MANAGEMENT_SERVICE_COLUMNS).eq('client_id', id),
-    supabase.from('invoices').select('id, invoice_number, client_id, issue_date, due_date, subtotal_cents, vat_cents, total_cents, paid_cents, remaining_balance_cents, status, notes, created_at, invoice_items(*)').eq('client_id', id),
+    supabase.from('invoices').select('id, invoice_number, client_id, issue_date, due_date, subtotal_cents, vat_cents, total_cents, remaining_balance_cents, status, superseded_by_invoice_id, metadata, created_at, invoice_items(*)').eq('client_id', id),
     supabase.from('support_tickets').select('id, client_id, subject, category, priority, status, created_at, updated_at').eq('client_id', id),
     supabase.from('client_invitations').select(CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS).eq('client_id', id).order('created_at', { ascending: false }),
   ]);
@@ -2678,27 +2685,42 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
     timestamp: ev.created_at,
   }));
 
-  const mappedInvoices = (invoices || []).map((inv: any) => ({
-    id: inv.id,
-    clientId: inv.client_id,
-    invoiceNumber: inv.invoice_number,
-    issueDate: inv.issue_date,
-    dueDate: inv.due_date,
-    totalAmountCents: inv.total_cents ?? inv.total_amount_cents ?? 0,
-    paidAmountCents: inv.paid_cents ?? inv.paid_amount_cents ?? 0,
-    remainingBalanceCents: (inv.total_cents ?? inv.total_amount_cents ?? 0) - (inv.paid_cents ?? inv.paid_amount_cents ?? 0),
-    status: inv.status,
-    notes: inv.notes,
-    items: inv.invoice_items || [],
-  }));
+  const mappedInvoices = (invoices || []).map((inv: any) => {
+    const totalAmountCents = Number(inv.total_cents ?? inv.total_amount_cents ?? 0);
+    const remainingBalanceCents = Number(inv.remaining_balance_cents ?? 0);
+    const paidAmountCents =
+      inv.paid_cents !== undefined || inv.paid_amount_cents !== undefined
+        ? Number(inv.paid_cents ?? inv.paid_amount_cents ?? 0)
+        : Math.max(0, totalAmountCents - remainingBalanceCents);
+    return {
+      id: inv.id,
+      clientId: inv.client_id,
+      invoiceNumber: inv.invoice_number,
+      issueDate: inv.issue_date,
+      dueDate: inv.due_date,
+      totalAmountCents,
+      paidAmountCents,
+      remainingBalanceCents,
+      status: inv.status,
+      supersededByInvoiceId: inv.superseded_by_invoice_id || null,
+      notes: inv.notes || inv.metadata?.notes || '',
+      items: inv.invoice_items || [],
+    };
+  });
 
   const totalInvoicedCents = mappedInvoices
-    .filter((i: any) => i.status !== 'Void')
+    .filter((i: any) => {
+      const st = String(i.status || '').toLowerCase();
+      return !['cancelled', 'void', 'superseded'].includes(st) && !i.supersededByInvoiceId;
+    })
     .reduce((sum: number, inv: any) => sum + (inv.totalAmountCents || 0), 0);
   const totalPaidCents = mappedInvoices
     .reduce((sum: number, inv: any) => sum + (inv.paidAmountCents || 0), 0);
   const outstandingBalanceCents = mappedInvoices
-    .filter((i: any) => i.status !== 'Void' && i.status !== 'Paid')
+    .filter((i: any) => {
+      const st = String(i.status || '').toLowerCase();
+      return !['paid', 'cancelled', 'void', 'refunded', 'superseded'].includes(st) && !i.supersededByInvoiceId;
+    })
     .reduce((sum: number, inv: any) => sum + (inv.remainingBalanceCents || 0), 0);
 
   const latestInv = (invitations || [])[0];
@@ -3167,9 +3189,10 @@ export async function sendInvoiceInSupabase(
 export async function voidInvoiceInSupabase(
   supabase: SupabaseClient,
   id: string,
-  adminUser: { id: string; fullName: string },
+  adminUser: AdminActorInput,
   reason?: string
 ) {
+  const actorCtx = await resolveAdminActorContext(supabase, adminUser);
   const { data: existing, error: fetchErr } = await supabase
     .from('invoices')
     .select('id, invoice_number, status, total_cents, remaining_balance_cents, superseded_by_invoice_id, metadata')
@@ -3200,7 +3223,7 @@ export async function voidInvoiceInSupabase(
     ...(existing.metadata && typeof existing.metadata === 'object' ? existing.metadata : {}),
     internalNotes: cleanReason,
     voidReason: reason || 'Voided by administrator',
-    voidedBy: adminUser.fullName,
+    voidedBy: actorCtx.actorName,
     voidedAt: nowIso,
   };
 
@@ -3219,9 +3242,9 @@ export async function voidInvoiceInSupabase(
   if (error) throw error;
 
   await supabase.from('audit_logs').insert({
-    actor_id: isValidUuid(adminUser.id) ? adminUser.id : null,
-    actor_name: adminUser.fullName || 'Admin User',
-    actor_role: 'admin',
+    actor_id: actorCtx.authUserId,
+    actor_name: actorCtx.actorName,
+    actor_role: actorCtx.actorRole || 'admin',
     category: 'financial',
     target_type: 'invoice',
     target_id: id,
@@ -3329,6 +3352,7 @@ export async function recordPaymentRefundOrDisputeInSupabase(
     reference?: string;
     idempotencyKey?: string;
     actorAuthUserId?: string | null;
+    actorAdminId?: string | null;
     adminName?: string;
   }
 ) {
@@ -3340,6 +3364,12 @@ export async function recordPaymentRefundOrDisputeInSupabase(
     throw new ValidationError('A documented reason is required for refund or dispute reversal.');
   }
 
+  const actorCtx = await resolveAdminActorContext(supabase, {
+    authUserId: params.actorAuthUserId,
+    id: params.actorAdminId,
+    fullName: params.adminName,
+  });
+
   const idemKey = params.idempotencyKey?.trim() || params.reference?.trim() || null;
 
   const { data: rpcRes, error: rpcErr } = await (supabase as any).rpc('record_payment_refund_or_dispute_atomic', {
@@ -3347,7 +3377,7 @@ export async function recordPaymentRefundOrDisputeInSupabase(
     p_target_status: params.targetStatus,
     p_reason: cleanReason,
     p_idempotency_key: idemKey,
-    p_actor_auth_user_id: params.actorAuthUserId && isValidUuid(params.actorAuthUserId) ? params.actorAuthUserId : null,
+    p_actor_auth_user_id: actorCtx.authUserId,
   });
 
   if (rpcErr) {
@@ -3396,11 +3426,17 @@ export async function reissueReplacementInvoiceInSupabase(
     notes?: string | null;
     applyCurrentTaxPolicy?: boolean;
     actorAuthUserId?: string | null;
+    actorAdminId?: string | null;
   }
 ) {
   if (!isValidUuid(params.originalInvoiceId)) {
     throw new ValidationError('Valid original invoice UUID is required.');
   }
+
+  const actorCtx = await resolveAdminActorContext(supabase, {
+    authUserId: params.actorAuthUserId,
+    id: params.actorAdminId,
+  });
 
   const cleanReason = (params.reason || params.notes)?.trim() || null;
 
@@ -3409,7 +3445,7 @@ export async function reissueReplacementInvoiceInSupabase(
     p_new_due_date: params.dueDate || null,
     p_reason: cleanReason,
     p_apply_current_tax_policy: params.applyCurrentTaxPolicy !== false,
-    p_actor_auth_user_id: params.actorAuthUserId && isValidUuid(params.actorAuthUserId) ? params.actorAuthUserId : null,
+    p_actor_auth_user_id: actorCtx.authUserId,
   });
 
   if (rpcErr) {
@@ -3535,8 +3571,8 @@ export async function getClientOverviewFromSupabase(
   // Build dynamic recent activity for client dashboard from verified records
   const invoiceActivities = clientInvoices.map((inv: any) => ({
     id: `act_inv_${inv.id}`,
-    action: inv.status === 'Paid' ? 'Payment Completed' : 'Invoice Issued',
-    description: `Invoice #${inv.invoice_number || 'INV'} (R${((inv.total_amount_cents || 0) / 100).toLocaleString()}) - Status: ${inv.status}`,
+    action: String(inv.status || '').toLowerCase() === 'paid' ? 'Payment Completed' : 'Invoice Issued',
+    description: `Invoice #${inv.invoice_number || 'INV'} (R${(((inv.total_cents ?? inv.total_amount_cents) || 0) / 100).toLocaleString()}) - Status: ${inv.status}`,
     timestamp: inv.created_at || new Date().toISOString(),
   }));
 
@@ -5607,12 +5643,14 @@ export async function updateAffiliateCommissionStatusInSupabase(
   supabase: SupabaseClient,
   commissionId: string,
   status: 'Approved' | 'Disputed' | 'Reversed',
-  adminUser: { id?: string; fullName: string },
+  adminUser: AdminActorInput,
   reason?: string
 ) {
   if (status === 'Disputed') {
     throw new ValidationError('Disputed status is not supported on canonical affiliate_commissions; use Reversed with an audit reason.');
   }
+
+  const actorCtx = await resolveAdminActorContext(supabase, adminUser);
 
   if (status === 'Reversed') {
     const { data: existingComm, error: commFetchErr } = await supabase
@@ -5634,7 +5672,7 @@ export async function updateAffiliateCommissionStatusInSupabase(
       p_reversal_type: 'manual_adjustment',
       p_reason: cleanReason,
       p_idempotency_key: `manual-comm-rev:${commissionId}`,
-      p_actor_auth_user_id: adminUser.id && isValidUuid(adminUser.id) ? adminUser.id : null,
+      p_actor_auth_user_id: actorCtx.authUserId,
     });
     if (rpcErr) throw new Error(rpcErr.message || 'Database RPC error reversing commission.');
     if (!rpcRes || !rpcRes.success) {
@@ -5678,14 +5716,14 @@ export async function updateAffiliateCommissionStatusInSupabase(
   if (error) throw error;
 
   await supabase.from('audit_logs').insert({
-    actor_id: adminUser.id && isValidUuid(adminUser.id) ? adminUser.id : null,
-    actor_name: adminUser.fullName,
-    actor_role: 'admin',
+    actor_id: actorCtx.authUserId,
+    actor_name: actorCtx.actorName,
+    actor_role: actorCtx.actorRole || 'admin',
     category: 'affiliate',
     target_type: 'commission',
     target_id: commissionId,
     action: 'COMMISSION_STATUS_UPDATED',
-    description: `Admin ${adminUser.fullName} approved commission ${commissionId}${reason ? ` (${reason})` : ''}`,
+    description: `Admin ${actorCtx.actorName} approved commission ${commissionId}${reason ? ` (${reason})` : ''}`,
     metadata: { commissionId, status: 'Approved', reason },
   });
 
@@ -5698,7 +5736,7 @@ export async function processAffiliatePayoutEftInSupabase(
     affiliateId: string;
     commissionIds: string[];
     bankReference: string;
-    adminUser: { id: string; fullName: string };
+    adminUser: AdminActorInput;
     notes?: string;
     idempotencyKey?: string;
     requestedAmountCents?: number | null;
@@ -5714,6 +5752,8 @@ export async function processAffiliatePayoutEftInSupabase(
     throw new ValidationError('Bank payment reference is required to record manual EFT settlement.');
   }
 
+  const actorCtx = await resolveAdminActorContext(supabase, adminUser);
+
   const idempotencyKey =
     data.idempotencyKey?.trim() ||
     `eft-payout:${affiliateId}:${[...commissionIds].sort().join(',')}:${bankReference.trim()}`;
@@ -5725,7 +5765,7 @@ export async function processAffiliatePayoutEftInSupabase(
     p_commission_ids: commissionIds,
     p_requested_amount_cents: data.requestedAmountCents ?? null,
     p_notes: notes?.trim() || null,
-    p_actor_auth_user_id: adminUser.id && isValidUuid(adminUser.id) ? adminUser.id : null,
+    p_actor_auth_user_id: actorCtx.authUserId,
   });
 
   if (rpcErr) {
@@ -5771,7 +5811,7 @@ export async function processAffiliatePayoutEftInSupabase(
       commissionIds: rpcRes.commission_ids || commissionIds,
       bankReference: bankReference.trim(),
       status: 'Completed' as const,
-      processedBy: adminUser.fullName,
+      processedBy: actorCtx.actorName,
       processedAt: new Date().toISOString(),
       notes: notes?.trim() || undefined,
     },
@@ -5822,7 +5862,7 @@ export async function getAffiliatePayoutsFromSupabase(
 export async function reverseAffiliateCommissionsForPaymentInSupabase(
   supabase: SupabaseClient,
   paymentId: string,
-  adminUser: { id?: string; fullName: string },
+  adminUser: AdminActorInput,
   reason?: string,
   reversalType: 'refund' | 'dispute' | 'chargeback' | 'manual' | 'manual_adjustment' = 'refund',
   reference?: string
@@ -5831,8 +5871,8 @@ export async function reverseAffiliateCommissionsForPaymentInSupabase(
     throw new ValidationError('Valid payment UUID is required.');
   }
 
+  const actorCtx = await resolveAdminActorContext(supabase, adminUser);
   const disputeReason = reason?.trim() || 'Payment refunded or chargeback applied.';
-  const actorUuid = adminUser.id && isValidUuid(adminUser.id) ? adminUser.id : null;
   const normalizedType =
     reversalType === 'manual' ? 'manual_adjustment' : reversalType;
 
@@ -5841,7 +5881,7 @@ export async function reverseAffiliateCommissionsForPaymentInSupabase(
     p_reversal_type: normalizedType,
     p_reason: disputeReason,
     p_idempotency_key: reference?.trim() || null,
-    p_actor_auth_user_id: actorUuid,
+    p_actor_auth_user_id: actorCtx.authUserId,
   });
 
   if (rpcErr) {
@@ -5891,8 +5931,9 @@ export async function getAffiliateSettingsFromSupabase(supabase: SupabaseClient)
 export async function updateAffiliateSettingsInSupabase(
   supabase: SupabaseClient,
   settings: { commissionRate?: number; commissionRatePercent?: number; attributionWindowDays?: number; programmeEnabled?: boolean; minPayoutThresholdCents?: number },
-  adminUser: { fullName: string }
+  adminUser: AdminActorInput
 ) {
+  const actorCtx = await resolveAdminActorContext(supabase, adminUser);
   const rate =
     settings.commissionRate !== undefined
       ? Number(settings.commissionRate)
@@ -5946,8 +5987,9 @@ export async function updateAffiliateSettingsInSupabase(
 
   // Log in audit logs
   await supabase.from('audit_logs').insert({
-    actor_name: adminUser.fullName,
-    actor_role: 'admin',
+    actor_id: actorCtx.authUserId,
+    actor_name: actorCtx.actorName,
+    actor_role: actorCtx.actorRole || 'admin',
     category: 'affiliate',
     target_type: 'settings',
     target_id: 'affiliate_settings',

@@ -26,7 +26,21 @@ import {
   getEffectiveTaxPolicy,
   toPublicTaxSettingsDTO,
   validateAndBuildCompanySettingsUpdate,
+  updateCompanySettingsInSupabase,
 } from '../server/companySettingsService.js';
+import {
+  createServicePackageInSupabase,
+  updateServicePackageInSupabase,
+} from '../server/packagesService.js';
+import {
+  voidInvoiceInSupabase,
+  updateAffiliateCommissionStatusInSupabase,
+  processAffiliatePayoutEftInSupabase,
+  reverseAffiliateCommissionsForPaymentInSupabase,
+  getAllClientsDirectoryFromSupabase,
+  getClientDetailFromSupabase,
+  getClientOverviewFromSupabase,
+} from '../server/supabasePortalService.js';
 
 let passed = 0;
 let failed = 0;
@@ -561,6 +575,345 @@ async function runTestSuite() {
     check(
       foundForbiddenCount === 0,
       `Codebase static scan: zero fabricated placeholders across src/, server/, shared/ (found: ${foundForbiddenCount})`
+    );
+  }
+
+  // =========================================================================
+  // 9. Deployment Gate Regression Checks (Actor FK, Package Tax DTO, Queries)
+  // =========================================================================
+  console.log('\n--- 9. Deployment Gate Regression Checks (Actor FK, Package Tax DTO, Queries) ---');
+  {
+    const ADMIN_ROW_UUID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+    const AUTH_USER_UUID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2';
+    const INVOICE_UUID = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc3';
+    const COMMISSION_UUID = 'dddddddd-dddd-4ddd-8ddd-ddddddddddd4';
+    const PAYMENT_UUID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee5';
+    const AFFILIATE_UUID = 'ffffffff-ffff-4fff-8fff-fffffffffff6';
+    const CLIENT_UUID = '11111111-1111-4111-8111-111111111119';
+
+    const recordedAuditActors: Array<string | null> = [];
+    const recordedRpcActorArgs: Array<string | null> = [];
+    let includeUserIdOnAdmin = true;
+
+    const createGateMockSupabase = () => {
+      const makeBuilder = (table: string): any => {
+        let mode: 'select' | 'insert' | 'update' | 'upsert' = 'select';
+        let payload: any = null;
+        const filters: Record<string, any> = {};
+
+        const execute = async () => {
+          if (table === 'admin_users') {
+            return {
+              data: {
+                id: ADMIN_ROW_UUID,
+                user_id: includeUserIdOnAdmin ? AUTH_USER_UUID : null,
+                email: 'admin@aviocloud.space',
+                full_name: 'Gate Admin',
+                role: 'super_admin',
+                is_active: true,
+              },
+              error: null,
+            };
+          }
+          if (table === 'company_settings') {
+            if (mode === 'upsert') {
+              return { data: { ...payload, id: 1, updated_at: new Date().toISOString() }, error: null };
+            }
+            return {
+              data: {
+                id: 1,
+                company_name: 'AVIO CLOUD',
+                vat_enabled: false,
+                default_vat_rate_bps: 1500,
+                default_currency: 'ZAR',
+                support_phone: '0692410916',
+                support_email: 'hello@aviocloud.space',
+                invoice_prefix: 'INV',
+                default_payment_terms: 'Due on Receipt',
+              },
+              error: null,
+            };
+          }
+          if (table === 'audit_logs' && mode === 'insert') {
+            recordedAuditActors.push(payload?.actor_id ?? null);
+            return { data: { id: 'audit-1', ...payload, created_at: new Date().toISOString() }, error: null };
+          }
+          if (table === 'service_packages') {
+            if (mode === 'insert' || mode === 'update') {
+              return {
+                data: {
+                  id: payload?.id || 'gate-pkg',
+                  name: payload?.name || 'Gate Pkg',
+                  category: payload?.category || 'hosting',
+                  description: payload?.description || 'Gate test package',
+                  subtotal_cents: payload?.subtotal_cents ?? 100000,
+                  vat_rate: payload?.vat_rate ?? 15,
+                  total_cents: payload?.total_cents ?? 115000,
+                  billing_interval: payload?.billing_interval || 'monthly',
+                  features: payload?.features || ['Test'],
+                  is_active: payload?.is_active ?? true,
+                  display_order: payload?.display_order ?? 1,
+                  created_at: new Date().toISOString(),
+                  updated_at: new Date().toISOString(),
+                },
+                error: null,
+              };
+            }
+            if (filters.id === 'gate-pkg-update') {
+              return {
+                data: {
+                  id: 'gate-pkg-update',
+                  name: 'Old Pkg',
+                  category: 'hosting',
+                  description: 'Old description text',
+                  subtotal_cents: 100000,
+                  vat_rate: 15,
+                  total_cents: 115000,
+                  billing_interval: 'monthly',
+                  features: ['Test'],
+                  is_active: true,
+                  display_order: 1,
+                },
+                error: null,
+              };
+            }
+            return { data: null, error: null };
+          }
+          if (table === 'invoices') {
+            if (mode === 'select' && filters.id === INVOICE_UUID) {
+              return {
+                data: {
+                  id: INVOICE_UUID,
+                  invoice_number: 'INV-GATE-001',
+                  status: 'issued',
+                  total_cents: 100000,
+                  remaining_balance_cents: 100000,
+                  superseded_by_invoice_id: null,
+                  metadata: {},
+                },
+                error: null,
+              };
+            }
+            if (mode === 'update') {
+              return {
+                data: {
+                  id: INVOICE_UUID,
+                  invoice_number: 'INV-GATE-001',
+                  client_id: CLIENT_UUID,
+                  status: 'cancelled',
+                  subtotal_cents: 100000,
+                  vat_cents: 0,
+                  total_cents: 100000,
+                  paid_cents: 0,
+                  remaining_balance_cents: 0,
+                  invoice_items: [],
+                  client_profiles: { business_name: 'Gate Biz', contact_name: 'Jane', email: 'jane@example.com' },
+                },
+                error: null,
+              };
+            }
+            return {
+              data: [
+                {
+                  id: INVOICE_UUID,
+                  invoice_number: 'INV-GATE-PAID',
+                  client_id: CLIENT_UUID,
+                  status: 'paid',
+                  subtotal_cents: 100000,
+                  vat_cents: 0,
+                  total_cents: 100000,
+                  remaining_balance_cents: 0,
+                  superseded_by_invoice_id: null,
+                  metadata: {},
+                  created_at: new Date().toISOString(),
+                  invoice_items: [],
+                },
+                {
+                  id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc9',
+                  invoice_number: 'INV-GATE-CANCELLED',
+                  client_id: CLIENT_UUID,
+                  status: 'cancelled',
+                  subtotal_cents: 50000,
+                  vat_cents: 0,
+                  total_cents: 50000,
+                  remaining_balance_cents: 50000,
+                  superseded_by_invoice_id: null,
+                  metadata: {},
+                  created_at: new Date().toISOString(),
+                  invoice_items: [],
+                },
+              ],
+              error: null,
+            };
+          }
+          if (table === 'payments') {
+            return { data: filters.eqPaymentStatus === 'success' ? [] : { payment_status: 'success' }, error: null };
+          }
+          if (table === 'affiliate_commissions') {
+            if (mode === 'update') {
+              return { data: { id: COMMISSION_UUID, status: 'Approved' }, error: null };
+            }
+            return { data: { id: COMMISSION_UUID, status: 'Pending', payment_id: PAYMENT_UUID, payout_id: null }, error: null };
+          }
+          if (table === 'client_profiles') {
+            const profile = {
+              id: CLIENT_UUID,
+              user_id: null,
+              business_name: 'Gate Client Pty',
+              contact_name: 'Gate Contact',
+              email: 'client@example.com',
+              status: 'active',
+              created_at: new Date().toISOString(),
+            };
+            return { data: mode === 'select' && filters.id ? profile : [profile], count: 1, error: null };
+          }
+          return { data: [], error: null };
+        };
+
+        const b: any = {
+          select: () => b,
+          insert: (row: any) => { mode = 'insert'; payload = row; return b; },
+          update: (row: any) => { mode = 'update'; payload = row; return b; },
+          upsert: (row: any) => { mode = 'upsert'; payload = row; return b; },
+          eq: (col: string, val: any) => {
+            if (col === 'payment_status') filters.eqPaymentStatus = val;
+            else filters[col] = val;
+            return b;
+          },
+          in: () => b,
+          or: () => b,
+          ilike: () => b,
+          order: () => b,
+          range: () => b,
+          limit: () => b,
+          maybeSingle: () => execute(),
+          single: () => execute(),
+          then: (resolve: any, reject: any) => execute().then(resolve, reject),
+        };
+        return b;
+      };
+
+      return {
+        from: (table: string) => makeBuilder(table),
+        rpc: async (_fn: string, args: any) => {
+          recordedRpcActorArgs.push(args?.p_actor_auth_user_id ?? null);
+          return {
+            data: {
+              success: true,
+              payout_id: 'payout-1',
+              payout_reference: 'PAY-1',
+              total_amount_cents: 20000,
+              count: 1,
+              reversed_amount_cents: 20000,
+              reversals: [],
+            },
+            error: null,
+          };
+        },
+      } as any;
+    };
+
+    const gateSb = createGateMockSupabase();
+
+    // Test 9a: When admin_users.user_id is absent, companySettingsService NEVER falls back to admin_users.id
+    includeUserIdOnAdmin = false;
+    await updateCompanySettingsInSupabase(
+      gateSb,
+      { supportPhone: '0692410916' },
+      { id: ADMIN_ROW_UUID, fullName: 'Gate Admin' }
+    );
+    check(
+      recordedAuditActors[recordedAuditActors.length - 1] === null,
+      'companySettingsService sets audit_logs.actor_id to null (never admin_users.id) when user_id is null'
+    );
+
+    // Test 9b: When admin_users.user_id exists, voidInvoice / commission approval / payout / reversal resolve auth.users.id even if called with admin_users.id
+    includeUserIdOnAdmin = true;
+    await voidInvoiceInSupabase(gateSb, INVOICE_UUID, { id: ADMIN_ROW_UUID, fullName: 'Gate Admin' }, 'Gate verification');
+    check(
+      recordedAuditActors[recordedAuditActors.length - 1] === AUTH_USER_UUID,
+      'voidInvoiceInSupabase resolves admin_users.user_id for audit_logs.actor_id (prevents FK violation)'
+    );
+
+    await updateAffiliateCommissionStatusInSupabase(
+      gateSb,
+      COMMISSION_UUID,
+      'Approved',
+      { id: ADMIN_ROW_UUID, fullName: 'Gate Admin' },
+      'Verified'
+    );
+    check(
+      recordedAuditActors[recordedAuditActors.length - 1] === AUTH_USER_UUID,
+      'updateAffiliateCommissionStatusInSupabase resolves auth.users.id for audit_logs.actor_id'
+    );
+
+    await processAffiliatePayoutEftInSupabase(gateSb, {
+      affiliateId: AFFILIATE_UUID,
+      commissionIds: [COMMISSION_UUID],
+      bankReference: 'EFT-GATE-1',
+      adminUser: { id: ADMIN_ROW_UUID, fullName: 'Gate Admin' },
+    });
+    check(
+      recordedRpcActorArgs[recordedRpcActorArgs.length - 1] === AUTH_USER_UUID,
+      'processAffiliatePayoutEftInSupabase resolves auth.users.id for p_actor_auth_user_id'
+    );
+
+    await reverseAffiliateCommissionsForPaymentInSupabase(
+      gateSb,
+      PAYMENT_UUID,
+      { id: ADMIN_ROW_UUID, fullName: 'Gate Admin' },
+      'Chargeback'
+    );
+    check(
+      recordedRpcActorArgs[recordedRpcActorArgs.length - 1] === AUTH_USER_UUID,
+      'reverseAffiliateCommissionsForPaymentInSupabase resolves auth.users.id for p_actor_auth_user_id'
+    );
+
+    // Test 9c: create/updateServicePackageInSupabase return 0% effective VAT immediately when vatActive === false
+    const createdPkg = await createServicePackageInSupabase(
+      gateSb,
+      {
+        id: 'gate-pkg-create',
+        name: 'Gate Starter',
+        category: 'hosting',
+        description: 'Gate create DTO VAT test package',
+        subtotalCents: 100000,
+        billingInterval: 'monthly',
+      },
+      { id: ADMIN_ROW_UUID, authUserId: AUTH_USER_UUID, fullName: 'Gate Admin' }
+    );
+    const updatedPkg = await updateServicePackageInSupabase(
+      gateSb,
+      'gate-pkg-update',
+      { name: 'Updated Pkg' },
+      { id: ADMIN_ROW_UUID, authUserId: AUTH_USER_UUID, fullName: 'Gate Admin' }
+    );
+    check(
+      createdPkg.vatRate === 0 && createdPkg.vatCents === 0 && createdPkg.totalCents === 100000,
+      'createServicePackageInSupabase applies taxPolicy (0% VAT when inactive) to returned DTO'
+    );
+    check(
+      updatedPkg.vatRate === 0 && updatedPkg.vatCents === 0 && updatedPkg.totalCents === 100000,
+      'updateServicePackageInSupabase applies taxPolicy (0% VAT when inactive) to returned DTO'
+    );
+
+    // Test 9d: Client directory / detail / overview respect lowercase statuses and total_cents
+    const dirRes = await getAllClientsDirectoryFromSupabase(gateSb, {});
+    const detailRes = await getClientDetailFromSupabase(gateSb, CLIENT_UUID);
+    const overviewRes = await getClientOverviewFromSupabase(gateSb, CLIENT_UUID, 'Gate Contact', 'Gate Client Pty');
+    check(
+      dirRes.clients[0].outstandingBalanceCents === 0,
+      'getAllClientsDirectoryFromSupabase treats lowercase paid & cancelled invoices as non-outstanding'
+    );
+    check(
+      detailRes?.metrics.totalInvoicedCents === 100000 && detailRes?.metrics.outstandingBalanceCents === 0,
+      'getClientDetailFromSupabase excludes cancelled invoices and counts paid lowercase invoices accurately'
+    );
+    check(
+      overviewRes.recentActivity.some(
+        (a: any) => a.action === 'Payment Completed' && a.description.includes('1,000')
+      ),
+      'getClientOverviewFromSupabase recognizes lowercase paid status and total_cents'
     );
   }
 

@@ -700,12 +700,16 @@ export async function createServicePackageInSupabase(
     changedFields: Object.keys(buildAuditSnapshot(inserted)),
   });
 
-  return toServicePackageDTO(inserted, {
-    subscriptions: 0,
-    orders: 0,
-    invoices: 0,
-    totalReferences: 0,
-  });
+  return toServicePackageDTO(
+    inserted,
+    {
+      subscriptions: 0,
+      orders: 0,
+      invoices: 0,
+      totalReferences: 0,
+    },
+    taxPolicy
+  );
 }
 
 /**
@@ -854,7 +858,7 @@ export async function updateServicePackageInSupabase(
     });
   }
 
-  return toServicePackageDTO(updated);
+  return toServicePackageDTO(updated, undefined, taxPolicy);
 }
 
 /**

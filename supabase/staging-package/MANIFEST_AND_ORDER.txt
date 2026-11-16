@@ -1,0 +1,23 @@
+# AVIO CLOUD — Canonical Migration Execution & Verification Manifest
+# Execute strictly in top-to-bottom order against an isolated PostgreSQL/Supabase instance.
+
+[MIGRATIONS_IN_EXACT_ORDER]
+01=../migrations/0001_identity_and_crm.sql
+02=../migrations/0002_services_and_deliverables.sql
+03=../migrations/0003_commerce_and_payments.sql
+04=../migrations/0004_support_and_tickets.sql
+05=../migrations/0005_affiliate_engine_and_governance.sql
+06=../migrations/0006_rls_and_security.sql
+07=../migrations/0007_storage_and_admin_provisioning.sql
+08=../migrations/0008_followups_and_reminders.sql
+09=../migrations/0009_auth_and_permissions_hardening.sql
+10=../migrations/0010_atomic_payment_settlement.sql
+11=../migrations/0011_atomic_crm_stage_and_conversion.sql
+12=../migrations/0012_seed_hosting_enterprise_package.sql
+13=../migrations/0013_phase_3_6_vat_and_financial_integrity.sql
+
+[STAGING_VERIFICATION_SCRIPTS]
+V1=01_verify_readonly_schema_and_data.sql
+V2=02_verify_function_signatures.sql
+V3=03_verify_rls_and_privileges.sql
+V4=04_verify_financial_integration_rollback_test.sql

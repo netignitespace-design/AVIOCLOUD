@@ -101,15 +101,34 @@ async function runTests() {
     assert(resClientOverview.status === 200, 'Client token can access /api/portal/overview for client portal');
 
     // D. Authorized Administrator access:
-    //    1) /api/portal/admin/overview intentionally fails closed (503) when SUPABASE_SERVICE_ROLE_KEY is absent
-    const resAdminOverviewUnconfigured = await fetch(`${baseUrl}/api/portal/admin/overview`, {
+    //    1) In non-production (NODE_ENV=test), /api/portal/admin/overview falls back cleanly when Supabase is unconfigured (200 OK),
+    //       while in NODE_ENV=production it MUST fail closed (401 for test tokens, 503 when Supabase is unavailable).
+    const resAdminOverviewNonProd = await fetch(`${baseUrl}/api/portal/admin/overview`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     assert(
-      resAdminOverviewUnconfigured.status === 503,
-      'Admin /api/portal/admin/overview fails closed with 503 when SUPABASE_SERVICE_ROLE_KEY is absent',
-      `Actual HTTP ${resAdminOverviewUnconfigured.status}`
+      resAdminOverviewNonProd.status === 200,
+      'Non-production /api/portal/admin/overview uses isolated fallback (200 OK) when Supabase is absent',
+      `Actual HTTP ${resAdminOverviewNonProd.status}`
     );
+
+    const prevEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const resProdTestToken = await fetch(`${baseUrl}/api/portal/admin/overview`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      const resProdUnconfigured = await fetch(`${baseUrl}/api/portal/admin/overview`, {
+        headers: { Authorization: 'Bearer prod_jwt_placeholder' },
+      });
+      assert(
+        resProdTestToken.status === 401 && resProdUnconfigured.status === 503,
+        'Production /api/portal/admin/overview rejects test tokens (401) and fails closed (503) when Supabase is absent',
+        `Actual HTTP test=${resProdTestToken.status}, prod=${resProdUnconfigured.status}`
+      );
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+    }
 
     //    2) With privileged Supabase client configured (mocked), /api/portal/admin/overview returns 200 OK
     setSupabaseAdminOverrideForTests(createOverviewMockSupabase());

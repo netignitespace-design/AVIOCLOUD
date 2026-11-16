@@ -2644,7 +2644,7 @@ portalRouter.get('/admin/invoices/:id', requirePortalAuth, requireAdminAuth, asy
 
 portalRouter.post('/admin/invoices', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const supabase = getSupabaseAdmin();
     if (supabase) {
       const invoice = await createInvoiceInSupabase(supabase, adminUser, req.body);
@@ -2662,7 +2662,7 @@ portalRouter.post('/admin/invoices', requirePortalAuth, requireAdminAuth, async 
 
 portalRouter.post('/admin/invoices/:id/send', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const { recipientEmail } = req.body || {};
     const supabase = getSupabaseAdmin();
     if (supabase) {
@@ -2681,7 +2681,7 @@ portalRouter.post('/admin/invoices/:id/send', requirePortalAuth, requireAdminAut
 
 portalRouter.post('/admin/invoices/:id/void', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const { reason } = req.body || {};
     const supabase = getSupabaseAdmin();
     if (supabase) {
@@ -2721,7 +2721,8 @@ portalRouter.post('/admin/invoices/:id/reissue', requirePortalAuth, requireAdmin
         reason: reason || notes || null,
         notes: notes || null,
         applyCurrentTaxPolicy: applyCurrentTaxPolicy !== false,
-        actorAuthUserId: adminUser.authUserId || adminUser.id,
+        actorAuthUserId: adminUser.authUserId,
+        actorAdminId: adminUser.id,
       });
       return res.status(201).json({
         success: true,
@@ -2766,7 +2767,7 @@ portalRouter.post(
   requireAdminAuth,
   async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const { amountCents, bankReference, receivedDate, notes } = req.body || {};
 
     const supabase = getSupabaseAdmin();
@@ -2825,7 +2826,8 @@ const handlePaymentRefundOrDispute = (targetStatus: 'refunded' | 'disputed') => 
           reason: cleanReason,
           reference: typeof reference === 'string' ? reference.trim() : undefined,
           idempotencyKey: typeof idempotencyKey === 'string' ? idempotencyKey.trim() : undefined,
-          actorAuthUserId: adminActor.authUserId || adminActor.id,
+          actorAuthUserId: adminActor.authUserId,
+          actorAdminId: adminActor.id,
           adminName: adminActor.fullName,
         });
         return res.status(200).json({
@@ -3525,7 +3527,7 @@ portalRouter.get('/admin/affiliates/settings', requirePortalAuth, requireAdminAu
 // POST /api/portal/admin/affiliates/settings: Update programme configuration
 portalRouter.post('/admin/affiliates/settings', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const supabase = getSupabaseAdmin();
     if (supabase) {
       try {
@@ -3653,7 +3655,7 @@ portalRouter.get('/admin/affiliates/commissions/all', requirePortalAuth, require
 // POST /api/portal/admin/affiliates/commissions/:id/status: Approve or reverse commission
 portalRouter.post('/admin/affiliates/commissions/:id/status', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const { status, disputeReason } = req.body || {};
 
     if (!status || !['Approved', 'Disputed', 'Reversed'].includes(status)) {
@@ -3686,7 +3688,7 @@ portalRouter.post('/admin/affiliates/commissions/:id/status', requirePortalAuth,
 // POST /api/portal/admin/affiliates/payouts: Record manual EFT payout
 portalRouter.post('/admin/affiliates/payouts', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const { affiliateId, commissionIds, bankReference, notes, idempotencyKey, requestedAmountCents } = req.body || {};
 
     if (!affiliateId || !commissionIds || !Array.isArray(commissionIds) || commissionIds.length === 0) {
@@ -3748,7 +3750,7 @@ portalRouter.post('/admin/affiliates/payouts', requirePortalAuth, requireAdminAu
 // POST /api/portal/admin/affiliates/payments/:paymentId/reverse: Reverse commissions on refunded payment
 portalRouter.post('/admin/affiliates/payments/:paymentId/reverse', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const { reason, reversalType, reference } = req.body || {};
     const supabase = getSupabaseAdmin();
     if (supabase) {
@@ -3778,7 +3780,7 @@ portalRouter.post('/admin/affiliates/payments/:paymentId/reverse', requirePortal
 // POST /api/portal/admin/affiliates/bulk-status: Bulk approve, reject, suspend, or archive affiliates
 portalRouter.post('/admin/affiliates/bulk-status', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const { affiliateIds, status, reviewNotes } = req.body || {};
 
     if (!Array.isArray(affiliateIds) || affiliateIds.length === 0) {
@@ -3896,7 +3898,7 @@ portalRouter.post('/admin/affiliates/check-deletion', requirePortalAuth, require
 // POST /api/portal/admin/affiliates/bulk-delete: Safely delete multiple affiliates
 portalRouter.post('/admin/affiliates/bulk-delete', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const { affiliateIds } = req.body || {};
 
     if (!Array.isArray(affiliateIds) || affiliateIds.length === 0) {
@@ -3951,7 +3953,7 @@ portalRouter.get('/admin/affiliates/:id', requirePortalAuth, requireAdminAuth, a
 // POST /api/portal/admin/affiliates/:id/status: Approve, reject, or suspend affiliate
 portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const { status, reviewNotes } = req.body || {};
 
     if (!status || !['Approved', 'Rejected', 'Suspended'].includes(status)) {
@@ -3999,7 +4001,7 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
 // POST /api/portal/admin/affiliates/:id/archive: Archive an affiliate partner
 portalRouter.post('/admin/affiliates/:id/archive', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const result = dbManager.archiveAffiliate(req.params.id, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
@@ -4013,7 +4015,7 @@ portalRouter.post('/admin/affiliates/:id/archive', requirePortalAuth, requireAdm
 // POST /api/portal/admin/affiliates/:id/restore: Restore an archived affiliate partner
 portalRouter.post('/admin/affiliates/:id/restore', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const result = dbManager.restoreAffiliate(req.params.id, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
@@ -4027,7 +4029,7 @@ portalRouter.post('/admin/affiliates/:id/restore', requirePortalAuth, requireAdm
 // DELETE /api/portal/admin/affiliates/:id: Safe permanent deletion (blocks if linked financial history exists)
 portalRouter.delete('/admin/affiliates/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const supabase = getSupabaseAdmin();
     if (supabase) {
       try {
@@ -4058,7 +4060,7 @@ portalRouter.delete('/admin/affiliates/:id', requirePortalAuth, requireAdminAuth
 // POST /api/portal/admin/affiliates/:id/notes: Update internal review notes
 portalRouter.post('/admin/affiliates/:id/notes', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
+    const adminUser = getAdminActorFromReq(req);
     const { notes } = req.body || {};
 
     const result = dbManager.updateAffiliateNotes(req.params.id, String(notes || ''), adminUser);

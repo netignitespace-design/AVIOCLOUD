@@ -518,7 +518,7 @@ export async function updateCompanySettingsInSupabase(
   actor: CompanySettingsActor,
 ): Promise<CompanySettingsDTO> {
   const actorRecord = await resolveActorAdminRecord(supabase, {
-    id: actor.id || actor.authUserId || undefined,
+    id: actor.authUserId || actor.id || undefined,
     email: actor.email || undefined,
     fullName: actor.fullName || undefined,
   });
@@ -569,7 +569,7 @@ export async function updateCompanySettingsInSupabase(
   const { error: auditError } = await supabase
     .from('audit_logs')
     .insert({
-      actor_id: actorRecord.userId || actorRecord.id || null,
+      actor_id: actorRecord.userId || null,
       actor_name: actorRecord.fullName || actor.fullName || actorRecord.email || 'Admin User',
       actor_role: actorRecord.role || actor.role || 'admin',
       category: 'system',

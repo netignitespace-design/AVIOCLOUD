@@ -693,13 +693,28 @@ async function runTests() {
   const adminHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer test_auth_admin' };
 
   try {
-    // Verify 503 without Supabase credentials
+    // Verify non-production fallback without Supabase vs strict fail-closed in production
     setSupabaseAdminOverrideForTests(null);
-    const overview503 = await fetch(`${baseUrl}/api/portal/admin/overview`, { headers: adminHeaders });
+    const overviewNonProd = await fetch(`${baseUrl}/api/portal/admin/overview`, { headers: adminHeaders });
     assert(
-      overview503.status === 503,
-      'GET /api/portal/admin/overview returns HTTP 503 when SUPABASE_SERVICE_ROLE_KEY is absent'
+      overviewNonProd.status === 200,
+      'GET /api/portal/admin/overview returns HTTP 200 non-production fallback when Supabase is absent'
     );
+
+    const prevNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const overviewProdTestBlocked = await fetch(`${baseUrl}/api/portal/admin/overview`, { headers: adminHeaders });
+      const overview503 = await fetch(`${baseUrl}/api/portal/admin/overview`, {
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer prod_jwt_placeholder' },
+      });
+      assert(
+        overviewProdTestBlocked.status === 401 && overview503.status === 503,
+        'GET /api/portal/admin/overview rejects test tokens (401) and fails closed (503) in production when Supabase is absent'
+      );
+    } finally {
+      process.env.NODE_ENV = prevNodeEnv;
+    }
 
     // Enable mocked Supabase and verify 200 OK
     setSupabaseAdminOverrideForTests(mockSb);
