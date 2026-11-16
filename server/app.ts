@@ -4,6 +4,7 @@ import { portalRouter } from './portalRoutes.js';
 import { dbManager } from './db.js';
 import { getSupabaseAdmin, getSupabaseClient, isSupabaseConfigured, isSupabasePrivilegedConfigured } from './supabase.js';
 import { listPublicServicePackagesFromSupabase } from './packagesService.js';
+import { getPublicTaxSettingsFromSupabase } from './companySettingsService.js';
 import { contactLimiter, designLimiter, managementLimiter } from './rateLimiter.js';
 import {
   recordAffiliateReferralInSupabase,
@@ -205,8 +206,12 @@ export async function handlePublicOnboardingPaystackInitRequest(
     }
 
     const invStatusLower = String(invoice.status || '').toLowerCase();
-    if (['void', 'cancelled', 'refunded'].includes(invStatusLower)) {
-      return res.status(400).json({ success: false, error: 'Cannot pay cancelled, refunded, or voided invoice.' });
+    if (
+      invoice.supersededByInvoiceId ||
+      invoice.superseded_by_invoice_id ||
+      ['void', 'cancelled', 'refunded', 'superseded'].includes(invStatusLower)
+    ) {
+      return res.status(400).json({ success: false, error: 'Cannot pay cancelled, refunded, superseded, or voided invoice.' });
     }
 
     const authoritativeAmountCents = Number(
@@ -689,10 +694,14 @@ export async function handleServiceChargeTokenRequest(
     }
 
     const invStatusLower = String(targetInvoice.status || '').toLowerCase();
-    if (['void', 'cancelled', 'refunded'].includes(invStatusLower)) {
+    if (
+      targetInvoice.supersededByInvoiceId ||
+      targetInvoice.superseded_by_invoice_id ||
+      ['void', 'cancelled', 'refunded', 'superseded'].includes(invStatusLower)
+    ) {
       return res.status(400).json({
         success: false,
-        error: 'Cannot settle payment against a cancelled, refunded, or voided invoice.',
+        error: 'Cannot settle payment against a cancelled, refunded, superseded, or voided invoice.',
       });
     }
 
@@ -1310,8 +1319,23 @@ export function createExpressApp() {
   });
 
   // ====================================================================
-  // Path A: Public Service Packages Catalogue & Direct Onboarding Checkout
+  // Path A: Public Tax Policy, Service Packages Catalogue & Direct Checkout
   // ====================================================================
+  app.get('/api/public/tax-settings', async (_req, res) => {
+    try {
+      const supabase = getSupabaseAdmin() || getSupabaseClient();
+      if (supabase) {
+        const taxSettings = await getPublicTaxSettingsFromSupabase(supabase);
+        return res.status(200).json({ success: true, taxSettings });
+      }
+      const taxSettings = dbManager.getPublicTaxSettings();
+      return res.status(200).json({ success: true, taxSettings });
+    } catch (err: any) {
+      console.error('[PublicTaxSettings] Failed to load public tax policy:', err?.message || err);
+      return res.status(500).json({ success: false, error: 'Unable to load public tax policy.' });
+    }
+  });
+
   app.get('/api/services/packages', (req, res) => {
     return handleListPublicServicePackagesRequest(req, res);
   });
@@ -1367,7 +1391,7 @@ export function createExpressApp() {
         }
 
         const totalAmountCents = Number(
-          sbInvoice?.totalAmountCents ?? sbOrder.total_amount_cents ?? Math.round(Number(sbOrder.package_price_cents || 0) * 1.15)
+          sbInvoice?.totalAmountCents ?? sbOrder.total_amount_cents ?? sbOrder.total_cents ?? sbOrder.package_price_cents ?? 0
         );
 
         return res.status(200).json({
@@ -1681,7 +1705,7 @@ export function createExpressApp() {
 
       // Optional transactional email alert via Resend if configured
       const resendApiKey = process.env.RESEND_API_KEY;
-      const contactEmail = process.env.CONTACT_EMAIL || 'enquiries@aviocloud.co.za';
+      const contactEmail = process.env.CONTACT_EMAIL || 'hello@aviocloud.space';
       if (resendApiKey) {
         try {
           await fetch('https://api.resend.com/emails', {
@@ -1963,7 +1987,7 @@ export function createExpressApp() {
 
       // Optional transactional email alert via Resend if configured
       const resendApiKey = process.env.RESEND_API_KEY;
-      const contactEmail = process.env.CONTACT_EMAIL || 'enquiries@aviocloud.co.za';
+      const contactEmail = process.env.CONTACT_EMAIL || 'hello@aviocloud.space';
       if (resendApiKey) {
         try {
           await fetch('https://api.resend.com/emails', {
@@ -2221,7 +2245,7 @@ export function createExpressApp() {
 
       // Optional transactional email alert via Resend if configured
       const resendApiKey = process.env.RESEND_API_KEY;
-      const contactEmail = process.env.CONTACT_EMAIL || 'enquiries@aviocloud.co.za';
+      const contactEmail = process.env.CONTACT_EMAIL || 'hello@aviocloud.space';
       if (resendApiKey) {
         try {
           await fetch('https://api.resend.com/emails', {

@@ -31,6 +31,8 @@ import {
   sendInvoiceInSupabase,
   voidInvoiceInSupabase,
   recordEftPaymentInSupabase,
+  recordPaymentRefundOrDisputeInSupabase,
+  reissueReplacementInvoiceInSupabase,
   getReceiptByIdFromSupabase,
   getClientOverviewFromSupabase,
   getClientProjectsFromSupabase,
@@ -74,6 +76,11 @@ import {
   findActiveCheckoutSessionInSupabase,
   recordCheckoutSessionInSupabase,
 } from './supabasePortalService.js';
+import {
+  getCompanySettingsFromSupabase,
+  getEffectiveTaxPolicy,
+  updateCompanySettingsInSupabase,
+} from './companySettingsService.js';
 import {
   getFollowupsDashboardFromSupabase,
   getFollowupDetailFromSupabase,
@@ -1415,13 +1422,17 @@ portalRouter.post('/notifications/:id/read', requirePortalAuth, async (req: Auth
 portalRouter.get('/admin/overview', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
   try {
     const supabase = getSupabaseAdmin();
-    if (!supabase) {
+    if (supabase) {
+      const data = await getAdminOverviewFromSupabase(supabase);
+      return res.status(200).json({ success: true, data });
+    }
+    if (process.env.NODE_ENV === 'production') {
       return res.status(503).json({
         success: false,
         error: 'Database service unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured on the server.',
       });
     }
-    const data = await getAdminOverviewFromSupabase(supabase);
+    const data = dbManager.getAdminOverview();
     return res.status(200).json({ success: true, data });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error fetching admin overview.' });
@@ -2506,20 +2517,95 @@ portalRouter.post('/admin/followups/:id/cancel', requirePortalAuth, requireAdmin
   }
 });
 
+// --- Admin Central Company, Tax & Banking Settings ---
+
+portalRouter.get('/admin/company-settings', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const settings = await getCompanySettingsFromSupabase(supabase);
+      const taxPolicy = getEffectiveTaxPolicy(settings);
+      return res.status(200).json({ success: true, settings, taxPolicy });
+    }
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+    const settings = dbManager.getCompanySettings();
+    const taxPolicy = dbManager.getEffectiveTaxPolicy();
+    return res.status(200).json({ success: true, settings, taxPolicy });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error loading company settings.');
+  }
+});
+
+const handleUpdateCompanySettings = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = getAdminActorFromReq(req);
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const settings = await updateCompanySettingsInSupabase(supabase, req.body || {}, {
+        id: adminUser.id,
+        authUserId: adminUser.authUserId,
+        email: adminUser.email,
+        fullName: adminUser.fullName,
+        role: adminUser.role,
+      });
+      const taxPolicy = getEffectiveTaxPolicy(settings);
+      return res.status(200).json({
+        success: true,
+        settings,
+        taxPolicy,
+        message: 'Company settings updated successfully.',
+      });
+    }
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+    const result = dbManager.updateCompanySettings(req.body || {}, {
+      id: adminUser.id,
+      fullName: adminUser.fullName,
+    });
+    if (!result.success) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.status(200).json({
+      success: true,
+      settings: result.settings,
+      taxPolicy: result.taxPolicy,
+      message: 'Company settings updated successfully.',
+    });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error updating company settings.');
+  }
+};
+
+portalRouter.put('/admin/company-settings', requirePortalAuth, requireAdminAuth, handleUpdateCompanySettings);
+portalRouter.post('/admin/company-settings', requirePortalAuth, requireAdminAuth, handleUpdateCompanySettings);
+
 // --- Admin Invoices & Billing Operations ---
 
 portalRouter.get('/admin/invoices/next-number', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
   try {
     const supabase = getSupabaseAdmin();
     if (supabase) {
-      const { count } = await supabase.from('invoices').select('*', { count: 'exact', head: true });
+      const [{ count }, settings] = await Promise.all([
+        supabase.from('invoices').select('*', { count: 'exact', head: true }),
+        getCompanySettingsFromSupabase(supabase),
+      ]);
       const num = String((count || 0) + 1).padStart(3, '0');
-      return res.status(200).json({ success: true, nextInvoiceNumber: `INV-2026-${num}` });
+      const prefix = (settings.invoicePrefix || 'INV').replace(/[^A-Za-z0-9_-]/g, '') || 'INV';
+      return res.status(200).json({ success: true, nextInvoiceNumber: `${prefix}-${new Date().getFullYear()}-${num}` });
     }
     const nextInvoiceNumber = dbManager.getNextInvoiceNumber();
     return res.status(200).json({ success: true, nextInvoiceNumber });
   } catch {
-    return res.status(200).json({ success: true, nextInvoiceNumber: 'INV-2026-001' });
+    return res.status(200).json({ success: true, nextInvoiceNumber: `INV-${new Date().getFullYear()}-001` });
   }
 });
 
@@ -2623,27 +2709,83 @@ portalRouter.post('/admin/invoices/:id/void', requirePortalAuth, requireAdminAut
   }
 });
 
+portalRouter.post('/admin/invoices/:id/reissue', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminUser = getAdminActorFromReq(req);
+    const { dueDate, notes, issueDate, reason, applyCurrentTaxPolicy } = req.body || {};
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const result = await reissueReplacementInvoiceInSupabase(supabase, {
+        originalInvoiceId: req.params.id,
+        dueDate: dueDate || null,
+        reason: reason || notes || null,
+        notes: notes || null,
+        applyCurrentTaxPolicy: applyCurrentTaxPolicy !== false,
+        actorAuthUserId: adminUser.authUserId || adminUser.id,
+      });
+      return res.status(201).json({
+        success: true,
+        duplicate: Boolean(result.duplicate),
+        invoice: result.invoice,
+        originalInvoice: result.originalInvoice,
+        supersededInvoiceId: result.supersededInvoiceId,
+        message: 'Replacement invoice issued and original invoice marked as Superseded.',
+      });
+    }
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+    const dbResult = dbManager.reissueReplacementInvoice(
+      { id: adminUser.id, fullName: adminUser.fullName },
+      req.params.id,
+      { dueDate, notes: notes || reason, issueDate, applyCurrentTaxPolicy: applyCurrentTaxPolicy !== false }
+    );
+    if (!dbResult.success) {
+      return res.status(400).json({ success: false, error: dbResult.error });
+    }
+    return res.status(201).json({
+      success: true,
+      invoice: dbResult.invoice,
+      originalInvoice: dbResult.originalInvoice,
+      supersededInvoiceId: req.params.id,
+      message: 'Replacement invoice issued and original invoice marked as Superseded.',
+    });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error reissuing replacement invoice.');
+  }
+});
+
 // --- Manual EFT Reconciliation ---
 
-portalRouter.post('/admin/invoices/:id/payments/eft', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post(
+  ['/admin/invoices/:id/payments/eft', '/admin/invoices/:id/record-eft'],
+  requirePortalAuth,
+  requireAdminAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
   try {
     const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
     const { amountCents, bankReference, receivedDate, notes } = req.body || {};
 
     const supabase = getSupabaseAdmin();
-    let sbResult: any = null;
     if (supabase) {
-      try {
-        sbResult = await recordEftPaymentInSupabase(supabase, adminUser, {
-          invoiceId: req.params.id,
-          amountCents: Number(amountCents),
-          bankReference,
-          receivedDate,
-          notes,
-        });
-      } catch (sbErr: any) {
-        console.warn('Notice recording Supabase EFT payment:', sbErr.message);
-      }
+      const sbResult = await recordEftPaymentInSupabase(supabase, adminUser, {
+        invoiceId: req.params.id,
+        amountCents: Number(amountCents),
+        bankReference,
+        receivedDate,
+        notes,
+      });
+      return res.status(200).json(sbResult);
+    }
+
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
     }
 
     const dbResult = dbManager.recordEftPayment(adminUser, {
@@ -2654,13 +2796,69 @@ portalRouter.post('/admin/invoices/:id/payments/eft', requirePortalAuth, require
       notes,
     });
 
-    if (sbResult?.success) return res.status(200).json(sbResult);
     if (!dbResult.success) return res.status(400).json({ success: false, error: dbResult.error });
     return res.status(200).json(dbResult);
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error reconciling payment.' });
+    return handleCrmRouteError(res, err, 'Error reconciling payment.');
   }
 });
+
+// --- Payment Refunds & Disputes (Atomic Reversal) ---
+
+const handlePaymentRefundOrDispute = (targetStatus: 'refunded' | 'disputed') => {
+  return async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const adminActor = getAdminActorFromReq(req);
+      const adminUser = { id: adminActor.id, fullName: adminActor.fullName };
+      const { reason, reference, idempotencyKey, reopenInvoice } = req.body || {};
+      const cleanReason = typeof reason === 'string' && reason.trim()
+        ? reason.trim()
+        : targetStatus === 'refunded'
+        ? 'Administrator recorded payment refund.'
+        : 'Administrator recorded payment dispute/chargeback.';
+
+      const supabase = getSupabaseAdmin();
+      if (supabase) {
+        const result = await recordPaymentRefundOrDisputeInSupabase(supabase, {
+          paymentId: req.params.id,
+          targetStatus,
+          reason: cleanReason,
+          reference: typeof reference === 'string' ? reference.trim() : undefined,
+          idempotencyKey: typeof idempotencyKey === 'string' ? idempotencyKey.trim() : undefined,
+          actorAuthUserId: adminActor.authUserId || adminActor.id,
+          adminName: adminActor.fullName,
+        });
+        return res.status(200).json({
+          ...result,
+          message: `Payment marked as ${targetStatus}. Reversed commissions recorded.`,
+        });
+      }
+
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({
+          success: false,
+          error: 'Database service unavailable: Supabase is not configured in production.',
+        });
+      }
+
+      const dbRes = dbManager.refundOrDisputePayment(req.params.id, targetStatus === 'refunded' ? 'Refunded' : 'Disputed', cleanReason, adminUser, Boolean(reopenInvoice));
+      if (!dbRes.success) {
+        return res.status(400).json({ success: false, error: dbRes.error });
+      }
+      return res.status(200).json({
+        success: true,
+        payment: dbRes.payment,
+        invoice: dbRes.invoice,
+        message: `Payment marked as ${targetStatus}.`,
+      });
+    } catch (err: any) {
+      return handleCrmRouteError(res, err, `Error recording payment ${targetStatus}.`);
+    }
+  };
+};
+
+portalRouter.post('/admin/payments/:id/refund', requirePortalAuth, requireAdminAuth, handlePaymentRefundOrDispute('refunded'));
+portalRouter.post('/admin/payments/:id/dispute', requirePortalAuth, requireAdminAuth, handlePaymentRefundOrDispute('disputed'));
 
 portalRouter.get('/admin/payments', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
   try {
@@ -3371,6 +3569,75 @@ portalRouter.get('/admin/affiliates/overview', requirePortalAuth, requireAdminAu
 portalRouter.get('/admin/affiliates/commissions/all', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { status, affiliateId, page, limit } = req.query;
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const pageNum = Math.max(1, page ? Number(page) : 1);
+      const limitNum = Math.max(1, Math.min(200, limit ? Number(limit) : 50));
+      const from = (pageNum - 1) * limitNum;
+      const to = from + limitNum - 1;
+
+      let query = supabase
+        .from('affiliate_commissions')
+        .select('*, affiliates(full_name, email, referral_code), payments(receipt_number, payment_status)', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(from, to);
+
+      if (status && String(status) !== 'All') {
+        query = query.eq('status', String(status));
+      }
+      if (affiliateId && String(affiliateId).trim()) {
+        query = query.eq('affiliate_id', String(affiliateId).trim());
+      }
+
+      const { data: rows, count, error } = await query;
+      if (error) throw error;
+
+      const invIds = Array.from(new Set((rows || []).map((r: any) => r.invoice_id).filter(Boolean)));
+      let invMap = new Map<string, string>();
+      if (invIds.length > 0) {
+        const { data: invs } = await supabase.from('invoices').select('id, invoice_number').in('id', invIds);
+        (invs || []).forEach((i: any) => invMap.set(i.id, i.invoice_number));
+      }
+
+      const commissions = (rows || []).map((c: any) => ({
+        id: c.id,
+        affiliateId: c.affiliate_id,
+        affiliateName: c.affiliates?.full_name || 'Partner',
+        affiliateEmail: c.affiliates?.email || '',
+        referralCode: c.affiliates?.referral_code || '',
+        referralId: c.referral_id,
+        paymentId: c.payment_id,
+        invoiceId: c.invoice_id,
+        invoiceNumber: invMap.get(c.invoice_id) || 'INV',
+        receiptNumber: c.payments?.receipt_number || null,
+        qualifyingAmountCents: Number(c.qualifying_amount_cents ?? c.net_amount_cents) || 0,
+        commissionRate: Number(c.commission_rate) || 0.20,
+        commissionRatePercent: Math.round((Number(c.commission_rate) || 0.20) * 100),
+        commissionAmountCents: Number(c.commission_amount_cents) || 0,
+        currency: c.currency || 'ZAR',
+        status: c.status,
+        payoutId: c.payout_id,
+        approvedAt: c.approved_at,
+        createdAt: c.created_at,
+        updatedAt: c.updated_at,
+      }));
+
+      return res.status(200).json({
+        success: true,
+        commissions,
+        totalCount: count || commissions.length,
+        page: pageNum,
+        totalPages: Math.ceil((count || commissions.length) / limitNum),
+      });
+    }
+
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+
     const result = dbManager.getAdminCommissionsList({
       status: status ? String(status) : undefined,
       affiliateId: affiliateId ? String(affiliateId) : undefined,
@@ -3379,11 +3646,11 @@ portalRouter.get('/admin/affiliates/commissions/all', requirePortalAuth, require
     });
     return res.status(200).json({ success: true, ...result });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error fetching commissions list.' });
+    return handleCrmRouteError(res, err, 'Error fetching commissions list.');
   }
 });
 
-// POST /api/portal/admin/affiliates/commissions/:id/status: Approve, dispute, or reverse commission
+// POST /api/portal/admin/affiliates/commissions/:id/status: Approve or reverse commission
 portalRouter.post('/admin/affiliates/commissions/:id/status', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
@@ -3395,13 +3662,15 @@ portalRouter.post('/admin/affiliates/commissions/:id/status', requirePortalAuth,
 
     const supabase = getSupabaseAdmin();
     if (supabase) {
-      try {
-        const result = await updateAffiliateCommissionStatusInSupabase(supabase, req.params.id, status, adminUser, disputeReason);
-        try { dbManager.updateCommissionStatus(req.params.id, status, disputeReason, adminUser); } catch (e) {}
-        return res.status(200).json({ success: true, commission: result.commission, message: `Commission marked as ${status}.` });
-      } catch (sbErr: any) {
-        console.warn('Notice updating Supabase commission status:', sbErr.message);
-      }
+      const result = await updateAffiliateCommissionStatusInSupabase(supabase, req.params.id, status, adminUser, disputeReason);
+      return res.status(200).json({ success: true, commission: result.commission, reversal: result.reversal, message: `Commission marked as ${status}.` });
+    }
+
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
     }
 
     const result = dbManager.updateCommissionStatus(req.params.id, status, disputeReason, adminUser);
@@ -3410,7 +3679,7 @@ portalRouter.post('/admin/affiliates/commissions/:id/status', requirePortalAuth,
     }
     return res.status(200).json({ success: true, commission: result.commission, message: `Commission marked as ${status}.` });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error updating commission status.' });
+    return handleCrmRouteError(res, err, 'Error updating commission status.');
   }
 });
 
@@ -3418,7 +3687,7 @@ portalRouter.post('/admin/affiliates/commissions/:id/status', requirePortalAuth,
 portalRouter.post('/admin/affiliates/payouts', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
-    const { affiliateId, commissionIds, bankReference, notes } = req.body || {};
+    const { affiliateId, commissionIds, bankReference, notes, idempotencyKey, requestedAmountCents } = req.body || {};
 
     if (!affiliateId || !commissionIds || !Array.isArray(commissionIds) || commissionIds.length === 0) {
       return res.status(400).json({ success: false, error: 'Affiliate ID and at least one approved commission ID are required.' });
@@ -3430,31 +3699,28 @@ portalRouter.post('/admin/affiliates/payouts', requirePortalAuth, requireAdminAu
 
     const supabase = getSupabaseAdmin();
     if (supabase) {
-      try {
-        const result = await processAffiliatePayoutEftInSupabase(supabase, {
-          affiliateId,
-          commissionIds,
-          bankReference: String(bankReference).trim(),
-          adminUser,
-          notes,
-        });
-        try {
-          dbManager.recordManualEftPayout(
-            affiliateId,
-            commissionIds,
-            String(bankReference).trim(),
-            adminUser.fullName,
-            notes
-          );
-        } catch (e) {}
-        return res.status(200).json({
-          success: true,
-          payout: result.payout,
-          message: `Manual EFT payout of R ${((result.payout?.amountCents || 0) / 100).toLocaleString()} recorded successfully.`,
-        });
-      } catch (sbErr: any) {
-        console.warn('Notice recording Supabase EFT payout:', sbErr.message);
-      }
+      const result = await processAffiliatePayoutEftInSupabase(supabase, {
+        affiliateId,
+        commissionIds,
+        bankReference: String(bankReference).trim(),
+        adminUser,
+        notes,
+        idempotencyKey,
+        requestedAmountCents: requestedAmountCents !== undefined && requestedAmountCents !== null ? Number(requestedAmountCents) : undefined,
+      });
+      return res.status(200).json({
+        success: true,
+        duplicate: Boolean(result.duplicate),
+        payout: result.payout,
+        message: `Manual EFT payout of R ${((result.payout?.amountCents || 0) / 100).toLocaleString()} recorded successfully.`,
+      });
+    }
+
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
     }
 
     const result = dbManager.recordManualEftPayout(
@@ -3475,7 +3741,7 @@ portalRouter.post('/admin/affiliates/payouts', requirePortalAuth, requireAdminAu
       message: `Manual EFT payout of R ${((result.payout?.amountCents || 0) / 100).toLocaleString()} recorded successfully.`,
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error recording payout.' });
+    return handleCrmRouteError(res, err, 'Error recording payout.');
   }
 });
 
@@ -3483,28 +3749,29 @@ portalRouter.post('/admin/affiliates/payouts', requirePortalAuth, requireAdminAu
 portalRouter.post('/admin/affiliates/payments/:paymentId/reverse', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const adminUser = { id: req.clientUser!.id, fullName: req.clientUser!.fullName };
-    const { reason } = req.body || {};
+    const { reason, reversalType, reference } = req.body || {};
     const supabase = getSupabaseAdmin();
     if (supabase) {
-      try {
-        const result = await reverseAffiliateCommissionsForPaymentInSupabase(
-          supabase,
-          req.params.paymentId,
-          adminUser,
-          String(reason || 'Payment refund or chargeback')
-        );
-        try {
-          dbManager.reverseCommissionForPayment(req.params.paymentId, String(reason || 'Payment refund or chargeback'), adminUser);
-        } catch (e) {}
-        return res.status(200).json({ ...result });
-      } catch (sbErr: any) {
-        console.warn('Notice reversing Supabase commissions:', sbErr.message);
-      }
+      const result = await reverseAffiliateCommissionsForPaymentInSupabase(
+        supabase,
+        req.params.paymentId,
+        adminUser,
+        String(reason || 'Payment refund or chargeback'),
+        reversalType === 'dispute' || reversalType === 'manual' ? reversalType : 'refund',
+        reference
+      );
+      return res.status(200).json({ ...result });
+    }
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
     }
     const result = dbManager.reverseCommissionForPayment(req.params.paymentId, String(reason || 'Payment refund or chargeback'), adminUser);
     return res.status(200).json({ ...result });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error reversing commissions.' });
+    return handleCrmRouteError(res, err, 'Error reversing commissions.');
   }
 });
 

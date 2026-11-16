@@ -19,6 +19,16 @@ import {
   isValidUuid,
 } from './followupsService.js';
 import { CANONICAL_AUDIT_LOG_COLUMNS } from './crmAdapter.js';
+import {
+  bpsToVatPercent,
+  calculateVatCentsBigInt,
+  parseVatBasisPoints as parseVatBasisPointsShared,
+} from '../shared/financialMath.js';
+import {
+  EffectiveTaxPolicyDTO,
+  getCompanySettingsFromSupabase,
+  getEffectiveTaxPolicy,
+} from './companySettingsService.js';
 
 export type ServicePackageCategory = 'hosting' | 'care' | 'design' | 'custom';
 export type ServicePackageBillingInterval = 'monthly' | 'annual' | 'once_off';
@@ -127,38 +137,33 @@ export interface UpdateServicePackageInput {
  * into integer basis points (e.g. 15 -> 1500, 15.5 -> 1550) so all VAT math
  * executes in integer space with zero floating-point drift.
  */
-export function parseVatBasisPoints(vatRate: unknown): number {
-  if (vatRate === undefined || vatRate === null || vatRate === '') {
-    return 1500;
+export function parseVatBasisPoints(vatRate: unknown, fallbackBps = 0): number {
+  const result = parseVatBasisPointsShared(vatRate, fallbackBps);
+  if (!result.valid) {
+    throw new ValidationError(result.error || 'VAT rate must be a valid percentage between 0 and 100.');
   }
-  const num = Number(vatRate);
-  if (!Number.isFinite(num) || num < 0 || num > 100) {
-    throw new ValidationError('VAT rate must be a valid percentage between 0 and 100.');
-  }
-  const bps = Math.round(num * 100);
-  if (Math.abs(num * 100 - bps) > 1e-6) {
-    throw new ValidationError('VAT rate may have at most 2 decimal places.');
-  }
-  return bps;
+  return result.bps;
 }
 
 /**
- * Calculates integer VAT cents from integer subtotal cents and VAT rate.
+ * Calculates integer VAT cents from integer subtotal cents and VAT rate using BigInt half-up math.
  */
-export function calculateVatCents(subtotalCents: number, vatRate: unknown): number {
+export function calculateVatCents(subtotalCents: number, vatRate: unknown, fallbackBps = 0): number {
   if (!Number.isSafeInteger(subtotalCents) || subtotalCents < 0) {
     throw new ValidationError('Subtotal must be a non-negative integer in cents.');
   }
-  const vatBps = parseVatBasisPoints(vatRate);
-  return Math.round((subtotalCents * vatBps) / 10000);
+  const vatBps = parseVatBasisPoints(vatRate, fallbackBps);
+  return calculateVatCentsBigInt(subtotalCents, vatBps);
 }
 
 /**
- * Authoritative package financial breakdown computed exclusively in integer ZAR cents.
+ * Authoritative package financial breakdown computed exclusively in integer ZAR cents
+ * using deterministic BigInt half-up rounding. Defaults to 0% when VAT rate is unspecified.
  */
 export function calculatePackageFinancials(
   subtotalCentsInput: unknown,
-  vatRateInput: unknown = 15
+  vatRateInput: unknown = 0,
+  fallbackBps = 0,
 ): {
   subtotalCents: number;
   vatRate: number;
@@ -173,13 +178,13 @@ export function calculatePackageFinancials(
     throw new ValidationError('Package price exceeds maximum supported integer bounds.');
   }
 
-  const vatBps = parseVatBasisPoints(vatRateInput);
-  const vatCents = Math.round((numSubtotal * vatBps) / 10000);
+  const vatBps = parseVatBasisPoints(vatRateInput, fallbackBps);
+  const vatCents = calculateVatCentsBigInt(numSubtotal, vatBps);
   const totalCents = numSubtotal + vatCents;
 
   return {
     subtotalCents: numSubtotal,
-    vatRate: Number((vatBps / 100).toFixed(2)),
+    vatRate: bpsToVatPercent(vatBps),
     vatCents,
     totalCents,
   };
@@ -268,17 +273,38 @@ export function resolvePackageLookupId(rawIdOrAlias: string): string {
 
 export function toServicePackageDTO(
   row: any,
-  referenceCounts?: ServicePackageReferenceCounts
+  referenceCounts?: ServicePackageReferenceCounts,
+  effectiveTaxPolicy?: EffectiveTaxPolicyDTO,
 ): ServicePackageDTO {
-  const subtotalCents = Math.max(0, Math.round(Number(row.subtotal_cents ?? 0)));
-  const vatRateNum = Number(row.vat_rate ?? 15);
-  const safeVatRate = Number.isFinite(vatRateNum) && vatRateNum >= 0 && vatRateNum <= 100 ? vatRateNum : 15;
-  const vatBps = Math.round(safeVatRate * 100);
-  const vatCents = Math.round((subtotalCents * vatBps) / 10000);
-  const totalCents =
-    row.total_cents !== undefined && row.total_cents !== null
-      ? Math.max(0, Math.round(Number(row.total_cents)))
-      : subtotalCents + vatCents;
+  const subtotalCents = Math.max(0, Math.trunc(Number(row.subtotal_cents ?? 0)));
+
+  let effectiveBps = 0;
+  let vatCents = 0;
+  let totalCents = subtotalCents;
+
+  if (effectiveTaxPolicy) {
+    if (effectiveTaxPolicy.vatActive) {
+      const parsedRowRate = parseVatBasisPointsShared(
+        row.vat_rate ?? effectiveTaxPolicy.effectiveVatRatePercent,
+        effectiveTaxPolicy.effectiveVatRateBps,
+      );
+      effectiveBps = parsedRowRate.valid ? parsedRowRate.bps : effectiveTaxPolicy.effectiveVatRateBps;
+      vatCents = calculateVatCentsBigInt(subtotalCents, effectiveBps);
+      totalCents = subtotalCents + vatCents;
+    } else {
+      effectiveBps = 0;
+      vatCents = 0;
+      totalCents = subtotalCents;
+    }
+  } else {
+    const parsedRowRate = parseVatBasisPointsShared(row.vat_rate ?? 0, 0);
+    effectiveBps = parsedRowRate.valid ? parsedRowRate.bps : 0;
+    vatCents = calculateVatCentsBigInt(subtotalCents, effectiveBps);
+    totalCents =
+      row.total_cents !== undefined && row.total_cents !== null
+        ? Math.max(0, Math.trunc(Number(row.total_cents)))
+        : subtotalCents + vatCents;
+  }
 
   const featuresList = Array.isArray(row.features)
     ? row.features.map((f: any) => String(f || '').trim()).filter(Boolean)
@@ -290,7 +316,7 @@ export function toServicePackageDTO(
     category: (VALID_PACKAGE_CATEGORIES.includes(row.category) ? row.category : 'hosting') as ServicePackageCategory,
     description: String(row.description || ''),
     subtotalCents,
-    vatRate: Number((vatBps / 100).toFixed(2)),
+    vatRate: bpsToVatPercent(effectiveBps),
     vatCents: Math.max(0, totalCents - subtotalCents),
     totalCents,
     billingInterval: (VALID_PACKAGE_BILLING_INTERVALS.includes(row.billing_interval)
@@ -317,7 +343,7 @@ function buildAuditSnapshot(row: any) {
     category: row.category,
     description: row.description,
     subtotalCents: Number(row.subtotal_cents),
-    vatRate: Number(row.vat_rate ?? 15),
+    vatRate: Number(row.vat_rate ?? 0),
     totalCents: Number(row.total_cents),
     billingInterval: row.billing_interval,
     features: Array.isArray(row.features) ? row.features : [],
@@ -452,18 +478,22 @@ async function recordPackageAuditLog(
 export async function listPublicServicePackagesFromSupabase(
   supabase: SupabaseClient
 ): Promise<ServicePackageDTO[]> {
-  const { data, error } = await supabase
-    .from('service_packages')
-    .select(CANONICAL_SERVICE_PACKAGE_COLUMNS)
-    .eq('is_active', true)
-    .order('display_order', { ascending: true })
-    .order('created_at', { ascending: true });
+  const [settings, pkgRes] = await Promise.all([
+    getCompanySettingsFromSupabase(supabase),
+    supabase
+      .from('service_packages')
+      .select(CANONICAL_SERVICE_PACKAGE_COLUMNS)
+      .eq('is_active', true)
+      .order('display_order', { ascending: true })
+      .order('created_at', { ascending: true }),
+  ]);
 
-  if (error) {
-    throw error;
+  if (pkgRes.error) {
+    throw pkgRes.error;
   }
 
-  return (data || []).map((row: any) => toServicePackageDTO(row));
+  const taxPolicy = getEffectiveTaxPolicy(settings);
+  return (pkgRes.data || []).map((row: any) => toServicePackageDTO(row, undefined, taxPolicy));
 }
 
 /**
@@ -472,15 +502,20 @@ export async function listPublicServicePackagesFromSupabase(
 export async function listAdminServicePackagesFromSupabase(
   supabase: SupabaseClient
 ): Promise<ServicePackageDTO[]> {
-  const { data, error } = await supabase
-    .from('service_packages')
-    .select(CANONICAL_SERVICE_PACKAGE_COLUMNS)
-    .order('display_order', { ascending: true })
-    .order('created_at', { ascending: true });
+  const [settings, pkgRes] = await Promise.all([
+    getCompanySettingsFromSupabase(supabase),
+    supabase
+      .from('service_packages')
+      .select(CANONICAL_SERVICE_PACKAGE_COLUMNS)
+      .order('display_order', { ascending: true })
+      .order('created_at', { ascending: true }),
+  ]);
 
-  if (error) {
-    throw error;
+  if (pkgRes.error) {
+    throw pkgRes.error;
   }
+  const data = pkgRes.data;
+  const taxPolicy = getEffectiveTaxPolicy(settings);
 
   const refCountsMap = new Map<string, ServicePackageReferenceCounts>();
   const ensureCounts = (pkgId: string) => {
@@ -545,7 +580,8 @@ export async function listAdminServicePackagesFromSupabase(
         orders: 0,
         invoices: 0,
         totalReferences: 0,
-      }
+      },
+      taxPolicy,
     )
   );
 }
@@ -570,11 +606,14 @@ export async function getServicePackageByIdFromSupabase(
     query = query.eq('is_active', true);
   }
 
-  const { data, error } = await query.maybeSingle();
-  if (error) throw error;
-  if (!data) return null;
+  const [settings, pkgRes] = await Promise.all([
+    getCompanySettingsFromSupabase(supabase),
+    query.maybeSingle(),
+  ]);
+  if (pkgRes.error) throw pkgRes.error;
+  if (!pkgRes.data) return null;
 
-  return toServicePackageDTO(data);
+  return toServicePackageDTO(pkgRes.data, undefined, getEffectiveTaxPolicy(settings));
 }
 
 /**
@@ -587,6 +626,9 @@ export async function createServicePackageInSupabase(
   ipAddress?: string | null
 ): Promise<ServicePackageDTO> {
   const actorCtx = await resolvePackageAuditActor(supabase, actor);
+  const settings = await getCompanySettingsFromSupabase(supabase);
+  const taxPolicy = getEffectiveTaxPolicy(settings);
+
   const id = validatePackageSlug(input?.id);
   const name = typeof input?.name === 'string' ? input.name.trim() : '';
   if (name.length < 2 || name.length > 120) {
@@ -602,7 +644,8 @@ export async function createServicePackageInSupabase(
   const billingInterval = validateBillingInterval(input?.billingInterval);
   const financials = calculatePackageFinancials(
     input?.subtotalCents,
-    input?.vatRate !== undefined ? input.vatRate : 15
+    input?.vatRate !== undefined ? input.vatRate : taxPolicy.effectiveVatRatePercent,
+    taxPolicy.effectiveVatRateBps,
   );
   const features = validateFeatures(input?.features);
   const displayOrder = validateDisplayOrder(input?.displayOrder);
@@ -717,11 +760,17 @@ export async function updateServicePackageInSupabase(
       ? validateBillingInterval(patch.billingInterval)
       : validateBillingInterval(existing.billing_interval);
 
+  const settings = await getCompanySettingsFromSupabase(supabase);
+  const taxPolicy = getEffectiveTaxPolicy(settings);
   const nextSubtotalCents =
     patch.subtotalCents !== undefined ? Number(patch.subtotalCents) : Number(existing.subtotal_cents);
   const nextVatRate =
-    patch.vatRate !== undefined ? Number(patch.vatRate) : Number(existing.vat_rate ?? 15);
-  const financials = calculatePackageFinancials(nextSubtotalCents, nextVatRate);
+    patch.vatRate !== undefined
+      ? Number(patch.vatRate)
+      : existing.vat_rate !== undefined && existing.vat_rate !== null
+        ? Number(existing.vat_rate)
+        : taxPolicy.effectiveVatRatePercent;
+  const financials = calculatePackageFinancials(nextSubtotalCents, nextVatRate, taxPolicy.effectiveVatRateBps);
 
   const nextFeatures =
     patch.features !== undefined

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { ClientInvoice, PaymentRecord } from '../../portal/types';
+import { parseRandsToCentsStrict } from '@/shared/financialMath';
 import { X, CheckCircle2, AlertCircle, Loader2, ArrowRight } from 'lucide-react';
 
 interface RecordEftModalProps {
@@ -18,15 +19,16 @@ export function RecordEftModal({ invoice, onClose, onSuccess }: RecordEftModalPr
   const maxRemainingRands = maxRemainingCents / 100;
 
   const [paymentType, setPaymentType] = useState<'full' | 'partial'>('full');
-  const [amountRandsInput, setAmountRandsInput] = useState<string>(maxRemainingRands.toString());
+  const [amountRandsInput, setAmountRandsInput] = useState<string>(maxRemainingRands.toFixed(2));
   const [bankReference, setBankReference] = useState('');
   const [receivedDate, setReceivedDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [notes, setNotes] = useState('Payment verified on First National Bank business account.');
+  const [notes, setNotes] = useState('Direct EFT payment reconciled.');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const parsedAmountRands = paymentType === 'full' ? maxRemainingRands : parseFloat(amountRandsInput) || 0;
-  const parsedAmountCents = Math.round(parsedAmountRands * 100);
+  const parsedCustomCents = parseRandsToCentsStrict(amountRandsInput || '0');
+  const parsedAmountCents = paymentType === 'full' ? maxRemainingCents : (parsedCustomCents ?? 0);
+  const parsedAmountRands = parsedAmountCents / 100;
   const resultingBalanceCents = Math.max(0, maxRemainingCents - parsedAmountCents);
   const resultingBalanceRands = resultingBalanceCents / 100;
 
@@ -227,7 +229,7 @@ export function RecordEftModal({ invoice, onClose, onSuccess }: RecordEftModalPr
             </label>
             <input
               type="text"
-              placeholder="e.g. FNB-EFT-884920 or Michael Vance EFT"
+              placeholder="e.g. EFT-202611-001"
               value={bankReference}
               onChange={(e) => setBankReference(e.target.value)}
               required
@@ -266,7 +268,7 @@ export function RecordEftModal({ invoice, onClose, onSuccess }: RecordEftModalPr
               <input
                 type="text"
                 disabled
-                value={user?.fullName || 'Alexander Wright'}
+                value={user?.fullName || 'AVIO CLOUD Finance'}
                 className="w-full px-3 py-2 rounded-xl border text-xs opacity-60 cursor-not-allowed bg-inherit border-inherit"
               />
             </div>

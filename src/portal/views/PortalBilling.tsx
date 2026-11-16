@@ -212,11 +212,18 @@ export function PortalBilling() {
 
   // Integer cents precision safe calculations
   const outstandingTotalRands = invoices
-    .filter((i) => i.status !== 'Paid' && i.status !== 'Void')
+    .filter(
+      (i) =>
+        !['Paid', 'Void', 'Refunded', 'Superseded'].includes(i.status) && !i.supersededByInvoiceId
+    )
     .reduce((sum, inv) => {
       const remCents = inv.remainingBalanceCents ?? Math.round((inv.totalAmount || 0) * 100);
       return sum + remCents / 100;
     }, 0);
+
+  const configuredBank = invoices.find(
+    (inv) => inv.bankingDetails?.bankName && inv.bankingDetails?.accountNumber
+  )?.bankingDetails;
 
   const totalPaidRands = invoices
     .filter((i) => i.status === 'Paid' || i.status === 'Partially Paid')
@@ -289,7 +296,7 @@ export function PortalBilling() {
           <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
             Payment Methods
           </span>
-          <span className="text-xs font-semibold">Direct EFT (FNB) & Paystack Online Gateway</span>
+          <span className="text-xs font-semibold">Direct EFT & Paystack Online Gateway</span>
           <span className="text-[10px] font-mono opacity-60">Instant automated Paystack reconciliation</span>
         </div>
       </div>
@@ -381,6 +388,10 @@ export function PortalBilling() {
                               ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
                               : inv.status === 'Overdue'
                               ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                              : inv.status === 'Refunded'
+                              ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400'
+                              : inv.status === 'Superseded' || inv.status === 'Void'
+                              ? 'bg-neutral-500/15 text-neutral-500 dark:text-neutral-400'
                               : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                           }`}
                         >
@@ -401,22 +412,24 @@ export function PortalBilling() {
                             View Invoice
                           </button>
 
-                          {remainingRands > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => handlePayOnline(inv)}
-                              disabled={isCheckingOut === inv.id}
-                              className="px-3 py-1 rounded text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 transition-colors disabled:opacity-50 shadow-xs"
-                              title="Pay invoice online securely via Paystack"
-                            >
-                              {isCheckingOut === inv.id ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <CreditCard className="w-3.5 h-3.5" />
-                              )}
-                              <span>Pay Online — Paystack</span>
-                            </button>
-                          )}
+                          {remainingRands > 0 &&
+                            !['Void', 'Refunded', 'Superseded'].includes(inv.status) &&
+                            !inv.supersededByInvoiceId && (
+                              <button
+                                type="button"
+                                onClick={() => handlePayOnline(inv)}
+                                disabled={isCheckingOut === inv.id}
+                                className="px-3 py-1 rounded text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 transition-colors disabled:opacity-50 shadow-xs"
+                                title="Pay invoice online securely via Paystack"
+                              >
+                                {isCheckingOut === inv.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <CreditCard className="w-3.5 h-3.5" />
+                                )}
+                                <span>Pay Online — Paystack</span>
+                              </button>
+                            )}
                         </div>
                       </td>
                     </tr>
@@ -502,27 +515,39 @@ export function PortalBilling() {
           <Building2 className="w-4 h-4 text-emerald-500" />
           <span>Direct Electronic Funds Transfer (EFT) Settlement</span>
         </div>
-        <p className="text-[11px] opacity-70 leading-relaxed">
-          For manual bank transfers, please use your exact Tax Invoice number (e.g. <span className="font-mono font-bold">INV-2026-102</span>) as the mandatory payment reference. Proof of payment is automatically reconciled upon receipt on our First National Bank business account.
-        </p>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs pt-1 border-t border-inherit">
-          <div>
-            <span className={`block text-[10px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>BANK</span>
-            <span className="font-semibold">First National Bank (FNB)</span>
-          </div>
-          <div>
-            <span className={`block text-[10px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>ACCOUNT HOLDER</span>
-            <span className="font-semibold">AVIO CLOUD (Pty) Ltd</span>
-          </div>
-          <div>
-            <span className={`block text-[10px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>ACCOUNT NUMBER</span>
-            <span className="font-mono font-bold">6284 9102 914</span>
-          </div>
-          <div>
-            <span className={`block text-[10px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>BRANCH CODE</span>
-            <span className="font-mono font-bold">250655</span>
-          </div>
-        </div>
+        {configuredBank ? (
+          <>
+            <p className="text-[11px] opacity-70 leading-relaxed">
+              For manual bank transfers, please use your exact Tax Invoice number as the mandatory payment reference and forward remittance confirmation to <span className="font-mono font-semibold">hello@aviocloud.space</span>.
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs pt-1 border-t border-inherit">
+              <div>
+                <span className={`block text-[10px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>BANK</span>
+                <span className="font-semibold">{configuredBank.bankName}</span>
+              </div>
+              {configuredBank.accountHolder && (
+                <div>
+                  <span className={`block text-[10px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>ACCOUNT HOLDER</span>
+                  <span className="font-semibold">{configuredBank.accountHolder}</span>
+                </div>
+              )}
+              <div>
+                <span className={`block text-[10px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>ACCOUNT NUMBER</span>
+                <span className="font-mono font-bold">{configuredBank.accountNumber}</span>
+              </div>
+              {configuredBank.branchCode && (
+                <div>
+                  <span className={`block text-[10px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>BRANCH CODE</span>
+                  <span className="font-mono font-bold">{configuredBank.branchCode}</span>
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          <p className="text-[11px] opacity-75 leading-relaxed">
+            Settle open invoices instantly online via Paystack above, or request verified EFT banking details from our billing desk via <span className="font-mono font-semibold">hello@aviocloud.space</span> or WhatsApp <span className="font-mono font-semibold">0692410916</span> quoting your invoice number.
+          </p>
+        )}
       </div>
 
       {/* MODALS */}

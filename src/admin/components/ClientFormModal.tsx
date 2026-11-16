@@ -222,7 +222,7 @@ export function ClientFormModal({ initialClient, onClose, onSuccess }: ClientFor
               </label>
               <input
                 type="text"
-                placeholder="140 West Street, Sandton, 2196"
+                placeholder="Street address, Suburb, City, Postal Code"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-hidden ${

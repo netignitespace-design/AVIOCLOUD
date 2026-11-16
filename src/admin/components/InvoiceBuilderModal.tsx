@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { ClientInvoice, ClientRecord, ServicePackage } from '../../portal/types';
-import { X, Plus, Trash2, Eye, Send, FileText, Loader2, AlertCircle, Package } from 'lucide-react';
+import { ClientInvoice, ClientRecord, CompanySettings, EffectiveTaxPolicy, ServicePackage } from '../../portal/types';
+import { calculateVatCentsBigInt, parseRandsToCentsStrict } from '@/shared/financialMath';
+import { X, Plus, Trash2, Eye, Send, Loader2, AlertCircle, Package } from 'lucide-react';
 import { PrintableInvoiceModal } from './PrintableInvoiceModal';
 
 interface InvoiceBuilderModalProps {
@@ -39,9 +40,11 @@ export function InvoiceBuilderModal({
   });
   const [paymentTerms, setPaymentTerms] = useState('Net 15 Days');
   const [recipientEmail, setRecipientEmail] = useState('');
-  const [notes, setNotes] = useState('Payment due strictly within 14 days of issue date via direct EFT.');
+  const [notes, setNotes] = useState('');
   const [internalNotes, setInternalNotes] = useState('');
-  const [vatRatePercent, setVatRatePercent] = useState<number>(15);
+  const [vatRatePercent, setVatRatePercent] = useState<number>(0);
+  const [companySettings, setCompanySettings] = useState<CompanySettings | null>(null);
+  const [taxPolicy, setTaxPolicy] = useState<EffectiveTaxPolicy | null>(null);
 
   const [items, setItems] = useState<ItemInput[]>([
     {
@@ -58,16 +61,19 @@ export function InvoiceBuilderModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Load next invoice number & authoritative service packages
+  // Load next invoice number, authoritative service packages, and central tax/company settings
   useEffect(() => {
     if (!token) return;
     async function fetchBuilderBootstrap() {
       try {
-        const [numRes, pkgRes] = await Promise.all([
+        const [numRes, pkgRes, settingsRes] = await Promise.all([
           fetch('/api/portal/admin/invoices/next-number', {
             headers: { Authorization: `Bearer ${token}` },
           }),
           fetch('/api/portal/admin/packages', {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+          fetch('/api/portal/admin/company-settings', {
             headers: { Authorization: `Bearer ${token}` },
           }),
         ]);
@@ -83,8 +89,22 @@ export function InvoiceBuilderModal({
             setSelectedQuickPkgId(active[0].id);
           }
         }
-      } catch (e) {
-        setInvoiceNumber('INV-2026-103');
+        const settingsJson = await settingsRes.json().catch(() => ({}));
+        if (settingsRes.ok && settingsJson.success && settingsJson.settings) {
+          setCompanySettings(settingsJson.settings);
+          if (settingsJson.taxPolicy) {
+            setTaxPolicy(settingsJson.taxPolicy);
+            setVatRatePercent(settingsJson.taxPolicy.vatActive ? settingsJson.taxPolicy.effectiveVatRatePercent : 0);
+          }
+          if (settingsJson.settings.defaultPaymentTerms) {
+            setPaymentTerms(settingsJson.settings.defaultPaymentTerms);
+          }
+          if (settingsJson.settings.defaultInvoiceNotes) {
+            setNotes(settingsJson.settings.defaultInvoiceNotes);
+          }
+        }
+      } catch {
+        setInvoiceNumber(`INV-${new Date().getFullYear()}-001`);
       }
     }
     fetchBuilderBootstrap();
@@ -119,7 +139,7 @@ export function InvoiceBuilderModal({
         : pkg.billingInterval === 'once_off'
           ? 'Once-off Service'
           : 'Monthly Service';
-    setVatRatePercent(pkg.vatRate);
+    setVatRatePercent(taxPolicy?.vatActive ? pkg.vatRate : 0);
     setItems((prev) => [
       ...prev,
       {
@@ -158,15 +178,23 @@ export function InvoiceBuilderModal({
     setDueDate(d.toISOString().split('T')[0]);
   };
 
-  // Decimal-safe totals calculation in integer cents
+  const parseLineUnitCents = (raw: string): number => {
+    const parsed = parseRandsToCentsStrict(raw || '0');
+    return parsed ?? 0;
+  };
+
+  // Exact integer-cents & BigInt VAT calculations
+  const vatActive = Boolean(taxPolicy?.vatActive);
+  const effectiveVatRatePercent = vatActive ? vatRatePercent : 0;
+  const effectiveVatRateBps = Math.round(effectiveVatRatePercent * 100);
+
   const subtotalCents = items.reduce((sum, it) => {
-    const qty = Math.max(1, Number(it.quantity) || 1);
-    const unitPrice = parseFloat(it.unitPriceRands) || 0;
-    const unitCents = Math.round(unitPrice * 100);
+    const qty = Math.max(1, Math.round(Number(it.quantity) || 1));
+    const unitCents = parseLineUnitCents(it.unitPriceRands);
     return sum + qty * unitCents;
   }, 0);
 
-  const vatAmountCents = Math.round((subtotalCents * vatRatePercent) / 100);
+  const vatAmountCents = vatActive ? calculateVatCentsBigInt(subtotalCents, effectiveVatRateBps) : 0;
   const totalAmountCents = subtotalCents + vatAmountCents;
 
   const subtotalRands = subtotalCents / 100;
@@ -184,25 +212,28 @@ export function InvoiceBuilderModal({
       dueDate,
       paymentTerms,
       recipientEmail: recipientEmail || selectedClient?.email || '',
-      vatRatePercent,
+      vatRatePercent: effectiveVatRatePercent,
       notes,
       internalNotes,
       status,
       items: items.map((it) => ({
         ...(it.packageId ? { packageId: it.packageId } : {}),
         description: it.description || 'Professional Services',
-        quantity: Number(it.quantity) || 1,
-        unitPriceCents: Math.round((parseFloat(it.unitPriceRands) || 0) * 100),
+        quantity: Math.max(1, Math.round(Number(it.quantity) || 1)),
+        unitPriceCents: parseLineUnitCents(it.unitPriceRands),
       })),
     };
   };
 
   const handlePreview = () => {
     const payload = buildInvoicePayload('Draft');
+    const hasConfiguredBank = Boolean(companySettings?.bankName && companySettings?.bankAccountNumber);
     const invoiceForPreview: any = {
       ...payload,
       id: `preview_${Date.now()}`,
       currency: 'ZAR',
+      vatEnabled: vatActive,
+      vatRateBps: effectiveVatRateBps,
       subtotalCents,
       vatAmountCents,
       totalAmountCents,
@@ -211,6 +242,22 @@ export function InvoiceBuilderModal({
       subtotal: subtotalRands,
       vatAmount: vatRands,
       totalAmount: totalRands,
+      taxSnapshot: companySettings
+        ? {
+            vatEnabled: vatActive,
+            effectiveVatRateBps,
+            effectiveVatRatePercent,
+            vatRegistrationNumber: vatActive ? taxPolicy?.vatRegistrationNumber || companySettings.vatRegistrationNumber : null,
+            companyName: companySettings.companyName,
+            legalEntityName: companySettings.legalEntityName,
+            companyRegistrationNumber: companySettings.companyRegistrationNumber,
+            physicalAddress: companySettings.physicalAddress,
+            billingEmail: companySettings.billingEmail || companySettings.supportEmail,
+            supportEmail: companySettings.supportEmail,
+            supportPhone: companySettings.supportPhone,
+            websiteUrl: companySettings.websiteUrl,
+          }
+        : undefined,
       items: payload.items.map((it, idx) => ({
         id: `prev_${idx}`,
         ...it,
@@ -218,14 +265,18 @@ export function InvoiceBuilderModal({
         unitPrice: it.unitPriceCents / 100,
         total: (it.quantity * it.unitPriceCents) / 100,
       })),
-      bankingDetails: {
-        bankName: 'First National Bank (FNB)',
-        accountHolder: 'AVIO CLOUD (PTY) LTD',
-        accountNumber: '62849102914',
-        branchCode: '250655',
-        accountType: 'Commercial Cheque Account',
-        paymentReference: invoiceNumber,
-      },
+      bankingDetails: hasConfiguredBank
+        ? {
+            bankName: companySettings!.bankName,
+            accountHolder: companySettings!.bankAccountHolder || companySettings!.companyName,
+            accountNumber: companySettings!.bankAccountNumber,
+            branchCode: companySettings!.bankBranchCode || '',
+            accountType: companySettings!.bankAccountType || '',
+            paymentReference: invoiceNumber,
+          }
+        : {
+            paymentReference: invoiceNumber,
+          },
     };
     setPreviewInvoice(invoiceForPreview);
   };
@@ -469,9 +520,8 @@ export function InvoiceBuilderModal({
 
               <div className="flex flex-col gap-2.5">
                 {items.map((it, idx) => {
-                  const qty = Math.max(1, Number(it.quantity) || 1);
-                  const price = parseFloat(it.unitPriceRands) || 0;
-                  const lineTotal = (qty * Math.round(price * 100)) / 100;
+                  const qty = Math.max(1, Math.round(Number(it.quantity) || 1));
+                  const lineTotal = (qty * parseLineUnitCents(it.unitPriceRands)) / 100;
                   return (
                     <div
                       key={it.id}
@@ -543,21 +593,31 @@ export function InvoiceBuilderModal({
             <div className="p-4 rounded-xl border border-inherit bg-neutral-500/5 flex flex-col sm:flex-row justify-between gap-4">
               <div className="flex flex-col gap-2 max-w-sm">
                 <span className="font-mono text-[10px] uppercase tracking-wider font-semibold opacity-60">
-                  Tax Configuration
+                  Tax Configuration (Central Policy)
                 </span>
                 <div className="flex items-center gap-2">
                   <span className="opacity-70">South African VAT Rate:</span>
                   <select
-                    value={vatRatePercent}
+                    value={effectiveVatRatePercent}
+                    disabled={!vatActive}
                     onChange={(e) => setVatRatePercent(Number(e.target.value))}
                     className={`px-2 py-1 rounded border font-mono text-xs ${
                       isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-white border-[#E4E4E7]'
-                    }`}
+                    } ${!vatActive ? 'opacity-60 cursor-not-allowed' : ''}`}
                   >
-                    <option value={15}>15% Standard VAT</option>
-                    <option value={0}>0% Zero-Rated / Exempt</option>
+                    {vatActive && (
+                      <option value={taxPolicy?.effectiveVatRatePercent || 15}>
+                        {taxPolicy?.effectiveVatRatePercent || 15}% Standard VAT
+                      </option>
+                    )}
+                    <option value={0}>0% (VAT Not Charged)</option>
                   </select>
                 </div>
+                {!vatActive && (
+                  <span className="text-[11px] opacity-65">
+                    Central VAT engine is inactive. Enable VAT with a registered VAT number in Company Settings to apply VAT.
+                  </span>
+                )}
               </div>
 
               <div className="w-full sm:w-64 flex flex-col gap-1.5 font-mono text-xs">
@@ -566,7 +626,7 @@ export function InvoiceBuilderModal({
                   <span>R {subtotalRands.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-inherit">
-                  <span className="opacity-60">VAT ({vatRatePercent}%):</span>
+                  <span className="opacity-60">VAT ({effectiveVatRatePercent}%):</span>
                   <span>R {vatRands.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between py-2 text-sm font-bold border-b border-inherit">

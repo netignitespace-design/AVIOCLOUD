@@ -54,6 +54,7 @@ const CANONICAL_COLUMNS: Record<string, Set<string>> = {
   ]),
   invoices: new Set([
     'id', 'client_id', 'order_id', 'invoice_number', 'subtotal_cents', 'vat_rate',
+    'vat_rate_bps', 'vat_enabled', 'tax_snapshot', 'supersedes_invoice_id', 'superseded_by_invoice_id',
     'vat_cents', 'total_cents', 'remaining_balance_cents', 'currency', 'status',
     'issue_date', 'due_date', 'paid_at', 'payment_method', 'banking_details',
     'metadata', 'created_at', 'updated_at',
@@ -71,7 +72,7 @@ const CANONICAL_COLUMNS: Record<string, Set<string>> = {
     'currency', 'status', 'authorization_url', 'expires_at', 'metadata', 'created_at', 'updated_at',
   ]),
   payments: new Set([
-    'id', 'invoice_id', 'client_id', 'amount_cents', 'currency', 'gateway',
+    'id', 'invoice_id', 'client_id', 'amount_cents', 'allocated_vat_cents', 'currency', 'gateway',
     'gateway_reference', 'gateway_channel', 'payment_status', 'paid_at', 'raw_payload', 'created_at',
   ]),
   management_services: new Set([
@@ -98,6 +99,14 @@ const CANONICAL_COLUMNS: Record<string, Set<string>> = {
   affiliate_settings: new Set([
     'id', 'programme_enabled', 'commission_rate', 'cookie_duration_days', 'min_payout_cents', 'updated_at',
   ]),
+  company_settings: new Set([
+    'id', 'company_name', 'legal_entity_name', 'company_registration_number', 'vat_enabled',
+    'vat_registration_number', 'vat_effective_date', 'default_vat_rate_bps', 'default_currency',
+    'support_phone', 'support_email', 'billing_email', 'website_url', 'physical_address',
+    'postal_address', 'bank_name', 'bank_account_holder', 'bank_account_number', 'bank_branch_code',
+    'bank_account_type', 'invoice_prefix', 'default_payment_terms', 'default_invoice_notes',
+    'created_at', 'updated_at', 'updated_by',
+  ]),
   notifications: new Set([
     'id', 'user_id', 'client_id', 'affiliate_id', 'role', 'type', 'title', 'message', 'link', 'is_read', 'created_at',
   ]),
@@ -111,7 +120,7 @@ const CANONICAL_COLUMNS: Record<string, Set<string>> = {
 };
 
 /**
- * Strict PostgreSQL / PostgREST canonical schema simulator matching Migrations 0001–0012.
+ * Strict PostgreSQL / PostgREST canonical schema simulator matching Migrations 0001–0013.
  * Throws real Postgres-equivalent errors for unknown columns (PGRST204 / 42703),
  * NOT NULL violations (23502), CHECK violations (23514), FK violations (23503), and UNIQUE violations (23505).
  */
@@ -159,6 +168,36 @@ function createCanonicalSupabaseMock(options?: { seedEnterprisePackage?: boolean
     affiliate_commissions: [],
     affiliate_settings: [
       { id: 1, programme_enabled: true, commission_rate: 0.2, cookie_duration_days: 30, min_payout_cents: 100000 },
+    ],
+    company_settings: [
+      {
+        id: 1,
+        company_name: 'AVIO CLOUD',
+        legal_entity_name: null,
+        company_registration_number: null,
+        vat_enabled: true,
+        vat_registration_number: '4999999999',
+        vat_effective_date: '2020-01-01',
+        default_vat_rate_bps: 1500,
+        default_currency: 'ZAR',
+        support_phone: '0692410916',
+        support_email: 'hello@aviocloud.space',
+        billing_email: null,
+        website_url: null,
+        physical_address: null,
+        postal_address: null,
+        bank_name: null,
+        bank_account_holder: null,
+        bank_account_number: null,
+        bank_branch_code: null,
+        bank_account_type: null,
+        invoice_prefix: 'INV',
+        default_payment_terms: 'Due on Receipt',
+        default_invoice_notes: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        updated_by: null,
+      },
     ],
     notifications: [],
     audit_logs: [],

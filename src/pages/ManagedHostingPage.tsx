@@ -552,7 +552,7 @@ export function ManagedHostingPage() {
                         <span className="text-[11px] font-mono text-[#758397] dark:text-[#7F91A8] mt-1 tabular-nums">
                           {pkg.vatRate > 0
                             ? `${formatPriceCents(pkg.totalCents)} incl. ${pkg.vatRate}% VAT`
-                            : `${formatPriceCents(pkg.totalCents)} (0% VAT exempt)`}
+                            : `${formatPriceCents(pkg.totalCents)} (No VAT charged)`}
                         </span>
                       </div>
 

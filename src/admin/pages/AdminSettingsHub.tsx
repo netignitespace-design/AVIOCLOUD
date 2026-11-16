@@ -15,31 +15,51 @@ import {
   Globe,
   Tags,
   ArrowRight,
+  Receipt,
+  ShieldAlert,
 } from 'lucide-react';
+import type { EffectiveTaxPolicy } from '../../portal/types';
 
 export function AdminSettingsHub() {
-  const { token, user } = usePortalAuth();
+  const { token } = usePortalAuth();
   const { isDark } = useTheme();
   const { navigate } = useRouter();
 
   const [activeTab, setActiveTab] = useState<'company' | 'payments' | 'notifications' | 'security' | 'integrations'>('company');
+  const [isLoadingSettings, setIsLoadingSettings] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Company Profile State
-  const [companyName, setCompanyName] = useState('AVIO CLOUD (PTY) LTD');
-  const [companyRegistration, setCompanyRegistration] = useState('2024/859421/07');
-  const [taxNumber, setTaxNumber] = useState('4890283741');
+  // Authoritative Company Profile State (verified channels only by default)
+  const [companyName, setCompanyName] = useState('AVIO CLOUD');
+  const [legalEntityName, setLegalEntityName] = useState('');
+  const [companyRegistration, setCompanyRegistration] = useState('');
   const [supportEmail, setSupportEmail] = useState('hello@aviocloud.space');
-  const [billingEmail, setBillingEmail] = useState('billing@aviocloud.space');
-  const [phone, setPhone] = useState('+27 74 815 0816');
-  const [address, setAddress] = useState('Fourways, Johannesburg, 2191, South Africa');
-  const [websiteUrl, setWebsiteUrl] = useState('https://aviocloud.space');
-  const [bankName, setBankName] = useState('First National Bank (FNB)');
-  const [bankAccountHolder, setBankAccountHolder] = useState('AVIO CLOUD PTY LTD');
-  const [bankAccountNumber, setBankAccountNumber] = useState('62891234567');
-  const [bankBranchCode, setBankBranchCode] = useState('250655');
+  const [billingEmail, setBillingEmail] = useState('');
+  const [phone, setPhone] = useState('0692410916');
+  const [physicalAddress, setPhysicalAddress] = useState('');
+  const [postalAddress, setPostalAddress] = useState('');
+  const [websiteUrl, setWebsiteUrl] = useState('');
+
+  // Central VAT Policy State
+  const [vatEnabled, setVatEnabled] = useState(false);
+  const [vatRegistrationNumber, setVatRegistrationNumber] = useState('');
+  const [vatEffectiveDate, setVatEffectiveDate] = useState('');
+  const [defaultVatRatePercent, setDefaultVatRatePercent] = useState('15');
+  const [taxPolicy, setTaxPolicy] = useState<EffectiveTaxPolicy | null>(null);
+
+  // Invoice Defaults State
+  const [invoicePrefix, setInvoicePrefix] = useState('INV');
+  const [defaultPaymentTerms, setDefaultPaymentTerms] = useState('Due on Receipt');
+  const [defaultInvoiceNotes, setDefaultInvoiceNotes] = useState('');
+
+  // Optional EFT Banking State (blank until configured by admin)
+  const [bankName, setBankName] = useState('');
+  const [bankAccountHolder, setBankAccountHolder] = useState('');
+  const [bankAccountNumber, setBankAccountNumber] = useState('');
+  const [bankBranchCode, setBankBranchCode] = useState('');
+  const [bankAccountType, setBankAccountType] = useState('');
 
   // Notification Preferences
   const [notifyNewLeads, setNotifyNewLeads] = useState(true);
@@ -54,59 +74,123 @@ export function AdminSettingsHub() {
   const [ipRestrictionEnabled, setIpRestrictionEnabled] = useState(false);
   const [allowedIps, setAllowedIps] = useState('');
 
-  // Load initial company profile from localStorage or backend if available
+  const applySettingsPayload = (s: any, policy?: EffectiveTaxPolicy | null) => {
+    if (!s) return;
+    setCompanyName(s.companyName || 'AVIO CLOUD');
+    setLegalEntityName(s.legalEntityName || '');
+    setCompanyRegistration(s.companyRegistrationNumber || '');
+    setSupportEmail(s.supportEmail || 'hello@aviocloud.space');
+    setBillingEmail(s.billingEmail || '');
+    setPhone(s.supportPhone || '0692410916');
+    setPhysicalAddress(s.physicalAddress || '');
+    setPostalAddress(s.postalAddress || '');
+    setWebsiteUrl(s.websiteUrl || '');
+    setVatEnabled(Boolean(s.vatEnabled));
+    setVatRegistrationNumber(s.vatRegistrationNumber || '');
+    setVatEffectiveDate(s.vatEffectiveDate || '');
+    setDefaultVatRatePercent(
+      s.defaultVatRatePercent !== undefined && s.defaultVatRatePercent !== null
+        ? String(s.defaultVatRatePercent)
+        : '15'
+    );
+    setInvoicePrefix(s.invoicePrefix || 'INV');
+    setDefaultPaymentTerms(s.defaultPaymentTerms || 'Due on Receipt');
+    setDefaultInvoiceNotes(s.defaultInvoiceNotes || '');
+    setBankName(s.bankName || '');
+    setBankAccountHolder(s.bankAccountHolder || '');
+    setBankAccountNumber(s.bankAccountNumber || '');
+    setBankBranchCode(s.bankBranchCode || '');
+    setBankAccountType(s.bankAccountType || '');
+    if (policy) {
+      setTaxPolicy(policy);
+    }
+  };
+
   useEffect(() => {
-    const saved = localStorage.getItem('avio_admin_company_profile');
-    if (saved) {
+    if (!token) {
+      setIsLoadingSettings(false);
+      return;
+    }
+    let cancelled = false;
+    async function loadCompanySettings() {
+      setIsLoadingSettings(true);
       try {
-        const p = JSON.parse(saved);
-        if (p.companyName) setCompanyName(p.companyName);
-        if (p.companyRegistration) setCompanyRegistration(p.companyRegistration);
-        if (p.taxNumber) setTaxNumber(p.taxNumber);
-        if (p.supportEmail) setSupportEmail(p.supportEmail);
-        if (p.billingEmail) setBillingEmail(p.billingEmail);
-        if (p.phone) setPhone(p.phone);
-        if (p.address) setAddress(p.address);
-        if (p.websiteUrl) setWebsiteUrl(p.websiteUrl);
-        if (p.bankName) setBankName(p.bankName);
-        if (p.bankAccountHolder) setBankAccountHolder(p.bankAccountHolder);
-        if (p.bankAccountNumber) setBankAccountNumber(p.bankAccountNumber);
-        if (p.bankBranchCode) setBankBranchCode(p.bankBranchCode);
-      } catch (e) {
-        console.error('Failed to parse saved company profile', e);
+        const res = await fetch('/api/portal/admin/company-settings', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!cancelled && res.ok && json.success && json.settings) {
+          applySettingsPayload(json.settings, json.taxPolicy || null);
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          setErrorMessage(err?.message || 'Unable to load central company & tax settings.');
+        }
+      } finally {
+        if (!cancelled) setIsLoadingSettings(false);
       }
     }
-  }, []);
+    loadCompanySettings();
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
-  const handleSaveCompanyProfile = (e: React.FormEvent) => {
+  const handleSaveCompanyProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
     setSuccessMessage(null);
     setErrorMessage(null);
 
-    try {
-      const profile = {
-        companyName,
-        companyRegistration,
-        taxNumber,
-        supportEmail,
-        billingEmail,
-        phone,
-        address,
-        websiteUrl,
-        bankName,
-        bankAccountHolder,
-        bankAccountNumber,
-        bankBranchCode,
-      };
-      localStorage.setItem('avio_admin_company_profile', JSON.stringify(profile));
-      setTimeout(() => {
-        setIsSaving(false);
-        setSuccessMessage('Company profile and banking details successfully updated across invoices and client portal.');
-      }, 500);
-    } catch (err: any) {
+    if (vatEnabled && (!vatRegistrationNumber.trim() || !vatEffectiveDate.trim())) {
       setIsSaving(false);
-      setErrorMessage(err.message || 'Failed to save company profile.');
+      setErrorMessage('VAT registration number and VAT effective date are both required before enabling VAT.');
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/portal/admin/company-settings', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          companyName: companyName.trim() || 'AVIO CLOUD',
+          legalEntityName: legalEntityName.trim() || null,
+          companyRegistrationNumber: companyRegistration.trim() || null,
+          supportEmail: supportEmail.trim(),
+          billingEmail: billingEmail.trim() || null,
+          supportPhone: phone.trim(),
+          physicalAddress: physicalAddress.trim() || null,
+          postalAddress: postalAddress.trim() || null,
+          websiteUrl: websiteUrl.trim() || null,
+          vatEnabled,
+          vatRegistrationNumber: vatRegistrationNumber.trim() || null,
+          vatEffectiveDate: vatEffectiveDate.trim() || null,
+          defaultVatRatePercent: Number(defaultVatRatePercent),
+          invoicePrefix: invoicePrefix.trim() || 'INV',
+          defaultPaymentTerms: defaultPaymentTerms.trim() || 'Due on Receipt',
+          defaultInvoiceNotes: defaultInvoiceNotes.trim() || null,
+          bankName: bankName.trim() || null,
+          bankAccountHolder: bankAccountHolder.trim() || null,
+          bankAccountNumber: bankAccountNumber.trim() || null,
+          bankBranchCode: bankBranchCode.trim() || null,
+          bankAccountType: bankAccountType.trim() || null,
+        }),
+      });
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Failed to save central company & VAT configuration.');
+      }
+
+      applySettingsPayload(json.settings, json.taxPolicy || null);
+      setSuccessMessage(json.message || 'Central company profile and VAT settings saved.');
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Failed to save central company settings.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -130,6 +214,12 @@ export function AdminSettingsHub() {
     }, 400);
   };
 
+  const vatPolicyBadgeText = taxPolicy?.vatActive
+    ? `VAT ACTIVE (${taxPolicy.effectiveVatRatePercent}%)`
+    : taxPolicy?.reason === 'BEFORE_EFFECTIVE_DATE'
+      ? `SCHEDULED FOR ${taxPolicy.vatEffectiveDate} (0% UNTIL THEN)`
+      : 'VAT INACTIVE (0% CHARGED)';
+
   return (
     <div className="flex flex-col gap-6 max-w-5xl">
       {/* Settings Navigation Tabs */}
@@ -146,7 +236,7 @@ export function AdminSettingsHub() {
           }`}
         >
           <Building2 className="w-3.5 h-3.5" />
-          <span>Company & Invoicing Profile</span>
+          <span>Company, VAT & Banking</span>
         </button>
 
         <button
@@ -235,7 +325,7 @@ export function AdminSettingsHub() {
         </div>
       )}
 
-      {/* TAB 1: COMPANY & INVOICING PROFILE */}
+      {/* TAB 1: COMPANY, VAT & BANKING PROFILE */}
       {activeTab === 'company' && (
         <div className="flex flex-col gap-6">
           <div className={`p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
@@ -246,7 +336,7 @@ export function AdminSettingsHub() {
               <div>
                 <h3 className="text-sm font-bold">Service & Package Pricing Manager</h3>
                 <p className="text-xs opacity-65 mt-0.5">
-                  Configure authoritative package pricing, VAT rates, billing intervals, and public checkout availability in Supabase.
+                  Configure authoritative package pricing, billing intervals, and public checkout availability in Supabase.
                 </p>
               </div>
             </div>
@@ -260,171 +350,329 @@ export function AdminSettingsHub() {
             </button>
           </div>
 
-          <form onSubmit={handleSaveCompanyProfile} className="flex flex-col gap-6">
-          <div className={`p-6 rounded-2xl border flex flex-col gap-5 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
-            <div>
-              <h3 className="text-base font-bold">Company Profile & Legal Details</h3>
-              <p className="text-xs opacity-60 mt-0.5">
-                These details appear on all client invoices, payment requests, legal notices, and portal headers.
-              </p>
+          {isLoadingSettings ? (
+            <div className="p-8 rounded-2xl border border-inherit flex items-center justify-center gap-2 text-xs opacity-70">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Loading central company and VAT settings...</span>
             </div>
+          ) : (
+            <form onSubmit={handleSaveCompanyProfile} className="flex flex-col gap-6">
+              {/* Central VAT Engine Card */}
+              <div className={`p-6 rounded-2xl border flex flex-col gap-5 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${taxPolicy?.vatActive ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`}>
+                      <Receipt className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold">Central VAT & Tax Engine</h3>
+                      <p className="text-xs opacity-65 mt-0.5">
+                        VAT stays disabled across invoices, checkout, and renewals until registered VAT credentials and the effective date are active.
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold uppercase tracking-wider ${
+                      taxPolicy?.vatActive
+                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                    }`}
+                  >
+                    {vatPolicyBadgeText}
+                  </span>
+                </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Company Registered Name</label>
-                <input
-                  type="text"
-                  required
-                  value={companyName}
-                  onChange={(e) => setCompanyName(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
-                />
+                {!taxPolicy?.vatActive && (
+                  <div className="p-3.5 rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs flex items-start gap-2.5">
+                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div>
+                      VAT is currently inactive. Invoices, service packages, onboarding checkouts, and monthly renewals charge <strong>0% VAT</strong> until VAT is enabled with a verified VAT number and effective registration date.
+                    </div>
+                  </div>
+                )}
+
+                <label className="flex items-center justify-between p-3.5 rounded-xl border border-inherit bg-neutral-500/5 cursor-pointer text-xs">
+                  <div className="flex flex-col">
+                    <span className="font-bold">Enable South African VAT Collection</span>
+                    <span className="opacity-65 text-[11px]">
+                      Requires both a SARS VAT registration number and an effective VAT registration date.
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={vatEnabled}
+                    onChange={(e) => setVatEnabled(e.target.checked)}
+                    className="w-4 h-4 cursor-pointer"
+                  />
+                </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">
+                      VAT Registration Number {vatEnabled && <span className="text-red-500">*</span>}
+                    </label>
+                    <input
+                      type="text"
+                      value={vatRegistrationNumber}
+                      onChange={(e) => setVatRegistrationNumber(e.target.value)}
+                      placeholder="Leave blank until VAT registered"
+                      className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">
+                      VAT Effective Date {vatEnabled && <span className="text-red-500">*</span>}
+                    </label>
+                    <input
+                      type="date"
+                      value={vatEffectiveDate}
+                      onChange={(e) => setVatEffectiveDate(e.target.value)}
+                      className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">
+                      Standard VAT Rate (%)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="100"
+                      value={defaultVatRatePercent}
+                      onChange={(e) => setDefaultVatRatePercent(e.target.value)}
+                      className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Registration Number</label>
-                <input
-                  type="text"
-                  required
-                  value={companyRegistration}
-                  onChange={(e) => setCompanyRegistration(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
-                />
+              {/* Company Profile & Contact Details */}
+              <div className={`p-6 rounded-2xl border flex flex-col gap-5 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
+                <div>
+                  <h3 className="text-base font-bold">Company Identity & Verified Contact Channels</h3>
+                  <p className="text-xs opacity-60 mt-0.5">
+                    Populated across generated invoices, receipts, and portal communications. Unverified corporate fields remain blank until configured.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Trading / Display Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Legal Entity Name (Optional)</label>
+                    <input
+                      type="text"
+                      value={legalEntityName}
+                      onChange={(e) => setLegalEntityName(e.target.value)}
+                      placeholder="Leave blank if unverified"
+                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">CIPC Registration Number (Optional)</label>
+                    <input
+                      type="text"
+                      value={companyRegistration}
+                      onChange={(e) => setCompanyRegistration(e.target.value)}
+                      placeholder="Leave blank if unverified"
+                      className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Official Website URL (Optional)</label>
+                    <input
+                      type="url"
+                      value={websiteUrl}
+                      onChange={(e) => setWebsiteUrl(e.target.value)}
+                      placeholder="https://aviocloud.space"
+                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Support Email Address</label>
+                    <input
+                      type="email"
+                      required
+                      value={supportEmail}
+                      onChange={(e) => setSupportEmail(e.target.value)}
+                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Billing Email Address (Optional)</label>
+                    <input
+                      type="email"
+                      value={billingEmail}
+                      onChange={(e) => setBillingEmail(e.target.value)}
+                      placeholder="Defaults to support email on invoices"
+                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">WhatsApp / Contact Phone</label>
+                    <input
+                      type="text"
+                      required
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Physical Address (Optional)</label>
+                    <input
+                      type="text"
+                      value={physicalAddress}
+                      onChange={(e) => setPhysicalAddress(e.target.value)}
+                      placeholder="Leave blank if unverified"
+                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 sm:col-span-2">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Postal Address (Optional)</label>
+                    <input
+                      type="text"
+                      value={postalAddress}
+                      onChange={(e) => setPostalAddress(e.target.value)}
+                      placeholder="Leave blank if unverified"
+                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">VAT / Tax Number</label>
-                <input
-                  type="text"
-                  value={taxNumber}
-                  onChange={(e) => setTaxNumber(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
-                />
+              {/* Invoice Defaults & Optional EFT Banking */}
+              <div className={`p-6 rounded-2xl border flex flex-col gap-5 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
+                <div>
+                  <h3 className="text-base font-bold">Invoice Defaults & EFT Banking Details (Optional)</h3>
+                  <p className="text-xs opacity-60 mt-0.5">
+                    Leave banking fields blank until verified. Invoices only display EFT account details when explicitly configured here.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Invoice Number Prefix</label>
+                    <input
+                      type="text"
+                      required
+                      value={invoicePrefix}
+                      onChange={(e) => setInvoicePrefix(e.target.value)}
+                      className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 sm:col-span-2">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Default Payment Terms</label>
+                    <input
+                      type="text"
+                      value={defaultPaymentTerms}
+                      onChange={(e) => setDefaultPaymentTerms(e.target.value)}
+                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Bank Name</label>
+                    <input
+                      type="text"
+                      value={bankName}
+                      onChange={(e) => setBankName(e.target.value)}
+                      placeholder="Unconfigured"
+                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Account Holder Name</label>
+                    <input
+                      type="text"
+                      value={bankAccountHolder}
+                      onChange={(e) => setBankAccountHolder(e.target.value)}
+                      placeholder="Unconfigured"
+                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Account Number</label>
+                    <input
+                      type="text"
+                      value={bankAccountNumber}
+                      onChange={(e) => setBankAccountNumber(e.target.value)}
+                      placeholder="Unconfigured"
+                      className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Branch Code</label>
+                    <input
+                      type="text"
+                      value={bankBranchCode}
+                      onChange={(e) => setBankBranchCode(e.target.value)}
+                      placeholder="Unconfigured"
+                      className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Account Type</label>
+                    <input
+                      type="text"
+                      value={bankAccountType}
+                      onChange={(e) => setBankAccountType(e.target.value)}
+                      placeholder="e.g. Business Cheque Account"
+                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Default Client Notes</label>
+                    <input
+                      type="text"
+                      value={defaultInvoiceNotes}
+                      onChange={(e) => setDefaultInvoiceNotes(e.target.value)}
+                      placeholder="Optional footer payment instructions"
+                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Official Website URL</label>
-                <input
-                  type="url"
-                  value={websiteUrl}
-                  onChange={(e) => setWebsiteUrl(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
-                />
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="px-6 py-3 rounded-xl font-bold bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-black text-xs uppercase tracking-wider flex items-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  <span>Save Company & Tax Settings</span>
+                </button>
               </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Support Email Address</label>
-                <input
-                  type="email"
-                  required
-                  value={supportEmail}
-                  onChange={(e) => setSupportEmail(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Billing Email Address</label>
-                <input
-                  type="email"
-                  required
-                  value={billingEmail}
-                  onChange={(e) => setBillingEmail(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Contact Phone / WhatsApp</label>
-                <input
-                  type="text"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Physical / Postal Address</label>
-                <input
-                  type="text"
-                  required
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Bank Account Details for Invoices */}
-          <div className={`p-6 rounded-2xl border flex flex-col gap-5 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
-            <div>
-              <h3 className="text-base font-bold">Default Bank Account (EFT Instructions)</h3>
-              <p className="text-xs opacity-60 mt-0.5">
-                Displayed on invoices when manual EFT bank transfer is selected by clients.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Bank Name</label>
-                <input
-                  type="text"
-                  required
-                  value={bankName}
-                  onChange={(e) => setBankName(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Account Holder Name</label>
-                <input
-                  type="text"
-                  required
-                  value={bankAccountHolder}
-                  onChange={(e) => setBankAccountHolder(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Account Number</label>
-                <input
-                  type="text"
-                  required
-                  value={bankAccountNumber}
-                  onChange={(e) => setBankAccountNumber(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Branch Code</label>
-                <input
-                  type="text"
-                  required
-                  value={bankBranchCode}
-                  onChange={(e) => setBankBranchCode(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="px-6 py-3 rounded-xl font-bold bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-black text-xs uppercase tracking-wider flex items-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
-            >
-              {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              <span>Save Company Profile</span>
-            </button>
-          </div>
-          </form>
+            </form>
+          )}
         </div>
       )}
 

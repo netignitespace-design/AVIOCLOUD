@@ -19,6 +19,7 @@ import { useRouter } from '../router/RouterContext';
 import { OnboardingModalShell } from './OnboardingModalShell';
 import { getStoredReferralCode } from '../lib/referral';
 import type { ServicePackage, ServicePackageBillingInterval } from '../portal/types';
+import { calculateVatCentsBigInt, parseVatBasisPoints } from '@/shared/financialMath';
 
 export interface ManagementOnboardingModalProps {
   isOpen: boolean;
@@ -53,7 +54,7 @@ const CUSTOM_QUOTE_OPTION: OnboardingPackageOption = {
   description:
     'Tell us about your digital infrastructure and we will advise on the ideal management tier.',
   subtotalCents: 0,
-  vatRate: 15,
+  vatRate: 0,
   vatAmountCents: 0,
   totalAmountCents: 0,
   billingInterval: 'monthly',
@@ -67,8 +68,8 @@ const CUSTOM_QUOTE_OPTION: OnboardingPackageOption = {
 
 function calculateVatCentsFromRate(subtotalCents: number, vatRate: number): number {
   const safeSubtotal = Math.max(0, Math.round(subtotalCents));
-  const vatBasisPoints = Math.max(0, Math.round(vatRate * 100));
-  return Math.round((safeSubtotal * vatBasisPoints) / 10000);
+  const parsed = parseVatBasisPoints(vatRate, 0);
+  return calculateVatCentsBigInt(safeSubtotal, parsed.valid ? parsed.bps : 0);
 }
 
 function formatZar(cents: number, decimals = 2): string {
@@ -252,7 +253,7 @@ export function ManagementOnboardingModal({
           .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
           .map((pkg) => {
             const subtotal = Number(pkg.subtotalCents || 0);
-            const rate = Number(pkg.vatRate ?? 15);
+            const rate = Number(pkg.vatRate ?? 0);
             const vatCents = calculateVatCentsFromRate(subtotal, rate);
             const total =
               typeof pkg.totalCents === 'number' && pkg.totalCents >= 0
@@ -1005,7 +1006,7 @@ export function ManagementOnboardingModal({
                                 ? 'bespoke'
                                 : pkg.vatRate > 0
                                   ? `+ ${pkg.vatRate}% VAT`
-                                  : '0% VAT exempt'}
+                                  : 'No VAT charged'}
                             </div>
                           </div>
                         </div>
@@ -1412,46 +1413,68 @@ export function ManagementOnboardingModal({
                     </button>
                   </div>
 
-                  <div className="space-y-1.5 p-3 rounded-xl bg-light-bg dark:bg-[#0C1421] border border-light-border dark:border-[#526984]/40">
-                    <div className="flex items-center justify-between">
-                      <span className="text-light-text-secondary dark:text-[#AAB7C7]">Bank:</span>
-                      <span className="font-semibold text-light-text dark:text-[#F1F4F8]">
-                        First National Bank (FNB)
-                      </span>
+                  {createdInvoice?.bankingDetails?.bankName && createdInvoice?.bankingDetails?.accountNumber ? (
+                    <div className="space-y-1.5 p-3 rounded-xl bg-light-bg dark:bg-[#0C1421] border border-light-border dark:border-[#526984]/40">
+                      <div className="flex items-center justify-between">
+                        <span className="text-light-text-secondary dark:text-[#AAB7C7]">Bank:</span>
+                        <span className="font-semibold text-light-text dark:text-[#F1F4F8]">
+                          {createdInvoice.bankingDetails.bankName}
+                        </span>
+                      </div>
+                      {createdInvoice.bankingDetails.accountHolder && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-light-text-secondary dark:text-[#AAB7C7]">
+                            Account Holder:
+                          </span>
+                          <span className="font-semibold text-light-text dark:text-[#F1F4F8]">
+                            {createdInvoice.bankingDetails.accountHolder}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between">
+                        <span className="text-light-text-secondary dark:text-[#AAB7C7]">
+                          Account Number:
+                        </span>
+                        <span className="font-mono font-bold text-light-text dark:text-[#F1F4F8]">
+                          {createdInvoice.bankingDetails.accountNumber}
+                        </span>
+                      </div>
+                      {createdInvoice.bankingDetails.branchCode && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-light-text-secondary dark:text-[#AAB7C7]">
+                            Branch Code:
+                          </span>
+                          <span className="font-mono text-light-text dark:text-[#F1F4F8]">
+                            {createdInvoice.bankingDetails.branchCode}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between pt-1 border-t border-light-border dark:border-[#526984]/30">
+                        <span className="text-light-text-secondary dark:text-[#AAB7C7]">
+                          Payment Reference:
+                        </span>
+                        <span className="font-mono font-bold text-[#FF5A1F]">
+                          {createdInvoice?.invoiceNumber ||
+                            createdInvoice?.invoice_number ||
+                            'INV-2026-XXXX'}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-light-text-secondary dark:text-[#AAB7C7]">
-                        Account Holder:
-                      </span>
-                      <span className="font-semibold text-light-text dark:text-[#F1F4F8]">
-                        AVIO CLOUD (PTY) LTD
-                      </span>
+                  ) : (
+                    <div className="space-y-2 p-3 rounded-xl bg-light-bg dark:bg-[#0C1421] border border-light-border dark:border-[#526984]/40">
+                      <p className="text-[11px] text-light-text-secondary dark:text-[#AAB7C7] leading-relaxed">
+                        Your invoice has been reserved under reference{' '}
+                        <span className="font-mono font-bold text-[#FF5A1F]">
+                          {createdInvoice?.invoiceNumber ||
+                            createdInvoice?.invoice_number ||
+                            'PENDING'}
+                        </span>
+                        . Request our EFT banking schedule via{' '}
+                        <strong className="font-mono">hello@aviocloud.space</strong> or WhatsApp{' '}
+                        <strong className="font-mono">0692410916</strong>, or use Card payment above for instant automated settlement.
+                      </p>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-light-text-secondary dark:text-[#AAB7C7]">
-                        Account Number:
-                      </span>
-                      <span className="font-mono font-bold text-light-text dark:text-[#F1F4F8]">
-                        62849102914
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-light-text-secondary dark:text-[#AAB7C7]">
-                        Branch Code:
-                      </span>
-                      <span className="font-mono text-light-text dark:text-[#F1F4F8]">250655</span>
-                    </div>
-                    <div className="flex items-center justify-between pt-1 border-t border-light-border dark:border-[#526984]/30">
-                      <span className="text-light-text-secondary dark:text-[#AAB7C7]">
-                        Payment Reference:
-                      </span>
-                      <span className="font-mono font-bold text-[#FF5A1F]">
-                        {createdInvoice?.invoiceNumber ||
-                          createdInvoice?.invoice_number ||
-                          'INV-2026-XXXX'}
-                      </span>
-                    </div>
-                  </div>
+                  )}
 
                   <p className="text-[11px] text-light-text-secondary dark:text-[#AAB7C7] leading-relaxed">
                     Please use your invoice number as the bank payment reference. Your invoice and

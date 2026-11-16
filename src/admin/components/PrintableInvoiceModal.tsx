@@ -18,11 +18,25 @@ export function PrintableInvoiceModal({ invoice, onClose, onRecordPayment }: Pri
 
   const isPaid = invoice.status === 'Paid';
   const isPartiallyPaid = invoice.status === 'Partially Paid';
+  const isRefundedOrSuperseded = invoice.status === 'Refunded' || invoice.status === 'Superseded';
   const remainingRands = (invoice.remainingBalanceCents ?? Math.round(invoice.totalAmount * 100)) / 100;
   const paidRands = (invoice.amountPaidCents ?? (isPaid ? Math.round(invoice.totalAmount * 100) : 0)) / 100;
   const totalRands = (invoice.totalAmountCents ?? Math.round(invoice.totalAmount * 100)) / 100;
   const subtotalRands = (invoice.subtotalCents ?? Math.round(invoice.subtotal * 100)) / 100;
   const vatRands = (invoice.vatAmountCents ?? Math.round(invoice.vatAmount * 100)) / 100;
+  const effectiveVatRatePercent = invoice.vatRatePercent ?? 0;
+
+  const snap = invoice.taxSnapshot || null;
+  const companyTitle = snap?.companyName || 'AVIO CLOUD';
+  const legalParts = [
+    snap?.legalEntityName,
+    snap?.companyRegistrationNumber ? `Reg: ${snap.companyRegistrationNumber}` : null,
+    snap?.vatEnabled && snap?.vatRegistrationNumber ? `VAT: ${snap.vatRegistrationNumber}` : null,
+  ].filter(Boolean);
+  const contactEmail = snap?.billingEmail || snap?.supportEmail || 'hello@aviocloud.space';
+  const contactPhone = snap?.supportPhone || '0692410916';
+  const hasConfiguredBank = Boolean(invoice.bankingDetails?.bankName && invoice.bankingDetails?.accountNumber);
+  const isTaxInvoice = Boolean(invoice.vatEnabled || (snap?.vatEnabled && effectiveVatRatePercent > 0));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-xs overflow-y-auto">
@@ -39,7 +53,7 @@ export function PrintableInvoiceModal({ invoice, onClose, onRecordPayment }: Pri
         >
           <div className="flex items-center gap-2">
             <span className="text-xs font-mono uppercase tracking-wider font-semibold opacity-70">
-              Tax Invoice Preview
+              {isTaxInvoice ? 'Tax Invoice Preview' : 'Invoice Preview'}
             </span>
             <span
               className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase font-semibold ${
@@ -47,6 +61,8 @@ export function PrintableInvoiceModal({ invoice, onClose, onRecordPayment }: Pri
                   ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                   : isPartiallyPaid
                   ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
+                  : isRefundedOrSuperseded
+                  ? 'bg-zinc-500/20 text-zinc-500 dark:text-zinc-300'
                   : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
               }`}
             >
@@ -55,18 +71,23 @@ export function PrintableInvoiceModal({ invoice, onClose, onRecordPayment }: Pri
           </div>
 
           <div className="flex items-center gap-2">
-            {onRecordPayment && remainingRands > 0 && invoice.status !== 'Void' && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onRecordPayment(invoice);
-                }}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
-              >
-                Record EFT Payment
-              </button>
-            )}
+            {onRecordPayment &&
+              remainingRands > 0 &&
+              invoice.status !== 'Void' &&
+              invoice.status !== 'Refunded' &&
+              invoice.status !== 'Superseded' &&
+              !invoice.supersededByInvoiceId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onRecordPayment(invoice);
+                  }}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+                >
+                  Record EFT Payment
+                </button>
+              )}
             <button
               type="button"
               onClick={handlePrint}
@@ -95,22 +116,27 @@ export function PrintableInvoiceModal({ invoice, onClose, onRecordPayment }: Pri
           <div className="flex flex-col sm:flex-row justify-between items-start gap-6 border-b pb-8 border-neutral-200 dark:border-neutral-800">
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xl font-bold tracking-tight">AVIO CLOUD</span>
+                <span className="text-xl font-bold tracking-tight">{companyTitle}</span>
               </div>
               <p className="text-xs opacity-70 mt-1 max-w-xs leading-relaxed">
-                Cloud Architecture, Web Development & Managed Infrastructure
+                Cloud Architecture, Web Development &amp; Managed Infrastructure
               </p>
-              <p className="text-[11px] font-mono opacity-60 mt-2">
-                AVIO CLOUD (PTY) LTD &bull; Reg: 2024/849102/07 &bull; VAT: ZA4829104928
+              {legalParts.length > 0 && (
+                <p className="text-[11px] font-mono opacity-60 mt-2">{legalParts.join(' • ')}</p>
+              )}
+              {snap?.physicalAddress && (
+                <p className="text-[11px] font-mono opacity-60">{snap.physicalAddress}</p>
+              )}
+              <p className="text-[11px] font-mono opacity-60 mt-1">
+                {contactEmail} &bull; {contactPhone}
+                {snap?.websiteUrl ? ` • ${snap.websiteUrl.replace(/^https?:\/\//, '')}` : ''}
               </p>
-              <p className="text-[11px] font-mono opacity-60">
-                Sandton City Office Tower, 5th Floor, Sandton, Johannesburg
-              </p>
-              <p className="text-[11px] font-mono opacity-60">billing@aviocloud.co.za &bull; www.aviocloud.co.za</p>
             </div>
 
             <div className="sm:text-right flex flex-col sm:items-end">
-              <span className="text-2xl font-bold tracking-tight">TAX INVOICE</span>
+              <span className="text-2xl font-bold tracking-tight">
+                {isTaxInvoice ? 'TAX INVOICE' : 'INVOICE'}
+              </span>
               <span className="text-sm font-mono font-bold mt-1 text-emerald-600 dark:text-emerald-400">
                 {invoice.invoiceNumber}
               </span>
@@ -125,7 +151,7 @@ export function PrintableInvoiceModal({ invoice, onClose, onRecordPayment }: Pri
                 </div>
                 <div>
                   <span className="opacity-60">Terms: </span>
-                  <span>{invoice.paymentTerms || 'Net 15 Days'}</span>
+                  <span>{invoice.paymentTerms || 'Due on Receipt'}</span>
                 </div>
               </div>
             </div>
@@ -193,7 +219,7 @@ export function PrintableInvoiceModal({ invoice, onClose, onRecordPayment }: Pri
                 ) : (
                   <tr>
                     <td colSpan={4} className="py-4 text-center opacity-60">
-                      Standard Professional Web & Infrastructure Services
+                      Standard Professional Web &amp; Infrastructure Services
                     </td>
                   </tr>
                 )}
@@ -205,34 +231,48 @@ export function PrintableInvoiceModal({ invoice, onClose, onRecordPayment }: Pri
           <div className="flex flex-col sm:flex-row justify-between items-start gap-6">
             <div className="text-xs max-w-sm flex flex-col gap-2">
               <span className="font-mono text-[10px] uppercase tracking-wider font-semibold opacity-60">
-                Banking & Payment Instructions
+                Banking &amp; Payment Instructions
               </span>
-              <div className="p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-500/5 font-mono text-[11px] flex flex-col gap-1">
-                <div>
-                  <span className="opacity-60">Bank: </span>
-                  <span className="font-semibold">{invoice.bankingDetails?.bankName || 'First National Bank (FNB)'}</span>
+              {hasConfiguredBank ? (
+                <div className="p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-500/5 font-mono text-[11px] flex flex-col gap-1">
+                  <div>
+                    <span className="opacity-60">Bank: </span>
+                    <span className="font-semibold">{invoice.bankingDetails?.bankName}</span>
+                  </div>
+                  {invoice.bankingDetails?.accountHolder && (
+                    <div>
+                      <span className="opacity-60">Account Holder: </span>
+                      <span className="font-semibold">{invoice.bankingDetails.accountHolder}</span>
+                    </div>
+                  )}
+                  <div>
+                    <span className="opacity-60">Account Number: </span>
+                    <span className="font-semibold">{invoice.bankingDetails?.accountNumber}</span>
+                  </div>
+                  {invoice.bankingDetails?.branchCode && (
+                    <div>
+                      <span className="opacity-60">Branch Code: </span>
+                      <span>{invoice.bankingDetails.branchCode}</span>
+                    </div>
+                  )}
+                  <div>
+                    <span className="opacity-60">Mandatory Reference: </span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                      {invoice.bankingDetails?.paymentReference || invoice.invoiceNumber}
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <span className="opacity-60">Account Holder: </span>
-                  <span className="font-semibold">{invoice.bankingDetails?.accountHolder || 'AVIO CLOUD (PTY) LTD'}</span>
-                </div>
-                <div>
-                  <span className="opacity-60">Account Number: </span>
-                  <span className="font-semibold">{invoice.bankingDetails?.accountNumber || '62849102914'}</span>
-                </div>
-                <div>
-                  <span className="opacity-60">Branch Code: </span>
-                  <span>{invoice.bankingDetails?.branchCode || '250655'}</span>
-                </div>
-                <div>
-                  <span className="opacity-60">Mandatory Reference: </span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">
+              ) : (
+                <div className="p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-500/5 text-[11px] leading-relaxed">
+                  Direct EFT banking details have not been published yet. Please pay online via Paystack or request EFT banking instructions from{' '}
+                  <span className="font-mono font-semibold">{contactEmail}</span> quoting reference{' '}
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
                     {invoice.bankingDetails?.paymentReference || invoice.invoiceNumber}
-                  </span>
+                  </span>.
                 </div>
-              </div>
+              )}
               <p className="text-[10px] opacity-60 mt-1">
-                Please email proof of payment to <span className="font-mono font-semibold">billing@aviocloud.co.za</span> for immediate automated reconciliation.
+                Please email proof of payment to <span className="font-mono font-semibold">{contactEmail}</span> for reconciliation.
               </p>
             </div>
 
@@ -244,7 +284,7 @@ export function PrintableInvoiceModal({ invoice, onClose, onRecordPayment }: Pri
                 </span>
               </div>
               <div className="flex justify-between py-1 border-b border-inherit">
-                <span className="opacity-70">VAT ({invoice.vatRatePercent ?? 15}%)</span>
+                <span className="opacity-70">VAT ({effectiveVatRatePercent}%)</span>
                 <span className="font-mono font-medium">
                   R {vatRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
@@ -276,7 +316,7 @@ export function PrintableInvoiceModal({ invoice, onClose, onRecordPayment }: Pri
 
           {/* Footer Notes */}
           <div className="pt-6 border-t border-neutral-200 dark:border-neutral-800 text-[10px] opacity-60 flex flex-col sm:flex-row justify-between gap-2">
-            <span>AVIO CLOUD Enterprise Solutions &bull; Invoicing & Billing Engine</span>
+            <span>{companyTitle} &bull; Invoicing &amp; Billing Engine</span>
             <span>Generated electronically &bull; Authorized Financial Record</span>
           </div>
         </div>

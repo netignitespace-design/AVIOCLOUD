@@ -158,7 +158,7 @@ async function runTests() {
 
     // 7. Supabase Auth UID linking verification
     console.log('\n--- 6. Auth UID Linking Verification ---');
-    const testSbUid = 'usr_sb_auth_99182a';
+    const testSbUid = `usr_sb_auth_${ts}`;
     const linkResult = dbManager.linkAffiliateUserId(approvedAff.affiliate!.id, testSbUid);
     assert(linkResult === true, 'linkAffiliateUserId returns true when associating UID');
     const linkedAff = dbManager.getAffiliateByUserId(testSbUid);

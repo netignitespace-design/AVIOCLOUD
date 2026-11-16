@@ -159,6 +159,23 @@ export interface InvoiceLineItem {
   total?: number;
 }
 
+export interface InvoiceTaxSnapshot {
+  vatEnabled?: boolean;
+  effectiveVatRateBps?: number;
+  effectiveVatRatePercent?: number;
+  vatRegistrationNumber?: string | null;
+  vatEffectiveDate?: string | null;
+  policyAppliedDate?: string | null;
+  companyName?: string | null;
+  legalEntityName?: string | null;
+  companyRegistrationNumber?: string | null;
+  physicalAddress?: string | null;
+  billingEmail?: string | null;
+  supportEmail?: string | null;
+  supportPhone?: string | null;
+  websiteUrl?: string | null;
+}
+
 export interface ClientInvoice {
   id: string;
   clientId: string;
@@ -171,20 +188,25 @@ export interface ClientInvoice {
   currency: 'ZAR';
   items: InvoiceLineItem[];
   subtotalCents: number;
+  vatEnabled?: boolean;
+  vatRateBps?: number;
   vatRatePercent: number;
   vatAmountCents: number;
   totalAmountCents: number;
   amountPaidCents: number;
   remainingBalanceCents: number;
-  status: 'Draft' | 'Sent' | 'Partially Paid' | 'Paid' | 'Overdue' | 'Void';
+  status: 'Draft' | 'Sent' | 'Partially Paid' | 'Paid' | 'Overdue' | 'Void' | 'Refunded' | 'Superseded';
+  supersedesInvoiceId?: string | null;
+  supersededByInvoiceId?: string | null;
+  taxSnapshot?: InvoiceTaxSnapshot | null;
   paymentTerms: string;
   bankingDetails: {
-    bankName: string;
-    accountHolder: string;
-    accountNumber: string;
-    branchCode: string;
-    accountType: string;
-    paymentReference: string;
+    bankName?: string;
+    accountHolder?: string;
+    accountNumber?: string;
+    branchCode?: string;
+    accountType?: string;
+    paymentReference?: string;
   };
   sentAt?: string;
   sentBy?: string;
@@ -208,12 +230,13 @@ export interface PaymentRecord {
   clientId: string;
   clientBusiness: string;
   amountCents: number;
+  allocatedVatCents?: number | null;
   currency: 'ZAR';
   paymentMethod: 'EFT' | 'Online Gateway';
   bankReference?: string;
   gatewayProvider?: 'Paystack' | 'Stripe' | 'Standard';
   gatewayTransactionId?: string;
-  status: 'Completed' | 'Refunded';
+  status: 'Completed' | 'Refunded' | 'Disputed';
   notes?: string;
   recordedBy: string;
   recordedAt: string;
@@ -476,3 +499,62 @@ export interface ServicePackageAuditLog {
   createdAt: string;
 }
 
+export interface CompanySettings {
+  id: number;
+  companyName: string;
+  legalEntityName: string | null;
+  companyRegistrationNumber: string | null;
+  vatEnabled: boolean;
+  vatRegistrationNumber: string | null;
+  vatEffectiveDate: string | null;
+  defaultVatRateBps: number;
+  defaultVatRatePercent: number;
+  defaultCurrency: 'ZAR';
+  supportPhone: string;
+  supportEmail: string;
+  billingEmail: string | null;
+  websiteUrl: string | null;
+  physicalAddress: string | null;
+  postalAddress: string | null;
+  bankName: string | null;
+  bankAccountHolder: string | null;
+  bankAccountNumber: string | null;
+  bankBranchCode: string | null;
+  bankAccountType: string | null;
+  invoicePrefix: string;
+  defaultPaymentTerms: string;
+  defaultInvoiceNotes: string | null;
+  updatedAt: string;
+  updatedBy: string | null;
+}
+
+export interface EffectiveTaxPolicy {
+  vatActive: boolean;
+  vatEnabled: boolean;
+  effectiveVatRateBps: number;
+  effectiveVatRatePercent: number;
+  configuredVatRateBps: number;
+  configuredVatRatePercent: number;
+  vatRegistrationNumber: string | null;
+  vatEffectiveDate: string | null;
+  currency: 'ZAR';
+  evaluationDate: string;
+  reason:
+    | 'ACTIVE'
+    | 'VAT_DISABLED'
+    | 'MISSING_VAT_REGISTRATION'
+    | 'MISSING_EFFECTIVE_DATE'
+    | 'BEFORE_EFFECTIVE_DATE';
+}
+
+export interface PublicTaxSettings {
+  companyName: string;
+  supportEmail: string;
+  supportPhone: string;
+  defaultCurrency: 'ZAR';
+  vatActive: boolean;
+  effectiveVatRateBps: number;
+  effectiveVatRatePercent: number;
+  vatEffectiveDate: string | null;
+  vatRegistrationNumber: string | null;
+}

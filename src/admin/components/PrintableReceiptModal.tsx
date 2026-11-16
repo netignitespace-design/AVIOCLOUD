@@ -69,9 +69,30 @@ export function PrintableReceiptModal({ payment, invoice, client, onClose }: Pri
           {/* Header */}
           <div className="flex justify-between items-start border-b pb-6 border-neutral-200 dark:border-neutral-800">
             <div>
-              <span className="text-lg font-bold tracking-tight">AVIO CLOUD</span>
-              <p className="text-[11px] opacity-70">Payment Confirmation & Reconciliation</p>
-              <p className="text-[10px] font-mono opacity-50 mt-1">VAT Reg: ZA4829104928 &bull; Reg: 2024/849102/07</p>
+              <span className="text-lg font-bold tracking-tight">
+                {invoice?.taxSnapshot?.companyName || 'AVIO CLOUD'}
+              </span>
+              <p className="text-[11px] opacity-70">Payment Confirmation &amp; Reconciliation</p>
+              {(invoice?.taxSnapshot?.vatEnabled && invoice?.taxSnapshot?.vatRegistrationNumber) ||
+              invoice?.taxSnapshot?.companyRegistrationNumber ? (
+                <p className="text-[10px] font-mono opacity-50 mt-1">
+                  {[
+                    invoice?.taxSnapshot?.vatEnabled && invoice?.taxSnapshot?.vatRegistrationNumber
+                      ? `VAT Reg: ${invoice.taxSnapshot.vatRegistrationNumber}`
+                      : null,
+                    invoice?.taxSnapshot?.companyRegistrationNumber
+                      ? `Reg: ${invoice.taxSnapshot.companyRegistrationNumber}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ')}
+                </p>
+              ) : (
+                <p className="text-[10px] font-mono opacity-50 mt-1">
+                  {invoice?.taxSnapshot?.supportEmail || 'hello@aviocloud.space'} &bull;{' '}
+                  {invoice?.taxSnapshot?.supportPhone || '0692410916'}
+                </p>
+              )}
             </div>
             <div className="text-right">
               <span className="text-xs font-mono uppercase font-bold text-emerald-600 dark:text-emerald-400 block">
@@ -128,6 +149,14 @@ export function PrintableReceiptModal({ payment, invoice, client, onClose }: Pri
                   <tr>
                     <td className="py-2.5 px-4 opacity-60 font-mono text-[11px]">Bank Statement Reference</td>
                     <td className="py-2.5 px-4 font-mono font-semibold">{payment.bankReference}</td>
+                  </tr>
+                )}
+                {payment.allocatedVatCents !== undefined && payment.allocatedVatCents !== null && (
+                  <tr>
+                    <td className="py-2.5 px-4 opacity-60 font-mono text-[11px]">Allocated VAT Included</td>
+                    <td className="py-2.5 px-4 font-mono font-semibold">
+                      R {(payment.allocatedVatCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </td>
                   </tr>
                 )}
                 {payment.gatewayTransactionId && (

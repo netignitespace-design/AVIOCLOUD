@@ -20,6 +20,9 @@ import {
   ArrowUpRight,
   Sparkles,
   CalendarClock,
+  RotateCcw,
+  ShieldAlert,
+  RefreshCw,
   X,
 } from 'lucide-react';
 import { InvoiceBuilderModal } from './components/InvoiceBuilderModal';
@@ -56,6 +59,24 @@ export function AdminBilling() {
   const [simGatewayRef, setSimGatewayRef] = useState<string>(`PAY-${Date.now().toString().slice(-6)}`);
   const [isSimulating, setIsSimulating] = useState(false);
   const [simMessage, setSimMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Payment reversal (Refund / Dispute) & Replacement Invoice Reissue modal states
+  const [reversalTarget, setReversalTarget] = useState<{
+    payment: PaymentRecord;
+    action: 'refund' | 'dispute';
+  } | null>(null);
+  const [reversalReason, setReversalReason] = useState('');
+  const [reversalReopenInvoice, setReversalReopenInvoice] = useState(false);
+  const [isSubmittingReversal, setIsSubmittingReversal] = useState(false);
+  const [reversalError, setReversalError] = useState<string | null>(null);
+
+  const [reissueTargetInvoice, setReissueTargetInvoice] = useState<ClientInvoice | null>(null);
+  const [reissueDueDate, setReissueDueDate] = useState('');
+  const [reissueReason, setReissueReason] = useState('');
+  const [isSubmittingReissue, setIsSubmittingReissue] = useState(false);
+  const [reissueError, setReissueError] = useState<string | null>(null);
+
+  const [billingNotice, setBillingNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const fetchData = async () => {
     if (!token) return;
@@ -113,11 +134,15 @@ export function AdminBilling() {
     0
   );
 
-  const totalCollectedRands = payments.reduce((sum, p) => sum + (p.amountCents / 100), 0);
+  const totalCollectedRands = payments.reduce(
+    (sum, p) =>
+      p.status === 'Refunded' || p.status === 'Disputed' ? sum : sum + p.amountCents / 100,
+    0
+  );
 
   const totalOutstandingRands = invoices.reduce(
     (sum, inv) =>
-      inv.status !== 'Void' && inv.status !== 'Paid'
+      !['Void', 'Paid', 'Refunded', 'Superseded'].includes(inv.status) && !inv.supersededByInvoiceId
         ? sum + (inv.remainingBalanceCents ? inv.remainingBalanceCents / 100 : inv.totalAmount || 0)
         : sum,
     0
@@ -136,7 +161,11 @@ export function AdminBilling() {
     const matchesStatus =
       statusFilter === 'all'
         ? true
-        : inv.status.toLowerCase() === statusFilter.toLowerCase();
+        : statusFilter === 'Outstanding'
+          ? !['Paid', 'Void', 'Refunded', 'Superseded'].includes(inv.status) &&
+            !inv.supersededByInvoiceId &&
+            (inv.remainingBalanceCents ?? 0) > 0
+          : inv.status.toLowerCase() === statusFilter.toLowerCase();
     const query = searchQuery.toLowerCase();
     const matchesQuery =
       !query ||
@@ -252,6 +281,99 @@ export function AdminBilling() {
     }
   };
 
+  const handleConfirmReversal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !reversalTarget) return;
+    const trimmedReason = reversalReason.trim();
+    if (trimmedReason.length < 3) {
+      setReversalError('Please enter a documented reason (minimum 3 characters).');
+      return;
+    }
+
+    try {
+      setIsSubmittingReversal(true);
+      setReversalError(null);
+      const endpoint =
+        reversalTarget.action === 'refund'
+          ? `/api/portal/admin/payments/${encodeURIComponent(reversalTarget.payment.id)}/refund`
+          : `/api/portal/admin/payments/${encodeURIComponent(reversalTarget.payment.id)}/dispute`;
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          reason: trimmedReason,
+          reopenInvoice: reversalReopenInvoice,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || `Failed to ${reversalTarget.action} payment.`);
+      }
+
+      setBillingNotice({
+        type: 'success',
+        text: `Payment ${reversalTarget.payment.receiptNumber} marked as ${
+          reversalTarget.action === 'refund' ? 'Refunded' : 'Disputed'
+        }. Historical VAT allocation preserved and affiliate clawbacks reconciled.`,
+      });
+      setReversalTarget(null);
+      setReversalReason('');
+      setReversalReopenInvoice(false);
+      await fetchData();
+    } catch (err: any) {
+      setReversalError(err?.message || 'Unable to process payment reversal.');
+    } finally {
+      setIsSubmittingReversal(false);
+    }
+  };
+
+  const handleConfirmReissue = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !reissueTargetInvoice) return;
+
+    try {
+      setIsSubmittingReissue(true);
+      setReissueError(null);
+      const res = await fetch(
+        `/api/portal/admin/invoices/${encodeURIComponent(reissueTargetInvoice.id)}/reissue`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            newDueDate: reissueDueDate || undefined,
+            reason: reissueReason.trim() || undefined,
+            applyCurrentTaxPolicy: true,
+          }),
+        }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Failed to reissue replacement invoice.');
+      }
+
+      const nextNum = json.replacementInvoice?.invoiceNumber || json.invoice?.invoiceNumber || 'new invoice';
+      setBillingNotice({
+        type: 'success',
+        text: `Issued replacement invoice ${nextNum} (superseding ${reissueTargetInvoice.invoiceNumber}) under current central tax policy.`,
+      });
+      setReissueTargetInvoice(null);
+      setReissueDueDate('');
+      setReissueReason('');
+      await fetchData();
+    } catch (err: any) {
+      setReissueError(err?.message || 'Unable to reissue invoice.');
+    } finally {
+      setIsSubmittingReissue(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="py-24 flex flex-col items-center justify-center gap-3 opacity-60">
@@ -273,6 +395,32 @@ export function AdminBilling() {
           <button
             type="button"
             onClick={() => setRenewalNotice(null)}
+            className="text-[11px] font-mono hover:underline cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {billingNotice && (
+        <div
+          className={`p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3 ${
+            billingNotice.type === 'success'
+              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+              : 'bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {billingNotice.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{billingNotice.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBillingNotice(null)}
             className="text-[11px] font-mono hover:underline cursor-pointer"
           >
             Dismiss
@@ -418,7 +566,18 @@ export function AdminBilling() {
           {/* Status Filters & Search */}
           <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-              {['all', 'Draft', 'Sent', 'Outstanding', 'Partially Paid', 'Paid', 'Overdue', 'Void'].map((st) => (
+              {[
+                'all',
+                'Draft',
+                'Sent',
+                'Outstanding',
+                'Partially Paid',
+                'Paid',
+                'Overdue',
+                'Refunded',
+                'Superseded',
+                'Void',
+              ].map((st) => (
                 <button
                   key={st}
                   type="button"
@@ -484,7 +643,17 @@ export function AdminBilling() {
                           }`}
                         >
                           <td className="py-3.5 px-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                            {inv.invoiceNumber}
+                            <div>{inv.invoiceNumber}</div>
+                            {inv.supersedesInvoiceId && (
+                              <span className="inline-block mt-0.5 text-[10px] font-normal px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                                Replacement
+                              </span>
+                            )}
+                            {inv.supersededByInvoiceId && (
+                              <span className="inline-block mt-0.5 text-[10px] font-normal px-1.5 py-0.5 rounded bg-neutral-500/15 text-neutral-500">
+                                Superseded
+                              </span>
+                            )}
                           </td>
                           <td className="py-3.5 px-4">
                             <div className="font-bold">{inv.clientBusiness}</div>
@@ -509,6 +678,10 @@ export function AdminBilling() {
                                   ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
                                   : inv.status === 'Overdue'
                                   ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                                  : inv.status === 'Refunded'
+                                  ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400'
+                                  : inv.status === 'Superseded'
+                                  ? 'bg-neutral-500/15 text-neutral-500 dark:text-neutral-400'
                                   : inv.status === 'Sent'
                                   ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                                   : 'bg-neutral-500/15 text-neutral-600 dark:text-neutral-400'
@@ -518,7 +691,7 @@ export function AdminBilling() {
                             </span>
                           </td>
                           <td className="py-3.5 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
+                            <div className="flex items-center justify-end gap-1.5 flex-wrap">
                               <button
                                 type="button"
                                 onClick={() => setSelectedInvoiceForFollowups(inv)}
@@ -540,13 +713,34 @@ export function AdminBilling() {
                                 View / Print
                               </button>
 
-                              {remainingRands > 0 && inv.status !== 'Void' && (
+                              {remainingRands > 0 &&
+                                !['Void', 'Refunded', 'Superseded'].includes(inv.status) &&
+                                !inv.supersededByInvoiceId && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedInvoiceForEft(inv)}
+                                    className="px-2.5 py-1 rounded text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer"
+                                  >
+                                    Record EFT
+                                  </button>
+                                )}
+
+                              {['Refunded', 'Void'].includes(inv.status) && !inv.supersededByInvoiceId && (
                                 <button
                                   type="button"
-                                  onClick={() => setSelectedInvoiceForEft(inv)}
-                                  className="px-2.5 py-1 rounded text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+                                  onClick={() => {
+                                    const fallbackDue = new Date(Date.now() + 7 * 86400000)
+                                      .toISOString()
+                                      .slice(0, 10);
+                                    setReissueTargetInvoice(inv);
+                                    setReissueDueDate(fallbackDue);
+                                    setReissueReason('');
+                                    setReissueError(null);
+                                  }}
+                                  className="px-2.5 py-1 rounded text-xs font-semibold border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 inline-flex items-center gap-1 cursor-pointer"
                                 >
-                                  Record EFT
+                                  <RefreshCw className="w-3 h-3" />
+                                  <span>Reissue</span>
                                 </button>
                               )}
                             </div>
@@ -604,14 +798,18 @@ export function AdminBilling() {
                     <th className="py-3 px-4">Method</th>
                     <th className="py-3 px-4">Reference / TxID</th>
                     <th className="py-3 px-4 text-right">Amount Paid</th>
+                    <th className="py-3 px-4 text-right">VAT Included</th>
+                    <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4">Recorded Date</th>
-                    <th className="py-3 px-4 text-right">Action</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-inherit">
                   {filteredPayments.length > 0 ? (
                     filteredPayments.map((p) => {
                       const amountRands = p.amountCents / 100;
+                      const vatCents = p.allocatedVatCents;
+                      const pStatus = p.status || 'Completed';
                       return (
                         <tr
                           key={p.id}
@@ -633,6 +831,24 @@ export function AdminBilling() {
                           <td className="py-3.5 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
                             R {amountRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </td>
+                          <td className="py-3.5 px-4 text-right font-mono opacity-80">
+                            {typeof vatCents === 'number'
+                              ? `R ${(vatCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                              : '—'}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono uppercase font-semibold ${
+                                pStatus === 'Refunded'
+                                  ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400'
+                                  : pStatus === 'Disputed'
+                                  ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                                  : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                              }`}
+                            >
+                              {pStatus}
+                            </span>
+                          </td>
                           <td className="py-3.5 px-4 font-mono opacity-70 text-[11px]">
                             {new Date(p.recordedAt).toLocaleDateString('en-ZA', {
                               year: 'numeric',
@@ -641,24 +857,56 @@ export function AdminBilling() {
                             })}
                           </td>
                           <td className="py-3.5 px-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedPaymentForReceipt(p)}
-                              className={`px-2.5 py-1 rounded text-xs font-semibold border ${
-                                isDark
-                                  ? 'bg-[#1F1F23] border-[#2E2E33] hover:text-[#FFFFFF]'
-                                  : 'bg-[#F4F4F5] border-[#E4E4E7] hover:text-[#18181B]'
-                              }`}
-                            >
-                              Official Receipt
-                            </button>
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedPaymentForReceipt(p)}
+                                className={`px-2.5 py-1 rounded text-xs font-semibold border ${
+                                  isDark
+                                    ? 'bg-[#1F1F23] border-[#2E2E33] hover:text-[#FFFFFF]'
+                                    : 'bg-[#F4F4F5] border-[#E4E4E7] hover:text-[#18181B]'
+                                }`}
+                              >
+                                Official Receipt
+                              </button>
+                              {pStatus === 'Completed' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setReversalTarget({ payment: p, action: 'refund' });
+                                      setReversalReason('');
+                                      setReversalReopenInvoice(false);
+                                      setReversalError(null);
+                                    }}
+                                    className="px-2 py-1 rounded text-xs font-semibold border border-purple-500/30 bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20 inline-flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <RotateCcw className="w-3 h-3" />
+                                    <span>Refund</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setReversalTarget({ payment: p, action: 'dispute' });
+                                      setReversalReason('');
+                                      setReversalReopenInvoice(false);
+                                      setReversalError(null);
+                                    }}
+                                    className="px-2 py-1 rounded text-xs font-semibold border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 inline-flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <ShieldAlert className="w-3 h-3" />
+                                    <span>Dispute</span>
+                                  </button>
+                                </>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
                     })
                   ) : (
                     <tr>
-                      <td colSpan={8} className="py-8 text-center opacity-60">
+                      <td colSpan={10} className="py-8 text-center opacity-60">
                         No payment reconciliation logs found.
                       </td>
                     </tr>
@@ -725,7 +973,11 @@ export function AdminBilling() {
               >
                 <option value="">-- Choose open invoice --</option>
                 {invoices
-                  .filter((i) => i.status !== 'Paid' && i.status !== 'Void')
+                  .filter(
+                    (i) =>
+                      !['Paid', 'Void', 'Refunded', 'Superseded'].includes(i.status) &&
+                      !i.supersededByInvoiceId
+                  )
                   .map((inv) => {
                     const rem = (inv.remainingBalanceCents ?? Math.round(inv.totalAmount * 100)) / 100;
                     return (
@@ -861,6 +1113,194 @@ export function AdminBilling() {
                 title="Invoice & Payment Follow-ups"
               />
             </div>
+          </div>
+        </div>
+      )}
+
+      {reversalTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
+          <div
+            className={`w-full max-w-md rounded-2xl border shadow-2xl p-6 space-y-4 ${
+              isDark ? 'bg-[#14141A] border-[#27272A] text-[#F1F4F8]' : 'bg-white border-[#E4E4E7] text-[#18181B]'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                {reversalTarget.action === 'refund' ? (
+                  <RotateCcw className="w-4 h-4 text-purple-500" />
+                ) : (
+                  <ShieldAlert className="w-4 h-4 text-red-500" />
+                )}
+                <span>
+                  {reversalTarget.action === 'refund' ? 'Record Payment Refund' : 'Mark Payment Disputed'}
+                </span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setReversalTarget(null)}
+                className="p-1 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
+                aria-label="Close reversal dialog"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="text-xs opacity-80 space-y-1">
+              <p>
+                Receipt <strong className="font-mono">{reversalTarget.payment.receiptNumber}</strong> for{' '}
+                <strong>{reversalTarget.payment.clientBusiness}</strong> (R{' '}
+                {(reversalTarget.payment.amountCents / 100).toFixed(2)}).
+              </p>
+              <p className="text-[11px] opacity-75">
+                Historical receipt & allocated VAT remain preserved in the ledger. Qualifying affiliate commissions are reversed/clawed back automatically.
+              </p>
+            </div>
+
+            {reversalError && (
+              <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400">
+                {reversalError}
+              </div>
+            )}
+
+            <form onSubmit={handleConfirmReversal} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold mb-1">Audit Reason *</label>
+                <textarea
+                  rows={3}
+                  required
+                  value={reversalReason}
+                  onChange={(e) => setReversalReason(e.target.value)}
+                  placeholder="Document exact reason for refund or dispute..."
+                  className={`w-full p-2.5 rounded-xl border text-xs resize-none focus:outline-hidden ${
+                    isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
+                  }`}
+                />
+              </div>
+
+              <label className="flex items-start gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={reversalReopenInvoice}
+                  onChange={(e) => setReversalReopenInvoice(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span className="text-[11px] opacity-80">
+                  Reopen invoice balance for a replacement payment instead of closing invoice as Refunded (recommended: leave unchecked and use Reissue Replacement Invoice for a clean audit trail).
+                </span>
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setReversalTarget(null)}
+                  disabled={isSubmittingReversal}
+                  className={`px-3.5 py-2 rounded-xl border text-xs font-medium cursor-pointer ${
+                    isDark ? 'border-[#27272A]' : 'border-[#E4E4E7]'
+                  }`}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingReversal}
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                    reversalTarget.action === 'refund'
+                      ? 'bg-purple-600 hover:bg-purple-500'
+                      : 'bg-red-600 hover:bg-red-500'
+                  }`}
+                >
+                  {isSubmittingReversal && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>
+                    {reversalTarget.action === 'refund' ? 'Confirm Refund' : 'Confirm Dispute'}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {reissueTargetInvoice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
+          <div
+            className={`w-full max-w-md rounded-2xl border shadow-2xl p-6 space-y-4 ${
+              isDark ? 'bg-[#14141A] border-[#27272A] text-[#F1F4F8]' : 'bg-white border-[#E4E4E7] text-[#18181B]'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                <RefreshCw className="w-4 h-4 text-indigo-500" />
+                <span>Reissue Replacement Invoice</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setReissueTargetInvoice(null)}
+                className="p-1 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
+                aria-label="Close reissue dialog"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs opacity-80 leading-relaxed">
+              Supersede <strong className="font-mono">{reissueTargetInvoice.invoiceNumber}</strong> for{' '}
+              <strong>{reissueTargetInvoice.clientBusiness}</strong> with a fresh replacement Tax Invoice calculated under the active central VAT policy while preserving historical lineage.
+            </p>
+
+            {reissueError && (
+              <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400">
+                {reissueError}
+              </div>
+            )}
+
+            <form onSubmit={handleConfirmReissue} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold mb-1">New Due Date *</label>
+                <input
+                  type="date"
+                  required
+                  value={reissueDueDate}
+                  onChange={(e) => setReissueDueDate(e.target.value)}
+                  className={`w-full px-3 py-2 rounded-xl border font-mono text-xs focus:outline-hidden ${
+                    isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
+                  }`}
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Reissue Reason / Note</label>
+                <input
+                  type="text"
+                  value={reissueReason}
+                  onChange={(e) => setReissueReason(e.target.value)}
+                  placeholder="e.g. Replacement invoice issued after refund"
+                  className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-hidden ${
+                    isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
+                  }`}
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setReissueTargetInvoice(null)}
+                  disabled={isSubmittingReissue}
+                  className={`px-3.5 py-2 rounded-xl border text-xs font-medium cursor-pointer ${
+                    isDark ? 'border-[#27272A]' : 'border-[#E4E4E7]'
+                  }`}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingReissue}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {isSubmittingReissue && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Issue Replacement Invoice</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

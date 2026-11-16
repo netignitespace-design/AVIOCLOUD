@@ -6,7 +6,13 @@ import {
   ServicePackageAuditLog,
   ServicePackageBillingInterval,
   ServicePackageCategory,
+  EffectiveTaxPolicy,
 } from '../portal/types';
+import {
+  calculateVatCentsBigInt,
+  parseRandsToCentsStrict,
+  parseVatBasisPoints,
+} from '@/shared/financialMath';
 import { PackageActionConfirmModal } from './components/PackageActionConfirmModal';
 import {
   PackagePendingAction,
@@ -53,30 +59,24 @@ function formatCategoryLabel(category: ServicePackageCategory | string): string 
 }
 
 function parseRandsInputToCents(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const parsed = Number(trimmed);
-  if (!Number.isFinite(parsed) || parsed < 0) return null;
-  const cents = Math.round(parsed * 100);
-  if (!Number.isSafeInteger(cents) || cents > 1_000_000_000) return null;
+  const cents = parseRandsToCentsStrict(raw);
+  if (cents === null || cents > 1_000_000_000) return null;
   return cents;
 }
 
 function computePreviewFinancials(subtotalRandsStr: string, vatRateStr: string) {
   const subtotalCents = parseRandsInputToCents(subtotalRandsStr);
-  const vatNum = Number(vatRateStr);
-  const validVat = Number.isFinite(vatNum) && vatNum >= 0 && vatNum <= 100;
-  const vatBps = validVat ? Math.round(vatNum * 100) : 0;
+  const parsedVat = parseVatBasisPoints(vatRateStr, 0);
 
-  if (subtotalCents === null || !validVat) {
+  if (subtotalCents === null || !parsedVat.valid) {
     return { valid: false, subtotalCents: 0, vatRate: 0, vatCents: 0, totalCents: 0 };
   }
 
-  const vatCents = Math.round((subtotalCents * vatBps) / 10000);
+  const vatCents = calculateVatCentsBigInt(subtotalCents, parsedVat.bps);
   return {
     valid: true,
     subtotalCents,
-    vatRate: Number((vatBps / 100).toFixed(2)),
+    vatRate: parsedVat.percent,
     vatCents,
     totalCents: subtotalCents + vatCents,
   };
@@ -102,7 +102,7 @@ const EMPTY_FORM: PackageFormState = {
   billingInterval: 'monthly',
   description: '',
   subtotalRands: '0.00',
-  vatRate: '15',
+  vatRate: '0',
   displayOrder: '10',
   isActive: true,
   features: [''],
@@ -114,6 +114,7 @@ export function AdminServicePricing() {
 
   const [packages, setPackages] = useState<ServicePackage[]>([]);
   const [auditLogs, setAuditLogs] = useState<ServicePackageAuditLog[]>([]);
+  const [taxPolicy, setTaxPolicy] = useState<EffectiveTaxPolicy | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingLogs, setIsLoadingLogs] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -145,13 +146,16 @@ export function AdminServicePricing() {
     setLoadError(null);
 
     try {
-      const [pkgRes, logRes] = await Promise.all([
+      const [pkgRes, logRes, taxRes] = await Promise.all([
         fetch('/api/portal/admin/packages', {
           headers: { Authorization: `Bearer ${token}` },
         }),
         fetch('/api/portal/admin/packages/audit-logs?limit=40', {
           headers: { Authorization: `Bearer ${token}` },
         }),
+        fetch('/api/portal/admin/company-settings', {
+          headers: { Authorization: `Bearer ${token}` },
+        }).catch(() => null),
       ]);
 
       const pkgJson = await pkgRes.json().catch(() => ({}));
@@ -166,6 +170,13 @@ export function AdminServicePricing() {
         setAuditLogs(logJson.logs);
       } else {
         setAuditLogs([]);
+      }
+
+      if (taxRes && taxRes.ok) {
+        const taxJson = await taxRes.json().catch(() => ({}));
+        if (taxJson.success && taxJson.taxPolicy) {
+          setTaxPolicy(taxJson.taxPolicy);
+        }
       }
     } catch (err: any) {
       setLoadError(err?.message || 'Failed to connect to authoritative pricing catalogue.');
@@ -220,10 +231,12 @@ export function AdminServicePricing() {
 
   const openCreateModal = () => {
     const maxOrder = packages.reduce((max, p) => Math.max(max, p.displayOrder || 0), 0);
+    const defaultVat = taxPolicy?.vatActive ? String(taxPolicy.effectiveVatRatePercent) : '0';
     setModalMode('create');
     setEditingPackageId(null);
     setFormState({
       ...EMPTY_FORM,
+      vatRate: defaultVat,
       displayOrder: String(maxOrder + 1),
       features: [''],
     });
@@ -296,10 +309,9 @@ export function AdminServicePricing() {
       return;
     }
 
-    const vatNum = Number(formState.vatRate);
-    const vatBps = Math.round(vatNum * 100);
-    if (!Number.isFinite(vatNum) || vatNum < 0 || vatNum > 100 || Math.abs(vatNum * 100 - vatBps) > 1e-6) {
-      setFormError('VAT rate must be between 0% and 100% with at most 2 decimal places.');
+    const parsedVat = parseVatBasisPoints(formState.vatRate, 0);
+    if (!parsedVat.valid) {
+      setFormError(parsedVat.error || 'VAT rate must be between 0% and 100% with at most 2 decimal places.');
       return;
     }
 
@@ -325,7 +337,7 @@ export function AdminServicePricing() {
         billingInterval: formState.billingInterval,
         description: formState.description.trim(),
         subtotalCents,
-        vatRate: Number((vatBps / 100).toFixed(2)),
+        vatRate: parsedVat.percent,
         displayOrder,
         isActive: formState.isActive,
         features: cleanFeatures,
@@ -980,6 +992,11 @@ export function AdminServicePricing() {
                     onChange={(e) => setFormState((p) => ({ ...p, vatRate: e.target.value }))}
                     className={`w-full px-3 py-2 rounded-xl border font-mono tabular-nums text-xs focus:outline-none ${inputClass}`}
                   />
+                  {taxPolicy && !taxPolicy.vatActive && Number(formState.vatRate) > 0 && (
+                    <span className="text-[11px] text-amber-600 dark:text-amber-400">
+                      Central VAT registration is inactive ({taxPolicy.reason}); checkout and renewal invoices apply 0% VAT until active.
+                    </span>
+                  )}
                 </div>
               </div>
 

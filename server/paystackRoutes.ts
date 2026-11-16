@@ -125,6 +125,7 @@ export async function handlePaystackInitializeRequest(
           recipientEmail: memInv.recipientEmail || 'client@aviocloud.space',
           currency: memInv.currency || 'ZAR',
           status: memInv.status,
+          supersededByInvoiceId: (memInv as any).supersededByInvoiceId || null,
         };
       }
     }
@@ -143,10 +144,14 @@ export async function handlePaystackInitializeRequest(
     }
 
     const invStatusLower = String(invoice.status || '').toLowerCase();
-    if (['void', 'cancelled', 'refunded'].includes(invStatusLower)) {
+    if (
+      invoice.supersededByInvoiceId ||
+      invoice.superseded_by_invoice_id ||
+      ['void', 'cancelled', 'refunded', 'superseded'].includes(invStatusLower)
+    ) {
       return res.status(400).json({
         success: false,
-        error: 'Cannot initialize Paystack checkout for a void or cancelled invoice.',
+        error: 'Cannot initialize Paystack checkout for a void, cancelled, refunded, or superseded invoice.',
       });
     }
 
@@ -378,6 +383,7 @@ export async function handlePaystackVerifyRequest(
             remainingBalanceCents: memInv.remainingBalanceCents,
             currency: memInv.currency || 'ZAR',
             status: memInv.status,
+            supersededByInvoiceId: (memInv as any).supersededByInvoiceId || null,
           };
         }
       }
@@ -480,10 +486,14 @@ export async function handlePaystackVerifyRequest(
       }
 
       const invStatusLower = String(invoice.status || '').toLowerCase();
-      if (['void', 'cancelled', 'refunded'].includes(invStatusLower)) {
+      if (
+        invoice.supersededByInvoiceId ||
+        invoice.superseded_by_invoice_id ||
+        ['void', 'cancelled', 'refunded', 'superseded'].includes(invStatusLower)
+      ) {
         return res.status(400).json({
           success: false,
-          error: 'Cannot settle payment against a cancelled, refunded, or voided invoice.',
+          error: 'Cannot settle payment against a cancelled, refunded, superseded, or voided invoice.',
         });
       }
 
@@ -899,6 +909,7 @@ export async function handlePaystackWebhookRequest(
             remainingBalanceCents: memInv.remainingBalanceCents,
             currency: memInv.currency || 'ZAR',
             status: memInv.status,
+            supersededByInvoiceId: (memInv as any).supersededByInvoiceId || null,
           };
         }
       }
@@ -907,6 +918,26 @@ export async function handlePaystackWebhookRequest(
         return res.status(404).json({
           success: false,
           error: 'Invoice associated with webhook reference was not found.',
+        });
+      }
+
+      const webhookInvStatus = String(invoice.status || '').toLowerCase();
+      if (
+        invoice.supersededByInvoiceId ||
+        invoice.superseded_by_invoice_id ||
+        ['void', 'cancelled', 'refunded', 'superseded'].includes(webhookInvStatus)
+      ) {
+        await upsertWebhookEventStatus(supabaseAdmin, {
+          idempotencyKey,
+          eventType: event,
+          eventId: String(data?.id || cleanReference),
+          status: 'ignored',
+          payload: { reference: cleanReference, invoiceId: invoice.id, status: invoice.status },
+          errorMessage: 'Invoice is void, cancelled, refunded, or superseded.',
+        });
+        return res.status(400).json({
+          success: false,
+          error: 'Cannot settle payment against a cancelled, refunded, superseded, or voided invoice.',
         });
       }
 

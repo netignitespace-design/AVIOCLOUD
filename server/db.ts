@@ -12,6 +12,26 @@ import {
   sanitizeLeadMetadata,
 } from './crmAdapter.js';
 import { isOpenFollowupStatus } from './followupsService.js';
+import {
+  allocateVatAcrossInstallments,
+  bpsToVatPercent,
+  calculateCommissionAmountBigInt,
+  calculateCommissionBaseFromPayment,
+  calculatePackageFinancialsBigInt,
+  calculateVatCentsBigInt,
+  parseVatBasisPoints,
+} from '../shared/financialMath.js';
+import {
+  CompanySettingsDTO,
+  EffectiveTaxPolicyDTO,
+  PublicTaxSettingsDTO,
+  createVerifiedDefaultCompanySettings,
+  getEffectiveTaxPolicy as computeEffectiveTaxPolicy,
+  hasConfiguredBankingDetails,
+  toInvoiceBankingSnapshot,
+  toPublicTaxSettingsDTO,
+  validateAndBuildCompanySettingsUpdate,
+} from './companySettingsService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -181,21 +201,27 @@ export interface ClientInvoice {
   currency: 'ZAR';
   items: InvoiceLineItem[];
   subtotalCents: number;
-  vatRatePercent: number; // e.g. 15 for 15% VAT
+  vatRatePercent: number; // e.g. 0 when VAT inactive, or 15 when active
+  vatRateBps?: number;
+  vatEnabled?: boolean;
   vatAmountCents: number;
   totalAmountCents: number;
   amountPaidCents: number;
   remainingBalanceCents: number;
-  status: 'Draft' | 'Sent' | 'Partially Paid' | 'Paid' | 'Overdue' | 'Void';
+  status: 'Draft' | 'Sent' | 'Partially Paid' | 'Paid' | 'Overdue' | 'Void' | 'Refunded' | 'Superseded';
+  supersedesInvoiceId?: string | null;
+  supersededByInvoiceId?: string | null;
   paymentTerms: string;
   bankingDetails: {
-    bankName: string;
-    accountHolder: string;
-    accountNumber: string;
-    branchCode: string;
-    accountType: string;
-    paymentReference: string;
+    bankName?: string;
+    accountHolder?: string;
+    accountNumber?: string;
+    branchCode?: string;
+    accountType?: string;
+    paymentReference?: string;
   };
+  companySnapshot?: Record<string, any>;
+  taxSnapshot?: Record<string, any>;
   sentAt?: string;
   sentBy?: string;
   paidAt?: string;
@@ -219,12 +245,13 @@ export interface PaymentRecord {
   clientId: string;
   clientBusiness: string;
   amountCents: number;
+  allocatedVatCents?: number;
   currency: 'ZAR';
   paymentMethod: 'EFT' | 'Online Gateway';
   bankReference?: string;
   gatewayProvider?: 'Paystack' | 'Stripe' | 'Standard';
   gatewayTransactionId?: string;
-  status: 'Completed' | 'Refunded';
+  status: 'Completed' | 'Refunded' | 'Disputed';
   notes?: string;
   recordedBy: string; // Administrator name or 'Gateway Webhook'
   recordedAt: string;
@@ -519,6 +546,7 @@ interface DatabaseSchema {
   affiliateCommissions: AffiliateCommission[];
   affiliatePayouts: AffiliatePayout[];
   affiliateSettings: AffiliateSettings;
+  companySettings?: CompanySettingsDTO;
   directOrders: DirectOrderRecord[];
   followups?: any[];
 }
@@ -569,14 +597,14 @@ export function maskBankAccountNumber(accountNumber: string): string {
   return `${'•'.repeat(Math.max(4, plain.length - 4))}${plain.slice(-4)}`;
 }
 
-// Standard banking details for AVIO CLOUD
+// Blank banking fallback until configured by an administrator in Company & Tax Settings
 export const DEFAULT_BANKING_DETAILS = {
-  bankName: 'First National Bank (FNB)',
-  accountHolder: 'AVIO CLOUD (PTY) LTD',
-  accountNumber: '62849102914',
-  branchCode: '250655',
-  accountType: 'Commercial Cheque Account',
-  paymentReference: 'INV-XXXXXX',
+  bankName: '',
+  accountHolder: '',
+  accountNumber: '',
+  branchCode: '',
+  accountType: '',
+  paymentReference: '',
 };
 
 export class DatabaseManager {
@@ -640,6 +668,9 @@ export class DatabaseManager {
         attributionWindowDays: 30,
         programmeEnabled: true,
       },
+      companySettings: data.companySettings
+        ? { ...createVerifiedDefaultCompanySettings(), ...data.companySettings }
+        : createVerifiedDefaultCompanySettings(),
       directOrders: Array.isArray(data.directOrders) ? data.directOrders : [],
     };
 
@@ -701,7 +732,7 @@ export class DatabaseManager {
 
       const subtotalCents =
         inv.subtotalCents ?? (items.length > 0 ? items.reduce((s, it) => s + it.totalCents, 0) : totalAmountCents);
-      const vatRatePercent = inv.vatRatePercent ?? 15;
+      const vatRatePercent = inv.vatRatePercent ?? 0;
       const vatAmountCents = inv.vatAmountCents ?? (inv.vatAmount ? Math.round(inv.vatAmount * 100) : 0);
 
       // Determine accurate lifecycle status
@@ -713,9 +744,11 @@ export class DatabaseManager {
       return {
         id: inv.id,
         clientId: inv.clientId,
-        clientBusiness: inv.clientBusiness || (inv.clientId === 'usr_apex_law' || inv.clientId === 'cli_apex_law' ? 'Apex Law & Advisory' : 'Lumina Real Estate'),
-        clientContact: inv.clientContact || (inv.clientId === 'usr_apex_law' || inv.clientId === 'cli_apex_law' ? 'Michael Vance' : 'Sarah Jenkins'),
-        recipientEmail: inv.recipientEmail || (inv.clientId === 'usr_apex_law' || inv.clientId === 'cli_apex_law' ? 'client@apexlaw.co.za' : 'sarah@luminaestates.co.za'),
+        serviceId: inv.serviceId,
+        billingPeriod: inv.billingPeriod,
+        clientBusiness: inv.clientBusiness || (inv.clientId === 'usr_apex_law' || inv.clientId === 'cli_apex_law' ? 'Apex Law & Advisory' : 'Client Account'),
+        clientContact: inv.clientContact || (inv.clientId === 'usr_apex_law' || inv.clientId === 'cli_apex_law' ? 'Michael Vance' : 'Primary Contact'),
+        recipientEmail: inv.recipientEmail || (inv.clientId === 'usr_apex_law' || inv.clientId === 'cli_apex_law' ? 'client@apexlaw.co.za' : ''),
         invoiceNumber: inv.invoiceNumber,
         issueDate: inv.issueDate,
         dueDate: inv.dueDate,
@@ -723,21 +756,26 @@ export class DatabaseManager {
         items,
         subtotalCents,
         vatRatePercent,
+        vatRateBps: inv.vatRateBps ?? Math.round(vatRatePercent * 100),
+        vatEnabled: typeof inv.vatEnabled === 'boolean' ? inv.vatEnabled : vatRatePercent > 0 || vatAmountCents > 0,
         vatAmountCents,
         totalAmountCents,
         amountPaidCents,
         remainingBalanceCents,
         status,
-        paymentTerms: inv.paymentTerms || 'Net 15 Days',
+        supersedesInvoiceId: inv.supersedesInvoiceId || null,
+        supersededByInvoiceId: inv.supersededByInvoiceId || null,
+        paymentTerms: inv.paymentTerms || 'Due on Receipt',
         bankingDetails: inv.bankingDetails || {
-          ...DEFAULT_BANKING_DETAILS,
           paymentReference: inv.invoiceNumber,
         },
+        companySnapshot: inv.companySnapshot,
+        taxSnapshot: inv.taxSnapshot,
         sentAt: inv.sentAt || `${inv.issueDate}T09:00:00Z`,
-        sentBy: inv.sentBy || 'Alexander Wright',
+        sentBy: inv.sentBy || 'AVIO CLOUD Billing',
         paidAt: inv.paidAt,
         paymentMethod: inv.paymentMethod,
-        notes: inv.notes || 'Payment due within invoice terms via EFT transfer.',
+        notes: inv.notes || 'Payment due within invoice terms.',
         internalNotes: inv.internalNotes,
         createdAt: inv.createdAt || `${inv.issueDate}T09:00:00Z`,
         updatedAt: inv.updatedAt || new Date().toISOString(),
@@ -1189,14 +1227,64 @@ export class DatabaseManager {
     return { success: true, inviteLink: `/login?invite_token=${inviteToken}` };
   }
 
+  // --- Central Company & Tax Settings ---
+
+  public getCompanySettings(): CompanySettingsDTO {
+    if (!this.data.companySettings) {
+      this.data.companySettings = createVerifiedDefaultCompanySettings();
+    }
+    return this.data.companySettings;
+  }
+
+  public getEffectiveTaxPolicy(evalDate?: string | Date): EffectiveTaxPolicyDTO {
+    return computeEffectiveTaxPolicy(this.getCompanySettings(), evalDate);
+  }
+
+  public getPublicTaxSettings(evalDate?: string | Date): PublicTaxSettingsDTO {
+    return toPublicTaxSettingsDTO(this.getCompanySettings(), evalDate);
+  }
+
+  public updateCompanySettings(
+    patch: Record<string, any>,
+    adminUser?: { id: string; fullName: string }
+  ): { success: boolean; settings?: CompanySettingsDTO; taxPolicy?: EffectiveTaxPolicyDTO; error?: string } {
+    try {
+      const current = this.getCompanySettings();
+      const nextSettings = validateAndBuildCompanySettingsUpdate(current, patch);
+      const taxPolicy = this.getEffectiveTaxPolicy();
+      const changedFields = Object.keys(patch).filter(
+        (k) => (current as unknown as Record<string, unknown>)[k] !== (nextSettings as unknown as Record<string, unknown>)[k],
+      );
+      this.data.companySettings = nextSettings;
+      if (adminUser && changedFields.length > 0) {
+        this.addAuditLog({
+          actorId: adminUser.id,
+          actorName: adminUser.fullName,
+          actorRole: 'admin',
+          targetType: 'portal',
+          targetId: String(nextSettings.id),
+          action: 'COMPANY_SETTINGS_UPDATED',
+          description: `Updated company/tax settings (${changedFields.join(', ')})`,
+          metadata: { changedFields, taxPolicy },
+        });
+      }
+      this.save();
+      return { success: true, settings: nextSettings, taxPolicy };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Invalid company settings update.' };
+    }
+  }
+
   // --- Invoicing & Billing Workflows ---
 
   public getNextInvoiceNumber(): string {
+    const settings = this.getCompanySettings();
+    const prefix = (settings.invoicePrefix || 'INV').replace(/[^A-Za-z0-9_-]/g, '') || 'INV';
     const currentYear = new Date().getFullYear();
     let maxSequence = 100;
 
     for (const inv of this.data.invoices) {
-      const match = inv.invoiceNumber.match(/INV-(\d{4})-(\d+)/);
+      const match = inv.invoiceNumber.match(/[A-Za-z_-]+-(\d{4})-(\d+)/);
       if (match && parseInt(match[1], 10) === currentYear) {
         const seq = parseInt(match[2], 10);
         if (seq > maxSequence) maxSequence = seq;
@@ -1204,7 +1292,7 @@ export class DatabaseManager {
     }
 
     const nextSeq = String(maxSequence + 1).padStart(3, '0');
-    return `INV-${currentYear}-${nextSeq}`;
+    return `${prefix}-${currentYear}-${nextSeq}`;
   }
 
   public createInvoice(
@@ -1239,6 +1327,11 @@ export class DatabaseManager {
       return { success: false, error: `Invoice number ${invoiceNumber} is already in use.` };
     }
 
+    const companySettings = this.getCompanySettings();
+    const now = new Date().toISOString();
+    const issueDate = data.issueDate || now.split('T')[0];
+    const taxPolicy = this.getEffectiveTaxPolicy(issueDate);
+
     // Exact decimal-safe arithmetic using integer cents
     const lineItems: InvoiceLineItem[] = data.items.map((it, idx) => {
       const qty = Math.max(1, Math.round(it.quantity || 1));
@@ -1255,16 +1348,39 @@ export class DatabaseManager {
       };
     });
 
-    const subtotalCents = (data as any).subtotalCents !== undefined ? Number((data as any).subtotalCents) : lineItems.reduce((sum, it) => sum + it.totalCents, 0);
-    const vatRate = data.vatRatePercent ?? 15;
-    const vatAmountCents = (data as any).vatCents !== undefined ? Number((data as any).vatCents) : Math.round((subtotalCents * vatRate) / 100);
-    const totalAmountCents = (data as any).totalCents !== undefined ? Number((data as any).totalCents) : (subtotalCents + vatAmountCents);
+    const subtotalCents =
+      (data as any).subtotalCents !== undefined
+        ? Number((data as any).subtotalCents)
+        : lineItems.reduce((sum, it) => sum + it.totalCents, 0);
 
-    const now = new Date().toISOString();
-    const today = now.split('T')[0];
+    let vatBps = taxPolicy.effectiveVatRateBps;
+    if (data.vatRatePercent !== undefined && data.vatRatePercent !== null) {
+      const parsed = parseVatBasisPoints(data.vatRatePercent, taxPolicy.effectiveVatRateBps);
+      if (!parsed.valid) {
+        return { success: false, error: parsed.error || 'Invalid VAT rate.' };
+      }
+      if (parsed.bps > 0 && !taxPolicy.vatActive) {
+        return {
+          success: false,
+          error: 'VAT cannot be charged until company VAT registration is enabled and effective.',
+        };
+      }
+      vatBps = parsed.bps;
+    }
+
+    const vatRate = bpsToVatPercent(vatBps);
+    const vatAmountCents =
+      (data as any).vatCents !== undefined
+        ? Number((data as any).vatCents)
+        : calculateVatCentsBigInt(subtotalCents, vatBps);
+    const totalAmountCents =
+      (data as any).totalCents !== undefined ? Number((data as any).totalCents) : subtotalCents + vatAmountCents;
+
     const defaultDueDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-
     const initialStatus = data.status || 'Draft';
+    const bankingSnapshot = hasConfiguredBankingDetails(companySettings)
+      ? { ...toInvoiceBankingSnapshot(companySettings), paymentReference: invoiceNumber }
+      : { paymentReference: invoiceNumber };
 
     const newInvoice: ClientInvoice = {
       id: `inv_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
@@ -1273,25 +1389,26 @@ export class DatabaseManager {
       clientContact: client.contactName,
       recipientEmail: data.recipientEmail?.trim() || client.billingEmail || client.email,
       invoiceNumber,
-      issueDate: data.issueDate || today,
+      issueDate,
       dueDate: data.dueDate || defaultDueDate,
       currency: 'ZAR',
       items: lineItems,
       subtotalCents,
       vatRatePercent: vatRate,
+      vatRateBps: vatBps,
+      vatEnabled: taxPolicy.vatActive && vatBps > 0,
       vatAmountCents,
       totalAmountCents,
       amountPaidCents: 0,
       remainingBalanceCents: totalAmountCents,
       status: initialStatus,
-      paymentTerms: data.paymentTerms || 'Net 15 Days',
-      bankingDetails: {
-        ...DEFAULT_BANKING_DETAILS,
-        paymentReference: invoiceNumber,
-      },
+      supersedesInvoiceId: null,
+      supersededByInvoiceId: null,
+      paymentTerms: data.paymentTerms || companySettings.defaultPaymentTerms || 'Due on Receipt',
+      bankingDetails: bankingSnapshot,
       sentAt: initialStatus === 'Sent' ? now : undefined,
       sentBy: initialStatus === 'Sent' ? adminUser.fullName : undefined,
-      notes: data.notes?.trim() || 'Payment due strictly within stated terms via direct EFT.',
+      notes: data.notes?.trim() || companySettings.defaultInvoiceNotes || 'Payment due strictly within stated terms.',
       internalNotes: data.internalNotes?.trim() || '',
       createdAt: now,
       updatedAt: now,
@@ -1439,8 +1556,11 @@ export class DatabaseManager {
     const invoice = this.getInvoice(data.invoiceId);
     if (!invoice) return { success: false, error: 'Invoice not found.' };
 
-    if (invoice.status === 'Void') {
-      return { success: false, error: 'Cannot record payments against a voided invoice.' };
+    if (
+      invoice.supersededByInvoiceId ||
+      ['Void', 'Refunded', 'Superseded'].includes(invoice.status)
+    ) {
+      return { success: false, error: `Cannot record payments against a ${invoice.status.toLowerCase()} invoice.` };
     }
 
     if (invoice.remainingBalanceCents <= 0) {
@@ -1463,6 +1583,28 @@ export class DatabaseManager {
       return { success: false, error: 'Bank statement transaction reference is mandatory for reconciliation audit.' };
     }
 
+    const completedForInvoice = this.data.payments.filter(
+      (p) => p.invoiceId === invoice.id && p.status === 'Completed'
+    );
+    const vatAllocation = allocateVatAcrossInstallments(
+      invoice.totalAmountCents,
+      invoice.vatAmountCents,
+      [
+        ...completedForInvoice.map((p) => ({
+          id: p.id,
+          amountCents: p.amountCents,
+          paymentStatus: 'success',
+          persistedAllocatedVatCents: p.allocatedVatCents ?? null,
+        })),
+        {
+          id: 'pending_eft_payment',
+          amountCents: paymentAmountCents,
+          paymentStatus: 'success',
+        },
+      ],
+    );
+    const allocatedVatCents = vatAllocation.allocatedVatByPaymentId['pending_eft_payment'] ?? 0;
+
     const previousBalanceCents = invoice.remainingBalanceCents;
     const newRemainingBalanceCents = previousBalanceCents - paymentAmountCents;
     const newAmountPaidCents = invoice.amountPaidCents + paymentAmountCents;
@@ -1480,11 +1622,12 @@ export class DatabaseManager {
       clientId: invoice.clientId,
       clientBusiness: invoice.clientBusiness,
       amountCents: paymentAmountCents,
+      allocatedVatCents,
       currency: 'ZAR',
       paymentMethod: 'EFT',
       bankReference: data.bankReference.trim(),
       status: 'Completed',
-      notes: data.notes?.trim() || 'Direct EFT payment reconciled with FNB bank statement.',
+      notes: data.notes?.trim() || 'Direct EFT payment reconciled.',
       recordedBy: adminUser.fullName,
       recordedAt: data.receivedDate ? `${data.receivedDate}T12:00:00Z` : now,
       previousBalanceCents,
@@ -1552,6 +1695,7 @@ export class DatabaseManager {
         receiptNumber,
         invoiceNumber: invoice.invoiceNumber,
         amountCents: paymentAmountCents,
+        allocatedVatCents,
         previousBalanceCents,
         newBalanceCents: newRemainingBalanceCents,
       },
@@ -1562,6 +1706,190 @@ export class DatabaseManager {
 
     this.save();
     return { success: true, payment: paymentRecord, invoice };
+  }
+
+  public refundOrDisputePayment(
+    paymentId: string,
+    targetStatus: 'Refunded' | 'Disputed',
+    reason: string,
+    adminUser: { id: string; fullName: string },
+    reopenInvoice = false
+  ): { success: boolean; payment?: PaymentRecord; invoice?: ClientInvoice; error?: string } {
+    const payment = this.data.payments.find((p) => p.id === paymentId);
+    if (!payment) return { success: false, error: 'Payment not found.' };
+    if (payment.status !== 'Completed') {
+      return { success: false, error: `Only settled payments can be marked ${targetStatus.toLowerCase()}.` };
+    }
+
+    const invoice = this.data.invoices.find((i) => i.id === payment.invoiceId);
+    if (!invoice) return { success: false, error: 'Linked invoice not found.' };
+
+    const now = new Date().toISOString();
+    payment.status = targetStatus;
+    payment.notes = `${payment.notes ? payment.notes + ' | ' : ''}${targetStatus}: ${reason}`;
+
+    // Reverse linked commissions
+    this.reverseCommissionForPayment(payment.id, reason, adminUser);
+
+    // Recalculate invoice balances from remaining Completed payments
+    const remainingCompleted = this.data.payments.filter(
+      (p) => p.invoiceId === invoice.id && p.status === 'Completed'
+    );
+    const activePaidCents = remainingCompleted.reduce((s, p) => s + p.amountCents, 0);
+    invoice.amountPaidCents = activePaidCents;
+
+    if (reopenInvoice) {
+      invoice.remainingBalanceCents = Math.max(0, invoice.totalAmountCents - activePaidCents);
+      invoice.status = activePaidCents >= invoice.totalAmountCents ? 'Paid' : activePaidCents > 0 ? 'Partially Paid' : 'Sent';
+    } else if (activePaidCents === 0) {
+      invoice.remainingBalanceCents = 0;
+      invoice.status = 'Refunded';
+    } else {
+      invoice.remainingBalanceCents = Math.max(0, invoice.totalAmountCents - activePaidCents);
+      if (activePaidCents >= invoice.totalAmountCents) {
+        invoice.status = 'Paid';
+      } else {
+        invoice.status = 'Partially Paid';
+      }
+    }
+    invoice.updatedAt = now;
+
+    this.addAuditLog({
+      actorId: adminUser.id,
+      actorName: adminUser.fullName,
+      actorRole: 'admin',
+      targetType: 'payment',
+      targetId: payment.id,
+      action: targetStatus === 'Refunded' ? 'PAYMENT_REFUNDED' : 'PAYMENT_DISPUTED',
+      description: `Marked payment ${payment.receiptNumber} (${payment.invoiceNumber}) as ${targetStatus}: ${reason}`,
+      metadata: { invoiceId: invoice.id, invoiceStatus: invoice.status, reopenInvoice },
+    });
+
+    this.save();
+    return { success: true, payment, invoice };
+  }
+
+  public reissueReplacementInvoice(
+    adminUser: { id: string; fullName: string },
+    originalInvoiceId: string,
+    overrides?: { dueDate?: string; notes?: string; issueDate?: string; applyCurrentTaxPolicy?: boolean }
+  ): { success: boolean; invoice?: ClientInvoice; originalInvoice?: ClientInvoice; error?: string } {
+    const orig = this.getInvoice(originalInvoiceId);
+    if (!orig) return { success: false, error: 'Original invoice not found.' };
+    if (orig.supersededByInvoiceId) {
+      return { success: false, error: 'Invoice has already been superseded by a replacement invoice.' };
+    }
+    const invoicePayments = this.data.payments.filter((p) => p.invoiceId === orig.id);
+    const hasActivePayments = invoicePayments.some((p) => p.status === 'Completed');
+    if (hasActivePayments) {
+      return {
+        success: false,
+        error: 'Original invoice still has active settled payments; refund all payments before reissuing a replacement invoice.',
+      };
+    }
+    const hasRefundOrDispute = invoicePayments.some((p) => p.status === 'Refunded' || p.status === 'Disputed');
+    if (!['Refunded', 'Void'].includes(orig.status) && !hasRefundOrDispute) {
+      return { success: false, error: 'Only Refunded, Disputed, or Void invoices can be reissued cleanly.' };
+    }
+
+    const now = new Date().toISOString();
+    const issueDate = overrides?.issueDate || now.split('T')[0];
+    const dueDate = overrides?.dueDate || new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0];
+    const nextNum = this.getNextInvoiceNumber();
+    const newId = `inv_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+
+    const applyPolicy = overrides?.applyCurrentTaxPolicy !== false;
+    const taxPolicy = this.getEffectiveTaxPolicy(issueDate);
+    const subtotalCents = orig.subtotalCents;
+    const vatEnabled = applyPolicy ? taxPolicy.vatActive : Boolean(orig.vatEnabled);
+    const vatRateBps = applyPolicy ? taxPolicy.effectiveVatRateBps : (orig.vatRateBps ?? Math.round((orig.vatRatePercent ?? 0) * 100));
+    const vatRatePercent = applyPolicy ? taxPolicy.effectiveVatRatePercent : (orig.vatRatePercent ?? 0);
+    const vatCents = applyPolicy
+      ? calculateVatCentsBigInt(subtotalCents, vatEnabled ? vatRateBps : 0)
+      : orig.vatAmountCents;
+    const totalAmountCents = subtotalCents + vatCents;
+
+    const settings = this.getCompanySettings();
+    const hasBank = Boolean(settings.bankName && settings.bankAccountNumber);
+
+    const replacement: ClientInvoice = {
+      ...orig,
+      id: newId,
+      invoiceNumber: nextNum,
+      issueDate,
+      dueDate,
+      subtotalCents,
+      vatEnabled,
+      vatRateBps,
+      vatRatePercent,
+      vatAmountCents: vatCents,
+      totalAmountCents,
+      amountPaidCents: 0,
+      remainingBalanceCents: totalAmountCents,
+      status: 'Sent',
+      supersedesInvoiceId: orig.id,
+      supersededByInvoiceId: null,
+      notes: overrides?.notes?.trim() || `Replacement invoice for ${orig.invoiceNumber}. ${orig.notes || ''}`.trim(),
+      taxSnapshot: {
+        vatEnabled,
+        effectiveVatRateBps: vatRateBps,
+        effectiveVatRatePercent: vatRatePercent,
+        vatRegistrationNumber: vatEnabled ? taxPolicy.vatRegistrationNumber : null,
+        vatEffectiveDate: taxPolicy.vatEffectiveDate,
+        policyAppliedDate: issueDate,
+        companyName: settings.companyName,
+        legalEntityName: settings.legalEntityName,
+        companyRegistrationNumber: settings.companyRegistrationNumber,
+        physicalAddress: settings.physicalAddress,
+        billingEmail: settings.billingEmail || settings.supportEmail,
+        supportEmail: settings.supportEmail,
+        supportPhone: settings.supportPhone,
+        websiteUrl: settings.websiteUrl,
+      },
+      bankingDetails: hasBank
+        ? {
+            bankName: settings.bankName!,
+            accountHolder: settings.bankAccountHolder || settings.companyName,
+            accountNumber: settings.bankAccountNumber!,
+            branchCode: settings.bankBranchCode || '',
+            accountType: settings.bankAccountType || '',
+            paymentReference: nextNum,
+          }
+        : {
+            bankName: '',
+            accountHolder: '',
+            accountNumber: '',
+            branchCode: '',
+            paymentReference: nextNum,
+          },
+      sentAt: now,
+      sentBy: adminUser.fullName,
+      paidAt: undefined,
+      paymentMethod: undefined,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    orig.status = 'Superseded';
+    orig.supersededByInvoiceId = replacement.id;
+    orig.remainingBalanceCents = 0;
+    orig.updatedAt = now;
+
+    this.data.invoices.unshift(replacement);
+
+    this.addAuditLog({
+      actorId: adminUser.id,
+      actorName: adminUser.fullName,
+      actorRole: 'admin',
+      targetType: 'invoice',
+      targetId: replacement.id,
+      action: 'INVOICE_REISSUED',
+      description: `Reissued ${orig.invoiceNumber} as ${replacement.invoiceNumber}`,
+      metadata: { originalInvoiceId: orig.id, replacementInvoiceId: replacement.id },
+    });
+
+    this.save();
+    return { success: true, invoice: replacement, originalInvoice: orig };
   }
 
   // --- Payment Gateway Webhook Reconciliation ---
@@ -1622,8 +1950,11 @@ export class DatabaseManager {
     }
 
     const invStatusLower = String(invoice.status || '').toLowerCase();
-    if (['void', 'cancelled', 'refunded'].includes(invStatusLower)) {
-      return { success: false, error: 'Cannot pay void, cancelled, or refunded invoice' };
+    if (
+      invoice.supersededByInvoiceId ||
+      ['void', 'cancelled', 'refunded', 'superseded'].includes(invStatusLower)
+    ) {
+      return { success: false, error: 'Cannot pay void, cancelled, refunded, or superseded invoice' };
     }
 
     if (invStatusLower === 'paid' || invoice.remainingBalanceCents <= 0) {
@@ -1642,6 +1973,28 @@ export class DatabaseManager {
     }
 
     const paymentAmountCents = Math.round(data.amountCents);
+    const completedForInvoice = this.data.payments.filter(
+      (p) => p.invoiceId === invoice.id && p.status === 'Completed'
+    );
+    const vatAllocation = allocateVatAcrossInstallments(
+      invoice.totalAmountCents,
+      invoice.vatAmountCents,
+      [
+        ...completedForInvoice.map((p) => ({
+          id: p.id,
+          amountCents: p.amountCents,
+          paymentStatus: 'success',
+          persistedAllocatedVatCents: p.allocatedVatCents ?? null,
+        })),
+        {
+          id: 'pending_gateway_payment',
+          amountCents: paymentAmountCents,
+          paymentStatus: 'success',
+        },
+      ],
+    );
+    const allocatedVatCents = vatAllocation.allocatedVatByPaymentId['pending_gateway_payment'] ?? 0;
+
     const previousBalanceCents = invoice.remainingBalanceCents;
     const newRemainingBalanceCents = Math.max(0, previousBalanceCents - paymentAmountCents);
     const newAmountPaidCents = invoice.amountPaidCents + paymentAmountCents;
@@ -1663,6 +2016,7 @@ export class DatabaseManager {
       clientId: invoice.clientId,
       clientBusiness: invoice.clientBusiness,
       amountCents: paymentAmountCents,
+      allocatedVatCents,
       currency: invoice.currency || 'ZAR',
       paymentMethod: 'Online Gateway',
       gatewayProvider: normalizedProvider,
@@ -1721,7 +2075,7 @@ export class DatabaseManager {
       targetId: paymentRecord.id,
       action: 'GATEWAY_PAYMENT_RECONCILED',
       description: `Automated online payment of R ${(paymentAmountCents / 100).toLocaleString()} reconciled for ${invoice.invoiceNumber} (Txn: ${cleanTxnId})`,
-      metadata: { receiptNumber, eventId: data.eventId },
+      metadata: { receiptNumber, eventId: data.eventId, allocatedVatCents },
     });
 
     // Check & trigger affiliate commission if client was referred
@@ -1776,17 +2130,18 @@ export class DatabaseManager {
   }
 
   public getBillingSummary() {
-    const invoices = this.data.invoices.filter((i) => i.status !== 'Void');
+    const invoices = this.data.invoices.filter((i) => !['Void', 'Superseded', 'Refunded'].includes(i.status));
     const totalInvoicedCents = invoices.reduce((sum, i) => sum + (i.totalAmountCents || 0), 0);
-    const totalCollectedCents = this.data.payments.reduce((sum, p) => sum + (p.amountCents || 0), 0);
+    const activePayments = this.data.payments.filter((p) => p.status === 'Completed');
+    const totalCollectedCents = activePayments.reduce((sum, p) => sum + (p.amountCents || 0), 0);
     const totalOutstandingCents = invoices.reduce((sum, i) => sum + (i.remainingBalanceCents || 0), 0);
 
     const now = new Date().toISOString().split('T')[0];
     const overdueInvoices = invoices.filter((i) => i.remainingBalanceCents > 0 && i.dueDate < now);
     const overdueTotalCents = overdueInvoices.reduce((sum, i) => sum + (i.remainingBalanceCents || 0), 0);
 
-    const eftPayments = this.data.payments.filter((p) => p.paymentMethod === 'EFT');
-    const gatewayPayments = this.data.payments.filter((p) => p.paymentMethod === 'Online Gateway');
+    const eftPayments = activePayments.filter((p) => p.paymentMethod === 'EFT');
+    const gatewayPayments = activePayments.filter((p) => p.paymentMethod === 'Online Gateway');
 
     return {
       totalInvoicedCents,
@@ -3757,16 +4112,26 @@ export class DatabaseManager {
       let invoiceId = '';
       let invoiceNumber = 'INV';
       let amountCents = 0;
+      let allocatedVatCents: number | null = null;
       let clientEmail = '';
       let clientId = '';
-      let vatRate = 15;
+      let vatRate = 0;
 
       if (invoiceParam) {
         paymentId = paymentParam.id || '';
         invoiceId = invoiceParam.id || '';
         invoiceNumber = invoiceParam.invoiceNumber || 'INV';
         amountCents = paymentParam.amountCents || 0;
-        vatRate = invoiceParam.vatRatePercent ?? 15;
+        allocatedVatCents =
+          paymentParam.allocatedVatCents !== undefined && paymentParam.allocatedVatCents !== null
+            ? Number(paymentParam.allocatedVatCents)
+            : null;
+        vatRate =
+          invoiceParam.vatRatePercent !== undefined && invoiceParam.vatRatePercent !== null
+            ? Number(invoiceParam.vatRatePercent)
+            : invoiceParam.vatRate !== undefined && invoiceParam.vatRate !== null
+              ? Number(invoiceParam.vatRate)
+              : 15;
         clientId = invoiceParam.clientId || '';
         clientEmail = invoiceParam.recipientEmail || '';
       } else if (paymentParam) {
@@ -3774,9 +4139,31 @@ export class DatabaseManager {
         invoiceId = paymentParam.invoiceId || '';
         invoiceNumber = paymentParam.invoiceNumber || 'INV';
         amountCents = paymentParam.paymentAmountCents || paymentParam.amountCents || 0;
+        allocatedVatCents =
+          paymentParam.allocatedVatCents !== undefined && paymentParam.allocatedVatCents !== null
+            ? Number(paymentParam.allocatedVatCents)
+            : null;
         clientEmail = paymentParam.clientEmail || '';
         clientId = paymentParam.clientId || '';
-        vatRate = paymentParam.vatRatePercent ?? 15;
+        const foundInv = invoiceId ? this.data.invoices.find((i) => i.id === invoiceId) : null;
+        if (foundInv) {
+          invoiceNumber = foundInv.invoiceNumber || invoiceNumber;
+          if (!clientId) clientId = foundInv.clientId || '';
+          if (!clientEmail) clientEmail = foundInv.recipientEmail || '';
+          vatRate =
+            foundInv.vatRatePercent !== undefined && foundInv.vatRatePercent !== null
+              ? Number(foundInv.vatRatePercent)
+              : foundInv.vatRateBps !== undefined && foundInv.vatRateBps !== null
+                ? bpsToVatPercent(Number(foundInv.vatRateBps))
+                : 15;
+        } else {
+          vatRate =
+            paymentParam.vatRatePercent !== undefined && paymentParam.vatRatePercent !== null
+              ? Number(paymentParam.vatRatePercent)
+              : paymentParam.vatRate !== undefined && paymentParam.vatRate !== null
+                ? Number(paymentParam.vatRate)
+                : 15;
+        }
       }
 
       const invoiceClient = clientId ? this.data.clients.find((c) => c.id === clientId) : null;
@@ -3803,11 +4190,15 @@ export class DatabaseManager {
         return existingCommission;
       }
 
-      const vatFactor = 1 + vatRate / 100;
-      const qualifyingAmountCents = Math.round(amountCents / vatFactor);
+      const vatBps = parseVatBasisPoints(vatRate, 0).bps;
+      const { netAmountCents: qualifyingAmountCents } = calculateCommissionBaseFromPayment({
+        grossPaymentCents: amountCents,
+        allocatedVatCents,
+        vatRateBps: vatBps,
+      });
 
       const commissionRate = this.data.affiliateSettings?.commissionRate || 0.20;
-      const commissionAmountCents = Math.round(qualifyingAmountCents * commissionRate);
+      const commissionAmountCents = calculateCommissionAmountBigInt(qualifyingAmountCents, commissionRate);
 
       if (commissionAmountCents <= 0) return null;
 
@@ -4713,13 +5104,18 @@ export class DatabaseManager {
         const oldStatus = comm.status;
 
         if (refundAmountCents !== undefined && refundAmountCents > 0) {
-          const vatFactor = 1.15;
-          const refundNetCents = Math.round(refundAmountCents / vatFactor);
+          const linkedInvoice = this.data.invoices.find((i) => i.id === comm.invoiceId);
+          const vatBps = parseVatBasisPoints(linkedInvoice?.vatRatePercent ?? comm.vatRatePercent ?? 0, 0).bps;
+          const { netAmountCents: refundNetCents } = calculateCommissionBaseFromPayment({
+            grossPaymentCents: refundAmountCents,
+            vatRateBps: vatBps,
+          });
           if (refundNetCents < comm.qualifyingAmountCents) {
-            // Proportional reduction for partial refund
+            // Proportional reduction for partial refund using exact integer arithmetic
             const remainingQualifyingCents = comm.qualifyingAmountCents - refundNetCents;
+            const rateFraction = comm.commissionRate || 0.20;
             comm.qualifyingAmountCents = remainingQualifyingCents;
-            comm.commissionAmountCents = Math.round(remainingQualifyingCents * comm.commissionRate);
+            comm.commissionAmountCents = calculateCommissionAmountBigInt(remainingQualifyingCents, rateFraction);
             comm.disputeReason = `Partial refund of R ${(refundAmountCents / 100).toFixed(2)} applied. ${reason.trim()}`;
             comm.updatedAt = now;
             reversedCount++;
@@ -4806,17 +5202,19 @@ export class DatabaseManager {
     const orderId = `ord_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
     const orderNum = `ORD-${new Date().getFullYear()}-${String(this.data.directOrders.length + 1).padStart(4, '0')}`;
 
-    const subtotalCents = pkg.priceCents;
-    const vatRatePercent = 15;
-    const vatAmountCents = Math.round((subtotalCents * vatRatePercent) / 100);
-    const totalAmountCents = subtotalCents + vatAmountCents;
+    const companySettings = this.getCompanySettings();
+    const issueDate = now.split('T')[0];
+    const taxPolicy = this.getEffectiveTaxPolicy(issueDate);
+    const { subtotalCents, vatRateBps: vatBps, vatRate: vatRatePercent, vatCents: vatAmountCents, totalCents: totalAmountCents } =
+      calculatePackageFinancialsBigInt(pkg.priceCents, taxPolicy.effectiveVatRatePercent, taxPolicy.effectiveVatRateBps);
 
     // Check if client profile already exists for this email
-    let client = this.data.clients.find((c) => c.email.toLowerCase() === cleanEmail);
+    const client = this.data.clients.find((c) => c.email.toLowerCase() === cleanEmail);
     const clientId = client ? client.id : `cli_temp_${crypto.randomBytes(4).toString('hex')}`;
 
     // Sequential invoice numbering
-    const invoiceNum = `INV-${new Date().getFullYear()}-${String(this.data.invoices.length + 1).padStart(4, '0')}`;
+    const prefix = (companySettings.invoicePrefix || 'INV').replace(/[^A-Za-z0-9_-]/g, '') || 'INV';
+    const invoiceNum = `${prefix}-${new Date().getFullYear()}-${String(this.data.invoices.length + 1).padStart(4, '0')}`;
     const invoiceId = `inv_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
 
     const invoiceItem: InvoiceLineItem = {
@@ -4827,6 +5225,10 @@ export class DatabaseManager {
       totalCents: subtotalCents,
     };
 
+    const bankingSnapshot = hasConfiguredBankingDetails(companySettings)
+      ? { ...toInvoiceBankingSnapshot(companySettings), paymentReference: invoiceNum }
+      : { paymentReference: invoiceNum };
+
     const invoice: ClientInvoice = {
       id: invoiceId,
       clientId,
@@ -4834,7 +5236,7 @@ export class DatabaseManager {
       clientContact: data.fullName.trim(),
       recipientEmail: cleanEmail,
       invoiceNumber: invoiceNum,
-      issueDate: now.split('T')[0],
+      issueDate,
       dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
       currency: 'ZAR',
       items: [invoiceItem],
@@ -4843,13 +5245,17 @@ export class DatabaseManager {
       totalAmount: totalAmountCents / 100,
       subtotalCents,
       vatRatePercent,
+      vatRateBps: vatBps,
+      vatEnabled: taxPolicy.vatActive && vatBps > 0,
       vatAmountCents,
       totalAmountCents,
       amountPaidCents: 0,
       remainingBalanceCents: totalAmountCents,
       status: 'Sent',
-      paymentTerms: 'Due on Receipt',
-      bankingDetails: DEFAULT_BANKING_DETAILS,
+      supersedesInvoiceId: null,
+      supersededByInvoiceId: null,
+      paymentTerms: companySettings.defaultPaymentTerms || 'Due on Receipt',
+      bankingDetails: bankingSnapshot,
       createdAt: now,
       updatedAt: now,
     };
@@ -5062,30 +5468,46 @@ export class DatabaseManager {
     const generatedInvoices: ClientInvoice[] = [];
     let processedCount = 0;
 
+    const companySettings = this.getCompanySettings();
+    const taxPolicy = this.getEffectiveTaxPolicy(todayStr);
+
     // Scan websites and managementServices due for renewal
     for (const service of this.data.managementServices) {
       if (service.serviceStatus === 'active') {
         const client = this.data.clients.find((c) => c.id === service.clientId);
         if (!client) continue;
 
-        // Check if an invoice for this service has already been generated for this month
+        // Check if an active (non-cancelled/non-refunded/non-superseded) invoice for this service has already been generated for this month
         const currentYearMonth = todayStr.substring(0, 7); // YYYY-MM
         const alreadyBilled = this.data.invoices.some(
           (inv) =>
-            (inv.serviceId === service.id && inv.billingPeriod === currentYearMonth) ||
-            (inv.clientId === client.id &&
-              inv.issueDate.startsWith(currentYearMonth) &&
-              inv.items.some((it) => it.description.includes(service.serviceType)))
+            !['Void', 'Refunded', 'Superseded'].includes(inv.status) &&
+            !inv.supersededByInvoiceId &&
+            ((inv.serviceId === service.id && inv.billingPeriod === currentYearMonth) ||
+              (inv.clientId === client.id &&
+                inv.issueDate.startsWith(currentYearMonth) &&
+                inv.items.some((it) => it.description.includes(service.serviceType))))
         );
 
         if (!alreadyBilled) {
-          const subtotalCents = service.agreedPriceCents;
-          const vatRatePercent = 15;
-          const vatAmountCents = Math.round((subtotalCents * vatRatePercent) / 100);
-          const totalAmountCents = subtotalCents + vatAmountCents;
+          const {
+            subtotalCents,
+            vatRateBps: vatBps,
+            vatRate: vatRatePercent,
+            vatCents: vatAmountCents,
+            totalCents: totalAmountCents,
+          } = calculatePackageFinancialsBigInt(
+            service.agreedPriceCents,
+            taxPolicy.effectiveVatRatePercent,
+            taxPolicy.effectiveVatRateBps
+          );
 
-          const invoiceNum = `INV-${new Date().getFullYear()}-${String(this.data.invoices.length + 1).padStart(4, '0')}`;
+          const prefix = (companySettings.invoicePrefix || 'INV').replace(/[^A-Za-z0-9_-]/g, '') || 'INV';
+          const invoiceNum = `${prefix}-${new Date().getFullYear()}-${String(this.data.invoices.length + 1).padStart(4, '0')}`;
           const invoiceId = `inv_ren_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+          const bankingSnapshot = hasConfiguredBankingDetails(companySettings)
+            ? { ...toInvoiceBankingSnapshot(companySettings), paymentReference: invoiceNum }
+            : { paymentReference: invoiceNum };
 
           const invoice: ClientInvoice = {
             id: invoiceId,
@@ -5113,16 +5535,17 @@ export class DatabaseManager {
             totalAmount: totalAmountCents / 100,
             subtotalCents,
             vatRatePercent,
+            vatRateBps: vatBps,
+            vatEnabled: taxPolicy.vatActive && vatBps > 0,
             vatAmountCents,
             totalAmountCents,
             amountPaidCents: 0,
             remainingBalanceCents: totalAmountCents,
             status: 'Sent',
-            paymentTerms: 'Net 14 Days',
-            bankingDetails: {
-              ...DEFAULT_BANKING_DETAILS,
-              paymentReference: invoiceNum,
-            },
+            supersedesInvoiceId: null,
+            supersededByInvoiceId: null,
+            paymentTerms: companySettings.defaultPaymentTerms || 'Net 14 Days',
+            bankingDetails: bankingSnapshot,
             createdAt: now,
             updatedAt: now,
           };
@@ -5131,12 +5554,14 @@ export class DatabaseManager {
           generatedInvoices.push(invoice);
           processedCount++;
 
+          const vatLabel = vatAmountCents > 0 ? `incl ${vatRatePercent}% VAT` : '0% VAT';
+
           // Create notification with secure payment link for client (NO AUTOMATIC CARD CHARGE)
           this.data.notifications.unshift({
             id: `notif_${Date.now()}_1`,
             clientId: client.id,
             title: 'Monthly Hosting Invoice Ready',
-            message: `Your monthly invoice ${invoiceNum} for ${service.serviceType} (R ${(totalAmountCents / 100).toFixed(2)} incl VAT) is ready for payment.`,
+            message: `Your monthly invoice ${invoiceNum} for ${service.serviceType} (R ${(totalAmountCents / 100).toFixed(2)} ${vatLabel}) is ready for payment.`,
             type: 'info',
             link: '/portal/billing',
             read: false,

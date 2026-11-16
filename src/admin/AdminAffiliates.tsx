@@ -1723,7 +1723,7 @@ export function AdminAffiliates() {
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. Cleared via FNB Business Banking"
+                      placeholder="e.g. Monthly Affiliate EFT Settlement"
                       value={payoutNotesInput}
                       onChange={(e) => setPayoutNotesInput(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
@@ -1822,7 +1822,7 @@ export function AdminAffiliates() {
                   className="w-32 px-3.5 py-2 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs font-mono font-bold text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
                 />
                 <span className="text-xs text-[#858585]">
-                  Applied to qualifying invoice payments excluding 15% South African VAT. Default: 20%.
+                  Applied to qualifying invoice payments excluding applicable VAT. Default: 20%.
                 </span>
               </div>
             </div>

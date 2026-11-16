@@ -35,6 +35,9 @@ interface OverviewData {
     convertedCustomers: number;
     pendingEarningsCents: number;
     approvedEarningsCents: number;
+    rawApprovedEarningsCents?: number;
+    pendingClawbackCents?: number;
+    availableBalanceCents?: number;
     paidEarningsCents: number;
     totalEarningsCents: number;
   };
@@ -291,7 +294,11 @@ export function AffiliateOverviewView() {
             R {(metrics.approvedEarningsCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2 })}
           </div>
           <div className="text-[11px] text-[#858585] dark:text-[#737373] mt-0.5">
-            Ready for next EFT payout
+            {(metrics.pendingClawbackCents ?? 0) > 0
+              ? `Net after R ${((metrics.pendingClawbackCents ?? 0) / 100).toLocaleString('en-ZA', {
+                  minimumFractionDigits: 2,
+                })} clawback offset`
+              : 'Ready for next EFT payout'}
           </div>
         </div>
 

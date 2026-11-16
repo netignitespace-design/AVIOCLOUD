@@ -313,6 +313,36 @@ async function runTests() {
   const createdOrderIds: string[] = [];
   const createdClientIds: string[] = [];
 
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: any, init?: any) => {
+    const url = typeof input === 'string' ? input : input?.url || '';
+    if (url.startsWith('https://api.paystack.co/transaction/initialize')) {
+      const parsedBody = init?.body ? JSON.parse(String(init.body)) : {};
+      const ref = parsedBody.reference || `AVIO_TEST_${Date.now()}`;
+      return new Response(
+        JSON.stringify({
+          status: true,
+          message: 'Authorization URL created',
+          data: {
+            authorization_url: `https://checkout.paystack.com/${ref}`,
+            access_code: 'test_access_code',
+            reference: ref,
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return originalFetch(input, init);
+  }) as typeof fetch;
+
+  rawData.companySettings = {
+    ...dbManager.getCompanySettings(),
+    vatEnabled: true,
+    vatRegistrationNumber: '4999999999',
+    vatEffectiveDate: '2020-01-01',
+    defaultVatRateBps: 1500,
+  };
+
   try {
     // ----------------------------------------------------------------
     // SCENARIO 1–4 & 8: /api/services/charge-token Hardening
@@ -1870,6 +1900,7 @@ async function runTests() {
       );
     }
   } finally {
+    globalThis.fetch = originalFetch;
     process.env.NODE_ENV = origNodeEnv;
     rawData.clients = rawData.clients.filter((c: any) => !createdClientIds.includes(c.id));
     rawData.invoices = rawData.invoices.filter((i: any) => !createdInvoiceIds.includes(i.id));

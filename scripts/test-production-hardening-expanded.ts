@@ -194,6 +194,18 @@ async function runExpandedTests() {
 
     // 12. Invoice Creation & 15% VAT Calculation
     console.log('\n--- 3. FINANCIAL OPERATIONS & COMMISSION ENGINE ---');
+    await fetch(`${baseUrl}/api/portal/admin/company-settings`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        vatEnabled: true,
+        vatRegistrationNumber: '4999999999',
+        vatEffectiveDate: '2020-01-01',
+      }),
+    });
     const invoiceRes = await fetch(`${baseUrl}/api/portal/admin/invoices`, {
       method: 'POST',
       headers: {

@@ -85,7 +85,7 @@ export function AccessDeniedPage() {
               </button>
 
               <a
-                href="mailto:enquiries@aviocloud.co.za?subject=AVIO%20CLOUD%20Portal%20Access%20Assistance"
+                href="mailto:hello@aviocloud.space?subject=AVIO%20CLOUD%20Portal%20Access%20Assistance"
                 className="btn-mirage-secondary text-xs uppercase tracking-wider px-6 py-3 w-full sm:w-auto flex items-center justify-center gap-2"
               >
                 <Mail className="w-4 h-4" />

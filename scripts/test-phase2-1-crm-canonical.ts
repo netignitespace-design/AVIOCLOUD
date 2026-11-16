@@ -86,6 +86,8 @@ function createMockSupabase() {
     invoices: [],
     projects: [],
     support_tickets: [],
+    service_packages: [],
+    company_settings: [],
   };
 
   const queryLogs: QueryLogEntry[] = [];
