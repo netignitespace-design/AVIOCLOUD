@@ -32,7 +32,7 @@ async function queuePaymentConfirmationEmail(supabaseAdmin: any, params: { invoi
     }
     const amount = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: params.currency || 'ZAR' }).format(params.amountCents / 100);
     const name = invoice.client_profiles.contact_name || invoice.client_profiles.business_name || 'there';
-    const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\\/$/, '');
+    const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
     const portalUrl = `${appUrl}/login`;
     await queueAndAttemptTransactionalEmail(supabaseAdmin, {
       idempotencyKey: `payment-confirmation:${params.paymentId || params.reference}`,
