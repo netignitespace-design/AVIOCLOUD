@@ -3,9 +3,10 @@
 -- Target: Production Supabase PostgreSQL (prior to executing Migration 0013)
 --
 -- SAFETY GUARANTEES:
---   * Contains ONLY read-only SELECT / diagnostic queries.
---   * Executes ZERO writes, ZERO DDL, ZERO DML, and ZERO schema mutations.
---   * Never selects or prints API keys, secrets, or sensitive credentials.
+--   * Contains ONLY read-only SELECT queries and read-only diagnostic DO blocks.
+--   * Zero writes, zero DDL/DML, zero temp tables, zero session mutations.
+--   * Minimizes sensitive data: never prints VAT numbers, admin emails,
+--     banking numbers, API keys, or secrets.
 --
 -- Usage:
 --   Run each section in the Production Supabase SQL Editor or read-only psql
@@ -13,31 +14,93 @@
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
--- CHECK 1: Database Identity, Server Version & Timestamp (Confirm Production!)
+-- CHECK 1: Database Identity, Server Version & UTC Timestamp
+-- IMPORTANT: PostgreSQL SQL output alone CANNOT prove which Supabase project
+-- you are connected to (all Supabase DBs report database_name = 'postgres').
+-- Operator MUST verify Supabase Dashboard -> Project Settings -> Reference ID
+-- matches the intended PRODUCTION project BEFORE running any migration.
 -- ----------------------------------------------------------------------------
 SELECT
-    current_database()                          AS database_name,
-    current_user                                AS connected_role,
-    session_user                                AS session_user,
-    current_schema()                            AS active_schema,
-    inet_server_addr()::text                    AS server_addr,
-    inet_server_port()                          AS server_port,
-    version()                                   AS postgres_version,
-    (now() AT TIME ZONE 'utc')::timestamptz     AS utc_timestamp;
+    current_database()                                                 AS database_name,
+    current_user                                                       AS connected_role,
+    session_user                                                       AS session_user,
+    current_schema()                                                   AS active_schema,
+    inet_server_addr()::text                                           AS server_addr,
+    inet_server_port()                                                 AS server_port,
+    version()                                                          AS postgres_version,
+    current_setting('TimeZone')                                        AS session_timezone,
+    to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS utc_timestamp_iso8601,
+    timezone('UTC', now())                                             AS utc_wall_timestamp,
+    'OPERATOR ACTION REQUIRED: SQL output alone does NOT establish the Supabase project reference. Compare the Supabase Dashboard Project Reference ID (ref) against your intended PRODUCTION project before proceeding.'
+                                                                       AS operator_identity_instruction;
 
 -- ----------------------------------------------------------------------------
--- CHECK 2: Applied Migration Ledger (if Supabase CLI / tracking table exists)
+-- CHECK 2: Applied Migration Ledger (Conditional Dynamic Read-Only Check)
 -- ----------------------------------------------------------------------------
 SELECT
     EXISTS (
-        SELECT 1 FROM information_schema.tables
-        WHERE table_schema = 'supabase_migrations' AND table_name = 'schema_migrations'
+        SELECT 1
+        FROM information_schema.tables
+        WHERE table_schema = 'supabase_migrations'
+          AND table_name = 'schema_migrations'
     ) AS has_supabase_migrations_ledger;
 
--- If has_supabase_migrations_ledger = true, inspect applied versions:
-SELECT version, name
-FROM supabase_migrations.schema_migrations
-ORDER BY version ASC;
+DO $$
+DECLARE
+    v_has_table   BOOLEAN;
+    v_has_version BOOLEAN;
+    v_has_name    BOOLEAN;
+    v_sql         TEXT;
+    v_rec         RECORD;
+    v_count       INT := 0;
+BEGIN
+    SELECT EXISTS (
+        SELECT 1
+        FROM information_schema.tables
+        WHERE table_schema = 'supabase_migrations'
+          AND table_name = 'schema_migrations'
+    ) INTO v_has_table;
+
+    IF NOT v_has_table THEN
+        RAISE NOTICE 'CHECK 2: Table supabase_migrations.schema_migrations is NOT present in this database; continuing preflight.';
+        RETURN;
+    END IF;
+
+    SELECT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'supabase_migrations'
+          AND table_name = 'schema_migrations'
+          AND column_name = 'version'
+    ) INTO v_has_version;
+
+    IF NOT v_has_version THEN
+        RAISE WARNING 'CHECK 2 DIAGNOSTIC: supabase_migrations.schema_migrations exists but lacks expected "version" column.';
+        RETURN;
+    END IF;
+
+    SELECT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'supabase_migrations'
+          AND table_name = 'schema_migrations'
+          AND column_name = 'name'
+    ) INTO v_has_name;
+
+    IF v_has_name THEN
+        v_sql := 'SELECT version::text AS version, name::text AS name FROM supabase_migrations.schema_migrations ORDER BY version ASC';
+    ELSE
+        v_sql := 'SELECT version::text AS version, NULL::text AS name FROM supabase_migrations.schema_migrations ORDER BY version ASC';
+    END IF;
+
+    FOR v_rec IN EXECUTE v_sql
+    LOOP
+        v_count := v_count + 1;
+        RAISE NOTICE 'CHECK 2 [migration]: version=% | name=%', v_rec.version, COALESCE(v_rec.name, '(no name)');
+    END LOOP;
+
+    RAISE NOTICE 'CHECK 2: Reported % applied migration record(s) from supabase_migrations.schema_migrations.', v_count;
+END $$;
 
 -- ----------------------------------------------------------------------------
 -- CHECK 3: Verify Baseline Migrations 0001–0012 Tables, Columns & Objects
@@ -89,18 +152,55 @@ SELECT
     EXISTS (SELECT 1 FROM pg_extension WHERE extname = e_req) AS installed
 FROM unnest(ARRAY['uuid-ossp', 'pgcrypto']) AS e_req;
 
--- Check service_packages seeded catalog including 0012 enterprise package
-SELECT
-    id,
-    name,
-    category,
-    subtotal_cents,
-    vat_rate,
-    total_cents,
-    billing_interval,
-    is_active
-FROM public.service_packages
-ORDER BY sort_order ASC NULLS LAST, id ASC;
+-- Check service_packages seeded catalog including 0012 enterprise package (safe if missing)
+DO $$
+DECLARE
+    v_col         TEXT;
+    v_missing     TEXT[] := ARRAY[]::TEXT[];
+    v_rec         RECORD;
+    v_count       INT := 0;
+BEGIN
+    IF to_regclass('public.service_packages') IS NULL THEN
+        RAISE EXCEPTION 'PREFLIGHT DIAGNOSTIC FAILURE (Check 3 - service_packages): Missing baseline table public.service_packages. Refusing to assume empty package catalogue.';
+    END IF;
+
+    FOREACH v_col IN ARRAY ARRAY[
+        'id', 'name', 'category', 'subtotal_cents', 'vat_rate',
+        'total_cents', 'billing_interval', 'is_active', 'display_order'
+    ]
+    LOOP
+        IF NOT EXISTS (
+            SELECT 1
+            FROM pg_attribute a
+            JOIN pg_class c ON c.oid = a.attrelid
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public'
+              AND c.relname = 'service_packages'
+              AND a.attname = v_col
+              AND a.attnum > 0
+              AND NOT a.attisdropped
+        ) THEN
+            v_missing := array_append(v_missing, 'public.service_packages.' || v_col);
+        END IF;
+    END LOOP;
+
+    IF array_length(v_missing, 1) > 0 THEN
+        RAISE EXCEPTION 'PREFLIGHT DIAGNOSTIC FAILURE (Check 3 - service_packages): Missing required baseline column(s): %', array_to_string(v_missing, ', ');
+    END IF;
+
+    FOR v_rec IN EXECUTE
+        'SELECT id, name, category, subtotal_cents, vat_rate, total_cents, billing_interval, is_active, display_order
+         FROM public.service_packages
+         ORDER BY display_order ASC NULLS LAST, id ASC'
+    LOOP
+        v_count := v_count + 1;
+        RAISE NOTICE 'CHECK 3 [service_package]: id=% | name=% | category=% | subtotal_cents=% | vat_rate=% | total_cents=% | interval=% | active=% | display_order=%',
+            v_rec.id, v_rec.name, v_rec.category, v_rec.subtotal_cents, v_rec.vat_rate,
+            v_rec.total_cents, v_rec.billing_interval, v_rec.is_active, v_rec.display_order;
+    END LOOP;
+
+    RAISE NOTICE 'CHECK 3: Found % row(s) in public.service_packages.', v_count;
+END $$;
 
 -- ----------------------------------------------------------------------------
 -- CHECK 4: Detect Whether Any Migration 0013 Objects Already Exist
@@ -168,49 +268,129 @@ UNION ALL SELECT
 ORDER BY object_name;
 
 -- ----------------------------------------------------------------------------
--- CHECK 5: Current company_settings State (only run query if table exists)
+-- CHECK 5: Current company_settings State (Data-Minimized, Boolean Presence Only)
 -- ----------------------------------------------------------------------------
 DO $$
 DECLARE
     v_cnt INT;
     v_rec RECORD;
+    v_j   JSONB;
 BEGIN
     IF to_regclass('public.company_settings') IS NULL THEN
         RAISE NOTICE 'CHECK 5: public.company_settings does NOT exist yet (expected pre-0013). Will be created by Migration 0013.';
     ELSE
-        SELECT COUNT(*) INTO v_cnt FROM public.company_settings;
+        EXECUTE 'SELECT COUNT(*) FROM public.company_settings' INTO v_cnt;
         RAISE NOTICE 'CHECK 5: public.company_settings already exists with % row(s).', v_cnt;
-        FOR v_rec IN
-            SELECT id, company_name, vat_enabled, vat_registration_number, vat_effective_date,
-                   support_email, support_phone, bank_name IS NOT NULL AS has_bank_name
-            FROM public.company_settings
+        FOR v_rec IN EXECUTE
+            'SELECT to_jsonb(cs) AS j FROM public.company_settings cs ORDER BY 1'
         LOOP
-            RAISE NOTICE '  row id=% name=% vat_enabled=% vat_reg=% vat_eff=% email=% phone=% has_bank=%',
-                v_rec.id, v_rec.company_name, v_rec.vat_enabled, v_rec.vat_registration_number,
-                v_rec.vat_effective_date, v_rec.support_email, v_rec.support_phone, v_rec.has_bank_name;
+            v_j := v_rec.j;
+            RAISE NOTICE '  row id=% | vat_enabled=% | default_vat_rate_bps=% | currency=% | has_vat_reg=% | has_vat_effective_date=% | has_company_name=% | has_legal_entity_name=% | has_company_reg=% | canonical_support_email=% | canonical_support_phone=% | has_bank_name=% | has_bank_account=%',
+                v_j->>'id',
+                v_j->>'vat_enabled',
+                v_j->>'default_vat_rate_bps',
+                v_j->>'default_currency',
+                (NULLIF(btrim(COALESCE(v_j->>'vat_registration_number', '')), '') IS NOT NULL),
+                (NULLIF(btrim(COALESCE(v_j->>'vat_effective_date', '')), '') IS NOT NULL),
+                (NULLIF(btrim(COALESCE(v_j->>'company_name', '')), '') IS NOT NULL),
+                (NULLIF(btrim(COALESCE(v_j->>'legal_entity_name', '')), '') IS NOT NULL),
+                (NULLIF(btrim(COALESCE(v_j->>'company_registration_number', '')), '') IS NOT NULL),
+                (lower(btrim(COALESCE(v_j->>'support_email', ''))) = 'hello@aviocloud.space'),
+                (btrim(COALESCE(v_j->>'support_phone', '')) = '0692410916'),
+                (NULLIF(btrim(COALESCE(v_j->>'bank_name', '')), '') IS NOT NULL),
+                (NULLIF(btrim(COALESCE(v_j->>'bank_account_number', '')), '') IS NOT NULL);
         END LOOP;
     END IF;
 END $$;
 
 -- ----------------------------------------------------------------------------
--- CHECK 6: Current Financial Ledger Volumes (Invoices, Payments, Affiliates)
+-- CHECK 6: Current Financial Ledger Volumes (Missing-Object Safe Dynamic Check)
 -- ----------------------------------------------------------------------------
-SELECT
-    'invoices_total' AS metric,
-    COUNT(*)::text AS value
-FROM public.invoices
-UNION ALL SELECT 'invoices_by_status:' || COALESCE(status, 'NULL'), COUNT(*)::text FROM public.invoices GROUP BY status
-UNION ALL SELECT 'payments_total', COUNT(*)::text FROM public.payments
-UNION ALL SELECT 'payments_by_gateway_status:' || COALESCE(gateway, 'NULL') || ':' || COALESCE(payment_status, 'NULL'), COUNT(*)::text
-    FROM public.payments GROUP BY gateway, payment_status
-UNION ALL SELECT 'checkout_sessions_total', COUNT(*)::text FROM public.checkout_sessions
-UNION ALL SELECT 'webhook_events_total', COUNT(*)::text FROM public.webhook_events
-UNION ALL SELECT 'affiliates_total', COUNT(*)::text FROM public.affiliates
-UNION ALL SELECT 'affiliate_commissions_total', COUNT(*)::text FROM public.affiliate_commissions
-UNION ALL SELECT 'affiliate_payouts_total', COUNT(*)::text FROM public.affiliate_payouts
-UNION ALL SELECT 'direct_orders_total', COUNT(*)::text FROM public.direct_orders
-UNION ALL SELECT 'management_services_total', COUNT(*)::text FROM public.management_services
-ORDER BY metric;
+DO $$
+DECLARE
+    v_req_tbl TEXT;
+    v_col_req RECORD;
+    v_missing TEXT[] := ARRAY[]::TEXT[];
+    v_cnt     BIGINT;
+    v_rec     RECORD;
+BEGIN
+    FOREACH v_req_tbl IN ARRAY ARRAY[
+        'invoices', 'payments', 'checkout_sessions', 'webhook_events',
+        'affiliates', 'affiliate_commissions', 'affiliate_payouts',
+        'direct_orders', 'management_services'
+    ]
+    LOOP
+        IF to_regclass(format('public.%I', v_req_tbl)) IS NULL THEN
+            v_missing := array_append(v_missing, 'table:public.' || v_req_tbl);
+        END IF;
+    END LOOP;
+
+    FOR v_col_req IN
+        SELECT * FROM (VALUES
+            ('invoices', 'status'),
+            ('payments', 'gateway'),
+            ('payments', 'payment_status')
+        ) AS c(tbl, col)
+    LOOP
+        IF to_regclass(format('public.%I', v_col_req.tbl)) IS NOT NULL
+           AND NOT EXISTS (
+               SELECT 1
+               FROM pg_attribute a
+               JOIN pg_class cl ON cl.oid = a.attrelid
+               JOIN pg_namespace n ON n.oid = cl.relnamespace
+               WHERE n.nspname = 'public'
+                 AND cl.relname = v_col_req.tbl
+                 AND a.attname = v_col_req.col
+                 AND a.attnum > 0
+                 AND NOT a.attisdropped
+           ) THEN
+            v_missing := array_append(v_missing, 'column:public.' || v_col_req.tbl || '.' || v_col_req.col);
+        END IF;
+    END LOOP;
+
+    IF array_length(v_missing, 1) > 0 THEN
+        RAISE EXCEPTION 'PREFLIGHT DIAGNOSTIC FAILURE (Check 6 - ledger volumes): Missing required baseline object(s): [%]. Refusing to treat missing objects as zero records.', array_to_string(v_missing, ', ');
+    END IF;
+
+    EXECUTE 'SELECT COUNT(*) FROM public.invoices' INTO v_cnt;
+    RAISE NOTICE 'CHECK 6 [metric]: invoices_total=%', v_cnt;
+
+    FOR v_rec IN EXECUTE
+        'SELECT COALESCE(status, ''NULL'') AS status, COUNT(*) AS cnt FROM public.invoices GROUP BY status ORDER BY status'
+    LOOP
+        RAISE NOTICE 'CHECK 6 [metric]: invoices_by_status:%=%', v_rec.status, v_rec.cnt;
+    END LOOP;
+
+    EXECUTE 'SELECT COUNT(*) FROM public.payments' INTO v_cnt;
+    RAISE NOTICE 'CHECK 6 [metric]: payments_total=%', v_cnt;
+
+    FOR v_rec IN EXECUTE
+        'SELECT COALESCE(gateway, ''NULL'') AS gateway, COALESCE(payment_status, ''NULL'') AS payment_status, COUNT(*) AS cnt FROM public.payments GROUP BY gateway, payment_status ORDER BY gateway, payment_status'
+    LOOP
+        RAISE NOTICE 'CHECK 6 [metric]: payments_by_gateway_status:%:%=%', v_rec.gateway, v_rec.payment_status, v_rec.cnt;
+    END LOOP;
+
+    EXECUTE 'SELECT COUNT(*) FROM public.checkout_sessions' INTO v_cnt;
+    RAISE NOTICE 'CHECK 6 [metric]: checkout_sessions_total=%', v_cnt;
+
+    EXECUTE 'SELECT COUNT(*) FROM public.webhook_events' INTO v_cnt;
+    RAISE NOTICE 'CHECK 6 [metric]: webhook_events_total=%', v_cnt;
+
+    EXECUTE 'SELECT COUNT(*) FROM public.affiliates' INTO v_cnt;
+    RAISE NOTICE 'CHECK 6 [metric]: affiliates_total=%', v_cnt;
+
+    EXECUTE 'SELECT COUNT(*) FROM public.affiliate_commissions' INTO v_cnt;
+    RAISE NOTICE 'CHECK 6 [metric]: affiliate_commissions_total=%', v_cnt;
+
+    EXECUTE 'SELECT COUNT(*) FROM public.affiliate_payouts' INTO v_cnt;
+    RAISE NOTICE 'CHECK 6 [metric]: affiliate_payouts_total=%', v_cnt;
+
+    EXECUTE 'SELECT COUNT(*) FROM public.direct_orders' INTO v_cnt;
+    RAISE NOTICE 'CHECK 6 [metric]: direct_orders_total=%', v_cnt;
+
+    EXECUTE 'SELECT COUNT(*) FROM public.management_services' INTO v_cnt;
+    RAISE NOTICE 'CHECK 6 [metric]: management_services_total=%', v_cnt;
+END $$;
 
 -- ----------------------------------------------------------------------------
 -- CHECK 7: Verify Exact 11-Param Signature of settle_invoice_payment_atomic
@@ -249,22 +429,93 @@ WHERE n.nspname = 'public'
 -- CHECK 8: RLS Policies, Anon Least-Privilege & Admin User Integrity
 -- ----------------------------------------------------------------------------
 SELECT
-    has_table_privilege('anon', 'public.invoices', 'SELECT')         AS anon_can_select_invoices,
-    has_table_privilege('anon', 'public.payments', 'SELECT')         AS anon_can_select_payments,
-    has_table_privilege('anon', 'public.audit_logs', 'SELECT')       AS anon_can_select_audit_logs,
-    has_table_privilege('anon', 'public.affiliate_payouts', 'SELECT') AS anon_can_select_payouts,
-    has_table_privilege('anon', 'public.admin_users', 'SELECT')      AS anon_can_select_admin_users;
+    (to_regclass('public.invoices') IS NOT NULL)          AS invoices_exists,
+    CASE WHEN to_regclass('public.invoices') IS NULL THEN NULL ELSE has_table_privilege('anon', 'public.invoices', 'SELECT') END                  AS anon_can_select_invoices,
+    (to_regclass('public.payments') IS NOT NULL)          AS payments_exists,
+    CASE WHEN to_regclass('public.payments') IS NULL THEN NULL ELSE has_table_privilege('anon', 'public.payments', 'SELECT') END                  AS anon_can_select_payments,
+    (to_regclass('public.audit_logs') IS NOT NULL)        AS audit_logs_exists,
+    CASE WHEN to_regclass('public.audit_logs') IS NULL THEN NULL ELSE has_table_privilege('anon', 'public.audit_logs', 'SELECT') END              AS anon_can_select_audit_logs,
+    (to_regclass('public.affiliate_payouts') IS NOT NULL) AS affiliate_payouts_exists,
+    CASE WHEN to_regclass('public.affiliate_payouts') IS NULL THEN NULL ELSE has_table_privilege('anon', 'public.affiliate_payouts', 'SELECT') END AS anon_can_select_payouts,
+    (to_regclass('public.admin_users') IS NOT NULL)       AS admin_users_exists,
+    CASE WHEN to_regclass('public.admin_users') IS NULL THEN NULL ELSE has_table_privilege('anon', 'public.admin_users', 'SELECT') END            AS anon_can_select_admin_users;
 
--- Confirm all admin_users records link to auth.users cleanly (prevents audit_logs FK errors):
-SELECT
-    id AS admin_row_id,
-    user_id AS auth_user_id,
-    email,
-    role,
-    is_active,
-    (user_id IS NOT NULL AND EXISTS (SELECT 1 FROM auth.users u WHERE u.id = admin_users.user_id)) AS valid_auth_fk
-FROM public.admin_users
-ORDER BY created_at ASC;
+-- Aggregate admin_users integrity counts ONLY (zero administrator email addresses printed):
+DO $$
+DECLARE
+    v_col_req RECORD;
+    v_missing TEXT[] := ARRAY[]::TEXT[];
+    v_agg     RECORD;
+    v_role    RECORD;
+BEGIN
+    IF to_regclass('public.admin_users') IS NULL THEN
+        v_missing := array_append(v_missing, 'table:public.admin_users');
+    END IF;
+    IF to_regclass('auth.users') IS NULL THEN
+        v_missing := array_append(v_missing, 'table:auth.users');
+    END IF;
+
+    FOR v_col_req IN
+        SELECT * FROM (VALUES
+            ('public', 'admin_users', 'id'),
+            ('public', 'admin_users', 'user_id'),
+            ('public', 'admin_users', 'role'),
+            ('public', 'admin_users', 'is_active'),
+            ('auth',   'users',       'id')
+        ) AS c(sch, tbl, col)
+    LOOP
+        IF to_regclass(format('%I.%I', v_col_req.sch, v_col_req.tbl)) IS NOT NULL
+           AND NOT EXISTS (
+               SELECT 1
+               FROM pg_attribute a
+               JOIN pg_class cl ON cl.oid = a.attrelid
+               JOIN pg_namespace n ON n.oid = cl.relnamespace
+               WHERE n.nspname = v_col_req.sch
+                 AND cl.relname = v_col_req.tbl
+                 AND a.attname = v_col_req.col
+                 AND a.attnum > 0
+                 AND NOT a.attisdropped
+           ) THEN
+            v_missing := array_append(v_missing, 'column:' || v_col_req.sch || '.' || v_col_req.tbl || '.' || v_col_req.col);
+        END IF;
+    END LOOP;
+
+    IF array_length(v_missing, 1) > 0 THEN
+        RAISE EXCEPTION 'PREFLIGHT DIAGNOSTIC FAILURE (Check 8 - admin_users integrity): Missing required baseline object(s): [%]. Refusing to report empty counts.', array_to_string(v_missing, ', ');
+    END IF;
+
+    EXECUTE '
+        SELECT
+            COUNT(*) AS total_admins,
+            COUNT(*) FILTER (WHERE a.is_active = true) AS active_admins,
+            COUNT(*) FILTER (WHERE a.is_active = false) AS inactive_admins,
+            COUNT(*) FILTER (WHERE a.user_id IS NOT NULL AND EXISTS (SELECT 1 FROM auth.users u WHERE u.id = a.user_id)) AS valid_auth_fk_count,
+            COUNT(*) FILTER (WHERE a.user_id IS NULL) AS missing_user_id_count,
+            COUNT(*) FILTER (WHERE a.user_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = a.user_id)) AS orphaned_user_id_count,
+            COUNT(*) FILTER (WHERE a.is_active = true AND (a.user_id IS NULL OR NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = a.user_id))) AS active_broken_auth_fk_count
+        FROM public.admin_users a
+    ' INTO v_agg;
+
+    RAISE NOTICE 'CHECK 8 [admin_users_summary]: total_admins=% | active_admins=% | inactive_admins=% | valid_auth_fk_count=% | missing_user_id_count=% | orphaned_user_id_count=% | active_broken_auth_fk_count=%',
+        v_agg.total_admins, v_agg.active_admins, v_agg.inactive_admins,
+        v_agg.valid_auth_fk_count, v_agg.missing_user_id_count,
+        v_agg.orphaned_user_id_count, v_agg.active_broken_auth_fk_count;
+
+    FOR v_role IN EXECUTE '
+        SELECT
+            COALESCE(a.role, ''NULL'') AS role,
+            a.is_active,
+            COUNT(*) AS row_count,
+            COUNT(*) FILTER (WHERE a.user_id IS NOT NULL AND EXISTS (SELECT 1 FROM auth.users u WHERE u.id = a.user_id)) AS valid_auth_fk_count
+        FROM public.admin_users a
+        GROUP BY a.role, a.is_active
+        ORDER BY a.role, a.is_active DESC
+    '
+    LOOP
+        RAISE NOTICE 'CHECK 8 [admin_users_by_role]: role=% | is_active=% | count=% | valid_auth_fk=%',
+            v_role.role, v_role.is_active, v_role.row_count, v_role.valid_auth_fk_count;
+    END LOOP;
+END $$;
 
 -- Check RLS policy coverage on baseline financial/governance tables:
 SELECT tablename, policyname, cmd, roles
@@ -322,81 +573,127 @@ ORDER BY cl.relname, con.contype, con.conname;
 
 -- ----------------------------------------------------------------------------
 -- CHECK 10: Pre-0013 Data Conflict & Backfill Dry-Run Checks (CRITICAL)
---   Every count below MUST be 0 before executing Migration 0013!
+--   Verifies all required baseline tables & columns exist first so missing
+--   objects produce a clear diagnostic failure rather than raw SQL errors or
+--   misleading zero counts. Every check below MUST return 0 before executing 0013.
 -- ----------------------------------------------------------------------------
-SELECT
-    'bad_invoice_totals_or_vat' AS conflict_check,
-    COUNT(*) AS offending_rows
-FROM public.invoices
-WHERE subtotal_cents < 0
-   OR vat_cents < 0
-   OR total_cents < 0
-   OR remaining_balance_cents < 0
-   OR vat_cents > total_cents
-   OR vat_rate < 0
-   OR vat_rate > 100
-UNION ALL
-SELECT
-    'non_positive_payments',
-    COUNT(*)
-FROM public.payments
-WHERE amount_cents <= 0
-UNION ALL
-SELECT
-    'overpaid_invoices_sum_gt_total',
-    COUNT(*)
-FROM (
-    SELECT i.id
-    FROM public.invoices i
-    JOIN public.payments p ON p.invoice_id = i.id
-    WHERE p.payment_status = 'success'
-    GROUP BY i.id, i.total_cents
-    HAVING SUM(p.amount_cents) > i.total_cents
-) t
-UNION ALL
-SELECT
-    'duplicate_payment_gateway_references',
-    COUNT(*)
-FROM (
-    SELECT gateway_reference FROM public.payments
-    WHERE gateway_reference IS NOT NULL
-    GROUP BY gateway_reference HAVING COUNT(*) > 1
-) t
-UNION ALL
-SELECT
-    'duplicate_checkout_session_references',
-    COUNT(*)
-FROM (
-    SELECT session_reference FROM public.checkout_sessions
-    WHERE session_reference IS NOT NULL
-    GROUP BY session_reference HAVING COUNT(*) > 1
-) t
-UNION ALL
-SELECT
-    'duplicate_webhook_idempotency_keys',
-    COUNT(*)
-FROM (
-    SELECT idempotency_key FROM public.webhook_events
-    WHERE idempotency_key IS NOT NULL
-    GROUP BY idempotency_key HAVING COUNT(*) > 1
-) t
-UNION ALL
-SELECT
-    'payments_missing_parent_invoice',
-    COUNT(*)
-FROM public.payments p
-LEFT JOIN public.invoices i ON i.id = p.invoice_id
-WHERE i.id IS NULL
-UNION ALL
-SELECT
-    'admin_users_missing_auth_user_id',
-    COUNT(*)
-FROM public.admin_users
-WHERE user_id IS NULL
-UNION ALL
-SELECT
-    'audit_logs_orphaned_actor_id',
-    COUNT(*)
-FROM public.audit_logs a
-WHERE a.actor_id IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = a.actor_id);
+DO $$
+DECLARE
+    v_tbl_req          RECORD;
+    v_col_req          RECORD;
+    v_missing          TEXT[] := ARRAY[]::TEXT[];
+    v_chk              RECORD;
+    v_cnt              BIGINT;
+    v_blocking_checks  INT := 0;
+    v_total_offending  BIGINT := 0;
+BEGIN
+    FOR v_tbl_req IN
+        SELECT * FROM (VALUES
+            ('public', 'invoices'),
+            ('public', 'payments'),
+            ('public', 'checkout_sessions'),
+            ('public', 'webhook_events'),
+            ('public', 'admin_users'),
+            ('public', 'audit_logs'),
+            ('auth',   'users')
+        ) AS t(sch, tbl)
+    LOOP
+        IF to_regclass(format('%I.%I', v_tbl_req.sch, v_tbl_req.tbl)) IS NULL THEN
+            v_missing := array_append(v_missing, 'table:' || v_tbl_req.sch || '.' || v_tbl_req.tbl);
+        END IF;
+    END LOOP;
+
+    FOR v_col_req IN
+        SELECT * FROM (VALUES
+            ('public', 'invoices',          'id'),
+            ('public', 'invoices',          'subtotal_cents'),
+            ('public', 'invoices',          'vat_cents'),
+            ('public', 'invoices',          'total_cents'),
+            ('public', 'invoices',          'remaining_balance_cents'),
+            ('public', 'invoices',          'vat_rate'),
+            ('public', 'payments',          'id'),
+            ('public', 'payments',          'invoice_id'),
+            ('public', 'payments',          'amount_cents'),
+            ('public', 'payments',          'payment_status'),
+            ('public', 'payments',          'gateway_reference'),
+            ('public', 'checkout_sessions', 'session_reference'),
+            ('public', 'webhook_events',    'idempotency_key'),
+            ('public', 'admin_users',       'user_id'),
+            ('public', 'audit_logs',        'actor_id'),
+            ('auth',   'users',             'id')
+        ) AS c(sch, tbl, col)
+    LOOP
+        IF to_regclass(format('%I.%I', v_col_req.sch, v_col_req.tbl)) IS NOT NULL
+           AND NOT EXISTS (
+               SELECT 1
+               FROM pg_attribute a
+               JOIN pg_class cl ON cl.oid = a.attrelid
+               JOIN pg_namespace n ON n.oid = cl.relnamespace
+               WHERE n.nspname = v_col_req.sch
+                 AND cl.relname = v_col_req.tbl
+                 AND a.attname = v_col_req.col
+                 AND a.attnum > 0
+                 AND NOT a.attisdropped
+           ) THEN
+            v_missing := array_append(v_missing, 'column:' || v_col_req.sch || '.' || v_col_req.tbl || '.' || v_col_req.col);
+        END IF;
+    END LOOP;
+
+    IF array_length(v_missing, 1) > 0 THEN
+        RAISE EXCEPTION 'PREFLIGHT DIAGNOSTIC FAILURE (Check 10 - conflict dry-run): Missing required baseline object(s): [%]. Refusing to silently treat missing objects as zero conflicts.', array_to_string(v_missing, ', ');
+    END IF;
+
+    FOR v_chk IN
+        SELECT * FROM (VALUES
+            (
+                'bad_invoice_totals_or_vat',
+                'SELECT COUNT(*) FROM public.invoices WHERE subtotal_cents < 0 OR vat_cents < 0 OR total_cents < 0 OR remaining_balance_cents < 0 OR vat_cents > total_cents OR vat_rate < 0 OR vat_rate > 100'
+            ),
+            (
+                'non_positive_payments',
+                'SELECT COUNT(*) FROM public.payments WHERE amount_cents <= 0'
+            ),
+            (
+                'overpaid_invoices_sum_gt_total',
+                'SELECT COUNT(*) FROM (SELECT i.id FROM public.invoices i JOIN public.payments p ON p.invoice_id = i.id WHERE p.payment_status = ''success'' GROUP BY i.id, i.total_cents HAVING SUM(p.amount_cents) > i.total_cents) t'
+            ),
+            (
+                'duplicate_payment_gateway_references',
+                'SELECT COUNT(*) FROM (SELECT gateway_reference FROM public.payments WHERE gateway_reference IS NOT NULL GROUP BY gateway_reference HAVING COUNT(*) > 1) t'
+            ),
+            (
+                'duplicate_checkout_session_references',
+                'SELECT COUNT(*) FROM (SELECT session_reference FROM public.checkout_sessions WHERE session_reference IS NOT NULL GROUP BY session_reference HAVING COUNT(*) > 1) t'
+            ),
+            (
+                'duplicate_webhook_idempotency_keys',
+                'SELECT COUNT(*) FROM (SELECT idempotency_key FROM public.webhook_events WHERE idempotency_key IS NOT NULL GROUP BY idempotency_key HAVING COUNT(*) > 1) t'
+            ),
+            (
+                'payments_missing_parent_invoice',
+                'SELECT COUNT(*) FROM public.payments p LEFT JOIN public.invoices i ON i.id = p.invoice_id WHERE i.id IS NULL'
+            ),
+            (
+                'admin_users_missing_auth_user_id',
+                'SELECT COUNT(*) FROM public.admin_users WHERE user_id IS NULL'
+            ),
+            (
+                'audit_logs_orphaned_actor_id',
+                'SELECT COUNT(*) FROM public.audit_logs a WHERE a.actor_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = a.actor_id)'
+            )
+        ) AS checks(conflict_check, query_sql)
+    LOOP
+        EXECUTE v_chk.query_sql INTO v_cnt;
+        RAISE NOTICE 'CHECK 10 [%]: offending_rows=%', v_chk.conflict_check, v_cnt;
+        IF v_cnt > 0 THEN
+            v_blocking_checks := v_blocking_checks + 1;
+            v_total_offending := v_total_offending + v_cnt;
+        END IF;
+    END LOOP;
+
+    IF v_blocking_checks > 0 THEN
+        RAISE WARNING 'PREFLIGHT CHECK 10 BLOCKED: % of 9 conflict check(s) detected % offending row(s). Resolve before executing Migration 0013.', v_blocking_checks, v_total_offending;
+    ELSE
+        RAISE NOTICE 'PREFLIGHT CHECK 10 PASS: All 9 pre-0013 data conflict checks returned 0 offending rows.';
+    END IF;
+END $$;
