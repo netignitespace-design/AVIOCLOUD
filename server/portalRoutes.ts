@@ -4122,8 +4122,16 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
           console.info('[AffiliateActivationEmail]', { affiliateId: affiliateRow.id, queued: emailResult.queued, sent: emailResult.sent });
         }
       } catch (sbErr: any) {
-        console.warn('Notice updating Supabase affiliate status:', sbErr?.message || sbErr);
+        console.error('[AffiliateApproval] Authoritative Supabase update or activation email failed:', sbErr?.message || sbErr);
+        return res.status(500).json({
+          success: false,
+          error: 'The affiliate status could not be fully updated in the authoritative database. Please retry or inspect the affiliate record before proceeding.',
+        });
       }
+      return res.status(200).json({
+        success: true,
+        message: `Affiliate marked as ${status} in the authoritative database.`,
+      });
     }
 
     const result = dbManager.updateAffiliateStatus(req.params.id, status, reviewNotes, adminUser);
