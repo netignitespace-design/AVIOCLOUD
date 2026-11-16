@@ -25,6 +25,8 @@ type OutboxRow = {
   email_type: string;
   attempts: number;
   max_attempts: number;
+  idempotency_key: string;
+  metadata?: Record<string, unknown>;
 };
 
 function cleanString(value: unknown, max = 500): string {
