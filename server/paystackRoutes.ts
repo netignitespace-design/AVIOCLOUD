@@ -15,6 +15,40 @@ import {
 import { dbManager } from './db.js';
 import { requirePortalAuth, getTargetClientId, AuthenticatedRequest } from './portalRoutes.js';
 import { isValidUuid } from './followupsService.js';
+import { queueAndAttemptTransactionalEmail, escapeEmailHtml } from './emailService.js';
+
+
+async function queuePaymentConfirmationEmail(supabaseAdmin: any, params: { invoiceId: string; paymentId?: string; reference: string; amountCents: number; currency: string; channel?: string }) {
+  if (!supabaseAdmin) return;
+  try {
+    const { data: invoice, error } = await supabaseAdmin
+      .from('invoices')
+      .select('id, invoice_number, client_profiles(contact_name, business_name, email)')
+      .eq('id', params.invoiceId)
+      .single();
+    if (error || !invoice?.client_profiles?.email) {
+      console.warn('[PaymentEmail] Could not resolve invoice recipient; settlement remains successful.', error?.message || 'Recipient email missing.');
+      return;
+    }
+    const amount = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: params.currency || 'ZAR' }).format(params.amountCents / 100);
+    const name = invoice.client_profiles.contact_name || invoice.client_profiles.business_name || 'there';
+    const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\\/$/, '');
+    const portalUrl = `${appUrl}/login`;
+    await queueAndAttemptTransactionalEmail(supabaseAdmin, {
+      idempotencyKey: `payment-confirmation:${params.paymentId || params.reference}`,
+      to: invoice.client_profiles.email,
+      toName: name,
+      subject: `Payment received — invoice ${invoice.invoice_number}`,
+      type: 'payment_confirmation',
+      text: `Hello ${name}, we have received your payment of ${amount} for invoice ${invoice.invoice_number}. Reference: ${params.reference}. Sign in to your AVIO CLOUD portal to view your updated invoice and receipt: ${portalUrl}`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>Payment received</h2><p>Hello ${escapeEmailHtml(name)},</p><p>We have successfully received your payment for invoice <strong>${escapeEmailHtml(invoice.invoice_number)}</strong>.</p><p><strong>Amount received: ${escapeEmailHtml(amount)}</strong></p><p>Reference: ${escapeEmailHtml(params.reference)}</p><p><a href="${escapeEmailHtml(portalUrl)}">Sign in to view your updated invoice and receipt.</a></p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
+      metadata: { invoiceId: invoice.id, invoiceNumber: invoice.invoice_number, paymentId: params.paymentId || null, reference: params.reference },
+    });
+  } catch (err: any) {
+    // Email is a side effect: it must never reverse or fail an already-confirmed settlement.
+    console.error('[PaymentEmail] Confirmation could not be queued:', err?.message || 'Unknown email error.');
+  }
+}
 
 export interface PaystackHandlerDeps {
   supabaseAdmin?: any;
@@ -562,6 +596,13 @@ export async function handlePaystackVerifyRequest(
           });
         }
 
+        await queuePaymentConfirmationEmail(supabaseAdmin, {
+          invoiceId: invoice.id,
+          paymentId: sbResult.payment?.id,
+          reference: cleanReference,
+          amountCents: verifiedAmountCents,
+          currency: verifiedCurrency,
+        });
         return res.status(200).json({
           success: true,
           verified: true,
@@ -1028,6 +1069,14 @@ export async function handlePaystackWebhookRequest(
           });
         }
 
+        await queuePaymentConfirmationEmail(supabaseAdmin, {
+          invoiceId: invoice.id,
+          paymentId: sbResult.payment?.id,
+          reference: cleanReference,
+          amountCents: webhookAmountCents,
+          currency: webhookCurrency,
+          channel: data?.channel,
+        });
         return res.status(200).json({
           received: true,
           processed: true,
