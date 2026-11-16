@@ -912,7 +912,7 @@ portalRouter.post('/auth/forgot-password', passwordResetLimiter, async (req: Req
     const adminSupabase = getSupabaseAdmin();
     const supabase = adminSupabase || getSupabaseClient();
     if (adminSupabase) {
-      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\\/$/, '');
+      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
       const { data, error } = await adminSupabase.auth.admin.generateLink({
         type: 'recovery',
         email: cleanEmail,
@@ -938,7 +938,7 @@ portalRouter.post('/auth/forgot-password', passwordResetLimiter, async (req: Req
       }
     } else if (supabase) {
       // Non-privileged fallback retains Supabase's built-in recovery delivery outside production.
-      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\\/$/, '');
+      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
       const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
         redirectTo: `${appUrl}/reset-password`,
       });
@@ -1603,7 +1603,7 @@ portalRouter.post('/admin/clients/:id/invite', requirePortalAuth, requireAdminAu
         .eq('id', req.params.id)
         .single();
       if (clientError || !client?.email) throw clientError || new Error('Client email address is missing.');
-      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\\/$/, '');
+      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
       const inviteUrl = `${appUrl}${result.inviteLink}`;
       const name = escapeEmailHtml(client.contact_name || client.business_name || 'there');
       const business = escapeEmailHtml(client.business_name || 'your business');
@@ -2722,7 +2722,7 @@ portalRouter.post('/admin/invoices/:id/send', requirePortalAuth, requireAdminAut
       if (invoiceError || !record) throw invoiceError || new Error('Invoice details could not be loaded for email delivery.');
       const recipient = record.client_profiles?.email || recipientEmail;
       if (!recipient) throw new Error('Invoice recipient email address is missing.');
-      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\\/$/, '');
+      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
       const invoiceUrl = `${appUrl}/login`;
       const amountCents = Number(record.remaining_balance_cents ?? record.total_cents ?? 0);
       const amount = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: record.currency || 'ZAR' }).format(amountCents / 100);
@@ -2864,7 +2864,7 @@ portalRouter.post(
         if (recipient) {
           const amount = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: invoiceRecord.currency || 'ZAR' }).format(Number(amountCents) / 100);
           const name = invoiceRecord.client_profiles.contact_name || invoiceRecord.client_profiles.business_name || 'there';
-          const portalUrl = `${(process.env.APP_URL || 'https://aviocloud.space').replace(/\\/$/, '')}/login`;
+          const portalUrl = `${(process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '')}/login`;
           await queueAndAttemptTransactionalEmail(supabase, {
             idempotencyKey: `eft-payment-confirmation:${req.params.id}:${String(bankReference || receivedDate || Date.now())}:${Number(amountCents)}`,
             to: recipient,
@@ -4085,7 +4085,7 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
         if (!affiliateRow) throw new Error('Affiliate record was not found in the authoritative database.');
 
         if (status === 'Approved') {
-          const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\\/$/, '');
+          const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
           let generated: any = null;
           let linkError: any = null;
           const inviteLink = await supabase.auth.admin.generateLink({
