@@ -1,8 +1,8 @@
 /**
  * Short-lived, in-memory cache for authenticated dashboard bootstrap requests.
  *
- * Entries are isolated by the exact bearer session token, never persisted to
- * localStorage/sessionStorage, and expire quickly so dashboard metrics remain
+ * Entries are isolated by the exact bearer session token, never written to
+ * persistent browser storage, and expire quickly so dashboard metrics remain
  * fresh. In-flight requests are shared to avoid duplicate loads (e.g. React
  * StrictMode or rapid navigation). Do not use for mutations, banking details,
  * invoices, or other detail views.
