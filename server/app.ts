@@ -2167,7 +2167,7 @@ export function createExpressApp() {
           error: 'Database service unavailable: Supabase service-role client is not configured.',
         });
       }
-      const result = await processEmailOutbox(supabase, 25);
+      const result = await processEmailOutbox(supabase, 5);
       return res.status(200).json({
         success: true,
         executedAt: new Date().toISOString(),
