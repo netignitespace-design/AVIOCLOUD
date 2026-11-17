@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { PasswordInput } from '../../components/PasswordInput.js';
 import {
   CreditCard,
   ShieldCheck,
@@ -427,8 +428,9 @@ export function AdminPaymentSettings() {
                   <span className="text-[10px] text-emerald-500 font-semibold uppercase">Configured</span>
                 </div>
               ) : (
-                <input
-                  type="password"
+                <PasswordInput
+                  autoComplete="off"
+                  spellCheck={false}
                   value={secretKey}
                   onChange={(e) => setSecretKey(e.target.value)}
                   placeholder={environment === 'live' ? 'sk_live_...' : 'sk_test_...'}
@@ -484,8 +486,9 @@ export function AdminPaymentSettings() {
                   <span className="text-[10px] text-emerald-500 font-semibold uppercase">Configured</span>
                 </div>
               ) : (
-                <input
-                  type="password"
+                <PasswordInput
+                  autoComplete="off"
+                  spellCheck={false}
                   value={webhookSecret}
                   onChange={(e) => setWebhookSecret(e.target.value)}
                   placeholder="Paystack Secret Key or Webhook Signature Key"
