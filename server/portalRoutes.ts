@@ -4227,18 +4227,39 @@ portalRouter.post('/admin/affiliates/bulk-status', requirePortalAuth, requireAdm
       return res.status(400).json({ success: false, error: 'Please select at least one affiliate partner.' });
     }
 
-    if (!status || !['Approved', 'Rejected', 'Suspended', 'Pending'].includes(status)) {
-      return res.status(400).json({ success: false, error: 'Valid status (Approved, Rejected, Suspended, Pending) is required. Archive is temporarily unavailable until its database migration is completed.' });
+    if (!status || !['Approved', 'Rejected', 'Suspended', 'Pending', 'Archived'].includes(status)) {
+      return res.status(400).json({ success: false, error: 'Valid status (Approved, Rejected, Suspended, Pending, Archived) is required.' });
     }
     const supabase = getSupabaseAdmin();
     if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
-    const { data: updatedRows, error } = await supabase.from('affiliates')
-      .update({ status, updated_at: new Date().toISOString() })
-      .in('id', affiliateIds)
-      .is('archived_at', null)
-      .select('id, full_name, email, referral_code, status');
-    if (error) throw error;
-    const updatedCount = updatedRows?.length || 0;
+    let updatedRows: any[] = [];
+    if (status === 'Archived') {
+      const { data: currentRows, error: readError } = await supabase.from('affiliates')
+        .select('id, status')
+        .in('id', affiliateIds)
+        .is('archived_at', null);
+      if (readError) throw readError;
+      for (const row of currentRows || []) {
+        const now = new Date().toISOString();
+        const { data: archivedRow, error: archiveError } = await supabase.from('affiliates')
+          .update({ status: 'Suspended', archived_at: now, archived_from_status: row.status, updated_at: now })
+          .eq('id', row.id)
+          .is('archived_at', null)
+          .select('id, full_name, email, referral_code, status')
+          .maybeSingle();
+        if (archiveError) throw archiveError;
+        if (archivedRow) updatedRows.push({ ...archivedRow, status: 'Archived', archived: true });
+      }
+    } else {
+      const { data, error } = await supabase.from('affiliates')
+        .update({ status, updated_at: new Date().toISOString() })
+        .in('id', affiliateIds)
+        .is('archived_at', null)
+        .select('id, full_name, email, referral_code, status');
+      if (error) throw error;
+      updatedRows = data || [];
+    }
+    const updatedCount = updatedRows.length;
     if (reviewNotes && updatedRows?.length) {
       await Promise.all(updatedRows.map(async (row: any) => {
         const { data: current } = await supabase.from('affiliates').select('banking_details').eq('id', row.id).maybeSingle();
