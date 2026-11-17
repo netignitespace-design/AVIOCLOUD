@@ -91,16 +91,12 @@ export function PortalWebsite() {
         <p className={`text-xs mb-6 max-w-sm mx-auto leading-relaxed ${isDark ? 'text-[#A3A3A3]' : 'text-[#666666]'}`}>
           When your website or custom systems management contract is activated, monitoring, security updates, and SLAs will appear here.
         </p>
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+        <div className="flex flex-col gap-3">
+          <ServiceRequestPanel />
           <button
-            onClick={() => navigate('/management')}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
-          >
-            Explore Management Plans
-          </button>
-          <button
+            type="button"
             onClick={() => navigate('/portal/support')}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] hover:bg-[#FAFAFA] dark:hover:bg-[#202020] text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] transition-colors cursor-pointer"
+            className="w-full px-5 py-2.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] hover:bg-[#FAFAFA] dark:hover:bg-[#202020] text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] transition-colors cursor-pointer"
           >
             Contact Engineering
           </button>
@@ -130,6 +126,8 @@ export function PortalWebsite() {
           Request Update
         </button>
       </div>
+
+      <ServiceRequestPanel />
 
       {/* ACTIVE MANAGEMENT CONTRACTS / RETAINERS */}
       {services.length > 0 && (
@@ -379,5 +377,49 @@ export function PortalWebsite() {
         </section>
       )}
     </div>
+  );
+}
+
+
+function ServiceRequestPanel() {
+  const { isDark } = useTheme();
+  const { navigate } = useRouter();
+  const [service, setService] = useState('Website Design');
+  const options = [
+    'Website Design',
+    'Custom Development',
+    'Managed Hosting',
+    'Website Care',
+    'Systems Management',
+    'Website Migration',
+  ];
+
+  return (
+    <section className={`p-5 sm:p-6 rounded-2xl border flex flex-col sm:flex-row sm:items-end gap-4 justify-between ${
+      isDark ? 'bg-[#172438] border-[#526984]/40' : 'bg-white border-[#E2E8F0]'
+    }`}>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-sm font-bold text-[#171717] dark:text-[#F1F4F8]">Need another service?</h2>
+        <p className="text-xs mt-1 text-[#666666] dark:text-[#AAB7C7]">Choose what you need. You can submit the request without leaving your client portal.</p>
+        <label className="block text-[11px] font-semibold mt-4 mb-1.5 text-[#52525B] dark:text-[#AAB7C7]" htmlFor="portal-service-request">Select a service</label>
+        <select
+          id="portal-service-request"
+          value={service}
+          onChange={(event) => setService(event.target.value)}
+          className={`w-full sm:max-w-md px-3 py-2.5 rounded-xl border text-xs outline-none focus:ring-2 focus:ring-[#35577D]/30 ${
+            isDark ? 'bg-[#0C1421] border-[#526984]/50 text-[#F1F4F8]' : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#18181B]'
+          }`}
+        >
+          {options.map((option) => <option key={option} value={option}>{option}</option>)}
+        </select>
+      </div>
+      <button
+        type="button"
+        onClick={() => navigate(`/portal/support?service=${encodeURIComponent(service)}`)}
+        className="w-full sm:w-auto shrink-0 px-5 py-3 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-[#090909] text-xs font-bold uppercase tracking-wider hover:opacity-90 transition-opacity"
+      >
+        Request this service
+      </button>
+    </section>
   );
 }
