@@ -7,6 +7,7 @@
 
 import { SupabaseClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
+import { maskBankAccountNumber } from './db.js';
 import { isUsablePaystackSecretKey, paystackConfigService } from './paystackConfigService.js';
 import {
   createAutomatedFollowupInSupabase,
@@ -4887,7 +4888,7 @@ export async function getAdminAffiliatesListFromSupabase(
     const bankName = bd.bankName || bd.bank_name || '';
     const accountHolder = bd.accountHolder || bd.account_holder || aff.full_name || '';
     const rawAcc = String(bd.accountNumber || bd.account_number || '');
-    const maskedAcc = rawAcc.length >= 4 ? `${'•'.repeat(Math.max(4, rawAcc.length - 4))}${rawAcc.slice(-4)}` : rawAcc ? '••••' : '';
+    const maskedAcc = maskBankAccountNumber(rawAcc);
     const branchCode = bd.branchCode || bd.branch_code || '';
     const accountType = bd.accountType || bd.account_type || 'Cheque';
 
