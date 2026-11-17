@@ -6,6 +6,8 @@ const routes = fs.readFileSync('server/portalRoutes.ts', 'utf8');
 const supportUi = fs.readFileSync('src/portal/views/PortalSupport.tsx', 'utf8');
 const websiteUi = fs.readFileSync('src/portal/views/PortalWebsite.tsx', 'utf8');
 const billingUi = fs.readFileSync('src/portal/views/PortalBilling.tsx', 'utf8');
+const adminClientUi = fs.readFileSync('src/admin/pages/ClientDetailView.tsx', 'utf8');
+const documentMigration = fs.readFileSync('supabase/migrations/0020_client_document_storage.sql', 'utf8');
 
 // Database constraints use canonical lower-case values; the portal displays friendly labels.
 for (const [dbValue, uiValue] of [
@@ -42,5 +44,22 @@ assert.match(supportUi, /aria-pressed=\{isSelected\}/, 'Ticket selection is acce
 assert.match(billingUi, /\/api\/portal\/payments\/paystack\/verify/, 'Billing return flow calls the authenticated Paystack verification endpoint');
 assert.match(routes, /portalRouter\.post\('\/payments\/paystack\/verify'/, 'Paystack verification endpoint is registered in the portal API');
 assert.match(routes, /handlePaystackVerifyRequest/, 'The registered endpoint delegates to the server-side ownership and settlement handler');
+assert.match(documentMigration, /create table if not exists public\.client_documents/, 'Persistent client document metadata table is defined');
+assert.match(documentMigration, /enable row level security/, 'Client document metadata has RLS enabled');
+assert.match(documentMigration, /is_visible_to_client = true/, 'Client document visibility is enforced by policy');
+assert.match(documentMigration, /contracts-and-documents/, 'Storage policies are scoped to the existing private document bucket');
+assert.match(documentMigration, /storage\.foldername\(name\)/, 'Storage object reads are scoped to the owning client folder');
+assert.match(service, /export async function getClientDocumentsFromSupabase/, 'Client document metadata is loaded from Supabase');
+assert.match(service, /createSignedUrl\(row\.storage_path, 300/, 'Document downloads use short-lived signed URLs');
+assert.match(routes, /portalRouter\.post\([\s\S]*?\/admin\/clients\/:id\/documents/, 'Admin document upload endpoint is registered');
+assert.match(routes, /raw\(\{ type: \['application\/pdf', 'image\/png', 'image\/jpeg'\], limit: '15mb' \}\)/, 'Document uploads enforce MIME and size limits');
+assert.match(routes, /uploaded_by: req\.clientUser\?\.authUserId/, 'Document uploads record the authenticated administrator');
+assert.match(routes, /getClientDocumentsFromSupabase\(supabase, getTargetClientId/, 'Client document listing is scoped to the authenticated client');
+assert.match(adminClientUi, /handleUploadDocument/, 'Admin client dossier supports document upload');
+assert.match(adminClientUi, /\/api\/portal\/admin\/clients\//, 'Admin upload targets the selected client record');
+assert.match(adminClientUi, /Download/, 'Admin can download uploaded client documents');
+assert.doesNotMatch(billingUi, /new Blob\(/, 'Client portal no longer fabricates metadata files as document downloads');
+assert.match(billingUi, /href=\{doc\.downloadUrl\}/, 'Client portal downloads use signed document URLs');
+
 
 console.log('CLIENT PORTAL SUPPORT WORKFLOW: ALL TESTS PASSED');
