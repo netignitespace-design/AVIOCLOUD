@@ -1,4 +1,4 @@
-import { getTransactionalSender, processResendWebhook } from '../server/emailService.js';
+import { getTransactionalSender, processResendWebhook, wrapAvioEmail } from '../server/emailService.js';
 
 type Row = Record<string, any>;
 
@@ -54,6 +54,11 @@ function assert(condition: boolean, message: string) {
 }
 
 async function run() {
+  const brandedHtml = wrapAvioEmail('<h1>Account update</h1><p>Test content.</p>');
+  assert(brandedHtml.includes('data-avio-email-shell="true"'), 'Transactional emails use the shared AVIO CLOUD email frame');
+  assert(brandedHtml.includes('AVIO<span style="color:#ff5a1f;">CLOUD</span>'), 'Transactional email frame uses the AVIO CLOUD wordmark');
+  assert(brandedHtml.includes('<h1>Account update</h1>'), 'Shared email frame preserves the original message content');
+  assert(wrapAvioEmail(brandedHtml) === brandedHtml, 'Shared email frame does not wrap an already branded message twice');
   const billingSender = getTransactionalSender('payment_confirmation');
   assert(billingSender.from.includes('billing@aviocloud.space') && billingSender.replyTo === 'billing@aviocloud.space', 'Payment emails use the billing sender and reply-to');
   const accountSender = getTransactionalSender('client_invitation');
