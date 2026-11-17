@@ -34,15 +34,15 @@ assert.match(servicesPage, /\/api\/design-leads/);
 assert.match(websitePage, /navigate\('\/portal\/services'\)/);
 assert.match(adminSupport, /msg\.senderRole === 'admin'/);
 
-assert.match(supportService, /project_deliverables\\(\\*\\)/);
+assert.ok(supportService.includes('project_deliverables(*)'));
 assert.match(supportService, /status: 'revisions_requested'/);
 assert.match(supportService, /updateClientProfileInSupabase/);
 assert.match(routes, /updateClientProfileInSupabase/);
-assert.match(migration, /alter table public\\.client_profiles[\\s\\S]*metadata jsonb/i);
-assert.match(supportService, /from\\('project_deliverables'\\)/);
-assert.match(routes, /portalRouter\\.get\\('\\/payments'/);
-assert.match(billingPage, /setActiveTab\\('receipts'\\)/);
-assert.match(billingPage, /\\/api\\/portal\\/payments/);
-assert.match(projectPipeline, /'Testing'[\\s\\S]*'Launch'/);
+assert.ok(migration.includes('alter table public.client_profiles') && migration.includes('metadata jsonb not null default'));
+assert.ok(supportService.includes("from('project_deliverables')"));
+assert.ok(routes.includes("portalRouter.get('/payments'"));
+assert.ok(billingPage.includes("setActiveTab('receipts')"));
+assert.ok(billingPage.includes('/api/portal/payments'));
+assert.ok(projectPipeline.includes("'Testing'") && projectPipeline.includes("'Launch'"));
 
 console.log('Client portal support and service-selection regression checks passed.');
