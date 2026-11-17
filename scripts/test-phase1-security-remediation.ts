@@ -1304,6 +1304,22 @@ async function runTests() {
 
     // 9D. Password Change Auth UUID Resolution Across Admin, Client, Affiliate
     const updatedPasswordCalls: Array<{ uid: string; password: string }> = [];
+    const mockPasswordVerifier = {
+      auth: {
+        signInWithPassword: async ({ email }: { email: string }) => {
+          const ids: Record<string, string> = {
+            'admin@example.com': '12121212-1212-4121-8121-121212121212',
+            'client@example.com': '34343434-3434-4343-8343-343434343434',
+            'affiliate@example.com': '56565656-5656-4565-8565-565656565656',
+            'self@example.com': 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+          };
+          const id = ids[email];
+          return id
+            ? { data: { user: { id } }, error: null }
+            : { data: { user: null }, error: { message: 'Invalid credentials' } };
+        },
+      },
+    };
     const mockSbAdminForPwd = {
       auth: {
         admin: {
@@ -1338,10 +1354,10 @@ async function runTests() {
             role: roleLabel,
           },
           token: 'tok_any',
-          body: { newPassword: 'NewStrongPassword!1', userId: '99999999-9999-4999-8999-999999999999' },
+          body: { currentPassword: 'CurrentPassword!1', newPassword: 'NewStrongPassword!1', userId: '99999999-9999-4999-8999-999999999999' },
         } as any,
         pwdRes.res,
-        { supabaseAdmin: mockSbAdminForPwd, verifyClient: mockSbAdminForPwd }
+        { supabaseAdmin: mockSbAdminForPwd, verifyClient: mockSbAdminForPwd, passwordVerifier: mockPasswordVerifier }
       );
       const recordedCall = updatedPasswordCalls[beforeLen];
       check(
@@ -1361,7 +1377,7 @@ async function runTests() {
           role: 'client',
         },
         token: 'tok_verified_self',
-        body: { newPassword: 'NewStrongPassword!1' },
+        body: { currentPassword: 'CurrentPassword!1', newPassword: 'NewStrongPassword!1' },
       } as any,
       verifiedFallbackRes.res,
       { supabaseAdmin: mockSbAdminForPwd, verifyClient: mockSbAdminForPwd }
