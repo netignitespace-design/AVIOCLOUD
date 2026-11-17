@@ -370,6 +370,7 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
           { key: 'support', label: `6. Support (${tickets.length})`, icon: LifeBuoy },
           { key: 'affiliate', label: '7. Affiliate', icon: Share2 },
           { key: 'followups', label: '8. Follow-ups', icon: CalendarClock },
+          { key: 'documents', label: `9. Documents (${documents.length})`, icon: FileText },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive =
