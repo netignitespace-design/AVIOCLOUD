@@ -23,6 +23,7 @@ export function PortalSupport() {
 
   // Reply state
   const [replyText, setReplyText] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [isReplying, setIsReplying] = useState(false);
 
   useEffect(() => {
@@ -58,7 +59,6 @@ export function PortalSupport() {
 
   const [formError, setFormError] = useState<string | null>(null);
   const [replyError, setReplyError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
 
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
