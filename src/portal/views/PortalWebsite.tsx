@@ -388,9 +388,9 @@ function ServiceRequestPanel() {
   const options = [
     'Website Design',
     'Custom Development',
-    'Managed Hosting',
-    'Website Care',
-    'Systems Management',
+    'Internal Platform / Dashboard',
+    'Website & Systems Management',
+    'Website Updates & Maintenance',
     'Website Migration',
   ];
 
