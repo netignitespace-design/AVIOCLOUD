@@ -2848,6 +2848,23 @@ export async function getBillingSummaryFromSupabase(supabase: SupabaseClient) {
 
 // --- 6. Support Tickets & Websites ---
 
+export async function updateSupportTicketStatusInSupabase(
+  supabase: SupabaseClient,
+  ticketId: string,
+  status: 'open' | 'in_progress' | 'waiting_on_client' | 'resolved' | 'closed'
+) {
+  if (!isValidUuid(ticketId)) throw new ValidationError('Invalid ticket ID.');
+  const { data, error } = await supabase
+    .from('support_tickets')
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq('id', ticketId)
+    .select('*')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new NotFoundError('Support ticket not found.');
+  return data;
+}
+
 export async function getAllTicketsFromSupabase(supabase: SupabaseClient) {
   const { data, error } = await supabase
     .from('support_tickets')
