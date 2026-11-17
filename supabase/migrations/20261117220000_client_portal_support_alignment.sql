@@ -1,5 +1,8 @@
 -- AVIO CLOUD: align support ticket persistence with the client/admin portal contract.
 -- Existing canonical category, priority and status checks remain unchanged.
+alter table public.client_profiles
+  add column if not exists metadata jsonb not null default '{}'::jsonb;
+
 create sequence if not exists public.support_ticket_number_seq;
 
 alter table public.support_tickets
@@ -23,3 +26,6 @@ comment on column public.support_tickets.ticket_number is
   'Stable client-visible support reference generated from support_ticket_number_seq.';
 comment on column public.support_tickets.description is
   'Opening description supplied by the client when the support ticket is created.';
+
+comment on column public.client_profiles.metadata is
+  'Client portal preferences and non-sensitive profile metadata.';
