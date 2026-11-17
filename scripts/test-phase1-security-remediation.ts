@@ -455,7 +455,7 @@ async function runTests() {
 
     let crossOwnerStatus = 0;
     try {
-      await addTicketReplyInSupabase(ticketMock.client, ticketOwnedByA, clientB, 'Client B', 'client', 'Hijack attempt');
+      await addTicketReplyInSupabase(ticketMock.client, ticketOwnedByA, clientB, 'Client B', 'client', 'Hijack attempt', clientB);
     } catch (err: any) {
       crossOwnerStatus = err.statusCode;
     }
@@ -470,7 +470,8 @@ async function runTests() {
       clientA,
       'Client A',
       'client',
-      'Legitimate client reply'
+      'Legitimate client reply',
+      clientA
     );
     check(
       ownReplyRes.id === ticketOwnedByA &&
