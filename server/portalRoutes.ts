@@ -1555,7 +1555,7 @@ portalRouter.post(
   '/admin/clients/:id/documents',
   requirePortalAuth,
   requireAdminAuth,
-  raw({ type: 'application/octet-stream', limit: '10mb' }),
+  raw({ type: 'application/octet-stream', limit: '4mb' }),
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const supabase = getSupabaseAdmin();
@@ -1563,8 +1563,8 @@ portalRouter.post(
       if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
         return res.status(400).json({ success: false, error: 'Choose a document to upload.' });
       }
-      if (req.body.length > 10 * 1024 * 1024) {
-        return res.status(413).json({ success: false, error: 'Documents must be 10 MB or smaller.' });
+      if (req.body.length > 4 * 1024 * 1024) {
+        return res.status(413).json({ success: false, error: 'Documents must be 4 MB or smaller.' });
       }
 
       let title = String(req.headers['x-document-title'] || 'Client document');
