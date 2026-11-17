@@ -81,6 +81,9 @@ function createAtomicMockSupabase() {
         async updateUserById(uid: string) {
           return { data: { user: { id: uid } }, error: null };
         },
+        async deleteUser(uid: string) {
+          return { data: { user: { id: uid } }, error: null };
+        },
         async listUsers() {
           return { data: { users: [] }, error: null };
         },
@@ -374,6 +377,14 @@ function createAtomicMockSupabase() {
         },
         eq(col: string, val: any) {
           state.filters.push((r) => r[col] === val);
+          return builder;
+        },
+        is(col: string, val: any) {
+          state.filters.push((r) => val === null ? r[col] == null : r[col] === val);
+          return builder;
+        },
+        gt(col: string, val: any) {
+          state.filters.push((r) => r[col] > val);
           return builder;
         },
         in(col: string, vals: any[]) {

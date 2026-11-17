@@ -109,6 +109,7 @@ import {
 } from './packagesService.js';
 import { paystackConfigService } from './paystackConfigService.js';
 import { paystackPaymentGateway } from './paystackPaymentGateway.js';
+import { queueAndAttemptTransactionalEmail, escapeEmailHtml } from './emailService.js';
 
 export const portalRouter = Router();
 
@@ -908,22 +909,44 @@ portalRouter.post('/auth/forgot-password', passwordResetLimiter, async (req: Req
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const supabase = getSupabaseAdmin() || getSupabaseClient();
-    if (supabase) {
-      const clientOrigin = req.headers.origin || `${req.protocol}://${req.get('host')}`;
-      const redirectUrl = `${clientOrigin}/reset-password`;
-
-      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-        redirectTo: redirectUrl,
+    const adminSupabase = getSupabaseAdmin();
+    const supabase = adminSupabase || getSupabaseClient();
+    if (adminSupabase) {
+      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
+      const { data, error } = await adminSupabase.auth.admin.generateLink({
+        type: 'recovery',
+        email: cleanEmail,
+        options: { redirectTo: `${appUrl}/reset-password` },
       });
-
       if (error) {
-        if (error.message.includes('rate limit') || error.message.includes('Too many requests')) {
+        if (/rate limit|too many requests/i.test(error.message || '')) {
           return res.status(429).json({
             success: false,
             error: 'Too many recovery requests. Please wait a few moments before trying again.',
           });
         }
+      } else if (data?.properties?.action_link) {
+        await queueAndAttemptTransactionalEmail(adminSupabase, {
+          idempotencyKey: `password-recovery:${cleanEmail}:${Math.floor(Date.now() / (15 * 60 * 1000))}`,
+          to: cleanEmail,
+          subject: 'Reset your AVIO CLOUD password',
+          type: 'password_recovery',
+          text: `A password reset was requested for your AVIO CLOUD account. Use this secure link to continue: ${data.properties.action_link} If you did not request this, ignore this email.`,
+          html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>Password reset</h2><p>A password reset was requested for your AVIO CLOUD account.</p><p><a href="${escapeEmailHtml(data.properties.action_link)}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;text-decoration:none;border-radius:6px">Reset password</a></p><p>If you did not request this, you can ignore this email.</p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
+          metadata: { purpose: 'password_recovery' },
+        });
+      }
+    } else if (supabase) {
+      // Non-privileged fallback retains Supabase's built-in recovery delivery outside production.
+      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: `${appUrl}/reset-password`,
+      });
+      if (error && /rate limit|too many requests/i.test(error.message || '')) {
+        return res.status(429).json({
+          success: false,
+          error: 'Too many recovery requests. Please wait a few moments before trying again.',
+        });
       }
     }
 
@@ -1574,7 +1597,31 @@ portalRouter.post('/admin/clients/:id/invite', requirePortalAuth, requireAdminAu
     const supabase = getSupabaseAdmin();
     if (supabase) {
       const result = await inviteClientRecordInSupabase(supabase, req.params.id, adminUser);
-      return res.status(200).json({ success: true, inviteLink: result.inviteLink });
+      const { data: client, error: clientError } = await supabase
+        .from('client_profiles')
+        .select('business_name, contact_name, email')
+        .eq('id', req.params.id)
+        .single();
+      if (clientError || !client?.email) throw clientError || new Error('Client email address is missing.');
+      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
+      const inviteUrl = `${appUrl}${result.inviteLink}`;
+      const name = escapeEmailHtml(client.contact_name || client.business_name || 'there');
+      const business = escapeEmailHtml(client.business_name || 'your business');
+      const emailResult = await queueAndAttemptTransactionalEmail(supabase, {
+        idempotencyKey: `client-invitation:${req.params.id}:${result.token}`,
+        to: client.email,
+        toName: client.contact_name || client.business_name || undefined,
+        subject: 'Your AVIO CLOUD client portal invitation',
+        type: 'client_invitation',
+        text: `Hello ${client.contact_name || client.business_name || 'there'},\\n\\nYour AVIO CLOUD client portal is ready for setup. Use this secure invitation link within 7 days: ${inviteUrl}\\n\\nIf you were not expecting this invitation, you can ignore this email.`,
+        html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>Welcome to AVIO CLOUD</h2><p>Hello ${name},</p><p>Your client portal for <strong>${business}</strong> is ready.</p><p><a href="${escapeEmailHtml(inviteUrl)}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;text-decoration:none;border-radius:6px">Set up your account</a></p><p>This invitation expires in 7 days. If you were not expecting it, you can ignore this email.</p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
+        metadata: { clientId: req.params.id },
+      });
+      return res.status(200).json({
+        success: true,
+        inviteLink: result.inviteLink,
+        email: { queued: emailResult.queued, sent: emailResult.sent, duplicate: emailResult.duplicate },
+      });
     }
     if (process.env.NODE_ENV === 'production') {
       return res.status(503).json({
@@ -2667,7 +2714,36 @@ portalRouter.post('/admin/invoices/:id/send', requirePortalAuth, requireAdminAut
     const supabase = getSupabaseAdmin();
     if (supabase) {
       const invoice = await sendInvoiceInSupabase(supabase, req.params.id, adminUser);
-      return res.status(200).json({ success: true, invoice });
+      const { data: record, error: invoiceError } = await supabase
+        .from('invoices')
+        .select('id, invoice_number, total_cents, remaining_balance_cents, currency, due_date, client_profiles(business_name, contact_name, email), invoice_items(description, quantity, amount_cents)')
+        .eq('id', req.params.id)
+        .single();
+      if (invoiceError || !record) throw invoiceError || new Error('Invoice details could not be loaded for email delivery.');
+      const clientProfile = Array.isArray(record.client_profiles) ? record.client_profiles[0] : record.client_profiles;
+      const recipient = clientProfile?.email || recipientEmail;
+      if (!recipient) throw new Error('Invoice recipient email address is missing.');
+      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
+      const invoiceUrl = `${appUrl}/login`;
+      const amountCents = Number(record.remaining_balance_cents ?? record.total_cents ?? 0);
+      const amount = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: record.currency || 'ZAR' }).format(amountCents / 100);
+      const due = record.due_date ? new Date(record.due_date).toLocaleDateString('en-ZA') : 'Due on receipt';
+      const itemLines = (record.invoice_items || []).map((item: any) =>
+        `<tr><td style="padding:8px;border-bottom:1px solid #eee">${escapeEmailHtml(item.description || 'Service')}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${escapeEmailHtml(item.quantity ?? 1)}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${new Intl.NumberFormat('en-ZA', { style: 'currency', currency: record.currency || 'ZAR' }).format(Number(item.amount_cents || 0) / 100)}</td></tr>`
+      ).join('');
+      const safeName = escapeEmailHtml(clientProfile?.contact_name || clientProfile?.business_name || 'there');
+      const html = `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#171717"><h2>Invoice ${escapeEmailHtml(record.invoice_number)}</h2><p>Hello ${safeName},</p><p>Your AVIO CLOUD invoice has been issued.</p><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:8px">Description</th><th style="text-align:right;padding:8px">Qty</th><th style="text-align:right;padding:8px">Amount</th></tr></thead><tbody>${itemLines}</tbody></table><p><strong>Balance due: ${escapeEmailHtml(amount)}</strong></p><p>Due date: ${escapeEmailHtml(due)}</p><p><a href="${escapeEmailHtml(invoiceUrl)}">Sign in to your AVIO CLOUD portal to view invoice and payment options.</a></p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`;
+      const emailResult = await queueAndAttemptTransactionalEmail(supabase, {
+        idempotencyKey: `invoice-issued:${record.id}:${record.total_cents}:${record.due_date || 'no-due-date'}`,
+        to: recipient,
+        toName: clientProfile?.contact_name || undefined,
+        subject: `AVIO CLOUD invoice ${record.invoice_number}`,
+        type: 'invoice_issued',
+        text: `Hello ${clientProfile?.contact_name || 'there'}, invoice ${record.invoice_number} has been issued. Balance due: ${amount}. Due: ${due}. Sign in at ${invoiceUrl} to view and pay.`,
+        html,
+        metadata: { invoiceId: record.id, invoiceNumber: record.invoice_number },
+      });
+      return res.status(200).json({ success: true, invoice, email: { queued: emailResult.queued, sent: emailResult.sent } });
     }
     const result = dbManager.sendInvoice(req.params.id, adminUser, recipientEmail);
     if (!result.success) {
@@ -2779,6 +2855,33 @@ portalRouter.post(
         receivedDate,
         notes,
       });
+      try {
+        const { data: invoiceRecord } = await supabase
+          .from('invoices')
+          .select('id, invoice_number, currency, client_profiles(contact_name, business_name, email)')
+          .eq('id', req.params.id)
+          .single();
+        if (!invoiceRecord) throw new Error('Invoice details could not be loaded for payment confirmation.');
+        const eftClientProfile = Array.isArray(invoiceRecord.client_profiles) ? invoiceRecord.client_profiles[0] : invoiceRecord.client_profiles;
+        const recipient = eftClientProfile?.email;
+        if (recipient) {
+          const amount = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: invoiceRecord.currency || 'ZAR' }).format(Number(amountCents) / 100);
+          const name = eftClientProfile.contact_name || eftClientProfile.business_name || 'there';
+          const portalUrl = `${(process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '')}/login`;
+          await queueAndAttemptTransactionalEmail(supabase, {
+            idempotencyKey: `eft-payment-confirmation:${req.params.id}:${String(bankReference || receivedDate || Date.now())}:${Number(amountCents)}`,
+            to: recipient,
+            toName: name,
+            subject: `Payment recorded — invoice ${invoiceRecord.invoice_number}`,
+            type: 'payment_confirmation',
+            text: `Hello ${name}, AVIO CLOUD has recorded your EFT payment of ${amount} for invoice ${invoiceRecord.invoice_number}. Sign in to view your updated invoice and receipt: ${portalUrl}`,
+            html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>EFT payment recorded</h2><p>Hello ${escapeEmailHtml(name)},</p><p>AVIO CLOUD has recorded your EFT payment for invoice <strong>${escapeEmailHtml(invoiceRecord.invoice_number)}</strong>.</p><p><strong>Amount recorded: ${escapeEmailHtml(amount)}</strong></p><p>Bank reference: ${escapeEmailHtml(bankReference || 'Not supplied')}</p><p><a href="${escapeEmailHtml(portalUrl)}">Sign in to view your updated invoice and receipt.</a></p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
+            metadata: { invoiceId: req.params.id, invoiceNumber: invoiceRecord.invoice_number },
+          });
+        }
+      } catch (emailErr: any) {
+        console.error('[EFTPaymentEmail] Payment was recorded but confirmation email could not be queued:', emailErr?.message || 'Unknown error.');
+      }
       return res.status(200).json(sbResult);
     }
 
@@ -3968,7 +4071,7 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
         let updateBuilder = supabase.from('affiliates').update({
           status,
           updated_at: new Date().toISOString(),
-        });
+        }).select('id, email, full_name, status, user_id');
 
         let sbRes: any;
         const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -3980,12 +4083,58 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
           sbRes = await updateBuilder.eq('referral_code', req.params.id.toUpperCase());
         }
 
-        if (sbRes?.error) {
-          console.warn('Notice updating Supabase affiliate status:', sbRes.error.message);
+        if (sbRes?.error) throw sbRes.error;
+        const affiliateRow = Array.isArray(sbRes?.data) ? sbRes.data[0] : sbRes?.data;
+        if (!affiliateRow) throw new Error('Affiliate record was not found in the authoritative database.');
+
+        if (status === 'Approved') {
+          const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
+          let generated: any = null;
+          let linkError: any = null;
+          const inviteLink = await supabase.auth.admin.generateLink({
+            type: 'invite',
+            email: affiliateRow.email,
+            options: { redirectTo: `${appUrl}/login`, data: { full_name: affiliateRow.full_name, role: 'affiliate' } },
+          });
+          generated = inviteLink.data;
+          linkError = inviteLink.error;
+          if (linkError && /already|registered|exists/i.test(linkError.message || '')) {
+            const recovery = await supabase.auth.admin.generateLink({
+              type: 'recovery',
+              email: affiliateRow.email,
+              options: { redirectTo: `${appUrl}/login` },
+            });
+            generated = recovery.data;
+            linkError = recovery.error;
+          }
+          if (linkError || !generated?.properties?.action_link) {
+            throw linkError || new Error('Supabase Auth did not return an affiliate activation link.');
+          }
+          const safeName = escapeEmailHtml(affiliateRow.full_name || 'there');
+          const activationUrl = generated.properties.action_link;
+          const emailResult = await queueAndAttemptTransactionalEmail(supabase, {
+            idempotencyKey: `affiliate-activation:${affiliateRow.id}:${new Date().toISOString().slice(0, 10)}`,
+            to: affiliateRow.email,
+            toName: affiliateRow.full_name || undefined,
+            subject: 'Your AVIO CLOUD affiliate account is approved',
+            type: 'affiliate_activation',
+            text: `Hello ${affiliateRow.full_name || 'there'}, your AVIO CLOUD affiliate application has been approved. Set up your login using this secure link: ${activationUrl}`,
+            html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>Your application is approved</h2><p>Hello ${safeName},</p><p>Your AVIO CLOUD affiliate application has been approved. Set up your account using the secure link below.</p><p><a href="${escapeEmailHtml(activationUrl)}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;text-decoration:none;border-radius:6px">Activate affiliate account</a></p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
+            metadata: { affiliateId: affiliateRow.id },
+          });
+          console.info('[AffiliateActivationEmail]', { affiliateId: affiliateRow.id, queued: emailResult.queued, sent: emailResult.sent });
         }
       } catch (sbErr: any) {
-        console.warn('Notice updating Supabase affiliate status:', sbErr?.message || sbErr);
+        console.error('[AffiliateApproval] Authoritative Supabase update or activation email failed:', sbErr?.message || sbErr);
+        return res.status(500).json({
+          success: false,
+          error: 'The affiliate status could not be fully updated in the authoritative database. Please retry or inspect the affiliate record before proceeding.',
+        });
       }
+      return res.status(200).json({
+        success: true,
+        message: `Affiliate marked as ${status} in the authoritative database.`,
+      });
     }
 
     const result = dbManager.updateAffiliateStatus(req.params.id, status, reviewNotes, adminUser);
