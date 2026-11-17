@@ -4758,7 +4758,7 @@ export async function getAdminAffiliatesOverviewFromSupabase(supabase: SupabaseC
     supabase.from('affiliates').select('*', { count: 'exact', head: true }).eq('status', 'Suspended'),
     supabase.from('affiliate_referrals').select('*', { count: 'exact', head: true }),
     supabase.from('affiliate_referrals').select('*', { count: 'exact', head: true }).or('status.eq.Active Client,converted_at.not.is.null'),
-    supabase.from('affiliate_commissions').select('status, qualifying_amount_cents, net_amount_cents, commission_amount_cents'),
+    supabase.from('affiliate_commissions').select('id, status, qualifying_amount_cents, net_amount_cents, commission_amount_cents'),
     supabase.from('affiliate_payouts').select('total_amount_cents, status'),
     supabase.from('affiliate_commission_reversals').select('commission_id, reversed_amount_cents, applied_to_payout_id'),
   ]);
