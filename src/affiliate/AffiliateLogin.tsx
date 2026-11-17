@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from '../router/RouterContext';
 import { SEOHead } from '../components/SEOHead';
 import { usePortalAuth } from '../context/PortalAuthContext';
-import { Eye, EyeOff, Loader2, AlertCircle, ShieldAlert, CheckCircle2, ArrowRight, LogOut, ExternalLink } from 'lucide-react';
+import { Loader2, AlertCircle, ShieldAlert, CheckCircle2, ArrowRight, LogOut, ExternalLink } from 'lucide-react';
+import { PasswordInput } from '../components/PasswordInput.js';
 
 export function AffiliateLogin() {
   const { user, login, logout, requestPasswordReset, isLoading: authLoading } = usePortalAuth();
@@ -12,7 +13,6 @@ export function AffiliateLogin() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -276,30 +276,19 @@ export function AffiliateLogin() {
                     Forgot password?
                   </button>
                 </div>
-                <div className="relative">
-                  <input
-                    id="affiliate-password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    disabled={isSubmitting}
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      if (errorMessage) setErrorMessage(null);
-                    }}
-                    required
-                    placeholder="••••••••••••"
-                    className="w-full pl-4 pr-10 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm text-[#171717] dark:text-[#F1F4F8] placeholder-[#858585] dark:placeholder-[#7F91A8] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#35577D] dark:focus:border-[#35577D] transition-colors disabled:opacity-60"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#858585] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] transition-colors focus:outline-none cursor-pointer"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
+                <PasswordInput
+                  id="affiliate-password"
+                  autoComplete="current-password"
+                  disabled={isSubmitting}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (errorMessage) setErrorMessage(null);
+                  }}
+                  required
+                  placeholder="••••••••••••"
+                  className="w-full pl-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm text-[#171717] dark:text-[#F1F4F8] placeholder-[#858585] dark:placeholder-[#7F91A8] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#35577D] dark:focus:border-[#35577D] transition-colors disabled:opacity-60"
+                />
               </div>
 
               {/* Primary Sign In Button */}
