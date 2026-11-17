@@ -12,6 +12,8 @@ export function AdminSupport() {
   const [replyText, setReplyText] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isReplying, setIsReplying] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!token) return;
@@ -19,24 +21,28 @@ export function AdminSupport() {
     async function loadTickets() {
       try {
         setIsLoading(true);
+        setLoadError(null);
         const res = await fetch('/api/portal/admin/tickets', {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!res.ok) throw new Error('Failed to load tickets');
         const json = await res.json();
-        if (json.success && Array.isArray(json.tickets)) {
-          setTickets(json.tickets);
-          if (json.tickets.length > 0) setSelectedTicket(json.tickets[0]);
-        }
+        if (!json.success || !Array.isArray(json.tickets)) throw new Error(json.error || 'The support queue could not be loaded.');
+        setTickets(json.tickets);
+        setSelectedTicket((current) =>
+          current && json.tickets.some((ticket: any) => ticket.id === current.id)
+            ? json.tickets.find((ticket: any) => ticket.id === current.id) || null
+            : json.tickets[0] || null
+        );
       } catch (err: any) {
-        console.warn('Notice loading support tickets:', err);
+        setLoadError(err.message || 'Error loading support tickets.');
       } finally {
         setIsLoading(false);
       }
     }
 
     loadTickets();
-  }, [token]);
+  }, [token, reloadKey]);
 
   const [replyError, setReplyError] = useState<string | null>(null);
 
@@ -80,6 +86,12 @@ export function AdminSupport() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {loadError && (
+        <div className="lg:col-span-12 p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 text-xs flex items-center justify-between gap-3">
+          <span>{loadError}</span>
+          <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="font-semibold underline underline-offset-2">Try again</button>
+        </div>
+      )}
       {/* Left: All Tickets List */}
       <div
         className={`lg:col-span-5 rounded-2xl border p-3 ${
