@@ -1869,7 +1869,7 @@ export async function inviteManagementLeadInSupabase(
     category: 'crm',
     metadata: {
       clientId,
-      invitationId: invRow?.id || null,
+      invitationId: invitation.id, reused: invitation.reused,
       expiresAt,
       stageAtInvite: lead.pipeline_stage,
     },
