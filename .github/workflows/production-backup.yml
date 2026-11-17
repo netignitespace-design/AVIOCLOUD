@@ -1,0 +1,76 @@
+name: AVIO CLOUD Encrypted Production Database Backup
+
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: avio-cloud-production-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Export and encrypt production database
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+
+    steps:
+      - name: Validate required backup configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_DB_URL" || { echo "Missing SUPABASE_DB_URL repository secret."; exit 1; }
+          test -n "$BACKUP_AGE_RECIPIENT" || { echo "Missing BACKUP_AGE_RECIPIENT repository secret."; exit 1; }
+
+      - name: Install repository
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Install age encryption
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age
+
+      - name: Export roles, schema and application data
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase db dump --remote="$SUPABASE_DB_URL" -f roles.sql --role-only
+          supabase db dump --remote="$SUPABASE_DB_URL" -f schema.sql
+          supabase db dump --remote="$SUPABASE_DB_URL" -f data.sql --data-only --use-copy \
+            -x "storage.buckets_vectors" \
+            -x "storage.vector_indexes"
+
+      - name: Encrypt backup files before artifact upload
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in roles.sql schema.sql data.sql; do
+            test -s "$file"
+            age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$file.age" "$file"
+            rm -f "$file"
+          done
+          sha256sum roles.sql.age schema.sql.age data.sql.age > SHA256SUMS.txt
+
+      - name: Upload encrypted backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: avio-cloud-production-db-${{ github.run_id }}
+          path: |
+            roles.sql.age
+            schema.sql.age
+            data.sql.age
+            SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
