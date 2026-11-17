@@ -56,6 +56,7 @@ includes(documentMigration, 'cd.is_visible_to_client = true', 'Direct Storage re
 includes(documentMigration, 'cd.storage_path = storage.objects.name', 'Direct Storage reads are bound to a registered document object');
 includes(documentMigration, 'contracts-and-documents', 'Storage policies are scoped to the existing private document bucket');
 includes(documentMigration, 'storage.foldername(storage.objects.name)', 'Storage object reads are scoped to the owning client folder');
+assert.ok(!documentMigration.toLowerCase().includes('for all'), 'Client document metadata has no direct browser-wide mutation policy');
 includes(service, 'export async function getClientDocumentsFromSupabase', 'Client document metadata is loaded from Supabase');
 includes(service, 'createSignedUrl(row.storage_path, 900', 'Document downloads use short-lived signed URLs');
 includes(routes, '/admin/clients/:id/documents', 'Admin document upload endpoint is registered');
