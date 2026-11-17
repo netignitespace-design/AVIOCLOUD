@@ -55,7 +55,6 @@ export function wrapAvioEmail(content: string): string {
       <table data-avio-email-shell="true" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:620px;background:#ffffff;border:1px solid #e1e6ed;border-radius:16px;overflow:hidden;">
         <tr><td style="background:#101827;padding:25px 32px 22px;border-bottom:3px solid #ff5a1f;">
           <div style="font-size:21px;line-height:1.2;font-weight:800;letter-spacing:1.4px;color:#ffffff;">AVIO<span style="color:#ff5a1f;">CLOUD</span></div>
-          <div style="margin-top:6px;font-size:10px;line-height:1.4;letter-spacing:2px;text-transform:uppercase;color:#aab7c7;">Digital systems. Built to help you grow.</div>
         </td></tr>
         <tr><td style="padding:34px 32px 30px;font-size:15px;line-height:1.7;color:#344256;">${content}</td></tr>
         <tr><td style="padding:20px 32px;background:#f7f8fa;border-top:1px solid #e8edf2;">
