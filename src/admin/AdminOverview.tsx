@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from '../router/RouterContext';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { fetchSessionDashboard, clearSessionDashboardCache } from '../lib/sessionDashboardCache';
 import {
   Clock,
   Calendar,
@@ -86,24 +87,27 @@ export function AdminOverview() {
       try {
         setIsLoading(true);
         setError(null);
-        const res = await fetch('/api/portal/admin/overview', {
-          headers: { Authorization: `Bearer ${token}` },
+        const json = await fetchSessionDashboard('admin-dashboard-overview', token, async () => {
+          const res = await fetch('/api/portal/admin/overview', {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: 'no-store',
+          });
+
+          let payload: any = null;
+          try {
+            payload = await res.json();
+          } catch {
+            payload = null;
+          }
+
+          if (!res.ok) {
+            throw new Error(payload?.error || `Failed to load administrative overview (HTTP ${res.status})`);
+          }
+          if (!payload?.success || !payload?.data) {
+            throw new Error(payload?.error || 'Unexpected response format from administrative overview endpoint.');
+          }
+          return payload;
         });
-
-        let json: any = null;
-        try {
-          json = await res.json();
-        } catch {
-          json = null;
-        }
-
-        if (!res.ok) {
-          throw new Error(json?.error || `Failed to load administrative overview (HTTP ${res.status})`);
-        }
-
-        if (!json?.success || !json?.data) {
-          throw new Error(json?.error || 'Unexpected response format from administrative overview endpoint.');
-        }
 
         if (!cancelled) {
           setOverviewData(json.data);

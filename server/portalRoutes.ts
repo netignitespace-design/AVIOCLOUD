@@ -1105,7 +1105,7 @@ portalRouter.post('/auth/accept-invitation', invitationLimiter, async (req: Requ
 // Keeps the three initial dashboard data reads behind one auth/profile lookup.
 portalRouter.get('/dashboard/bootstrap', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const clientId = getTargetClientId(req.clientUser!);
+    const clientId = req.clientUser!.id;
     const supabase = getSupabaseAdmin() || getSupabaseClient();
     if (supabase) {
       const [data, projects, services] = await Promise.all([

@@ -78,8 +78,6 @@ assert.deepEqual(
   'All password inputs across the frontend use the shared visibility control'
 );
 
-console.log('AUTH UI PRIVACY & PASSWORD VISIBILITY: ALL TESTS PASSED');
-
 
 const dashboardCache = read('src/lib/sessionDashboardCache.ts');
 assert.match(dashboardCache, /new Map<string, CacheEntry<unknown>>/, 'Dashboard cache is in-memory only');
@@ -103,3 +101,9 @@ assert.match(portalRoutes, /get\('\/dashboard\/bootstrap', requirePortalAuth, re
 assert.match(portalRoutes, /get\('\/affiliates\/dashboard\/bootstrap', requirePortalAuth, requireAffiliateAuth/, 'Affiliate bootstrap endpoint enforces authenticated affiliate access');
 assert.match(portalRoutes, /getClientOverviewFromSupabase\(supabase, clientId/, 'Client bootstrap scopes overview data to the authenticated client');
 assert.match(portalRoutes, /getAffiliateOverviewFromSupabase\(supabase, affiliateId\)/, 'Affiliate bootstrap scopes data to the authenticated affiliate');
+
+const adminOverview = read('src/admin/AdminOverview.tsx');
+assert.match(adminOverview, /admin-dashboard-overview/, 'Admin overview uses the session-scoped dashboard cache');
+assert.match(adminOverview, /cache: 'no-store'/, 'Dashboard requests explicitly bypass shared HTTP caches');
+
+console.log('AUTH UI PRIVACY & PASSWORD VISIBILITY & DASHBOARD PERFORMANCE: ALL TESTS PASSED');
