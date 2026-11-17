@@ -95,6 +95,16 @@ assert.equal(
   '/access-denied',
   'Accounts with no provisioned portal role remain denied'
 );
+assert.equal(
+  getSafePortalDestination('admin', []),
+  '/access-denied',
+  'An explicit empty server role list cannot be bypassed by a conflicting primary role'
+);
+assert.match(
+  loginPage,
+  /encodeURIComponent\(inviteToken\)/,
+  'Invitation tokens are encoded before being placed in the verification API path'
+);
 
 const accessDeniedPage = fs.readFileSync('src/pages/AccessDeniedPage.tsx', 'utf8');
 assert.doesNotMatch(accessDeniedPage, /Authenticated User ID:/, 'Access-denied page does not expose internal user IDs');
