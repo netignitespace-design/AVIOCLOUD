@@ -41,12 +41,13 @@ export function LoginPage() {
   // Check invitation if invite_token exists
   useEffect(() => {
     if (!inviteToken) return;
+    const token = inviteToken;
 
     async function verifyInvite() {
       try {
         setIsCheckingInvite(true);
         setInviteError(null);
-        const res = await fetch(`/api/portal/auth/invitation/${encodeURIComponent(inviteToken)}`);
+        const res = await fetch(`/api/portal/auth/invitation/${encodeURIComponent(token)}`);
         const data = await res.json();
 
         if (res.ok && data.success) {
