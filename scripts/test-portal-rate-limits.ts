@@ -76,6 +76,21 @@ async function run() {
   assert.equal(unverifiedResponse.statusCode, 403, 'Affiliate portal rejects a missing approval status');
   assert.equal(unverifiedNextCalled, false, 'Unverified affiliate request never reaches the rate-limited route');
 
+  for (const [label, clientUser] of [
+    ['archived', { id: 'archived-affiliate', affiliateId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', role: 'affiliate', availableRoles: ['affiliate'], affiliateStatus: 'Archived' }],
+    ['missing affiliate ID', { id: 'missing-affiliate-id', role: 'affiliate', availableRoles: ['affiliate'], affiliateStatus: 'Approved' }],
+  ] as const) {
+    const response = makeResponse();
+    let nextCalled = false;
+    requireAffiliateAuth(
+      { clientUser } as any,
+      response as any,
+      () => { nextCalled = true; },
+    );
+    assert.equal(response.statusCode, 403, `Affiliate portal rejects ${label} account metadata`);
+    assert.equal(nextCalled, false, `Rejected ${label} affiliate never reaches the protected route`);
+  }
+
   await verifyLimit(
     'Admin portal',
     requireAdminAuth,
