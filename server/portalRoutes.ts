@@ -4618,9 +4618,11 @@ portalRouter.post('/admin/affiliates/:id/restore', requirePortalAuth, requireAdm
     if (fetchError) throw fetchError;
     if (!affiliate) return res.status(404).json({ success: false, error: 'Affiliate not found.' });
     if (!affiliate.archived_at) return res.status(200).json({ success: true, message: 'Affiliate is not archived.' });
-    const restoreStatus = ['Pending', 'Approved', 'Rejected', 'Suspended'].includes(affiliate.archived_from_status)
-      ? affiliate.archived_from_status
-      : 'Pending';
+    const previousStatus = String(affiliate.archived_from_status || '').toLowerCase();
+    const restoreStatus = previousStatus === 'approved' ? 'Approved'
+      : previousStatus === 'rejected' ? 'Rejected'
+        : previousStatus === 'suspended' ? 'Suspended'
+          : 'Pending';
     const { error: updateError } = await supabase.from('affiliates')
       .update({ archived_at: null, archived_from_status: null, status: restoreStatus, updated_at: new Date().toISOString() })
       .eq('id', affiliate.id);
