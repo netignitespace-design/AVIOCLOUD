@@ -1277,7 +1277,7 @@ portalRouter.get('/projects', requirePortalAuth, requireActiveClientAuth, async 
   try {
     const supabase = getSupabaseAdmin() || getSupabaseClient();
     if (supabase) {
-      const projects = await getClientProjectsFromSupabase(supabase, req.clientUser!.id);
+      const projects = await getClientProjectsFromSupabase(supabase, getTargetClientId(req.clientUser!));
       return res.status(200).json({ success: true, projects });
     }
     const projects = dbManager.getProjects(req.clientUser!.id);
@@ -1291,7 +1291,7 @@ portalRouter.get('/projects/:id', requirePortalAuth, requireActiveClientAuth, as
   try {
     const supabase = getSupabaseAdmin() || getSupabaseClient();
     if (supabase) {
-      const project = await getClientProjectFromSupabase(supabase, req.clientUser!.id, req.params.id);
+      const project = await getClientProjectFromSupabase(supabase, getTargetClientId(req.clientUser!), req.params.id);
       if (!project) {
         return res.status(404).json({ success: false, error: 'Project not found or unauthorized.' });
       }
@@ -1341,7 +1341,7 @@ portalRouter.post('/projects/:id/deliverables/:delId/feedback', requirePortalAut
 
     const supabase = getSupabaseAdmin() || getSupabaseClient();
     if (supabase) {
-      const result = await submitDeliverableFeedbackInSupabase(supabase, req.clientUser!.id, req.params.id, req.params.delId, feedback);
+      const result = await submitDeliverableFeedbackInSupabase(supabase, getTargetClientId(req.clientUser!), req.params.id, req.params.delId, feedback);
       return res.status(200).json(result);
     }
     const result = dbManager.submitDeliverableFeedback(req.clientUser!.id, req.params.id, req.params.delId, feedback);
