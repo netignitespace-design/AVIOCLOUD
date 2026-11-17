@@ -513,39 +513,23 @@ export function PortalBilling() {
                 </div>
               </div>
 
-              <a
-                href={doc.downloadUrl || '#'}
-                onClick={(e) => {
-                  if (!doc.downloadUrl || doc.downloadUrl === '#') {
-                    e.preventDefault();
-                    // Generate downloadable document metadata text file
-                    const blob = new Blob([
-                      `AVIO CLOUD LEGAL & SPECIFICATION RECORD\n` +
-                      `Title: ${doc.title}\n` +
-                      `Type: ${doc.type}\n` +
-                      `Date: ${doc.uploadDate}\n` +
-                      `File Size: ${doc.fileSize}\n` +
-                      `Status: Executed & Verified on File\n`
-                    ], { type: 'text/plain' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `${doc.title.toLowerCase().replace(/\s+/g, '_')}.txt`;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                  }
-                }}
-                target={doc.downloadUrl && doc.downloadUrl !== '#' ? '_blank' : undefined}
-                rel="noreferrer"
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
-                  isDark
-                    ? 'bg-[#1F1F23] border-[#2E2E33] hover:border-[#404046]'
-                    : 'bg-[#F4F4F5] border-[#E4E4E7] hover:border-[#D4D4D8]'
-                }`}
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Download Document</span>
-              </a>
+              {doc.downloadUrl ? (
+                <a
+                  href={doc.downloadUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
+                    isDark
+                      ? 'bg-[#1F1F23] border-[#2E2E33] hover:border-[#404046]'
+                      : 'bg-[#F4F4F5] border-[#E4E4E7] hover:border-[#D4D4D8]'
+                  }`}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download Document</span>
+                </a>
+              ) : (
+                <span className="text-[11px] opacity-50">File unavailable</span>
+              )}
             </div>
           ))}
         </div>
