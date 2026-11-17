@@ -14,6 +14,8 @@ export function AdminSupport() {
   const [isReplying, setIsReplying] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -45,6 +47,29 @@ export function AdminSupport() {
   }, [token, reloadKey]);
 
   const [replyError, setReplyError] = useState<string | null>(null);
+
+  const handleUpdateTicketStatus = async () => {
+    if (!selectedTicket || !token || isUpdatingStatus) return;
+    const nextStatus = ['resolved', 'closed'].includes(selectedTicket.status) ? 'open' : 'resolved';
+    try {
+      setIsUpdatingStatus(true);
+      setStatusError(null);
+      const response = await fetch(`/api/portal/admin/tickets/${selectedTicket.id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || !json.success) throw new Error(json.error || 'Ticket status could not be updated.');
+      const updatedStatus = json.ticket?.status || nextStatus;
+      setSelectedTicket((current: any) => current?.id === selectedTicket.id ? { ...current, status: updatedStatus } : current);
+      setTickets((previous) => previous.map((ticket: any) => ticket.id === selectedTicket.id ? { ...ticket, status: updatedStatus } : ticket));
+    } catch (error: any) {
+      setStatusError(error.message || 'Ticket status update failed.');
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
 
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,10 +179,16 @@ export function AdminSupport() {
         {selectedTicket ? (
           <>
             <div className="flex flex-col gap-1 pb-4 border-b border-inherit">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span className="font-mono text-xs font-bold">{selectedTicket.ticketNumber}</span>
-                <span className="text-xs font-mono opacity-80">{({ open: 'Open', in_progress: 'In Progress', waiting_on_client: 'Waiting for Client', resolved: 'Resolved', closed: 'Closed' } as Record<string, string>)[selectedTicket.status] || selectedTicket.status}</span>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-mono opacity-80">{({ open: 'Open', in_progress: 'In Progress', waiting_on_client: 'Waiting for Client', resolved: 'Resolved', closed: 'Closed' } as Record<string, string>)[selectedTicket.status] || selectedTicket.status}</span>
+                  <button type="button" onClick={handleUpdateTicketStatus} disabled={isUpdatingStatus} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-semibold border disabled:opacity-50 ${isDark ? 'border-[#3F3F46] hover:bg-white/5' : 'border-[#D4D4D8] hover:bg-black/5'}`}>
+                    {isUpdatingStatus ? 'Updating...' : ['resolved', 'closed'].includes(selectedTicket.status) ? 'Reopen ticket' : 'Mark resolved'}
+                  </button>
+                </div>
               </div>
+              {statusError && <p className="text-[11px] text-red-500">{statusError}</p>}
               <h3 className="text-base font-bold">{selectedTicket.subject}</h3>
               <span className={`text-xs ${isDark ? 'text-[#A1A1AA]' : 'text-[#71717A]'}`}>
                 Client: {selectedTicket.clientBusiness || 'Client'} · Category: {({ general: 'General Question', technical: 'Technical Issue', billing: 'Billing / Plan', domain: 'Email / DNS', urgent: 'Urgent' } as Record<string, string>)[selectedTicket.category] || selectedTicket.category}
