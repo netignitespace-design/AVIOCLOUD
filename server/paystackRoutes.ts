@@ -901,36 +901,67 @@ export async function handlePaystackWebhookRequest(
         });
       }
 
-      // Verify transaction via Paystack API when a real secret key is configured or gateway verifier injected
+      // Production settlement always requires the real Paystack API secret and a fresh
+      // provider-side verification. A valid webhook HMAC alone is not sufficient.
       const creds = paystackConfigService.getActiveCredentials();
       const hasRealKey = isUsablePaystackSecretKey(creds.secretKey);
-      if (deps?.gateway?.verifyTransaction || hasRealKey) {
+      if (process.env.NODE_ENV === 'production' && !hasRealKey) {
+        await upsertWebhookEventStatus(supabaseAdmin, {
+          idempotencyKey,
+          eventType: event,
+          eventId: String(data?.id || cleanReference),
+          status: 'failed',
+          payload: { reference: cleanReference },
+          errorMessage: 'Production Paystack API secret is not configured.',
+        });
+        return res.status(503).json({
+          success: false,
+          error: 'Paystack provider verification is unavailable. Payment was not settled.',
+        });
+      }
+
+      if (hasRealKey || (process.env.NODE_ENV !== 'production' && deps?.gateway?.verifyTransaction)) {
         const verifyFn =
           deps?.gateway?.verifyTransaction ||
           paystackPaymentGateway.verifyTransaction.bind(paystackPaymentGateway);
         const txCheck = await verifyFn(cleanReference);
-        if (!txCheck || !txCheck.valid) {
+        const verifiedReference = String(txCheck?.reference || '').trim();
+        const verifiedCurrency = String(txCheck?.currency || '').toUpperCase();
+        const webhookCurrencyForCheck = String(data?.currency || '').toUpperCase();
+        const verifiedStatus = String(txCheck?.status || '').toLowerCase();
+        const amountMatches =
+          txCheck?.amountCents !== undefined &&
+          Math.round(Number(data?.amount ?? 0)) === Math.round(Number(txCheck.amountCents));
+        const referenceMatches = Boolean(verifiedReference) && verifiedReference === cleanReference;
+        const currencyMatches = Boolean(verifiedCurrency) &&
+          Boolean(webhookCurrencyForCheck) &&
+          verifiedCurrency === webhookCurrencyForCheck;
+
+        if (!txCheck || !txCheck.valid || !referenceMatches || !currencyMatches ||
+            verifiedStatus !== 'success' || !amountMatches) {
+          const reason = !txCheck?.valid
+            ? (txCheck?.reason || 'Paystack transaction verification failed.')
+            : !referenceMatches
+              ? 'Provider-verified transaction reference does not match the webhook reference.'
+              : !currencyMatches
+                ? 'Provider-verified transaction currency does not match the webhook currency.'
+                : verifiedStatus !== 'success'
+                  ? 'Provider-verified transaction status is not successful.'
+                  : 'Webhook amount does not match verified Paystack transaction amount.';
           await upsertWebhookEventStatus(supabaseAdmin, {
             idempotencyKey,
             eventType: event,
             eventId: String(data?.id || cleanReference),
             status: 'failed',
-            payload: { reference: cleanReference, reason: txCheck?.reason },
-            errorMessage: txCheck?.reason || 'Paystack transaction verification failed.',
+            payload: {
+              reference: cleanReference,
+              verifiedReference: verifiedReference || null,
+              verifiedCurrency: verifiedCurrency || null,
+              verifiedStatus: verifiedStatus || null,
+            },
+            errorMessage: reason,
           });
-          return res.status(400).json({
-            success: false,
-            error: txCheck?.reason || 'Paystack webhook transaction verification failed.',
-          });
-        }
-        if (
-          txCheck.amountCents !== undefined &&
-          Math.round(Number(data?.amount ?? 0)) !== Math.round(Number(txCheck.amountCents))
-        ) {
-          return res.status(400).json({
-            success: false,
-            error: 'Webhook amount does not match verified Paystack transaction amount.',
-          });
+          return res.status(400).json({ success: false, error: reason });
         }
       }
 
