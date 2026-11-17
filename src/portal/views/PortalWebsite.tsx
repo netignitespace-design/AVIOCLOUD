@@ -29,6 +29,7 @@ export function PortalWebsite() {
   const [services, setServices] = useState<ClientManagementService[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     if (!token) return;
@@ -36,24 +37,20 @@ export function PortalWebsite() {
     async function loadData() {
       try {
         setIsLoading(true);
+        setError(null);
         const [websitesRes, servicesRes] = await Promise.all([
-          fetch('/api/portal/websites', { headers: { Authorization: `Bearer ${token}` } }),
-          fetch('/api/portal/services', { headers: { Authorization: `Bearer ${token}` } }),
+          fetch('/api/portal/websites', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' }),
+          fetch('/api/portal/services', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' }),
         ]);
-
-        if (websitesRes.ok) {
-          const wJson = await websitesRes.json();
-          if (wJson.success && Array.isArray(wJson.websites)) {
-            setWebsites(wJson.websites);
-          }
+        if (!websitesRes.ok || !servicesRes.ok) {
+          throw new Error('Unable to load your website and management services. Please try again.');
         }
-
-        if (servicesRes.ok) {
-          const sJson = await servicesRes.json();
-          if (sJson.success && Array.isArray(sJson.services)) {
-            setServices(sJson.services);
-          }
+        const [wJson, sJson] = await Promise.all([websitesRes.json(), servicesRes.json()]);
+        if (!wJson.success || !Array.isArray(wJson.websites) || !sJson.success || !Array.isArray(sJson.services)) {
+          throw new Error(wJson.error || sJson.error || 'The website and management service records could not be loaded.');
         }
+        setWebsites(wJson.websites);
+        setServices(sJson.services);
       } catch (err: any) {
         setError(err.message || 'Error loading infrastructure & management data');
       } finally {
@@ -62,7 +59,7 @@ export function PortalWebsite() {
     }
 
     loadData();
-  }, [token]);
+  }, [token, retryKey]);
 
   if (isLoading) {
     return (
@@ -89,8 +86,13 @@ export function PortalWebsite() {
           No active management services yet
         </h3>
         <p className={`text-xs mb-6 max-w-sm mx-auto leading-relaxed ${isDark ? 'text-[#A3A3A3]' : 'text-[#666666]'}`}>
-          When your website or custom systems management contract is activated, monitoring, security updates, and SLAs will appear here.
+          {error || 'When your website or custom systems management contract is activated, monitoring, security updates, and SLAs will appear here.'}
         </p>
+        {error && (
+          <button type="button" onClick={() => setRetryKey((value) => value + 1)} className="mb-4 text-xs font-semibold underline underline-offset-2">
+            Try again
+          </button>
+        )}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
           <button
             onClick={() => navigate('/portal/services')}
