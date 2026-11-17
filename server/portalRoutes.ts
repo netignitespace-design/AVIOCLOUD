@@ -1326,12 +1326,13 @@ portalRouter.post('/projects/:id/deliverables/:delId/feedback', requirePortalAut
 
 portalRouter.get('/tickets', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const clientId = getTargetClientId(req.clientUser!);
     const supabase = getSupabaseAdmin() || getSupabaseClient();
     if (supabase) {
-      const tickets = await getClientTicketsFromSupabase(supabase, req.clientUser!.id);
+      const tickets = await getClientTicketsFromSupabase(supabase, clientId);
       return res.status(200).json({ success: true, tickets });
     }
-    const tickets = dbManager.getTickets(req.clientUser!.id);
+    const tickets = dbManager.getTickets(clientId);
     return res.status(200).json({ success: true, tickets });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error fetching tickets.' });
@@ -1345,20 +1346,34 @@ portalRouter.post('/tickets', requirePortalAuth, requireActiveClientAuth, async 
       return res.status(400).json({ success: false, error: 'All fields are required.' });
     }
 
+    const validCategories = new Set(['general', 'technical', 'billing', 'domain', 'urgent']);
+    const validPriorities = new Set(['low', 'medium', 'high', 'critical']);
+    const cleanCategory = String(category).trim().toLowerCase();
+    const cleanPriority = String(priority).trim().toLowerCase();
+    if (!validCategories.has(cleanCategory) || !validPriorities.has(cleanPriority)) {
+      return res.status(400).json({ success: false, error: 'Please choose a valid category and priority.' });
+    }
+    if (String(subject).trim().length > 160 || String(description).trim().length > 5000) {
+      return res.status(400).json({ success: false, error: 'Subject or description is too long.' });
+    }
+
+    const clientId = getTargetClientId(req.clientUser!);
+    const clientAuthUserId = req.clientUser!.authUserId || req.clientUser!.id;
     const supabase = getSupabaseAdmin() || getSupabaseClient();
     if (supabase) {
       const ticket = await createTicketInSupabase(
         supabase,
-        req.clientUser!.id,
+        clientId,
+        clientAuthUserId,
         req.clientUser!.fullName,
-        { category, priority, subject, description }
+        { category: cleanCategory, priority: cleanPriority, subject, description }
       );
       return res.status(201).json({ success: true, ticket });
     }
 
-    const newTicket = dbManager.createTicket(req.clientUser!.id, req.clientUser!.fullName, {
-      category,
-      priority,
+    const newTicket = dbManager.createTicket(clientId, req.clientUser!.fullName, {
+      category: cleanCategory,
+      priority: cleanPriority,
       subject,
       description,
     });
@@ -1371,15 +1386,16 @@ portalRouter.post('/tickets', requirePortalAuth, requireActiveClientAuth, async 
 
 portalRouter.get('/tickets/:id', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const clientId = getTargetClientId(req.clientUser!);
     const supabase = getSupabaseAdmin() || getSupabaseClient();
     if (supabase) {
-      const ticket = await getClientTicketFromSupabase(supabase, req.clientUser!.id, req.params.id);
+      const ticket = await getClientTicketFromSupabase(supabase, clientId, req.params.id);
       if (!ticket) {
         return res.status(404).json({ success: false, error: 'Ticket not found or unauthorized.' });
       }
       return res.status(200).json({ success: true, ticket });
     }
-    const ticket = dbManager.getTicket(req.clientUser!.id, req.params.id);
+    const ticket = dbManager.getTicket(clientId, req.params.id);
     if (!ticket) {
       return res.status(404).json({ success: false, error: 'Ticket not found or unauthorized.' });
     }
@@ -1403,7 +1419,7 @@ portalRouter.post('/tickets/:id/reply', requirePortalAuth, requireActiveClientAu
       const ticket = await addTicketReplyInSupabase(
         supabase,
         req.params.id,
-        authenticatedClientId,
+        req.clientUser!.authUserId || req.clientUser!.id,
         req.clientUser!.fullName,
         'client',
         message,
@@ -3434,9 +3450,9 @@ portalRouter.post('/admin/tickets/:id/reply', requirePortalAuth, requireAdminAut
       const ticket = await addTicketReplyInSupabase(
         supabase,
         req.params.id,
-        req.clientUser!.id,
+        req.clientUser!.authUserId || req.clientUser!.id,
         req.clientUser!.fullName,
-        'support',
+        'admin',
         message
       );
       return res.status(200).json({ success: true, ticket });
