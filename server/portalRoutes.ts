@@ -364,14 +364,18 @@ export async function resolvePortalUserProfile(
     }
   }
 
-  // Memory/Fallback DB Check (for dev environment fallback; never bypass conflicting user_id)
-  let affLocal = dbManager.getAffiliateByUserId(userId);
-  if (!affLocal && !affEmailConflict && cleanEmail) {
-    const candidateLocal = dbManager.getAffiliateByEmail(cleanEmail);
-    if (candidateLocal && (!candidateLocal.userId || candidateLocal.userId === userId)) {
-      affLocal = candidateLocal;
-    } else if (candidateLocal && candidateLocal.userId && candidateLocal.userId !== userId) {
-      affEmailConflict = true;
+  // Local JSON is development/test compatibility only. Production authorization
+  // must be based exclusively on the Supabase affiliate row.
+  let affLocal: ReturnType<typeof dbManager.getAffiliateByUserId> = undefined;
+  if (process.env.NODE_ENV !== 'production') {
+    affLocal = dbManager.getAffiliateByUserId(userId);
+    if (!affLocal && !affEmailConflict && cleanEmail) {
+      const candidateLocal = dbManager.getAffiliateByEmail(cleanEmail);
+      if (candidateLocal && (!candidateLocal.userId || candidateLocal.userId === userId)) {
+        affLocal = candidateLocal;
+      } else if (candidateLocal && candidateLocal.userId && candidateLocal.userId !== userId) {
+        affEmailConflict = true;
+      }
     }
   }
   if (!affRecord && !affEmailConflict && affLocal) {
@@ -701,29 +705,16 @@ export function requireAffiliateAuth(req: AuthenticatedRequest, res: Response, n
     return res.status(401).json({ success: false, error: 'Unauthorized: Authentication required.' });
   }
 
-  if (req.clientUser.isAffiliate && req.clientUser.affiliateStatus && req.clientUser.affiliateStatus !== 'Approved') {
-    const status = req.clientUser.affiliateStatus;
-    return res.status(403).json({
-      success: false,
-      error: `Access restricted: Affiliate application is currently ${status}.`,
-      affiliateStatus: status,
-    });
-  }
-
   const hasAffiliateRole = req.clientUser.role === 'affiliate' || Boolean(req.clientUser.availableRoles?.includes('affiliate'));
-  if (!hasAffiliateRole) {
+  // Fail closed: a missing status is not proof of approval. The profile resolver
+  // must supply the canonical Supabase status for every authorized affiliate.
+  if (!hasAffiliateRole || req.clientUser.affiliateStatus !== 'Approved' || !req.clientUser.affiliateId) {
+    const status = req.clientUser.affiliateStatus || 'Unverified';
     return res.status(403).json({
       success: false,
-      error: 'Access restricted: Approved affiliate account required. You do not currently hold an affiliate partner account.',
-    });
-  }
-
-  const isApproved = req.clientUser.affiliateStatus === 'Approved' || !req.clientUser.affiliateStatus;
-  if (!isApproved) {
-    const status = req.clientUser.affiliateStatus;
-    return res.status(403).json({
-      success: false,
-      error: `Access restricted: Affiliate application is currently ${status}.`,
+      error: status === 'Unverified'
+        ? 'Access restricted: Affiliate approval could not be verified. Please sign in again or contact operations.'
+        : `Access restricted: Affiliate application is currently ${status}.`,
       affiliateStatus: status,
     });
   }
