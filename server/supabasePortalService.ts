@@ -2656,7 +2656,7 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
     tickets,
     documents,
     { data: invitations, error: invitationError },
-    { data: auditLogs, error: auditError },
+    { data: auditLogs },
   ] = await Promise.all([
     getClientProjectsFromSupabase(supabase, id),
     getClientWebsitesFromSupabase(supabase, id),
