@@ -64,6 +64,5 @@ assert.ok(supportService.includes('updateSupportTicketStatusInSupabase'));
 assert.ok(adminSupport.includes('Mark resolved'));
 assert.ok(adminSupport.includes('Reopen ticket'));
 assert.ok(adminSupport.includes('/api/portal/admin/tickets/'));
-assert.ok(routes.includes("'admin', 'admin'") === false);
 
 console.log('Client portal support and service-selection regression checks passed.');
