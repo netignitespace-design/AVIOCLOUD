@@ -4762,8 +4762,8 @@ export async function getAdminAffiliatesOverviewFromSupabase(supabase: SupabaseC
     supabase.from('affiliate_commission_reversals').select('commission_id, reversed_amount_cents, applied_to_payout_id'),
   ]);
 
-  if (totalErr || commsErr || payoutsErr || revErr) {
-    const firstErr = totalErr || commsErr || payoutsErr || revErr || activeErr || pendingErr || suspendedErr || refErr || convErr;
+  if (totalErr || activeErr || pendingErr || suspendedErr || refErr || convErr || commsErr || payoutsErr || revErr) {
+    const firstErr = totalErr || activeErr || pendingErr || suspendedErr || refErr || convErr || commsErr || payoutsErr || revErr;
     throw new Error(firstErr?.message || 'Database error querying affiliate overview metrics');
   }
 
@@ -4858,6 +4858,8 @@ export async function getAdminAffiliatesListFromSupabase(
     affIds.length ? supabase.from('affiliate_commission_reversals').select('commission_id, affiliate_id, reversed_amount_cents, applied_to_payout_id').in('affiliate_id', affIds).is('applied_to_payout_id', null) : { data: [] },
   ]);
 
+  const readErrors = [clicksRes, refsRes, commsRes, revRes].filter((result: any) => result?.error);
+  if (readErrors.length) throw new Error('Affiliate list metrics could not be loaded safely.');
   const clicks = (clicksRes as any).data || [];
   const referrals = (refsRes as any).data || [];
   const commissions = (commsRes as any).data || [];
@@ -5610,9 +5612,9 @@ export async function getAffiliateOverviewFromSupabase(
 ) {
   const [
     { data: affiliate, error: affErr },
-    { count: clicksCount },
-    { data: referrals },
-    { data: commissions },
+    { count: clicksCount, error: clicksErr },
+    { data: referrals, error: referralsErr },
+    { data: commissions, error: commissionsErr },
     reversalsRes,
   ] = await Promise.all([
     supabase.from('affiliates').select('*').eq('id', affiliateId).single(),
@@ -5623,10 +5625,13 @@ export async function getAffiliateOverviewFromSupabase(
   ]);
 
   if (affErr || !affiliate) throw new Error('Affiliate record not found.');
+  if (clicksErr || referralsErr || commissionsErr || reversalsRes?.error) {
+    throw new Error('Affiliate financial or referral metrics could not be loaded safely.');
+  }
 
   const refList = referrals || [];
   const comList = commissions || [];
-  const revList = reversalsRes?.error ? [] : (reversalsRes?.data || []);
+  const revList = reversalsRes?.data || [];
 
   const totalReferrals = refList.length;
   const convertedCount = refList.filter((r) => r.status === 'Active Client' || r.status === 'Completed').length;
