@@ -1761,6 +1761,49 @@ export async function approveManagementLeadInSupabase(
   return { success: true, lead: appLead, message: 'Lead approved for onboarding.' };
 }
 
+async function getOrCreatePendingClientInvitation(
+  supabase: SupabaseClient,
+  clientId: string,
+  email: string,
+  createdBy: string | null
+): Promise<{ id: string; token: string; expiresAt: string; reused: boolean }> {
+  const cleanEmail = email.toLowerCase().trim();
+  const now = new Date().toISOString();
+  const { data: existing, error: lookupError } = await supabase
+    .from('client_invitations')
+    .select('id, invitation_token, expires_at')
+    .eq('client_id', clientId)
+    .eq('email', cleanEmail)
+    .eq('status', 'pending')
+    .gt('expires_at', now)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (lookupError) throw lookupError;
+  if (existing?.id && existing?.invitation_token) {
+    return { id: existing.id, token: existing.invitation_token, expiresAt: existing.expires_at, reused: true };
+  }
+
+  const token = `inv_${crypto.randomBytes(24).toString('hex')}`;
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const { data: inserted, error: insertError } = await supabase
+    .from('client_invitations')
+    .insert({
+      client_id: clientId,
+      email: cleanEmail,
+      invitation_token: token,
+      status: 'pending',
+      expires_at: expiresAt,
+      created_by: createdBy,
+    })
+    .select('id, invitation_token, expires_at')
+    .single();
+
+  if (insertError) throw insertError;
+  return { id: inserted.id, token: inserted.invitation_token, expiresAt: inserted.expires_at, reused: false };
+}
+
 export async function inviteManagementLeadInSupabase(
   supabase: SupabaseClient,
   id: string,
@@ -1785,25 +1828,20 @@ export async function inviteManagementLeadInSupabase(
   // and WITHOUT overwriting existing converted_client_id or changing lead.pipeline_stage
   const clientId = await ensureClientProfileForInvitationInSupabase(supabase, lead as CanonicalLeadRow);
 
-  const token = `inv_${crypto.randomBytes(24).toString('hex')}`;
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-  const cleanEmail = (lead.email || '').toLowerCase().trim();
-
-  // Insert exclusively into canonical public.client_invitations (NEVER portal_invitations)
-  const { data: invRow, error: invErr } = await supabase
-    .from('client_invitations')
-    .insert({
-      client_id: clientId,
-      email: cleanEmail,
-      invitation_token: token,
-      status: 'pending',
-      expires_at: expiresAt,
-      created_by: actorCtx.adminUserId,
-    })
-    .select(CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS)
+  const { data: clientProfile, error: clientProfileError } = await supabase
+    .from('client_profiles')
+    .select('id, user_id, status, email')
+    .eq('id', clientId)
     .single();
+  if (clientProfileError) throw clientProfileError;
+  if (clientProfile.user_id || String(clientProfile.status || '').toLowerCase() === 'active') {
+    throw new ConflictError('This client already has an active portal account. Do not issue another invitation.');
+  }
 
-  if (invErr) throw invErr;
+  const cleanEmail = (lead.email || '').toLowerCase().trim();
+  const invitation = await getOrCreatePendingClientInvitation(supabase, clientId, cleanEmail, actorCtx.adminUserId);
+  const token = invitation.token;
+  const expiresAt = invitation.expiresAt;
 
   const now = new Date().toISOString();
   // Record invitationSentAt in metadata ONLY; NEVER alter pipeline_stage or overwrite converted_client_id
@@ -1831,7 +1869,7 @@ export async function inviteManagementLeadInSupabase(
     category: 'crm',
     metadata: {
       clientId,
-      invitationId: invRow?.id || null,
+      invitationId: invitation.id, reused: invitation.reused,
       expiresAt,
       stageAtInvite: lead.pipeline_stage,
     },
@@ -1840,36 +1878,13 @@ export async function inviteManagementLeadInSupabase(
 
   const inviteLink = `/login?invite_token=${token}`;
 
-  // Dispatch invitation email via Resend if API key is present
-  const resendApiKey = process.env.RESEND_API_KEY;
-  if (resendApiKey) {
-    try {
-      const appUrl = (process.env.APP_URL || process.env.PUBLIC_URL || 'https://aviocloud.space').replace(/\/$/, '');
-      await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${resendApiKey}`,
-        },
-        body: JSON.stringify({
-          from: 'AVIO CLOUD Operations <onboarding@resend.dev>',
-          to: [cleanEmail],
-          subject: 'Activate Your AVIO CLOUD Client Portal Account',
-          text: `Welcome to AVIO CLOUD, ${lead.contact_name}!\n\nYour management client account for ${lead.business_name || 'your business'} has been approved.\n\nPlease activate your client portal account by setting your password using this secure link:\n${appUrl}${inviteLink}\n\nThis single-use invitation is valid for 7 days.\n\nAVIO CLOUD Engineering`,
-        }),
-      });
-    } catch (mailErr) {
-      console.warn('Notice sending client invitation email via Resend:', mailErr);
-    }
-  }
-
   // Create persistent notification for admin
   try {
     await createNotificationInSupabase(supabase, {
       role: 'admin',
       type: 'lead',
-      title: 'Client Invitation Dispatched',
-      message: `Issued secure onboarding invitation to ${cleanEmail} for client ${lead.business_name || lead.contact_name}.`,
+      title: 'Client Invitation Prepared',
+      message: `Prepared secure onboarding invitation to ${cleanEmail} for client ${lead.business_name || lead.contact_name}.`,
       link: '/admin/clients',
     });
   } catch (notifErr) {
@@ -2574,24 +2589,19 @@ export async function inviteClientRecordInSupabase(
   if (cErr) throw cErr;
   if (!client) throw new NotFoundError('Client record not found.');
 
+  if (client.user_id || String(client.status || '').toLowerCase() === 'active') {
+    throw new ConflictError('This client already has an active portal account. Do not issue another invitation.');
+  }
+
   const actorCtx = await resolveAdminActorContext(supabase, adminUser);
-  const token = `inv_${crypto.randomBytes(24).toString('hex')}`;
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-
-  const { data: invRow, error: invErr } = await supabase
-    .from('client_invitations')
-    .insert({
-      client_id: client.id,
-      email: client.email.toLowerCase().trim(),
-      invitation_token: token,
-      status: 'pending',
-      expires_at: expiresAt,
-      created_by: actorCtx.adminUserId,
-    })
-    .select(CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS)
-    .single();
-
-  if (invErr) throw invErr;
+  const invitation = await getOrCreatePendingClientInvitation(
+    supabase,
+    client.id,
+    client.email,
+    actorCtx.adminUserId
+  );
+  const token = invitation.token;
+  const expiresAt = invitation.expiresAt;
 
   await supabase
     .from('client_profiles')
@@ -2606,7 +2616,7 @@ export async function inviteClientRecordInSupabase(
     action: 'CLIENT_INVITATION_ISSUED',
     description: `Issued portal invitation to ${client.email}`,
     category: 'crm',
-    metadata: { clientId, invitationId: invRow?.id || null, expiresAt },
+    metadata: { clientId, invitationId: invitation.id, expiresAt, reused: invitation.reused },
     actor: adminUser,
   });
 

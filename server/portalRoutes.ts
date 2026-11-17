@@ -1843,12 +1843,35 @@ portalRouter.post('/admin/management-leads/:id/invite', requirePortalAuth, requi
     const supabase = getSupabaseAdmin();
     if (supabase) {
       const result = await inviteManagementLeadInSupabase(supabase, req.params.id, adminUser);
+      const { data: client, error: clientError } = await supabase
+        .from('client_profiles')
+        .select('business_name, contact_name, email')
+        .eq('id', result.clientId)
+        .single();
+      if (clientError || !client?.email) {
+        throw clientError || new Error('Client email address is missing.');
+      }
+
+      const appUrl = (process.env.APP_URL || 'https://www.aviocloud.space').replace(/\/$/, '');
+      const inviteUrl = `${appUrl}${result.inviteLink}`;
+      const name = escapeEmailHtml(client.contact_name || client.business_name || 'there');
+      const business = escapeEmailHtml(client.business_name || 'your business');
+      const emailResult = await queueAndAttemptTransactionalEmail(supabase, {
+        idempotencyKey: `client-invitation:${result.clientId}:${result.token}`,
+        to: client.email,
+        toName: client.contact_name || client.business_name || undefined,
+        subject: 'Your AVIO CLOUD client portal invitation',
+        type: 'client_invitation',
+        text: `Hello ${client.contact_name || client.business_name || 'there'},\n\nYour AVIO CLOUD client portal for ${client.business_name || 'your business'} is ready for setup. Use this secure invitation link within 7 days: ${inviteUrl}\n\nIf you were not expecting this invitation, you can ignore this email.`,
+        html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>Welcome to AVIO CLOUD</h2><p>Hello ${name},</p><p>Your client portal for <strong>${business}</strong> is ready.</p><p><a href="${escapeEmailHtml(inviteUrl)}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;text-decoration:none;border-radius:6px">Set up your account</a></p><p>This invitation expires in 7 days. If you were not expecting it, you can ignore this email.</p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
+        metadata: { clientId: result.clientId, source: 'management_lead_invitation' },
+      });
       return res.status(200).json({
         success: true,
         inviteLink: result.inviteLink,
-        token: result.token,
         clientId: result.clientId,
-        message: 'Client portal invitation generated successfully.',
+        email: { queued: emailResult.queued, sent: emailResult.sent, duplicate: emailResult.duplicate },
+        message: 'Client portal invitation prepared successfully.',
       });
     }
 
