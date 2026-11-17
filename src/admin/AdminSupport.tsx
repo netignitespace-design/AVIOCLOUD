@@ -137,7 +137,7 @@ export function AdminSupport() {
                   <span className={`text-[10px] ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
                     {t.clientBusiness} · {t.status}
                   </span>
-                </div>
+                </button>
               );
             })
           )}
