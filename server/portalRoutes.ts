@@ -4241,6 +4241,7 @@ portalRouter.post('/admin/affiliates/bulk-status', requirePortalAuth, requireAdm
     const { data: updatedRows, error } = await supabase.from('affiliates')
       .update({ status, updated_at: new Date().toISOString() })
       .in('id', affiliateIds)
+      .is('archived_at', null)
       .select('id, full_name, email, referral_code, status');
     if (error) throw error;
     const updatedCount = updatedRows?.length || 0;
@@ -4630,6 +4631,7 @@ portalRouter.delete('/admin/affiliates/:id', requirePortalAuth, requireAdminAuth
       }
     }
 
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
     // Isolated offline development fallback when Supabase is not provisioned
     const result = dbManager.deleteAffiliateSafely(req.params.id, adminUser);
     if (!result.success) {
