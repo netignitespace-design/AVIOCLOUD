@@ -3497,6 +3497,15 @@ portalRouter.post('/payments/checkout-session', requirePortalAuth, async (req: A
   }
 });
 
+portalRouter.post('/payments/paystack/verify', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { handlePaystackVerifyRequest } = await import('./paystackRoutes.js');
+    return await handlePaystackVerifyRequest(req, res);
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error verifying Paystack payment.' });
+  }
+});
+
 portalRouter.post('/payments/webhook/:provider', async (req: Request, res: Response) => {
   const provider = (req.params.provider || '').toLowerCase().trim();
   if (provider === 'paystack') {
