@@ -31,6 +31,7 @@ export function PortalBilling() {
   const [selectedReceipt, setSelectedReceipt] = useState<PaymentRecord | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isCheckingOut, setIsCheckingOut] = useState<string | null>(null);
   const [checkoutNotice, setCheckoutNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [activeTab, setActiveTab] = useState<'invoices' | 'receipts' | 'documents'>('invoices');
@@ -39,24 +40,25 @@ export function PortalBilling() {
     if (!token) return;
     try {
       setIsLoading(true);
-      const [invRes, docRes] = await Promise.all([
-        fetch('/api/portal/invoices', { headers: { Authorization: `Bearer ${token}` } }),
-        fetch('/api/portal/documents', { headers: { Authorization: `Bearer ${token}` } }),
+      setLoadError(null);
+      const [invRes, docRes, payRes] = await Promise.all([
+        fetch('/api/portal/invoices', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' }),
+        fetch('/api/portal/documents', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' }),
+        fetch('/api/portal/payments', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' }),
       ]);
 
-      if (!invRes.ok || !docRes.ok) throw new Error('Failed to load billing records');
+      if (!invRes.ok || !docRes.ok || !payRes.ok) throw new Error('Failed to load billing records. Please try again.');
 
-      const invJson = await invRes.json();
-      const docJson = await docRes.json();
+      const [invJson, docJson, payJson] = await Promise.all([invRes.json(), docRes.json(), payRes.json()]);
+      if (!invJson.success || !Array.isArray(invJson.invoices)) throw new Error(invJson.error || 'Invoices could not be loaded.');
+      if (!docJson.success || !Array.isArray(docJson.documents)) throw new Error(docJson.error || 'Documents could not be loaded.');
+      if (!payJson.success || !Array.isArray(payJson.payments)) throw new Error(payJson.error || 'Payment receipts could not be loaded.');
 
-      if (invJson.success && Array.isArray(invJson.invoices)) {
-        setInvoices(invJson.invoices);
-      }
-      if (docJson.success && Array.isArray(docJson.documents)) {
-        setDocuments(docJson.documents);
-      }
+      setInvoices(invJson.invoices);
+      setDocuments(docJson.documents);
+      setPayments(payJson.payments);
     } catch (err: any) {
-      console.error(err);
+      setLoadError(err.message || 'Error loading billing records');
     } finally {
       setIsLoading(false);
     }
@@ -260,6 +262,13 @@ export function PortalBilling() {
         </div>
       )}
 
+      {loadError && (
+        <div className="p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 text-xs flex items-center justify-between gap-3">
+          <span>{loadError}</span>
+          <button type="button" onClick={fetchBillingData} className="font-semibold underline underline-offset-2">Try again</button>
+        </div>
+      )}
+
       {/* Summary Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div
@@ -316,6 +325,21 @@ export function PortalBilling() {
         >
           <FileText className="w-3.5 h-3.5" />
           <span>Tax Invoices ({invoices.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('receipts')}
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
+            activeTab === 'receipts'
+              ? isDark
+                ? 'bg-[#27272A] text-[#FFFFFF]'
+                : 'bg-[#F4F4F5] text-[#18181B]'
+              : 'opacity-70 hover:opacity-100'
+          }`}
+        >
+          <Receipt className="w-3.5 h-3.5" />
+          <span>Receipts ({payments.length})</span>
         </button>
 
         <button
@@ -441,14 +465,36 @@ export function PortalBilling() {
         </div>
       )}
 
-      {/* TAB 2: DOCUMENTS */}
+      {/* TAB 2: PAYMENT RECEIPTS */}
+      {activeTab === 'receipts' && (
+        <div className={`rounded-2xl border divide-y divide-inherit overflow-hidden ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
+          {payments.length === 0 ? (
+            <div className="p-8 text-center text-xs opacity-65">No payment receipts are available for this account yet.</div>
+          ) : payments.map((payment) => (
+            <div key={payment.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="flex flex-col gap-1 min-w-0">
+                <span className="font-semibold">{payment.receiptNumber}</span>
+                <span className="opacity-70">Invoice {payment.invoiceNumber || '—'} · {payment.paymentMethod} · {new Date(payment.recordedAt).toLocaleDateString()}</span>
+                <span className="font-mono font-semibold">R {(payment.amountCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · {payment.status}</span>
+              </div>
+              <button type="button" onClick={() => setSelectedReceipt(payment)} className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold ${isDark ? 'bg-[#1F1F23] border-[#2E2E33] hover:border-[#404046]' : 'bg-[#F4F4F5] border-[#E4E4E7] hover:border-[#D4D4D8]'}`}>
+                <Receipt className="w-3.5 h-3.5" /> View receipt
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* TAB 3: DOCUMENTS */}
       {activeTab === 'documents' && (
         <div
           className={`rounded-2xl border divide-y divide-inherit overflow-hidden ${
             isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
           }`}
         >
-          {documents.map((doc) => (
+          {documents.length === 0 ? (
+            <div className="p-8 text-center text-xs opacity-65">No contracts or documents have been added to your account yet.</div>
+          ) : documents.map((doc) => (
             <div
               key={doc.id}
               className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs transition-colors ${
