@@ -1162,7 +1162,7 @@ portalRouter.get('/dashboard/bootstrap', requirePortalAuth, requireActiveClientA
       const notifications = dbManager.getNotifications(clientId);
       const activities = dbManager.getActivities(clientId);
       const activeProjects = clientProjects.filter((p) => p.stage !== 'Completed');
-      const openTickets = tickets.filter((t) => t.status !== 'Completed');
+      const openTickets = tickets.filter((t) => t.status !== 'resolved' && t.status !== 'closed');
       const outstandingInvoices = invoices.filter((i) => (i.remainingBalanceCents || 0) > 0);
       const outstandingTotalCents = outstandingInvoices.reduce((sum, inv) => sum + (inv.remainingBalanceCents || 0), 0);
       const pendingDeliverables: Array<{ projectId: string; projectTitle: string; deliverableId: string; deliverableTitle: string; submittedAt: string }> = [];
@@ -1219,7 +1219,7 @@ portalRouter.get('/overview', requirePortalAuth, requireActiveClientAuth, async 
     const activities = dbManager.getActivities(clientId);
 
     const activeProjects = projects.filter((p) => p.stage !== 'Completed');
-    const openTickets = tickets.filter((t) => t.status !== 'Completed');
+    const openTickets = tickets.filter((t) => t.status !== 'resolved' && t.status !== 'closed');
     const outstandingInvoices = invoices.filter((i) => (i.remainingBalanceCents || 0) > 0);
     const outstandingTotalCents = outstandingInvoices.reduce((sum, inv) => sum + (inv.remainingBalanceCents || 0), 0);
 
@@ -1379,8 +1379,8 @@ portalRouter.post('/tickets', requirePortalAuth, requireActiveClientAuth, async 
 
     const validCategories = new Set(['general', 'technical', 'billing', 'domain', 'urgent']);
     const validPriorities = new Set(['low', 'medium', 'high', 'critical']);
-    const cleanCategory = String(category).trim().toLowerCase();
-    const cleanPriority = String(priority).trim().toLowerCase();
+    const cleanCategory = String(category).trim().toLowerCase() as 'general' | 'technical' | 'billing' | 'domain' | 'urgent';
+    const cleanPriority = String(priority).trim().toLowerCase() as 'low' | 'medium' | 'high' | 'critical';
     if (!validCategories.has(cleanCategory) || !validPriorities.has(cleanPriority)) {
       return res.status(400).json({ success: false, error: 'Please choose a valid category and priority.' });
     }
