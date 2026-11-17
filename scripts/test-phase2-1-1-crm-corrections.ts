@@ -50,6 +50,8 @@ function createAtomicMockSupabase() {
     management_services: [],
     audit_logs: [],
     notifications: [],
+    email_outbox: [],
+    email_delivery_events: [],
     affiliates: [],
     affiliate_referrals: [],
     affiliate_commissions: [],
@@ -533,9 +535,10 @@ async function runTests() {
   assert(
     inv2.success &&
       inv2.clientId === inv1.clientId &&
+      inv2.token === inv1.token &&
       mockSb.tables.client_profiles.length === 1 &&
-      mockSb.tables.client_invitations.length === 2,
-    'Resending invitation reuses single client_profiles row without duplicates'
+      mockSb.tables.client_invitations.length === 1,
+    'Resending invitation reuses the same unexpired pending invitation and client profile'
   );
 
   // Also test race fallback in ensureClientProfileForInvitationInSupabase
@@ -735,6 +738,10 @@ async function runTests() {
       'GET /api/portal/admin/overview returns HTTP 200 when privileged Supabase client is configured'
     );
 
+    // Keep this route test offline: verify outbox queueing without sending a real email.
+    const previousResendKey = process.env.RESEND_API_KEY;
+    process.env.RESEND_API_KEY = '';
+
     // HTTP Invite does NOT mark lead 'won'
     const httpLeadRes = await fetch(`${baseUrl}/api/management-leads`, {
       method: 'POST',
@@ -782,6 +789,8 @@ async function runTests() {
       'Explicit PATCH status="won" converts lead and reuses invitation client profile without duplicates'
     );
   } finally {
+    if (typeof previousResendKey !== 'undefined') process.env.RESEND_API_KEY = previousResendKey;
+    else delete process.env.RESEND_API_KEY;
     setSupabaseAdminOverrideForTests(null);
     server.close();
   }
