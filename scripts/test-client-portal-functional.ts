@@ -11,6 +11,8 @@ const portalLayout = read('../src/portal/PortalLayout.tsx');
 const servicesPage = read('../src/portal/views/PortalServices.tsx');
 const websitePage = read('../src/portal/views/PortalWebsite.tsx');
 const adminSupport = read('../src/admin/AdminSupport.tsx');
+const billingPage = read('../src/portal/views/PortalBilling.tsx');
+const projectPipeline = read('../src/components/ProjectPipeline.tsx');
 
 assert.match(migration, /add column if not exists ticket_number text/i);
 assert.match(migration, /add column if not exists description text/i);
@@ -37,5 +39,10 @@ assert.match(supportService, /status: 'revisions_requested'/);
 assert.match(supportService, /updateClientProfileInSupabase/);
 assert.match(routes, /updateClientProfileInSupabase/);
 assert.match(migration, /alter table public\\.client_profiles[\\s\\S]*metadata jsonb/i);
+assert.match(supportService, /from\\('project_deliverables'\\)/);
+assert.match(routes, /portalRouter\\.get\\('\\/payments'/);
+assert.match(billingPage, /setActiveTab\\('receipts'\\)/);
+assert.match(billingPage, /\\/api\\/portal\\/payments/);
+assert.match(projectPipeline, /'Testing'[\\s\\S]*'Launch'/);
 
 console.log('Client portal support and service-selection regression checks passed.');
