@@ -3955,9 +3955,11 @@ portalRouter.get('/admin/affiliates/settings', requirePortalAuth, requireAdminAu
         const settings = await getAffiliateSettingsFromSupabase(supabase);
         return res.status(200).json({ success: true, settings });
       } catch (sbErr: any) {
-        console.warn('Notice querying Supabase affiliate settings:', sbErr.message);
+        console.error('Affiliate settings query failed:', sbErr.message);
+        return res.status(503).json({ success: false, error: 'Affiliate settings are unavailable from the authoritative database.' });
       }
     }
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
     const settings = dbManager.getAffiliateSettings();
     return res.status(200).json({ success: true, settings });
   } catch (err: any) {
@@ -3973,12 +3975,13 @@ portalRouter.post('/admin/affiliates/settings', requirePortalAuth, requireAdminA
     if (supabase) {
       try {
         const result = await updateAffiliateSettingsInSupabase(supabase, req.body || {}, adminUser);
-        try { dbManager.updateAffiliateSettings(req.body || {}, adminUser); } catch (e) {}
         return res.status(200).json({ success: true, settings: result.settings, message: 'Programme settings updated.' });
       } catch (sbErr: any) {
-        console.warn('Notice updating Supabase affiliate settings:', sbErr.message);
+        console.error('Affiliate settings update failed:', sbErr.message);
+        return res.status(503).json({ success: false, error: 'Affiliate settings could not be saved to the authoritative database.' });
       }
     }
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
     const result = dbManager.updateAffiliateSettings(req.body || {}, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
@@ -4336,20 +4339,28 @@ portalRouter.post('/admin/affiliates/check-deletion', requirePortalAuth, require
       if (supabase) {
         try {
           check = await canDeleteAffiliateInSupabase(supabase, id);
-        } catch {
-          check = dbManager.canDeleteAffiliate(id);
+        } catch (error: any) {
+          console.error('Affiliate deletion preflight failed:', error?.message || error);
+          return res.status(503).json({ success: false, error: 'Affiliate deletion eligibility could not be verified from the authoritative database.' });
         }
       } else {
+        if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
         check = dbManager.canDeleteAffiliate(id);
       }
 
-      const aff = dbManager.getAffiliateById(id);
-      evaluations.push({
-        id,
-        name: aff?.fullName || id,
-        email: aff?.email || '',
-        ...check,
-      });
+      let name = id;
+      let email = '';
+      if (supabase) {
+        const { data: aff, error: affError } = await supabase.from('affiliates').select('full_name, email').eq('id', id).maybeSingle();
+        if (affError) throw affError;
+        name = aff?.full_name || id;
+        email = aff?.email || '';
+      } else {
+        const aff = dbManager.getAffiliateById(id);
+        name = aff?.fullName || id;
+        email = aff?.email || '';
+      }
+      evaluations.push({ id, name, email, ...check });
     }
 
     const eligibleCount = evaluations.filter((e) => e.canDelete).length;
@@ -4389,6 +4400,7 @@ portalRouter.post('/admin/affiliates/bulk-delete', requirePortalAuth, requireAdm
       }
     }
 
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
     // Isolated offline development fallback when Supabase is not provisioned
     const result = dbManager.bulkDeleteAffiliates(affiliateIds, adminUser);
     return res.status(200).json(result);
