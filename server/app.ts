@@ -1132,6 +1132,38 @@ export function createExpressApp() {
     });
   });
 
+  // Temporary, CRON_SECRET-protected application-originated email smoke test. Remove after verification.
+  app.post('/api/internal/email-outbox-smoke-test', async (req, res) => {
+    const configuredSecret = String(process.env.CRON_SECRET || '');
+    const suppliedSecret = String(req.headers.authorization || '').replace(/^Bearer\\s+/i, '');
+    const expected = Buffer.from(configuredSecret);
+    const supplied = Buffer.from(suppliedSecret);
+    if (!configuredSecret || expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) {
+      return res.status(401).json({ success: false, error: 'Unauthorized.' });
+    }
+
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({ success: false, error: 'Email database is unavailable.' });
+    }
+
+    try {
+      const result = await queueAndAttemptTransactionalEmail(supabase, {
+        idempotencyKey: 'avio-cloud-application-outbox-smoke-2026-11-17',
+        to: 'netignite.space@gmail.com',
+        subject: 'AVIO CLOUD — Application outbox delivery test',
+        type: 'internal_email_outbox_smoke_test',
+        text: 'This message was sent by the AVIO CLOUD application through its transactional email outbox. It validates application queueing, Resend delivery, and webhook delivery tracking.',
+        html: '<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>AVIO CLOUD email delivery test</h2><p>This message was sent by the AVIO CLOUD application through its transactional email outbox.</p><p>It validates queueing, Resend delivery, and webhook delivery tracking.</p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>',
+        metadata: { purpose: 'temporary_application_outbox_smoke_test' },
+      });
+      return res.status(200).json({ success: true, queued: result.queued, duplicate: result.duplicate, sent: result.sent, outboxId: result.id });
+    } catch (error: any) {
+      console.error('[EmailOutboxSmokeTest] Failed:', error?.message || 'Unknown error.');
+      return res.status(500).json({ success: false, error: 'Unable to process email smoke test.' });
+    }
+  });
+
   // Public endpoint: returns safe public key for Paystack Checkout (never exposes secret keys)
   app.get('/api/payments/public-key', (_req, res) => {
     try {
