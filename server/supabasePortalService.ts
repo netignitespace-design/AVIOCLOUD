@@ -3698,6 +3698,53 @@ export async function getClientManagementServicesFromSupabase(supabase: Supabase
   }));
 }
 
+export async function updateClientProfileInSupabase(
+  supabase: SupabaseClient,
+  clientId: string,
+  updates: {
+    fullName?: string;
+    businessName?: string;
+    phone?: string;
+    notificationsEnabled?: {
+      projectMilestones: boolean;
+      supportReplies: boolean;
+      invoices: boolean;
+      maintenanceNotices: boolean;
+    };
+  }
+) {
+  const { data: existing, error: readError } = await supabase
+    .from('client_profiles')
+    .select('metadata')
+    .eq('id', clientId)
+    .maybeSingle();
+  if (readError) throw readError;
+  if (!existing) return null;
+
+  const currentMetadata = existing.metadata && typeof existing.metadata === 'object' ? existing.metadata : {};
+  const nextMetadata = updates.notificationsEnabled
+    ? { ...currentMetadata, notificationsEnabled: updates.notificationsEnabled }
+    : currentMetadata;
+
+  const payload: Record<string, any> = {
+    metadata: nextMetadata,
+    updated_at: new Date().toISOString(),
+  };
+  if (updates.fullName !== undefined) payload.contact_name = updates.fullName.trim();
+  if (updates.businessName !== undefined) payload.business_name = updates.businessName.trim();
+  if (updates.phone !== undefined) payload.phone = updates.phone.trim() || null;
+
+  const { data, error } = await supabase
+    .from('client_profiles')
+    .update(payload)
+    .eq('id', clientId)
+    .select('id, business_name, contact_name, email, phone, metadata')
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
+}
+
 export async function getClientProjectsFromSupabase(supabase: SupabaseClient, clientId: string) {
   const { data, error } = await supabase
     .from('projects')
