@@ -12,6 +12,7 @@ export function AdminSupport() {
   const [replyText, setReplyText] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isReplying, setIsReplying] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -19,16 +20,17 @@ export function AdminSupport() {
     async function loadTickets() {
       try {
         setIsLoading(true);
+        setLoadError(null);
         const res = await fetch('/api/portal/admin/tickets', {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!res.ok) throw new Error('Failed to load tickets');
         const json = await res.json();
-        if (json.success && Array.isArray(json.tickets)) {
-          setTickets(json.tickets);
-          if (json.tickets.length > 0) setSelectedTicket(json.tickets[0]);
-        }
+        if (!json.success || !Array.isArray(json.tickets)) throw new Error(json.error || 'Unable to load support tickets.');
+        setTickets(json.tickets);
+        setSelectedTicket(json.tickets[0] || null);
       } catch (err: any) {
+        setLoadError(err.message || 'Unable to load support tickets.');
         console.warn('Notice loading support tickets:', err);
       } finally {
         setIsLoading(false);
@@ -59,6 +61,7 @@ export function AdminSupport() {
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Failed to send reply');
 
+      if (!json.ticket) throw new Error('The reply was sent but the updated conversation could not be loaded. Refresh the ticket to confirm.');
       setSelectedTicket(json.ticket);
       setTickets((prev) => prev.map((t) => (t.id === json.ticket.id ? json.ticket : t)));
       setReplyText('');
@@ -80,6 +83,12 @@ export function AdminSupport() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {loadError && (
+        <div role="alert" className="lg:col-span-12 p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-xs text-red-600 dark:text-red-400 flex items-center justify-between gap-3">
+          <span>{loadError}</span>
+          <button type="button" onClick={() => window.location.reload()} className="font-bold underline shrink-0">Retry</button>
+        </div>
+      )}
       {/* Left: All Tickets List */}
       <div
         className={`lg:col-span-5 rounded-2xl border p-3 ${
@@ -97,10 +106,12 @@ export function AdminSupport() {
             tickets.map((t) => {
               const isSelected = selectedTicket?.id === t.id;
               return (
-                <div
+                <button
+                  type="button"
                   key={t.id}
                   onClick={() => setSelectedTicket(t)}
-                  className={`p-3 rounded-xl border text-xs cursor-pointer transition-colors flex flex-col gap-1 ${
+                  aria-pressed={isSelected}
+                  className={`w-full text-left p-3 rounded-xl border text-xs cursor-pointer transition-colors flex flex-col gap-1 ${
                     isSelected
                       ? isDark
                         ? 'bg-[#27272A] border-[#3F3F46]'
