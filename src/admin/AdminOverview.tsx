@@ -87,7 +87,7 @@ export function AdminOverview() {
       try {
         setIsLoading(true);
         setError(null);
-        const json = await fetchSessionDashboard('admin-dashboard-overview', token, async () => {
+        const json = await fetchSessionDashboard('admin-dashboard-overview', token || '', async () => {
           const res = await fetch('/api/portal/admin/overview', {
             headers: { Authorization: `Bearer ${token}` },
             cache: 'no-store',
