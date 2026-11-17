@@ -7,7 +7,7 @@ const supportUi = fs.readFileSync('src/portal/views/PortalSupport.tsx', 'utf8');
 const websiteUi = fs.readFileSync('src/portal/views/PortalWebsite.tsx', 'utf8');
 const billingUi = fs.readFileSync('src/portal/views/PortalBilling.tsx', 'utf8');
 const adminClientUi = fs.readFileSync('src/admin/pages/ClientDetailView.tsx', 'utf8');
-const documentMigration = fs.readFileSync('supabase/migrations/0020_client_document_storage.sql', 'utf8');
+const documentMigration = fs.readFileSync('supabase/migrations/20261118000100_0020_client_document_storage.sql', 'utf8');
 
 // Database constraints use canonical lower-case values; the portal displays friendly labels.
 for (const [dbValue, uiValue] of [
