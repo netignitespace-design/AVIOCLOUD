@@ -2885,6 +2885,43 @@ export async function getBillingSummaryFromSupabase(supabase: SupabaseClient) {
 
 // --- 6. Support Tickets & Websites ---
 
+// Keep the portal's human-readable labels separate from the canonical database values.
+const supportCategoryToDb = (value: unknown): string => {
+  const key = String(value || '').trim().toLowerCase();
+  const values: Record<string, string> = {
+    'website update': 'technical', 'technical issue': 'technical', technical: 'technical',
+    'email / dns': 'domain', domain: 'domain', 'billing / plan': 'billing', billing: 'billing',
+    'general question': 'general', general: 'general', urgent: 'urgent',
+  };
+  return values[key] || 'general';
+};
+const supportCategoryFromDb = (value: unknown): string => ({
+  general: 'General Question', technical: 'Technical Issue', billing: 'Billing / Plan', domain: 'Email / DNS', urgent: 'Technical Issue',
+} as Record<string, string>)[String(value || '').toLowerCase()] || 'General Question';
+const supportPriorityToDb = (value: unknown): string => ({
+  low: 'low', normal: 'medium', medium: 'medium', high: 'high', urgent: 'critical', critical: 'critical',
+} as Record<string, string>)[String(value || '').trim().toLowerCase()] || 'medium';
+const supportPriorityFromDb = (value: unknown): string => ({
+  low: 'Low', medium: 'Normal', high: 'High', critical: 'Urgent',
+} as Record<string, string>)[String(value || '').toLowerCase()] || 'Normal';
+const supportStatusFromDb = (value: unknown): string => ({
+  open: 'Submitted', in_progress: 'In Progress', waiting_on_client: 'Waiting for Client', resolved: 'Completed', closed: 'Completed',
+} as Record<string, string>)[String(value || '').toLowerCase()] || 'Submitted';
+const supportStatusToDb = (value: unknown): string => ({
+  submitted: 'open', 'in progress': 'in_progress', waiting_for_client: 'waiting_on_client', 'waiting for client': 'waiting_on_client', completed: 'resolved', resolved: 'resolved', closed: 'closed',
+} as Record<string, string>)[String(value || '').trim().toLowerCase()] || 'open';
+const toSupportTicketDto = (t: any, clientProfile?: any) => ({
+  id: t.id, ticketNumber: t.ticket_number, clientId: t.client_id,
+  ...(clientProfile ? { clientBusiness: clientProfile.business_name || '', clientContact: clientProfile.contact_name || '' } : {}),
+  category: supportCategoryFromDb(t.category), priority: supportPriorityFromDb(t.priority), status: supportStatusFromDb(t.status),
+  subject: t.subject, description: t.description, createdAt: t.created_at, updatedAt: t.updated_at,
+  messages: (t.ticket_messages || []).map((m: any) => ({
+    id: m.id, senderId: m.sender_id, senderName: m.sender_name,
+    senderRole: m.sender_role === 'admin' ? 'support' : m.sender_role,
+    message: m.message, attachments: m.attachments || [], timestamp: m.created_at,
+  })),
+});
+
 export async function getAllTicketsFromSupabase(supabase: SupabaseClient) {
   const { data, error } = await supabase
     .from('support_tickets')
@@ -2893,29 +2930,7 @@ export async function getAllTicketsFromSupabase(supabase: SupabaseClient) {
 
   if (error) throw error;
 
-  return (data || []).map((t: any) => ({
-    id: t.id,
-    ticketNumber: t.ticket_number,
-    clientId: t.client_id,
-    clientBusiness: t.client_profiles?.business_name || '',
-    clientContact: t.client_profiles?.contact_name || '',
-    category: t.category,
-    priority: t.priority,
-    status: t.status,
-    subject: t.subject,
-    description: t.description,
-    createdAt: t.created_at,
-    updatedAt: t.updated_at,
-    messages: (t.ticket_messages || []).map((m: any) => ({
-      id: m.id,
-      senderId: m.sender_id,
-      senderName: m.sender_name,
-      senderRole: m.sender_role,
-      message: m.message,
-      attachments: m.attachments || [],
-      timestamp: m.created_at,
-    })),
-  }));
+  return (data || []).map((t: any) => toSupportTicketDto(t, t.client_profiles));
 }
 
 export async function getAllWebsitesFromSupabase(supabase: SupabaseClient) {
@@ -3809,27 +3824,7 @@ export async function getClientTicketsFromSupabase(supabase: SupabaseClient, cli
 
   if (error) throw error;
 
-  return (data || []).map((t: any) => ({
-    id: t.id,
-    ticketNumber: t.ticket_number,
-    clientId: t.client_id,
-    category: t.category,
-    priority: t.priority,
-    status: t.status,
-    subject: t.subject,
-    description: t.description,
-    createdAt: t.created_at,
-    updatedAt: t.updated_at,
-    messages: (t.ticket_messages || []).map((m: any) => ({
-      id: m.id,
-      senderId: m.sender_id,
-      senderName: m.sender_name,
-      senderRole: m.sender_role,
-      message: m.message,
-      attachments: m.attachments || [],
-      timestamp: m.created_at,
-    })),
-  }));
+  return (data || []).map((t: any) => toSupportTicketDto(t));
 }
 
 export async function getClientTicketFromSupabase(supabase: SupabaseClient, clientId: string, ticketId: string) {
@@ -3842,27 +3837,7 @@ export async function getClientTicketFromSupabase(supabase: SupabaseClient, clie
 
   if (error || !data) return null;
 
-  return {
-    id: data.id,
-    ticketNumber: data.ticket_number,
-    clientId: data.client_id,
-    category: data.category,
-    priority: data.priority,
-    status: data.status,
-    subject: data.subject,
-    description: data.description,
-    createdAt: data.created_at,
-    updatedAt: data.updated_at,
-    messages: (data.ticket_messages || []).map((m: any) => ({
-      id: m.id,
-      senderId: m.sender_id,
-      senderName: m.sender_name,
-      senderRole: m.sender_role,
-      message: m.message,
-      attachments: m.attachments || [],
-      timestamp: m.created_at,
-    })),
-  };
+  return toSupportTicketDto(data);
 }
 
 export async function createTicketInSupabase(
@@ -3874,18 +3849,19 @@ export async function createTicketInSupabase(
     priority: string;
     subject: string;
     description: string;
-  }
+  },
+  senderAuthUserId: string = clientId
 ) {
-  const ticketNumber = `AC-${Math.floor(1000 + Math.random() * 9000)}`;
+  const ticketNumber = `AC-${crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase()}`;
 
   const { data: ticketRow, error: tErr } = await supabase
     .from('support_tickets')
     .insert({
       ticket_number: ticketNumber,
       client_id: clientId,
-      category: data.category,
-      priority: data.priority,
-      status: 'Submitted',
+      category: supportCategoryToDb(data.category),
+      priority: supportPriorityToDb(data.priority),
+      status: 'open',
       subject: data.subject.trim(),
       description: data.description.trim(),
     })
@@ -3898,7 +3874,7 @@ export async function createTicketInSupabase(
     .from('ticket_messages')
     .insert({
       ticket_id: ticketRow.id,
-      sender_id: clientId,
+      sender_id: senderAuthUserId,
       sender_name: clientName,
       sender_role: 'client',
       message: data.description.trim(),
@@ -3906,15 +3882,19 @@ export async function createTicketInSupabase(
     .select()
     .single();
 
-  if (mErr) throw mErr;
+  if (mErr) {
+    // Compensate for the first insert so a failed opening message cannot leave an orphan ticket.
+    await supabase.from('support_tickets').delete().eq('id', ticketRow.id);
+    throw mErr;
+  }
 
   return {
     id: ticketRow.id,
     ticketNumber: ticketRow.ticket_number,
     clientId: ticketRow.client_id,
-    category: ticketRow.category,
-    priority: ticketRow.priority,
-    status: ticketRow.status,
+    category: supportCategoryFromDb(ticketRow.category),
+    priority: supportPriorityFromDb(ticketRow.priority),
+    status: supportStatusFromDb(ticketRow.status),
     subject: ticketRow.subject,
     description: ticketRow.description,
     createdAt: ticketRow.created_at,
@@ -3924,7 +3904,7 @@ export async function createTicketInSupabase(
         id: msgRow.id,
         senderId: msgRow.sender_id,
         senderName: msgRow.sender_name,
-        senderRole: msgRow.sender_role,
+        senderRole: msgRow.sender_role === 'admin' ? 'support' : msgRow.sender_role,
         message: msgRow.message,
         attachments: [],
         timestamp: msgRow.created_at,
@@ -3979,7 +3959,9 @@ export async function addTicketReplyInSupabase(
     }
   }
 
-  const effectiveSenderId = senderRole === 'client' ? authoritativeClientId : senderId;
+  // sender_id references auth.users(id), not client_profiles/admin_users ids.
+  const effectiveSenderId = senderId;
+  const databaseSenderRole = senderRole === 'support' ? 'admin' : 'client';
 
   // 2. Insert message strictly bound to verified ticket
   const { error: mErr } = await supabase
@@ -3988,7 +3970,7 @@ export async function addTicketReplyInSupabase(
       ticket_id: existingTicket.id,
       sender_id: effectiveSenderId,
       sender_name: senderName,
-      sender_role: senderRole,
+      sender_role: databaseSenderRole,
       message: trimmedMessage,
     })
     .select()
@@ -3996,7 +3978,7 @@ export async function addTicketReplyInSupabase(
 
   if (mErr) throw mErr;
 
-  const nextStatus = senderRole === 'client' ? 'In Progress' : 'Waiting for Client';
+  const nextStatus = senderRole === 'client' ? 'in_progress' : 'waiting_on_client';
 
   // 3. Update ticket status (scoped by client_id for client replies)
   let updateQuery = supabase
@@ -4032,9 +4014,9 @@ export async function addTicketReplyInSupabase(
     id: updatedTicket.id,
     ticketNumber: updatedTicket.ticket_number,
     clientId: updatedTicket.client_id,
-    category: updatedTicket.category,
-    priority: updatedTicket.priority,
-    status: updatedTicket.status,
+    category: supportCategoryFromDb(updatedTicket.category),
+    priority: supportPriorityFromDb(updatedTicket.priority),
+    status: supportStatusFromDb(updatedTicket.status),
     subject: updatedTicket.subject,
     description: updatedTicket.description,
     createdAt: updatedTicket.created_at,
@@ -4044,7 +4026,7 @@ export async function addTicketReplyInSupabase(
       ticketId: m.ticket_id || existingTicket.id,
       senderId: m.sender_id,
       senderName: m.sender_name,
-      senderRole: m.sender_role,
+      senderRole: m.sender_role === 'admin' ? 'support' : m.sender_role,
       message: m.message,
       attachments: m.attachments || [],
       timestamp: m.created_at,
