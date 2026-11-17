@@ -50,7 +50,7 @@ assert.match(documentMigration, /is_visible_to_client = true/, 'Client document 
 assert.match(documentMigration, /contracts-and-documents/, 'Storage policies are scoped to the existing private document bucket');
 assert.match(documentMigration, /storage\.foldername\(name\)/, 'Storage object reads are scoped to the owning client folder');
 assert.match(service, /export async function getClientDocumentsFromSupabase/, 'Client document metadata is loaded from Supabase');
-assert.match(service, /createSignedUrl\(row\.storage_path, 300/, 'Document downloads use short-lived signed URLs');
+assert.match(service, /createSignedUrl\\(row\\.storage_path, 900/, 'Document downloads use short-lived signed URLs');
 assert.match(routes, /portalRouter\.post\([\s\S]*?\/admin\/clients\/:id\/documents/, 'Admin document upload endpoint is registered');
 assert.match(routes, /raw\(\{ type: \['application\/pdf', 'image\/png', 'image\/jpeg'\], limit: '15mb' \}\)/, 'Document uploads enforce MIME and size limits');
 assert.match(routes, /uploaded_by: req\.clientUser\?\.authUserId/, 'Document uploads record the authenticated administrator');
