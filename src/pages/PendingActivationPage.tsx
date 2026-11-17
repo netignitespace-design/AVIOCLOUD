@@ -90,7 +90,7 @@ export function PendingActivationPage() {
                 onClick={handleProceed}
                 className="btn-mirage-primary text-xs uppercase tracking-wider px-6 py-3 w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer font-bold"
               >
-                <span>Enter {user?.role === 'admin' ? 'Admin Portal' : 'Client Portal'}</span>
+                <span>Enter Portal</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
