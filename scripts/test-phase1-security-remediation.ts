@@ -1380,7 +1380,7 @@ async function runTests() {
         body: { currentPassword: 'CurrentPassword!1', newPassword: 'NewStrongPassword!1' },
       } as any,
       verifiedFallbackRes.res,
-      { supabaseAdmin: mockSbAdminForPwd, verifyClient: mockSbAdminForPwd }
+      { supabaseAdmin: mockSbAdminForPwd, verifyClient: mockSbAdminForPwd, passwordVerifier: mockPasswordVerifier }
     );
     check(
       verifiedFallbackRes.state.statusCode === 200 &&
@@ -1399,7 +1399,7 @@ async function runTests() {
           role: 'client',
         },
         token: 'tok_unverified',
-        body: { newPassword: 'NewStrongPassword!1' },
+        body: { currentPassword: 'CurrentPassword!1', newPassword: 'NewStrongPassword!1' },
       } as any,
       missingAuthPwdRes.res,
       { supabaseAdmin: mockSbAdminForPwd, verifyClient: mockSbAdminForPwd }
