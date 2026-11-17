@@ -4410,7 +4410,7 @@ portalRouter.get('/admin/affiliates/:id', requirePortalAuth, requireAdminAuth, a
     const supabase = getSupabaseAdmin();
     if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
     const { data: row, error } = await supabase.from('affiliates')
-      .select('id, user_id, full_name, email, phone, referral_code, status, banking_details, created_at, updated_at')
+      .select('id, user_id, full_name, email, phone, referral_code, status, archived_at, archived_from_status, banking_details, created_at, updated_at')
       .eq('id', req.params.id)
       .maybeSingle();
     if (error) throw error;
