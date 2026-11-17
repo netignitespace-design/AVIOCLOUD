@@ -21,7 +21,7 @@ CREATE INDEX IF NOT EXISTS direct_orders_pending_fulfillment_idx
 CREATE OR REPLACE FUNCTION public.fulfill_direct_order_after_payment(p_invoice_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
@@ -274,7 +274,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.process_pending_direct_order_fulfillments(p_limit integer DEFAULT 5)
 RETURNS jsonb
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
