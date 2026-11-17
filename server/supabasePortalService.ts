@@ -5503,8 +5503,20 @@ export async function recordAffiliateReferralInSupabase(
     return { success: true, referral: existingRef, locked: true };
   }
 
+  const { data: settingsRow, error: settingsErr } = await supabase
+    .from('affiliate_settings')
+    .select('cookie_duration_days')
+    .maybeSingle();
+  if (settingsErr) {
+    console.error('Unable to read affiliate attribution settings:', settingsErr.message);
+    return { success: false, error: 'Affiliate attribution settings are temporarily unavailable.' };
+  }
+  const configuredDays = Number(settingsRow?.cookie_duration_days ?? 30);
+  const attributionDays = Number.isFinite(configuredDays)
+    ? Math.min(365, Math.max(1, Math.floor(configuredDays)))
+    : 30;
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  const expiresAt = new Date(now.getTime() + attributionDays * 24 * 60 * 60 * 1000).toISOString();
   const { data: newRef, error: refErr } = await supabase
     .from('affiliate_referrals')
     .insert({
@@ -5520,6 +5532,25 @@ export async function recordAffiliateReferralInSupabase(
     .single();
 
   if (refErr) {
+    // Unique indexes are the final race-condition guard. If another request
+    // won the attribution lock, return that original owner rather than creating
+    // a second referral or changing attribution.
+    if (refErr.code === '23505') {
+      let existing: any = null;
+      if (targetLeadId) {
+        const { data } = await supabase.from('affiliate_referrals').select('*').eq('lead_id', targetLeadId).maybeSingle();
+        existing = data;
+      }
+      if (!existing && targetClientId) {
+        const { data } = await supabase.from('affiliate_referrals').select('*').eq('client_id', targetClientId).maybeSingle();
+        existing = data;
+      }
+      if (!existing && cleanEmail) {
+        const { data } = await supabase.from('affiliate_referrals').select('*').ilike('referred_email', cleanEmail).maybeSingle();
+        existing = data;
+      }
+      if (existing) return { success: true, referral: existing, locked: true };
+    }
     console.error('Error recording affiliate referral in Supabase:', {
       code: refErr.code,
       message: refErr.message,
