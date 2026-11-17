@@ -7,6 +7,7 @@ import { Loader2, ShieldAlert, LogOut } from 'lucide-react';
 const PortalOverview = lazy(() => import('./views/PortalOverview').then((module) => ({ default: module.PortalOverview })));
 const PortalProjects = lazy(() => import('./views/PortalProjects').then((module) => ({ default: module.PortalProjects })));
 const PortalSupport = lazy(() => import('./views/PortalSupport').then((module) => ({ default: module.PortalSupport })));
+const PortalServices = lazy(() => import('./views/PortalServices').then((module) => ({ default: module.PortalServices })));
 const PortalWebsite = lazy(() => import('./views/PortalWebsite').then((module) => ({ default: module.PortalWebsite })));
 const PortalBilling = lazy(() => import('./views/PortalBilling').then((module) => ({ default: module.PortalBilling })));
 const PortalSettings = lazy(() => import('./views/PortalSettings').then((module) => ({ default: module.PortalSettings })));
@@ -115,6 +116,18 @@ function PortalAppContent() {
         breadcrumb="Support Desk"
       >
         <PortalSupport />
+      </PortalLayout>
+    );
+  }
+
+  if (path === '/portal/services') {
+    return (
+      <PortalLayout
+        activeTab="services"
+        pageTitle="Explore Services"
+        pageSubtitle="Choose additional services without leaving your client workspace."
+      >
+        <PortalServices />
       </PortalLayout>
     );
   }
