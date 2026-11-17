@@ -45,11 +45,11 @@ assert.ok(routes.includes("portalRouter.get('/payments'"));
 assert.ok(billingPage.includes("setActiveTab('receipts')"));
 assert.ok(billingPage.includes('/api/portal/payments'));
 assert.ok(projectPipeline.includes("'Testing'") && projectPipeline.includes("'Launch'"));
-assert.match(migration, /create table if not exists public\\.client_documents/i);
-assert.match(supportService, /getClientDocumentsFromSupabase/);
-assert.match(supportService, /uploadClientDocumentToSupabase/);
-assert.match(routes, /uploadClientDocumentToSupabase/);
-assert.match(adminClientDetail, /Upload document/);
-assert.match(billingPage, /File unavailable/);
+assert.ok(migration.includes('create table if not exists public.client_documents'));
+assert.ok(supportService.includes('getClientDocumentsFromSupabase'));
+assert.ok(supportService.includes('uploadClientDocumentToSupabase'));
+assert.ok(routes.includes('uploadClientDocumentToSupabase'));
+assert.ok(adminClientDetail.includes('Upload document'));
+assert.ok(billingPage.includes('File unavailable'));
 
 console.log('Client portal support and service-selection regression checks passed.');
