@@ -2668,7 +2668,6 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
     supabase.from('audit_logs').select(CANONICAL_AUDIT_LOG_COLUMNS).eq('target_id', id).order('created_at', { ascending: false }).limit(30),
   ]);
   if (invitationError) throw invitationError;
-  if (auditError) throw auditError;
 
   let affiliateData: any = null;
   try {
