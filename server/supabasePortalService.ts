@@ -2589,8 +2589,11 @@ export async function inviteClientRecordInSupabase(
   if (cErr) throw cErr;
   if (!client) throw new NotFoundError('Client record not found.');
 
-  if (client.user_id || String(client.status || '').toLowerCase() === 'active') {
-    throw new ConflictError('This client already has an active portal account. Do not issue another invitation.');
+  // A profile's business status can be active before its portal identity is
+  // linked (for example, legacy clients or paid onboarding records). Only an
+  // existing Auth user link means the portal account is already provisioned.
+  if (client.user_id) {
+    throw new ConflictError('This client already has a linked portal account. Do not issue another invitation.');
   }
 
   const actorCtx = await resolveAdminActorContext(supabase, adminUser);
