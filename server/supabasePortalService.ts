@@ -2654,7 +2654,7 @@ export async function getClientDocumentsFromSupabase(
     const { data: signed, error: signedError } = await (supabase as any)
       .storage
       .from(row.storage_bucket || 'contracts-and-documents')
-      .createSignedUrl(row.storage_path, 300, { download: row.original_file_name });
+      .createSignedUrl(row.storage_path, 900, { download: row.original_file_name });
     if (signedError) {
       console.error('Unable to create client document download URL:', signedError.message);
     }
@@ -2705,7 +2705,7 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
   const documents = await Promise.all((documentRows || []).map(async (row: any) => {
     const { data: signed, error: signedError } = await (supabase as any)
       .storage.from(row.storage_bucket || 'contracts-and-documents')
-      .createSignedUrl(row.storage_path, 300, { download: row.original_file_name });
+      .createSignedUrl(row.storage_path, 900, { download: row.original_file_name });
     if (signedError) console.error('Unable to sign client document URL:', signedError.message);
     const bytes = Number(row.file_size_bytes) || 0;
     return {
