@@ -1,6 +1,6 @@
 import { raw, Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
-import { dbManager, UserProfile, decryptBankAccountNumber, maskBankAccountNumber } from './db.js';
+import { dbManager, UserProfile, decryptBankAccountNumber, encryptBankAccountNumber, maskBankAccountNumber } from './db.js';
 import { getSupabaseAdmin, getSupabaseClient, getSupabaseUserClient, getSupabaseAuthClient, isSupabasePrivilegedConfigured } from './supabase.js';
 import { authLoginLimiter, passwordResetLimiter, invitationLimiter, clientPortalLimiter, adminPortalLimiter } from './rateLimiter.js';
 import {
@@ -3707,11 +3707,37 @@ portalRouter.post('/admin/settings/paystack/disconnect', requirePortalAuth, requ
 portalRouter.get('/affiliates/me', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const affiliateId = getTargetAffiliateId(req.clientUser!);
-    const affiliate = dbManager.getAffiliateById(affiliateId) || dbManager.getAffiliateByUserId(req.clientUser!.id);
-    if (!affiliate) {
-      return res.status(404).json({ success: false, error: 'Affiliate profile not found.' });
-    }
-    return res.status(200).json({ success: true, affiliate });
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
+    const { data: affiliate, error } = await supabase
+      .from('affiliates')
+      .select('id, user_id, full_name, email, phone, referral_code, status, banking_details, created_at, updated_at')
+      .eq('id', affiliateId)
+      .eq('user_id', req.clientUser!.authUserId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!affiliate) return res.status(404).json({ success: false, error: 'Affiliate profile not found.' });
+    const details = affiliate.banking_details && typeof affiliate.banking_details === 'object' ? affiliate.banking_details : {};
+    const accountNumber = String(details.accountNumber || details.account_number || '');
+    return res.status(200).json({
+      success: true,
+      affiliate: {
+        id: affiliate.id,
+        userId: affiliate.user_id,
+        fullName: affiliate.full_name,
+        email: affiliate.email,
+        whatsapp: affiliate.phone || '',
+        referralCode: affiliate.referral_code,
+        status: affiliate.status,
+        payoutBankName: details.bankName || details.bank_name || '',
+        payoutAccountHolder: details.accountHolder || details.account_holder || '',
+        payoutAccountNumber: maskBankAccountNumber(accountNumber),
+        payoutBranchCode: details.branchCode || details.branch_code || '',
+        payoutAccountType: details.accountType || details.account_type || '',
+        createdAt: affiliate.created_at,
+        updatedAt: affiliate.updated_at,
+      },
+    });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error fetching affiliate profile.' });
   }
@@ -3836,22 +3862,27 @@ portalRouter.get('/affiliates/payouts', requirePortalAuth, requireAffiliateAuth,
 portalRouter.get('/affiliates/payout-details', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const affiliateId = getTargetAffiliateId(req.clientUser!);
-    const affiliate = dbManager.getAffiliateById(affiliateId) || dbManager.getAffiliateByUserId(req.clientUser!.id);
-    if (!affiliate) {
-      return res.status(404).json({ success: false, error: 'Affiliate not found.' });
-    }
-    const rawAcc = affiliate.payoutAccountNumber || '';
-    const maskedAcc = maskBankAccountNumber(rawAcc);
-    const payoutDetails = affiliate.payoutBankName
-      ? {
-          bankName: affiliate.payoutBankName,
-          accountHolder: affiliate.payoutAccountHolder,
-          accountNumber: maskedAcc,
-          accountNumberMasked: maskedAcc,
-          branchCode: affiliate.payoutBranchCode,
-          accountType: affiliate.payoutAccountType,
-        }
-      : null;
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
+    const { data: affiliate, error } = await supabase.from('affiliates')
+      .select('id, user_id, banking_details')
+      .eq('id', affiliateId)
+      .eq('user_id', req.clientUser!.authUserId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!affiliate) return res.status(404).json({ success: false, error: 'Affiliate not found.' });
+    const details = affiliate.banking_details && typeof affiliate.banking_details === 'object' ? affiliate.banking_details : {};
+    const rawAccount = String(details.accountNumber || details.account_number || '');
+    const masked = maskBankAccountNumber(rawAccount);
+    const bankName = details.bankName || details.bank_name || '';
+    const payoutDetails = bankName ? {
+      bankName,
+      accountHolder: details.accountHolder || details.account_holder || '',
+      accountNumber: masked,
+      accountNumberMasked: masked,
+      branchCode: details.branchCode || details.branch_code || '',
+      accountType: details.accountType || details.account_type || '',
+    } : null;
     return res.status(200).json({ success: true, payoutDetails });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error loading payout details.' });
@@ -3862,18 +3893,37 @@ portalRouter.get('/affiliates/payout-details', requirePortalAuth, requireAffilia
 const handleUpdatePayoutDetails = async (req: AuthenticatedRequest, res: Response) => {
   try {
     const affiliateId = getTargetAffiliateId(req.clientUser!);
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
     const { bankName, accountHolder, accountNumber, branchCode, accountType } = req.body || {};
-    const result = dbManager.updateAffiliatePayoutDetails(affiliateId, {
-      bankName,
-      accountHolder,
-      accountNumber,
-      branchCode,
-      accountType,
-    });
-    if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
+    if (![bankName, accountHolder, accountNumber, branchCode].every((value) => typeof value === 'string' && value.trim())) {
+      return res.status(400).json({ success: false, error: 'Bank name, account holder, account number, and branch code are required.' });
     }
-    return res.status(200).json({ success: true, affiliate: result.affiliate, message: 'Banking details updated successfully.' });
+    if (String(accountNumber).trim().length > 40 || String(branchCode).trim().length > 20) {
+      return res.status(400).json({ success: false, error: 'Bank account details exceed the allowed length.' });
+    }
+    const { data: existing, error: fetchError } = await supabase.from('affiliates')
+      .select('id, user_id, banking_details')
+      .eq('id', affiliateId)
+      .eq('user_id', req.clientUser!.authUserId)
+      .maybeSingle();
+    if (fetchError) throw fetchError;
+    if (!existing) return res.status(404).json({ success: false, error: 'Affiliate profile not found.' });
+    const prior = existing.banking_details && typeof existing.banking_details === 'object' ? existing.banking_details : {};
+    const bankingDetails = {
+      ...prior,
+      bankName: String(bankName).trim(),
+      accountHolder: String(accountHolder).trim(),
+      accountNumber: encryptBankAccountNumber(String(accountNumber).trim()),
+      branchCode: String(branchCode).trim(),
+      accountType: typeof accountType === 'string' ? accountType.trim() : 'Cheque',
+    };
+    const { error: updateError } = await supabase.from('affiliates')
+      .update({ banking_details: bankingDetails, updated_at: new Date().toISOString() })
+      .eq('id', affiliateId)
+      .eq('user_id', req.clientUser!.authUserId);
+    if (updateError) throw updateError;
+    return res.status(200).json({ success: true, message: 'Banking details updated successfully.' });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error updating payout details.' });
   }
