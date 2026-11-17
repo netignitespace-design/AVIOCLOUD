@@ -354,8 +354,10 @@ export async function resolvePortalUserProfile(
       }
 
       if (affRecord && affRecord.user_id === userId) {
-        const affStatus = affRecord.status;
-        if (affStatus === 'Approved' || affStatus === 'approved') {
+        const affStatus = String(affRecord.status || '').toLowerCase();
+        // Archived affiliates must lose portal access even if their underlying
+        // programme status remains Approved for later restoration.
+        if (!affRecord.archived_at && affStatus === 'approved') {
           isApprovedAffiliate = true;
         }
       }
@@ -417,7 +419,7 @@ export async function resolvePortalUserProfile(
     affLocal?.whatsapp ||
     '';
 
-  const affiliateStatus = (affRecord?.status || affLocal?.status) as any;
+  const affiliateStatus = (affRecord?.archived_at ? 'Archived' : affRecord?.status || affLocal?.status) as any;
   const affiliateId = affRecord?.id || affLocal?.id;
   const affiliateCode = affRecord?.referral_code || affLocal?.referralCode;
 
@@ -4468,13 +4470,14 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
     if (supabase) {
       try {
         const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-        let lookup = supabase.from('affiliates').select('id, email, full_name, status, user_id, banking_details');
+        let lookup = supabase.from('affiliates').select('id, email, full_name, status, archived_at, user_id, banking_details');
         lookup = uuidRegex.test(req.params.id)
           ? lookup.eq('id', req.params.id)
           : lookup.eq('referral_code', req.params.id.toUpperCase());
         const { data: currentAffiliate, error: lookupError } = await lookup.maybeSingle();
         if (lookupError) throw lookupError;
         if (!currentAffiliate) throw new Error('Affiliate record was not found in the authoritative database.');
+        if (currentAffiliate.archived_at) return res.status(409).json({ success: false, error: 'Restore this affiliate before changing its programme status.' });
         const existingDetails = currentAffiliate.banking_details && typeof currentAffiliate.banking_details === 'object'
           ? currentAffiliate.banking_details : {};
         const nextDetails = reviewNotes !== undefined
