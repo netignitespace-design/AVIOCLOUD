@@ -137,7 +137,7 @@ export interface TicketMessage {
   id: string;
   senderId: string;
   senderName: string;
-  senderRole: 'client' | 'support';
+  senderRole: 'client' | 'admin' | 'system';
   message: string;
   attachments?: { name: string; url: string; size: string }[];
   timestamp: string;
@@ -147,9 +147,9 @@ export interface SupportTicket {
   id: string;
   clientId: string;
   ticketNumber: string;
-  category: 'Website Update' | 'Technical Issue' | 'Email / DNS' | 'Billing / Plan' | 'General Question';
-  priority: 'Low' | 'Normal' | 'High' | 'Urgent';
-  status: 'Submitted' | 'In Progress' | 'Waiting for Client' | 'Completed';
+  category: 'general' | 'technical' | 'billing' | 'domain' | 'urgent';
+  priority: 'low' | 'medium' | 'high' | 'critical';
+  status: 'open' | 'in_progress' | 'waiting_on_client' | 'resolved' | 'closed';
   subject: string;
   description: string;
   createdAt: string;
@@ -2275,7 +2275,7 @@ export class DatabaseManager {
       ticketNumber,
       category: data.category,
       priority: data.priority,
-      status: 'Submitted',
+      status: 'open',
       subject: data.subject.trim(),
       description: data.description.trim(),
       createdAt: now,
@@ -2321,7 +2321,7 @@ export class DatabaseManager {
       timestamp: now,
     });
 
-    ticket.status = 'In Progress';
+    ticket.status = 'in_progress';
     ticket.updatedAt = now;
 
     this.data.activities.unshift({
@@ -2480,12 +2480,12 @@ export class DatabaseManager {
       id: `msg_${Date.now()}`,
       senderId: 'usr_admin',
       senderName: adminName,
-      senderRole: 'support',
+      senderRole: 'admin',
       message: message.trim(),
       timestamp: now,
     });
 
-    ticket.status = 'Waiting for Client';
+    ticket.status = 'waiting_on_client';
     ticket.updatedAt = now;
 
     this.data.activities.unshift({
@@ -2510,8 +2510,8 @@ export class DatabaseManager {
 
     const activeClientsCount = clients.filter((c) => c.status === 'Active').length;
     const activeProjects = projects.filter((p) => p.stage !== 'Completed');
-    const pendingTickets = tickets.filter((t) => t.status !== 'Completed');
-    const urgentTickets = pendingTickets.filter((t) => t.priority === 'High' || t.priority === 'Urgent');
+    const pendingTickets = tickets.filter((t) => t.status !== 'resolved' && t.status !== 'closed');
+    const urgentTickets = pendingTickets.filter((t) => t.priority === 'high' || t.priority === 'critical');
     const outstandingInvoices = invoices.filter((i) => i.remainingBalanceCents > 0);
     const outstandingTotalCents = outstandingInvoices.reduce((sum, i) => sum + i.remainingBalanceCents, 0);
 
