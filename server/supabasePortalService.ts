@@ -4752,10 +4752,10 @@ export async function getAdminAffiliatesOverviewFromSupabase(supabase: SupabaseC
     { data: payouts, error: payoutsErr },
     { data: reversals, error: revErr },
   ] = await Promise.all([
-    supabase.from('affiliates').select('*', { count: 'exact', head: true }),
-    supabase.from('affiliates').select('*', { count: 'exact', head: true }).eq('status', 'Approved'),
-    supabase.from('affiliates').select('*', { count: 'exact', head: true }).eq('status', 'Pending'),
-    supabase.from('affiliates').select('*', { count: 'exact', head: true }).eq('status', 'Suspended'),
+    supabase.from('affiliates').select('*', { count: 'exact', head: true }).is('archived_at', null),
+    supabase.from('affiliates').select('*', { count: 'exact', head: true }).eq('status', 'Approved').is('archived_at', null),
+    supabase.from('affiliates').select('*', { count: 'exact', head: true }).eq('status', 'Pending').is('archived_at', null),
+    supabase.from('affiliates').select('*', { count: 'exact', head: true }).eq('status', 'Suspended').is('archived_at', null),
     supabase.from('affiliate_referrals').select('*', { count: 'exact', head: true }),
     supabase.from('affiliate_referrals').select('*', { count: 'exact', head: true }).or('status.eq.Active Client,converted_at.not.is.null'),
     supabase.from('affiliate_commissions').select('id, status, qualifying_amount_cents, net_amount_cents, commission_amount_cents'),
@@ -5640,7 +5640,11 @@ export async function getAffiliateOverviewFromSupabase(
   const pendingClawbackCents = revList
     .filter((r: any) => !r.applied_to_payout_id && commissionStatusById.get(String(r.commission_id)) === 'Paid')
     .reduce((s: number, r: any) => s + (Number(r.reversed_amount_cents) || 0), 0);
-  const totalClawbackCents = revList.reduce((s: number, r: any) => s + (Number(r.reversed_amount_cents) || 0), 0);
+  // Reversals on unpaid commissions already correspond to commissions moved
+  // out of Approved; only paid commissions require a separate clawback offset.
+  const totalClawbackCents = revList
+    .filter((r: any) => commissionStatusById.get(String(r.commission_id)) === 'Paid')
+    .reduce((s: number, r: any) => s + (Number(r.reversed_amount_cents) || 0), 0);
   const availableBalanceCents = Math.max(0, rawApprovedCents - pendingClawbackCents);
   const totalEarnedCents = rawApprovedCents + paidCents - totalClawbackCents;
 
