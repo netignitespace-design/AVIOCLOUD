@@ -17,12 +17,19 @@ The sending domain `aviocloud.space` must be verified in Resend before sending p
 Review and apply `supabase/production-rollout/0014_email_outbox.sql` to the intended Supabase project. It creates a service-role-only outbox with unique idempotency keys, bounded retries, and provider message IDs. It does not alter existing records or tables.
 
 ## Server module
-`server/emailService.ts` queues transactional messages and sends them through the Resend API from the server. It deliberately does not send from the browser. It is not yet wired into client invitation, affiliate approval, invoice, or payment routes; those integrations require dedicated tests against the current route contracts before rollout.
+`server/emailService.ts` queues transactional messages and sends them through the Resend API from the server. It is wired into:
+- client portal invitations and Auth-first invitation acceptance;
+- affiliate application receipt and admin-approved activation links;
+- invoice issuance and manual EFT / Paystack payment confirmations;
+- password recovery through Supabase Auth;
+- management, design, and general contact enquiries.
+
+The public contact form uses `api/contact.ts` and the same outbox. No Resend key is exposed to browser code.
 
 ## Delivery operations
-A protected scheduled worker calls `processEmailOutbox` using the Supabase service-role client. Vercel Hobby permits daily cron jobs only, so the current fallback retry schedule is daily at 07:00 UTC; transactional events also attempt immediate delivery when queued. Configure `CRON_SECRET` in Vercel Production.
+A protected scheduled worker calls `processEmailOutbox` using the Supabase service-role client. Vercel Hobby permits daily cron jobs only, so the retry schedule is daily at 07:00 UTC. The cron processes a bounded batch of five retry records to stay within serverless execution limits; transactional events also attempt immediate delivery when queued. Configure `CRON_SECRET` in Vercel Production.
 
 ## Resend delivery webhooks
 Create a Resend webhook pointing to `https://aviocloud.space/api/webhooks/resend` and subscribe to `email.delivered`, `email.bounced`, `email.complained`, and `email.delivery_delayed`. Store the webhook signing secret in Vercel Production as `RESEND_WEBHOOK_SECRET`. The endpoint verifies Svix signatures against the exact raw request body and rejects stale/invalid signatures. Events are deduplicated in `email_delivery_events` and update the corresponding outbox delivery status.
 
-The first implementation does not claim delivery merely because a message was queued; inspect `status`, `provider_message_id`, and `delivery_status` in `email_outbox`.
+The system does not claim delivery merely because a message was queued; inspect `status`, `provider_message_id`, and `delivery_status` in `email_outbox`.
