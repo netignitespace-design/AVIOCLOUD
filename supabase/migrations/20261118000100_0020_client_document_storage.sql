@@ -30,7 +30,7 @@ create policy "Clients and admins can view permitted client documents"
   for select
   to authenticated
   using (
-    is_admin()
+    public.is_admin()
     or (
       is_visible_to_client = true
       and exists (
@@ -47,8 +47,8 @@ create policy "Admins can manage client documents"
   on public.client_documents
   for all
   to authenticated
-  using (is_admin())
-  with check (is_admin());
+  using (public.is_admin())
+  with check (public.is_admin());
 
 -- Storage access is private. Clients can only read objects stored beneath their own
 -- client UUID folder. All writes remain restricted to authenticated administrators.
@@ -60,7 +60,7 @@ create policy "Clients and admins can read client document objects"
   using (
     bucket_id = 'contracts-and-documents'
     and (
-      is_admin()
+      public.is_admin()
       or exists (
         select 1
         from public.client_profiles cp
@@ -77,7 +77,7 @@ create policy "Admins can upload client document objects"
   to authenticated
   with check (
     bucket_id = 'contracts-and-documents'
-    and is_admin()
+    and public.is_admin()
   );
 
 drop policy if exists "Admins can update client document objects" on storage.objects;
@@ -85,12 +85,12 @@ create policy "Admins can update client document objects"
   on storage.objects
   for update
   to authenticated
-  using (bucket_id = 'contracts-and-documents' and is_admin())
-  with check (bucket_id = 'contracts-and-documents' and is_admin());
+  using (bucket_id = 'contracts-and-documents' and public.is_admin())
+  with check (bucket_id = 'contracts-and-documents' and public.is_admin());
 
 drop policy if exists "Admins can delete client document objects" on storage.objects;
 create policy "Admins can delete client document objects"
   on storage.objects
   for delete
   to authenticated
-  using (bucket_id = 'contracts-and-documents' and is_admin());
+  using (bucket_id = 'contracts-and-documents' and public.is_admin());
