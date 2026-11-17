@@ -3840,7 +3840,8 @@ export async function getClientTicketFromSupabase(supabase: SupabaseClient, clie
     .eq('client_id', clientId)
     .maybeSingle();
 
-  if (error || !data) return null;
+  if (error) throw error;
+  if (!data) return null;
 
   return {
     id: data.id,
@@ -3868,6 +3869,7 @@ export async function getClientTicketFromSupabase(supabase: SupabaseClient, clie
 export async function createTicketInSupabase(
   supabase: SupabaseClient,
   clientId: string,
+  clientAuthUserId: string,
   clientName: string,
   data: {
     category: string;
@@ -3876,16 +3878,13 @@ export async function createTicketInSupabase(
     description: string;
   }
 ) {
-  const ticketNumber = `AC-${Math.floor(1000 + Math.random() * 9000)}`;
-
   const { data: ticketRow, error: tErr } = await supabase
     .from('support_tickets')
     .insert({
-      ticket_number: ticketNumber,
       client_id: clientId,
       category: data.category,
       priority: data.priority,
-      status: 'Submitted',
+      status: 'open',
       subject: data.subject.trim(),
       description: data.description.trim(),
     })
@@ -3898,7 +3897,7 @@ export async function createTicketInSupabase(
     .from('ticket_messages')
     .insert({
       ticket_id: ticketRow.id,
-      sender_id: clientId,
+      sender_id: clientAuthUserId,
       sender_name: clientName,
       sender_role: 'client',
       message: data.description.trim(),
@@ -3906,7 +3905,16 @@ export async function createTicketInSupabase(
     .select()
     .single();
 
-  if (mErr) throw mErr;
+  if (mErr) {
+    const { error: cleanupError } = await supabase
+      .from('support_tickets')
+      .delete()
+      .eq('id', ticketRow.id);
+    if (cleanupError) {
+      console.error('[SupportTickets] Failed to remove ticket after opening-message failure:', cleanupError.message);
+    }
+    throw mErr;
+  }
 
   return {
     id: ticketRow.id,
@@ -3938,7 +3946,7 @@ export async function addTicketReplyInSupabase(
   ticketId: string,
   senderId: string,
   senderName: string,
-  senderRole: 'client' | 'support',
+  senderRole: 'client' | 'admin',
   message: string,
   expectedClientId?: string
 ) {
@@ -3970,7 +3978,7 @@ export async function addTicketReplyInSupabase(
     throw notFoundErr;
   }
 
-  const authoritativeClientId = expectedClientId || senderId;
+  const authoritativeClientId = expectedClientId || null;
   if (senderRole === 'client') {
     if (!authoritativeClientId || existingTicket.client_id !== authoritativeClientId) {
       const forbiddenErr: any = new Error('Access denied: You are not authorized to reply to this support ticket.');
@@ -3979,7 +3987,8 @@ export async function addTicketReplyInSupabase(
     }
   }
 
-  const effectiveSenderId = senderRole === 'client' ? authoritativeClientId : senderId;
+  // sender_id references auth.users(id), never client_profiles(id).
+  const effectiveSenderId = senderId;
 
   // 2. Insert message strictly bound to verified ticket
   const { error: mErr } = await supabase
@@ -3996,7 +4005,7 @@ export async function addTicketReplyInSupabase(
 
   if (mErr) throw mErr;
 
-  const nextStatus = senderRole === 'client' ? 'In Progress' : 'Waiting for Client';
+  const nextStatus = senderRole === 'client' ? 'in_progress' : 'waiting_on_client';
 
   // 3. Update ticket status (scoped by client_id for client replies)
   let updateQuery = supabase
