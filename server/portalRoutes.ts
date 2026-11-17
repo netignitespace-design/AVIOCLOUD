@@ -1,4 +1,4 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { raw, Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { dbManager, UserProfile, decryptBankAccountNumber, maskBankAccountNumber } from './db.js';
 import { getSupabaseAdmin, getSupabaseClient, getSupabaseUserClient, getSupabaseAuthClient, isSupabasePrivilegedConfigured } from './supabase.js';
@@ -47,6 +47,7 @@ import {
   getClientManagementServicesFromSupabase,
   getClientInvoicesFromSupabase,
   getClientPaymentsFromSupabase,
+  getClientDocumentsFromSupabase,
   declineManagementLeadInSupabase,
   deleteManagementLeadInSupabase,
   bulkDeclineManagementLeadsInSupabase,
@@ -1487,9 +1488,20 @@ portalRouter.get('/payments', requirePortalAuth, requireActiveClientAuth, async 
   }
 });
 
-portalRouter.get('/documents', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
-  const documents = dbManager.getDocuments(req.clientUser!.id);
-  return res.status(200).json({ success: true, documents });
+portalRouter.get('/documents', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const documents = await getClientDocumentsFromSupabase(supabase, getTargetClientId(req.clientUser!));
+      return res.status(200).json({ success: true, documents });
+    }
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'Document storage is unavailable. Please contact AVIO CLOUD support.' });
+    }
+    return res.status(200).json({ success: true, documents: dbManager.getDocuments(req.clientUser!.id) });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching client documents.' });
+  }
 });
 
 portalRouter.get('/notifications', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
@@ -1682,6 +1694,103 @@ portalRouter.get('/admin/clients/:id', requirePortalAuth, requireAdminAuth, asyn
     return handleCrmRouteError(res, err, 'Error fetching client profile.');
   }
 });
+
+portalRouter.post(
+  '/admin/clients/:id/documents',
+  requirePortalAuth,
+  requireAdminAuth,
+  raw({ type: ['application/pdf', 'image/png', 'image/jpeg'], limit: '15mb' }),
+  async (req: AuthenticatedRequest, res: Response) => {
+    let storagePath: string | null = null;
+    let storageBucket = 'contracts-and-documents';
+    try {
+      const supabase = getSupabaseAdmin();
+      if (!supabase) {
+        return res.status(503).json({ success: false, error: 'Secure document storage is not configured.' });
+      }
+      const clientId = req.params.id;
+      if (!isValidUuid(clientId)) return res.status(400).json({ success: false, error: 'Invalid client identifier.' });
+      const file = req.body;
+      if (!Buffer.isBuffer(file) || file.length === 0) {
+        return res.status(400).json({ success: false, error: 'Choose a PDF, PNG or JPG file to upload.' });
+      }
+      if (file.length > 15 * 1024 * 1024) {
+        return res.status(413).json({ success: false, error: 'Documents must be 15 MB or smaller.' });
+      }
+      const mimeType = String(req.headers['content-type'] || '').split(';')[0].toLowerCase();
+      const extensionByMime: Record<string, string> = {
+        'application/pdf': 'pdf',
+        'image/png': 'png',
+        'image/jpeg': 'jpg',
+      };
+      const extension = extensionByMime[mimeType];
+      if (!extension) return res.status(415).json({ success: false, error: 'Only PDF, PNG and JPG files are accepted.' });
+
+      const titleHeader = String(req.headers['x-document-title'] || '');
+      const filenameHeader = String(req.headers['x-document-filename'] || '');
+      let title = titleHeader;
+      let originalFileName = filenameHeader;
+      try {
+        title = decodeURIComponent(titleHeader);
+        originalFileName = decodeURIComponent(filenameHeader);
+      } catch {
+        // Keep the original header values; both are sanitized below.
+      }
+      title = title.replace(/[\\u0000-\\u001f]/g, '').trim().slice(0, 180);
+      originalFileName = originalFileName.replace(/[\\/\\\\]/g, '').replace(/[\\u0000-\\u001f]/g, '').trim().slice(0, 255);
+      if (!title) title = originalFileName.replace(/\\.[^.]+$/, '').slice(0, 180) || 'Client document';
+      if (!originalFileName) originalFileName = `client-document.${extension}`;
+
+      const allowedTypes = ['Agreement', 'Proposal', 'SLA', 'Specification', 'Asset', 'Receipt'];
+      const requestedType = String(req.headers['x-document-type'] || 'Agreement');
+      const documentType = allowedTypes.includes(requestedType) ? requestedType : null;
+      if (!documentType) return res.status(400).json({ success: false, error: 'Select a valid document category.' });
+
+      const { data: client, error: clientError } = await supabase
+        .from('client_profiles')
+        .select('id')
+        .eq('id', clientId)
+        .maybeSingle();
+      if (clientError) throw clientError;
+      if (!client) return res.status(404).json({ success: false, error: 'Client record not found.' });
+
+      storagePath = `${clientId}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await supabase.storage
+        .from(storageBucket)
+        .upload(storagePath, file, { contentType: mimeType, upsert: false, cacheControl: '3600' });
+      if (uploadError) throw uploadError;
+
+      const { data: document, error: insertError } = await supabase
+        .from('client_documents')
+        .insert({
+          client_id: clientId,
+          title,
+          document_type: documentType,
+          original_file_name: originalFileName,
+          storage_bucket: storageBucket,
+          storage_path: storagePath,
+          mime_type: mimeType,
+          file_size_bytes: file.length,
+          uploaded_by: req.clientUser?.authUserId || null,
+          is_visible_to_client: true,
+        })
+        .select('id, client_id, title, document_type, created_at')
+        .single();
+      if (insertError) throw insertError;
+
+      return res.status(201).json({ success: true, document });
+    } catch (err: any) {
+      if (storagePath) {
+        try {
+          await getSupabaseAdmin()?.storage.from(storageBucket).remove([storagePath]);
+        } catch {
+          // Best-effort compensation if metadata registration fails.
+        }
+      }
+      return res.status(500).json({ success: false, error: err.message || 'Unable to upload client document.' });
+    }
+  }
+);
 
 portalRouter.put('/admin/clients/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
