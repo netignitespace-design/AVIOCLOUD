@@ -26,17 +26,18 @@ async function queuePaymentConfirmationEmail(supabaseAdmin: any, params: { invoi
       .select('id, invoice_number, client_profiles(contact_name, business_name, email)')
       .eq('id', params.invoiceId)
       .single();
-    if (error || !invoice?.client_profiles?.email) {
+    const clientProfile = Array.isArray(invoice?.client_profiles) ? invoice.client_profiles[0] : invoice?.client_profiles;
+    if (error || !clientProfile?.email) {
       console.warn('[PaymentEmail] Could not resolve invoice recipient; settlement remains successful.', error?.message || 'Recipient email missing.');
       return;
     }
     const amount = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: params.currency || 'ZAR' }).format(params.amountCents / 100);
-    const name = invoice.client_profiles.contact_name || invoice.client_profiles.business_name || 'there';
+    const name = clientProfile.contact_name || clientProfile.business_name || 'there';
     const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
     const portalUrl = `${appUrl}/login`;
     await queueAndAttemptTransactionalEmail(supabaseAdmin, {
       idempotencyKey: `payment-confirmation:${params.paymentId || params.reference}`,
-      to: invoice.client_profiles.email,
+      to: clientProfile.email,
       toName: name,
       subject: `Payment received — invoice ${invoice.invoice_number}`,
       type: 'payment_confirmation',
