@@ -26,6 +26,12 @@ assert.match(service, /delete\(\)\.eq\('id', ticketRow\.id\)/, 'Failed opening-m
 
 assert.match(routes, /req\.clientUser!\.authUserId \|\| req\.clientUser!\.id/, 'Ticket routes pass the authenticated user ID for message sender identity');
 assert.match(routes, /authenticatedClientId\s*\n\s*\);/, 'Client ticket reply still scopes ownership to the client profile ID');
+assert.match(routes, /portalRouter\.get\('\/payments'/, 'Client payment history has an authenticated API endpoint');
+assert.match(routes, /getClientPaymentsFromSupabase\(supabase, clientId\)/, 'Client payment history is scoped to the authenticated client');
+assert.match(service, /export async function getClientPaymentsFromSupabase/, 'Supabase payment history loader exists');
+assert.match(billingUi, /fetch\('\/api\/portal\/payments'/, 'Billing loads the authenticated payment history');
+assert.match(billingUi, /Payment Receipts \(/, 'Billing exposes the payment receipts tab');
+assert.match(billingUi, /setSelectedReceipt\(payment\)/, 'Clients can open and print their own payment receipts');
 assert.doesNotMatch(websiteUi, /navigate\('\/management'\)/, 'Client portal no longer links to the nonexistent public management route');
 assert.match(websiteUi, /Request this service/, 'Client portal exposes an in-portal service request action');
 assert.match(websiteUi, /portal\/support\?service=/, 'Service requests stay inside the authenticated portal');
