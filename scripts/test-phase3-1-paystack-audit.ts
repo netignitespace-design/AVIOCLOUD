@@ -479,6 +479,60 @@ async function runPhase31Tests() {
   );
   check(confResState.statusCode === 409, 'Reusing gateway reference with conflicting amount rejected with 409 conflict');
 
+  // Test 2.6: Provider-side verification must match the signed webhook on reference, currency and status.
+  for (const mismatch of [
+    { label: 'reference', verified: { reference: 'DIFFERENT_PROVIDER_REFERENCE', amountCents: 46000, currency: 'ZAR', status: 'success' } },
+    { label: 'currency', verified: { reference: 'INV_PROVIDER_CURRENCY', amountCents: 46000, currency: 'USD', status: 'success' } },
+    { label: 'status', verified: { reference: 'INV_PROVIDER_STATUS', amountCents: 46000, currency: 'ZAR', status: 'pending' } },
+  ]) {
+    const isolated = createMockSupabaseAdmin(46000);
+    const mismatchRef = `INV_PROVIDER_${mismatch.label.toUpperCase()}_${Date.now()}`;
+    isolated.state.checkout_sessions.push({
+      id: crypto.randomUUID(),
+      session_reference: mismatchRef,
+      client_id: isolated.clientAId,
+      invoice_id: isolated.invoiceAId,
+      amount_cents: 46000,
+      currency: 'ZAR',
+      status: 'initialized',
+      expires_at: new Date(Date.now() + 3600_000).toISOString(),
+    });
+    const payload = {
+      event: 'charge.success',
+      data: {
+        id: Math.floor(Math.random() * 1_000_000),
+        reference: mismatchRef,
+        amount: 46000,
+        currency: 'ZAR',
+        status: 'success',
+        metadata: { invoiceId: isolated.invoiceAId },
+      },
+    };
+    const mismatchRes = createMockRes();
+    await handlePaystackWebhookRequest(
+      { body: payload, rawBody: JSON.stringify(payload), headers: { 'x-paystack-signature': 'mock' } },
+      mismatchRes.res,
+      {
+        supabaseAdmin: isolated.client,
+        gateway: {
+          verifyPaystackWebhook: () => ({ valid: true, event: 'charge.success', data: payload.data }),
+          verifyTransaction: async () => ({
+            valid: true,
+            provider: 'paystack',
+            reference: mismatch.label === 'reference' ? mismatch.verified.reference : mismatchRef,
+            amountCents: mismatch.verified.amountCents,
+            currency: mismatch.verified.currency,
+            status: mismatch.verified.status,
+          }),
+        },
+      }
+    );
+    check(
+      mismatchRes.state.statusCode === 400 && isolated.state.payments.length === 0,
+      `Provider-verified ${mismatch.label} mismatch is rejected without settling the invoice`
+    );
+  }
+
   // --- SECTION 3: CLIENT VERIFICATION ENDPOINT RBAC & SECURITY ---
   console.log('\n--- 3. Client Verification Endpoint RBAC & Security ---');
 
