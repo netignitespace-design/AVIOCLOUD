@@ -87,6 +87,10 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
   const [viewingInvoice, setViewingInvoice] = useState<ClientInvoice | null>(null);
   const [viewingReceipt, setViewingReceipt] = useState<PaymentRecord | null>(null);
   const [inviteFeedback, setInviteFeedback] = useState<string | null>(null);
+  const [documentType, setDocumentType] = useState<ClientDocument['type']>('Agreement');
+  const [isUploadingDocument, setIsUploadingDocument] = useState(false);
+  const [documentUploadError, setDocumentUploadError] = useState<string | null>(null);
+  const [documentUploadSuccess, setDocumentUploadSuccess] = useState<string | null>(null);
 
   // Staff internal notes
   const [internalNotes, setInternalNotes] = useState('');
@@ -137,6 +141,64 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
       console.error(err);
     } finally {
       setIsSavingNotes(false);
+    }
+  };
+
+  const handleDocumentUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file || !token || !data) return;
+    if (file.size <= 0 || file.size > 10 * 1024 * 1024) {
+      setDocumentUploadError('Choose a file smaller than 10 MB.');
+      event.target.value = '';
+      return;
+    }
+
+    const extension = file.name.split('.').pop()?.toLowerCase() || '';
+    const mimeByExtension: Record<string, string> = {
+      pdf: 'application/pdf',
+      doc: 'application/msword',
+      docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      xls: 'application/vnd.ms-excel',
+      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      csv: 'text/csv',
+      txt: 'text/plain',
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      png: 'image/png',
+    };
+    const mimeType = file.type || mimeByExtension[extension];
+    if (!mimeType) {
+      setDocumentUploadError('This file type is not supported.');
+      event.target.value = '';
+      return;
+    }
+
+    try {
+      setIsUploadingDocument(true);
+      setDocumentUploadError(null);
+      setDocumentUploadSuccess(null);
+      const response = await fetch(`/api/portal/admin/clients/${clientId}/documents`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/octet-stream',
+          'X-Document-Title': encodeURIComponent(file.name),
+          'X-Document-Type': documentType,
+          'X-Document-Mime-Type': mimeType,
+        },
+        body: file,
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || !json.success || !json.document) {
+        throw new Error(json.error || 'The document could not be uploaded.');
+      }
+      setData((current) => current ? { ...current, documents: [json.document, ...current.documents] } : current);
+      setDocumentUploadSuccess('Document uploaded and made available to the client.');
+      event.target.value = '';
+    } catch (uploadError: any) {
+      setDocumentUploadError(uploadError.message || 'Document upload failed.');
+    } finally {
+      setIsUploadingDocument(false);
     }
   };
 
@@ -845,7 +907,31 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
       {/* TAB 6: DOCUMENTS */}
       {/* ==================================================== */}
       {activeTab === 'documents' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="flex flex-col gap-4">
+          <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
+            <div>
+              <h3 className="text-sm font-bold">Client documents</h3>
+              <p className="text-[11px] opacity-65 mt-1">Upload a private document. The client can download it from their Billing area.</p>
+              {documentUploadError && <p className="text-[11px] text-red-500 mt-2">{documentUploadError}</p>}
+              {documentUploadSuccess && <p className="text-[11px] text-emerald-500 mt-2">{documentUploadSuccess}</p>}
+            </div>
+            <div className="flex items-center gap-2">
+              <select value={documentType} onChange={(event) => setDocumentType(event.target.value as ClientDocument['type'])} className={`rounded-lg border px-2.5 py-2 text-xs ${isDark ? 'bg-[#111827] border-[#3F3F46]' : 'bg-white border-[#D4D4D8]'}`}>
+                <option value="Agreement">Agreement</option>
+                <option value="Proposal">Proposal</option>
+                <option value="SLA">SLA</option>
+                <option value="Specification">Specification</option>
+                <option value="Asset">Asset</option>
+                <option value="Receipt">Receipt</option>
+              </select>
+              <label className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer bg-[#35577D] text-white ${isUploadingDocument ? 'opacity-50 pointer-events-none' : ''}`}>
+                {isUploadingDocument ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                {isUploadingDocument ? 'Uploading...' : 'Upload document'}
+                <input type="file" className="hidden" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.jpg,.jpeg,.png" disabled={isUploadingDocument} onChange={handleDocumentUpload} />
+              </label>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {documents.length === 0 ? (
             <div
               className={`p-8 rounded-2xl border text-center opacity-70 text-xs col-span-2 ${
@@ -873,10 +959,18 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
                     </p>
                   </div>
                 </div>
-                <span className="font-mono text-[10px] opacity-60">{doc.uploadDate}</span>
+                <div className="flex items-center gap-3">
+                  <span className="font-mono text-[10px] opacity-60">{new Date(doc.uploadDate).toLocaleDateString('en-ZA')}</span>
+                  {doc.downloadUrl ? (
+                    <a href={doc.downloadUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#6FA0D8] hover:underline">Download</a>
+                  ) : (
+                    <span className="text-[10px] opacity-50">Unavailable</span>
+                  )}
+                </div>
               </div>
             ))
           )}
+          </div>
         </div>
       )}
 
