@@ -484,7 +484,7 @@ async function runTests() {
       ticketOwnedByA,
       '99999999-9999-4999-8999-999999999999',
       'Support Engineer',
-      'support',
+      'admin',
       'Admin reply'
     );
     check(adminReplyRes.messages.length === 2, 'addTicketReplyInSupabase preserves admin support reply workflow');
