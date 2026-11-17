@@ -4,6 +4,7 @@ import { isUsablePaystackSecretKey, paystackConfigService } from './paystackConf
 import { getSupabaseAdmin } from './supabase.js';
 import {
   settlePaymentAtomicallyInSupabase,
+  fulfillDirectOrderOnPaymentInSupabase,
   withPaymentSettlementLock,
   getInvoiceByIdFromSupabase,
   findActiveCheckoutSessionInSupabase,
@@ -498,6 +499,17 @@ export async function handlePaystackVerifyRequest(
           });
         }
 
+        let fulfillment: any = null;
+        let fulfillmentPending = false;
+        if (supabaseAdmin) {
+          try {
+            fulfillment = await fulfillDirectOrderOnPaymentInSupabase(supabaseAdmin, invoice.id, recordedPayment);
+          } catch (error) {
+            fulfillmentPending = true;
+            console.error('[PaystackVerify] Duplicate payment fulfillment remains pending:', error);
+          }
+        }
+
         const formattedExisting = supabaseAdmin
           ? formatSupabasePaymentRecord(recordedPayment, invoice)
           : recordedPayment;
@@ -507,7 +519,12 @@ export async function handlePaystackVerifyRequest(
           verified: true,
           duplicate: true,
           payment: formattedExisting,
-          message: 'Paystack payment has already been verified and reconciled.',
+          ...(fulfillment?.invitationToken ? { invitationToken: fulfillment.invitationToken } : {}),
+          fulfillmentPending,
+          awaitingFullPayment: Boolean(fulfillment?.awaitingFullPayment),
+          message: fulfillmentPending
+            ? 'Payment is already recorded. Service provisioning is being retried automatically.'
+            : 'Paystack payment has already been verified and reconciled.',
         });
       }
 
@@ -580,7 +597,12 @@ export async function handlePaystackVerifyRequest(
             verified: true,
             duplicate: true,
             payment: sbResult.payment,
-            message: 'Paystack payment has already been verified and reconciled.',
+            ...(sbResult.invitationToken ? { invitationToken: sbResult.invitationToken } : {}),
+            fulfillmentPending: Boolean(sbResult.fulfillmentPending),
+            awaitingFullPayment: Boolean(sbResult.awaitingFullPayment),
+            message: sbResult.fulfillmentPending
+              ? 'Payment is already recorded. Service provisioning is being retried automatically.'
+              : 'Paystack payment has already been verified and reconciled.',
           });
         }
 
@@ -771,11 +793,24 @@ export async function handlePaystackWebhookRequest(
             .maybeSingle();
 
           if (existingEvt?.status === 'processed') {
+            const existingPayment = await findExistingPaymentByReferenceInSupabase(supabaseAdmin, cleanReference);
+            let fulfillmentPending = false;
+            if (existingPayment?.invoice_id) {
+              try {
+                await fulfillDirectOrderOnPaymentInSupabase(supabaseAdmin, existingPayment.invoice_id, existingPayment);
+              } catch (error) {
+                fulfillmentPending = true;
+                console.error('[PaystackWebhook] Processed-event fulfillment repair remains pending:', error);
+              }
+            }
             return res.status(200).json({
               received: true,
               duplicate: true,
               processed: false,
-              message: 'Webhook event already processed.',
+              fulfillmentPending,
+              message: fulfillmentPending
+                ? 'Webhook event was already processed. Service provisioning will be retried.'
+                : 'Webhook event already processed.',
             });
           }
         } catch {
@@ -886,11 +921,24 @@ export async function handlePaystackWebhookRequest(
             error: 'Idempotency conflict: webhook reference matches existing payment with different invoice, amount, or currency.',
           });
         }
+        let fulfillment: any = null;
+        let fulfillmentPending = false;
+        if (supabaseAdmin && authoritativeInvoiceId) {
+          try {
+            fulfillment = await fulfillDirectOrderOnPaymentInSupabase(supabaseAdmin, authoritativeInvoiceId, rec);
+          } catch (error) {
+            fulfillmentPending = true;
+            console.error('[PaystackWebhook] Previously recorded payment fulfillment remains pending:', error);
+          }
+        }
+
         return res.status(200).json({
           received: true,
           duplicate: true,
           processed: false,
           payment: supabaseAdmin ? formatSupabasePaymentRecord(rec) : rec,
+          fulfillmentPending,
+          awaitingFullPayment: Boolean(fulfillment?.awaitingFullPayment),
         });
       }
 
@@ -1076,7 +1124,11 @@ export async function handlePaystackWebhookRequest(
             duplicate: true,
             processed: false,
             payment: sbResult.payment,
-            message: 'Payment already settled (idempotent webhook delivery).',
+            fulfillmentPending: Boolean(sbResult.fulfillmentPending),
+            awaitingFullPayment: Boolean(sbResult.awaitingFullPayment),
+            message: sbResult.fulfillmentPending
+              ? 'Payment is recorded. Service provisioning will be retried automatically.'
+              : 'Payment already settled (idempotent webhook delivery).',
           });
         }
 

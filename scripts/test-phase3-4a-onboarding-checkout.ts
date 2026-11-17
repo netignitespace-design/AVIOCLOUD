@@ -65,7 +65,8 @@ const CANONICAL_COLUMNS: Record<string, Set<string>> = {
   direct_orders: new Set([
     'id', 'client_id', 'package_id', 'package_name', 'package_price_cents', 'billing_interval',
     'business_name', 'contact_name', 'contact_email', 'contact_phone', 'website_url',
-    'notes', 'status', 'invoice_id', 'created_at', 'updated_at',
+    'notes', 'status', 'invoice_id', 'fulfillment_attempts', 'fulfillment_last_error',
+    'fulfilled_at', 'created_at', 'updated_at',
   ]),
   checkout_sessions: new Set([
     'id', 'session_reference', 'client_id', 'order_id', 'invoice_id', 'amount_cents',
@@ -78,7 +79,7 @@ const CANONICAL_COLUMNS: Record<string, Set<string>> = {
   management_services: new Set([
     'id', 'client_id', 'package_id', 'service_type', 'service_status', 'agreed_price_cents',
     'package_price_cents', 'billing_interval', 'billing_frequency', 'domain', 'start_date',
-    'next_renewal_date', 'metadata', 'created_at', 'updated_at',
+    'next_renewal_date', 'metadata', 'direct_order_id', 'created_at', 'updated_at',
   ]),
   client_invitations: new Set([
     'id', 'client_id', 'email', 'invitation_token', 'status', 'expires_at', 'accepted_at', 'created_by', 'created_at',
@@ -482,6 +483,97 @@ function createCanonicalSupabaseMock(options?: { seedEnterprisePackage?: boolean
     },
 
     rpc: async (fnName: string, args: any) => {
+      if (fnName === 'fulfill_direct_order_after_payment') {
+        const inv = state.invoices.find((i) => i.id === args.p_invoice_id);
+        const order = state.direct_orders.find((o) => o.invoice_id === args.p_invoice_id);
+        if (!order) {
+          return { data: { success: true, has_direct_order: false, fulfilled: false }, error: null };
+        }
+        if (!inv) {
+          return { data: { success: false, error: 'Invoice not found.' }, error: null };
+        }
+        if (order.status === 'abandoned') {
+          return { data: { success: true, has_direct_order: true, fulfilled: false, skipped: true }, error: null };
+        }
+        if (inv.status !== 'paid' || Number(inv.remaining_balance_cents) > 0) {
+          return { data: { success: true, has_direct_order: true, fulfilled: false, awaiting_full_payment: true }, error: null };
+        }
+
+        const client = state.client_profiles.find((c) => c.id === (order.client_id || inv.client_id));
+        if (!client) {
+          return { data: { success: false, error: 'Client profile not found.' }, error: null };
+        }
+        if (client.status === 'pending_onboarding') client.status = 'active';
+        inv.client_id = client.id;
+
+        let service = state.management_services.find((m) => m.direct_order_id === order.id);
+        const duplicate = Boolean(service);
+        if (!service) {
+          service = {
+            id: crypto.randomUUID(),
+            client_id: client.id,
+            service_type: order.package_name,
+            service_status: 'active',
+            agreed_price_cents: order.package_price_cents,
+            package_id: order.package_id,
+            package_price_cents: order.package_price_cents,
+            billing_interval: order.billing_interval === 'annual' ? 'annual' : 'monthly',
+            billing_frequency: order.billing_interval === 'annual' ? 'annual' : 'monthly',
+            domain: order.website_url,
+            start_date: new Date().toISOString().slice(0, 10),
+            next_renewal_date: new Date(Date.now() + (order.billing_interval === 'annual' ? 365 : 30) * 86400000).toISOString().slice(0, 10),
+            metadata: { source: 'direct_order_payment_fulfillment', directOrderId: order.id },
+            direct_order_id: order.id,
+          };
+          state.management_services.push(service);
+        }
+
+        let invitation = null;
+        if (!client.user_id) {
+          invitation = state.client_invitations.find((i) =>
+            i.client_id === client.id && i.email.toLowerCase() === client.email.toLowerCase() &&
+            i.status === 'pending' && new Date(i.expires_at).getTime() > Date.now()
+          );
+          if (!invitation) {
+            invitation = {
+              id: crypto.randomUUID(),
+              client_id: client.id,
+              email: client.email,
+              invitation_token: 'inv_' + crypto.randomBytes(24).toString('hex'),
+              status: 'pending',
+              expires_at: new Date(Date.now() + 14 * 86400000).toISOString(),
+              accepted_at: null,
+              created_by: null,
+              created_at: new Date().toISOString(),
+            };
+            state.client_invitations.push(invitation);
+          }
+        }
+
+        order.status = 'completed';
+        order.client_id = client.id;
+        order.fulfillment_attempts = Number(order.fulfillment_attempts || 0) + 1;
+        order.fulfillment_last_error = null;
+        order.fulfilled_at = new Date().toISOString();
+
+        return {
+          data: {
+            success: true,
+            has_direct_order: true,
+            fulfilled: true,
+            duplicate,
+            direct_order_id: order.id,
+            client_id: client.id,
+            service_id: service.id,
+            invitation_token: invitation?.invitation_token || null,
+            package_name: order.package_name,
+            business_name: client.business_name,
+            contact_name: client.contact_name,
+          },
+          error: null,
+        };
+      }
+
       if (fnName !== 'settle_invoice_payment_atomic') {
         return { data: null, error: { code: 'PGRST202', message: `Unknown RPC ${fnName}` } };
       }

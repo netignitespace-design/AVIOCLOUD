@@ -4372,6 +4372,8 @@ export interface AtomicPaymentSettlementResult {
   invitationToken?: string | null;
   clientId?: string | null;
   serviceId?: string | null;
+  fulfillmentPending?: boolean;
+  awaitingFullPayment?: boolean;
   error?: string;
 }
 
@@ -4591,11 +4593,33 @@ export async function settlePaymentAtomicallyInSupabase(
     invoice_number: rpcRes.invoice_number,
   });
 
+  // Payment and invoice settlement are committed already. Provisioning is a
+  // separate atomic database operation and must also run for duplicate payments.
+  let fulfillmentRes: any = null;
+  let fulfillmentPending = false;
+  let awaitingFullPayment = false;
+  try {
+    fulfillmentRes = await fulfillDirectOrderOnPaymentInSupabase(
+      supabase,
+      data.invoiceId,
+      existingOrNewPayment || rpcRes
+    );
+    awaitingFullPayment = Boolean(fulfillmentRes?.awaitingFullPayment);
+  } catch (fulfillmentError) {
+    fulfillmentPending = true;
+    console.error('[DirectOrderFulfillment] Payment is recorded; provisioning will be retried.', fulfillmentError);
+  }
+
   if (rpcRes.duplicate) {
     return {
       success: true,
       duplicate: true,
       payment: formattedPayment,
+      invitationToken: fulfillmentRes?.invitationToken || null,
+      clientId: fulfillmentRes?.clientId || rpcRes.client_id || null,
+      serviceId: fulfillmentRes?.serviceId || null,
+      fulfillmentPending,
+      awaitingFullPayment,
     };
   }
 
@@ -4611,13 +4635,6 @@ export async function settlePaymentAtomicallyInSupabase(
     } catch (commErr) {
       console.warn('Notice calculating affiliate commission after atomic settlement:', commErr);
     }
-  }
-
-  let fulfillmentRes: any = null;
-  try {
-    fulfillmentRes = await fulfillDirectOrderOnPaymentInSupabase(supabase, data.invoiceId, existingOrNewPayment || rpcRes);
-  } catch (ordErr) {
-    console.warn('Notice fulfilling direct order after atomic settlement:', ordErr);
   }
 
   try {
@@ -4649,6 +4666,8 @@ export async function settlePaymentAtomicallyInSupabase(
     invitationToken: fulfillmentRes?.invitationToken || null,
     clientId: fulfillmentRes?.clientId || rpcRes.client_id || null,
     serviceId: fulfillmentRes?.serviceId || null,
+    fulfillmentPending,
+    awaitingFullPayment,
   };
 }
 
@@ -6681,134 +6700,94 @@ export async function fulfillDirectOrderOnPaymentInSupabase(
   invoiceId: string,
   _payment: any
 ) {
-  // Lookup order by invoice_id
-  const { data: order } = await supabase
-    .from('direct_orders')
-    .select('*')
-    .eq('invoice_id', invoiceId)
-    .maybeSingle();
-
-  if (!order || order.status === 'paid' || order.status === 'completed') return null;
-
-  const now = new Date().toISOString();
-  const cleanEmail = (order.contact_email || order.customer_email || '').toLowerCase().trim();
-
-  // 1. Match, Upgrade ('pending_onboarding' -> 'active'), or Create Client Profile
-  let clientId = order.client_id;
-  if (clientId) {
-    await supabase
-      .from('client_profiles')
-      .update({ status: 'active', updated_at: now })
-      .eq('id', clientId)
-      .eq('status', 'pending_onboarding');
-  } else {
-    const { data: existingClient } = await supabase
-      .from('client_profiles')
-      .select('id, status')
-      .eq('email', cleanEmail)
-      .maybeSingle();
-
-    if (existingClient) {
-      clientId = existingClient.id;
-      if (existingClient.status === 'pending_onboarding') {
-        await supabase
-          .from('client_profiles')
-          .update({ status: 'active', updated_at: now })
-          .eq('id', clientId);
-      }
-    } else {
-      const { data: newClient, error: cErr } = await supabase
-        .from('client_profiles')
-        .insert({
-          business_name: order.business_name || order.customer_business_name || order.contact_name || order.customer_full_name,
-          contact_name: order.contact_name || order.customer_full_name,
-          email: cleanEmail,
-          phone: order.contact_phone || order.customer_phone,
-          status: 'active',
-        })
-        .select('id')
-        .single();
-
-      if (!cErr && newClient) {
-        clientId = newClient.id;
-      }
-    }
+  if (!isValidUuid(invoiceId)) {
+    throw new Error('A valid invoice UUID is required for direct-order fulfillment.');
   }
 
-  if (!clientId) return null;
+  const { data, error } = await (supabase as any).rpc('fulfill_direct_order_after_payment', {
+    p_invoice_id: invoiceId,
+  });
+  if (error) throw error;
+  if (!data || typeof data !== 'object' || typeof data.success !== 'boolean') {
+    throw new Error('Direct-order fulfillment returned an unexpected database response.');
+  }
+  if (!data.success) {
+    throw new Error('Direct-order fulfillment failed and remains queued for automatic retry.');
+  }
 
-  // 2. Link invoice to client_id
-  await supabase
-    .from('invoices')
-    .update({ client_id: clientId })
-    .eq('id', invoiceId);
-
-  // 3. Provision Management Service (preserving historical order package_price_cents snapshot)
-  const resolvedServiceInterval =
-    order.billing_interval === 'annual' ? 'annual' : 'monthly';
-  const renewalDays = resolvedServiceInterval === 'annual' ? 365 : 30;
-  const nextRenewalDate = new Date(Date.now() + renewalDays * 86400000).toISOString().split('T')[0];
-  const { data: newService } = await supabase
-    .from('management_services')
-    .insert({
-      client_id: clientId,
-      service_type: order.package_name,
-      service_status: 'active',
-      agreed_price_cents: order.package_price_cents,
-      package_id: order.package_id,
-      package_price_cents: order.package_price_cents,
-      billing_interval: resolvedServiceInterval,
-      billing_frequency: resolvedServiceInterval,
-      domain: order.website_url,
-      start_date: now.split('T')[0],
-      next_renewal_date: nextRenewalDate,
-    })
-    .select('id')
-    .single();
-
-  // 4. Update Direct Order (strictly canonical Migration 0003 columns)
-  await supabase
-    .from('direct_orders')
-    .update({
-      status: 'completed',
-      client_id: clientId,
-      updated_at: now,
-    })
-    .eq('id', order.id);
-
-  // 5. Issue Portal Invitation
-  const inviteToken = `inv_${crypto.randomBytes(16).toString('hex')}`;
-  try {
-    await supabase.from('client_invitations').insert({
-      client_id: clientId,
-      email: cleanEmail,
-      invitation_token: inviteToken,
-      status: 'pending',
-      expires_at: new Date(Date.now() + 14 * 86400000).toISOString(),
+  if (data.fulfilled && !data.duplicate) {
+    await createNotificationInSupabase(supabase, {
+      clientId: data.client_id,
+      role: 'client',
+      type: 'service',
+      title: 'Managed Service Activated!',
+      message: `Your ${data.package_name || 'managed service'} service has been activated. Welcome to AVIO CLOUD!`,
+      link: '/portal/website',
+      idempotencyKey: `direct-order-fulfilled:${data.direct_order_id}:client`,
     });
-  } catch (invErr) {
-    console.warn('Notice creating client_invitation:', invErr);
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'service',
+      title: 'New Direct Managed Service Purchase',
+      message: `${data.contact_name || data.business_name || 'A client'} (${data.business_name || 'Client'}) purchased ${data.package_name || 'a managed service'} via direct online checkout.`,
+      link: '/admin/services',
+      idempotencyKey: `direct-order-fulfilled:${data.direct_order_id}:admin`,
+    });
   }
 
-  // 6. Admin & Client Notifications
-  await createNotificationInSupabase(supabase, {
-    clientId,
-    role: 'client',
-    type: 'service',
-    title: 'Managed Service Activated!',
-    message: `Your ${order.package_name} service has been activated. Welcome to AVIO CLOUD!`,
-    link: '/portal/website',
-  });
+  return {
+    success: true,
+    hasDirectOrder: Boolean(data.has_direct_order),
+    fulfilled: Boolean(data.fulfilled),
+    duplicate: Boolean(data.duplicate),
+    awaitingFullPayment: Boolean(data.awaiting_full_payment),
+    clientId: data.client_id || null,
+    serviceId: data.service_id || null,
+    invitationToken: data.invitation_token || null,
+    directOrderId: data.direct_order_id || null,
+  };
+}
 
-  await createNotificationInSupabase(supabase, {
-    role: 'admin',
-    type: 'service',
-    title: 'New Direct Managed Service Purchase',
-    message: `${order.contact_name || order.customer_full_name} (${order.business_name || order.customer_business_name || 'Client'}) purchased ${order.package_name} via direct online checkout.`,
-    link: '/admin/services',
+/** Retry fully paid direct orders that are still pending after a transient provisioning failure. */
+export async function processPendingDirectOrderFulfillments(
+  supabase: SupabaseClient,
+  limit = 5
+): Promise<{ processed: number; completed: number; failed: number }> {
+  const batchLimit = Math.max(1, Math.min(20, Math.floor(Number(limit) || 5)));
+  const { data, error } = await (supabase as any).rpc('process_pending_direct_order_fulfillments', {
+    p_limit: batchLimit,
   });
+  if (error) throw error;
+  if (!data || typeof data !== 'object') {
+    throw new Error('Direct-order retry worker returned an unexpected database response.');
+  }
 
-  return { success: true, clientId, serviceId: newService?.id, invitationToken: inviteToken };
+  const completedOrders = Array.isArray(data.completed_orders) ? data.completed_orders : [];
+  for (const order of completedOrders) {
+    await createNotificationInSupabase(supabase, {
+      clientId: order.client_id,
+      role: 'client',
+      type: 'service',
+      title: 'Managed Service Activated!',
+      message: `Your ${order.package_name || 'managed service'} service has been activated. Welcome to AVIO CLOUD!`,
+      link: '/portal/website',
+      idempotencyKey: `direct-order-fulfilled:${order.direct_order_id}:client`,
+    });
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'service',
+      title: 'New Direct Managed Service Purchase',
+      message: `${order.contact_name || order.business_name || 'A client'} (${order.business_name || 'Client'}) purchased ${order.package_name || 'a managed service'} via direct online checkout.`,
+      link: '/admin/services',
+      idempotencyKey: `direct-order-fulfilled:${order.direct_order_id}:admin`,
+    });
+  }
+
+  return {
+    processed: Number(data.processed) || 0,
+    completed: Number(data.completed) || 0,
+    failed: Number(data.failed) || 0,
+  };
 }
 
 export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient) {
