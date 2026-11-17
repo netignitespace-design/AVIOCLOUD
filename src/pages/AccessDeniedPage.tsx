@@ -8,7 +8,7 @@ export function AccessDeniedPage() {
   const { user, logout } = usePortalAuth();
   const { navigate } = useRouter();
 
-  const activeRoles: Array<'admin' | 'client' | 'affiliate'> = user?.availableRoles?.length
+  const activeRoles: Array<'admin' | 'client' | 'affiliate'> = user?.availableRoles !== undefined
     ? user.availableRoles
     : user?.role && user.role !== 'none' && user.role !== 'pending'
       ? [user.role]
