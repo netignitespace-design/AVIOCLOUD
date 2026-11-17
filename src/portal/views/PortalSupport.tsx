@@ -5,7 +5,7 @@ import { SupportTicket } from '../types';
 import { Plus, Send, Loader2, X, MessageSquare, AlertCircle } from 'lucide-react';
 
 export function PortalSupport() {
-  const { user, token } = usePortalAuth();
+  const { token } = usePortalAuth();
   const { isDark } = useTheme();
 
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
@@ -15,8 +15,8 @@ export function PortalSupport() {
 
   // New ticket modal
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [newCategory, setNewCategory] = useState<SupportTicket['category']>('Website Update');
-  const [newPriority, setNewPriority] = useState<SupportTicket['priority']>('Normal');
+  const [newCategory, setNewCategory] = useState<SupportTicket['category']>('general');
+  const [newPriority, setNewPriority] = useState<SupportTicket['priority']>('medium');
   const [newSubject, setNewSubject] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [isCreating, setIsCreating] = useState(false);
@@ -31,17 +31,21 @@ export function PortalSupport() {
     async function loadTickets() {
       try {
         setIsLoading(true);
+        setError(null);
         const res = await fetch('/api/portal/tickets', {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!res.ok) throw new Error('Failed to load tickets');
         const json = await res.json();
-        if (json.success && Array.isArray(json.tickets)) {
-          setTickets(json.tickets);
-          if (json.tickets.length > 0) {
-            setSelectedTicket(json.tickets[0]);
-          }
+        if (!json.success || !Array.isArray(json.tickets)) {
+          throw new Error(json.error || 'The support desk could not load your requests.');
         }
+        setTickets(json.tickets);
+        setSelectedTicket((current) =>
+          current && json.tickets.some((ticket: SupportTicket) => ticket.id === current.id)
+            ? json.tickets.find((ticket: SupportTicket) => ticket.id === current.id) || null
+            : json.tickets[0] || null
+        );
       } catch (err: any) {
         setError(err.message || 'Error loading tickets');
       } finally {
@@ -50,10 +54,11 @@ export function PortalSupport() {
     }
 
     loadTickets();
-  }, [token]);
+  }, [token, reloadKey]);
 
   const [formError, setFormError] = useState<string | null>(null);
   const [replyError, setReplyError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,7 +84,7 @@ export function PortalSupport() {
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Failed to submit ticket');
 
-      setTickets([json.ticket, ...tickets]);
+      setTickets((previous) => [json.ticket, ...previous.filter((ticket) => ticket.id !== json.ticket.id)]);
       setSelectedTicket(json.ticket);
       setCreateModalOpen(false);
       setNewSubject('');
@@ -120,6 +125,11 @@ export function PortalSupport() {
     }
   };
 
+  const categoryLabel = (category: SupportTicket['category']) => ({ general: 'General Question', technical: 'Technical Issue', billing: 'Billing / Plan', domain: 'Email / DNS', urgent: 'Urgent' }[category]);
+  const priorityLabel = (priority: SupportTicket['priority']) => ({ low: 'Low', medium: 'Normal', high: 'High', critical: 'Urgent' }[priority]);
+  const statusLabel = (status: SupportTicket['status']) => ({ open: 'Open', in_progress: 'In Progress', waiting_on_client: 'Waiting for Client', resolved: 'Resolved', closed: 'Closed' }[status]);
+  const isResolved = (status: SupportTicket['status']) => status === 'resolved' || status === 'closed';
+
   if (isLoading) {
     return (
       <div className="py-24 flex flex-col items-center justify-center gap-3 opacity-60">
@@ -131,6 +141,12 @@ export function PortalSupport() {
 
   return (
     <div className="flex flex-col gap-6">
+      {error && (
+        <div className="p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 text-xs flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="font-semibold underline underline-offset-2">Try again</button>
+        </div>
+      )}
       {/* Top Bar */}
       <div className="flex items-center justify-between">
         <span className={`text-xs font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
@@ -180,19 +196,19 @@ export function PortalSupport() {
                       <span className="font-mono text-[10px] opacity-75">{t.ticketNumber}</span>
                       <span
                         className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${
-                          t.status === 'Completed'
+                          isResolved(t.status)
                             ? 'bg-[#10B981]/15 text-[#10B981]'
-                            : t.status === 'In Progress'
+                            : t.status === 'in_progress'
                             ? 'bg-[#F59E0B]/15 text-[#F59E0B]'
                             : 'opacity-75'
                         }`}
                       >
-                        {t.status}
+                        {statusLabel(t.status)}
                       </span>
                     </div>
                     <span className="font-semibold truncate">{t.subject}</span>
                     <span className={`text-[10px] ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-                      {t.category} · {t.priority}
+                      {categoryLabel(t.category)} · {priorityLabel(t.priority)}
                     </span>
                   </div>
                 );
@@ -214,12 +230,12 @@ export function PortalSupport() {
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-xs font-bold">{selectedTicket.ticketNumber}</span>
                   <span className="text-[10px] font-mono opacity-70">
-                    Priority: {selectedTicket.priority}
+                    Priority: {priorityLabel(selectedTicket.priority)}
                   </span>
                 </div>
                 <h3 className="text-base font-bold">{selectedTicket.subject}</h3>
                 <span className={`text-xs ${isDark ? 'text-[#A1A1AA]' : 'text-[#71717A]'}`}>
-                  Category: {selectedTicket.category} · Opened {new Date(selectedTicket.createdAt).toLocaleDateString('en-ZA')}
+                  Category: {categoryLabel(selectedTicket.category)} · Opened {new Date(selectedTicket.createdAt).toLocaleDateString('en-ZA')}
                 </span>
               </div>
 
@@ -251,7 +267,7 @@ export function PortalSupport() {
               </div>
 
               {/* Reply Box */}
-              {selectedTicket.status !== 'Completed' ? (
+              {!isResolved(selectedTicket.status) ? (
                 <form onSubmit={handleSendReply} className="pt-3 border-t border-inherit flex flex-col gap-2.5">
                   {replyError && (
                     <div className="p-2.5 rounded-lg text-xs bg-red-500/15 border border-red-500/30 text-red-600 dark:text-red-400 flex items-center gap-2">
@@ -329,11 +345,11 @@ export function PortalSupport() {
                       isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
                     }`}
                   >
-                    <option value="Website Update">Website Update</option>
-                    <option value="Technical Issue">Technical Issue</option>
-                    <option value="Email / DNS">Email / DNS</option>
-                    <option value="Billing / Plan">Billing / Plan</option>
-                    <option value="General Question">General Question</option>
+                    <option value="general">General Question</option>
+                    <option value="technical">Technical Issue</option>
+                    <option value="billing">Billing / Plan</option>
+                    <option value="domain">Email / DNS</option>
+                    <option value="urgent">Urgent</option>
                   </select>
                 </div>
                 <div className="flex flex-col gap-1">
@@ -345,10 +361,10 @@ export function PortalSupport() {
                       isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
                     }`}
                   >
-                    <option value="Low">Low</option>
-                    <option value="Normal">Normal</option>
-                    <option value="High">High</option>
-                    <option value="Urgent">Urgent</option>
+                    <option value="low">Low</option>
+                    <option value="medium">Normal</option>
+                    <option value="high">High</option>
+                    <option value="critical">Urgent</option>
                   </select>
                 </div>
               </div>
