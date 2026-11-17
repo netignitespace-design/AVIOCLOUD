@@ -4454,26 +4454,25 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
     const supabase = getSupabaseAdmin();
     if (supabase) {
       try {
-        const affLocal = dbManager.getAffiliateById(req.params.id);
-        const matchEmail = affLocal?.normalizedEmail || affLocal?.email?.toLowerCase().trim();
-        let updateBuilder = supabase.from('affiliates').update({
-          status,
-          updated_at: new Date().toISOString(),
-        }).select('id, email, full_name, status, user_id');
-
-        let sbRes: any;
         const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-        if (uuidRegex.test(req.params.id)) {
-          sbRes = await updateBuilder.eq('id', req.params.id);
-        } else if (matchEmail) {
-          sbRes = await updateBuilder.ilike('email', matchEmail);
-        } else {
-          sbRes = await updateBuilder.eq('referral_code', req.params.id.toUpperCase());
-        }
-
-        if (sbRes?.error) throw sbRes.error;
-        const affiliateRow = Array.isArray(sbRes?.data) ? sbRes.data[0] : sbRes?.data;
-        if (!affiliateRow) throw new Error('Affiliate record was not found in the authoritative database.');
+        let lookup = supabase.from('affiliates').select('id, email, full_name, status, user_id, banking_details');
+        lookup = uuidRegex.test(req.params.id)
+          ? lookup.eq('id', req.params.id)
+          : lookup.eq('referral_code', req.params.id.toUpperCase());
+        const { data: currentAffiliate, error: lookupError } = await lookup.maybeSingle();
+        if (lookupError) throw lookupError;
+        if (!currentAffiliate) throw new Error('Affiliate record was not found in the authoritative database.');
+        const existingDetails = currentAffiliate.banking_details && typeof currentAffiliate.banking_details === 'object'
+          ? currentAffiliate.banking_details : {};
+        const nextDetails = reviewNotes !== undefined
+          ? { ...existingDetails, reviewNotes: String(reviewNotes).slice(0, 4000) }
+          : existingDetails;
+        const { data: affiliateRow, error: updateError } = await supabase.from('affiliates').update({
+          status,
+          banking_details: nextDetails,
+          updated_at: new Date().toISOString(),
+        }).eq('id', currentAffiliate.id).select('id, email, full_name, status, user_id').single();
+        if (updateError) throw updateError;
 
         if (status === 'Approved') {
           const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
