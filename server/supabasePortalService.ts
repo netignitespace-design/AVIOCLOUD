@@ -2792,27 +2792,11 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
 export async function getAllProjectsFromSupabase(supabase: SupabaseClient) {
   const { data, error } = await supabase
     .from('projects')
-    .select('*, client_profiles(business_name, email)');
+    .select('*, project_deliverables(*), client_profiles(business_name, email)')
+    .order('created_at', { ascending: false });
 
   if (error) throw error;
-
-  return (data || []).map((p: any) => ({
-    id: p.id,
-    clientId: p.client_id,
-    title: p.title,
-    category: p.category,
-    description: p.description,
-    stage: p.stage,
-    progressPercent: p.progress_percent,
-    startDate: p.start_date,
-    estimatedCompletion: p.estimated_completion,
-    milestones: p.milestones || [],
-    deliverables: p.deliverables || [],
-    updates: p.updates || [],
-    clientBusiness: p.client_profiles?.business_name || '',
-    clientEmail: p.client_profiles?.email || '',
-    createdAt: p.created_at,
-  }));
+  return (data || []).map((project: any) => mapSupabaseProjectRow(project));
 }
 
 // --- 5. Invoices & Billing ---
@@ -3518,6 +3502,61 @@ export async function getReceiptByIdFromSupabase(supabase: SupabaseClient, id: s
 
 // --- 8. Client Portal Direct Supabase Access ---
 
+function mapProjectDeliverableRow(row: any, fallbackCreatedAt = '') {
+  const status = row.status === 'pending' || row.status === 'in_review'
+    ? 'pending_review'
+    : row.status;
+  return {
+    id: row.id,
+    title: row.title,
+    type: String(row.deliverable_type || 'deliverable').replace(/_/g, ' '),
+    previewUrl: row.preview_url || undefined,
+    status,
+    submittedAt: row.created_at || fallbackCreatedAt,
+    approvedAt: row.approved_at || undefined,
+    feedback: row.feedback || undefined,
+  };
+}
+
+function mapSupabaseProjectRow(row: any) {
+  const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
+  const relationalDeliverables = Array.isArray(row.project_deliverables) ? row.project_deliverables : [];
+  const legacyDeliverables = Array.isArray(metadata.deliverables) ? metadata.deliverables : [];
+  const stage = String(row.stage || 'Planning');
+  const progressByStage: Record<string, number> = {
+    Planning: 10,
+    Design: 25,
+    Development: 50,
+    'Client Review': 70,
+    Revisions: 75,
+    Testing: 85,
+    Launch: 95,
+    Completed: 100,
+    'On Hold': 0,
+  };
+  return {
+    id: row.id,
+    clientId: row.client_id,
+    title: row.title,
+    category: metadata.category || metadata.projectCategory || 'Custom Project',
+    description: row.description || '',
+    stage,
+    progressPercent: Number.isFinite(Number(metadata.progressPercent))
+      ? Math.max(0, Math.min(100, Number(metadata.progressPercent)))
+      : (progressByStage[stage] ?? 0),
+    startDate: row.start_date || '',
+    estimatedCompletion: row.target_delivery_date || metadata.estimatedCompletion || '',
+    milestones: Array.isArray(metadata.milestones) ? metadata.milestones : [],
+    deliverables: relationalDeliverables.length
+      ? relationalDeliverables.map((deliverable: any) => mapProjectDeliverableRow(deliverable, row.created_at))
+      : legacyDeliverables,
+    updates: Array.isArray(metadata.updates) ? metadata.updates : [],
+    createdAt: row.created_at,
+    ...(row.client_profiles?.business_name ? { clientBusiness: row.client_profiles.business_name } : {}),
+    ...(row.client_profiles?.email ? { clientEmail: row.client_profiles.email } : {}),
+  };
+}
+
 export async function getClientOverviewFromSupabase(
   supabase: SupabaseClient,
   clientId: string,
@@ -3530,7 +3569,7 @@ export async function getClientOverviewFromSupabase(
     { data: websites, error: wErr },
     { data: invoices, error: iErr },
   ] = await Promise.all([
-    supabase.from('projects').select('*').eq('client_id', clientId),
+    supabase.from('projects').select('*, project_deliverables(*)').eq('client_id', clientId),
     supabase.from('support_tickets').select('*').eq('client_id', clientId),
     supabase.from('management_services').select(CANONICAL_MANAGEMENT_SERVICE_COLUMNS).eq('client_id', clientId),
     supabase.from('invoices').select('*').eq('client_id', clientId),
@@ -3541,13 +3580,13 @@ export async function getClientOverviewFromSupabase(
     throw new Error(err?.message || 'Database error querying client overview');
   }
 
-  const clientProjects = projects || [];
+  const clientProjects = (projects || []).map((project: any) => mapSupabaseProjectRow(project));
   const clientTickets = tickets || [];
   const clientWebsites = websites || [];
   const clientInvoices = invoices || [];
 
   const activeProjects = clientProjects.filter((p: any) => p.stage !== 'Completed');
-  const openTickets = clientTickets.filter((t: any) => t.status !== 'Completed');
+  const openTickets = clientTickets.filter((t: any) => t.status !== 'resolved' && t.status !== 'closed');
   const outstandingInvoices = clientInvoices.filter((i: any) => {
     const st = String(i.status || '').toLowerCase();
     return (
@@ -3578,7 +3617,7 @@ export async function getClientOverviewFromSupabase(
             projectTitle: proj.title,
             deliverableId: del.id,
             deliverableTitle: del.title,
-            submittedAt: del.submittedAt || proj.created_at,
+            submittedAt: del.submittedAt || proj.createdAt,
           });
         }
       });
@@ -3606,7 +3645,7 @@ export async function getClientOverviewFromSupabase(
     id: `act_prj_${prj.id}`,
     action: 'Project Milestone',
     description: `Project "${prj.title}" in stage: ${prj.stage}`,
-    timestamp: prj.created_at || new Date().toISOString(),
+    timestamp: prj.createdAt || new Date().toISOString(),
   }));
 
   const recentActivity = [...invoiceActivities, ...ticketActivities, ...projectActivities]
@@ -3635,88 +3674,52 @@ export async function getClientOverviewFromSupabase(
 }
 
 export async function getClientManagementServicesFromSupabase(supabase: SupabaseClient, clientId: string) {
-  try {
-    const { data: services, error } = await supabase
-      .from('management_services')
-      .select('*')
-      .eq('client_id', clientId)
-      .order('created_at', { ascending: false });
-
-    if (!error && Array.isArray(services) && services.length > 0) {
-      return services.map((s: any) => ({
-        id: s.id,
-        clientId: s.client_id,
-        serviceType: s.service_type || 'Managed Hosting',
-        serviceStatus: (s.service_status || 'active').toLowerCase(),
-        agreedPriceCents: s.agreed_price_cents || s.package_price_cents || 20000,
-        packageId: s.package_id || 'hosting-essential',
-        packagePriceCents: s.package_price_cents || 20000,
-        billingInterval: s.billing_interval || 'monthly',
-        billingFrequency: s.billing_frequency || 'monthly',
-        domain: s.domain || null,
-        startDate: s.start_date || s.created_at,
-        nextRenewalDate: s.next_renewal_date || null,
-        createdAt: s.created_at,
-      }));
-    }
-  } catch {
-    // Return empty array safely
-  }
-
-  return [];
-}
-
-export async function getClientProjectsFromSupabase(supabase: SupabaseClient, clientId: string) {
-  const { data, error } = await supabase
-    .from('projects')
+  const { data: services, error } = await supabase
+    .from('management_services')
     .select('*')
     .eq('client_id', clientId)
     .order('created_at', { ascending: false });
 
   if (error) throw error;
-
-  return (data || []).map((p: any) => ({
-    id: p.id,
-    clientId: p.client_id,
-    title: p.title,
-    category: p.category,
-    description: p.description,
-    stage: p.stage,
-    progressPercent: p.progress_percent,
-    startDate: p.start_date,
-    estimatedCompletion: p.estimated_completion,
-    milestones: p.milestones || [],
-    deliverables: p.deliverables || [],
-    updates: p.updates || [],
-    createdAt: p.created_at,
+  return (services || []).map((s: any) => ({
+    id: s.id,
+    clientId: s.client_id,
+    serviceType: s.service_type || 'Managed Hosting',
+    serviceStatus: (s.service_status || 'active').toLowerCase(),
+    agreedPriceCents: s.agreed_price_cents || s.package_price_cents || 20000,
+    packageId: s.package_id || 'hosting-essential',
+    packagePriceCents: s.package_price_cents || 20000,
+    billingInterval: s.billing_interval || 'monthly',
+    billingFrequency: s.billing_frequency || 'monthly',
+    domain: s.domain || null,
+    startDate: s.start_date || s.created_at,
+    nextRenewalDate: s.next_renewal_date || null,
+    createdAt: s.created_at,
   }));
+}
+
+export async function getClientProjectsFromSupabase(supabase: SupabaseClient, clientId: string) {
+  const { data, error } = await supabase
+    .from('projects')
+    .select('*, project_deliverables(*)')
+    .eq('client_id', clientId)
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return (data || []).map((project: any) => mapSupabaseProjectRow(project));
 }
 
 export async function getClientProjectFromSupabase(supabase: SupabaseClient, clientId: string, projectId: string) {
   const { data, error } = await supabase
     .from('projects')
-    .select('*')
+    .select('*, project_deliverables(*)')
     .eq('id', projectId)
     .eq('client_id', clientId)
     .maybeSingle();
 
-  if (error || !data) return null;
-
-  return {
-    id: data.id,
-    clientId: data.client_id,
-    title: data.title,
-    category: data.category,
-    description: data.description,
-    stage: data.stage,
-    progressPercent: data.progress_percent,
-    startDate: data.start_date,
-    estimatedCompletion: data.estimated_completion,
-    milestones: data.milestones || [],
-    deliverables: data.deliverables || [],
-    updates: data.updates || [],
-    createdAt: data.created_at,
-  };
+  if (error) throw error;
+  if (!data) return null;
+  return mapSupabaseProjectRow(data);
 }
 
 export async function approveDeliverableInSupabase(
@@ -3728,49 +3731,56 @@ export async function approveDeliverableInSupabase(
 ) {
   const project = await getClientProjectFromSupabase(supabase, clientId, projectId);
   if (!project) throw new Error('Project not found');
+  const existingDeliverable = project.deliverables.find((item: any) => item.id === deliverableId);
+  if (!existingDeliverable) throw new Error('Deliverable not found');
 
   const nowIso = new Date().toISOString();
-  const resolvedApprovedBy = approvedByAuthUserId && isValidUuid(approvedByAuthUserId) ? approvedByAuthUserId : null;
+  const approvedBy = approvedByAuthUserId && isValidUuid(approvedByAuthUserId) ? approvedByAuthUserId : null;
 
-  const deliverables = project.deliverables.map((d: any) =>
-    d.id === deliverableId
-      ? {
-          ...d,
-          status: 'approved',
-          approvedAt: nowIso,
-          ...(resolvedApprovedBy ? { approvedBy: resolvedApprovedBy } : {}),
-        }
-      : d
-  );
-
-  const { error } = await supabase
-    .from('projects')
-    .update({ deliverables, updated_at: nowIso })
-    .eq('id', projectId)
-    .eq('client_id', clientId);
-
-  if (error) throw error;
-
-  // Also keep relational project_deliverables synchronized when deliverableId is a UUID row
   if (isValidUuid(deliverableId)) {
-    try {
-      await supabase
-        .from('project_deliverables')
-        .update({
-          status: 'approved',
-          approved_at: nowIso,
-          ...(resolvedApprovedBy ? { approved_by: resolvedApprovedBy } : {}),
-          updated_at: nowIso,
-        })
-        .eq('id', deliverableId)
-        .eq('project_id', projectId);
-    } catch {
-      // Relational row may not exist for legacy JSON-embedded deliverables
+    const { data: updatedRow, error } = await supabase
+      .from('project_deliverables')
+      .update({
+        status: 'approved',
+        approved_at: nowIso,
+        ...(approvedBy ? { approved_by: approvedBy } : {}),
+        updated_at: nowIso,
+      })
+      .eq('id', deliverableId)
+      .eq('project_id', projectId)
+      .select('*')
+      .maybeSingle();
+
+    if (error) throw error;
+    if (updatedRow) {
+      return { success: true, deliverable: mapProjectDeliverableRow(updatedRow, project.createdAt) };
     }
   }
 
-  const target = deliverables.find((d: any) => d.id === deliverableId);
-  return { success: true, deliverable: target };
+  // Compatibility for older projects that stored deliverables inside projects.metadata.
+  const { data: projectRow, error: readError } = await supabase
+    .from('projects')
+    .select('metadata')
+    .eq('id', projectId)
+    .eq('client_id', clientId)
+    .single();
+  if (readError) throw readError;
+  const metadata = projectRow.metadata && typeof projectRow.metadata === 'object' ? projectRow.metadata : {};
+  const legacy = Array.isArray(metadata.deliverables) ? metadata.deliverables : [];
+  let updatedDeliverable: any = null;
+  const deliverables = legacy.map((item: any) => {
+    if (item.id !== deliverableId) return item;
+    updatedDeliverable = { ...item, status: 'approved', approvedAt: nowIso, ...(approvedBy ? { approvedBy } : {}) };
+    return updatedDeliverable;
+  });
+  if (!updatedDeliverable) throw new Error('Deliverable not found');
+  const { error: updateError } = await supabase
+    .from('projects')
+    .update({ metadata: { ...metadata, deliverables }, updated_at: nowIso })
+    .eq('id', projectId)
+    .eq('client_id', clientId);
+  if (updateError) throw updateError;
+  return { success: true, deliverable: updatedDeliverable };
 }
 
 export async function submitDeliverableFeedbackInSupabase(
@@ -3782,22 +3792,48 @@ export async function submitDeliverableFeedbackInSupabase(
 ) {
   const project = await getClientProjectFromSupabase(supabase, clientId, projectId);
   if (!project) throw new Error('Project not found');
+  const existingDeliverable = project.deliverables.find((item: any) => item.id === deliverableId);
+  if (!existingDeliverable) throw new Error('Deliverable not found');
 
-  const deliverables = project.deliverables.map((d: any) =>
-    d.id === deliverableId
-      ? { ...d, status: 'revisions_requested', feedback: feedback.trim() }
-      : d
-  );
+  const nowIso = new Date().toISOString();
+  if (isValidUuid(deliverableId)) {
+    const { data: updatedRow, error } = await supabase
+      .from('project_deliverables')
+      .update({ status: 'revisions_requested', feedback: feedback.trim(), updated_at: nowIso })
+      .eq('id', deliverableId)
+      .eq('project_id', projectId)
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    if (updatedRow) {
+      return { success: true, deliverable: mapProjectDeliverableRow(updatedRow, project.createdAt) };
+    }
+  }
 
-  const { error } = await supabase
+  // Compatibility for older projects that stored deliverables inside projects.metadata.
+  const { data: projectRow, error: readError } = await supabase
     .from('projects')
-    .update({ deliverables, updated_at: new Date().toISOString() })
+    .select('metadata')
+    .eq('id', projectId)
+    .eq('client_id', clientId)
+    .single();
+  if (readError) throw readError;
+  const metadata = projectRow.metadata && typeof projectRow.metadata === 'object' ? projectRow.metadata : {};
+  const legacy = Array.isArray(metadata.deliverables) ? metadata.deliverables : [];
+  let updatedDeliverable: any = null;
+  const deliverables = legacy.map((item: any) => {
+    if (item.id !== deliverableId) return item;
+    updatedDeliverable = { ...item, status: 'revisions_requested', feedback: feedback.trim() };
+    return updatedDeliverable;
+  });
+  if (!updatedDeliverable) throw new Error('Deliverable not found');
+  const { error: updateError } = await supabase
+    .from('projects')
+    .update({ metadata: { ...metadata, deliverables }, updated_at: nowIso })
     .eq('id', projectId)
     .eq('client_id', clientId);
-
-  if (error) throw error;
-  const target = deliverables.find((d: any) => d.id === deliverableId);
-  return { success: true, deliverable: target };
+  if (updateError) throw updateError;
+  return { success: true, deliverable: updatedDeliverable };
 }
 
 export async function getClientTicketsFromSupabase(supabase: SupabaseClient, clientId: string) {
@@ -4070,25 +4106,32 @@ export async function getClientWebsitesFromSupabase(supabase: SupabaseClient, cl
 
   if (error) throw error;
 
-  return (data || []).map((w: any) => ({
-    id: w.id,
-    clientId: w.client_id,
-    domain: w.domain,
-    websiteName: w.domain || w.service_type || 'Managed Site',
-    url: w.domain ? (w.domain.startsWith('http') ? w.domain : `https://${w.domain}`) : '',
-    hostingPlan: w.service_type || 'Managed Hosting',
-    maintenancePlan: w.billing_interval || 'monthly',
-    status: w.service_status || 'active',
-    sslStatus: w.ssl_status,
-    sslProvider: w.ssl_provider,
-    backupFrequency: w.backup_frequency,
-    lastBackupDate: w.last_backup_date,
-    phpOrRuntimeVersion: w.php_or_runtime_version,
-    nextRenewalDate: w.next_renewal_date,
-    maintenanceNotes: w.maintenance_notes || '',
-    createdAt: w.created_at,
-    updatedAt: w.updated_at,
-  }));
+  return (data || []).map((w: any) => {
+    const metadata = w.metadata && typeof w.metadata === 'object' ? w.metadata : {};
+    const rawStatus = String(w.service_status || 'active').toLowerCase();
+    const rawSslStatus = String(metadata.sslStatus || 'Not Configured');
+    const rawBackupFrequency = String(metadata.backupFrequency || 'Manual');
+    return {
+      id: w.id,
+      clientId: w.client_id,
+      domain: w.domain || '',
+      websiteName: w.domain || w.service_type || 'Managed Site',
+      url: w.domain ? (w.domain.startsWith('http') ? w.domain : `https://${w.domain}`) : '',
+      hostingPlan: w.service_type || 'Managed Hosting',
+      maintenancePlan: w.billing_interval || 'monthly',
+      status: rawStatus === 'active' ? 'Active' : rawStatus === 'suspended' ? 'Under Maintenance' : 'Pending Migration',
+      sslStatus: rawSslStatus === 'Expiring Soon' ? 'Expiring Soon' : rawSslStatus === 'Active & Verified' || rawSslStatus === 'Active' ? 'Active & Verified' : 'Not Configured',
+      sslProvider: metadata.sslProvider || 'Not configured',
+      backupFrequency: ['Daily Automated (Offsite)', 'Weekly Automated', 'Manual'].includes(rawBackupFrequency) ? rawBackupFrequency : 'Manual',
+      lastBackupDate: metadata.lastBackupDate || 'Not recorded',
+      phpOrRuntimeVersion: metadata.phpOrRuntimeVersion || metadata.runtimeVersion || 'Managed environment',
+      nextRenewalDate: w.next_renewal_date || '',
+      maintenanceNotes: metadata.maintenanceNotes || metadata.notes || 'No additional maintenance notes recorded.',
+      isMonitoredManually: metadata.isMonitoredManually === true,
+      createdAt: w.created_at,
+      updatedAt: w.updated_at,
+    };
+  });
 }
 
 export async function getClientInvoicesFromSupabase(supabase: SupabaseClient, clientId: string) {
