@@ -930,7 +930,7 @@ portalRouter.post('/auth/forgot-password', passwordResetLimiter, async (req: Req
         // is never exposed as the visible email destination.
         const recoveryUrl = `${appUrl}/reset-password?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=recovery`;
         const emailResult = await queueAndAttemptTransactionalEmail(adminSupabase, {
-          idempotencyKey: `password-recovery:${cleanEmail}:${Math.floor(Date.now() / (15 * 60 * 1000))}`,
+          idempotencyKey: `password-recovery:${cleanEmail}:${crypto.createHash('sha256').update(data.properties.hashed_token).digest('hex').slice(0, 32)}`,
           to: cleanEmail,
           subject: 'Reset your AVIO CLOUD password',
           type: 'password_recovery',
