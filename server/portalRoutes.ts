@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { dbManager, UserProfile, decryptBankAccountNumber, maskBankAccountNumber } from './db.js';
 import { getSupabaseAdmin, getSupabaseClient, getSupabaseUserClient, getSupabaseAuthClient, isSupabasePrivilegedConfigured } from './supabase.js';
-import { authLoginLimiter, passwordResetLimiter, clientPortalLimiter, adminPortalLimiter } from './rateLimiter.js';
+import { authLoginLimiter, passwordResetLimiter, invitationLimiter, clientPortalLimiter, adminPortalLimiter } from './rateLimiter.js';
 import {
   getAdminOverviewFromSupabase,
   getAllManagementLeadsFromSupabase,
@@ -766,9 +766,7 @@ export async function handlePortalLoginRequest(
     if (authError || !authData?.session?.access_token || !authData?.session?.refresh_token || !authData.user) {
       const rawMsg = String(authError?.message || '');
       let userMsg = 'Invalid email address or password.';
-      if (/email not confirmed/i.test(rawMsg)) {
-        userMsg = 'Your email address has not been confirmed yet. Please verify your email or contact support.';
-      } else if (/too many requests|rate limit/i.test(rawMsg)) {
+      if (/too many requests|rate limit/i.test(rawMsg)) {
         userMsg = 'Too many failed login attempts. Please wait before trying again.';
       } else if (/network|fetch/i.test(rawMsg)) {
         userMsg = 'Unable to connect to authentication server. Please check your network and try again.';
@@ -992,14 +990,18 @@ portalRouter.post('/auth/forgot-password', passwordResetLimiter, async (req: Req
       message: 'If an account is associated with this email address, password recovery instructions have been sent.',
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error processing password recovery.' });
+    console.error('[PasswordRecovery] Request failed:', err?.message || err);
+    return res.status(500).json({ success: false, error: 'Password recovery is temporarily unavailable. Please try again later.' });
   }
 });
 
 // Verify invitation token
-portalRouter.get('/auth/invitation/:token', async (req: Request, res: Response) => {
+portalRouter.get('/auth/invitation/:token', invitationLimiter, async (req: Request, res: Response) => {
   try {
     const token = req.params.token;
+    if (typeof token !== 'string' || !token.trim() || token.length > 256) {
+      return res.status(400).json({ success: false, error: 'Invalid or expired invitation.' });
+    }
     const supabase = getSupabaseAdmin() || getSupabaseClient();
     if (supabase) {
       const result = await getInvitationByTokenInSupabase(supabase, token);
@@ -1028,17 +1030,18 @@ portalRouter.get('/auth/invitation/:token', async (req: Request, res: Response) 
       expiresAt: result.invitation.expiresAt,
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error validating invitation.' });
+    console.error('[InvitationVerification] Request failed:', err?.message || err);
+    return res.status(500).json({ success: false, error: 'Unable to verify this invitation. Please try again later.' });
   }
 });
 
 // Accept invitation & activate client account
-portalRouter.post('/auth/accept-invitation', async (req: Request, res: Response) => {
+portalRouter.post('/auth/accept-invitation', invitationLimiter, async (req: Request, res: Response) => {
   try {
     const token = req.body?.token || req.body?.inviteToken;
     const password = req.body?.password;
-    if (!token || !password) {
-      return res.status(400).json({ success: false, error: 'Token and new password are required.' });
+    if (typeof token !== 'string' || !token.trim() || token.length > 256 || typeof password !== 'string' || !password || password.length > 1024) {
+      return res.status(400).json({ success: false, error: 'A valid invitation token and password are required.' });
     }
 
     if (password.length < 8) {
@@ -1082,7 +1085,8 @@ portalRouter.post('/auth/accept-invitation', async (req: Request, res: Response)
       message: 'Account activated successfully. Welcome to your AVIO CLOUD client portal.',
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error activating account.' });
+    console.error('[InvitationAcceptance] Request failed:', err?.message || err);
+    return res.status(500).json({ success: false, error: 'Unable to activate this account. Please try again later or contact support.' });
   }
 });
 

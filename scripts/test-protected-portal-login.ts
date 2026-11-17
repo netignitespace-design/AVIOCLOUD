@@ -51,6 +51,13 @@ async function main() {
   check(res.body.session.refresh_token === session.refresh_token, 'refresh token is returned for persistent session refresh');
   check(!('token' in res.body), 'legacy access-token-only response is not emitted');
 
+  const unconfirmedClient = {
+    auth: { signInWithPassword: async () => ({ data: { user: null, session: null }, error: { message: 'Email not confirmed' } }) },
+  };
+  res = response();
+  await handlePortalLoginRequest({ body: { email: 'person@example.com', password: 'correct-password' } } as any, res, { authClient: unconfirmedClient, profileResolver: async () => profile } as any);
+  check(res.code === 401 && res.body.error === 'Invalid email address or password.', 'unconfirmed accounts do not reveal account existence');
+
   console.log(passed + ' protected-login checks passed.');
 }
 main().catch((error) => { console.error(error); process.exit(1); });
