@@ -1,0 +1,122 @@
+import { processResendWebhook } from '../server/emailService.js';
+
+type Row = Record<string, any>;
+
+function createMockSupabase(seed: Record<string, Row[]>) {
+  const tables = structuredClone(seed);
+  const client: any = {
+    tables,
+    from(table: string) {
+      let operation: 'select' | 'insert' | 'update' = 'select';
+      let payload: any = null;
+      const filters: Array<(row: Row) => boolean> = [];
+      const execute = () => {
+        const rows = tables[table];
+        if (!rows) return { data: null, error: { message: `Missing table ${table}` } };
+        if (operation === 'insert') {
+          const inserted = Array.isArray(payload) ? payload : [payload];
+          for (const item of inserted) rows.push({ id: item.id || `row-${rows.length + 1}`, ...item });
+          return { data: inserted, error: null };
+        }
+        const matching = rows.filter((row) => filters.every((filter) => filter(row)));
+        if (operation === 'update') {
+          matching.forEach((row) => Object.assign(row, payload));
+          return { data: matching, error: null };
+        }
+        return { data: matching.map((row) => ({ ...row })), error: null };
+      };
+      const builder: any = {
+        select() { operation = 'select'; return builder; },
+        insert(value: any) { operation = 'insert'; payload = value; return builder; },
+        update(value: any) { operation = 'update'; payload = value; return builder; },
+        eq(column: string, value: any) { filters.push((row) => row[column] === value); return builder; },
+        async maybeSingle() {
+          const result = execute();
+          return { data: Array.isArray(result.data) ? result.data[0] || null : result.data, error: result.error };
+        },
+        async single() {
+          const result = execute();
+          return { data: Array.isArray(result.data) ? result.data[0] || null : result.data, error: result.error };
+        },
+        then(resolve: (value: any) => void, reject?: (error: any) => void) {
+          try { resolve(execute()); } catch (error) { reject?.(error); }
+        },
+      };
+      return builder;
+    },
+  };
+  return client;
+}
+
+function assert(condition: boolean, message: string) {
+  if (!condition) throw new Error(`[FAIL] ${message}`);
+  console.log(`[PASS] ${message}`);
+}
+
+async function run() {
+  const supabase = createMockSupabase({
+    email_outbox: [{
+      id: 'outbox-1',
+      provider_message_id: 'resend-message-1',
+      delivery_status: 'unknown',
+      updated_at: null,
+    }],
+    email_delivery_events: [],
+  });
+
+  const delivered = await processResendWebhook(supabase, {
+    id: 'svix-delivered-1',
+    type: 'email.delivered',
+    data: { email_id: 'resend-message-1', created_at: '2026-11-17T00:00:00.000Z' },
+  });
+  assert(delivered.received && delivered.matched && !delivered.duplicate, 'Delivered event is accepted and matched to its outbox row');
+  assert(supabase.tables.email_outbox[0].delivery_status === 'delivered', 'Delivered event updates outbox delivery status');
+  assert(supabase.tables.email_delivery_events[0].email_outbox_id === 'outbox-1', 'Delivery event persists the matching outbox foreign key');
+
+  const delayed = await processResendWebhook(supabase, {
+    id: 'svix-delayed-1',
+    type: 'email.delivery_delayed',
+    data: { email_id: 'resend-message-1', created_at: '2026-11-17T00:01:00.000Z' },
+  });
+  assert(delayed.matched && supabase.tables.email_outbox[0].delivery_status === 'delivered', 'Delayed event cannot downgrade a delivered message');
+
+  const bounced = await processResendWebhook(supabase, {
+    id: 'svix-bounced-1',
+    type: 'email.bounced',
+    data: { email_id: 'resend-message-1', created_at: '2026-11-17T00:02:00.000Z' },
+  });
+  assert(bounced.matched && supabase.tables.email_outbox[0].delivery_status === 'bounced', 'Bounce event updates the outbox status');
+
+  const complained = await processResendWebhook(supabase, {
+    id: 'svix-complained-1',
+    type: 'email.complained',
+    data: { email_id: 'resend-message-1', created_at: '2026-11-17T00:03:00.000Z' },
+  });
+  assert(complained.matched && supabase.tables.email_outbox[0].delivery_status === 'complained', 'Complaint event takes precedence over earlier delivery states');
+
+  const countBeforeDuplicate = supabase.tables.email_delivery_events.length;
+  const duplicate = await processResendWebhook(supabase, {
+    id: 'svix-complained-1',
+    type: 'email.complained',
+    data: { email_id: 'resend-message-1', created_at: '2026-11-17T00:03:00.000Z' },
+  });
+  assert(duplicate.duplicate && supabase.tables.email_delivery_events.length === countBeforeDuplicate, 'Duplicate provider event is idempotently ignored');
+
+  let missingIdRejected = false;
+  try {
+    await processResendWebhook(supabase, {
+      type: 'email.delivered',
+      data: { email_id: 'resend-message-1' },
+    });
+  } catch {
+    missingIdRejected = true;
+  }
+  assert(missingIdRejected, 'Webhook event without verified provider event ID is rejected');
+
+  console.log('RESEND WEBHOOK DELIVERY LIFECYCLE: ALL TESTS PASSED');
+}
+
+run().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
