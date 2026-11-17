@@ -278,7 +278,7 @@ export function PortalSettings() {
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 required
-                className={`px-3 py-2 rounded-lg border text-xs ${
+                className={`w-full px-3 py-2 rounded-lg border text-xs ${
                   isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
                 }`}
               />
@@ -292,7 +292,7 @@ export function PortalSettings() {
                 required
                 minLength={8}
                 placeholder="Min 8 chars"
-                className={`px-3 py-2 rounded-lg border text-xs ${
+                className={`w-full px-3 py-2 rounded-lg border text-xs ${
                   isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
                 }`}
               />
@@ -305,7 +305,7 @@ export function PortalSettings() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
                 minLength={8}
-                className={`px-3 py-2 rounded-lg border text-xs ${
+                className={`w-full px-3 py-2 rounded-lg border text-xs ${
                   isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
                 }`}
               />
