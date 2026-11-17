@@ -449,6 +449,7 @@ async function runTests() {
 
   let passed = 0;
   let failed = 0;
+  let previousResendKey: string | undefined;
 
   function assert(condition: boolean, title: string, detail?: string) {
     if (condition) {
@@ -739,7 +740,7 @@ async function runTests() {
     );
 
     // Keep this route test offline: verify outbox queueing without sending a real email.
-    var previousResendKey = process.env.RESEND_API_KEY;
+    previousResendKey = process.env.RESEND_API_KEY;
     process.env.RESEND_API_KEY = '';
 
     // HTTP Invite does NOT mark lead 'won'
