@@ -4529,7 +4529,21 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
 // POST /api/portal/admin/affiliates/:id/archive: Archive an affiliate partner
 portalRouter.post('/admin/affiliates/:id/archive', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    return res.status(409).json({ success: false, error: 'Archive is disabled until the Supabase archive-state migration is implemented.' });
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
+    const { data: affiliate, error: fetchError } = await supabase.from('affiliates')
+      .select('id, status, archived_at')
+      .eq('id', req.params.id)
+      .maybeSingle();
+    if (fetchError) throw fetchError;
+    if (!affiliate) return res.status(404).json({ success: false, error: 'Affiliate not found.' });
+    if (affiliate.archived_at) return res.status(200).json({ success: true, message: 'Affiliate is already archived.' });
+    const { error: updateError } = await supabase.from('affiliates')
+      .update({ archived_at: new Date().toISOString(), archived_from_status: affiliate.status, updated_at: new Date().toISOString() })
+      .eq('id', affiliate.id)
+      .is('archived_at', null);
+    if (updateError) throw updateError;
+    return res.status(200).json({ success: true, message: 'Affiliate archived. Financial and referral history has been retained.' });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Affiliate archive action failed.' });
   }
@@ -4538,9 +4552,25 @@ portalRouter.post('/admin/affiliates/:id/archive', requirePortalAuth, requireAdm
 // POST /api/portal/admin/affiliates/:id/restore: Restore an archived affiliate partner
 portalRouter.post('/admin/affiliates/:id/restore', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    return res.status(409).json({ success: false, error: 'Restore is disabled until the Supabase archive-state migration is implemented.' });
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
+    const { data: affiliate, error: fetchError } = await supabase.from('affiliates')
+      .select('id, archived_at, archived_from_status')
+      .eq('id', req.params.id)
+      .maybeSingle();
+    if (fetchError) throw fetchError;
+    if (!affiliate) return res.status(404).json({ success: false, error: 'Affiliate not found.' });
+    if (!affiliate.archived_at) return res.status(200).json({ success: true, message: 'Affiliate is not archived.' });
+    const restoreStatus = ['Pending', 'Approved', 'Rejected', 'Suspended'].includes(affiliate.archived_from_status)
+      ? affiliate.archived_from_status
+      : 'Pending';
+    const { error: updateError } = await supabase.from('affiliates')
+      .update({ archived_at: null, archived_from_status: null, status: restoreStatus, updated_at: new Date().toISOString() })
+      .eq('id', affiliate.id);
+    if (updateError) throw updateError;
+    return res.status(200).json({ success: true, message: 'Affiliate restored successfully.', affiliate: { id: affiliate.id, status: restoreStatus, archived: false } });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Affiliate archive action failed.' });
+    return res.status(500).json({ success: false, error: err.message || 'Affiliate restore action failed.' });
   }
 });
 
