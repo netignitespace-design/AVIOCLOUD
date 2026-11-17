@@ -1,7 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { dbManager, UserProfile, decryptBankAccountNumber, maskBankAccountNumber } from './db.js';
-import { getSupabaseAdmin, getSupabaseClient, getSupabaseUserClient, isSupabasePrivilegedConfigured } from './supabase.js';
+import { getSupabaseAdmin, getSupabaseClient, getSupabaseUserClient, getSupabaseAuthClient, isSupabasePrivilegedConfigured } from './supabase.js';
 import { authLoginLimiter, passwordResetLimiter, clientPortalLimiter, adminPortalLimiter } from './rateLimiter.js';
 import {
   getAdminOverviewFromSupabase,
@@ -839,16 +839,23 @@ export async function resolveVerifiedPasswordChangeAuthUuid(
 export async function handleChangePasswordRequest(
   req: AuthenticatedRequest,
   res: Response,
-  deps?: { supabaseAdmin?: any; verifyClient?: any }
+  deps?: { supabaseAdmin?: any; verifyClient?: any; passwordVerifier?: any }
 ) {
   try {
-    const { newPassword } = req.body || {};
+    const { currentPassword, newPassword } = req.body || {};
+    if (typeof currentPassword !== 'string' || !currentPassword) {
+      return res.status(400).json({ success: false, error: 'Current password is required.' });
+    }
     if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 8) {
       return res.status(400).json({ success: false, error: 'New password must be at least 8 characters long.' });
+    }
+    if (currentPassword === newPassword) {
+      return res.status(400).json({ success: false, error: 'New password must be different from your current password.' });
     }
 
     const supabaseAdmin = deps && 'supabaseAdmin' in deps ? deps.supabaseAdmin : getSupabaseAdmin();
     const verifyClient = (deps && 'verifyClient' in deps ? deps.verifyClient : undefined) || supabaseAdmin || getSupabaseClient();
+    const passwordVerifier = deps && 'passwordVerifier' in deps ? deps.passwordVerifier : getSupabaseAuthClient();
 
     const targetAuthUserId = await resolveVerifiedPasswordChangeAuthUuid(req.clientUser, req.token, verifyClient);
     if (!targetAuthUserId) {
@@ -858,22 +865,37 @@ export async function handleChangePasswordRequest(
       });
     }
 
-    if (supabaseAdmin) {
-      const { error } = await supabaseAdmin.auth.admin.updateUserById(targetAuthUserId, {
-        password: newPassword,
+    if (!supabaseAdmin || !passwordVerifier) {
+      return res.status(503).json({
+        success: false,
+        error: 'Password changes are temporarily unavailable. Please use password recovery or contact support.',
       });
-      if (error) {
-        return res.status(400).json({ success: false, error: error.message });
-      }
-      return res.status(200).json({ success: true, message: 'Password updated successfully.' });
     }
 
-    return res.status(503).json({
-      success: false,
-      error: 'Supabase administrative service is not configured on the server. Please use password reset.',
+    const email = typeof req.clientUser?.email === 'string' ? req.clientUser.email.trim().toLowerCase() : '';
+    if (!email || typeof passwordVerifier.auth?.signInWithPassword !== 'function') {
+      return res.status(503).json({ success: false, error: 'Password verification is temporarily unavailable.' });
+    }
+
+    // Use a fresh, non-persistent anon client so checking credentials cannot overwrite
+    // the caller's browser session or mutate a shared server-side Supabase client.
+    const { data: verifiedAuth, error: verifyError } = await passwordVerifier.auth.signInWithPassword({
+      email,
+      password: currentPassword,
     });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error updating password.' });
+    if (verifyError || verifiedAuth?.user?.id !== targetAuthUserId) {
+      return res.status(401).json({ success: false, error: 'Current password is incorrect.' });
+    }
+
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(targetAuthUserId, {
+      password: newPassword,
+    });
+    if (error) {
+      return res.status(400).json({ success: false, error: 'Unable to update password. Please try again.' });
+    }
+    return res.status(200).json({ success: true, message: 'Password updated successfully.' });
+  } catch {
+    return res.status(500).json({ success: false, error: 'Error updating password.' });
   }
 }
 
