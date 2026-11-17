@@ -4,6 +4,7 @@ import { SEOHead } from '../components/SEOHead';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Shield, Info } from 'lucide-react';
 import { isClientSupabaseConfigured } from '../lib/supabase';
+import { getSafePortalDestination } from '../lib/portalDestination.js';
 
 export function LoginPage() {
   const { user, login, logout, requestPasswordReset, isLoading: authLoading } = usePortalAuth();
@@ -40,12 +41,13 @@ export function LoginPage() {
   // Check invitation if invite_token exists
   useEffect(() => {
     if (!inviteToken) return;
+    const token = inviteToken;
 
     async function verifyInvite() {
       try {
         setIsCheckingInvite(true);
         setInviteError(null);
-        const res = await fetch(`/api/portal/auth/invitation/${inviteToken}`);
+        const res = await fetch(`/api/portal/auth/invitation/${encodeURIComponent(token)}`);
         const data = await res.json();
 
         if (res.ok && data.success) {
@@ -68,30 +70,21 @@ export function LoginPage() {
     verifyInvite();
   }, [inviteToken]);
 
-  // Helper to determine safe, role-verified redirect destination for Client Login
+  // Existing sessions must never interrupt invitation activation. The invitation
+  // is a separate, token-authorized flow and may be opened in an admin's browser.
   const getSafeDestination = (
     role: 'client' | 'admin' | 'pending' | 'affiliate' | 'none',
     availableRoles?: Array<'admin' | 'client' | 'affiliate'>
-  ) => {
-    const isClient = role === 'client' || Boolean(availableRoles?.includes('client'));
-    if (!isClient) {
-      return '/access-denied';
-    }
-    if (role === 'none') {
-      return '/access-denied';
-    }
-    if (returnUrl && returnUrl.startsWith('/portal')) {
-      return returnUrl;
-    }
-    return '/portal';
-  };
+  ) => getSafePortalDestination(role, availableRoles, returnUrl);
 
-  // If already logged in, redirect user to their authorized destination
+  // Only redirect an existing session during ordinary sign-in, never while
+  // validating or activating a client invitation.
   useEffect(() => {
+    if (inviteToken) return;
     if (user && !authLoading) {
       navigate(getSafeDestination(user.role, user.availableRoles));
     }
-  }, [user, authLoading, navigate]);
+  }, [user, authLoading, navigate, inviteToken, returnUrl]);
 
   const handleActivateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -300,6 +293,18 @@ export function LoginPage() {
                       </div>
                     )}
 
+                    {user && user.email?.trim().toLowerCase() !== invitationInfo.email.trim().toLowerCase() && (
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        className="mb-4 p-3 rounded-xl text-xs leading-relaxed flex items-start gap-2 bg-[#35577D]/10 border border-[#35577D]/20 text-[#35577D] dark:text-[#AAB7C7]"
+                      >
+                        <Info className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>
+                          This browser is currently signed in to a different AVIO CLOUD account. Completing this invitation will switch this browser to the invited client account. Your existing account will remain unchanged. Use a separate private window to keep that session open.
+                        </span>
+                      </div>
+                    )}
                     <form onSubmit={handleActivateAccount} className="flex flex-col gap-4">
                       {/* Email (Readonly) */}
                       <div className="flex flex-col gap-1.5">
