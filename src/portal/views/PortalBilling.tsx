@@ -508,7 +508,7 @@ export function PortalBilling() {
                 <div className="flex flex-col">
                   <span className="font-semibold">{doc.title}</span>
                   <span className={`text-[11px] ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-                    {doc.type} · {doc.fileSize} · {doc.uploadDate}
+                    {doc.type} · {doc.fileSize} · {new Date(doc.uploadDate).toLocaleDateString('en-ZA')}
                   </span>
                 </div>
               </div>
