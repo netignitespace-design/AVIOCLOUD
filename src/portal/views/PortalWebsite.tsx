@@ -93,10 +93,10 @@ export function PortalWebsite() {
         </p>
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
           <button
-            onClick={() => navigate('/management')}
+            onClick={() => navigate('/portal/services')}
             className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#F5F5F5] dark:text-[#090909] text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
           >
-            Explore Management Plans
+            Explore Services
           </button>
           <button
             onClick={() => navigate('/portal/support')}
