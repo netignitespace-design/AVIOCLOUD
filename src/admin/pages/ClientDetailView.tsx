@@ -166,7 +166,7 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
       jpeg: 'image/jpeg',
       png: 'image/png',
     };
-    const mimeType = file.type || mimeByExtension[extension];
+    const mimeType = file.type && file.type !== 'application/octet-stream' ? file.type : mimeByExtension[extension];
     if (!mimeType) {
       setDocumentUploadError('This file type is not supported.');
       event.target.value = '';
