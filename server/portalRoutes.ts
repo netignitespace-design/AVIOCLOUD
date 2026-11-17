@@ -45,6 +45,7 @@ import {
   addTicketReplyInSupabase,
   getClientWebsitesFromSupabase,
   getClientManagementServicesFromSupabase,
+  updateClientProfileInSupabase,
   getClientInvoicesFromSupabase,
   declineManagementLeadInSupabase,
   deleteManagementLeadInSupabase,
@@ -474,6 +475,8 @@ export async function resolvePortalUserProfile(
     (primaryRole === 'affiliate' && (affiliateId || userId)) ||
     userId;
 
+  const notificationPreferences = clientProfile?.metadata?.notificationsEnabled || {};
+
   return {
     id: primaryId,
     authUserId: userId,
@@ -492,10 +495,10 @@ export async function resolvePortalUserProfile(
     affiliateCode,
     avatarInitials: fullName.slice(0, 2).toUpperCase(),
     notificationsEnabled: {
-      projectMilestones: true,
-      supportReplies: true,
-      invoices: true,
-      maintenanceNotices: true,
+      projectMilestones: typeof notificationPreferences.projectMilestones === 'boolean' ? notificationPreferences.projectMilestones : true,
+      supportReplies: typeof notificationPreferences.supportReplies === 'boolean' ? notificationPreferences.supportReplies : true,
+      invoices: typeof notificationPreferences.invoices === 'boolean' ? notificationPreferences.invoices : true,
+      maintenanceNotices: typeof notificationPreferences.maintenanceNotices === 'boolean' ? notificationPreferences.maintenanceNotices : true,
     },
     createdAt: clientProfile?.created_at || adminRecord?.created_at || sbUser.created_at || new Date().toISOString(),
   };
@@ -920,20 +923,47 @@ portalRouter.post('/auth/change-password', requirePortalAuth, async (req: Authen
   return handleChangePasswordRequest(req, res);
 });
 
-portalRouter.post('/auth/profile', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/auth/profile', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { fullName, businessName, phone, notificationsEnabled } = req.body || {};
-    const updatedUser = dbManager.updateProfile(req.clientUser!.id, {
-      fullName,
-      businessName,
-      phone,
-      notificationsEnabled,
-    });
+    if (fullName !== undefined && (typeof fullName !== 'string' || !fullName.trim() || fullName.trim().length > 120)) {
+      return res.status(400).json({ success: false, error: 'Enter a valid full name (maximum 120 characters).' });
+    }
+    if (businessName !== undefined && (typeof businessName !== 'string' || businessName.trim().length > 180)) {
+      return res.status(400).json({ success: false, error: 'Business name must be 180 characters or fewer.' });
+    }
+    if (phone !== undefined && (typeof phone !== 'string' || phone.trim().length > 40)) {
+      return res.status(400).json({ success: false, error: 'Phone number must be 40 characters or fewer.' });
+    }
+    if (notificationsEnabled !== undefined) {
+      const keys = ['projectMilestones', 'supportReplies', 'invoices', 'maintenanceNotices'];
+      if (!notificationsEnabled || keys.some((key) => typeof notificationsEnabled[key] !== 'boolean')) {
+        return res.status(400).json({ success: false, error: 'Notification preferences are invalid.' });
+      }
+    }
 
+    const updates = { fullName, businessName, phone, notificationsEnabled };
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const clientId = getTargetClientId(req.clientUser!);
+      const updatedProfile = await updateClientProfileInSupabase(supabase, clientId, updates);
+      if (!updatedProfile) {
+        return res.status(404).json({ success: false, error: 'Client profile not found.' });
+      }
+      const updatedUser = {
+        ...req.clientUser!,
+        fullName: updatedProfile.contact_name || req.clientUser!.fullName,
+        businessName: updatedProfile.business_name || req.clientUser!.businessName,
+        phone: updatedProfile.phone || '',
+        notificationsEnabled: updatedProfile.metadata?.notificationsEnabled || req.clientUser!.notificationsEnabled,
+      };
+      return res.status(200).json({ success: true, user: updatedUser });
+    }
+
+    const updatedUser = dbManager.updateProfile(req.clientUser!.id, updates);
     if (!updatedUser) {
       return res.status(404).json({ success: false, error: 'User profile not found.' });
     }
-
     return res.status(200).json({ success: true, user: updatedUser });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error updating profile.' });
