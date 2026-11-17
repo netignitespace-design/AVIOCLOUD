@@ -28,7 +28,7 @@ import { createAutomatedFollowupInSupabase, runFollowupAutomationsAndReminders, 
 import { registerPaystackRoutes } from './paystackRoutes.js';
 import { paystackConfigService } from './paystackConfigService.js';
 import { paystackPaymentGateway } from './paystackPaymentGateway.js';
-import { queueAndAttemptTransactionalEmail, processEmailOutbox, processResendWebhook } from './emailService.js';
+import { queueAndAttemptTransactionalEmail, processEmailOutbox, processResendWebhook, escapeEmailHtml } from './emailService.js';
 import {
   CANONICAL_LEAD_COLUMNS,
   CanonicalLeadRow,
