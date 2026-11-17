@@ -925,16 +925,26 @@ portalRouter.post('/auth/forgot-password', passwordResetLimiter, async (req: Req
             error: 'Too many recovery requests. Please wait a few moments before trying again.',
           });
         }
-      } else if (data?.properties?.action_link) {
-        await queueAndAttemptTransactionalEmail(adminSupabase, {
+      } else if (data?.properties?.hashed_token) {
+        // Send users directly to our branded domain. The browser exchanges this
+        // one-time token hash for a recovery session; the Supabase project URL
+        // is never exposed as the visible email destination.
+        const recoveryUrl = `${appUrl}/reset-password?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=recovery`;
+        const emailResult = await queueAndAttemptTransactionalEmail(adminSupabase, {
           idempotencyKey: `password-recovery:${cleanEmail}:${Math.floor(Date.now() / (15 * 60 * 1000))}`,
           to: cleanEmail,
           subject: 'Reset your AVIO CLOUD password',
           type: 'password_recovery',
-          text: `A password reset was requested for your AVIO CLOUD account. Use this secure link to continue: ${data.properties.action_link} If you did not request this, ignore this email.`,
-          html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>Password reset</h2><p>A password reset was requested for your AVIO CLOUD account.</p><p><a href="${escapeEmailHtml(data.properties.action_link)}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;text-decoration:none;border-radius:6px">Reset password</a></p><p>If you did not request this, you can ignore this email.</p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
+          text: `A password reset was requested for your AVIO CLOUD account. Use this secure link to continue: ${recoveryUrl} If you did not request this, ignore this email.`,
+          html: `<h1 style="margin:0 0 14px;font-size:24px;line-height:1.25;color:#172438;">Reset your password</h1><p style="margin:0 0 22px;">We received a request to reset the password for your AVIO CLOUD account. Use the secure button below to choose a new password.</p><p style="margin:26px 0;"><a href="${escapeEmailHtml(recoveryUrl)}" style="display:inline-block;padding:13px 22px;background:#172438;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:700;">Reset password</a></p><p style="margin:0;font-size:13px;color:#68778a;">This link is single-use and will expire. If you did not request a password reset, you can safely ignore this email.</p>`,
           metadata: { purpose: 'password_recovery' },
         });
+        if (!emailResult.sent) {
+          console.error('[PasswordRecoveryEmail] Branded recovery email was queued but not immediately delivered.', {
+            queued: emailResult.queued,
+            sent: emailResult.sent,
+          });
+        }
       }
     } else if (supabase) {
       // Non-privileged fallback retains Supabase's built-in recovery delivery outside production.
