@@ -5,6 +5,7 @@ const service = fs.readFileSync('server/supabasePortalService.ts', 'utf8');
 const routes = fs.readFileSync('server/portalRoutes.ts', 'utf8');
 const supportUi = fs.readFileSync('src/portal/views/PortalSupport.tsx', 'utf8');
 const websiteUi = fs.readFileSync('src/portal/views/PortalWebsite.tsx', 'utf8');
+const billingUi = fs.readFileSync('src/portal/views/PortalBilling.tsx', 'utf8');
 
 // Database constraints use canonical lower-case values; the portal displays friendly labels.
 for (const [dbValue, uiValue] of [
