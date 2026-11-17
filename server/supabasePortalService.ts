@@ -2589,24 +2589,19 @@ export async function inviteClientRecordInSupabase(
   if (cErr) throw cErr;
   if (!client) throw new NotFoundError('Client record not found.');
 
+  if (client.user_id || String(client.status || '').toLowerCase() === 'active') {
+    throw new ConflictError('This client already has an active portal account. Do not issue another invitation.');
+  }
+
   const actorCtx = await resolveAdminActorContext(supabase, adminUser);
-  const token = `inv_${crypto.randomBytes(24).toString('hex')}`;
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-
-  const { data: invRow, error: invErr } = await supabase
-    .from('client_invitations')
-    .insert({
-      client_id: client.id,
-      email: client.email.toLowerCase().trim(),
-      invitation_token: token,
-      status: 'pending',
-      expires_at: expiresAt,
-      created_by: actorCtx.adminUserId,
-    })
-    .select(CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS)
-    .single();
-
-  if (invErr) throw invErr;
+  const invitation = await getOrCreatePendingClientInvitation(
+    supabase,
+    client.id,
+    client.email,
+    actorCtx.adminUserId
+  );
+  const token = invitation.token;
+  const expiresAt = invitation.expiresAt;
 
   await supabase
     .from('client_profiles')
@@ -2621,7 +2616,7 @@ export async function inviteClientRecordInSupabase(
     action: 'CLIENT_INVITATION_ISSUED',
     description: `Issued portal invitation to ${client.email}`,
     category: 'crm',
-    metadata: { clientId, invitationId: invRow?.id || null, expiresAt },
+    metadata: { clientId, invitationId: invitation.id, expiresAt, reused: invitation.reused },
     actor: adminUser,
   });
 
