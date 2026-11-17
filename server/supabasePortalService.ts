@@ -4193,6 +4193,19 @@ export async function getClientInvoicesFromSupabase(supabase: SupabaseClient, cl
   return (data || []).map((i: any) => toSupabaseInvoiceDTO(i));
 }
 
+export async function getClientPaymentsFromSupabase(supabase: SupabaseClient, clientId: string) {
+  const { data, error } = await supabase
+    .from('payments')
+    .select('*, client_profiles(business_name), invoices(invoice_number)')
+    .eq('client_id', clientId)
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return (data || [])
+    .map((payment: any) => formatSupabasePaymentRecord(payment))
+    .filter((payment: any) => payment && ['Completed', 'Refunded', 'Disputed'].includes(payment.status));
+}
+
 export async function getInvoiceByIdFromSupabase(supabase: SupabaseClient, id: string) {
   const cleanId = String(id || '').trim();
   if (!cleanId) return null;
