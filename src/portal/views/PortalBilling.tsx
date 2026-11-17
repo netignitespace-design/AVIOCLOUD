@@ -74,21 +74,61 @@ export function PortalBilling() {
     const params = new URLSearchParams(window.location.search);
     const paystackStatus = params.get('paystack_checkout');
     const reference = params.get('reference') || params.get('trxref');
+    const invoiceId = params.get('invoice_id');
 
     if (paystackStatus === 'callback' || (reference && !paystackStatus)) {
-      setCheckoutNotice({
-        type: 'success',
-        message: reference
-          ? `Paystack returned your session (${reference}). Payment is being confirmed securely; your invoice will update after the verified Paystack webhook is processed.`
-          : 'Paystack returned your session. Payment is being confirmed securely; your invoice will update after the verified Paystack webhook is processed.',
-      });
-      // The signed Paystack webhook is the authoritative settlement path. Do not
-      // call an unregistered browser verification endpoint or mark payment as paid here.
-      if (token) void fetchBillingData();
-      try {
-        window.history.replaceState({}, document.title, window.location.pathname);
-      } catch {
-        // Ignore history update errors in iframe environments.
+      if (reference) {
+        setCheckoutNotice({
+          type: 'success',
+          message: `Verifying Paystack transaction (${reference}) and reconciling invoice balance...`,
+        });
+
+        // Verify with Paystack server-side; the handler enforces invoice ownership and idempotent settlement.
+        if (token) {
+          fetch('/api/portal/payments/paystack/verify', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ reference, invoiceId: invoiceId || undefined }),
+          })
+            .then(async (res) => {
+              const data = await res.json();
+              if (res.ok && data.success) {
+                setCheckoutNotice({
+                  type: 'success',
+                  message: data.duplicate
+                    ? 'Payment verified. Transaction was already reconciled and recorded on your statement.'
+                    : 'Payment verified successfully via Paystack. Your financial statement and receipts are updated.',
+                });
+                fetchBillingData();
+              } else {
+                setCheckoutNotice({
+                  type: 'error',
+                  message: data.error || 'Payment verification failed with Paystack gateway.',
+                });
+              }
+            })
+            .catch((err) => {
+              setCheckoutNotice({
+                type: 'error',
+                message: err.message || 'Error communicating with Paystack verification endpoint.',
+              });
+            })
+            .finally(() => {
+              try {
+                window.history.replaceState({}, document.title, window.location.pathname);
+              } catch {
+                // Ignore history update errors in iframe environments
+              }
+            });
+        }
+      } else {
+        setCheckoutNotice({
+          type: 'success',
+          message: 'Payment completed. Financial statements and official receipts update upon verified gateway confirmation.',
+        });
       }
     } else if (paystackStatus === 'test_pending') {
       setCheckoutNotice({
