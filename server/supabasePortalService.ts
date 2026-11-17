@@ -5934,6 +5934,38 @@ export async function processAffiliatePayoutEftInSupabase(
   const totalPayoutCents = Number(rpcRes.total_amount_cents ?? 0);
 
   if (!rpcRes.duplicate) {
+    // The SQL payout function intentionally stores only a masked bank snapshot.
+    // Account numbers are encrypted at rest by the application, so correct the
+    // snapshot using the shared decrypt-and-mask helper (never persist plaintext).
+    try {
+      const { data: affiliateRow, error: affiliateReadError } = await supabase
+        .from('affiliates')
+        .select('banking_details, full_name')
+        .eq('id', affiliateId)
+        .maybeSingle();
+      if (affiliateReadError) throw affiliateReadError;
+      const bank = affiliateRow?.banking_details && typeof affiliateRow.banking_details === 'object'
+        ? affiliateRow.banking_details : {};
+      const rawAccount = String(bank.accountNumber || bank.account_number || '');
+      const snapshot = {
+        bankName: bank.bankName || bank.bank_name || 'South African EFT',
+        accountHolder: bank.accountHolder || bank.account_holder || affiliateRow?.full_name || '',
+        accountNumberMasked: maskBankAccountNumber(rawAccount),
+        branchCode: bank.branchCode || bank.branch_code || '',
+        accountType: bank.accountType || bank.account_type || '',
+      };
+      const { data: payoutRow, error: payoutReadError } = await supabase
+        .from('affiliate_payouts').select('banking_snapshot').eq('id', rpcRes.payout_id).maybeSingle();
+      if (payoutReadError) throw payoutReadError;
+      const existingSnapshot = payoutRow?.banking_snapshot && typeof payoutRow.banking_snapshot === 'object'
+        ? payoutRow.banking_snapshot : {};
+      const { error: snapshotError } = await supabase.from('affiliate_payouts')
+        .update({ banking_snapshot: { ...existingSnapshot, ...snapshot } })
+        .eq('id', rpcRes.payout_id);
+      if (snapshotError) throw snapshotError;
+    } catch (snapshotError: any) {
+      console.error('Affiliate payout completed, but masked bank snapshot enrichment failed:', snapshotError?.message || snapshotError);
+    }
     try {
       await createNotificationInSupabase(supabase, {
         affiliateId,
