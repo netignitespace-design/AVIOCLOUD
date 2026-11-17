@@ -1,13 +1,10 @@
 name: AVIO CLOUD CI
 
 on:
-  push:
-    branches:
-      - main
-      - feature/avio-email-onboarding
   pull_request:
     branches:
       - main
+  workflow_dispatch:
 
 jobs:
   validate:
