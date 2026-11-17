@@ -6,7 +6,7 @@ import { Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Shield, Info } from 'l
 import { isClientSupabaseConfigured } from '../lib/supabase';
 
 export function LoginPage() {
-  const { user, login, logout, updateUser, requestPasswordReset, isLoading: authLoading } = usePortalAuth();
+  const { user, login, logout, requestPasswordReset, isLoading: authLoading } = usePortalAuth();
   const { navigate, getSearchParam } = useRouter();
 
   const returnUrl = getSearchParam('redirect');
@@ -28,6 +28,7 @@ export function LoginPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [activationSuccess, setActivationSuccess] = useState(false);
+  const [activationRequiresLogin, setActivationRequiresLogin] = useState(false);
 
   // Forgot password modal state
   const [resetModalOpen, setResetModalOpen] = useState(false);
@@ -94,6 +95,11 @@ export function LoginPage() {
 
   const handleActivateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
+    const invitedEmail = invitationInfo?.email;
+    if (!invitedEmail) {
+      setErrorMessage('Invitation details are not available. Please reload the invitation link.');
+      return;
+    }
     if (!password || password.length < 8) {
       setErrorMessage('Password must be at least 8 characters long.');
       return;
@@ -121,13 +127,24 @@ export function LoginPage() {
         throw new Error(data.error || 'Failed to activate account.');
       }
 
+      // Establish the browser's own Supabase session. Account creation and
+      // session creation are separate operations; never persist a placeholder.
+      const signInResult = await login(invitedEmail, password);
       setActivationSuccess(true);
-      updateUser(data.user);
-      localStorage.setItem('avio_portal_token', data.token);
 
-      setTimeout(() => {
-        navigate('/portal');
-      }, 1500);
+      if (signInResult.success) {
+        setActivationRequiresLogin(false);
+        setTimeout(() => {
+          navigate('/portal');
+        }, 1500);
+      } else {
+        setActivationRequiresLogin(true);
+        setEmail(invitedEmail);
+        setPassword('');
+        setTimeout(() => {
+          navigate('/login');
+        }, 3500);
+      }
     } catch (err: any) {
       setErrorMessage(err.message || 'Error activating account.');
     } finally {
@@ -254,7 +271,9 @@ export function LoginPage() {
                     <div className="space-y-1">
                       <h2 className="text-xl font-bold text-[#171717] dark:text-[#F1F4F8]">Account Activated</h2>
                       <p className="text-xs text-[#666666] dark:text-[#AAB7C7] leading-relaxed">
-                        Welcome to AVIO CLOUD! Redirecting you into your client portal...
+                        {activationRequiresLogin
+                          ? 'Your account is activated. Sign in with your new password to access the client portal.'
+                          : 'Welcome to AVIO CLOUD! Redirecting you into your client portal...'}
                       </p>
                     </div>
                     <Loader2 className="w-4 h-4 animate-spin opacity-50 mt-2" />

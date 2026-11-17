@@ -1023,27 +1023,14 @@ portalRouter.post('/auth/accept-invitation', async (req: Request, res: Response)
         // non-fatal
       }
 
-      let sessionToken = 'sb_session_token';
-      const clientSupabase = getSupabaseClient() || supabaseAdmin;
-      if (clientSupabase && result.user && result.user.email) {
-        try {
-          const { data: signInData } = await clientSupabase.auth.signInWithPassword({
-            email: result.user.email.toLowerCase(),
-            password,
-          });
-          if (signInData?.session?.access_token) {
-            sessionToken = signInData.session.access_token;
-          }
-        } catch (signInErr) {
-          console.warn('Notice acquiring Supabase session on invitation acceptance:', signInErr);
-        }
-      }
-
+      // The browser must establish its own Supabase Auth session through the
+      // public client. Never return a placeholder or server-side token when
+      // automatic sign-in has not actually succeeded.
       return res.status(200).json({
         success: true,
         user: result.user,
-        token: sessionToken,
-        message: 'Account activated successfully. Welcome to your AVIO CLOUD client portal.',
+        sessionCreated: false,
+        message: 'Account activated successfully. Sign in with your new password to continue.',
       });
     }
 
