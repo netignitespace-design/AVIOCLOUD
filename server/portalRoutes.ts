@@ -165,6 +165,37 @@ export async function resolvePortalUserProfile(
   const ilikeEmail = cleanEmail ? escapeIlikePattern(cleanEmail) : '';
   const userId = sbUser.id;
 
+  // Resolve direct role memberships concurrently. The old flow queried admin,
+  // client and affiliate tables one after another on every authenticated API
+  // request, adding multiple database round trips to every portal screen.
+  const lookupRoleRecord = async (table: string, columns: string, field: string, value: string, caseInsensitive = false) => {
+    try {
+      let query = supabase.from(table).select(columns);
+      query = caseInsensitive ? query.ilike(field, value) : query.eq(field, value);
+      return await query.maybeSingle();
+    } catch (error) {
+      return { data: null, error };
+    }
+  };
+
+  const [adminDirectLookup, clientDirectLookup, affiliateDirectLookup] = supabase
+    ? await Promise.all([
+        lookupRoleRecord('admin_users', 'id, user_id, email, full_name, role, is_active', 'user_id', userId),
+        lookupRoleRecord('client_profiles', '*', 'user_id', userId),
+        lookupRoleRecord('affiliates', '*', 'user_id', userId),
+      ])
+    : [{ data: null }, { data: null }, { data: null }];
+
+  // Email fallback is only needed for legacy/unlinked rows. Run those lookups
+  // together too, while retaining the existing ownership-conflict checks.
+  const [adminEmailLookup, clientEmailLookup, affiliateEmailLookup] = supabase && cleanEmail
+    ? await Promise.all([
+        adminDirectLookup?.data ? Promise.resolve({ data: null }) : lookupRoleRecord('admin_users', 'id, user_id, email, full_name, role, is_active', 'email', ilikeEmail, true),
+        clientDirectLookup?.data ? Promise.resolve({ data: null }) : lookupRoleRecord('client_profiles', '*', 'email', ilikeEmail, true),
+        affiliateDirectLookup?.data ? Promise.resolve({ data: null }) : lookupRoleRecord('affiliates', '*', 'email', ilikeEmail, true),
+      ])
+    : [{ data: null }, { data: null }, { data: null }];
+
   // 1. Authoritative check: Administrator in public.admin_users
   // Rule: Match auth.uid() against admin_users.user_id, require is_active = true, verify authorized role
   let adminRecord: any = null;
@@ -174,21 +205,13 @@ export async function resolvePortalUserProfile(
 
   if (supabase) {
     try {
-      const { data: directAdmin } = await supabase
-        .from('admin_users')
-        .select('id, user_id, email, full_name, role, is_active')
-        .eq('user_id', userId)
-        .maybeSingle();
+      const directAdmin = adminDirectLookup?.data ?? null;
 
       if (directAdmin) {
         adminRecord = directAdmin;
       } else if (cleanEmail) {
         // Case-insensitive lookup; refuse linking if an existing conflicting user_id is present
-        const { data: emailMatchedAdmin } = await supabase
-          .from('admin_users')
-          .select('id, user_id, email, full_name, role, is_active')
-          .ilike('email', ilikeEmail)
-          .maybeSingle();
+        const emailMatchedAdmin = adminEmailLookup?.data ?? null;
 
         if (emailMatchedAdmin && normalizeEmail(emailMatchedAdmin.email) === cleanEmail) {
           if (emailMatchedAdmin.user_id && emailMatchedAdmin.user_id !== userId) {
@@ -242,21 +265,13 @@ export async function resolvePortalUserProfile(
 
   if (supabase) {
     try {
-      const { data: directClient } = await supabase
-        .from('client_profiles')
-        .select('*')
-        .eq('user_id', userId)
-        .maybeSingle();
+      const directClient = clientDirectLookup?.data ?? null;
 
       if (directClient) {
         clientProfile = directClient;
       } else if (cleanEmail) {
         // Case-insensitive lookup; refuse linking if an existing conflicting user_id is present
-        const { data: emailMatchedClient } = await supabase
-          .from('client_profiles')
-          .select('*')
-          .ilike('email', ilikeEmail)
-          .maybeSingle();
+        const emailMatchedClient = clientEmailLookup?.data ?? null;
 
         if (emailMatchedClient && normalizeEmail(emailMatchedClient.email) === cleanEmail) {
           if (emailMatchedClient.user_id && emailMatchedClient.user_id !== userId) {
@@ -303,21 +318,13 @@ export async function resolvePortalUserProfile(
 
   if (supabase) {
     try {
-      const { data: directAff } = await supabase
-        .from('affiliates')
-        .select('*')
-        .eq('user_id', userId)
-        .maybeSingle();
+      const directAff = affiliateDirectLookup?.data ?? null;
 
       if (directAff) {
         affRecord = directAff;
       } else if (cleanEmail) {
         // Case-insensitive lookup; refuse linking if an existing conflicting user_id is present
-        const { data: emailMatchedAff } = await supabase
-          .from('affiliates')
-          .select('*')
-          .ilike('email', ilikeEmail)
-          .maybeSingle();
+        const emailMatchedAff = affiliateEmailLookup?.data ?? null;
 
         if (emailMatchedAff && normalizeEmail(emailMatchedAff.email) === cleanEmail) {
           if (emailMatchedAff.user_id && emailMatchedAff.user_id !== userId) {
