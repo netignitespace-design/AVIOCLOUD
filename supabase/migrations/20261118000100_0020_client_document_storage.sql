@@ -50,8 +50,9 @@ create policy "Admins can manage client documents"
   using (public.is_admin())
   with check (public.is_admin());
 
--- Storage access is private. Clients can only read objects stored beneath their own
--- client UUID folder. All writes remain restricted to authenticated administrators.
+-- Storage access is private. Client reads require both ownership of the client
+-- folder and a visible metadata row for the exact storage object. This prevents
+-- direct Storage API access from bypassing is_visible_to_client.
 drop policy if exists "Clients and admins can read client document objects" on storage.objects;
 create policy "Clients and admins can read client document objects"
   on storage.objects
@@ -63,8 +64,12 @@ create policy "Clients and admins can read client document objects"
       public.is_admin()
       or exists (
         select 1
-        from public.client_profiles cp
-        where cp.id::text = (storage.foldername(name))[1]
+        from public.client_documents cd
+        join public.client_profiles cp on cp.id = cd.client_id
+        where cd.storage_bucket = storage.objects.bucket_id
+          and cd.storage_path = storage.objects.name
+          and cd.is_visible_to_client = true
+          and cp.id::text = (storage.foldername(storage.objects.name))[1]
           and cp.user_id = (select auth.uid())
       )
     )
