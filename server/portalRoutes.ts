@@ -408,10 +408,14 @@ export async function resolvePortalUserProfile(
     affLocal?.whatsapp ||
     '';
 
-  const rawAffiliateStatus = String(affRecord?.archived_at ? 'Archived' : affRecord?.status || affLocal?.status || '');
-  const affiliateStatus = rawAffiliateStatus
-    ? rawAffiliateStatus.charAt(0).toUpperCase() + rawAffiliateStatus.slice(1).toLowerCase()
-    : undefined;
+  const rawAffiliateStatus = String(affRecord?.archived_at ? 'Archived' : affRecord?.status || affLocal?.status || '').toLowerCase();
+  const affiliateStatus: UserProfile['affiliateStatus'] =
+    rawAffiliateStatus === 'approved' ? 'Approved'
+      : rawAffiliateStatus === 'pending' ? 'Pending'
+        : rawAffiliateStatus === 'rejected' ? 'Rejected'
+          : rawAffiliateStatus === 'suspended' ? 'Suspended'
+            : rawAffiliateStatus === 'archived' ? 'Archived'
+              : undefined;
   const affiliateId = affRecord?.id || affLocal?.id;
   const affiliateCode = affRecord?.referral_code || affLocal?.referralCode;
 
