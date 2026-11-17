@@ -6068,12 +6068,25 @@ export async function getInvitationByTokenInSupabase(supabase: SupabaseClient, t
   // Fetch client profile (canonical columns)
   let clientProfile: any = null;
   if (invRecord.client_id) {
-    const { data: client } = await supabase
+    const { data: client, error: clientError } = await supabase
       .from('client_profiles')
       .select('id, business_name, contact_name, email, phone')
       .eq('id', invRecord.client_id)
       .maybeSingle();
+    if (clientError) throw clientError;
     clientProfile = client;
+
+    // A contact email change must invalidate outstanding invitations sent to
+    // the previous address. Never provision an Auth identity from stale email.
+    if (
+      !clientProfile?.email ||
+      String(clientProfile.email).trim().toLowerCase() !== String(invRecord.email).trim().toLowerCase()
+    ) {
+      return {
+        valid: false,
+        error: 'The email address on this invitation is no longer current. Please request a new invitation.',
+      };
+    }
   }
 
   return {
