@@ -222,60 +222,72 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
     try {
       setIsLoading(true);
 
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: cleanEmail,
-        password: pass,
+      // Route credentials through AVIO's protected endpoint so the application
+      // limiter and Cloudflare edge rule are applied.
+      const response = await fetch('/api/portal/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, password: pass }),
       });
+      const result = await response.json().catch(() => null);
 
-      if (error) {
-        const rawMsg = error.message || '';
-        let userMsg = 'Invalid email address or password.';
-        if (rawMsg.includes('Invalid login credentials')) {
-          userMsg = 'Invalid email address or password. Please verify your credentials and try again.';
-        } else if (rawMsg.includes('Email not confirmed')) {
-          userMsg = 'Your email address has not been confirmed yet. Please verify your email or contact support.';
-        } else if (rawMsg.includes('Too many requests') || rawMsg.includes('rate limit')) {
-          userMsg = 'Too many failed login attempts. Please wait a few moments before trying again.';
-        } else if (rawMsg.includes('Network') || rawMsg.includes('Failed to fetch')) {
-          userMsg = 'Network error connecting to authentication server. Please check your connection.';
-        } else {
-          userMsg = rawMsg;
-        }
-        return { success: false, error: userMsg };
+      if (!response.ok || !result?.success || !result?.session?.access_token || !result?.session?.refresh_token) {
+        return {
+          success: false,
+          error: typeof result?.error === 'string'
+            ? result.error
+            : 'Invalid email address or password. Please try again.',
+        };
       }
 
-      if (data?.session?.access_token) {
-        const accessToken = data.session.access_token;
-        setToken(accessToken);
+      // Hydrate the existing browser Supabase client to preserve persistent
+      // storage and automatic refresh across reloads.
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: result.session.access_token,
+        refresh_token: result.session.refresh_token,
+      });
+      if (sessionError) {
+        await supabase.auth.signOut().catch(() => undefined);
+        return {
+          success: false,
+          error: 'Authentication succeeded, but the secure session could not be established. Please try again.',
+        };
+      }
+
+      const accessToken = result.session.access_token;
+      setToken(accessToken);
+      try {
+        localStorage.setItem(TOKEN_KEY, accessToken);
+      } catch {
+        // ignore
+      }
+
+      const profile = await fetchUserProfile(accessToken);
+      if (!profile) {
+        await supabase.auth.signOut().catch(() => undefined);
         try {
-          localStorage.setItem(TOKEN_KEY, accessToken);
+          localStorage.removeItem(TOKEN_KEY);
         } catch {
           // ignore
         }
-
-        // Fetch authoritative role & profile from database via server
-        const profile = await fetchUserProfile(accessToken);
-        if (profile) {
-          setUser(profile);
-          const hasMultipleRoles = Boolean(profile.availableRoles && profile.availableRoles.length > 1);
-          return {
-            success: true,
-            role: profile.role,
-            availableRoles: profile.availableRoles,
-            multiRole: hasMultipleRoles,
-          };
-        } else {
-          // Do NOT automatically classify unknown users as clients!
-          return {
-            success: false,
-            error: 'Failed to verify account authorization with the database. Please verify your connection or contact operations.',
-          };
-        }
+        setToken(null);
+        setUser(null);
+        return {
+          success: false,
+          error: 'Failed to verify account authorization. Please contact operations.',
+        };
       }
 
-      return { success: false, error: 'Authentication failed. Please verify your credentials.' };
-    } catch (err: any) {
-      return { success: false, error: err.message || 'Unable to connect to authentication server.' };
+      setUser(profile);
+      const hasMultipleRoles = Boolean(profile.availableRoles && profile.availableRoles.length > 1);
+      return {
+        success: true,
+        role: profile.role,
+        availableRoles: profile.availableRoles,
+        multiRole: hasMultipleRoles,
+      };
+    } catch {
+      return { success: false, error: 'Unable to connect to authentication server. Please check your connection and try again.' };
     } finally {
       setIsLoading(false);
     }

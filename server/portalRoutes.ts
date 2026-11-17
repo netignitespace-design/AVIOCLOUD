@@ -738,56 +738,65 @@ export function requireActiveClientAuth(req: AuthenticatedRequest, res: Response
 // 1. Authentication Endpoints
 // ==========================================
 
-portalRouter.post('/auth/login', authLoginLimiter, async (req: Request, res: Response) => {
+export async function handlePortalLoginRequest(
+  req: Request,
+  res: Response,
+  deps?: { authClient?: any; profileResolver?: typeof resolvePortalUserProfile }
+) {
   try {
     const { email, password } = req.body || {};
-    if (!email || !password) {
+    if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
       return res.status(400).json({ success: false, error: 'Email and password are required.' });
     }
-
-    const cleanEmail = String(email).trim().toLowerCase();
-
-    const supabase = getSupabaseAdmin() || getSupabaseClient();
-    if (!supabase) {
-      return res.status(503).json({
-        success: false,
-        error: 'Authentication is unavailable: Live Supabase credentials (SUPABASE_URL and SUPABASE_ANON_KEY) are not configured in environment variables.',
-      });
+    if (email.length > 254 || password.length > 1024) {
+      return res.status(400).json({ success: false, error: 'Invalid email address or password.' });
     }
 
-    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-      email: cleanEmail,
-      password: String(password),
+    // Use an isolated public Auth client; never mutate a shared server client session.
+    const authClient = deps && 'authClient' in deps ? deps.authClient : getSupabaseAuthClient();
+    if (!authClient || typeof authClient.auth?.signInWithPassword !== 'function') {
+      return res.status(503).json({ success: false, error: 'Authentication is temporarily unavailable. Please try again later.' });
+    }
+
+    const { data: authData, error: authError } = await authClient.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
     });
 
-    if (authError || !authData?.session || !authData.user) {
-      const rawMsg = authError?.message || '';
+    if (authError || !authData?.session?.access_token || !authData?.session?.refresh_token || !authData.user) {
+      const rawMsg = String(authError?.message || '');
       let userMsg = 'Invalid email address or password.';
-      if (rawMsg.includes('Invalid login credentials')) {
-        userMsg = 'Invalid email address or password. Please verify your credentials and try again.';
-      } else if (rawMsg.includes('Email not confirmed')) {
+      if (/email not confirmed/i.test(rawMsg)) {
         userMsg = 'Your email address has not been confirmed yet. Please verify your email or contact support.';
-      } else if (rawMsg.includes('Too many requests') || rawMsg.includes('rate limit')) {
-        userMsg = 'Too many failed login attempts. Please wait a few moments before trying again.';
-      } else if (rawMsg.includes('Network') || rawMsg.includes('fetch')) {
+      } else if (/too many requests|rate limit/i.test(rawMsg)) {
+        userMsg = 'Too many failed login attempts. Please wait before trying again.';
+      } else if (/network|fetch/i.test(rawMsg)) {
         userMsg = 'Unable to connect to authentication server. Please check your network and try again.';
-      } else if (rawMsg) {
-        userMsg = rawMsg;
       }
       return res.status(401).json({ success: false, error: userMsg });
     }
 
-    // Verify administrator authorization strictly via trusted JWT app_metadata or authoritative admin_users table
-    const userPayload = await resolvePortalUserProfile(authData.user, supabase, authData.session.access_token);
+    const profileResolver = deps?.profileResolver || resolvePortalUserProfile;
+    const userPayload = await profileResolver(authData.user, authClient, authData.session.access_token);
 
     return res.status(200).json({
       success: true,
       user: userPayload,
-      token: authData.session.access_token,
+      session: {
+        access_token: authData.session.access_token,
+        refresh_token: authData.session.refresh_token,
+        expires_at: authData.session.expires_at,
+        expires_in: authData.session.expires_in,
+        token_type: authData.session.token_type,
+      },
     });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error authenticating user.' });
+  } catch {
+    return res.status(500).json({ success: false, error: 'Unable to authenticate. Please try again later.' });
   }
+}
+
+portalRouter.post('/auth/login', authLoginLimiter, async (req: Request, res: Response) => {
+  return handlePortalLoginRequest(req, res);
 });
 
 portalRouter.get('/auth/me', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
