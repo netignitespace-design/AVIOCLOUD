@@ -38,14 +38,74 @@ function retryAt(attempt: number): string {
   return new Date(Date.now() + delayMs).toISOString();
 }
 
-function getResendConfig() {
-  const apiKey = cleanString(process.env.RESEND_API_KEY, 500);
-  const from = cleanString(process.env.RESEND_FROM_EMAIL, 200) || DEFAULT_FROM;
-  if (!apiKey) throw new Error('RESEND_API_KEY is not configured on the server.');
-  if (!/^[^<>]+<[^<>@\s]+@aviocloud\.space>$|^[^<>@\s]+@aviocloud\.space$/i.test(from)) {
-    throw new Error('RESEND_FROM_EMAIL must use an approved @aviocloud.space sender address.');
+/**
+ * Shared AVIO CLOUD email frame. The live website uses a typographic AVIOCLOUD
+ * wordmark, so transactional messages use the same wordmark rather than an
+ * unrelated provider logo. All styling is inline for email-client compatibility.
+ */
+export function wrapAvioEmail(content: string): string {
+  if (content.includes('data-avio-email-shell')) return content;
+  return `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AVIO CLOUD</title></head>
+<body style="margin:0;padding:0;background-color:#eef1f5;font-family:Arial,Helvetica,sans-serif;color:#172438;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">A secure message from AVIO CLOUD.</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#eef1f5;padding:32px 12px;">
+    <tr><td align="center">
+      <table data-avio-email-shell="true" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:620px;background:#ffffff;border:1px solid #e1e6ed;border-radius:16px;overflow:hidden;">
+        <tr><td style="background:#101827;padding:25px 32px 22px;border-bottom:3px solid #ff5a1f;">
+          <div style="font-size:21px;line-height:1.2;font-weight:800;letter-spacing:1.4px;color:#ffffff;">AVIO<span style="color:#ff5a1f;">CLOUD</span></div>
+        </td></tr>
+        <tr><td style="padding:34px 32px 30px;font-size:15px;line-height:1.7;color:#344256;">${content}</td></tr>
+        <tr><td style="padding:20px 32px;background:#f7f8fa;border-top:1px solid #e8edf2;">
+          <div style="font-size:12px;line-height:1.6;color:#68778a;">AVIO CLOUD · <a href="https://aviocloud.space" style="color:#172438;text-decoration:none;">aviocloud.space</a></div>
+          <div style="margin-top:4px;font-size:11px;line-height:1.6;color:#8793a2;">This is an automated account message. If you need assistance, contact <a href="mailto:support@aviocloud.space" style="color:#526984;">support@aviocloud.space</a>.</div>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+}
+
+const EMAIL_SENDER_BY_TYPE: Array<{ match: RegExp; from: string; replyTo: string }> = [
+  { match: /invoice|payment|billing|receipt/i, from: 'AVIO CLOUD Billing <billing@aviocloud.space>', replyTo: 'billing@aviocloud.space' },
+  { match: /invitation|activation|account|password|onboarding/i, from: 'AVIO CLOUD Accounts <accounts@aviocloud.space>', replyTo: 'accounts@aviocloud.space' },
+  { match: /affiliate/i, from: 'AVIO CLOUD Affiliates <affiliates@aviocloud.space>', replyTo: 'affiliates@aviocloud.space' },
+  { match: /support|ticket/i, from: 'AVIO CLOUD Support <support@aviocloud.space>', replyTo: 'support@aviocloud.space' },
+  { match: /security|admin/i, from: 'AVIO CLOUD Security <security@aviocloud.space>', replyTo: 'security@aviocloud.space' },
+  { match: /notification|alert|cron|system/i, from: 'AVIO CLOUD Notifications <notifications@aviocloud.space>', replyTo: 'support@aviocloud.space' },
+];
+
+export function getTransactionalSender(emailType: string, requestedReplyTo?: string): { from: string; replyTo: string } {
+  const match = EMAIL_SENDER_BY_TYPE.find((entry) => entry.match.test(cleanString(emailType, 80)));
+  const sender = match
+    ? { from: match.from, replyTo: match.replyTo }
+    : { from: DEFAULT_FROM, replyTo: 'hello@aviocloud.space' };
+
+  // Enquiry notifications intentionally reply to the prospect. Only accept a plain,
+  // validated address for these two internal notification types.
+  const cleanReplyTo = cleanString(requestedReplyTo, 320);
+  if (
+    /^(management_enquiry|design_enquiry)$/i.test(cleanString(emailType, 80)) &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanReplyTo)
+  ) {
+    return { ...sender, replyTo: cleanReplyTo };
   }
-  return { apiKey, from };
+  return sender;
+}
+
+function getResendConfig(emailType: string, requestedReplyTo?: string) {
+  const apiKey = cleanString(process.env.RESEND_API_KEY, 500);
+  const sender = getTransactionalSender(emailType, requestedReplyTo);
+  if (!apiKey) throw new Error('RESEND_API_KEY is not configured on the server.');
+  if (!/@aviocloud\.space(?:>|$)/i.test(sender.from)) {
+    throw new Error('Transactional sender must use an approved @aviocloud.space address.');
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sender.replyTo)) {
+    throw new Error('Transactional reply-to must be a valid email address.');
+  }
+  return { apiKey, ...sender };
 }
 
 /** Queue first, then attempt delivery. A duplicate idempotency key never creates a second email. */
@@ -65,7 +125,7 @@ export async function queueTransactionalEmail(
     recipient_email: to,
     recipient_name: cleanString(input.toName, 120) || null,
     subject,
-    html_body: input.html,
+    html_body: wrapAvioEmail(input.html),
     text_body: cleanString(input.text, 20_000) || null,
     email_type: type,
     metadata: { ...(input.metadata || {}), ...(input.replyTo ? { replyTo: cleanString(input.replyTo, 320) } : {}) },
@@ -90,9 +150,9 @@ export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): 
   if (row.status === 'sent') return true;
   if (row.attempts >= row.max_attempts) return false;
 
-  let config: { apiKey: string; from: string };
+  let config: { apiKey: string; from: string; replyTo: string };
   try {
-    config = getResendConfig();
+    config = getResendConfig(String(row.email_type || ''), cleanString(row.metadata?.replyTo, 320));
   } catch (configError) {
     await supabase.from('email_outbox').update({
       status: 'pending',
@@ -127,7 +187,7 @@ export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): 
         subject: row.subject,
         html: row.html_body,
         ...(row.text_body ? { text: row.text_body } : {}),
-        ...(row.metadata?.replyTo ? { reply_to: row.metadata.replyTo } : {}),
+        reply_to: config.replyTo,
       }),
     });
     const payload = await response.json().catch(() => ({})) as { id?: string; message?: string };

@@ -315,25 +315,10 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      if (isClientSupabaseConfigured && supabase) {
-        const redirectUrl = `${window.location.origin}/reset-password`;
-        const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-          redirectTo: redirectUrl,
-        });
-
-        if (error) {
-          if (error.message.includes('rate limit') || error.message.includes('Too many requests')) {
-            return {
-              success: false,
-              error: 'Too many password recovery requests. Please wait a few moments before trying again.',
-            };
-          }
-          return { success: false, error: error.message };
-        }
-        return { success: true };
-      }
-
-      // If client Supabase SDK not initialized, call server endpoint
+      // Always use the server recovery route. It creates a single-use token and
+      // sends the branded AVIO CLOUD email through the transactional outbox.
+      // Never derive an auth redirect from the current browser origin: local
+      // previews can otherwise generate localhost:3000 recovery links.
       const res = await fetch('/api/portal/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

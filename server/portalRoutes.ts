@@ -910,7 +910,6 @@ portalRouter.post('/auth/forgot-password', passwordResetLimiter, async (req: Req
 
     const cleanEmail = email.trim().toLowerCase();
     const adminSupabase = getSupabaseAdmin();
-    const supabase = adminSupabase || getSupabaseClient();
     if (adminSupabase) {
       const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
       const { data, error } = await adminSupabase.auth.admin.generateLink({
@@ -925,29 +924,35 @@ portalRouter.post('/auth/forgot-password', passwordResetLimiter, async (req: Req
             error: 'Too many recovery requests. Please wait a few moments before trying again.',
           });
         }
-      } else if (data?.properties?.action_link) {
-        await queueAndAttemptTransactionalEmail(adminSupabase, {
+      } else if (data?.properties?.hashed_token) {
+        // Send users directly to our branded domain. The browser exchanges this
+        // one-time token hash for a recovery session; the Supabase project URL
+        // is never exposed as the visible email destination.
+        const recoveryUrl = `${appUrl}/reset-password?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=recovery`;
+        const emailResult = await queueAndAttemptTransactionalEmail(adminSupabase, {
           idempotencyKey: `password-recovery:${cleanEmail}:${Math.floor(Date.now() / (15 * 60 * 1000))}`,
           to: cleanEmail,
           subject: 'Reset your AVIO CLOUD password',
           type: 'password_recovery',
-          text: `A password reset was requested for your AVIO CLOUD account. Use this secure link to continue: ${data.properties.action_link} If you did not request this, ignore this email.`,
-          html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>Password reset</h2><p>A password reset was requested for your AVIO CLOUD account.</p><p><a href="${escapeEmailHtml(data.properties.action_link)}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;text-decoration:none;border-radius:6px">Reset password</a></p><p>If you did not request this, you can ignore this email.</p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
+          text: `A password reset was requested for your AVIO CLOUD account. Use this secure link to continue: ${recoveryUrl} If you did not request this, ignore this email.`,
+          html: `<h1 style="margin:0 0 14px;font-size:24px;line-height:1.25;color:#172438;">Reset your password</h1><p style="margin:0 0 22px;">We received a request to reset the password for your AVIO CLOUD account. Use the secure button below to choose a new password.</p><p style="margin:26px 0;"><a href="${escapeEmailHtml(recoveryUrl)}" style="display:inline-block;padding:13px 22px;background:#172438;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:700;">Reset password</a></p><p style="margin:0;font-size:13px;color:#68778a;">This link is single-use and will expire. If you did not request a password reset, you can safely ignore this email.</p>`,
           metadata: { purpose: 'password_recovery' },
         });
+        if (!emailResult.sent) {
+          console.error('[PasswordRecoveryEmail] Branded recovery email was queued but not immediately delivered.', {
+            queued: emailResult.queued,
+            sent: emailResult.sent,
+          });
+        }
       }
-    } else if (supabase) {
-      // Non-privileged fallback retains Supabase's built-in recovery delivery outside production.
-      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
-      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-        redirectTo: `${appUrl}/reset-password`,
+    } else {
+      // Never fall back to Supabase's built-in sender in any environment.
+      // Recovery email delivery must use the AVIO CLOUD + Resend pipeline.
+      console.error('[PasswordRecoveryEmail] Supabase Admin client is unavailable; branded recovery delivery cannot proceed.');
+      return res.status(503).json({
+        success: false,
+        error: 'Password recovery is temporarily unavailable. Please contact AVIO CLOUD support.',
       });
-      if (error && /rate limit|too many requests/i.test(error.message || '')) {
-        return res.status(429).json({
-          success: false,
-          error: 'Too many recovery requests. Please wait a few moments before trying again.',
-        });
-      }
     }
 
     // Always return safe neutral message to prevent email enumeration
@@ -4117,11 +4122,19 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
             generated = recovery.data;
             linkError = recovery.error;
           }
-          if (linkError || !generated?.properties?.action_link) {
-            throw linkError || new Error('Supabase Auth did not return an affiliate activation link.');
+          const tokenHash = generated?.properties?.hashed_token;
+          const verificationType = generated?.properties?.verification_type;
+          if (
+            linkError ||
+            !tokenHash ||
+            !['invite', 'recovery'].includes(verificationType || '')
+          ) {
+            throw linkError || new Error('Supabase Auth did not return a supported one-time affiliate activation token.');
           }
           const safeName = escapeEmailHtml(affiliateRow.full_name || 'there');
-          const activationUrl = generated.properties.action_link;
+          // Keep the link on our own domain. The browser exchanges this
+          // single-use token hash with Supabase Auth after the click.
+          const activationUrl = `${appUrl}/affiliate-activate?token_hash=${encodeURIComponent(tokenHash)}&type=${encodeURIComponent(verificationType)}`;
           const emailResult = await queueAndAttemptTransactionalEmail(supabase, {
             idempotencyKey: `affiliate-activation:${affiliateRow.id}:${new Date().toISOString().slice(0, 10)}`,
             to: affiliateRow.email,
@@ -4129,7 +4142,7 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
             subject: 'Your AVIO CLOUD affiliate account is approved',
             type: 'affiliate_activation',
             text: `Hello ${affiliateRow.full_name || 'there'}, your AVIO CLOUD affiliate application has been approved. Set up your login using this secure link: ${activationUrl}`,
-            html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>Your application is approved</h2><p>Hello ${safeName},</p><p>Your AVIO CLOUD affiliate application has been approved. Set up your account using the secure link below.</p><p><a href="${escapeEmailHtml(activationUrl)}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;text-decoration:none;border-radius:6px">Activate affiliate account</a></p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
+            html: `<h1 style="margin:0 0 14px;font-size:24px;line-height:1.25;color:#172438;">Your application is approved</h1><p style="margin:0 0 22px;">Hello ${safeName},</p><p style="margin:0 0 22px;">Your AVIO CLOUD affiliate application has been approved. Set up your partner account using the secure button below.</p><p style="margin:26px 0;"><a href="${escapeEmailHtml(activationUrl)}" style="display:inline-block;padding:13px 22px;background:#172438;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:700;">Activate affiliate account</a></p><p style="margin:0;font-size:13px;color:#68778a;">This single-use link will expire. If you were not expecting this message, contact AVIO CLOUD support.</p>`,
             metadata: { affiliateId: affiliateRow.id },
           });
           console.info('[AffiliateActivationEmail]', { affiliateId: affiliateRow.id, queued: emailResult.queued, sent: emailResult.sent });

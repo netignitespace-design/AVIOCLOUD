@@ -1,4 +1,4 @@
-import { processResendWebhook } from '../server/emailService.js';
+import { getTransactionalSender, processResendWebhook, wrapAvioEmail } from '../server/emailService.js';
 
 type Row = Record<string, any>;
 
@@ -54,6 +54,29 @@ function assert(condition: boolean, message: string) {
 }
 
 async function run() {
+  const brandedHtml = wrapAvioEmail('<h1>Account update</h1><p>Test content.</p>');
+  assert(brandedHtml.includes('data-avio-email-shell="true"'), 'Transactional emails use the shared AVIO CLOUD email frame');
+  assert(brandedHtml.includes('AVIO<span style="color:#ff5a1f;">CLOUD</span>'), 'Transactional email frame uses the AVIO CLOUD wordmark');
+  assert(brandedHtml.includes('<h1>Account update</h1>'), 'Shared email frame preserves the original message content');
+  assert(wrapAvioEmail(brandedHtml) === brandedHtml, 'Shared email frame does not wrap an already branded message twice');
+  const billingSender = getTransactionalSender('payment_confirmation');
+  assert(billingSender.from.includes('billing@aviocloud.space') && billingSender.replyTo === 'billing@aviocloud.space', 'Payment emails use the billing sender and reply-to');
+  const accountSender = getTransactionalSender('client_invitation');
+  assert(accountSender.from.includes('accounts@aviocloud.space') && accountSender.replyTo === 'accounts@aviocloud.space', 'Account invitations use the accounts sender and reply-to');
+  const affiliateSender = getTransactionalSender('affiliate_application');
+  assert(affiliateSender.from.includes('affiliates@aviocloud.space') && affiliateSender.replyTo === 'affiliates@aviocloud.space', 'Affiliate emails use the affiliates sender and reply-to');
+  const supportSender = getTransactionalSender('support_ticket_update');
+  assert(supportSender.from.includes('support@aviocloud.space') && supportSender.replyTo === 'support@aviocloud.space', 'Support emails use the support sender and reply-to');
+  const defaultSender = getTransactionalSender('general_enquiry');
+  assert(defaultSender.from.includes('hello@aviocloud.space') && defaultSender.replyTo === 'hello@aviocloud.space', 'Unclassified emails use the general sender and reply-to');
+  const managementEnquiry = getTransactionalSender('management_enquiry', 'prospect@example.com');
+  assert(managementEnquiry.from.includes('hello@aviocloud.space') && managementEnquiry.replyTo === 'prospect@example.com', 'Management enquiry replies go to the validated prospect address');
+  const designEnquiryInvalid = getTransactionalSender('design_enquiry', 'bad address\\r\\nBcc:attacker@example.com');
+  assert(designEnquiryInvalid.replyTo === 'hello@aviocloud.space', 'Invalid enquiry reply-to values are ignored');
+  const paymentReplyOverride = getTransactionalSender('payment_confirmation', 'attacker@example.com');
+  assert(paymentReplyOverride.replyTo === 'billing@aviocloud.space', 'External reply-to overrides are ignored for transactional billing email');
+  const invitationReplyOverride = getTransactionalSender('client_invitation', 'attacker@example.com');
+  assert(invitationReplyOverride.replyTo === 'accounts@aviocloud.space', 'External reply-to overrides are ignored for account invitations');
   const supabase = createMockSupabase({
     email_outbox: [{
       id: 'outbox-1',

@@ -7,7 +7,7 @@ import { Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Lock, ArrowLeft } from
 
 export function ResetPasswordPage() {
   const { updatePassword, isRecoveryMode } = usePortalAuth();
-  const { navigate, getSearchParam } = useRouter();
+  const { navigate } = useRouter();
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -23,40 +23,92 @@ export function ResetPasswordPage() {
   const [linkExpired, setLinkExpired] = useState<boolean>(false);
 
   useEffect(() => {
-    async function verifyRecoveryLink() {
-      if (typeof window !== 'undefined') {
-        const hash = window.location.hash || '';
-        const search = window.location.search || '';
+    let cancelled = false;
 
-        // Check for Supabase error params in hash or query
-        if (hash.includes('error=') || search.includes('error=')) {
-          const hashParams = new URLSearchParams(hash.replace(/^#/, ''));
-          const errorDesc = hashParams.get('error_description') || getSearchParam('error_description');
-          setLinkExpired(true);
-          setErrorMessage(errorDesc || 'This password reset link is invalid or has expired.');
-          setCheckingSession(false);
+    async function verifyRecoveryLink() {
+      try {
+        if (typeof window === 'undefined') return;
+
+        const hash = window.location.hash || '';
+        const searchParams = new URLSearchParams(window.location.search || '');
+        const hashParams = new URLSearchParams(hash.replace(/^#/, ''));
+
+        // Supabase may return an error in either the query string or URL fragment.
+        const errorDescription =
+          hashParams.get('error_description') ||
+          searchParams.get('error_description');
+        if (hashParams.has('error') || searchParams.has('error')) {
+          if (!cancelled) {
+            setLinkExpired(true);
+            setErrorMessage(errorDescription || 'This password reset link is invalid or has expired.');
+          }
           return;
         }
 
-        // Check if recovery token is present in hash or active session
-        if (isClientSupabaseConfigured && supabase) {
-          try {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (session || isRecoveryMode || hash.includes('type=recovery') || hash.includes('access_token')) {
-              setHasRecoverySession(true);
-            } else {
-              setHasRecoverySession(false);
+        // Custom AVIO CLOUD recovery emails carry a one-time token hash on our
+        // own domain. Exchange it for a Supabase recovery session before showing
+        // the password form, then remove the token from the visible URL.
+        const tokenHash = searchParams.get('token_hash');
+        const tokenType = searchParams.get('type');
+        if (tokenHash) {
+          // Remove the one-time secret from the address bar and browser history
+          // before exchanging it, so it is not retained in subsequent navigation.
+          window.history.replaceState({}, document.title, '/reset-password');
+          if (!isClientSupabaseConfigured || !supabase || tokenType !== 'recovery') {
+            if (!cancelled) {
+              setLinkExpired(true);
+              setErrorMessage('This password reset link is invalid. Please request a new one.');
             }
-          } catch {
-            setHasRecoverySession(false);
+            return;
           }
+
+          const { data, error } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type: 'recovery',
+          });
+
+          if (error || !data.session) {
+            if (!cancelled) {
+              setLinkExpired(true);
+              setErrorMessage('This password reset link is invalid or has expired. Please request a new one.');
+            }
+            return;
+          }
+
+          if (!cancelled) {
+            setHasRecoverySession(true);
+          }
+          return;
         }
+
+        // Backwards compatibility for recovery links already issued by Supabase
+        // that return a session in the URL fragment.
+        if (isClientSupabaseConfigured && supabase) {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (!cancelled) {
+            setHasRecoverySession(Boolean(
+              session || isRecoveryMode || hashParams.get('type') === 'recovery' || hashParams.has('access_token')
+            ));
+          }
+        } else if (!cancelled) {
+          setHasRecoverySession(false);
+        }
+      } catch {
+        if (!cancelled) {
+          setHasRecoverySession(false);
+          setLinkExpired(true);
+          setErrorMessage('We could not verify this password reset link. Please request a new one.');
+        }
+      } finally {
+        if (!cancelled) setCheckingSession(false);
       }
-      setCheckingSession(false);
     }
 
     verifyRecoveryLink();
-  }, [isRecoveryMode, getSearchParam]);
+    return () => {
+      cancelled = true;
+    };
+  }, [isRecoveryMode]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

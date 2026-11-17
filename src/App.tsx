@@ -15,6 +15,7 @@ import { AffiliatePage } from './pages/AffiliatePage';
 import { LoginPage } from './pages/LoginPage';
 import { AffiliateLogin } from './affiliate/AffiliateLogin';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { AffiliateActivationPage } from './pages/AffiliateActivationPage';
 import { PendingActivationPage } from './pages/PendingActivationPage';
 import { SelectPortalPage } from './pages/SelectPortalPage';
 import { AccessDeniedPage } from './pages/AccessDeniedPage';
@@ -61,6 +62,12 @@ function PageRouter() {
     return (
       <main className="flex-grow">
         <AccessDeniedPage />
+      </main>
+    );
+  } else if (path === '/affiliate-activate') {
+    return (
+      <main className="flex-grow">
+        <AffiliateActivationPage />
       </main>
     );
   } else if (path === '/reset-password') {
