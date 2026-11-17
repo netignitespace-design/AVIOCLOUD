@@ -1738,8 +1738,8 @@ export function createExpressApp() {
             to: contactEmail, replyTo: email.trim(),
             subject: `New Management Request: ${requestedService} — ${fullName.trim()}`,
             type: 'management_enquiry',
-            text: `Full Name: ${fullName.trim()}\nEmail: ${email.trim()}\nPhone: ${phone.trim()}\nBusiness: ${businessName?.trim() || 'N/A'}\nService: ${requestedService}\nWebsite: ${websiteUrl?.trim() || 'N/A'}\nRequirements:\n${requirements.trim()}`,
-            html: `<div style="font-family:Arial,sans-serif"><h2>New Management Request</h2><p>Name: ${fullName.trim()}</p><p>Email: ${email.trim()}</p><p>Phone: ${phone.trim()}</p><p>Business: ${businessName?.trim() || 'N/A'}</p><p>Service: ${requestedService}</p><p>Website: ${websiteUrl?.trim() || 'N/A'}</p><p>Requirements:</p><p>${requirements.trim().replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch] as string)).replace(/\n/g, '<br/>')}</p></div>`,
+            text: `Full Name: ${escapeEmailHtml(fullName.trim())}\nEmail: ${escapeEmailHtml(email.trim())}\nPhone: ${escapeEmailHtml(phone.trim())}\nBusiness: ${escapeEmailHtml(businessName?.trim() || 'N/A')}\nService: ${escapeEmailHtml(requestedService)}\nWebsite: ${escapeEmailHtml(websiteUrl?.trim() || 'N/A')}\nRequirements:\n${requirements.trim()}`,
+            html: `<div style="font-family:Arial,sans-serif"><h2>New Management Request</h2><p>Name: ${escapeEmailHtml(fullName.trim())}</p><p>Email: ${escapeEmailHtml(email.trim())}</p><p>Phone: ${escapeEmailHtml(phone.trim())}</p><p>Business: ${escapeEmailHtml(businessName?.trim() || 'N/A')}</p><p>Service: ${escapeEmailHtml(requestedService)}</p><p>Website: ${escapeEmailHtml(websiteUrl?.trim() || 'N/A')}</p><p>Requirements:</p><p>${requirements.trim().replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch] as string)).replace(/\n/g, '<br/>')}</p></div>`,
             metadata: { leadId: responseLeadId || null },
           });
         } catch (mailErr: any) {
@@ -2015,8 +2015,8 @@ export function createExpressApp() {
             to: contactEmail, replyTo: emailTrim,
             subject: `New Design Inquiry: ${requestedService} — ${fullName.trim()}`,
             type: 'design_enquiry',
-            text: `Full Name: ${fullName.trim()}\nEmail: ${emailTrim}\nPhone: ${phone.trim()}\nService: ${requestedService}\nWebsite: ${cleanUrl || 'None provided'}\nBusiness: ${businessName?.trim() || 'N/A'}\nRequirements:\n${requirements.trim()}`,
-            html: `<div style="font-family:Arial,sans-serif"><h2>New Design Inquiry</h2><p>Name: ${fullName.trim()}</p><p>Email: ${emailTrim}</p><p>Phone: ${phone.trim()}</p><p>Service: ${requestedService}</p><p>Website: ${cleanUrl || 'None provided'}</p><p>Business: ${businessName?.trim() || 'N/A'}</p><p>Requirements:</p><p>${requirements.trim().replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch] as string)).replace(/\n/g, '<br/>')}</p></div>`,
+            text: `Full Name: ${escapeEmailHtml(fullName.trim())}\nEmail: ${escapeEmailHtml(emailTrim)}\nPhone: ${escapeEmailHtml(phone.trim())}\nService: ${escapeEmailHtml(requestedService)}\nWebsite: ${escapeEmailHtml(cleanUrl || 'None provided')}\nBusiness: ${escapeEmailHtml(businessName?.trim() || 'N/A')}\nRequirements:\n${requirements.trim()}`,
+            html: `<div style="font-family:Arial,sans-serif"><h2>New Design Inquiry</h2><p>Name: ${escapeEmailHtml(fullName.trim())}</p><p>Email: ${escapeEmailHtml(emailTrim)}</p><p>Phone: ${escapeEmailHtml(phone.trim())}</p><p>Service: ${escapeEmailHtml(requestedService)}</p><p>Website: ${escapeEmailHtml(cleanUrl || 'None provided')}</p><p>Business: ${escapeEmailHtml(businessName?.trim() || 'N/A')}</p><p>Requirements:</p><p>${requirements.trim().replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch] as string)).replace(/\n/g, '<br/>')}</p></div>`,
             metadata: { leadId: responseLeadId || null },
           });
         } catch (mailErr: any) {
