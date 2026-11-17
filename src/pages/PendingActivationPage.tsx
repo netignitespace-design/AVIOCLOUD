@@ -81,9 +81,6 @@ export function PendingActivationPage() {
               <p className="text-[#666666] dark:text-[#AAB7C7]">
                 Your environment is live. No administrative approval or waiting period is required. You can manage your projects, hosting services, and billing directly.
               </p>
-              <div className="mt-1 pt-2 border-t border-[#E2E2E2] dark:border-[#526984]/30 text-[11px] font-mono text-[#858585] dark:text-[#7F91A8]">
-                Authenticated Email: {user?.email || 'N/A'}
-              </div>
             </div>
 
             {/* Actions */}
