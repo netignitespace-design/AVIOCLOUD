@@ -2635,6 +2635,46 @@ export async function inviteClientRecordInSupabase(
   };
 }
 
+export async function getClientDocumentsFromSupabase(
+  supabase: SupabaseClient,
+  clientId: string,
+  includeHidden = false
+) {
+  if (!isValidUuid(clientId)) throw new ValidationError('Invalid client UUID for document lookup.');
+  let query = (supabase as any)
+    .from('client_documents')
+    .select('id, client_id, title, document_type, original_file_name, storage_bucket, storage_path, mime_type, file_size_bytes, is_visible_to_client, created_at')
+    .eq('client_id', clientId)
+    .order('created_at', { ascending: false });
+  if (!includeHidden) query = query.eq('is_visible_to_client', true);
+  const { data: rows, error } = await query;
+  if (error) throw error;
+
+  return await Promise.all((rows || []).map(async (row: any) => {
+    const { data: signed, error: signedError } = await (supabase as any)
+      .storage
+      .from(row.storage_bucket || 'contracts-and-documents')
+      .createSignedUrl(row.storage_path, 300, { download: row.original_file_name });
+    if (signedError) {
+      console.error('Unable to create client document download URL:', signedError.message);
+    }
+    const bytes = Number(row.file_size_bytes) || 0;
+    const fileSize = bytes >= 1024 * 1024
+      ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return {
+      id: row.id,
+      clientId: row.client_id,
+      title: row.title,
+      type: row.document_type,
+      fileFormat: row.mime_type === 'application/pdf' ? 'PDF' : row.mime_type === 'image/png' ? 'PNG' : 'JPG',
+      fileSize,
+      uploadDate: row.created_at ? new Date(row.created_at).toISOString().slice(0, 10) : '',
+      downloadUrl: signed?.signedUrl || '',
+    };
+  }));
+}
+
 export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: string) {
   if (!isValidUuid(id)) {
     throw new ValidationError(`Invalid client UUID "${id}".`);
@@ -2647,6 +2687,7 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
     { data: invoices },
     { data: tickets },
     { data: invitations },
+    { data: documentRows, error: documentsError },
   ] = await Promise.all([
     supabase.from('client_profiles').select(CANONICAL_CLIENT_PROFILE_COLUMNS).eq('id', id).maybeSingle(),
     supabase.from('projects').select('id, client_id, title, description, stage, start_date, target_delivery_date, completed_at, budget_cents, created_at, updated_at').eq('client_id', id),
@@ -2654,10 +2695,30 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
     supabase.from('invoices').select('id, invoice_number, client_id, issue_date, due_date, subtotal_cents, vat_cents, total_cents, remaining_balance_cents, status, superseded_by_invoice_id, metadata, created_at, invoice_items(*)').eq('client_id', id),
     supabase.from('support_tickets').select('id, client_id, subject, category, priority, status, created_at, updated_at').eq('client_id', id),
     supabase.from('client_invitations').select(CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS).eq('client_id', id).order('created_at', { ascending: false }),
+    supabase.from('client_documents').select('id, client_id, title, document_type, original_file_name, storage_bucket, storage_path, mime_type, file_size_bytes, is_visible_to_client, created_at').eq('client_id', id).order('created_at', { ascending: false }),
   ]);
 
   if (cErr) throw cErr;
+  if (documentsError) throw documentsError;
   if (!client) return null;
+
+  const documents = await Promise.all((documentRows || []).map(async (row: any) => {
+    const { data: signed, error: signedError } = await (supabase as any)
+      .storage.from(row.storage_bucket || 'contracts-and-documents')
+      .createSignedUrl(row.storage_path, 300, { download: row.original_file_name });
+    if (signedError) console.error('Unable to sign client document URL:', signedError.message);
+    const bytes = Number(row.file_size_bytes) || 0;
+    return {
+      id: row.id,
+      clientId: row.client_id,
+      title: row.title,
+      type: row.document_type,
+      fileFormat: row.mime_type === 'application/pdf' ? 'PDF' : row.mime_type === 'image/png' ? 'PNG' : 'JPG',
+      fileSize: bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`,
+      uploadDate: row.created_at ? new Date(row.created_at).toISOString().slice(0, 10) : '',
+      downloadUrl: signed?.signedUrl || '',
+    };
+  }));
 
   // Query affiliate attribution via affiliate_referrals or management_leads metadata
   let affiliateData: any = null;
@@ -2771,7 +2832,7 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
     invoices: mappedInvoices,
     payments: [],
     tickets: tickets || [],
-    documents: [],
+    documents,
     invitations: invitations || [],
     activities: mappedActivities,
     metrics: {
