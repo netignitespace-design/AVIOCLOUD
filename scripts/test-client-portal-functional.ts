@@ -14,6 +14,7 @@ const adminSupport = read('../src/admin/AdminSupport.tsx');
 const billingPage = read('../src/portal/views/PortalBilling.tsx');
 const projectPipeline = read('../src/components/ProjectPipeline.tsx');
 const adminClientDetail = read('../src/admin/pages/ClientDetailView.tsx');
+const receiptModal = read('../src/admin/components/PrintableReceiptModal.tsx');
 
 assert.match(migration, /add column if not exists ticket_number text/i);
 assert.match(migration, /add column if not exists description text/i);
@@ -51,5 +52,8 @@ assert.ok(supportService.includes('uploadClientDocumentToSupabase'));
 assert.ok(routes.includes('uploadClientDocumentToSupabase'));
 assert.ok(adminClientDetail.includes('Upload document'));
 assert.ok(billingPage.includes('File unavailable'));
+assert.ok(adminClientDetail.includes('/documents'));
+assert.ok(receiptModal.includes("prevBalRands === null ? 'Not recorded'"));
+assert.ok(!billingPage.includes('Generate downloadable document metadata text file'));
 
 console.log('Client portal support and service-selection regression checks passed.');
