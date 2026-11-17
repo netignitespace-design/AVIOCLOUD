@@ -64,6 +64,12 @@ async function run() {
   assert(supportSender.from.includes('support@aviocloud.space') && supportSender.replyTo === 'support@aviocloud.space', 'Support emails use the support sender and reply-to');
   const defaultSender = getTransactionalSender('general_enquiry');
   assert(defaultSender.from.includes('hello@aviocloud.space') && defaultSender.replyTo === 'hello@aviocloud.space', 'Unclassified emails use the general sender and reply-to');
+  const managementEnquiry = getTransactionalSender('management_enquiry', 'prospect@example.com');
+  assert(managementEnquiry.from.includes('hello@aviocloud.space') && managementEnquiry.replyTo === 'prospect@example.com', 'Management enquiry replies go to the validated prospect address');
+  const designEnquiryInvalid = getTransactionalSender('design_enquiry', 'bad address\\r\\nBcc:attacker@example.com');
+  assert(designEnquiryInvalid.replyTo === 'hello@aviocloud.space', 'Invalid enquiry reply-to values are ignored');
+  const paymentReplyOverride = getTransactionalSender('payment_confirmation', 'attacker@example.com');
+  assert(paymentReplyOverride.replyTo === 'billing@aviocloud.space', 'External reply-to overrides are ignored for transactional billing email');
   const supabase = createMockSupabase({
     email_outbox: [{
       id: 'outbox-1',

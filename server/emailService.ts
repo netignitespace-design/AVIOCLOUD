@@ -47,16 +47,27 @@ const EMAIL_SENDER_BY_TYPE: Array<{ match: RegExp; from: string; replyTo: string
   { match: /notification|alert|cron|system/i, from: 'AVIO CLOUD Notifications <notifications@aviocloud.space>', replyTo: 'support@aviocloud.space' },
 ];
 
-export function getTransactionalSender(emailType: string): { from: string; replyTo: string } {
+export function getTransactionalSender(emailType: string, requestedReplyTo?: string): { from: string; replyTo: string } {
   const match = EMAIL_SENDER_BY_TYPE.find((entry) => entry.match.test(cleanString(emailType, 80)));
-  return match
+  const sender = match
     ? { from: match.from, replyTo: match.replyTo }
     : { from: DEFAULT_FROM, replyTo: 'hello@aviocloud.space' };
+
+  // Enquiry notifications intentionally reply to the prospect. Only accept a plain,
+  // validated address for these two internal notification types.
+  const cleanReplyTo = cleanString(requestedReplyTo, 320);
+  if (
+    /^(management_enquiry|design_enquiry)$/i.test(cleanString(emailType, 80)) &&
+    /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanReplyTo)
+  ) {
+    return { ...sender, replyTo: cleanReplyTo };
+  }
+  return sender;
 }
 
-function getResendConfig(emailType: string) {
+function getResendConfig(emailType: string, requestedReplyTo?: string) {
   const apiKey = cleanString(process.env.RESEND_API_KEY, 500);
-  const sender = getTransactionalSender(emailType);
+  const sender = getTransactionalSender(emailType, requestedReplyTo);
   if (!apiKey) throw new Error('RESEND_API_KEY is not configured on the server.');
   for (const address of [sender.from, sender.replyTo]) {
     if (!/@aviocloud\.space(?:>|$)/i.test(address)) {
@@ -110,7 +121,7 @@ export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): 
 
   let config: { apiKey: string; from: string; replyTo: string };
   try {
-    config = getResendConfig(String(row.email_type || ''));
+    config = getResendConfig(String(row.email_type || ''), cleanString(row.metadata?.replyTo, 320));
   } catch (configError) {
     await supabase.from('email_outbox').update({
       status: 'pending',
