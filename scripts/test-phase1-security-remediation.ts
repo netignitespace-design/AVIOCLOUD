@@ -242,6 +242,17 @@ async function runTests() {
   console.log('AVIO CLOUD — PHASE 1 SECURITY REMEDIATION VERIFICATION SUITE');
   console.log('====================================================================\n');
 
+  const portalRoutesSource = fs.readFileSync(path.join(process.cwd(), 'server/portalRoutes.ts'), 'utf-8');
+  const affiliateStatusRouteStart = portalRoutesSource.indexOf("// POST /api/portal/admin/affiliates/:id/status");
+  const affiliateStatusRouteEnd = portalRoutesSource.indexOf("// POST /api/portal/admin/affiliates/:id/archive", affiliateStatusRouteStart);
+  const affiliateStatusRoute = portalRoutesSource.slice(affiliateStatusRouteStart, affiliateStatusRouteEnd);
+  const productionFailClosedIndex = affiliateStatusRoute.indexOf("if (process.env.NODE_ENV === 'production')");
+  const localFallbackIndex = affiliateStatusRoute.indexOf("dbManager.updateAffiliateStatus");
+  check(
+    productionFailClosedIndex >= 0 && localFallbackIndex > productionFailClosedIndex && affiliateStatusRoute.includes("res.status(503)"),
+    'Affiliate approval fails closed with HTTP 503 when Supabase is unavailable in production'
+  );
+
   const portalDbPath = path.join(process.cwd(), 'server/data/portal-db.json');
   const originalPortalDbSnapshot = fs.existsSync(portalDbPath)
     ? fs.readFileSync(portalDbPath, 'utf-8')
