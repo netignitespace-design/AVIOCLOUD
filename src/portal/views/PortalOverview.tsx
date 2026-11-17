@@ -37,7 +37,7 @@ export function PortalOverview() {
       try {
         setIsLoading(true);
         setError(null);
-        const payload = await fetchSessionDashboard('client-dashboard-bootstrap', token, async () => {
+        const payload = await fetchSessionDashboard('client-dashboard-bootstrap', token || '', async () => {
           const response = await fetch('/api/portal/dashboard/bootstrap', {
             headers: { Authorization: `Bearer ${token}` },
             cache: 'no-store',
