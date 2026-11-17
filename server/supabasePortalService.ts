@@ -4173,7 +4173,7 @@ export async function getClientInvoicesFromSupabase(supabase: SupabaseClient, cl
 }
 
 const CLIENT_DOCUMENT_BUCKET = 'client-documents';
-const CLIENT_DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
+const CLIENT_DOCUMENT_MAX_BYTES = 4 * 1024 * 1024;
 const CLIENT_DOCUMENT_MIME_TYPES = new Set([
   'application/pdf',
   'application/msword',
