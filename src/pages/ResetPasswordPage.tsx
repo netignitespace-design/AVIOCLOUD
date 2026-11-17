@@ -51,6 +51,9 @@ export function ResetPasswordPage() {
         const tokenHash = searchParams.get('token_hash');
         const tokenType = searchParams.get('type');
         if (tokenHash) {
+          // Remove the one-time secret from the address bar and browser history
+          // before exchanging it, so it is not retained in subsequent navigation.
+          window.history.replaceState({}, document.title, '/reset-password');
           if (!isClientSupabaseConfigured || !supabase || tokenType !== 'recovery') {
             if (!cancelled) {
               setLinkExpired(true);
@@ -74,7 +77,6 @@ export function ResetPasswordPage() {
 
           if (!cancelled) {
             setHasRecoverySession(true);
-            window.history.replaceState({}, document.title, '/reset-password');
           }
           return;
         }
