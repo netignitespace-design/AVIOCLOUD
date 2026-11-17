@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { dbManager, UserProfile, decryptBankAccountNumber, maskBankAccountNumber } from './db.js';
 import { getSupabaseAdmin, getSupabaseClient, getSupabaseUserClient, isSupabasePrivilegedConfigured } from './supabase.js';
-import { authLoginLimiter, passwordResetLimiter } from './rateLimiter.js';
+import { authLoginLimiter, passwordResetLimiter, clientPortalLimiter, adminPortalLimiter } from './rateLimiter.js';
 import {
   getAdminOverviewFromSupabase,
   getAllManagementLeadsFromSupabase,
@@ -681,7 +681,7 @@ export function requireAdminAuth(req: AuthenticatedRequest, res: Response, next:
   if (!hasAdminRole || !hasAdminPortalAccess || !hasAuthorizedAdminRole) {
     return res.status(403).json({ success: false, error: 'Forbidden: Administrative privileges required.' });
   }
-  next();
+  return adminPortalLimiter(req, res, next);
 }
 
 export function requireAffiliateAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -716,7 +716,7 @@ export function requireAffiliateAuth(req: AuthenticatedRequest, res: Response, n
     });
   }
 
-  next();
+  return clientPortalLimiter(req, res, next);
 }
 
 export function requireActiveClientAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -731,7 +731,7 @@ export function requireActiveClientAuth(req: AuthenticatedRequest, res: Response
       role: req.clientUser.role,
     });
   }
-  next();
+  return clientPortalLimiter(req, res, next);
 }
 
 // ==========================================
@@ -930,7 +930,7 @@ portalRouter.post('/auth/forgot-password', passwordResetLimiter, async (req: Req
         // is never exposed as the visible email destination.
         const recoveryUrl = `${appUrl}/reset-password?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=recovery`;
         const emailResult = await queueAndAttemptTransactionalEmail(adminSupabase, {
-          idempotencyKey: `password-recovery:${cleanEmail}:${Math.floor(Date.now() / (15 * 60 * 1000))}`,
+          idempotencyKey: `password-recovery:${crypto.createHash('sha256').update(`${cleanEmail}:${data.properties.hashed_token}`).digest('hex')}`,
           to: cleanEmail,
           subject: 'Reset your AVIO CLOUD password',
           type: 'password_recovery',
