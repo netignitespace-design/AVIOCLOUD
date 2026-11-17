@@ -1133,9 +1133,9 @@ export function createExpressApp() {
   });
 
   // Temporary, CRON_SECRET-protected application-originated email smoke test. Remove after verification.
-  app.post('/api/internal/email-outbox-smoke-test', async (req, res) => {
-    const configuredSecret = String(process.env.CRON_SECRET || '');
-    const suppliedSecret = String(req.headers.authorization || '').replace(/^Bearer\\s+/i, '');
+  app.get('/api/internal/email-outbox-smoke-test/:token', async (req, res) => {
+    const configuredSecret = String(process.env.EMAIL_SMOKE_TEST_TOKEN || '');
+    const suppliedSecret = String(req.params.token || '');
     const expected = Buffer.from(configuredSecret);
     const supplied = Buffer.from(suppliedSecret);
     if (!configuredSecret || expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) {
