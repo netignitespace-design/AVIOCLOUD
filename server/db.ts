@@ -2501,6 +2501,27 @@ export class DatabaseManager {
     return { success: true, ticket };
   }
 
+  public updateTicketStatus(
+    ticketId: string,
+    status: SupportTicket['status']
+  ): { success: boolean; ticket?: SupportTicket; error?: string } {
+    const ticket = this.data.tickets.find((item) => item.id === ticketId);
+    if (!ticket) return { success: false, error: 'Ticket not found' };
+
+    ticket.status = status;
+    ticket.updatedAt = new Date().toISOString();
+    this.data.activities.unshift({
+      id: `act_${Date.now()}`,
+      clientId: ticket.clientId,
+      action: status === 'resolved' || status === 'closed' ? 'Support Ticket Resolved' : 'Support Ticket Reopened',
+      description: `Support ticket ${ticket.ticketNumber} status changed to ${status.replace(/_/g, ' ')}.`,
+      timestamp: ticket.updatedAt,
+      type: 'ticket',
+    });
+    this.save();
+    return { success: true, ticket };
+  }
+
   public getAdminOverview() {
     const clients = this.data.clients;
     const projects = this.data.projects;
