@@ -102,8 +102,8 @@ assert.equal(
 );
 assert.match(
   loginPage,
-  /encodeURIComponent\(inviteToken\)/,
-  'Invitation tokens are encoded before being placed in the verification API path'
+  /const token = inviteToken;[\s\S]*?encodeURIComponent\(token\)/,
+  'The guarded invitation token is captured and encoded before being placed in the verification API path'
 );
 
 const accessDeniedPage = fs.readFileSync('src/pages/AccessDeniedPage.tsx', 'utf8');
