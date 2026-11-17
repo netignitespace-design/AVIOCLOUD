@@ -4,6 +4,7 @@ import { usePortalAuth } from '../../context/PortalAuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { OverviewDashboardData, ClientProject, ClientManagementService } from '../types';
 import { ProjectPipeline } from '../../components/ProjectPipeline';
+import { fetchSessionDashboard, clearSessionDashboardCache } from '../../lib/sessionDashboardCache';
 import {
   Globe,
   LifeBuoy,
@@ -35,33 +36,25 @@ export function PortalOverview() {
     async function fetchOverviewAndProjects() {
       try {
         setIsLoading(true);
-        const [overviewRes, projectsRes, servicesRes] = await Promise.all([
-          fetch('/api/portal/overview', { headers: { Authorization: `Bearer ${token}` } }),
-          fetch('/api/portal/projects', { headers: { Authorization: `Bearer ${token}` } }),
-          fetch('/api/portal/services', { headers: { Authorization: `Bearer ${token}` } }),
-        ]);
+        setError(null);
+        const payload = await fetchSessionDashboard('client-dashboard-bootstrap', token, async () => {
+          const response = await fetch('/api/portal/dashboard/bootstrap', {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: 'no-store',
+          });
+          const json = await response.json();
+          if (!response.ok || !json.success) throw new Error(json.error || 'Failed to load dashboard data');
+          return json;
+        });
 
-        if (!overviewRes.ok) throw new Error('Failed to load overview data');
-        const overviewJson = await overviewRes.json();
-        if (overviewJson.success && overviewJson.data) {
-          setData(overviewJson.data);
+        if (payload.data) setData(payload.data);
+        if (Array.isArray(payload.projects) && payload.projects.length > 0) {
+          const active = payload.projects.find((project: ClientProject) => project.stage !== 'Completed') || payload.projects[0];
+          setActiveProject(active);
+        } else {
+          setActiveProject(null);
         }
-
-        if (projectsRes.ok) {
-          const projectsJson = await projectsRes.json();
-          if (projectsJson.success && Array.isArray(projectsJson.projects) && projectsJson.projects.length > 0) {
-            // Pick active project
-            const active = projectsJson.projects.find((p: ClientProject) => p.stage !== 'Completed') || projectsJson.projects[0];
-            setActiveProject(active);
-          }
-        }
-
-        if (servicesRes.ok) {
-          const servicesJson = await servicesRes.json();
-          if (servicesJson.success && Array.isArray(servicesJson.services)) {
-            setManagementServices(servicesJson.services);
-          }
-        }
+        setManagementServices(Array.isArray(payload.services) ? payload.services : []);
       } catch (err: any) {
         setError(err.message || 'Error loading dashboard');
       } finally {
@@ -92,7 +85,7 @@ export function PortalOverview() {
         <h3 className="text-sm font-bold mb-1">Unable to load dashboard</h3>
         <p className={`text-xs mb-4 ${isDark ? 'text-[#A1A1AA]' : 'text-[#71717A]'}`}>{error}</p>
         <button
-          onClick={() => window.location.reload()}
+          onClick={() => { clearSessionDashboardCache(token || undefined, 'client-dashboard-bootstrap'); window.location.reload(); }}
           className="px-3.5 py-1.5 rounded-lg bg-inherit border text-xs font-semibold"
         >
           Retry

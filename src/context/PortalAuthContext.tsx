@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
 import { ClientUser } from '../portal/types';
 import { supabase, isClientSupabaseConfigured } from '../lib/supabase';
+import { clearSessionDashboardCache } from '../lib/sessionDashboardCache';
 
 interface LoginResult {
   success: boolean;
@@ -294,6 +295,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
+    if (token) clearSessionDashboardCache(token);
     setIsLoading(true);
     try {
       if (isClientSupabaseConfigured && supabase) {

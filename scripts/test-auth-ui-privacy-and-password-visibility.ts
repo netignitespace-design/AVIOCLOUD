@@ -79,3 +79,27 @@ assert.deepEqual(
 );
 
 console.log('AUTH UI PRIVACY & PASSWORD VISIBILITY: ALL TESTS PASSED');
+
+
+const dashboardCache = read('src/lib/sessionDashboardCache.ts');
+assert.match(dashboardCache, /new Map<string, CacheEntry<unknown>>/, 'Dashboard cache is in-memory only');
+assert.doesNotMatch(dashboardCache, /localStorage|sessionStorage/, 'Dashboard cache is never persisted in browser storage');
+assert.match(dashboardCache, /token}:\$\{cacheName\}/, 'Dashboard cache is isolated by authenticated token and cache name');
+assert.match(dashboardCache, /DEFAULT_TTL_MS = 10_000/, 'Dashboard cache has a short expiry');
+assert.match(dashboardCache, /clearSessionDashboardCache/, 'Session dashboard cache can be cleared on logout');
+
+const clientOverview = read('src/portal/views/PortalOverview.tsx');
+assert.match(clientOverview, /dashboard\/bootstrap/, 'Client dashboard uses a consolidated bootstrap endpoint');
+assert.doesNotMatch(clientOverview, /fetch\('\/api\/portal\/projects'/, 'Client dashboard no longer makes a separate projects request');
+assert.doesNotMatch(clientOverview, /fetch\('\/api\/portal\/services'/, 'Client dashboard no longer makes a separate services request');
+
+const affiliateOverview = read('src/affiliate/views/AffiliateOverviewView.tsx');
+assert.match(affiliateOverview, /affiliates\/dashboard\/bootstrap/, 'Affiliate dashboard uses a consolidated bootstrap endpoint');
+assert.doesNotMatch(affiliateOverview, /affiliates\/referrals'/, 'Affiliate dashboard no longer makes a separate referrals request');
+assert.doesNotMatch(affiliateOverview, /affiliates\/commissions'/, 'Affiliate dashboard no longer makes a separate commissions request');
+
+const portalRoutes = read('server/portalRoutes.ts');
+assert.match(portalRoutes, /get\('\/dashboard\/bootstrap', requirePortalAuth, requireActiveClientAuth/, 'Client bootstrap endpoint enforces authenticated active-client access');
+assert.match(portalRoutes, /get\('\/affiliates\/dashboard\/bootstrap', requirePortalAuth, requireAffiliateAuth/, 'Affiliate bootstrap endpoint enforces authenticated affiliate access');
+assert.match(portalRoutes, /getClientOverviewFromSupabase\(supabase, clientId/, 'Client bootstrap scopes overview data to the authenticated client');
+assert.match(portalRoutes, /getAffiliateOverviewFromSupabase\(supabase, affiliateId\)/, 'Affiliate bootstrap scopes data to the authenticated affiliate');

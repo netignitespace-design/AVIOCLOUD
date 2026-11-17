@@ -1101,6 +1101,68 @@ portalRouter.post('/auth/accept-invitation', invitationLimiter, async (req: Requ
 // 2. Client Portal Endpoints (Client Role)
 // ==========================================
 
+// Single authenticated bootstrap request for the client dashboard.
+// Keeps the three initial dashboard data reads behind one auth/profile lookup.
+portalRouter.get('/dashboard/bootstrap', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const clientId = getTargetClientId(req.clientUser!);
+    const supabase = getSupabaseAdmin() || getSupabaseClient();
+    if (supabase) {
+      const [data, projects, services] = await Promise.all([
+        getClientOverviewFromSupabase(supabase, clientId, req.clientUser!.fullName, req.clientUser!.businessName),
+        getClientProjectsFromSupabase(supabase, clientId),
+        getClientManagementServicesFromSupabase(supabase, clientId),
+      ]);
+      return res.status(200).json({ success: true, data, projects, services });
+    }
+
+    const [projects, services] = await Promise.all([
+      Promise.resolve(dbManager.getProjects(clientId)),
+      Promise.resolve(dbManager.getClientManagementServices(clientId)),
+    ]);
+    const overviewRes = await new Promise<any>((resolve) => {
+      const clientProjects = projects;
+      const tickets = dbManager.getTickets(clientId);
+      const websites = dbManager.getWebsites(clientId);
+      const invoices = dbManager.getInvoices(clientId);
+      const notifications = dbManager.getNotifications(clientId);
+      const activities = dbManager.getActivities(clientId);
+      const activeProjects = clientProjects.filter((p) => p.stage !== 'Completed');
+      const openTickets = tickets.filter((t) => t.status !== 'Completed');
+      const outstandingInvoices = invoices.filter((i) => (i.remainingBalanceCents || 0) > 0);
+      const outstandingTotalCents = outstandingInvoices.reduce((sum, inv) => sum + (inv.remainingBalanceCents || 0), 0);
+      const pendingDeliverables: Array<{ projectId: string; projectTitle: string; deliverableId: string; deliverableTitle: string; submittedAt: string }> = [];
+      clientProjects.forEach((proj) => proj.deliverables.forEach((del) => {
+        if (del.status === 'pending_review') pendingDeliverables.push({
+          projectId: proj.id, projectTitle: proj.title, deliverableId: del.id,
+          deliverableTitle: del.title, submittedAt: del.submittedAt,
+        });
+      }));
+      const primaryWebsite = websites[0] || null;
+      resolve({
+        clientName: req.clientUser!.fullName,
+        businessName: req.clientUser!.businessName,
+        metrics: {
+          activeProjectCount: activeProjects.length, openTicketCount: openTickets.length,
+          outstandingInvoiceTotal: outstandingTotalCents / 100,
+          outstandingInvoiceTotalCents: outstandingTotalCents,
+          outstandingInvoiceCount: outstandingInvoices.length,
+          websiteStatus: primaryWebsite ? primaryWebsite.status : 'No Website Linked',
+          primaryDomain: primaryWebsite ? primaryWebsite.domain : null,
+          nextRenewalDate: primaryWebsite ? primaryWebsite.nextRenewalDate : null,
+          sslStatus: primaryWebsite ? primaryWebsite.sslStatus : null,
+          lastBackupDate: primaryWebsite ? primaryWebsite.lastBackupDate : null,
+        },
+        pendingDeliverables, recentActivity: activities,
+        notifications: notifications.filter((n) => !n.read),
+      });
+    });
+    return res.status(200).json({ success: true, data: overviewRes, projects, services });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error loading client dashboard.' });
+  }
+});
+
 portalRouter.get('/overview', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const supabase = getSupabaseAdmin() || getSupabaseClient();
@@ -3527,6 +3589,36 @@ portalRouter.get('/affiliates/me', requirePortalAuth, requireAffiliateAuth, asyn
 });
 
 // GET /api/portal/affiliates/overview: 4 key metrics, earnings breakdown, referral link
+// One authenticated bootstrap request for the affiliate dashboard.
+portalRouter.get('/affiliates/dashboard/bootstrap', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const affiliateId = getTargetAffiliateId(req.clientUser!);
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const [overview, referrals, commissions] = await Promise.all([
+          getAffiliateOverviewFromSupabase(supabase, affiliateId),
+          getAffiliateReferralsFromSupabase(supabase, affiliateId),
+          getAffiliateCommissionsFromSupabase(supabase, affiliateId),
+        ]);
+        if (overview) return res.status(200).json({ success: true, ...overview, referrals, commissions });
+      } catch (sbErr: any) {
+        console.warn('Notice querying Supabase affiliate dashboard bootstrap:', sbErr.message);
+      }
+    }
+
+    const overview = dbManager.getAffiliatePortalOverview(affiliateId);
+    if (!overview) return res.status(404).json({ success: false, error: 'Affiliate not found.' });
+    const [referrals, commissions] = await Promise.all([
+      Promise.resolve(dbManager.getAffiliateReferralsList(affiliateId)),
+      Promise.resolve(dbManager.getAffiliateCommissionsList(affiliateId)),
+    ]);
+    return res.status(200).json({ success: true, ...overview, referrals, commissions });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error loading affiliate dashboard.' });
+  }
+});
+
 portalRouter.get('/affiliates/overview', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const affiliateId = getTargetAffiliateId(req.clientUser!);

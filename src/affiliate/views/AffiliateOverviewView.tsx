@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
 import { useRouter } from '../../router/RouterContext';
+import { fetchSessionDashboard, clearSessionDashboardCache } from '../../lib/sessionDashboardCache';
 import {
   MousePointerClick,
   Users,
@@ -58,35 +59,22 @@ export function AffiliateOverviewView() {
   const [copiedCode, setCopiedCode] = useState(false);
 
   const fetchOverview = async () => {
+    if (!token) return;
     try {
       setIsLoading(true);
       setError(null);
-
-      const [resOverview, resReferrals, resCommissions] = await Promise.all([
-        fetch('/api/portal/affiliates/overview', {
+      const payload = await fetchSessionDashboard('affiliate-dashboard-bootstrap', token, async () => {
+        const response = await fetch('/api/portal/affiliates/dashboard/bootstrap', {
           headers: { Authorization: `Bearer ${token}` },
-        }),
-        fetch('/api/portal/affiliates/referrals', {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-        fetch('/api/portal/affiliates/commissions', {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-      ]);
-
-      const [dataOverview, dataReferrals, dataCommissions] = await Promise.all([
-        resOverview.json(),
-        resReferrals.json(),
-        resCommissions.json(),
-      ]);
-
-      if (!resOverview.ok || !dataOverview.success) {
-        throw new Error(dataOverview.error || 'Failed to load affiliate overview data.');
-      }
-
-      setData(dataOverview);
-      setReferrals(dataReferrals.referrals || []);
-      setCommissions(dataCommissions.commissions || []);
+          cache: 'no-store',
+        });
+        const json = await response.json();
+        if (!response.ok || !json.success) throw new Error(json.error || 'Failed to load affiliate dashboard data.');
+        return json;
+      });
+      setData(payload);
+      setReferrals(Array.isArray(payload.referrals) ? payload.referrals : []);
+      setCommissions(Array.isArray(payload.commissions) ? payload.commissions : []);
     } catch (err: any) {
       setError(err.message || 'Error loading dashboard.');
     } finally {
@@ -96,7 +84,7 @@ export function AffiliateOverviewView() {
 
   useEffect(() => {
     fetchOverview();
-  }, []);
+  }, [token]);
 
   const copyToClipboard = (text: string, type: 'link' | 'code') => {
     if (navigator.clipboard) {
@@ -127,7 +115,7 @@ export function AffiliateOverviewView() {
         <span>{error || 'Unable to load partner dashboard.'}</span>
         <button
           type="button"
-          onClick={fetchOverview}
+          onClick={() => { clearSessionDashboardCache(token || undefined, 'affiliate-dashboard-bootstrap'); fetchOverview(); }}
           className="px-4 py-2 rounded-xl border border-current text-xs font-semibold cursor-pointer"
         >
           Try Again
