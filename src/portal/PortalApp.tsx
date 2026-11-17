@@ -1,16 +1,17 @@
-import React, { useEffect } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { useRouter } from '../router/RouterContext';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { PortalLayout } from './PortalLayout';
-import { PortalOverview } from './views/PortalOverview';
-import { PortalProjects } from './views/PortalProjects';
-import { PortalSupport } from './views/PortalSupport';
-import { PortalWebsite } from './views/PortalWebsite';
-import { PortalBilling } from './views/PortalBilling';
-import { PortalSettings } from './views/PortalSettings';
 import { Loader2, ShieldAlert, LogOut } from 'lucide-react';
 
-export function PortalApp() {
+const PortalOverview = lazy(() => import('./views/PortalOverview').then((module) => ({ default: module.PortalOverview })));
+const PortalProjects = lazy(() => import('./views/PortalProjects').then((module) => ({ default: module.PortalProjects })));
+const PortalSupport = lazy(() => import('./views/PortalSupport').then((module) => ({ default: module.PortalSupport })));
+const PortalWebsite = lazy(() => import('./views/PortalWebsite').then((module) => ({ default: module.PortalWebsite })));
+const PortalBilling = lazy(() => import('./views/PortalBilling').then((module) => ({ default: module.PortalBilling })));
+const PortalSettings = lazy(() => import('./views/PortalSettings').then((module) => ({ default: module.PortalSettings })));
+
+function PortalAppContent() {
   const { path, navigate } = useRouter();
   const { user, isLoading, logout } = usePortalAuth();
 
@@ -53,7 +54,7 @@ export function PortalApp() {
               Client Portal Access Denied
             </h1>
             <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] mt-2 leading-relaxed">
-              Your account (<span className="font-mono text-[#171717] dark:text-[#F5F5F5]">{user.email}</span>) does not have active client workspace permissions.
+              This account does not have access to the client workspace. Please choose an available portal or contact support.
             </p>
           </div>
           <div className="pt-2 w-full flex flex-col gap-2.5">
@@ -167,5 +168,14 @@ export function PortalApp() {
     >
       <PortalOverview />
     </PortalLayout>
+  );
+}
+
+
+export function PortalApp() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#101827] text-[#AAB7C7]"><span className="text-xs font-mono uppercase tracking-wider">Loading workspace...</span></div>}>
+      <PortalAppContent />
+    </Suspense>
   );
 }

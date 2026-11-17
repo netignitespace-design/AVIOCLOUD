@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { RouterProvider, useRouter, Link } from './router/RouterContext';
 import { PortalAuthProvider } from './context/PortalAuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -19,12 +19,21 @@ import { AffiliateActivationPage } from './pages/AffiliateActivationPage';
 import { PendingActivationPage } from './pages/PendingActivationPage';
 import { SelectPortalPage } from './pages/SelectPortalPage';
 import { AccessDeniedPage } from './pages/AccessDeniedPage';
-import { PortalApp } from './portal/PortalApp';
-import { AffiliatePortalApp } from './affiliate/AffiliatePortalApp';
-import { AdminPortal } from './admin/AdminPortal';
 import { captureReferralCode } from './lib/referral';
 import { ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+
+const PortalApp = lazy(() => import('./portal/PortalApp').then((module) => ({ default: module.PortalApp })));
+const AffiliatePortalApp = lazy(() => import('./affiliate/AffiliatePortalApp').then((module) => ({ default: module.AffiliatePortalApp })));
+const AdminPortal = lazy(() => import('./admin/AdminPortal').then((module) => ({ default: module.AdminPortal })));
+
+function PortalRouteFallback() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#101827] text-[#AAB7C7]">
+      <span className="text-xs font-mono uppercase tracking-wider">Loading secure workspace...</span>
+    </div>
+  );
+}
 
 function PageRouter() {
   const { path } = useRouter();
@@ -120,17 +129,17 @@ function AppContent() {
 
   // Admin Operational Console (private administrator area at /admin)
   if (path.startsWith('/admin')) {
-    return <AdminPortal />;
+    return <Suspense fallback={<PortalRouteFallback />}><AdminPortal /></Suspense>;
   }
 
   // Client Portal Application
   if (path.startsWith('/portal')) {
-    return <PortalApp />;
+    return <Suspense fallback={<PortalRouteFallback />}><PortalApp /></Suspense>;
   }
 
   // Dedicated Affiliate Partner Portal (excluding login which renders with global header/footer)
   if (path.startsWith('/affiliate/') && path !== '/affiliate/login') {
-    return <AffiliatePortalApp />;
+    return <Suspense fallback={<PortalRouteFallback />}><AffiliatePortalApp /></Suspense>;
   }
 
   // Public Website Layout: Header -> Animated Page Content -> Footer
