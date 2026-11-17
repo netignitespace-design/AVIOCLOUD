@@ -8,12 +8,12 @@ export function AccessDeniedPage() {
   const { user, logout } = usePortalAuth();
   const { navigate } = useRouter();
 
+  // Role data is used only to select a safe destination. It is never rendered.
   const activeRoles: Array<'admin' | 'client' | 'affiliate'> = user?.availableRoles !== undefined
     ? user.availableRoles
     : user?.role && user.role !== 'none' && user.role !== 'pending'
       ? [user.role]
       : [];
-  const hasPortalAccess = activeRoles.length > 0;
 
   const handleSignOut = async () => {
     await logout();
@@ -32,19 +32,11 @@ export function AccessDeniedPage() {
     }
   };
 
-  const reason =
-    user?.accessDeniedReason ||
-    (hasPortalAccess
-      ? 'This account already has authorized AVIO CLOUD portal access. Continue to the assigned portal below.'
-      : user
-        ? 'Your account is authenticated, but it does not currently have an active AVIO CLOUD portal role. If you received a client invitation, open the original invitation link to activate your account.'
-        : 'Sign in with an authorized AVIO CLOUD account or open the client invitation sent to your email address.');
-
   return (
     <>
       <SEOHead
-        title={hasPortalAccess ? 'Portal Access Available | AVIO CLOUD' : 'Access Denied | AVIO CLOUD'}
-        description="Portal authorization status for your AVIO CLOUD account."
+        title="Access Restricted | AVIO CLOUD"
+        description="AVIO CLOUD portal access assistance."
         path="/access-denied"
       />
 
@@ -52,49 +44,31 @@ export function AccessDeniedPage() {
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[350px] bg-red-500/10 rounded-full blur-[100px] pointer-events-none -z-0" />
 
         <div className="w-full max-w-lg mx-auto relative z-10">
-          <div className="p-8 sm:p-10 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/90 backdrop-blur-xl border border-red-500/20 dark:border-red-500/30 shadow-2xl dark:shadow-[#0C1421]/80 flex flex-col gap-6 text-center sm:text-left">
-            <div className="w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-500 flex items-center justify-center mx-auto sm:mx-0">
+          <div className="p-8 sm:p-10 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/90 backdrop-blur-xl border border-red-500/20 dark:border-red-500/30 shadow-2xl dark:shadow-[#0C1421]/80 flex flex-col gap-6 text-center">
+            <div className="w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-500 flex items-center justify-center mx-auto">
               <ShieldAlert className="w-7 h-7" />
             </div>
 
             <div className="flex flex-col gap-2">
-              <div className="flex items-center gap-2 justify-center sm:justify-start">
-                <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-3 py-1 rounded-full bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30">
-                  {hasPortalAccess ? 'PORTAL ACCESS AVAILABLE' : 'ACCESS RESTRICTED'}
-                </span>
-              </div>
+              <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-3 py-1 rounded-full bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30 self-center">
+                ACCESS RESTRICTED
+              </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#171717] dark:text-[#F1F4F8]">
-                {hasPortalAccess ? 'Your Portal Is Available' : 'Portal Authorization Required'}
+                We Couldn't Open This Page
               </h1>
               <p className="text-sm text-[#666666] dark:text-[#AAB7C7] leading-relaxed">
-                {reason}
+                Access to this page is unavailable. Please sign in with the account you use for AVIO CLOUD, or contact support for assistance.
               </p>
             </div>
 
-            <div className="p-5 rounded-2xl bg-[#FAFAFA] dark:bg-[#0C1421] border border-[#E2E2E2] dark:border-[#526984]/40 text-xs text-[#666666] dark:text-[#AAB7C7] flex flex-col gap-2.5 leading-relaxed text-left">
-              <div className="flex items-center gap-2 font-semibold text-[#171717] dark:text-[#F1F4F8]">
-                <span>Portal status</span>
-              </div>
-              <p>
-                {hasPortalAccess
-                  ? `Authorized roles: ${activeRoles.join(', ')}`
-                  : 'No active portal roles are currently linked to this account.'}
-              </p>
-              {!hasPortalAccess && (
-                <div className="mt-1 pt-2 border-t border-[#E2E2E2] dark:border-[#526984]/30 text-[11px] text-[#858585] dark:text-[#7F91A8]">
-                  An invitation link can be opened while another AVIO CLOUD account is signed in. Completing an invitation signs this browser into the invited client account.
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
-              {hasPortalAccess && (
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              {activeRoles.length > 0 && (
                 <button
                   type="button"
                   onClick={handleContinue}
                   className="btn-mirage-primary text-xs uppercase tracking-wider px-6 py-3 w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer font-bold"
                 >
-                  <span>{activeRoles.length > 1 ? 'Select Portal' : 'Continue to Portal'}</span>
+                  <span>Continue</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}
@@ -106,24 +80,22 @@ export function AccessDeniedPage() {
                   className="btn-mirage-secondary text-xs uppercase tracking-wider px-6 py-3 w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
-                  <span>Sign Out & Try Other Account</span>
+                  <span>Sign Out</span>
                 </button>
               )}
 
-              {!hasPortalAccess && (
-                <a
-                  href="mailto:hello@aviocloud.space?subject=AVIO%20CLOUD%20Portal%20Access%20Assistance"
-                  className="btn-mirage-secondary text-xs uppercase tracking-wider px-6 py-3 w-full sm:w-auto flex items-center justify-center gap-2"
-                >
-                  <Mail className="w-4 h-4" />
-                  <span>Contact Operations</span>
-                </a>
-              )}
+              <a
+                href="mailto:hello@aviocloud.space?subject=AVIO%20CLOUD%20Portal%20Access%20Assistance"
+                className="btn-mirage-secondary text-xs uppercase tracking-wider px-6 py-3 w-full sm:w-auto flex items-center justify-center gap-2"
+              >
+                <Mail className="w-4 h-4" />
+                <span>Contact Support</span>
+              </a>
 
               <button
                 type="button"
                 onClick={() => navigate('/')}
-                className="w-full sm:w-auto sm:ml-auto px-4 py-3 text-xs text-[#858585] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full sm:w-auto px-4 py-3 text-xs text-[#858585] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Home</span>

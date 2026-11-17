@@ -2635,6 +2635,46 @@ export async function inviteClientRecordInSupabase(
   };
 }
 
+export async function getClientDocumentsFromSupabase(
+  supabase: SupabaseClient,
+  clientId: string,
+  includeHidden = false
+) {
+  if (!isValidUuid(clientId)) throw new ValidationError('Invalid client UUID for document lookup.');
+  let query = (supabase as any)
+    .from('client_documents')
+    .select('id, client_id, title, document_type, original_file_name, storage_bucket, storage_path, mime_type, file_size_bytes, is_visible_to_client, created_at')
+    .eq('client_id', clientId)
+    .order('created_at', { ascending: false });
+  if (!includeHidden) query = query.eq('is_visible_to_client', true);
+  const { data: rows, error } = await query;
+  if (error) throw error;
+
+  return await Promise.all((rows || []).map(async (row: any) => {
+    const { data: signed, error: signedError } = await (supabase as any)
+      .storage
+      .from(row.storage_bucket || 'contracts-and-documents')
+      .createSignedUrl(row.storage_path, 900, { download: row.original_file_name });
+    if (signedError) {
+      console.error('Unable to create client document download URL:', signedError.message);
+    }
+    const bytes = Number(row.file_size_bytes) || 0;
+    const fileSize = bytes >= 1024 * 1024
+      ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return {
+      id: row.id,
+      clientId: row.client_id,
+      title: row.title,
+      type: row.document_type,
+      fileFormat: row.mime_type === 'application/pdf' ? 'PDF' : row.mime_type === 'image/png' ? 'PNG' : 'JPG',
+      fileSize,
+      uploadDate: row.created_at ? new Date(row.created_at).toISOString().slice(0, 10) : '',
+      downloadUrl: signed?.signedUrl || '',
+    };
+  }));
+}
+
 export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: string) {
   if (!isValidUuid(id)) {
     throw new ValidationError(`Invalid client UUID "${id}".`);
@@ -2647,6 +2687,7 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
     { data: invoices },
     { data: tickets },
     { data: invitations },
+    { data: documentRows, error: documentsError },
   ] = await Promise.all([
     supabase.from('client_profiles').select(CANONICAL_CLIENT_PROFILE_COLUMNS).eq('id', id).maybeSingle(),
     supabase.from('projects').select('id, client_id, title, description, stage, start_date, target_delivery_date, completed_at, budget_cents, created_at, updated_at').eq('client_id', id),
@@ -2654,10 +2695,30 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
     supabase.from('invoices').select('id, invoice_number, client_id, issue_date, due_date, subtotal_cents, vat_cents, total_cents, remaining_balance_cents, status, superseded_by_invoice_id, metadata, created_at, invoice_items(*)').eq('client_id', id),
     supabase.from('support_tickets').select('id, client_id, subject, category, priority, status, created_at, updated_at').eq('client_id', id),
     supabase.from('client_invitations').select(CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS).eq('client_id', id).order('created_at', { ascending: false }),
+    supabase.from('client_documents').select('id, client_id, title, document_type, original_file_name, storage_bucket, storage_path, mime_type, file_size_bytes, is_visible_to_client, created_at').eq('client_id', id).order('created_at', { ascending: false }),
   ]);
 
   if (cErr) throw cErr;
+  if (documentsError) throw documentsError;
   if (!client) return null;
+
+  const documents = await Promise.all((documentRows || []).map(async (row: any) => {
+    const { data: signed, error: signedError } = await (supabase as any)
+      .storage.from(row.storage_bucket || 'contracts-and-documents')
+      .createSignedUrl(row.storage_path, 900, { download: row.original_file_name });
+    if (signedError) console.error('Unable to sign client document URL:', signedError.message);
+    const bytes = Number(row.file_size_bytes) || 0;
+    return {
+      id: row.id,
+      clientId: row.client_id,
+      title: row.title,
+      type: row.document_type,
+      fileFormat: row.mime_type === 'application/pdf' ? 'PDF' : row.mime_type === 'image/png' ? 'PNG' : 'JPG',
+      fileSize: bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`,
+      uploadDate: row.created_at ? new Date(row.created_at).toISOString().slice(0, 10) : '',
+      downloadUrl: signed?.signedUrl || '',
+    };
+  }));
 
   // Query affiliate attribution via affiliate_referrals or management_leads metadata
   let affiliateData: any = null;
@@ -2771,7 +2832,7 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
     invoices: mappedInvoices,
     payments: [],
     tickets: tickets || [],
-    documents: [],
+    documents,
     invitations: invitations || [],
     activities: mappedActivities,
     metrics: {
@@ -2839,6 +2900,30 @@ export async function getAllPaymentsFromSupabase(supabase: SupabaseClient) {
   return (data || []).map((p: any) => formatSupabasePaymentRecord(p));
 }
 
+export async function getClientPaymentsFromSupabase(supabase: SupabaseClient, clientId: string) {
+  const { data, error } = await supabase
+    .from('payments')
+    .select('*, client_profiles(business_name), invoices(invoice_number)')
+    .eq('client_id', clientId)
+    .order('paid_at', { ascending: false, nullsFirst: false })
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+
+  return (data || [])
+    .map((row: any) => formatSupabasePaymentRecord(row))
+    .filter((payment: any) => ['Completed', 'Refunded', 'Disputed'].includes(payment?.status))
+    .map((payment: any) => ({
+      ...payment,
+      paymentMethod: String(payment.paymentMethod || '').toLowerCase() === 'eft' ? 'EFT' : 'Online Gateway',
+      gatewayProvider: String(payment.gatewayProvider || '').toLowerCase() === 'paystack' ? 'Paystack' :
+        String(payment.gatewayProvider || '').toLowerCase() === 'stripe' ? 'Stripe' : 'Standard',
+      gatewayTransactionId: payment.gatewayReference || payment.bankReference || undefined,
+      previousBalanceCents: Number(payment.previousBalanceCents ?? 0),
+      newBalanceCents: Number(payment.newBalanceCents ?? 0),
+    }));
+}
+
 export async function getBillingSummaryFromSupabase(supabase: SupabaseClient) {
   const [
     { data: invoices, error: invErr },
@@ -2885,6 +2970,40 @@ export async function getBillingSummaryFromSupabase(supabase: SupabaseClient) {
 
 // --- 6. Support Tickets & Websites ---
 
+// Keep the portal's human-readable labels separate from the canonical database values.
+const supportCategoryToDb = (value: unknown): string => {
+  const key = String(value || '').trim().toLowerCase();
+  const values: Record<string, string> = {
+    'website update': 'technical', 'technical issue': 'technical', technical: 'technical',
+    'email / dns': 'domain', domain: 'domain', 'billing / plan': 'billing', billing: 'billing',
+    'general question': 'general', general: 'general', urgent: 'urgent',
+  };
+  return values[key] || 'general';
+};
+const supportCategoryFromDb = (value: unknown): string => ({
+  general: 'General Question', technical: 'Technical Issue', billing: 'Billing / Plan', domain: 'Email / DNS', urgent: 'Technical Issue',
+} as Record<string, string>)[String(value || '').toLowerCase()] || 'General Question';
+const supportPriorityToDb = (value: unknown): string => ({
+  low: 'low', normal: 'medium', medium: 'medium', high: 'high', urgent: 'critical', critical: 'critical',
+} as Record<string, string>)[String(value || '').trim().toLowerCase()] || 'medium';
+const supportPriorityFromDb = (value: unknown): string => ({
+  low: 'Low', medium: 'Normal', high: 'High', critical: 'Urgent',
+} as Record<string, string>)[String(value || '').toLowerCase()] || 'Normal';
+const supportStatusFromDb = (value: unknown): string => ({
+  open: 'Submitted', in_progress: 'In Progress', waiting_on_client: 'Waiting for Client', resolved: 'Completed', closed: 'Completed',
+} as Record<string, string>)[String(value || '').toLowerCase()] || 'Submitted';
+const toSupportTicketDto = (t: any, clientProfile?: any) => ({
+  id: t.id, ticketNumber: t.ticket_number, clientId: t.client_id,
+  ...(clientProfile ? { clientBusiness: clientProfile.business_name || '', clientContact: clientProfile.contact_name || '' } : {}),
+  category: supportCategoryFromDb(t.category), priority: supportPriorityFromDb(t.priority), status: supportStatusFromDb(t.status),
+  subject: t.subject, description: t.description, createdAt: t.created_at, updatedAt: t.updated_at,
+  messages: (t.ticket_messages || []).map((m: any) => ({
+    id: m.id, senderId: m.sender_id, senderName: m.sender_name,
+    senderRole: m.sender_role === 'admin' ? 'support' : m.sender_role,
+    message: m.message, attachments: m.attachments || [], timestamp: m.created_at,
+  })),
+});
+
 export async function getAllTicketsFromSupabase(supabase: SupabaseClient) {
   const { data, error } = await supabase
     .from('support_tickets')
@@ -2893,29 +3012,7 @@ export async function getAllTicketsFromSupabase(supabase: SupabaseClient) {
 
   if (error) throw error;
 
-  return (data || []).map((t: any) => ({
-    id: t.id,
-    ticketNumber: t.ticket_number,
-    clientId: t.client_id,
-    clientBusiness: t.client_profiles?.business_name || '',
-    clientContact: t.client_profiles?.contact_name || '',
-    category: t.category,
-    priority: t.priority,
-    status: t.status,
-    subject: t.subject,
-    description: t.description,
-    createdAt: t.created_at,
-    updatedAt: t.updated_at,
-    messages: (t.ticket_messages || []).map((m: any) => ({
-      id: m.id,
-      senderId: m.sender_id,
-      senderName: m.sender_name,
-      senderRole: m.sender_role,
-      message: m.message,
-      attachments: m.attachments || [],
-      timestamp: m.created_at,
-    })),
-  }));
+  return (data || []).map((t: any) => toSupportTicketDto(t, t.client_profiles));
 }
 
 export async function getAllWebsitesFromSupabase(supabase: SupabaseClient) {
@@ -3547,7 +3644,7 @@ export async function getClientOverviewFromSupabase(
   const clientInvoices = invoices || [];
 
   const activeProjects = clientProjects.filter((p: any) => p.stage !== 'Completed');
-  const openTickets = clientTickets.filter((t: any) => t.status !== 'Completed');
+  const openTickets = clientTickets.filter((t: any) => !['resolved', 'closed', 'completed'].includes(String(t.status || '').toLowerCase()));
   const outstandingInvoices = clientInvoices.filter((i: any) => {
     const st = String(i.status || '').toLowerCase();
     return (
@@ -3809,27 +3906,7 @@ export async function getClientTicketsFromSupabase(supabase: SupabaseClient, cli
 
   if (error) throw error;
 
-  return (data || []).map((t: any) => ({
-    id: t.id,
-    ticketNumber: t.ticket_number,
-    clientId: t.client_id,
-    category: t.category,
-    priority: t.priority,
-    status: t.status,
-    subject: t.subject,
-    description: t.description,
-    createdAt: t.created_at,
-    updatedAt: t.updated_at,
-    messages: (t.ticket_messages || []).map((m: any) => ({
-      id: m.id,
-      senderId: m.sender_id,
-      senderName: m.sender_name,
-      senderRole: m.sender_role,
-      message: m.message,
-      attachments: m.attachments || [],
-      timestamp: m.created_at,
-    })),
-  }));
+  return (data || []).map((t: any) => toSupportTicketDto(t));
 }
 
 export async function getClientTicketFromSupabase(supabase: SupabaseClient, clientId: string, ticketId: string) {
@@ -3842,27 +3919,7 @@ export async function getClientTicketFromSupabase(supabase: SupabaseClient, clie
 
   if (error || !data) return null;
 
-  return {
-    id: data.id,
-    ticketNumber: data.ticket_number,
-    clientId: data.client_id,
-    category: data.category,
-    priority: data.priority,
-    status: data.status,
-    subject: data.subject,
-    description: data.description,
-    createdAt: data.created_at,
-    updatedAt: data.updated_at,
-    messages: (data.ticket_messages || []).map((m: any) => ({
-      id: m.id,
-      senderId: m.sender_id,
-      senderName: m.sender_name,
-      senderRole: m.sender_role,
-      message: m.message,
-      attachments: m.attachments || [],
-      timestamp: m.created_at,
-    })),
-  };
+  return toSupportTicketDto(data);
 }
 
 export async function createTicketInSupabase(
@@ -3874,18 +3931,19 @@ export async function createTicketInSupabase(
     priority: string;
     subject: string;
     description: string;
-  }
+  },
+  senderAuthUserId: string = clientId
 ) {
-  const ticketNumber = `AC-${Math.floor(1000 + Math.random() * 9000)}`;
+  const ticketNumber = `AC-${crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase()}`;
 
   const { data: ticketRow, error: tErr } = await supabase
     .from('support_tickets')
     .insert({
       ticket_number: ticketNumber,
       client_id: clientId,
-      category: data.category,
-      priority: data.priority,
-      status: 'Submitted',
+      category: supportCategoryToDb(data.category),
+      priority: supportPriorityToDb(data.priority),
+      status: 'open',
       subject: data.subject.trim(),
       description: data.description.trim(),
     })
@@ -3898,7 +3956,7 @@ export async function createTicketInSupabase(
     .from('ticket_messages')
     .insert({
       ticket_id: ticketRow.id,
-      sender_id: clientId,
+      sender_id: senderAuthUserId,
       sender_name: clientName,
       sender_role: 'client',
       message: data.description.trim(),
@@ -3906,15 +3964,19 @@ export async function createTicketInSupabase(
     .select()
     .single();
 
-  if (mErr) throw mErr;
+  if (mErr) {
+    // Compensate for the first insert so a failed opening message cannot leave an orphan ticket.
+    await supabase.from('support_tickets').delete().eq('id', ticketRow.id);
+    throw mErr;
+  }
 
   return {
     id: ticketRow.id,
     ticketNumber: ticketRow.ticket_number,
     clientId: ticketRow.client_id,
-    category: ticketRow.category,
-    priority: ticketRow.priority,
-    status: ticketRow.status,
+    category: supportCategoryFromDb(ticketRow.category),
+    priority: supportPriorityFromDb(ticketRow.priority),
+    status: supportStatusFromDb(ticketRow.status),
     subject: ticketRow.subject,
     description: ticketRow.description,
     createdAt: ticketRow.created_at,
@@ -3924,7 +3986,7 @@ export async function createTicketInSupabase(
         id: msgRow.id,
         senderId: msgRow.sender_id,
         senderName: msgRow.sender_name,
-        senderRole: msgRow.sender_role,
+        senderRole: msgRow.sender_role === 'admin' ? 'support' : msgRow.sender_role,
         message: msgRow.message,
         attachments: [],
         timestamp: msgRow.created_at,
@@ -3979,7 +4041,9 @@ export async function addTicketReplyInSupabase(
     }
   }
 
-  const effectiveSenderId = senderRole === 'client' ? authoritativeClientId : senderId;
+  // sender_id references auth.users(id), not client_profiles/admin_users ids.
+  const effectiveSenderId = senderId;
+  const databaseSenderRole = senderRole === 'support' ? 'admin' : 'client';
 
   // 2. Insert message strictly bound to verified ticket
   const { error: mErr } = await supabase
@@ -3988,7 +4052,7 @@ export async function addTicketReplyInSupabase(
       ticket_id: existingTicket.id,
       sender_id: effectiveSenderId,
       sender_name: senderName,
-      sender_role: senderRole,
+      sender_role: databaseSenderRole,
       message: trimmedMessage,
     })
     .select()
@@ -3996,7 +4060,7 @@ export async function addTicketReplyInSupabase(
 
   if (mErr) throw mErr;
 
-  const nextStatus = senderRole === 'client' ? 'In Progress' : 'Waiting for Client';
+  const nextStatus = senderRole === 'client' ? 'in_progress' : 'waiting_on_client';
 
   // 3. Update ticket status (scoped by client_id for client replies)
   let updateQuery = supabase
@@ -4032,9 +4096,9 @@ export async function addTicketReplyInSupabase(
     id: updatedTicket.id,
     ticketNumber: updatedTicket.ticket_number,
     clientId: updatedTicket.client_id,
-    category: updatedTicket.category,
-    priority: updatedTicket.priority,
-    status: updatedTicket.status,
+    category: supportCategoryFromDb(updatedTicket.category),
+    priority: supportPriorityFromDb(updatedTicket.priority),
+    status: supportStatusFromDb(updatedTicket.status),
     subject: updatedTicket.subject,
     description: updatedTicket.description,
     createdAt: updatedTicket.created_at,
@@ -4044,7 +4108,7 @@ export async function addTicketReplyInSupabase(
       ticketId: m.ticket_id || existingTicket.id,
       senderId: m.sender_id,
       senderName: m.sender_name,
-      senderRole: m.sender_role,
+      senderRole: m.sender_role === 'admin' ? 'support' : m.sender_role,
       message: m.message,
       attachments: m.attachments || [],
       timestamp: m.created_at,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, ReactNode } from 'react';
+import React, { useState, useEffect, useCallback, ReactNode } from 'react';
 import { useRouter } from '../router/RouterContext';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -44,29 +44,29 @@ export function PortalLayout({
   const [notifications, setNotifications] = useState<ClientNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  // Fetch unread notifications
-  useEffect(() => {
+  // Load notifications once for this authenticated layout. Tab changes should not
+  // trigger duplicate requests; opening the menu refreshes the list on demand.
+  const loadNotifications = useCallback(async () => {
     if (!token) return;
-
-    async function loadNotifications() {
-      try {
-        const res = await fetch('/api/portal/notifications', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success && Array.isArray(data.notifications)) {
-            setNotifications(data.notifications);
-            setUnreadCount(data.notifications.filter((n: ClientNotification) => !n.read).length);
-          }
+    try {
+      const res = await fetch('/api/portal/notifications', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.notifications)) {
+          setNotifications(data.notifications);
+          setUnreadCount(data.notifications.filter((n: ClientNotification) => !n.read).length);
         }
-      } catch {
-        // silent fail
       }
+    } catch {
+      // silent fail
     }
+  }, [token]);
 
+  useEffect(() => {
     loadNotifications();
-  }, [token, activeTab]);
+  }, [loadNotifications]);
 
   const handleMarkRead = async (id: string, link?: string) => {
     if (token) {
@@ -180,7 +180,7 @@ export function PortalLayout({
           {/* Notifications Button */}
           <button
             type="button"
-            onClick={() => setNotificationsOpen(!notificationsOpen)}
+            onClick={() => { const next = !notificationsOpen; setNotificationsOpen(next); if (next) loadNotifications(); }}
             className={`relative p-1.5 rounded-lg border transition-colors cursor-pointer ${
               isDark
                 ? 'bg-[#172438] border-[#526984]/40 text-[#AAB7C7]'

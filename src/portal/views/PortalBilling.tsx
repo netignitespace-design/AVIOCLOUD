@@ -39,21 +39,26 @@ export function PortalBilling() {
     if (!token) return;
     try {
       setIsLoading(true);
-      const [invRes, docRes] = await Promise.all([
+      const [invRes, docRes, payRes] = await Promise.all([
         fetch('/api/portal/invoices', { headers: { Authorization: `Bearer ${token}` } }),
         fetch('/api/portal/documents', { headers: { Authorization: `Bearer ${token}` } }),
+        fetch('/api/portal/payments', { headers: { Authorization: `Bearer ${token}` } }),
       ]);
 
-      if (!invRes.ok || !docRes.ok) throw new Error('Failed to load billing records');
+      if (!invRes.ok || !docRes.ok || !payRes.ok) throw new Error('Failed to load billing records');
 
       const invJson = await invRes.json();
       const docJson = await docRes.json();
+      const payJson = await payRes.json();
 
       if (invJson.success && Array.isArray(invJson.invoices)) {
         setInvoices(invJson.invoices);
       }
       if (docJson.success && Array.isArray(docJson.documents)) {
         setDocuments(docJson.documents);
+      }
+      if (payJson.success && Array.isArray(payJson.payments)) {
+        setPayments(payJson.payments);
       }
     } catch (err: any) {
       console.error(err);
@@ -78,7 +83,7 @@ export function PortalBilling() {
           message: `Verifying Paystack transaction (${reference}) and reconciling invoice balance...`,
         });
 
-        // Trigger authoritative backend Paystack verification and settlement
+        // Verify with Paystack server-side; the handler enforces invoice ownership and idempotent settlement.
         if (token) {
           fetch('/api/portal/payments/paystack/verify', {
             method: 'POST',
@@ -320,6 +325,21 @@ export function PortalBilling() {
 
         <button
           type="button"
+          onClick={() => setActiveTab('receipts')}
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
+            activeTab === 'receipts'
+              ? isDark
+                ? 'bg-[#27272A] text-[#FFFFFF]'
+                : 'bg-[#F4F4F5] text-[#18181B]'
+              : 'opacity-70 hover:opacity-100'
+          }`}
+        >
+          <Receipt className="w-3.5 h-3.5" />
+          <span>Payment Receipts ({payments.length})</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveTab('documents')}
           className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
             activeTab === 'documents'
@@ -441,7 +461,53 @@ export function PortalBilling() {
         </div>
       )}
 
-      {/* TAB 2: DOCUMENTS */}
+      {/* TAB 2: PAYMENT RECEIPTS */}
+      {activeTab === 'receipts' && (
+        <div className={`rounded-2xl border overflow-hidden ${
+          isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
+        }`}>
+          {payments.length === 0 ? (
+            <div className="p-10 text-center flex flex-col items-center gap-2">
+              <Receipt className="w-8 h-8 opacity-40" />
+              <h3 className="text-sm font-semibold">No payment receipts yet</h3>
+              <p className="text-xs opacity-60">Receipts appear here after a payment has been verified and recorded.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-inherit font-mono text-[10px] uppercase opacity-70 bg-neutral-500/5">
+                    <th className="py-3 px-4">Receipt #</th>
+                    <th className="py-3 px-4">Invoice</th>
+                    <th className="py-3 px-4">Date</th>
+                    <th className="py-3 px-4 text-right">Amount</th>
+                    <th className="py-3 px-4">Method</th>
+                    <th className="py-3 px-4 text-right">Receipt</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-inherit">
+                  {payments.map((payment) => (
+                    <tr key={payment.id} className={isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'}>
+                      <td className="py-3.5 px-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">{payment.receiptNumber}</td>
+                      <td className="py-3.5 px-4 font-mono">{payment.invoiceNumber || '—'}</td>
+                      <td className="py-3.5 px-4 font-mono">{payment.recordedAt ? new Date(payment.recordedAt).toLocaleDateString('en-ZA') : '—'}</td>
+                      <td className="py-3.5 px-4 text-right font-mono font-semibold">R {(payment.amountCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td className="py-3.5 px-4">{payment.paymentMethod}</td>
+                      <td className="py-3.5 px-4 text-right">
+                        <button type="button" onClick={() => setSelectedReceipt(payment)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold hover:opacity-80">
+                          <Printer className="w-3.5 h-3.5" /> View / Print
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: DOCUMENTS */}
       {activeTab === 'documents' && (
         <div
           className={`rounded-2xl border divide-y divide-inherit overflow-hidden ${
@@ -467,39 +533,23 @@ export function PortalBilling() {
                 </div>
               </div>
 
-              <a
-                href={doc.downloadUrl || '#'}
-                onClick={(e) => {
-                  if (!doc.downloadUrl || doc.downloadUrl === '#') {
-                    e.preventDefault();
-                    // Generate downloadable document metadata text file
-                    const blob = new Blob([
-                      `AVIO CLOUD LEGAL & SPECIFICATION RECORD\n` +
-                      `Title: ${doc.title}\n` +
-                      `Type: ${doc.type}\n` +
-                      `Date: ${doc.uploadDate}\n` +
-                      `File Size: ${doc.fileSize}\n` +
-                      `Status: Executed & Verified on File\n`
-                    ], { type: 'text/plain' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `${doc.title.toLowerCase().replace(/\s+/g, '_')}.txt`;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                  }
-                }}
-                target={doc.downloadUrl && doc.downloadUrl !== '#' ? '_blank' : undefined}
-                rel="noreferrer"
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
-                  isDark
-                    ? 'bg-[#1F1F23] border-[#2E2E33] hover:border-[#404046]'
-                    : 'bg-[#F4F4F5] border-[#E4E4E7] hover:border-[#D4D4D8]'
-                }`}
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Download Document</span>
-              </a>
+              {doc.downloadUrl ? (
+                <a
+                  href={doc.downloadUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
+                    isDark
+                      ? 'bg-[#1F1F23] border-[#2E2E33] hover:border-[#404046]'
+                      : 'bg-[#F4F4F5] border-[#E4E4E7] hover:border-[#D4D4D8]'
+                  }`}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download Document</span>
+                </a>
+              ) : (
+                <span className="text-[10px] opacity-50">Download unavailable</span>
+              )}
             </div>
           ))}
         </div>

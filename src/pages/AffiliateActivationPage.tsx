@@ -4,6 +4,7 @@ import { SEOHead } from '../components/SEOHead';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { isClientSupabaseConfigured, supabase } from '../lib/supabase';
 import { AlertCircle, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
+import { PasswordInput } from '../components/PasswordInput.js';
 
 export function AffiliateActivationPage() {
   const { navigate, getSearchParam } = useRouter();
@@ -113,11 +114,11 @@ export function AffiliateActivationPage() {
               </div>
               <div>
                 <label className="block text-[11px] font-semibold uppercase tracking-wider mb-1.5">Create password</label>
-                <input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required minLength={8} className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm" placeholder="At least 8 characters" />
+                <PasswordInput autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required minLength={8} className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm" placeholder="At least 8 characters" />
               </div>
               <div>
                 <label className="block text-[11px] font-semibold uppercase tracking-wider mb-1.5">Confirm password</label>
-                <input type="password" autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required minLength={8} className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm" placeholder="Re-enter password" />
+                <PasswordInput autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required minLength={8} className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm" placeholder="Re-enter password" />
               </div>
               {error && <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm">{error}</div>}
               <button type="submit" disabled={submitting} className="btn-mirage-primary w-full py-3.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 disabled:opacity-50">

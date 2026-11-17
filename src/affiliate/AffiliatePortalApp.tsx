@@ -1,17 +1,18 @@
-import React, { useEffect } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { useRouter } from '../router/RouterContext';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { AffiliateLayout } from './AffiliateLayout';
-import { AffiliateOverviewView } from './views/AffiliateOverviewView';
-import { AffiliateReferralsView } from './views/AffiliateReferralsView';
-import { AffiliateCommissionsView } from './views/AffiliateCommissionsView';
-import { AffiliatePayoutsView } from './views/AffiliatePayoutsView';
-import { AffiliateBankingView } from './views/AffiliateBankingView';
 import { SEOHead } from '../components/SEOHead';
 import { Loader2, ShieldAlert, LogOut, ExternalLink } from 'lucide-react';
 import { AffiliateLogin } from './AffiliateLogin';
 
-export function AffiliatePortalApp() {
+const AffiliateOverviewView = lazy(() => import('./views/AffiliateOverviewView').then((module) => ({ default: module.AffiliateOverviewView })));
+const AffiliateReferralsView = lazy(() => import('./views/AffiliateReferralsView').then((module) => ({ default: module.AffiliateReferralsView })));
+const AffiliateCommissionsView = lazy(() => import('./views/AffiliateCommissionsView').then((module) => ({ default: module.AffiliateCommissionsView })));
+const AffiliatePayoutsView = lazy(() => import('./views/AffiliatePayoutsView').then((module) => ({ default: module.AffiliatePayoutsView })));
+const AffiliateBankingView = lazy(() => import('./views/AffiliateBankingView').then((module) => ({ default: module.AffiliateBankingView })));
+
+function AffiliatePortalAppContent() {
   const { path, navigate } = useRouter();
   const { user, isLoading, logout } = usePortalAuth();
 
@@ -60,7 +61,7 @@ export function AffiliatePortalApp() {
                 Affiliate Portal Access Denied
               </h1>
               <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] mt-2 leading-relaxed">
-                Your account (<span className="font-mono text-[#171717] dark:text-[#F5F5F5]">{user.email}</span>) does not have permission to access the Affiliate Portal. Please use the correct login page.
+                This account does not have access to the Affiliate Portal. Please choose an available portal or contact support.
               </p>
             </div>
             <div className="pt-2 w-full flex flex-col gap-2.5">
@@ -153,5 +154,14 @@ export function AffiliatePortalApp() {
     >
       <AffiliateOverviewView />
     </AffiliateLayout>
+  );
+}
+
+
+export function AffiliatePortalApp() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#101827] text-[#AAB7C7]"><span className="text-xs font-mono uppercase tracking-wider">Loading partner workspace...</span></div>}>
+      <AffiliatePortalAppContent />
+    </Suspense>
   );
 }

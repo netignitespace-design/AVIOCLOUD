@@ -1,4 +1,4 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { raw, Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { dbManager, UserProfile, decryptBankAccountNumber, maskBankAccountNumber } from './db.js';
 import { getSupabaseAdmin, getSupabaseClient, getSupabaseUserClient, getSupabaseAuthClient, isSupabasePrivilegedConfigured } from './supabase.js';
@@ -46,6 +46,8 @@ import {
   getClientWebsitesFromSupabase,
   getClientManagementServicesFromSupabase,
   getClientInvoicesFromSupabase,
+  getClientPaymentsFromSupabase,
+  getClientDocumentsFromSupabase,
   declineManagementLeadInSupabase,
   deleteManagementLeadInSupabase,
   bulkDeclineManagementLeadsInSupabase,
@@ -165,6 +167,37 @@ export async function resolvePortalUserProfile(
   const ilikeEmail = cleanEmail ? escapeIlikePattern(cleanEmail) : '';
   const userId = sbUser.id;
 
+  // Resolve direct role memberships concurrently. The old flow queried admin,
+  // client and affiliate tables one after another on every authenticated API
+  // request, adding multiple database round trips to every portal screen.
+  const lookupRoleRecord = async (table: string, columns: string, field: string, value: string, caseInsensitive = false) => {
+    try {
+      let query = supabase.from(table).select(columns);
+      query = caseInsensitive ? query.ilike(field, value) : query.eq(field, value);
+      return await query.maybeSingle();
+    } catch (error) {
+      return { data: null, error };
+    }
+  };
+
+  const [adminDirectLookup, clientDirectLookup, affiliateDirectLookup] = supabase
+    ? await Promise.all([
+        lookupRoleRecord('admin_users', 'id, user_id, email, full_name, role, is_active', 'user_id', userId),
+        lookupRoleRecord('client_profiles', '*', 'user_id', userId),
+        lookupRoleRecord('affiliates', '*', 'user_id', userId),
+      ])
+    : [{ data: null }, { data: null }, { data: null }];
+
+  // Email fallback is only needed for legacy/unlinked rows. Run those lookups
+  // together too, while retaining the existing ownership-conflict checks.
+  const [adminEmailLookup, clientEmailLookup, affiliateEmailLookup] = supabase && cleanEmail
+    ? await Promise.all([
+        adminDirectLookup?.data ? Promise.resolve({ data: null }) : lookupRoleRecord('admin_users', 'id, user_id, email, full_name, role, is_active', 'email', ilikeEmail, true),
+        clientDirectLookup?.data ? Promise.resolve({ data: null }) : lookupRoleRecord('client_profiles', '*', 'email', ilikeEmail, true),
+        affiliateDirectLookup?.data ? Promise.resolve({ data: null }) : lookupRoleRecord('affiliates', '*', 'email', ilikeEmail, true),
+      ])
+    : [{ data: null }, { data: null }, { data: null }];
+
   // 1. Authoritative check: Administrator in public.admin_users
   // Rule: Match auth.uid() against admin_users.user_id, require is_active = true, verify authorized role
   let adminRecord: any = null;
@@ -174,21 +207,13 @@ export async function resolvePortalUserProfile(
 
   if (supabase) {
     try {
-      const { data: directAdmin } = await supabase
-        .from('admin_users')
-        .select('id, user_id, email, full_name, role, is_active')
-        .eq('user_id', userId)
-        .maybeSingle();
+      const directAdmin = adminDirectLookup?.data ?? null;
 
       if (directAdmin) {
         adminRecord = directAdmin;
       } else if (cleanEmail) {
         // Case-insensitive lookup; refuse linking if an existing conflicting user_id is present
-        const { data: emailMatchedAdmin } = await supabase
-          .from('admin_users')
-          .select('id, user_id, email, full_name, role, is_active')
-          .ilike('email', ilikeEmail)
-          .maybeSingle();
+        const emailMatchedAdmin = adminEmailLookup?.data ?? null;
 
         if (emailMatchedAdmin && normalizeEmail(emailMatchedAdmin.email) === cleanEmail) {
           if (emailMatchedAdmin.user_id && emailMatchedAdmin.user_id !== userId) {
@@ -242,21 +267,13 @@ export async function resolvePortalUserProfile(
 
   if (supabase) {
     try {
-      const { data: directClient } = await supabase
-        .from('client_profiles')
-        .select('*')
-        .eq('user_id', userId)
-        .maybeSingle();
+      const directClient = clientDirectLookup?.data ?? null;
 
       if (directClient) {
         clientProfile = directClient;
       } else if (cleanEmail) {
         // Case-insensitive lookup; refuse linking if an existing conflicting user_id is present
-        const { data: emailMatchedClient } = await supabase
-          .from('client_profiles')
-          .select('*')
-          .ilike('email', ilikeEmail)
-          .maybeSingle();
+        const emailMatchedClient = clientEmailLookup?.data ?? null;
 
         if (emailMatchedClient && normalizeEmail(emailMatchedClient.email) === cleanEmail) {
           if (emailMatchedClient.user_id && emailMatchedClient.user_id !== userId) {
@@ -303,21 +320,13 @@ export async function resolvePortalUserProfile(
 
   if (supabase) {
     try {
-      const { data: directAff } = await supabase
-        .from('affiliates')
-        .select('*')
-        .eq('user_id', userId)
-        .maybeSingle();
+      const directAff = affiliateDirectLookup?.data ?? null;
 
       if (directAff) {
         affRecord = directAff;
       } else if (cleanEmail) {
         // Case-insensitive lookup; refuse linking if an existing conflicting user_id is present
-        const { data: emailMatchedAff } = await supabase
-          .from('affiliates')
-          .select('*')
-          .ilike('email', ilikeEmail)
-          .maybeSingle();
+        const emailMatchedAff = affiliateEmailLookup?.data ?? null;
 
         if (emailMatchedAff && normalizeEmail(emailMatchedAff.email) === cleanEmail) {
           if (emailMatchedAff.user_id && emailMatchedAff.user_id !== userId) {
@@ -495,6 +504,9 @@ export async function resolvePortalUserProfile(
 }
 
 export async function requirePortalAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  // Authenticated API responses must never be stored by browsers or shared CDNs.
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
+  res.setHeader('Vary', 'Authorization');
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ success: false, error: 'Unauthorized: Missing or invalid token.' });
@@ -1094,6 +1106,68 @@ portalRouter.post('/auth/accept-invitation', invitationLimiter, async (req: Requ
 // 2. Client Portal Endpoints (Client Role)
 // ==========================================
 
+// Single authenticated bootstrap request for the client dashboard.
+// Keeps the three initial dashboard data reads behind one auth/profile lookup.
+portalRouter.get('/dashboard/bootstrap', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const clientId = req.clientUser!.id;
+    const supabase = getSupabaseAdmin() || getSupabaseClient();
+    if (supabase) {
+      const [data, projects, services] = await Promise.all([
+        getClientOverviewFromSupabase(supabase, clientId, req.clientUser!.fullName, req.clientUser!.businessName),
+        getClientProjectsFromSupabase(supabase, clientId),
+        getClientManagementServicesFromSupabase(supabase, clientId),
+      ]);
+      return res.status(200).json({ success: true, data, projects, services });
+    }
+
+    const [projects, services] = await Promise.all([
+      Promise.resolve(dbManager.getProjects(clientId)),
+      Promise.resolve(dbManager.getClientManagementServices(clientId)),
+    ]);
+    const overviewRes = await new Promise<any>((resolve) => {
+      const clientProjects = projects;
+      const tickets = dbManager.getTickets(clientId);
+      const websites = dbManager.getWebsites(clientId);
+      const invoices = dbManager.getInvoices(clientId);
+      const notifications = dbManager.getNotifications(clientId);
+      const activities = dbManager.getActivities(clientId);
+      const activeProjects = clientProjects.filter((p) => p.stage !== 'Completed');
+      const openTickets = tickets.filter((t) => t.status !== 'Completed');
+      const outstandingInvoices = invoices.filter((i) => (i.remainingBalanceCents || 0) > 0);
+      const outstandingTotalCents = outstandingInvoices.reduce((sum, inv) => sum + (inv.remainingBalanceCents || 0), 0);
+      const pendingDeliverables: Array<{ projectId: string; projectTitle: string; deliverableId: string; deliverableTitle: string; submittedAt: string }> = [];
+      clientProjects.forEach((proj) => proj.deliverables.forEach((del) => {
+        if (del.status === 'pending_review') pendingDeliverables.push({
+          projectId: proj.id, projectTitle: proj.title, deliverableId: del.id,
+          deliverableTitle: del.title, submittedAt: del.submittedAt,
+        });
+      }));
+      const primaryWebsite = websites[0] || null;
+      resolve({
+        clientName: req.clientUser!.fullName,
+        businessName: req.clientUser!.businessName,
+        metrics: {
+          activeProjectCount: activeProjects.length, openTicketCount: openTickets.length,
+          outstandingInvoiceTotal: outstandingTotalCents / 100,
+          outstandingInvoiceTotalCents: outstandingTotalCents,
+          outstandingInvoiceCount: outstandingInvoices.length,
+          websiteStatus: primaryWebsite ? primaryWebsite.status : 'No Website Linked',
+          primaryDomain: primaryWebsite ? primaryWebsite.domain : null,
+          nextRenewalDate: primaryWebsite ? primaryWebsite.nextRenewalDate : null,
+          sslStatus: primaryWebsite ? primaryWebsite.sslStatus : null,
+          lastBackupDate: primaryWebsite ? primaryWebsite.lastBackupDate : null,
+        },
+        pendingDeliverables, recentActivity: activities,
+        notifications: notifications.filter((n) => !n.read),
+      });
+    });
+    return res.status(200).json({ success: true, data: overviewRes, projects, services });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error loading client dashboard.' });
+  }
+});
+
 portalRouter.get('/overview', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const supabase = getSupabaseAdmin() || getSupabaseClient();
@@ -1279,7 +1353,8 @@ portalRouter.post('/tickets', requirePortalAuth, requireActiveClientAuth, async 
         supabase,
         req.clientUser!.id,
         req.clientUser!.fullName,
-        { category, priority, subject, description }
+        { category, priority, subject, description },
+        req.clientUser!.authUserId || req.clientUser!.id
       );
       return res.status(201).json({ success: true, ticket });
     }
@@ -1331,7 +1406,7 @@ portalRouter.post('/tickets/:id/reply', requirePortalAuth, requireActiveClientAu
       const ticket = await addTicketReplyInSupabase(
         supabase,
         req.params.id,
-        authenticatedClientId,
+        req.clientUser!.authUserId || req.clientUser!.id,
         req.clientUser!.fullName,
         'client',
         message,
@@ -1398,9 +1473,35 @@ portalRouter.get('/invoices', requirePortalAuth, requireActiveClientAuth, async 
   }
 });
 
-portalRouter.get('/documents', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
-  const documents = dbManager.getDocuments(req.clientUser!.id);
-  return res.status(200).json({ success: true, documents });
+portalRouter.get('/payments', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const clientId = getTargetClientId(req.clientUser!);
+    const supabase = getSupabaseAdmin() || getSupabaseClient();
+    if (supabase) {
+      const payments = await getClientPaymentsFromSupabase(supabase, clientId);
+      return res.status(200).json({ success: true, payments });
+    }
+    const payments = dbManager.getAllPayments().filter((payment) => payment.clientId === clientId);
+    return res.status(200).json({ success: true, payments });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching payment receipts.' });
+  }
+});
+
+portalRouter.get('/documents', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const documents = await getClientDocumentsFromSupabase(supabase, getTargetClientId(req.clientUser!));
+      return res.status(200).json({ success: true, documents });
+    }
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'Document storage is unavailable. Please contact AVIO CLOUD support.' });
+    }
+    return res.status(200).json({ success: true, documents: dbManager.getDocuments(req.clientUser!.id) });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching client documents.' });
+  }
 });
 
 portalRouter.get('/notifications', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
@@ -1593,6 +1694,103 @@ portalRouter.get('/admin/clients/:id', requirePortalAuth, requireAdminAuth, asyn
     return handleCrmRouteError(res, err, 'Error fetching client profile.');
   }
 });
+
+portalRouter.post(
+  '/admin/clients/:id/documents',
+  requirePortalAuth,
+  requireAdminAuth,
+  raw({ type: ['application/pdf', 'image/png', 'image/jpeg'], limit: '15mb' }),
+  async (req: AuthenticatedRequest, res: Response) => {
+    let storagePath: string | null = null;
+    let storageBucket = 'contracts-and-documents';
+    try {
+      const supabase = getSupabaseAdmin();
+      if (!supabase) {
+        return res.status(503).json({ success: false, error: 'Secure document storage is not configured.' });
+      }
+      const clientId = req.params.id;
+      if (!isValidUuid(clientId)) return res.status(400).json({ success: false, error: 'Invalid client identifier.' });
+      const file = req.body;
+      if (!Buffer.isBuffer(file) || file.length === 0) {
+        return res.status(400).json({ success: false, error: 'Choose a PDF, PNG or JPG file to upload.' });
+      }
+      if (file.length > 15 * 1024 * 1024) {
+        return res.status(413).json({ success: false, error: 'Documents must be 15 MB or smaller.' });
+      }
+      const mimeType = String(req.headers['content-type'] || '').split(';')[0].toLowerCase();
+      const extensionByMime: Record<string, string> = {
+        'application/pdf': 'pdf',
+        'image/png': 'png',
+        'image/jpeg': 'jpg',
+      };
+      const extension = extensionByMime[mimeType];
+      if (!extension) return res.status(415).json({ success: false, error: 'Only PDF, PNG and JPG files are accepted.' });
+
+      const titleHeader = String(req.headers['x-document-title'] || '');
+      const filenameHeader = String(req.headers['x-document-filename'] || '');
+      let title = titleHeader;
+      let originalFileName = filenameHeader;
+      try {
+        title = decodeURIComponent(titleHeader);
+        originalFileName = decodeURIComponent(filenameHeader);
+      } catch {
+        // Keep the original header values; both are sanitized below.
+      }
+      title = title.replace(/[\\u0000-\\u001f]/g, '').trim().slice(0, 180);
+      originalFileName = originalFileName.replace(/[\\/\\\\]/g, '').replace(/[\\u0000-\\u001f]/g, '').trim().slice(0, 255);
+      if (!title) title = originalFileName.replace(/\\.[^.]+$/, '').slice(0, 180) || 'Client document';
+      if (!originalFileName) originalFileName = `client-document.${extension}`;
+
+      const allowedTypes = ['Agreement', 'Proposal', 'SLA', 'Specification', 'Asset', 'Receipt'];
+      const requestedType = String(req.headers['x-document-type'] || 'Agreement');
+      const documentType = allowedTypes.includes(requestedType) ? requestedType : null;
+      if (!documentType) return res.status(400).json({ success: false, error: 'Select a valid document category.' });
+
+      const { data: client, error: clientError } = await supabase
+        .from('client_profiles')
+        .select('id')
+        .eq('id', clientId)
+        .maybeSingle();
+      if (clientError) throw clientError;
+      if (!client) return res.status(404).json({ success: false, error: 'Client record not found.' });
+
+      storagePath = `${clientId}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await supabase.storage
+        .from(storageBucket)
+        .upload(storagePath, file, { contentType: mimeType, upsert: false, cacheControl: '3600' });
+      if (uploadError) throw uploadError;
+
+      const { data: document, error: insertError } = await supabase
+        .from('client_documents')
+        .insert({
+          client_id: clientId,
+          title,
+          document_type: documentType,
+          original_file_name: originalFileName,
+          storage_bucket: storageBucket,
+          storage_path: storagePath,
+          mime_type: mimeType,
+          file_size_bytes: file.length,
+          uploaded_by: req.clientUser?.authUserId || null,
+          is_visible_to_client: true,
+        })
+        .select('id, client_id, title, document_type, created_at')
+        .single();
+      if (insertError) throw insertError;
+
+      return res.status(201).json({ success: true, document });
+    } catch (err: any) {
+      if (storagePath) {
+        try {
+          await getSupabaseAdmin()?.storage.from(storageBucket).remove([storagePath]);
+        } catch {
+          // Best-effort compensation if metadata registration fails.
+        }
+      }
+      return res.status(500).json({ success: false, error: err.message || 'Unable to upload client document.' });
+    }
+  }
+);
 
 portalRouter.put('/admin/clients/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -3362,7 +3560,7 @@ portalRouter.post('/admin/tickets/:id/reply', requirePortalAuth, requireAdminAut
       const ticket = await addTicketReplyInSupabase(
         supabase,
         req.params.id,
-        req.clientUser!.id,
+        req.clientUser!.authUserId || req.clientUser!.id,
         req.clientUser!.fullName,
         'support',
         message
@@ -3405,6 +3603,15 @@ portalRouter.post('/payments/checkout-session', requirePortalAuth, async (req: A
     return await handlePaystackInitializeRequest(req, res);
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error creating Paystack checkout session.' });
+  }
+});
+
+portalRouter.post('/payments/paystack/verify', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { handlePaystackVerifyRequest } = await import('./paystackRoutes.js');
+    return await handlePaystackVerifyRequest(req, res);
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error verifying Paystack payment.' });
   }
 });
 
@@ -3520,6 +3727,36 @@ portalRouter.get('/affiliates/me', requirePortalAuth, requireAffiliateAuth, asyn
 });
 
 // GET /api/portal/affiliates/overview: 4 key metrics, earnings breakdown, referral link
+// One authenticated bootstrap request for the affiliate dashboard.
+portalRouter.get('/affiliates/dashboard/bootstrap', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const affiliateId = getTargetAffiliateId(req.clientUser!);
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const [overview, referrals, commissions] = await Promise.all([
+          getAffiliateOverviewFromSupabase(supabase, affiliateId),
+          getAffiliateReferralsFromSupabase(supabase, affiliateId),
+          getAffiliateCommissionsFromSupabase(supabase, affiliateId),
+        ]);
+        if (overview) return res.status(200).json({ success: true, ...overview, referrals, commissions });
+      } catch (sbErr: any) {
+        console.warn('Notice querying Supabase affiliate dashboard bootstrap:', sbErr.message);
+      }
+    }
+
+    const overview = dbManager.getAffiliatePortalOverview(affiliateId);
+    if (!overview) return res.status(404).json({ success: false, error: 'Affiliate not found.' });
+    const [referrals, commissions] = await Promise.all([
+      Promise.resolve(dbManager.getAffiliateReferralsList(affiliateId)),
+      Promise.resolve(dbManager.getAffiliateCommissionsList(affiliateId)),
+    ]);
+    return res.status(200).json({ success: true, ...overview, referrals, commissions });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error loading affiliate dashboard.' });
+  }
+});
+
 portalRouter.get('/affiliates/overview', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const affiliateId = getTargetAffiliateId(req.clientUser!);

@@ -35,6 +35,8 @@ import {
   Copy,
   Share2,
   CalendarClock,
+  Upload,
+  Download,
 } from 'lucide-react';
 import { PrintableInvoiceModal } from '../components/PrintableInvoiceModal';
 import { PrintableReceiptModal } from '../components/PrintableReceiptModal';
@@ -87,6 +89,11 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
   const [viewingInvoice, setViewingInvoice] = useState<ClientInvoice | null>(null);
   const [viewingReceipt, setViewingReceipt] = useState<PaymentRecord | null>(null);
   const [inviteFeedback, setInviteFeedback] = useState<string | null>(null);
+  const [documentTitle, setDocumentTitle] = useState('');
+  const [documentType, setDocumentType] = useState('Agreement');
+  const [documentFile, setDocumentFile] = useState<File | null>(null);
+  const [isUploadingDocument, setIsUploadingDocument] = useState(false);
+  const [documentFeedback, setDocumentFeedback] = useState<string | null>(null);
 
   // Staff internal notes
   const [internalNotes, setInternalNotes] = useState('');
@@ -137,6 +144,45 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
       console.error(err);
     } finally {
       setIsSavingNotes(false);
+    }
+  };
+
+  const handleUploadDocument = async () => {
+    if (!token || !data || !documentFile) return;
+    if (documentFile.size > 15 * 1024 * 1024) {
+      setDocumentFeedback('File is larger than the 15 MB limit.');
+      return;
+    }
+    if (!['application/pdf', 'image/png', 'image/jpeg'].includes(documentFile.type)) {
+      setDocumentFeedback('Only PDF, PNG and JPG files are accepted.');
+      return;
+    }
+    try {
+      setIsUploadingDocument(true);
+      setDocumentFeedback(null);
+      const res = await fetch(`/api/portal/admin/clients/${data.client.id}/documents`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': documentFile.type,
+          'X-Document-Title': encodeURIComponent(documentTitle.trim() || documentFile.name),
+          'X-Document-Type': documentType,
+          'X-Document-Filename': encodeURIComponent(documentFile.name),
+        },
+        body: documentFile,
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Document upload failed.');
+      setDocumentTitle('');
+      setDocumentFile(null);
+      const input = document.getElementById('client-document-file') as HTMLInputElement | null;
+      if (input) input.value = '';
+      setDocumentFeedback('Document uploaded and made available in the client portal.');
+      await loadClientDetail();
+    } catch (err: any) {
+      setDocumentFeedback(err.message || 'Unable to upload document.');
+    } finally {
+      setIsUploadingDocument(false);
     }
   };
 
@@ -324,6 +370,7 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
           { key: 'support', label: `6. Support (${tickets.length})`, icon: LifeBuoy },
           { key: 'affiliate', label: '7. Affiliate', icon: Share2 },
           { key: 'followups', label: '8. Follow-ups', icon: CalendarClock },
+          { key: 'documents', label: `9. Documents (${documents.length})`, icon: FileText },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive =
@@ -845,7 +892,34 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
       {/* TAB 6: DOCUMENTS */}
       {/* ==================================================== */}
       {activeTab === 'documents' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="flex flex-col gap-4">
+          <div className={`p-5 rounded-2xl border flex flex-col gap-3 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
+            <div>
+              <h3 className="text-sm font-bold">Upload client document</h3>
+              <p className="text-[11px] opacity-60 mt-1">Private storage. PDF, PNG or JPG only, up to 15 MB. The client can access uploaded documents from Billing & Documents.</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1 text-[11px] font-semibold">
+                Document title
+                <input value={documentTitle} onChange={(e) => setDocumentTitle(e.target.value)} maxLength={180} placeholder="e.g. Signed Service Agreement" className={`w-full px-3 py-2 rounded-lg border text-xs ${isDark ? 'bg-[#141416] border-[#303036]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`} />
+              </label>
+              <label className="flex flex-col gap-1 text-[11px] font-semibold">
+                Category
+                <select value={documentType} onChange={(e) => setDocumentType(e.target.value)} className={`w-full px-3 py-2 rounded-lg border text-xs ${isDark ? 'bg-[#141416] border-[#303036]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}>
+                  {['Agreement', 'Proposal', 'SLA', 'Specification', 'Asset', 'Receipt'].map((type) => <option key={type} value={type}>{type}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <input id="client-document-file" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" onChange={(e) => setDocumentFile(e.target.files?.[0] || null)} className="w-full text-xs" />
+              <button type="button" onClick={handleUploadDocument} disabled={!documentFile || isUploadingDocument} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold disabled:opacity-50 shrink-0">
+                {isUploadingDocument ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                {isUploadingDocument ? 'Uploading…' : 'Upload document'}
+              </button>
+            </div>
+            {documentFeedback && <p role="status" className="text-[11px] opacity-80">{documentFeedback}</p>}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {documents.length === 0 ? (
             <div
               className={`p-8 rounded-2xl border text-center opacity-70 text-xs col-span-2 ${
@@ -873,10 +947,14 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
                     </p>
                   </div>
                 </div>
-                <span className="font-mono text-[10px] opacity-60">{doc.uploadDate}</span>
+                <div className="flex items-center gap-3">
+                  <span className="font-mono text-[10px] opacity-60">{doc.uploadDate}</span>
+                  {doc.downloadUrl && <a href={doc.downloadUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-inherit font-semibold hover:bg-neutral-500/10"><Download className="w-3 h-3" />Download</a>}
+                </div>
               </div>
             ))
           )}
+          </div>
         </div>
       )}
 

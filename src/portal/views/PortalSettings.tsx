@@ -3,6 +3,7 @@ import { useRouter } from '../../router/RouterContext';
 import { usePortalAuth } from '../../context/PortalAuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { User, Lock, Bell, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { PasswordInput } from '../../components/PasswordInput.js';
 
 export function PortalSettings() {
   const { user, token, updateUser, logout } = usePortalAuth();
@@ -272,37 +273,39 @@ export function PortalSettings() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="flex flex-col gap-1">
               <label className="text-xs font-semibold opacity-80">Current password</label>
-              <input
-                type="password"
+              <PasswordInput
+                autoComplete="current-password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 required
-                className={`px-3 py-2 rounded-lg border text-xs ${
+                className={`w-full px-3 py-2 rounded-lg border text-xs ${
                   isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
                 }`}
               />
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-xs font-semibold opacity-80">New password</label>
-              <input
-                type="password"
+              <PasswordInput
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
+                minLength={8}
                 placeholder="Min 8 chars"
-                className={`px-3 py-2 rounded-lg border text-xs ${
+                className={`w-full px-3 py-2 rounded-lg border text-xs ${
                   isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
                 }`}
               />
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-xs font-semibold opacity-80">Confirm new</label>
-              <input
-                type="password"
+              <PasswordInput
+                autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
-                className={`px-3 py-2 rounded-lg border text-xs ${
+                minLength={8}
+                className={`w-full px-3 py-2 rounded-lg border text-xs ${
                   isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
                 }`}
               />

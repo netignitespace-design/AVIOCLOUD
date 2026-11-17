@@ -12,7 +12,6 @@ export interface ClientUser {
     client: boolean;
     affiliate: boolean;
   };
-  accessDeniedReason?: string;
   isAffiliate?: boolean;
   affiliateStatus?: 'Pending' | 'Approved' | 'Rejected' | 'Suspended' | 'Archived';
   affiliateId?: string;

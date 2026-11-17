@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useRouter } from '../../router/RouterContext';
 import { SupportTicket } from '../types';
 import { Plus, Send, Loader2, X, MessageSquare, AlertCircle } from 'lucide-react';
 
 export function PortalSupport() {
   const { user, token } = usePortalAuth();
   const { isDark } = useTheme();
+  const { getSearchParam } = useRouter();
+  const requestedService = getSearchParam('service');
 
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<SupportTicket | null>(null);
@@ -31,17 +34,15 @@ export function PortalSupport() {
     async function loadTickets() {
       try {
         setIsLoading(true);
+        setError(null);
         const res = await fetch('/api/portal/tickets', {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!res.ok) throw new Error('Failed to load tickets');
         const json = await res.json();
-        if (json.success && Array.isArray(json.tickets)) {
-          setTickets(json.tickets);
-          if (json.tickets.length > 0) {
-            setSelectedTicket(json.tickets[0]);
-          }
-        }
+        if (!json.success || !Array.isArray(json.tickets)) throw new Error(json.error || 'Unable to load support requests.');
+        setTickets(json.tickets);
+        setSelectedTicket(json.tickets[0] || null);
       } catch (err: any) {
         setError(err.message || 'Error loading tickets');
       } finally {
@@ -54,6 +55,15 @@ export function PortalSupport() {
 
   const [formError, setFormError] = useState<string | null>(null);
   const [replyError, setReplyError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const service = String(requestedService || '').trim().slice(0, 100);
+    if (!service) return;
+    setNewCategory('General Question');
+    setNewSubject(`Service enquiry: ${service}`);
+    setNewDescription(`I would like to enquire about ${service}. Please contact me with the next steps.`);
+    setCreateModalOpen(true);
+  }, [requestedService]);
 
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,7 +89,8 @@ export function PortalSupport() {
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Failed to submit ticket');
 
-      setTickets([json.ticket, ...tickets]);
+      if (!json.ticket) throw new Error('The request was not returned by the server. Please refresh and check your requests.');
+      setTickets((current) => [json.ticket, ...current]);
       setSelectedTicket(json.ticket);
       setCreateModalOpen(false);
       setNewSubject('');
@@ -110,6 +121,7 @@ export function PortalSupport() {
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Failed to send reply');
 
+      if (!json.ticket) throw new Error('The reply was sent but the updated conversation could not be loaded. Refresh the ticket to confirm.');
       setSelectedTicket(json.ticket);
       setTickets((prev) => prev.map((t) => (t.id === json.ticket.id ? json.ticket : t)));
       setReplyText('');
@@ -131,8 +143,15 @@ export function PortalSupport() {
 
   return (
     <div className="flex flex-col gap-6">
+      {error && (
+        <div role="alert" className="p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-xs text-red-600 dark:text-red-400 flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button type="button" onClick={() => window.location.reload()} className="font-bold underline shrink-0">Retry</button>
+        </div>
+      )}
+
       {/* Top Bar */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <span className={`text-xs font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
           Help Desk ({tickets.length} requests)
         </span>
@@ -163,10 +182,12 @@ export function PortalSupport() {
               {tickets.map((t) => {
                 const isSelected = selectedTicket?.id === t.id;
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={t.id}
                     onClick={() => setSelectedTicket(t)}
-                    className={`p-3 rounded-xl border text-xs cursor-pointer transition-colors flex flex-col gap-1 ${
+                    aria-pressed={isSelected}
+                    className={`w-full text-left p-3 rounded-xl border text-xs cursor-pointer transition-colors flex flex-col gap-1 ${
                       isSelected
                         ? isDark
                           ? 'bg-[#27272A] border-[#3F3F46]'
@@ -194,7 +215,7 @@ export function PortalSupport() {
                     <span className={`text-[10px] ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
                       {t.category} · {t.priority}
                     </span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -307,7 +328,7 @@ export function PortalSupport() {
           >
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold">New support request</h3>
-              <button onClick={() => setCreateModalOpen(false)} className="opacity-70 hover:opacity-100">
+              <button type="button" onClick={() => setCreateModalOpen(false)} aria-label="Close new support request" className="opacity-70 hover:opacity-100">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -391,8 +412,8 @@ export function PortalSupport() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isCreating}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider ${
+                  disabled={isCreating || !newSubject.trim() || !newDescription.trim()}
+                  className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed ${
                     isDark ? 'bg-[#FFFFFF] text-[#0A0A0A]' : 'bg-[#18181B] text-[#FFFFFF]'
                   }`}
                 >

@@ -1,26 +1,27 @@
-import React, { useEffect } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { useRouter } from '../router/RouterContext';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { AdminLayout } from './AdminLayout';
-import { AdminOverview } from './AdminOverview';
-import { AdminLeads } from './AdminLeads';
-import { AdminClients } from './AdminClients';
-import { AdminProjects } from './AdminProjects';
-import { AdminSupport } from './AdminSupport';
-import { AdminWebsites } from './AdminWebsites';
-import { AdminBilling } from './AdminBilling';
-import { AdminServicePricing } from './AdminServicePricing';
-import { AdminAffiliates } from './AdminAffiliates';
-import { AdminFollowups } from './AdminFollowups';
-import { AdminPaymentSettings } from './pages/AdminPaymentSettings';
-import { AdminSettingsHub } from './pages/AdminSettingsHub';
-import { LeadDetailView } from './pages/LeadDetailView';
-import { ClientDetailView } from './pages/ClientDetailView';
-import { AdminLogin } from './AdminLogin';
 import { Loader2, ShieldAlert, ArrowRight, LogOut } from 'lucide-react';
 import { SEOHead } from '../components/SEOHead';
 
-export function AdminPortal() {
+const AdminOverview = lazy(() => import('./AdminOverview').then((module) => ({ default: module.AdminOverview })));
+const AdminLeads = lazy(() => import('./AdminLeads').then((module) => ({ default: module.AdminLeads })));
+const AdminClients = lazy(() => import('./AdminClients').then((module) => ({ default: module.AdminClients })));
+const AdminProjects = lazy(() => import('./AdminProjects').then((module) => ({ default: module.AdminProjects })));
+const AdminSupport = lazy(() => import('./AdminSupport').then((module) => ({ default: module.AdminSupport })));
+const AdminWebsites = lazy(() => import('./AdminWebsites').then((module) => ({ default: module.AdminWebsites })));
+const AdminBilling = lazy(() => import('./AdminBilling').then((module) => ({ default: module.AdminBilling })));
+const AdminServicePricing = lazy(() => import('./AdminServicePricing').then((module) => ({ default: module.AdminServicePricing })));
+const AdminAffiliates = lazy(() => import('./AdminAffiliates').then((module) => ({ default: module.AdminAffiliates })));
+const AdminFollowups = lazy(() => import('./AdminFollowups').then((module) => ({ default: module.AdminFollowups })));
+const AdminPaymentSettings = lazy(() => import('./pages/AdminPaymentSettings').then((module) => ({ default: module.AdminPaymentSettings })));
+const AdminSettingsHub = lazy(() => import('./pages/AdminSettingsHub').then((module) => ({ default: module.AdminSettingsHub })));
+const LeadDetailView = lazy(() => import('./pages/LeadDetailView').then((module) => ({ default: module.LeadDetailView })));
+const ClientDetailView = lazy(() => import('./pages/ClientDetailView').then((module) => ({ default: module.ClientDetailView })));
+const AdminLogin = lazy(() => import('./AdminLogin').then((module) => ({ default: module.AdminLogin })));
+
+function AdminPortalContent() {
   const { path, navigate } = useRouter();
   const { user, isLoading, logout } = usePortalAuth();
 
@@ -74,7 +75,7 @@ export function AdminPortal() {
                 Administrator Access Required
               </h1>
               <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] mt-2 leading-relaxed">
-                Your account (<span className="font-mono text-[#171717] dark:text-[#F5F5F5]">{user.email}</span>) does not possess administrator privileges. Access to the operations console is strictly restricted to verified administrators.
+                This account does not have access to the administration workspace. Please choose an available portal or contact support.
               </p>
             </div>
 
@@ -316,5 +317,14 @@ export function AdminPortal() {
     >
       <AdminOverview />
     </AdminLayout>
+  );
+}
+
+
+export function AdminPortal() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#101827] text-[#AAB7C7]"><span className="text-xs font-mono uppercase tracking-wider">Loading administration workspace...</span></div>}>
+      <AdminPortalContent />
+    </Suspense>
   );
 }
