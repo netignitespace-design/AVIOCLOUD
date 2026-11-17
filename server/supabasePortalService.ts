@@ -2839,6 +2839,30 @@ export async function getAllPaymentsFromSupabase(supabase: SupabaseClient) {
   return (data || []).map((p: any) => formatSupabasePaymentRecord(p));
 }
 
+export async function getClientPaymentsFromSupabase(supabase: SupabaseClient, clientId: string) {
+  const { data, error } = await supabase
+    .from('payments')
+    .select('*, client_profiles(business_name), invoices(invoice_number)')
+    .eq('client_id', clientId)
+    .order('paid_at', { ascending: false, nullsFirst: false })
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+
+  return (data || [])
+    .map((row: any) => formatSupabasePaymentRecord(row))
+    .filter((payment: any) => ['Completed', 'Refunded', 'Disputed'].includes(payment?.status))
+    .map((payment: any) => ({
+      ...payment,
+      paymentMethod: String(payment.paymentMethod || '').toLowerCase() === 'eft' ? 'EFT' : 'Online Gateway',
+      gatewayProvider: String(payment.gatewayProvider || '').toLowerCase() === 'paystack' ? 'Paystack' :
+        String(payment.gatewayProvider || '').toLowerCase() === 'stripe' ? 'Stripe' : 'Standard',
+      gatewayTransactionId: payment.gatewayReference || payment.bankReference || undefined,
+      previousBalanceCents: Number(payment.previousBalanceCents ?? 0),
+      newBalanceCents: Number(payment.newBalanceCents ?? 0),
+    }));
+}
+
 export async function getBillingSummaryFromSupabase(supabase: SupabaseClient) {
   const [
     { data: invoices, error: invErr },
