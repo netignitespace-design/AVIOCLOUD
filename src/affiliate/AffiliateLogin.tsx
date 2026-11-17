@@ -119,55 +119,17 @@ export function AffiliateLogin() {
     setErrorMessage(null);
   };
 
-  // If already authenticated but NOT an approved affiliate, show role restriction feedback
+  // Authenticated users without affiliate access receive a generic message.
+  // Never expose email addresses, role-resolution details, or internal account states.
   if (user && !isApprovedAffiliate) {
-    const status = user.affiliateStatus;
-    let title = 'Partner Access Restricted';
-    let description = (
-      <>
-        Your authenticated account (<span className="font-mono text-[#171717] dark:text-[#F5F5F5]">{user.email}</span>) does not have active affiliate partner privileges.
-      </>
-    );
-
-    if (status === 'Pending') {
-      title = 'Partner Application Under Review';
-      description = (
-        <>
-          Your partner application for <span className="font-mono text-[#171717] dark:text-[#F5F5F5]">{user.email}</span> is currently <strong>Pending review</strong> by AVIO CLOUD operations. You will be notified via email once approved.
-        </>
-      );
-    } else if (status === 'Suspended') {
-      title = 'Partner Account Suspended';
-      description = (
-        <>
-          The partner account for <span className="font-mono text-[#171717] dark:text-[#F5F5F5]">{user.email}</span> is currently <strong>Suspended</strong>. Please contact AVIO CLOUD support.
-        </>
-      );
-    } else if (status === 'Rejected') {
-      title = 'Partner Application Not Approved';
-      description = (
-        <>
-          The partner application for <span className="font-mono text-[#171717] dark:text-[#F5F5F5]">{user.email}</span> was not approved. If you believe this is in error, please contact support.
-        </>
-      );
-    } else if (status === 'Archived') {
-      title = 'Partner Account Archived';
-      description = (
-        <>
-          The affiliate partner account for <span className="font-mono text-[#171717] dark:text-[#F5F5F5]">{user.email}</span> has been <strong>Archived</strong>. Please contact operations to request restoration.
-        </>
-      );
-    }
-
     return (
       <>
         <SEOHead
           title="Access Restricted | AVIO CLOUD Partner Network"
-          description="Approved affiliate partner status required."
+          description="AVIO CLOUD portal access assistance."
           path="/affiliate/login"
         />
         <div className="min-h-screen bg-gradient-to-b from-[#FAFAFA] to-[#FFFFFF] dark:from-[#101827] dark:via-[#141E30] dark:to-[#0C1421] text-[#171717] dark:text-[#F1F4F8] flex flex-col items-center pt-28 pb-12 px-4 sm:px-6 transition-colors duration-200 relative overflow-hidden">
-          {/* Subtle radial ambient glow */}
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[350px] bg-[#35577D]/15 rounded-full blur-[100px] pointer-events-none -z-0" />
           <div className="max-w-md w-full p-8 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/90 glass-rich elevation-3 border border-[#E2E2E2] dark:border-[#526984]/40 shadow-2xl dark:shadow-[#0C1421]/80 text-center flex flex-col items-center gap-4 relative z-10">
             <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center">
@@ -179,10 +141,10 @@ export function AffiliateLogin() {
                 ACCESS RESTRICTED
               </span>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F1F4F8]">
-                {title}
+                Partner Portal Unavailable
               </h1>
               <p className="text-xs sm:text-sm text-[#666666] dark:text-[#AAB7C7] mt-2 leading-relaxed">
-                {description}
+                We couldn't open the partner portal. Sign in with the account associated with your partner access, or contact AVIO CLOUD support for assistance.
               </p>
             </div>
 
@@ -193,7 +155,7 @@ export function AffiliateLogin() {
                 className="btn-mirage-primary text-xs uppercase tracking-wider py-3 px-4 w-full cursor-pointer flex items-center justify-center gap-2"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span>Sign In With A Different Account</span>
+                <span>Sign Out</span>
               </button>
 
               <button
@@ -211,7 +173,7 @@ export function AffiliateLogin() {
                   onClick={() => navigate('/portal')}
                   className="w-full inline-flex items-center justify-center gap-2 py-2 text-xs font-medium text-[#858585] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] transition-colors cursor-pointer"
                 >
-                  <span>Return to Client Portal</span>
+                  <span>Continue</span>
                   <ArrowRight className="w-3 h-3" />
                 </button>
               )}
