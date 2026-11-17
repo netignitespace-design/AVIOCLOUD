@@ -423,7 +423,7 @@ async function runPhase31Tests() {
       supabaseAdmin: sbAdmin,
       gateway: {
         verifyPaystackWebhook: () => ({ valid: true, event: 'charge.success', data: successPayload.data }),
-        verifyTransaction: async () => ({ valid: true, provider: 'paystack', reference: testRef, amountCents: 46000, currency: 'ZAR' }),
+        verifyTransaction: async () => ({ valid: true, provider: 'paystack', reference: testRef, amountCents: 46000, currency: 'ZAR', status: 'success' }),
       },
     }
   );
@@ -446,7 +446,7 @@ async function runPhase31Tests() {
       supabaseAdmin: sbAdmin,
       gateway: {
         verifyPaystackWebhook: () => ({ valid: true, event: 'charge.success', data: successPayload.data }),
-        verifyTransaction: async () => ({ valid: true, provider: 'paystack', reference: testRef, amountCents: 46000, currency: 'ZAR' }),
+        verifyTransaction: async () => ({ valid: true, provider: 'paystack', reference: testRef, amountCents: 46000, currency: 'ZAR', status: 'success' }),
       },
     }
   );
@@ -473,7 +473,7 @@ async function runPhase31Tests() {
       supabaseAdmin: sbAdmin,
       gateway: {
         verifyPaystackWebhook: () => ({ valid: true, event: 'charge.success', data: conflictPayload.data }),
-        verifyTransaction: async () => ({ valid: true, provider: 'paystack', reference: testRef, amountCents: 20000, currency: 'ZAR' }),
+        verifyTransaction: async () => ({ valid: true, provider: 'paystack', reference: testRef, amountCents: 20000, currency: 'ZAR', status: 'success' }),
       },
     }
   );
