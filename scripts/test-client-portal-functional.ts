@@ -32,4 +32,10 @@ assert.match(servicesPage, /\/api\/design-leads/);
 assert.match(websitePage, /navigate\('\/portal\/services'\)/);
 assert.match(adminSupport, /msg\.senderRole === 'admin'/);
 
+assert.match(supportService, /project_deliverables\\(\\*\\)/);
+assert.match(supportService, /status: 'revisions_requested'/);
+assert.match(supportService, /updateClientProfileInSupabase/);
+assert.match(routes, /updateClientProfileInSupabase/);
+assert.match(migration, /alter table public\\.client_profiles[\\s\\S]*metadata jsonb/i);
+
 console.log('Client portal support and service-selection regression checks passed.');
