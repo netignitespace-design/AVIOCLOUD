@@ -4160,6 +4160,14 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
       });
     }
 
+    // Production approval must never report success against the process-local fallback store.
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured in production.',
+      });
+    }
+
     const result = dbManager.updateAffiliateStatus(req.params.id, status, reviewNotes, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
