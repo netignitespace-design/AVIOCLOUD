@@ -55,6 +55,7 @@ assert.match(routes, /portalRouter\.post\([\s\S]*?\/admin\/clients\/:id\/documen
 assert.match(routes, /raw\(\{ type: \['application\/pdf', 'image\/png', 'image\/jpeg'\], limit: '15mb' \}\)/, 'Document uploads enforce MIME and size limits');
 assert.match(routes, /uploaded_by: req\.clientUser\?\.authUserId/, 'Document uploads record the authenticated administrator');
 assert.match(routes, /getClientDocumentsFromSupabase\(supabase, getTargetClientId/, 'Client document listing is scoped to the authenticated client');
+assert.match(adminClientUi, /9\. Documents/, 'Admin client dossier exposes the document tab');
 assert.match(adminClientUi, /handleUploadDocument/, 'Admin client dossier supports document upload');
 assert.match(adminClientUi, /\/api\/portal\/admin\/clients\//, 'Admin upload targets the selected client record');
 assert.match(adminClientUi, /Download/, 'Admin can download uploaded client documents');
