@@ -1351,7 +1351,8 @@ portalRouter.post('/tickets', requirePortalAuth, requireActiveClientAuth, async 
         supabase,
         req.clientUser!.id,
         req.clientUser!.fullName,
-        { category, priority, subject, description }
+        { category, priority, subject, description },
+        req.clientUser!.authUserId || req.clientUser!.id
       );
       return res.status(201).json({ success: true, ticket });
     }
@@ -1403,7 +1404,7 @@ portalRouter.post('/tickets/:id/reply', requirePortalAuth, requireActiveClientAu
       const ticket = await addTicketReplyInSupabase(
         supabase,
         req.params.id,
-        authenticatedClientId,
+        req.clientUser!.authUserId || req.clientUser!.id,
         req.clientUser!.fullName,
         'client',
         message,
@@ -3434,7 +3435,7 @@ portalRouter.post('/admin/tickets/:id/reply', requirePortalAuth, requireAdminAut
       const ticket = await addTicketReplyInSupabase(
         supabase,
         req.params.id,
-        req.clientUser!.id,
+        req.clientUser!.authUserId || req.clientUser!.id,
         req.clientUser!.fullName,
         'support',
         message
