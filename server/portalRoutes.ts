@@ -1,4 +1,4 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { Router, Request, Response, NextFunction, raw } from 'express';
 import crypto from 'node:crypto';
 import { dbManager, UserProfile, decryptBankAccountNumber, maskBankAccountNumber } from './db.js';
 import { getSupabaseAdmin, getSupabaseClient, getSupabaseUserClient, getSupabaseAuthClient, isSupabasePrivilegedConfigured } from './supabase.js';
@@ -46,6 +46,8 @@ import {
   getClientWebsitesFromSupabase,
   getClientManagementServicesFromSupabase,
   updateClientProfileInSupabase,
+  getClientDocumentsFromSupabase,
+  uploadClientDocumentToSupabase,
   getClientInvoicesFromSupabase,
   getClientPaymentsFromSupabase,
   declineManagementLeadInSupabase,
@@ -1532,10 +1534,66 @@ portalRouter.get('/payments', requirePortalAuth, requireActiveClientAuth, async 
   }
 });
 
-portalRouter.get('/documents', requirePortalAuth, requireActiveClientAuth, (req: AuthenticatedRequest, res: Response) => {
-  const documents = dbManager.getDocuments(req.clientUser!.id);
-  return res.status(200).json({ success: true, documents });
+portalRouter.get('/documents', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const documents = await getClientDocumentsFromSupabase(supabase, getTargetClientId(req.clientUser!));
+      return res.status(200).json({ success: true, documents });
+    }
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'Document storage is unavailable.' });
+    }
+    const documents = dbManager.getDocuments(req.clientUser!.id);
+    return res.status(200).json({ success: true, documents });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching client documents.' });
+  }
 });
+
+portalRouter.post(
+  '/admin/clients/:id/documents',
+  requirePortalAuth,
+  requireAdminAuth,
+  raw({ type: 'application/octet-stream', limit: '10mb' }),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const supabase = getSupabaseAdmin();
+      if (!supabase) return res.status(503).json({ success: false, error: 'Document storage is unavailable.' });
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        return res.status(400).json({ success: false, error: 'Choose a document to upload.' });
+      }
+      if (req.body.length > 10 * 1024 * 1024) {
+        return res.status(413).json({ success: false, error: 'Documents must be 10 MB or smaller.' });
+      }
+
+      let title = String(req.headers['x-document-title'] || 'Client document');
+      try { title = decodeURIComponent(title); } catch { /* keep the supplied title */ }
+      const documentType = String(req.headers['x-document-type'] || 'Agreement');
+      const mimeType = String(req.headers['x-document-mime-type'] || '');
+      const allowedTypes = new Set(['Agreement', 'Proposal', 'SLA', 'Specification', 'Asset', 'Receipt']);
+      if (!allowedTypes.has(documentType)) {
+        return res.status(400).json({ success: false, error: 'Choose a valid document category.' });
+      }
+      if (!title.trim() || title.length > 180) {
+        return res.status(400).json({ success: false, error: 'Document name must be 1–180 characters.' });
+      }
+
+      const document = await uploadClientDocumentToSupabase(supabase, {
+        clientId: req.params.id,
+        uploadedBy: req.clientUser!.authUserId || req.clientUser!.id,
+        title,
+        documentType: documentType as 'Agreement' | 'Proposal' | 'SLA' | 'Specification' | 'Asset' | 'Receipt',
+        fileName: title,
+        mimeType,
+        fileBuffer: req.body,
+      });
+      return res.status(201).json({ success: true, document });
+    } catch (err: any) {
+      return handleCrmRouteError(res, err, 'Error uploading client document.');
+    }
+  }
+);
 
 portalRouter.get('/notifications', requirePortalAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
