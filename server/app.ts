@@ -853,6 +853,36 @@ export async function handleServiceChargeTokenRequest(
 
       const invNumber = targetInvoice.invoice_number || targetInvoice.invoiceNumber;
 
+      const queueOnboardingPaymentConfirmation = async (payment: any) => {
+        if (!supabaseAdmin || !expectedCustomerEmail) return;
+        const amount = new Intl.NumberFormat('en-ZA', {
+          style: 'currency',
+          currency: invoiceCurrency,
+        }).format(verifiedAmountCents / 100);
+        const appUrl = (process.env.APP_URL || 'https://www.aviocloud.space').replace(/\/$/, '');
+        const portalUrl = `${appUrl}/login`;
+        try {
+          await queueAndAttemptTransactionalEmail(supabaseAdmin, {
+            idempotencyKey: `payment-confirmation:${payment?.id || verifiedRef}`,
+            to: expectedCustomerEmail,
+            subject: `Payment received — invoice ${invNumber}`,
+            type: 'payment_confirmation',
+            text: `We have received your payment of ${amount} for AVIO CLOUD invoice ${invNumber}. Reference: ${verifiedRef}. Sign in to view your updated invoice and receipt: ${portalUrl}`,
+            html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>Payment received</h2><p>We have successfully received your payment for invoice <strong>${escapeEmailHtml(invNumber)}</strong>.</p><p><strong>Amount received: ${escapeEmailHtml(amount)}</strong></p><p>Reference: ${escapeEmailHtml(verifiedRef)}</p><p><a href="${escapeEmailHtml(portalUrl)}">Sign in to view your updated invoice and receipt.</a></p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
+            metadata: {
+              invoiceId: targetInvoice.id,
+              invoiceNumber: invNumber,
+              paymentId: payment?.id || null,
+              reference: verifiedRef,
+              source: 'direct_onboarding_verify',
+            },
+          });
+        } catch (emailError: any) {
+          // Email delivery is a side effect; never reverse or fail a settled payment.
+          console.warn('[OnboardingPaymentEmail] Payment settled but confirmation could not be queued:', emailError?.message || 'Unknown error.');
+        }
+      };
+
       // Helper to resolve existing portal invite token safely without creating duplicates
       const resolveExistingInviteToken = async (): Promise<string | null> => {
         if (!supabaseAdmin && memOrder) {
@@ -963,6 +993,7 @@ export async function handleServiceChargeTokenRequest(
         }
 
         if (sbResult.duplicate) {
+          await queueOnboardingPaymentConfirmation(sbResult.payment);
           return res.status(200).json({
             success: true,
             verified: true,
@@ -988,6 +1019,7 @@ export async function handleServiceChargeTokenRequest(
           });
         }
 
+        await queueOnboardingPaymentConfirmation(sbResult.payment);
         return res.status(200).json({
           success: true,
           verified: true,
