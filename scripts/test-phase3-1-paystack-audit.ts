@@ -163,6 +163,13 @@ function createMockSupabaseAdmin(initialTotalCents = 46000) {
     rpc: async (fnName: string, args: any) => {
       state.rpcCalls.push({ fnName, args });
 
+      if (fnName === 'fulfill_direct_order_after_payment') {
+        return {
+          data: { success: true, has_direct_order: false, fulfilled: false, duplicate: false },
+          error: null,
+        };
+      }
+
       if (fnName !== 'settle_invoice_payment_atomic') {
         return { data: null, error: { code: 'PGRST202', message: `Unknown RPC ${fnName}` } };
       }
@@ -637,8 +644,9 @@ async function runPhase31Tests() {
   console.log('\n--- 4. RPC Signature & Fail-Closed Integrity ---');
 
   // Verify parameters passed to RPC
-  const lastRpcCall = sbState.rpcCalls[sbState.rpcCalls.length - 1];
-  check(lastRpcCall.fnName === 'settle_invoice_payment_atomic', 'RPC name is "settle_invoice_payment_atomic"');
+  const settlementRpcCalls = sbState.rpcCalls.filter((call) => call.fnName === 'settle_invoice_payment_atomic');
+  const lastRpcCall = settlementRpcCalls[settlementRpcCalls.length - 1];
+  check(lastRpcCall?.fnName === 'settle_invoice_payment_atomic', 'RPC name is "settle_invoice_payment_atomic"');
 
   const expectedArgs = [
     'p_invoice_id',
