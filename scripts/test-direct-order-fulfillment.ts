@@ -66,6 +66,8 @@ async function main() {
 
   const migration = readFileSync('supabase/migrations/20261117053615_retryable_direct_order_fulfillment.sql', 'utf8');
   assert.match(migration, /management_services_direct_order_id_uidx/);
+  assert.equal((migration.match(/SECURITY INVOKER/g) || []).length, 2,
+    'Both provisioning functions execute with the caller service_role privileges, not SECURITY DEFINER');
   assert.match(migration, /direct_order_id uuid/);
   assert.match(migration, /FOR UPDATE/);
   assert.match(migration, /remaining_balance_cents[\s\S]{0,40}> 0/);
