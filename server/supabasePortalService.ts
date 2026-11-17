@@ -4814,22 +4814,13 @@ export async function getAdminAffiliatesListFromSupabase(
   const page = Math.max(1, query?.page || 1);
   const limit = Math.max(1, query?.limit || 20);
 
-  // Live schema (0005) does not have is_archived column or Archived status
-  if (query?.status && query.status.toLowerCase() === 'archived') {
-    const overview = await getAdminAffiliatesOverviewFromSupabase(supabase);
-    return {
-      affiliates: [],
-      totalCount: 0,
-      page,
-      totalPages: 0,
-      overview,
-    };
-  }
-
   let queryBuilder = supabase.from('affiliates').select('*', { count: 'exact' });
 
-  if (query?.status && query.status !== 'All') {
-    queryBuilder = queryBuilder.eq('status', query.status);
+  if (query?.status && query.status.toLowerCase() === 'archived') {
+    queryBuilder = queryBuilder.not('archived_at', 'is', null);
+  } else {
+    queryBuilder = queryBuilder.is('archived_at', null);
+    if (query?.status && query.status !== 'All') queryBuilder = queryBuilder.eq('status', query.status);
   }
 
   if (query?.search && query.search.trim()) {
@@ -4908,9 +4899,9 @@ export async function getAdminAffiliatesListFromSupabase(
       preferredContactMethod: bd.preferredContactMethod || 'Email',
       termsAccepted: true,
       referralCode: aff.referral_code,
-      status: aff.status,
-      archived: false,
-      archivedAt: undefined,
+      status: aff.archived_at ? 'Archived' : aff.status,
+      archived: Boolean(aff.archived_at),
+      archivedAt: aff.archived_at || undefined,
       reviewNotes: bd.reviewNotes || undefined,
       clicksCount: aClicks,
       referralsCount: aRefs.length,
