@@ -147,8 +147,8 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
   const handleDocumentUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file || !token || !data) return;
-    if (file.size <= 0 || file.size > 10 * 1024 * 1024) {
-      setDocumentUploadError('Choose a file smaller than 10 MB.');
+    if (file.size <= 0 || file.size > 4 * 1024 * 1024) {
+      setDocumentUploadError('Choose a file smaller than 4 MB.');
       event.target.value = '';
       return;
     }
