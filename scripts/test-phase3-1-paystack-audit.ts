@@ -480,13 +480,13 @@ async function runPhase31Tests() {
   check(confResState.statusCode === 409, 'Reusing gateway reference with conflicting amount rejected with 409 conflict');
 
   // Test 2.6: Provider-side verification must match the signed webhook on reference, currency and status.
-  for (const mismatch of [
+  for (const [mismatchIndex, mismatch] of [
     { label: 'reference', verified: { reference: 'DIFFERENT_PROVIDER_REFERENCE', amountCents: 46000, currency: 'ZAR', status: 'success' } },
     { label: 'currency', verified: { reference: 'INV_PROVIDER_CURRENCY', amountCents: 46000, currency: 'USD', status: 'success' } },
     { label: 'status', verified: { reference: 'INV_PROVIDER_STATUS', amountCents: 46000, currency: 'ZAR', status: 'pending' } },
-  ]) {
+  ].entries()) {
     const isolated = createMockSupabaseAdmin(46000);
-    const mismatchRef = `INV_PROVIDER_${mismatch.label.toUpperCase()}_${Date.now()}`;
+    const mismatchRef = `INV_PROVIDER_${mismatch.label.toUpperCase()}_${mismatchIndex + 1}`;
     isolated.state.checkout_sessions.push({
       id: crypto.randomUUID(),
       session_reference: mismatchRef,
@@ -500,7 +500,7 @@ async function runPhase31Tests() {
     const payload = {
       event: 'charge.success',
       data: {
-        id: Math.floor(Math.random() * 1_000_000),
+        id: 999930 + mismatchIndex,
         reference: mismatchRef,
         amount: 46000,
         currency: 'ZAR',
