@@ -42,13 +42,9 @@ create policy "Clients and admins can view permitted client documents"
     )
   );
 
+-- Metadata writes are performed only by the authenticated admin API using the
+-- server-side service-role client. Do not grant browser clients direct writes.
 drop policy if exists "Admins can manage client documents" on public.client_documents;
-create policy "Admins can manage client documents"
-  on public.client_documents
-  for all
-  to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
 
 -- Storage access is private. Client reads require both ownership of the client
 -- folder and a visible metadata row for the exact storage object. This prevents
