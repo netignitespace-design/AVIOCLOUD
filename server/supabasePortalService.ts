@@ -2592,8 +2592,13 @@ export async function inviteClientRecordInSupabase(
   // A profile's business status can be active before its portal identity is
   // linked (for example, legacy clients or paid onboarding records). Only an
   // existing Auth user link means the portal account is already provisioned.
+  // Suspended and archived clients must never receive new portal invitations.
+  const clientStatus = String(client.status || '').toLowerCase();
   if (client.user_id) {
     throw new ConflictError('This client already has a linked portal account. Do not issue another invitation.');
+  }
+  if (clientStatus === 'suspended' || clientStatus === 'archived') {
+    throw new ConflictError('Suspended or archived client profiles cannot receive portal invitations.');
   }
 
   const actorCtx = await resolveAdminActorContext(supabase, adminUser);
