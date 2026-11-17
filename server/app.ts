@@ -2254,21 +2254,26 @@ export function createExpressApp() {
   app.get('/api/cron/process-followup-reminders', handleCronFollowupReminders);
   app.post('/api/cron/process-followup-reminders', handleCronFollowupReminders);
 
-  // Daily automated server-side background renewal scheduler (24-hour fallback)
-  const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-  const renewalInterval = setInterval(async () => {
-    try {
-      const supabase = getSupabaseAdmin();
-      if (supabase) {
-        await processMonthlyRenewalsInSupabase(supabase);
+  // Local development fallback only. Production renewals are driven by the
+  // authenticated Vercel Cron endpoint above; serverless timers are not reliable
+  // and must never run the legacy JSON engine alongside Supabase.
+  if (process.env.NODE_ENV !== 'production') {
+    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
+    const renewalInterval = setInterval(async () => {
+      try {
+        const supabase = getSupabaseAdmin();
+        if (supabase) {
+          await processMonthlyRenewalsInSupabase(supabase);
+        } else {
+          dbManager.processMonthlyRenewals();
+        }
+      } catch (err: any) {
+        console.warn('Background 24h monthly renewal execution notice:', err.message);
       }
-      dbManager.processMonthlyRenewals();
-    } catch (err: any) {
-      console.warn('Background 24h monthly renewal execution notice:', err.message);
+    }, TWENTY_FOUR_HOURS);
+    if (renewalInterval && typeof renewalInterval.unref === 'function') {
+      renewalInterval.unref();
     }
-  }, TWENTY_FOUR_HOURS);
-  if (renewalInterval && typeof renewalInterval.unref === 'function') {
-    renewalInterval.unref();
   }
 
   return app;
