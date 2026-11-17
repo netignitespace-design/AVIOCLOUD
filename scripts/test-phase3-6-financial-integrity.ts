@@ -948,6 +948,8 @@ async function runTestSuite() {
     const prevSched = process.env.SCHEDULE_SECRET;
     const prevEnc = process.env.ENCRYPTION_SECRET;
     const prevSbRole = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const prevSbUrl = process.env.SUPABASE_URL;
+    const prevViteSbUrl = process.env.VITE_SUPABASE_URL;
 
     let prodServer: http.Server | null = null;
     try {
@@ -985,6 +987,8 @@ async function runTestSuite() {
       // Encryption key guard in production
       delete process.env.ENCRYPTION_SECRET;
       delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      delete process.env.SUPABASE_URL;
+      delete process.env.VITE_SUPABASE_URL;
       let encThrew = false;
       try {
         encryptBankAccountNumber('1234567890');
@@ -1038,9 +1042,12 @@ async function runTestSuite() {
           Authorization: 'Bearer prod_super_secret_cron_token_2026',
         },
       });
+      const validCronJson = await validCronRes.json();
       check(
-        validCronRes.status === 200,
-        `Production cron accepts authoritative Authorization Bearer CRON_SECRET (200, got ${validCronRes.status})`
+        validCronRes.status === 503 &&
+          validCronJson.success === false &&
+          String(validCronJson.error || '').includes('production renewals require the Supabase service-role client'),
+        `Production cron accepts valid Authorization Bearer CRON_SECRET but fails closed without Supabase (503, got ${validCronRes.status})`
       );
 
       const pubKeyMissingRes = await fetch(`${baseUrl}/api/payments/paystack/public-key`);
@@ -1072,6 +1079,10 @@ async function runTestSuite() {
       else process.env.ENCRYPTION_SECRET = prevEnc;
       if (prevSbRole === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
       else process.env.SUPABASE_SERVICE_ROLE_KEY = prevSbRole;
+      if (prevSbUrl === undefined) delete process.env.SUPABASE_URL;
+      else process.env.SUPABASE_URL = prevSbUrl;
+      if (prevViteSbUrl === undefined) delete process.env.VITE_SUPABASE_URL;
+      else process.env.VITE_SUPABASE_URL = prevViteSbUrl;
     }
   }
 
