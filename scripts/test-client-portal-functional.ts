@@ -59,4 +59,9 @@ assert.ok(adminClientDetail.includes('/documents'));
 assert.ok(receiptModal.includes("prevBalRands === null ? 'Not recorded'"));
 assert.ok(!billingPage.includes('Generate downloadable document metadata text file'));
 
+assert.ok(routes.includes("portalRouter.patch('/admin/tickets/:id/status'"));
+assert.ok(supportService.includes('updateSupportTicketStatusInSupabase'));
+assert.ok(adminSupport.includes('Mark resolved'));
+assert.ok(adminSupport.includes('Reopen ticket'));
+
 console.log('Client portal support and service-selection regression checks passed.');
