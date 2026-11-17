@@ -58,7 +58,7 @@ export function getTransactionalSender(emailType: string, requestedReplyTo?: str
   const cleanReplyTo = cleanString(requestedReplyTo, 320);
   if (
     /^(management_enquiry|design_enquiry)$/i.test(cleanString(emailType, 80)) &&
-    /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanReplyTo)
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanReplyTo)
   ) {
     return { ...sender, replyTo: cleanReplyTo };
   }
@@ -69,10 +69,11 @@ function getResendConfig(emailType: string, requestedReplyTo?: string) {
   const apiKey = cleanString(process.env.RESEND_API_KEY, 500);
   const sender = getTransactionalSender(emailType, requestedReplyTo);
   if (!apiKey) throw new Error('RESEND_API_KEY is not configured on the server.');
-  for (const address of [sender.from, sender.replyTo]) {
-    if (!/@aviocloud\.space(?:>|$)/i.test(address)) {
-      throw new Error('Transactional sender must use an approved @aviocloud.space address.');
-    }
+  if (!/@aviocloud\.space(?:>|$)/i.test(sender.from)) {
+    throw new Error('Transactional sender must use an approved @aviocloud.space address.');
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sender.replyTo)) {
+    throw new Error('Transactional reply-to must be a valid email address.');
   }
   return { apiKey, ...sender };
 }
