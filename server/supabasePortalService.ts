@@ -4193,6 +4193,122 @@ export async function getClientInvoicesFromSupabase(supabase: SupabaseClient, cl
   return (data || []).map((i: any) => toSupabaseInvoiceDTO(i));
 }
 
+const CLIENT_DOCUMENT_BUCKET = 'client-documents';
+const CLIENT_DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
+const CLIENT_DOCUMENT_MIME_TYPES = new Set([
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/csv',
+  'text/plain',
+  'image/jpeg',
+  'image/png',
+]);
+
+function mapClientDocumentRow(row: any, downloadUrl = '') {
+  const bytes = Number(row.file_size_bytes || 0);
+  const fileSize = bytes >= 1024 * 1024
+    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return {
+    id: row.id,
+    clientId: row.client_id,
+    title: row.title,
+    type: row.document_type,
+    fileFormat: row.file_format,
+    fileSize,
+    uploadDate: row.created_at,
+    downloadUrl,
+  };
+}
+
+export async function getClientDocumentsFromSupabase(supabase: SupabaseClient, clientId: string) {
+  const { data, error } = await supabase
+    .from('client_documents')
+    .select('*')
+    .eq('client_id', clientId)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+
+  return await Promise.all((data || []).map(async (row: any) => {
+    const { data: signed, error: signedError } = await supabase
+      .storage
+      .from(CLIENT_DOCUMENT_BUCKET)
+      .createSignedUrl(row.storage_path, 60 * 60);
+    if (signedError) {
+      console.error('[ClientDocuments] Could not create a signed download URL:', signedError.message);
+    }
+    return mapClientDocumentRow(row, signed?.signedUrl || '');
+  }));
+}
+
+export async function uploadClientDocumentToSupabase(
+  supabase: SupabaseClient,
+  input: {
+    clientId: string;
+    uploadedBy: string;
+    title: string;
+    documentType: 'Agreement' | 'Proposal' | 'SLA' | 'Specification' | 'Asset' | 'Receipt';
+    fileName: string;
+    mimeType: string;
+    fileBuffer: Buffer;
+  }
+) {
+  if (!isValidUuid(input.clientId)) throw new ValidationError('Invalid client ID.');
+  if (!CLIENT_DOCUMENT_MIME_TYPES.has(input.mimeType)) throw new ValidationError('This file type is not supported.');
+  if (!input.fileBuffer?.length || input.fileBuffer.length > CLIENT_DOCUMENT_MAX_BYTES) {
+    throw new ValidationError('Document must be between 1 byte and 10 MB.');
+  }
+  const { data: client, error: clientError } = await supabase
+    .from('client_profiles')
+    .select('id')
+    .eq('id', input.clientId)
+    .maybeSingle();
+  if (clientError) throw clientError;
+  if (!client) throw new NotFoundError('Client not found.');
+
+  const safeName = input.fileName.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-100) || 'document';
+  const storagePath = `${input.clientId}/${crypto.randomUUID()}-${safeName}`;
+  const { error: uploadError } = await supabase
+    .storage
+    .from(CLIENT_DOCUMENT_BUCKET)
+    .upload(storagePath, input.fileBuffer, { contentType: input.mimeType, upsert: false });
+  if (uploadError) throw uploadError;
+
+  const extension = safeName.includes('.') ? safeName.split('.').pop()!.toLowerCase() : 'file';
+  const { data: row, error: insertError } = await supabase
+    .from('client_documents')
+    .insert({
+      client_id: input.clientId,
+      title: input.title.trim().slice(0, 180) || safeName,
+      document_type: input.documentType,
+      file_format: extension,
+      mime_type: input.mimeType,
+      file_size_bytes: input.fileBuffer.length,
+      storage_path: storagePath,
+      uploaded_by: isValidUuid(input.uploadedBy) ? input.uploadedBy : null,
+    })
+    .select('*')
+    .single();
+
+  if (insertError) {
+    const { error: cleanupError } = await supabase.storage.from(CLIENT_DOCUMENT_BUCKET).remove([storagePath]);
+    if (cleanupError) console.error('[ClientDocuments] Storage cleanup failed:', cleanupError.message);
+    throw insertError;
+  }
+
+  const { data: signed, error: signedError } = await supabase
+    .storage
+    .from(CLIENT_DOCUMENT_BUCKET)
+    .createSignedUrl(storagePath, 60 * 60);
+  if (signedError) {
+    console.error('[ClientDocuments] Could not create an upload response URL:', signedError.message);
+  }
+  return mapClientDocumentRow(row, signed?.signedUrl || '');
+}
+
 export async function getClientPaymentsFromSupabase(supabase: SupabaseClient, clientId: string) {
   const { data, error } = await supabase
     .from('payments')
