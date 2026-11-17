@@ -2640,26 +2640,36 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
     throw new ValidationError(`Invalid client UUID "${id}".`);
   }
 
-  const [
-    { data: client, error: cErr },
-    { data: projects },
-    { data: websites },
-    { data: invoices },
-    { data: tickets },
-    { data: invitations },
-  ] = await Promise.all([
-    supabase.from('client_profiles').select(CANONICAL_CLIENT_PROFILE_COLUMNS).eq('id', id).maybeSingle(),
-    supabase.from('projects').select('id, client_id, title, description, stage, start_date, target_delivery_date, completed_at, budget_cents, created_at, updated_at').eq('client_id', id),
-    supabase.from('management_services').select(CANONICAL_MANAGEMENT_SERVICE_COLUMNS).eq('client_id', id),
-    supabase.from('invoices').select('id, invoice_number, client_id, issue_date, due_date, subtotal_cents, vat_cents, total_cents, remaining_balance_cents, status, superseded_by_invoice_id, metadata, created_at, invoice_items(*)').eq('client_id', id),
-    supabase.from('support_tickets').select('id, client_id, subject, category, priority, status, created_at, updated_at').eq('client_id', id),
-    supabase.from('client_invitations').select(CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS).eq('client_id', id).order('created_at', { ascending: false }),
-  ]);
-
-  if (cErr) throw cErr;
+  const { data: client, error: clientError } = await supabase
+    .from('client_profiles')
+    .select(CANONICAL_CLIENT_PROFILE_COLUMNS)
+    .eq('id', id)
+    .maybeSingle();
+  if (clientError) throw clientError;
   if (!client) return null;
 
-  // Query affiliate attribution via affiliate_referrals or management_leads metadata
+  const [
+    projects,
+    websites,
+    invoices,
+    payments,
+    tickets,
+    documents,
+    { data: invitations, error: invitationError },
+    { data: auditLogs, error: auditError },
+  ] = await Promise.all([
+    getClientProjectsFromSupabase(supabase, id),
+    getClientWebsitesFromSupabase(supabase, id),
+    getClientInvoicesFromSupabase(supabase, id),
+    getClientPaymentsFromSupabase(supabase, id),
+    getClientTicketsFromSupabase(supabase, id),
+    getClientDocumentsFromSupabase(supabase, id),
+    supabase.from('client_invitations').select(CANONICAL_CLIENT_INVITATION_SAFE_COLUMNS).eq('client_id', id).order('created_at', { ascending: false }),
+    supabase.from('audit_logs').select(CANONICAL_AUDIT_LOG_COLUMNS).eq('target_id', id).order('created_at', { ascending: false }).limit(30),
+  ]);
+  if (invitationError) throw invitationError;
+  if (auditError) throw auditError;
+
   let affiliateData: any = null;
   try {
     const { data: refRow } = await supabase
@@ -2677,75 +2687,45 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
         .maybeSingle();
       const affId = (lead?.metadata as any)?.affiliateId;
       if (affId) {
-        const { data: aff } = await supabase
+        const { data: affiliate } = await supabase
           .from('affiliates')
           .select('id, full_name, email, referral_code')
           .eq('id', affId)
           .maybeSingle();
-        if (aff) affiliateData = { ...aff, referralCode: (lead?.metadata as any)?.referralCode || aff.referral_code };
+        if (affiliate) affiliateData = { ...affiliate, referralCode: (lead?.metadata as any)?.referralCode || affiliate.referral_code };
       }
     }
-  } catch {}
+  } catch {
+    // Affiliate attribution is supplementary; do not block the client record.
+  }
 
-  // Related audit logs (canonical table: audit_logs, NEVER audit_events)
-  const { data: auditLogs } = await supabase
-    .from('audit_logs')
-    .select(CANONICAL_AUDIT_LOG_COLUMNS)
-    .eq('target_id', id)
-    .order('created_at', { ascending: false })
-    .limit(30);
-
-  const mappedActivities = (auditLogs || []).map((ev: any) => ({
-    id: ev.id,
+  const mappedActivities = (auditLogs || []).map((event: any) => ({
+    id: event.id,
     clientId: id,
-    action: ev.action,
-    description: ev.description,
-    actorName: ev.actor_name || 'System Admin',
-    timestamp: ev.created_at,
+    action: event.action,
+    description: event.description,
+    actorName: event.actor_name || 'System Admin',
+    timestamp: event.created_at,
   }));
 
-  const mappedInvoices = (invoices || []).map((inv: any) => {
-    const totalAmountCents = Number(inv.total_cents ?? inv.total_amount_cents ?? 0);
-    const remainingBalanceCents = Number(inv.remaining_balance_cents ?? 0);
-    const paidAmountCents =
-      inv.paid_cents !== undefined || inv.paid_amount_cents !== undefined
-        ? Number(inv.paid_cents ?? inv.paid_amount_cents ?? 0)
-        : Math.max(0, totalAmountCents - remainingBalanceCents);
-    return {
-      id: inv.id,
-      clientId: inv.client_id,
-      invoiceNumber: inv.invoice_number,
-      issueDate: inv.issue_date,
-      dueDate: inv.due_date,
-      totalAmountCents,
-      paidAmountCents,
-      remainingBalanceCents,
-      status: inv.status,
-      supersededByInvoiceId: inv.superseded_by_invoice_id || null,
-      notes: inv.notes || inv.metadata?.notes || '',
-      items: inv.invoice_items || [],
-    };
-  });
-
-  const totalInvoicedCents = mappedInvoices
-    .filter((i: any) => {
-      const st = String(i.status || '').toLowerCase();
-      return !['cancelled', 'void', 'superseded'].includes(st) && !i.supersededByInvoiceId;
+  const totalInvoicedCents = invoices
+    .filter((invoice: any) => {
+      const status = String(invoice.status || '').toLowerCase();
+      return !['cancelled', 'void', 'superseded'].includes(status) && !invoice.supersededByInvoiceId;
     })
-    .reduce((sum: number, inv: any) => sum + (inv.totalAmountCents || 0), 0);
-  const totalPaidCents = mappedInvoices
-    .reduce((sum: number, inv: any) => sum + (inv.paidAmountCents || 0), 0);
-  const outstandingBalanceCents = mappedInvoices
-    .filter((i: any) => {
-      const st = String(i.status || '').toLowerCase();
-      return !['paid', 'cancelled', 'void', 'refunded', 'superseded'].includes(st) && !i.supersededByInvoiceId;
+    .reduce((sum: number, invoice: any) => sum + (invoice.totalAmountCents || 0), 0);
+  const totalPaidCents = invoices.reduce((sum: number, invoice: any) => sum + (invoice.paidAmountCents || 0), 0);
+  const outstandingBalanceCents = invoices
+    .filter((invoice: any) => {
+      const status = String(invoice.status || '').toLowerCase();
+      return !['paid', 'cancelled', 'void', 'refunded', 'superseded'].includes(status) && !invoice.supersededByInvoiceId;
     })
-    .reduce((sum: number, inv: any) => sum + (inv.remainingBalanceCents || 0), 0);
+    .reduce((sum: number, invoice: any) => sum + (invoice.remainingBalanceCents || 0), 0);
 
-  const latestInv = (invitations || [])[0];
+  const latestInvitation = (invitations || [])[0];
   const derivedPortalStatus = client.user_id
     ? 'Active'
-    : latestInv?.status === 'pending'
+    : latestInvitation?.status === 'pending'
       ? 'Invited'
       : 'Not Invited';
 
@@ -2766,24 +2746,24 @@ export async function getClientDetailFromSupabase(supabase: SupabaseClient, id: 
       createdAt: client.created_at,
       updatedAt: client.updated_at,
     },
-    projects: projects || [],
-    websites: websites || [],
-    invoices: mappedInvoices,
-    payments: [],
-    tickets: tickets || [],
-    documents: [],
+    projects,
+    websites,
+    invoices,
+    payments,
+    tickets,
+    documents,
     invitations: invitations || [],
     activities: mappedActivities,
     metrics: {
       totalInvoicedCents,
       totalPaidCents,
       outstandingBalanceCents,
-      activeProjectsCount: (projects || []).filter((p: any) => p.stage !== 'Completed' && p.stage !== 'On Hold').length,
-      managedWebsitesCount: (websites || []).length,
-      openTicketsCount: (tickets || []).filter((t: any) => t.status !== 'Resolved' && t.status !== 'Closed').length,
+      activeProjectsCount: projects.filter((project: any) => project.stage !== 'Completed' && project.stage !== 'On Hold').length,
+      managedWebsitesCount: websites.length,
+      openTicketsCount: tickets.filter((ticket: any) => ticket.status !== 'resolved' && ticket.status !== 'closed').length,
     },
     affiliate: affiliateData,
-    services: websites || [],
+    services: websites,
   };
 }
 
