@@ -35,7 +35,7 @@ assert.match(portalRoutes, /sessionCreated:\s*false/, 'Invitation acceptance exp
 const loginPage = fs.readFileSync('src/pages/LoginPage.tsx', 'utf8');
 assert.match(
   loginPage,
-  //await login\\\(invitedEmail, password\\\)//,
+  /await login\\(invitedEmail, password\\)/,
   'Client portal activation establishes a real browser Supabase session'
 );
 assert.doesNotMatch(
