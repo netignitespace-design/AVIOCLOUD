@@ -147,6 +147,24 @@ export function getSupabaseClient(): SupabaseClient | null {
 }
 
 /**
+ * Returns a fresh, non-persistent public Auth client for credential verification.
+ * A new instance avoids mutating the shared browser-style server client session.
+ */
+export function getSupabaseAuthClient(): SupabaseClient | null {
+  const { supabaseUrl, anonOrPublishableKey } = resolveCredentials();
+  if (!supabaseUrl || !anonOrPublishableKey || !isValidHttpUrl(supabaseUrl)) return null;
+  if (anonOrPublishableKey.includes('your_') || anonOrPublishableKey.includes('placeholder')) return null;
+  try {
+    return createClient(supabaseUrl, anonOrPublishableKey, {
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    });
+  } catch (err) {
+    console.warn('Invalid server Supabase Auth verification configuration:', err);
+    return null;
+  }
+}
+
+/**
  * Returns a standard Supabase client scoped to the caller's Bearer JWT so RLS auth.uid() evaluates accurately.
  */
 export function getSupabaseUserClient(token: string): SupabaseClient | null {
