@@ -48,7 +48,7 @@ assert.ok(billingPage.includes('/api/portal/payments'));
 assert.ok(projectPipeline.includes("'Testing'") && projectPipeline.includes("'Launch'"));
 assert.ok(migration.includes('create table if not exists public.client_documents'));
 assert.ok(migration.includes('insert into storage.buckets'));
-assert.ok(routes.includes("raw({ type: 'application/octet-stream', limit: '10mb' })"));
+assert.ok(routes.includes("raw({ type: 'application/octet-stream', limit: '4mb' })"));
 assert.ok(routes.includes("portalRouter.get('/documents'"));
 assert.ok(supportService.includes('getClientDocumentsFromSupabase'));
 assert.ok(supportService.includes('uploadClientDocumentToSupabase'));
