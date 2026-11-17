@@ -46,6 +46,7 @@ import {
   getClientWebsitesFromSupabase,
   getClientManagementServicesFromSupabase,
   getClientInvoicesFromSupabase,
+  getClientPaymentsFromSupabase,
   declineManagementLeadInSupabase,
   deleteManagementLeadInSupabase,
   bulkDeclineManagementLeadsInSupabase,
@@ -1468,6 +1469,21 @@ portalRouter.get('/invoices', requirePortalAuth, requireActiveClientAuth, async 
     return res.status(200).json({ success: true, invoices });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error fetching invoices.' });
+  }
+});
+
+portalRouter.get('/payments', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const clientId = getTargetClientId(req.clientUser!);
+    const supabase = getSupabaseAdmin() || getSupabaseClient();
+    if (supabase) {
+      const payments = await getClientPaymentsFromSupabase(supabase, clientId);
+      return res.status(200).json({ success: true, payments });
+    }
+    const payments = dbManager.getAllPayments().filter((payment) => payment.clientId === clientId);
+    return res.status(200).json({ success: true, payments });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Error fetching payment receipts.' });
   }
 });
 
