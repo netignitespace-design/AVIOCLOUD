@@ -108,7 +108,7 @@ export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): 
   if (row.status === 'sent') return true;
   if (row.attempts >= row.max_attempts) return false;
 
-  let config: { apiKey: string; from: string };
+  let config: { apiKey: string; from: string; replyTo: string };
   try {
     config = getResendConfig(String(row.email_type || ''));
   } catch (configError) {
