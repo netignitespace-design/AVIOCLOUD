@@ -4855,7 +4855,7 @@ export async function getAdminAffiliatesListFromSupabase(
     affIds.length ? supabase.from('affiliate_clicks').select('affiliate_id').in('affiliate_id', affIds) : { data: [] },
     affIds.length ? supabase.from('affiliate_referrals').select('affiliate_id, status, converted_at').in('affiliate_id', affIds) : { data: [] },
     affIds.length ? supabase.from('affiliate_commissions').select('id, affiliate_id, status, commission_amount_cents').in('affiliate_id', affIds) : { data: [] },
-    affIds.length ? supabase.from('affiliate_commission_reversals').select('affiliate_id, reversed_amount_cents, applied_to_payout_id').in('affiliate_id', affIds).is('applied_to_payout_id', null) : { data: [] },
+    affIds.length ? supabase.from('affiliate_commission_reversals').select('commission_id, affiliate_id, reversed_amount_cents, applied_to_payout_id').in('affiliate_id', affIds).is('applied_to_payout_id', null) : { data: [] },
   ]);
 
   const clicks = (clicksRes as any).data || [];
