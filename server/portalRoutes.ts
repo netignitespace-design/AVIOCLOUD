@@ -3711,7 +3711,7 @@ portalRouter.get('/affiliates/me', requirePortalAuth, requireAffiliateAuth, asyn
     if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
     const { data: affiliate, error } = await supabase
       .from('affiliates')
-      .select('id, user_id, full_name, email, phone, referral_code, status, banking_details, created_at, updated_at')
+      .select('id, user_id, full_name, email, phone, referral_code, status, archived_at, archived_from_status, banking_details, created_at, updated_at')
       .eq('id', affiliateId)
       .eq('user_id', req.clientUser!.authUserId)
       .maybeSingle();
@@ -3998,9 +3998,11 @@ portalRouter.get('/admin/affiliates/overview', requirePortalAuth, requireAdminAu
         const overview = await getAdminAffiliatesOverviewFromSupabase(supabase);
         return res.status(200).json({ success: true, overview });
       } catch (sbErr: any) {
-        console.warn('[Supabase Sync Warning] Affiliates query failed (schema migration pending in Supabase). Falling back to operational database:', sbErr.message);
+        console.error('[Affiliate data unavailable] Supabase overview query failed:', sbErr.message);
+        return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
     const overview = dbManager.getAdminAffiliatesOverview();
     return res.status(200).json({ success: true, overview });
   } catch (err: any) {
@@ -4260,11 +4262,32 @@ portalRouter.post('/admin/affiliates/bulk-status', requirePortalAuth, requireAdm
 // GET /api/portal/admin/affiliates/export: Clean CSV export of affiliate partner database
 portalRouter.get('/admin/affiliates/export', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    // Do not export stale process-local JSON data in production.
-    return res.status(503).json({
-      success: false,
-      error: 'Affiliate CSV export is temporarily unavailable while the Supabase export path is being completed.',
-    });
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
+    const { search, status } = req.query;
+    let query = supabase.from('affiliates')
+      .select('id, full_name, email, phone, referral_code, status, created_at, updated_at, archived_at')
+      .order('created_at', { ascending: false });
+    if (status && String(status).toLowerCase() === 'archived') query = query.not('archived_at', 'is', null);
+    else {
+      query = query.is('archived_at', null);
+      if (status && String(status) !== 'All') query = query.eq('status', String(status));
+    }
+    if (search && String(search).trim()) {
+      const term = String(search).trim().replace(/[,%()]/g, '');
+      if (term) query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%,referral_code.ilike.%${term}%`);
+    }
+    const { data: rows, error } = await query;
+    if (error) throw error;
+    const columns = ['id', 'full_name', 'email', 'phone', 'referral_code', 'status', 'created_at', 'updated_at', 'archived_at'];
+    const csvCell = (value: unknown) => {
+      const raw = value === null || value === undefined ? '' : String(value);
+      return '"' + raw.replace(/"/g, '""') + '"';
+    };
+    const csv = [columns.join(','), ...(rows || []).map((row: any) => columns.map((key) => csvCell(key === 'status' && row.archived_at ? 'Archived' : row[key])).join(','))].join('\r\n');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="avio-affiliates.csv"');
+    return res.status(200).send(csv);
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error exporting affiliate data.' });
   }
@@ -4394,7 +4417,9 @@ portalRouter.get('/admin/affiliates/:id', requirePortalAuth, requireAdminAuth, a
       email: row.email,
       whatsapp: row.phone || '',
       referralCode: row.referral_code,
-      status: row.status,
+      status: row.archived_at ? 'Archived' : row.status,
+      archived: Boolean(row.archived_at),
+      archivedAt: row.archived_at || undefined,
       payoutBankName: details.bankName || details.bank_name || '',
       payoutAccountHolder: details.accountHolder || details.account_holder || '',
       payoutAccountNumber: maskBankAccountNumber(rawAccount),
