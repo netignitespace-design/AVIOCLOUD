@@ -502,6 +502,9 @@ export async function resolvePortalUserProfile(
 }
 
 export async function requirePortalAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  // Authenticated API responses must never be stored by browsers or shared CDNs.
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
+  res.setHeader('Vary', 'Authorization');
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ success: false, error: 'Unauthorized: Missing or invalid token.' });

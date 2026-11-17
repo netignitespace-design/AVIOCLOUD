@@ -107,3 +107,6 @@ assert.match(adminOverview, /admin-dashboard-overview/, 'Admin overview uses the
 assert.match(adminOverview, /cache: 'no-store'/, 'Dashboard requests explicitly bypass shared HTTP caches');
 
 console.log('AUTH UI PRIVACY & PASSWORD VISIBILITY & DASHBOARD PERFORMANCE: ALL TESTS PASSED');
+
+assert.match(portalRoutes, /Cache-Control', 'private, no-store/, 'Authenticated portal API responses cannot be cached by shared HTTP caches');
+assert.match(portalRoutes, /Vary', 'Authorization'/, 'Authenticated responses vary by bearer authorization');
