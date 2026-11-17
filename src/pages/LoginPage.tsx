@@ -46,7 +46,7 @@ export function LoginPage() {
       try {
         setIsCheckingInvite(true);
         setInviteError(null);
-        const res = await fetch(`/api/portal/auth/invitation/${inviteToken}`);
+        const res = await fetch(`/api/portal/auth/invitation/${encodeURIComponent(inviteToken)}`);
         const data = await res.json();
 
         if (res.ok && data.success) {
