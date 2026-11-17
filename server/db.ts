@@ -1062,7 +1062,7 @@ export class DatabaseManager {
         outstandingBalanceCents,
         activeProjectsCount: projects.filter((p) => p.stage !== 'Completed').length,
         managedWebsitesCount: websites.length,
-        openTicketsCount: tickets.filter((t) => t.status !== 'Completed').length,
+        openTicketsCount: tickets.filter((t) => t.status !== 'resolved' && t.status !== 'closed').length,
       },
     };
   }
