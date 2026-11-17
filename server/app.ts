@@ -2116,31 +2116,43 @@ export function createExpressApp() {
     try {
       if (!verifyCronAuth(req, res)) return;
 
-      let supabaseResult: any = null;
       const supabase = getSupabaseAdmin();
       if (supabase) {
-        try {
-          supabaseResult = await processMonthlyRenewalsInSupabase(supabase);
-        } catch (sbErr: any) {
-          console.warn('Notice processing monthly renewals in Supabase cron:', sbErr.message);
-        }
+        // Supabase is the production source of truth. Never run the legacy local
+        // JSON renewal engine alongside it or silently fall back after a DB error.
+        const supabaseResult = await processMonthlyRenewalsInSupabase(supabase);
+        return res.status(200).json({
+          success: true,
+          executedAt: new Date().toISOString(),
+          supabaseProcessed: supabaseResult.processedCount ?? 0,
+          dbProcessed: 0,
+          totalProcessed: supabaseResult.processedCount ?? 0,
+          message: 'Monthly renewal check executed successfully.',
+        });
       }
 
-      const dbResult = dbManager.processMonthlyRenewals();
-      const processedCount = (supabaseResult?.processedCount ?? 0) + (dbResult.processedCount ?? 0);
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({
+          success: false,
+          error: 'Database service unavailable: production renewals require the Supabase service-role client.',
+        });
+      }
 
+      // Local JSON fallback is reserved for local development and isolated tests.
+      const dbResult = dbManager.processMonthlyRenewals();
       return res.status(200).json({
         success: true,
         executedAt: new Date().toISOString(),
-        supabaseProcessed: supabaseResult?.processedCount ?? 0,
+        supabaseProcessed: 0,
         dbProcessed: dbResult.processedCount ?? 0,
-        totalProcessed: processedCount,
-        message: 'Monthly renewal check executed successfully.',
+        totalProcessed: dbResult.processedCount ?? 0,
+        message: 'Local development renewal check executed successfully.',
       });
     } catch (err: any) {
+      console.error('[RenewalCron] Supabase renewal processing failed:', err?.message || 'Unknown error');
       return res.status(500).json({
         success: false,
-        error: err.message || 'Error processing scheduled monthly renewals.',
+        error: 'Unable to process scheduled renewals. The authoritative database operation failed.',
       });
     }
   };
