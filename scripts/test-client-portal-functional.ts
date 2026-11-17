@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const migration = read('../supabase/migrations/20261117220000_client_portal_support_alignment.sql');
 const supportService = read('../server/supabasePortalService.ts');
+const dbManager = read('../server/db.ts');
 const routes = read('../server/portalRoutes.ts');
 const clientSupport = read('../src/portal/views/PortalSupport.tsx');
 const portalApp = read('../src/portal/PortalApp.tsx');
@@ -61,6 +62,7 @@ assert.ok(!billingPage.includes('Generate downloadable document metadata text fi
 
 assert.ok(routes.includes("portalRouter.patch('/admin/tickets/:id/status'"));
 assert.ok(supportService.includes('updateSupportTicketStatusInSupabase'));
+assert.ok(dbManager.includes('public updateTicketStatus'));
 assert.ok(adminSupport.includes('Mark resolved'));
 assert.ok(adminSupport.includes('Reopen ticket'));
 assert.ok(adminSupport.includes('/api/portal/admin/tickets/'));
