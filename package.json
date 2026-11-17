@@ -11,7 +11,7 @@
     "clean": "rm -rf dist server.js",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "test": "npx tsx scripts/test-phase3-6-financial-integrity.ts && npx tsx scripts/test-phase3-5-package-pricing.ts && npx tsx scripts/test-phase3-4a-onboarding-checkout.ts && npx tsx scripts/test-phase3-1-paystack-audit.ts && npx tsx scripts/test-phase1-2-payment-security.ts && npx tsx scripts/test-phase1-security-remediation.ts && npx tsx scripts/test-phase2-4-crm-corrections.ts && npx tsx scripts/test-monthly-billing-engine.ts && npx tsx scripts/test-strict-portal-auth.ts && npx tsx scripts/test-admin-security.ts && npx tsx scripts/test-phase2-1-1-crm-corrections.ts"
+    "test": "npx tsx scripts/test-phase3-6-financial-integrity.ts && npx tsx scripts/test-phase3-5-package-pricing.ts && npx tsx scripts/test-phase3-4a-onboarding-checkout.ts && npx tsx scripts/test-phase3-1-paystack-audit.ts && npx tsx scripts/test-phase1-2-payment-security.ts && npx tsx scripts/test-phase1-security-remediation.ts && npx tsx scripts/test-phase2-4-crm-corrections.ts && npx tsx scripts/test-monthly-billing-engine.ts && npx tsx scripts/test-strict-portal-auth.ts && npx tsx scripts/test-admin-security.ts && npx tsx scripts/test-phase2-1-1-crm-corrections.ts && npx tsx scripts/test-resend-webhook-lifecycle.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
