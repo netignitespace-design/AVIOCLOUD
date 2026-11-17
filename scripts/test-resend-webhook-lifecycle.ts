@@ -70,6 +70,8 @@ async function run() {
   assert(designEnquiryInvalid.replyTo === 'hello@aviocloud.space', 'Invalid enquiry reply-to values are ignored');
   const paymentReplyOverride = getTransactionalSender('payment_confirmation', 'attacker@example.com');
   assert(paymentReplyOverride.replyTo === 'billing@aviocloud.space', 'External reply-to overrides are ignored for transactional billing email');
+  const invitationReplyOverride = getTransactionalSender('client_invitation', 'attacker@example.com');
+  assert(invitationReplyOverride.replyTo === 'accounts@aviocloud.space', 'External reply-to overrides are ignored for account invitations');
   const supabase = createMockSupabase({
     email_outbox: [{
       id: 'outbox-1',
