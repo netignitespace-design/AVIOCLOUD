@@ -29,7 +29,7 @@ export function AdminSupport() {
         const json = await res.json();
         if (!json.success || !Array.isArray(json.tickets)) throw new Error(json.error || 'The support queue could not be loaded.');
         setTickets(json.tickets);
-        setSelectedTicket((current) =>
+        setSelectedTicket((current: SupportTicket | null) =>
           current && json.tickets.some((ticket: any) => ticket.id === current.id)
             ? json.tickets.find((ticket: any) => ticket.id === current.id) || null
             : json.tickets[0] || null
