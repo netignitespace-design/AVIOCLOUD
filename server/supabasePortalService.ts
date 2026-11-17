@@ -4211,7 +4211,8 @@ export async function getClientDocumentsFromSupabase(supabase: SupabaseClient, c
     .order('created_at', { ascending: false });
   if (error) throw error;
 
-  return await Promise.all((data || []).map(async (row: any) => {
+  const documentRows = Array.isArray(data) ? data : [];
+  return await Promise.all(documentRows.map(async (row: any) => {
     const { data: signed, error: signedError } = await supabase
       .storage
       .from(CLIENT_DOCUMENT_BUCKET)
@@ -4296,7 +4297,8 @@ export async function getClientPaymentsFromSupabase(supabase: SupabaseClient, cl
     .order('created_at', { ascending: false });
 
   if (error) throw error;
-  return (data || [])
+  const paymentRows = Array.isArray(data) ? data : [];
+  return paymentRows
     .map((payment: any) => formatSupabasePaymentRecord(payment))
     .filter((payment: any) => payment && ['Completed', 'Refunded', 'Disputed'].includes(payment.status));
 }
