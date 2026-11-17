@@ -39,7 +39,7 @@ create table if not exists public.client_documents (
   document_type text not null check (document_type in ('Agreement', 'Proposal', 'SLA', 'Specification', 'Asset', 'Receipt')),
   file_format text not null,
   mime_type text not null,
-  file_size_bytes bigint not null check (file_size_bytes > 0 and file_size_bytes <= 10485760),
+  file_size_bytes bigint not null check (file_size_bytes > 0 and file_size_bytes <= 4194304),
   storage_path text not null unique,
   uploaded_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
@@ -76,7 +76,7 @@ values (
   'client-documents',
   'client-documents',
   false,
-  10485760,
+  4194304,
   array[
     'application/pdf',
     'application/msword',
@@ -91,7 +91,7 @@ values (
 )
 on conflict (id) do update
 set public = false,
-    file_size_limit = 10485760,
+    file_size_limit = 4194304,
     allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "Admins can manage client document objects" on storage.objects;
