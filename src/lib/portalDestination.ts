@@ -10,7 +10,7 @@ export function getSafePortalDestination(
   availableRoles?: PortalRole[],
   requestedPath?: string | null
 ): string {
-  const roles: PortalRole[] = availableRoles?.length
+  const roles: PortalRole[] = availableRoles !== undefined
     ? availableRoles
     : role === 'none' || role === 'pending'
       ? []
