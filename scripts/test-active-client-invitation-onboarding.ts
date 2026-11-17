@@ -17,6 +17,11 @@ assert.doesNotMatch(
   /client\.user_id\s*\|\|\s*String\(client\.status/,
   'An active business profile without an Auth user remains eligible for portal onboarding'
 );
+assert.match(
+  inviteService,
+  /clientStatus === 'suspended' \|\| clientStatus === 'archived'/,
+  'Suspended and archived client profiles remain ineligible for portal invitations'
+);
 
 const lookupStart = source.indexOf('export async function getInvitationByTokenInSupabase(');
 const lookupEnd = source.indexOf('\nexport async function acceptInvitationInSupabase', lookupStart);
