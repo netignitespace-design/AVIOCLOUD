@@ -9,7 +9,7 @@ assert.ok(start >= 0 && end > start, 'Password recovery route exists');
 const recoveryRoute = routes.slice(start, end);
 assert.match(
   recoveryRoute,
-  /idempotencyKey:\s*`password-recovery:\$\{cleanEmail\}:\$\{crypto\.createHash\('sha256'\)\.update\(data\.properties\.hashed_token\)/,
+  /idempotencyKey:\s*`password-recovery:\$\{crypto\.createHash\('sha256'\)\.update\(`\$\{cleanEmail\}:\$\{data\.properties\.hashed_token\}`\)\.digest\('hex'\)\}/,
   'Each generated recovery token receives a distinct hashed idempotency key'
 );
 assert.doesNotMatch(
