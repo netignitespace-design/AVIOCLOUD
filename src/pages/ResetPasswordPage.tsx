@@ -7,7 +7,7 @@ import { Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Lock, ArrowLeft } from
 
 export function ResetPasswordPage() {
   const { updatePassword, isRecoveryMode } = usePortalAuth();
-  const { navigate, getSearchParam } = useRouter();
+  const { navigate } = useRouter();
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
