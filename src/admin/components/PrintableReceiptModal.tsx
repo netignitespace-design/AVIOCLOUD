@@ -18,8 +18,8 @@ export function PrintableReceiptModal({ payment, invoice, client, onClose }: Pri
   };
 
   const amountRands = payment.amountCents / 100;
-  const prevBalRands = payment.previousBalanceCents / 100;
-  const newBalRands = payment.newBalanceCents / 100;
+  const prevBalRands = typeof payment.previousBalanceCents === 'number' ? payment.previousBalanceCents / 100 : null;
+  const newBalRands = typeof payment.newBalanceCents === 'number' ? payment.newBalanceCents / 100 : null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-xs overflow-y-auto">
@@ -168,13 +168,13 @@ export function PrintableReceiptModal({ payment, invoice, client, onClose }: Pri
                 <tr>
                   <td className="py-2.5 px-4 opacity-60 font-mono text-[11px]">Previous Invoice Balance</td>
                   <td className="py-2.5 px-4 font-mono">
-                    R {prevBalRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {prevBalRands === null ? 'Not recorded' : `R ${prevBalRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                   </td>
                 </tr>
                 <tr>
                   <td className="py-2.5 px-4 opacity-60 font-mono text-[11px]">Remaining Invoice Balance</td>
                   <td className="py-2.5 px-4 font-mono font-bold">
-                    R {newBalRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {newBalRands === null ? 'Not recorded' : `R ${newBalRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                   </td>
                 </tr>
                 <tr>
