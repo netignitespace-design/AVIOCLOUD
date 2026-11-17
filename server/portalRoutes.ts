@@ -4218,20 +4218,29 @@ portalRouter.post('/admin/affiliates/bulk-status', requirePortalAuth, requireAdm
       return res.status(400).json({ success: false, error: 'Please select at least one affiliate partner.' });
     }
 
-    if (!status || !['Approved', 'Rejected', 'Suspended', 'Pending', 'Archived'].includes(status)) {
-      return res.status(400).json({ success: false, error: 'Valid status (Approved, Rejected, Suspended, Pending, Archived) is required.' });
+    if (!status || !['Approved', 'Rejected', 'Suspended', 'Pending'].includes(status)) {
+      return res.status(400).json({ success: false, error: 'Valid status (Approved, Rejected, Suspended, Pending) is required. Archive is temporarily unavailable until its database migration is completed.' });
     }
-
-    const result = dbManager.bulkUpdateAffiliateStatus(affiliateIds, status, reviewNotes, adminUser);
-    if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
+    const { data: updatedRows, error } = await supabase.from('affiliates')
+      .update({ status, updated_at: new Date().toISOString() })
+      .in('id', affiliateIds)
+      .select('id, full_name, email, referral_code, status');
+    if (error) throw error;
+    const updatedCount = updatedRows?.length || 0;
+    if (reviewNotes && updatedRows?.length) {
+      await Promise.all(updatedRows.map(async (row: any) => {
+        const { data: current } = await supabase.from('affiliates').select('banking_details').eq('id', row.id).maybeSingle();
+        const details = current?.banking_details && typeof current.banking_details === 'object' ? current.banking_details : {};
+        await supabase.from('affiliates').update({ banking_details: { ...details, reviewNotes: String(reviewNotes).slice(0, 4000) } }).eq('id', row.id);
+      }));
     }
-
     return res.status(200).json({
       success: true,
-      updatedCount: result.updatedCount,
-      affiliates: result.affiliates,
-      message: `Successfully updated ${result.updatedCount} partner(s) to ${status}.`,
+      updatedCount,
+      affiliates: updatedRows || [],
+      message: `Successfully updated ${updatedCount} partner(s) to ${status}.`,
     });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error executing bulk status update.' });
@@ -4241,15 +4250,11 @@ portalRouter.post('/admin/affiliates/bulk-status', requirePortalAuth, requireAdm
 // GET /api/portal/admin/affiliates/export: Clean CSV export of affiliate partner database
 portalRouter.get('/admin/affiliates/export', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { search, status } = req.query;
-    const result = dbManager.exportAffiliatesData({
-      search: search ? String(search) : undefined,
-      status: status ? String(status) : undefined,
+    // Do not export stale process-local JSON data in production.
+    return res.status(503).json({
+      success: false,
+      error: 'Affiliate CSV export is temporarily unavailable while the Supabase export path is being completed.',
     });
-
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
-    return res.status(200).send(result.csv);
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error exporting affiliate data.' });
   }
@@ -4360,22 +4365,40 @@ portalRouter.post('/admin/affiliates/bulk-delete', requirePortalAuth, requireAdm
 // GET /api/portal/admin/affiliates/:id: Single affiliate detail
 portalRouter.get('/admin/affiliates/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const affiliate = dbManager.getAffiliateById(req.params.id);
-    if (!affiliate) {
-      return res.status(404).json({ success: false, error: 'Affiliate not found.' });
-    }
-    const overview = dbManager.getAffiliatePortalOverview(affiliate.id);
-    const referrals = dbManager.getAffiliateReferralsList(affiliate.id);
-    const commissions = dbManager.getAffiliateCommissionsList(affiliate.id);
-    const payouts = dbManager.getAffiliatePayoutsList(affiliate.id);
-    return res.status(200).json({
-      success: true,
-      affiliate,
-      overview,
-      referrals,
-      commissions,
-      payouts,
-    });
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
+    const { data: row, error } = await supabase.from('affiliates')
+      .select('id, user_id, full_name, email, phone, referral_code, status, banking_details, created_at, updated_at')
+      .eq('id', req.params.id)
+      .maybeSingle();
+    if (error) throw error;
+    if (!row) return res.status(404).json({ success: false, error: 'Affiliate not found.' });
+    const details = row.banking_details && typeof row.banking_details === 'object' ? row.banking_details : {};
+    const rawAccount = String(details.accountNumber || details.account_number || '');
+    const affiliate = {
+      id: row.id,
+      userId: row.user_id,
+      fullName: row.full_name,
+      email: row.email,
+      whatsapp: row.phone || '',
+      referralCode: row.referral_code,
+      status: row.status,
+      payoutBankName: details.bankName || details.bank_name || '',
+      payoutAccountHolder: details.accountHolder || details.account_holder || '',
+      payoutAccountNumber: maskBankAccountNumber(rawAccount),
+      payoutBranchCode: details.branchCode || details.branch_code || '',
+      payoutAccountType: details.accountType || details.account_type || '',
+      reviewNotes: details.reviewNotes || '',
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+    const [overview, referrals, commissions, payouts] = await Promise.all([
+      getAffiliateOverviewFromSupabase(supabase, row.id),
+      getAffiliateReferralsFromSupabase(supabase, row.id),
+      getAffiliateCommissionsFromSupabase(supabase, row.id),
+      getAffiliatePayoutsFromSupabase(supabase, row.id),
+    ]);
+    return res.status(200).json({ success: true, affiliate, overview, referrals, commissions, payouts });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error fetching affiliate details.' });
   }
@@ -4556,11 +4579,20 @@ portalRouter.post('/admin/affiliates/:id/notes', requirePortalAuth, requireAdmin
     const adminUser = getAdminActorFromReq(req);
     const { notes } = req.body || {};
 
-    const result = dbManager.updateAffiliateNotes(req.params.id, String(notes || ''), adminUser);
-    if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
-    }
-    return res.status(200).json({ success: true, affiliate: result.affiliate });
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
+    const { data: current, error: fetchError } = await supabase.from('affiliates')
+      .select('id, banking_details')
+      .eq('id', req.params.id)
+      .maybeSingle();
+    if (fetchError) throw fetchError;
+    if (!current) return res.status(404).json({ success: false, error: 'Affiliate not found.' });
+    const details = current.banking_details && typeof current.banking_details === 'object' ? current.banking_details : {};
+    const { error: updateError } = await supabase.from('affiliates')
+      .update({ banking_details: { ...details, reviewNotes: String(notes || '').slice(0, 4000) }, updated_at: new Date().toISOString() })
+      .eq('id', req.params.id);
+    if (updateError) throw updateError;
+    return res.status(200).json({ success: true, message: 'Affiliate review notes updated.' });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error updating affiliate notes.' });
   }
