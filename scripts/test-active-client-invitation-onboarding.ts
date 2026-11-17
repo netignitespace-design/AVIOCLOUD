@@ -18,4 +18,14 @@ assert.doesNotMatch(
   'An active business profile without an Auth user remains eligible for portal onboarding'
 );
 
+const lookupStart = source.indexOf('export async function getInvitationByTokenInSupabase(');
+const lookupEnd = source.indexOf('\nexport async function acceptInvitationInSupabase', lookupStart);
+assert.ok(lookupStart >= 0 && lookupEnd > lookupStart, 'Invitation token validation service exists');
+const lookupService = source.slice(lookupStart, lookupEnd);
+assert.match(
+  lookupService,
+  /clientProfile\.email[\s\S]*?invRecord\.email[\s\S]*?no longer current/,
+  'Invitation token is rejected when the client email has changed'
+);
+
 console.log('ACTIVE CLIENT PORTAL INVITATION REGRESSION: ALL TESTS PASSED');
