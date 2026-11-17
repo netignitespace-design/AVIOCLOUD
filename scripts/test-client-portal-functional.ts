@@ -13,6 +13,7 @@ const websitePage = read('../src/portal/views/PortalWebsite.tsx');
 const adminSupport = read('../src/admin/AdminSupport.tsx');
 const billingPage = read('../src/portal/views/PortalBilling.tsx');
 const projectPipeline = read('../src/components/ProjectPipeline.tsx');
+const adminClientDetail = read('../src/admin/pages/ClientDetailView.tsx');
 
 assert.match(migration, /add column if not exists ticket_number text/i);
 assert.match(migration, /add column if not exists description text/i);
@@ -44,5 +45,11 @@ assert.ok(routes.includes("portalRouter.get('/payments'"));
 assert.ok(billingPage.includes("setActiveTab('receipts')"));
 assert.ok(billingPage.includes('/api/portal/payments'));
 assert.ok(projectPipeline.includes("'Testing'") && projectPipeline.includes("'Launch'"));
+assert.match(migration, /create table if not exists public\\.client_documents/i);
+assert.match(supportService, /getClientDocumentsFromSupabase/);
+assert.match(supportService, /uploadClientDocumentToSupabase/);
+assert.match(routes, /uploadClientDocumentToSupabase/);
+assert.match(adminClientDetail, /Upload document/);
+assert.match(billingPage, /File unavailable/);
 
 console.log('Client portal support and service-selection regression checks passed.');
