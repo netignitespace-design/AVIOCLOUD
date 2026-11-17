@@ -21,6 +21,7 @@ assert.match(service, /sender_id: senderAuthUserId/, 'Opening message sender ref
 assert.match(service, /sender_role: databaseSenderRole/, 'Admin replies use the database-supported admin sender role');
 assert.match(service, /senderRole === 'support' \? 'admin' : 'client'/, 'Portal support role is translated to the canonical admin role');
 assert.match(service, /status: nextStatus/, 'Ticket replies update the canonical ticket status');
+assert.match(service, /!\\['resolved', 'closed', 'completed'\\]\\.includes\\(String\\(t\\.status/, 'Resolved canonical ticket statuses are excluded from the open-ticket count');
 assert.match(service, /delete\(\)\.eq\('id', ticketRow\.id\)/, 'Failed opening-message insertion compensates by deleting the orphan ticket');
 
 assert.match(routes, /req\.clientUser!\.authUserId \|\| req\.clientUser!\.id/, 'Ticket routes pass the authenticated user ID for message sender identity');
