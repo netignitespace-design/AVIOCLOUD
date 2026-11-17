@@ -43,6 +43,7 @@ import {
   getClientTicketFromSupabase,
   createTicketInSupabase,
   addTicketReplyInSupabase,
+  updateSupportTicketStatusInSupabase,
   getClientWebsitesFromSupabase,
   getClientManagementServicesFromSupabase,
   updateClientProfileInSupabase,
@@ -3570,6 +3571,35 @@ portalRouter.post('/admin/tickets/:id/reply', requirePortalAuth, requireAdminAut
   } catch (err: any) {
     const status = typeof err?.statusCode === 'number' ? err.statusCode : 500;
     return res.status(status).json({ success: false, error: err.message || 'Error replying to ticket.' });
+  }
+});
+
+portalRouter.patch('/admin/tickets/:id/status', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const allowedStatuses = new Set(['open', 'in_progress', 'waiting_on_client', 'resolved', 'closed']);
+    const status = String(req.body?.status || '').trim().toLowerCase();
+    if (!allowedStatuses.has(status)) {
+      return res.status(400).json({ success: false, error: 'Choose a valid support ticket status.' });
+    }
+
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const ticket = await updateSupportTicketStatusInSupabase(
+        supabase,
+        req.params.id,
+        status as 'open' | 'in_progress' | 'waiting_on_client' | 'resolved' | 'closed'
+      );
+      return res.status(200).json({ success: true, ticket });
+    }
+
+    const result = dbManager.updateTicketStatus(
+      req.params.id,
+      status as 'open' | 'in_progress' | 'waiting_on_client' | 'resolved' | 'closed'
+    );
+    if (!result.success) return res.status(404).json({ success: false, error: result.error });
+    return res.status(200).json({ success: true, ticket: result.ticket });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error updating support ticket status.');
   }
 });
 
