@@ -226,3 +226,11 @@ export const adminPortalLimiter = createRateLimiter({
     return `admin:${req.clientUser?.id || getClientIp(req)}`;
   },
 });
+
+// Public invitation verification and acceptance: 5 requests per 15 minutes per IP.
+export const invitationLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: Number(process.env.RATE_LIMIT_INVITATION_MAX) || (isProduction ? 5 : 20),
+  name: 'auth-invitation',
+  message: 'Too many invitation attempts. Please wait before trying again.',
+});
