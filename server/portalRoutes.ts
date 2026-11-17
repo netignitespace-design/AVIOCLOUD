@@ -3763,6 +3763,7 @@ portalRouter.get('/affiliates/dashboard/bootstrap', requirePortalAuth, requireAf
       }
     }
 
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
     const overview = dbManager.getAffiliatePortalOverview(affiliateId);
     if (!overview) return res.status(404).json({ success: false, error: 'Affiliate not found.' });
     const [referrals, commissions] = await Promise.all([
@@ -3790,6 +3791,7 @@ portalRouter.get('/affiliates/overview', requirePortalAuth, requireAffiliateAuth
         if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
     const overview = dbManager.getAffiliatePortalOverview(affiliateId);
     if (!overview) {
       return res.status(404).json({ success: false, error: 'Affiliate not found.' });
@@ -3814,6 +3816,7 @@ portalRouter.get('/affiliates/referrals', requirePortalAuth, requireAffiliateAut
         if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
     const referrals = dbManager.getAffiliateReferralsList(affiliateId);
     return res.status(200).json({ success: true, referrals });
   } catch (err: any) {
@@ -3835,6 +3838,7 @@ portalRouter.get('/affiliates/commissions', requirePortalAuth, requireAffiliateA
         if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
     const commissions = dbManager.getAffiliateCommissionsList(affiliateId);
     return res.status(200).json({ success: true, commissions });
   } catch (err: any) {
@@ -3856,6 +3860,7 @@ portalRouter.get('/affiliates/payouts', requirePortalAuth, requireAffiliateAuth,
         if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
     const payouts = dbManager.getAffiliatePayoutsList(affiliateId);
     return res.status(200).json({ success: true, payouts });
   } catch (err: any) {
@@ -4278,6 +4283,7 @@ portalRouter.get('/admin/affiliates', requirePortalAuth, requireAdminAuth, async
         if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
     const { search, status, page, limit } = req.query;
     const result = dbManager.getAdminAffiliatesList({
       search: search ? String(search) : undefined,
