@@ -8,6 +8,8 @@ export const PIPELINE_STAGES = [
   'Development',
   'Client Review',
   'Revisions',
+  'Testing',
+  'Launch',
   'Completed',
 ] as const;
 
