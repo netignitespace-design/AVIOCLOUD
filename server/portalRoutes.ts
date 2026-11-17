@@ -408,7 +408,10 @@ export async function resolvePortalUserProfile(
     affLocal?.whatsapp ||
     '';
 
-  const affiliateStatus = (affRecord?.archived_at ? 'Archived' : affRecord?.status || affLocal?.status) as any;
+  const rawAffiliateStatus = String(affRecord?.archived_at ? 'Archived' : affRecord?.status || affLocal?.status || '');
+  const affiliateStatus = rawAffiliateStatus
+    ? rawAffiliateStatus.charAt(0).toUpperCase() + rawAffiliateStatus.slice(1).toLowerCase()
+    : undefined;
   const affiliateId = affRecord?.id || affLocal?.id;
   const affiliateCode = affRecord?.referral_code || affLocal?.referralCode;
 
