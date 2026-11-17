@@ -38,14 +38,32 @@ function retryAt(attempt: number): string {
   return new Date(Date.now() + delayMs).toISOString();
 }
 
-function getResendConfig() {
+const EMAIL_SENDER_BY_TYPE: Array<{ match: RegExp; from: string; replyTo: string }> = [
+  { match: /invoice|payment|billing|receipt/i, from: 'AVIO CLOUD Billing <billing@aviocloud.space>', replyTo: 'billing@aviocloud.space' },
+  { match: /invitation|activation|account|password|onboarding/i, from: 'AVIO CLOUD Accounts <accounts@aviocloud.space>', replyTo: 'accounts@aviocloud.space' },
+  { match: /affiliate/i, from: 'AVIO CLOUD Affiliates <affiliates@aviocloud.space>', replyTo: 'affiliates@aviocloud.space' },
+  { match: /support|ticket/i, from: 'AVIO CLOUD Support <support@aviocloud.space>', replyTo: 'support@aviocloud.space' },
+  { match: /security|admin/i, from: 'AVIO CLOUD Security <security@aviocloud.space>', replyTo: 'security@aviocloud.space' },
+  { match: /notification|alert|cron|system/i, from: 'AVIO CLOUD Notifications <notifications@aviocloud.space>', replyTo: 'support@aviocloud.space' },
+];
+
+export function getTransactionalSender(emailType: string): { from: string; replyTo: string } {
+  const match = EMAIL_SENDER_BY_TYPE.find((entry) => entry.match.test(cleanString(emailType, 80)));
+  return match
+    ? { from: match.from, replyTo: match.replyTo }
+    : { from: DEFAULT_FROM, replyTo: 'hello@aviocloud.space' };
+}
+
+function getResendConfig(emailType: string) {
   const apiKey = cleanString(process.env.RESEND_API_KEY, 500);
-  const from = cleanString(process.env.RESEND_FROM_EMAIL, 200) || DEFAULT_FROM;
+  const sender = getTransactionalSender(emailType);
   if (!apiKey) throw new Error('RESEND_API_KEY is not configured on the server.');
-  if (!/^[^<>]+<[^<>@\s]+@aviocloud\.space>$|^[^<>@\s]+@aviocloud\.space$/i.test(from)) {
-    throw new Error('RESEND_FROM_EMAIL must use an approved @aviocloud.space sender address.');
+  for (const address of [sender.from, sender.replyTo]) {
+    if (!/@aviocloud\\.space(?:>|$)/i.test(address)) {
+      throw new Error('Transactional sender must use an approved @aviocloud.space address.');
+    }
   }
-  return { apiKey, from };
+  return { apiKey, ...sender };
 }
 
 /** Queue first, then attempt delivery. A duplicate idempotency key never creates a second email. */
@@ -92,7 +110,7 @@ export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): 
 
   let config: { apiKey: string; from: string };
   try {
-    config = getResendConfig();
+    config = getResendConfig(String(row.email_type || ''));
   } catch (configError) {
     await supabase.from('email_outbox').update({
       status: 'pending',
@@ -127,7 +145,7 @@ export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): 
         subject: row.subject,
         html: row.html_body,
         ...(row.text_body ? { text: row.text_body } : {}),
-        ...(row.metadata?.replyTo ? { reply_to: row.metadata.replyTo } : {}),
+        reply_to: config.replyTo,
       }),
     });
     const payload = await response.json().catch(() => ({})) as { id?: string; message?: string };
