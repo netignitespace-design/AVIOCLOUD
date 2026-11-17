@@ -59,7 +59,7 @@ function getResendConfig(emailType: string) {
   const sender = getTransactionalSender(emailType);
   if (!apiKey) throw new Error('RESEND_API_KEY is not configured on the server.');
   for (const address of [sender.from, sender.replyTo]) {
-    if (!/@aviocloud\\.space(?:>|$)/i.test(address)) {
+    if (!/@aviocloud\.space(?:>|$)/i.test(address)) {
       throw new Error('Transactional sender must use an approved @aviocloud.space address.');
     }
   }
