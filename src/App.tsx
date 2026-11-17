@@ -4,21 +4,6 @@ import { PortalAuthProvider } from './context/PortalAuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
-import { HomePage } from './pages/HomePage';
-import { WebsiteDesignPage } from './pages/WebsiteDesignPage';
-import { ManagedHostingPage } from './pages/ManagedHostingPage';
-import { OurWorkPage } from './pages/OurWorkPage';
-import { ContactPage } from './pages/ContactPage';
-import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
-import { TermsPage } from './pages/TermsPage';
-import { AffiliatePage } from './pages/AffiliatePage';
-import { LoginPage } from './pages/LoginPage';
-import { AffiliateLogin } from './affiliate/AffiliateLogin';
-import { ResetPasswordPage } from './pages/ResetPasswordPage';
-import { AffiliateActivationPage } from './pages/AffiliateActivationPage';
-import { PendingActivationPage } from './pages/PendingActivationPage';
-import { SelectPortalPage } from './pages/SelectPortalPage';
-import { AccessDeniedPage } from './pages/AccessDeniedPage';
 import { captureReferralCode } from './lib/referral';
 import { ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -34,6 +19,22 @@ function PortalRouteFallback() {
     </div>
   );
 }
+
+const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })));
+const WebsiteDesignPage = lazy(() => import('./pages/WebsiteDesignPage').then((module) => ({ default: module.WebsiteDesignPage })));
+const ManagedHostingPage = lazy(() => import('./pages/ManagedHostingPage').then((module) => ({ default: module.ManagedHostingPage })));
+const OurWorkPage = lazy(() => import('./pages/OurWorkPage').then((module) => ({ default: module.OurWorkPage })));
+const ContactPage = lazy(() => import('./pages/ContactPage').then((module) => ({ default: module.ContactPage })));
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage').then((module) => ({ default: module.PrivacyPolicyPage })));
+const TermsPage = lazy(() => import('./pages/TermsPage').then((module) => ({ default: module.TermsPage })));
+const AffiliatePage = lazy(() => import('./pages/AffiliatePage').then((module) => ({ default: module.AffiliatePage })));
+const LoginPage = lazy(() => import('./pages/LoginPage').then((module) => ({ default: module.LoginPage })));
+const AffiliateLogin = lazy(() => import('./affiliate/AffiliateLogin').then((module) => ({ default: module.AffiliateLogin })));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage').then((module) => ({ default: module.ResetPasswordPage })));
+const AffiliateActivationPage = lazy(() => import('./pages/AffiliateActivationPage').then((module) => ({ default: module.AffiliateActivationPage })));
+const PendingActivationPage = lazy(() => import('./pages/PendingActivationPage').then((module) => ({ default: module.PendingActivationPage })));
+const SelectPortalPage = lazy(() => import('./pages/SelectPortalPage').then((module) => ({ default: module.SelectPortalPage })));
+const AccessDeniedPage = lazy(() => import('./pages/AccessDeniedPage').then((module) => ({ default: module.AccessDeniedPage })));
 
 function PageRouter() {
   const { path } = useRouter();
@@ -57,39 +58,39 @@ function PageRouter() {
     Component = AffiliatePage;
   } else if (path === '/login' || path === '/affiliate/login') {
     return (
-      <main className="flex-grow">
+      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback />}>
         {path === '/affiliate/login' ? <AffiliateLogin /> : <LoginPage />}
-      </main>
+      </Suspense></main>
     );
   } else if (path === '/select-portal') {
     return (
-      <main className="flex-grow">
+      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback />}>
         <SelectPortalPage />
-      </main>
+      </Suspense></main>
     );
   } else if (path === '/access-denied') {
     return (
-      <main className="flex-grow">
+      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback />}>
         <AccessDeniedPage />
-      </main>
+      </Suspense></main>
     );
   } else if (path === '/affiliate-activate') {
     return (
-      <main className="flex-grow">
+      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback />}>
         <AffiliateActivationPage />
-      </main>
+      </Suspense></main>
     );
   } else if (path === '/reset-password') {
     return (
-      <main className="flex-grow">
+      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback />}>
         <ResetPasswordPage />
-      </main>
+      </Suspense></main>
     );
   } else if (path === '/pending-activation') {
     return (
-      <main className="flex-grow">
+      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback />}>
         <PendingActivationPage />
-      </main>
+      </Suspense></main>
     );
   } else if (path === '/privacy-policy') {
     Component = PrivacyPolicyPage;
@@ -119,7 +120,7 @@ function PageRouter() {
 
   return (
     <main className="flex-grow flex flex-col">
-      <Component />
+      <Suspense fallback={<PortalRouteFallback />}><Component /></Suspense>
     </main>
   );
 }
