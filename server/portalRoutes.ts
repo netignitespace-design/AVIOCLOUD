@@ -946,8 +946,18 @@ portalRouter.post('/auth/forgot-password', passwordResetLimiter, async (req: Req
           });
         }
       }
+    } else if (process.env.NODE_ENV === 'production') {
+      // Never fall back to Supabase's default email sender in production.
+      // If the privileged link generator is unavailable, fail closed rather than
+      // exposing provider branding or issuing a link with an uncontrolled redirect.
+      console.error('[PasswordRecoveryEmail] Supabase Admin client is unavailable; branded recovery delivery cannot proceed.');
+      return res.status(503).json({
+        success: false,
+        error: 'Password recovery is temporarily unavailable. Please contact AVIO CLOUD support.',
+      });
     } else if (supabase) {
-      // Non-privileged fallback retains Supabase's built-in recovery delivery outside production.
+      // Local development only: keep the development flow functional. Production
+      // always uses the custom AVIO CLOUD + Resend delivery path above.
       const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
       const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
         redirectTo: `${appUrl}/reset-password`,
