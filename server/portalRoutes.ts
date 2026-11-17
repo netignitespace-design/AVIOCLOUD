@@ -910,7 +910,6 @@ portalRouter.post('/auth/forgot-password', passwordResetLimiter, async (req: Req
 
     const cleanEmail = email.trim().toLowerCase();
     const adminSupabase = getSupabaseAdmin();
-    const supabase = adminSupabase || getSupabaseClient();
     if (adminSupabase) {
       const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
       const { data, error } = await adminSupabase.auth.admin.generateLink({
@@ -946,28 +945,14 @@ portalRouter.post('/auth/forgot-password', passwordResetLimiter, async (req: Req
           });
         }
       }
-    } else if (process.env.NODE_ENV === 'production') {
-      // Never fall back to Supabase's default email sender in production.
-      // If the privileged link generator is unavailable, fail closed rather than
-      // exposing provider branding or issuing a link with an uncontrolled redirect.
+    } else {
+      // Never fall back to Supabase's built-in sender in any environment.
+      // Recovery email delivery must use the AVIO CLOUD + Resend pipeline.
       console.error('[PasswordRecoveryEmail] Supabase Admin client is unavailable; branded recovery delivery cannot proceed.');
       return res.status(503).json({
         success: false,
         error: 'Password recovery is temporarily unavailable. Please contact AVIO CLOUD support.',
       });
-    } else if (supabase) {
-      // Local development only: keep the development flow functional. Production
-      // always uses the custom AVIO CLOUD + Resend delivery path above.
-      const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
-      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-        redirectTo: `${appUrl}/reset-password`,
-      });
-      if (error && /rate limit|too many requests/i.test(error.message || '')) {
-        return res.status(429).json({
-          success: false,
-          error: 'Too many recovery requests. Please wait a few moments before trying again.',
-        });
-      }
     }
 
     // Always return safe neutral message to prevent email enumeration
