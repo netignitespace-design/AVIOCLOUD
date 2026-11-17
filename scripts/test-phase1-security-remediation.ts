@@ -1420,10 +1420,10 @@ async function runTests() {
           role: 'client',
         },
         token: 'tok_verified_self', // belongs to eeee..., NOT clientUuidB
-        body: { newPassword: 'NewStrongPassword!1' },
+        body: { currentPassword: 'CurrentPassword!1', newPassword: 'NewStrongPassword!1' },
       } as any,
       mismatchTokenPwdRes.res,
-      { supabaseAdmin: mockSbAdminForPwd, verifyClient: mockSbAdminForPwd }
+      { supabaseAdmin: mockSbAdminForPwd, verifyClient: mockSbAdminForPwd, passwordVerifier: mockPasswordVerifier }
     );
     check(
       mismatchTokenPwdRes.state.statusCode === 403,
