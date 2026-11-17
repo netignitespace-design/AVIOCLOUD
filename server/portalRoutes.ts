@@ -3759,6 +3759,7 @@ portalRouter.get('/affiliates/dashboard/bootstrap', requirePortalAuth, requireAf
         if (overview) return res.status(200).json({ success: true, ...overview, referrals, commissions });
       } catch (sbErr: any) {
         console.warn('Notice querying Supabase affiliate dashboard bootstrap:', sbErr.message);
+        if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
 
@@ -3786,6 +3787,7 @@ portalRouter.get('/affiliates/overview', requirePortalAuth, requireAffiliateAuth
         }
       } catch (sbErr: any) {
         console.warn('Notice querying Supabase affiliate overview:', sbErr.message);
+        if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
     const overview = dbManager.getAffiliatePortalOverview(affiliateId);
@@ -3809,6 +3811,7 @@ portalRouter.get('/affiliates/referrals', requirePortalAuth, requireAffiliateAut
         return res.status(200).json({ success: true, referrals });
       } catch (sbErr: any) {
         console.warn('Notice querying Supabase affiliate referrals:', sbErr.message);
+        if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
     const referrals = dbManager.getAffiliateReferralsList(affiliateId);
@@ -3829,6 +3832,7 @@ portalRouter.get('/affiliates/commissions', requirePortalAuth, requireAffiliateA
         return res.status(200).json({ success: true, commissions });
       } catch (sbErr: any) {
         console.warn('Notice querying Supabase affiliate commissions:', sbErr.message);
+        if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
     const commissions = dbManager.getAffiliateCommissionsList(affiliateId);
@@ -3849,6 +3853,7 @@ portalRouter.get('/affiliates/payouts', requirePortalAuth, requireAffiliateAuth,
         return res.status(200).json({ success: true, payouts });
       } catch (sbErr: any) {
         console.warn('Notice querying Supabase affiliate payouts:', sbErr.message);
+        if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
     const payouts = dbManager.getAffiliatePayoutsList(affiliateId);
@@ -4270,6 +4275,7 @@ portalRouter.get('/admin/affiliates', requirePortalAuth, requireAdminAuth, async
         return res.status(200).json({ success: true, ...result });
       } catch (sbErr: any) {
         console.warn('[Supabase Sync Warning] Affiliates list query failed (schema migration pending in Supabase). Falling back to operational database:', sbErr.message);
+        if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
     const { search, status, page, limit } = req.query;
@@ -4517,28 +4523,18 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
 // POST /api/portal/admin/affiliates/:id/archive: Archive an affiliate partner
 portalRouter.post('/admin/affiliates/:id/archive', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = getAdminActorFromReq(req);
-    const result = dbManager.archiveAffiliate(req.params.id, adminUser);
-    if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
-    }
-    return res.status(200).json({ success: true, affiliate: result.affiliate, message: 'Partner account archived successfully.' });
+    return res.status(409).json({ success: false, error: 'Archive is disabled until the Supabase archive-state migration is implemented.' });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error archiving partner.' });
+    return res.status(500).json({ success: false, error: err.message || 'Affiliate archive action failed.' });
   }
 });
 
 // POST /api/portal/admin/affiliates/:id/restore: Restore an archived affiliate partner
 portalRouter.post('/admin/affiliates/:id/restore', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = getAdminActorFromReq(req);
-    const result = dbManager.restoreAffiliate(req.params.id, adminUser);
-    if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
-    }
-    return res.status(200).json({ success: true, affiliate: result.affiliate, message: 'Archived partner account restored successfully.' });
+    return res.status(409).json({ success: false, error: 'Restore is disabled until the Supabase archive-state migration is implemented.' });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error restoring partner.' });
+    return res.status(500).json({ success: false, error: err.message || 'Affiliate archive action failed.' });
   }
 });
 
