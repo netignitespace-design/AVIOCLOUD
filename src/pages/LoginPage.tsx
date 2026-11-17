@@ -95,6 +95,11 @@ export function LoginPage() {
 
   const handleActivateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
+    const invitedEmail = invitationInfo?.email;
+    if (!invitedEmail) {
+      setErrorMessage('Invitation details are not available. Please reload the invitation link.');
+      return;
+    }
     if (!password || password.length < 8) {
       setErrorMessage('Password must be at least 8 characters long.');
       return;
@@ -124,7 +129,7 @@ export function LoginPage() {
 
       // Establish the browser's own Supabase session. Account creation and
       // session creation are separate operations; never persist a placeholder.
-      const signInResult = await login(invitationInfo.email, password);
+      const signInResult = await login(invitedEmail, password);
       setActivationSuccess(true);
 
       if (signInResult.success) {
@@ -134,7 +139,7 @@ export function LoginPage() {
         }, 1500);
       } else {
         setActivationRequiresLogin(true);
-        setEmail(invitationInfo.email);
+        setEmail(invitedEmail);
         setPassword('');
         setTimeout(() => {
           navigate('/login');
