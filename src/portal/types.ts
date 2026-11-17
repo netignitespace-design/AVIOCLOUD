@@ -91,7 +91,7 @@ export interface ClientProject {
   title: string;
   category: string;
   description: string;
-  stage: 'Planning' | 'Design' | 'Development' | 'Client Review' | 'Revisions' | 'Completed' | 'On Hold';
+  stage: 'Planning' | 'Design' | 'Development' | 'Client Review' | 'Revisions' | 'Testing' | 'Launch' | 'Completed' | 'On Hold';
   estimatedCompletion: string;
   startDate: string;
   progressPercent: number;
