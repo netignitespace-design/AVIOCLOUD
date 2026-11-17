@@ -2149,7 +2149,7 @@ export function createExpressApp() {
       const supabase = getSupabaseAdmin();
       if (!supabase) return res.status(503).json({ success: false, error: 'Database service unavailable.' });
       const event = JSON.parse(rawBody);
-      const result = await processResendWebhook(supabase, event);
+      const result = await processResendWebhook(supabase, { ...event, id: eventId });
       return res.status(200).json({ success: true, ...result });
     } catch (err: any) {
       console.error('[ResendWebhook] Event processing failed:', err?.message || 'Unknown error');
