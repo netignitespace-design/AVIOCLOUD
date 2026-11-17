@@ -286,6 +286,8 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
         availableRoles: profile.availableRoles,
         multiRole: hasMultipleRoles,
       };
+    } catch {
+      return { success: false, error: 'Unable to connect to authentication server. Please check your connection and try again.' };
     } finally {
       setIsLoading(false);
     }
