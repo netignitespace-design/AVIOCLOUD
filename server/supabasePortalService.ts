@@ -2907,9 +2907,6 @@ const supportPriorityFromDb = (value: unknown): string => ({
 const supportStatusFromDb = (value: unknown): string => ({
   open: 'Submitted', in_progress: 'In Progress', waiting_on_client: 'Waiting for Client', resolved: 'Completed', closed: 'Completed',
 } as Record<string, string>)[String(value || '').toLowerCase()] || 'Submitted';
-const supportStatusToDb = (value: unknown): string => ({
-  submitted: 'open', 'in progress': 'in_progress', waiting_for_client: 'waiting_on_client', 'waiting for client': 'waiting_on_client', completed: 'resolved', resolved: 'resolved', closed: 'closed',
-} as Record<string, string>)[String(value || '').trim().toLowerCase()] || 'open';
 const toSupportTicketDto = (t: any, clientProfile?: any) => ({
   id: t.id, ticketNumber: t.ticket_number, clientId: t.client_id,
   ...(clientProfile ? { clientBusiness: clientProfile.business_name || '', clientContact: clientProfile.contact_name || '' } : {}),
