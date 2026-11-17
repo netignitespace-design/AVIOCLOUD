@@ -4568,7 +4568,7 @@ portalRouter.post('/admin/affiliates/:id/archive', requirePortalAuth, requireAdm
     if (!affiliate) return res.status(404).json({ success: false, error: 'Affiliate not found.' });
     if (affiliate.archived_at) return res.status(200).json({ success: true, message: 'Affiliate is already archived.' });
     const { error: updateError } = await supabase.from('affiliates')
-      .update({ archived_at: new Date().toISOString(), archived_from_status: affiliate.status, updated_at: new Date().toISOString() })
+      .update({ status: 'Suspended', archived_at: new Date().toISOString(), archived_from_status: affiliate.status, updated_at: new Date().toISOString() })
       .eq('id', affiliate.id)
       .is('archived_at', null);
     if (updateError) throw updateError;
