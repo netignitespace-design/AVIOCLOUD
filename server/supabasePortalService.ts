@@ -3562,7 +3562,7 @@ export async function getClientOverviewFromSupabase(
   const clientInvoices = invoices || [];
 
   const activeProjects = clientProjects.filter((p: any) => p.stage !== 'Completed');
-  const openTickets = clientTickets.filter((t: any) => t.status !== 'Completed');
+  const openTickets = clientTickets.filter((t: any) => !['resolved', 'closed', 'completed'].includes(String(t.status || '').toLowerCase()));
   const outstandingInvoices = clientInvoices.filter((i: any) => {
     const st = String(i.status || '').toLowerCase();
     return (
