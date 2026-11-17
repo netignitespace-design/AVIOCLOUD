@@ -135,21 +135,10 @@ export function getTargetClientId(clientUser: UserProfile): string {
 }
 
 export function getTargetAffiliateId(clientUser: UserProfile): string {
+  // Affiliate identity must be resolved from the authenticated Supabase profile.
+  // Never infer it from local JSON or fall back to the auth user UUID.
   if (clientUser.affiliateId) return clientUser.affiliateId;
-  const affByUid =
-    dbManager.getAffiliateByUserId(clientUser.id) ||
-    (clientUser.authUserId ? dbManager.getAffiliateByUserId(clientUser.authUserId) : undefined);
-  if (affByUid) return affByUid.id;
-
-  const cleanEmail = normalizeEmail(clientUser.email);
-  const affByEmail = cleanEmail ? dbManager.getAffiliateByEmail(cleanEmail) : undefined;
-  if (
-    affByEmail &&
-    (!affByEmail.userId || affByEmail.userId === clientUser.id || affByEmail.userId === clientUser.authUserId)
-  ) {
-    return affByEmail.id;
-  }
-  return clientUser.id;
+  throw new Error('Approved affiliate profile is missing its authoritative affiliate ID.');
 }
 
 /**
