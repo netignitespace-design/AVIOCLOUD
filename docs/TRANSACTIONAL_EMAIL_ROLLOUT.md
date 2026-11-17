@@ -21,10 +21,12 @@ Review and apply `supabase/production-rollout/0014_email_outbox.sql` to the inte
 - client portal invitations and Auth-first invitation acceptance;
 - affiliate application receipt and admin-approved activation links;
 - invoice issuance and manual EFT / Paystack payment confirmations;
-- password recovery through Supabase Auth;
+- password recovery using a single-use Supabase Auth token hash delivered through the AVIO CLOUD Resend outbox (the email link stays on `https://aviocloud.space`);
 - management, design, and general contact enquiries.
 
 The public contact form uses `api/contact.ts` and the same outbox. No Resend key is exposed to browser code.
+
+All outbox messages are wrapped in the shared AVIO CLOUD email frame. It mirrors the site's typographic AVIOCLOUD wordmark and navy/white palette with the orange brand accent. Password recovery always uses the server route and fails closed if the privileged Auth client is unavailable; it never falls back to Supabase's built-in email sender.
 
 ## Delivery operations
 A protected scheduled worker calls `processEmailOutbox` using the Supabase service-role client. Vercel Hobby permits daily cron jobs only, so the retry schedule is daily at 07:00 UTC. The cron processes a bounded batch of five retry records to stay within serverless execution limits; transactional events also attempt immediate delivery when queued. Configure `CRON_SECRET` in Vercel Production.
