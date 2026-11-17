@@ -22,27 +22,36 @@ jobs:
       BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
 
     steps:
-      - name: Validate required backup configuration
+      - name: Check backup configuration
+        id: config
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$SUPABASE_DB_URL" || { echo "Missing SUPABASE_DB_URL repository secret."; exit 1; }
-          test -n "$BACKUP_AGE_RECIPIENT" || { echo "Missing BACKUP_AGE_RECIPIENT repository secret."; exit 1; }
+          if [[ -z "$SUPABASE_DB_URL" || -z "$BACKUP_AGE_RECIPIENT" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Encrypted backup skipped. Configure SUPABASE_DB_URL and BACKUP_AGE_RECIPIENT repository secrets to activate it."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Install repository
+        if: steps.config.outputs.ready == 'true'
         uses: actions/checkout@v4
 
       - name: Install Supabase CLI
+        if: steps.config.outputs.ready == 'true'
         uses: supabase/setup-cli@v1
         with:
           version: latest
 
       - name: Install age encryption
+        if: steps.config.outputs.ready == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install --yes age
 
       - name: Export roles, schema and application data
+        if: steps.config.outputs.ready == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -53,6 +62,7 @@ jobs:
             -x "storage.vector_indexes"
 
       - name: Encrypt backup files before artifact upload
+        if: steps.config.outputs.ready == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -64,6 +74,7 @@ jobs:
           sha256sum roles.sql.age schema.sql.age data.sql.age > SHA256SUMS.txt
 
       - name: Upload encrypted backup
+        if: steps.config.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: avio-cloud-production-db-${{ github.run_id }}
