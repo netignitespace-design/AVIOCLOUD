@@ -14,6 +14,8 @@ import {
   createDirectOrderInSupabase,
   processMonthlyRenewalsInSupabase,
   settlePaymentAtomicallyInSupabase,
+  fulfillDirectOrderOnPaymentInSupabase,
+  processPendingDirectOrderFulfillments,
   withPaymentSettlementLock,
   recordCheckoutSessionInSupabase,
   findActiveCheckoutSessionInSupabase,
@@ -920,7 +922,17 @@ export async function handleServiceChargeTokenRequest(
           });
         }
 
-        const existingInviteToken = await resolveExistingInviteToken();
+        let fulfillment: any = null;
+        let fulfillmentPending = false;
+        if (supabaseAdmin) {
+          try {
+            fulfillment = await fulfillDirectOrderOnPaymentInSupabase(supabaseAdmin, targetInvoice.id, recordedPayment);
+          } catch (error) {
+            fulfillmentPending = true;
+            console.error('[PublicOnboardingVerify] Duplicate payment fulfillment remains pending:', error);
+          }
+        }
+        const existingInviteToken = fulfillment?.invitationToken || await resolveExistingInviteToken();
         const formattedExisting = supabaseAdmin
           ? formatSupabasePaymentRecord(recordedPayment, targetInvoice)
           : recordedPayment;
@@ -929,11 +941,14 @@ export async function handleServiceChargeTokenRequest(
           success: true,
           verified: true,
           duplicate: true,
-          message: 'Payment has already been verified and reconciled.',
+          message: fulfillmentPending
+            ? 'Payment is already recorded. Service activation is being retried automatically.'
+            : 'Payment has already been verified and reconciled.',
           payment: formattedExisting,
           invoiceNumber: invNumber,
           transactionId: verifiedRef,
           amountCents: verifiedAmountCents,
+          fulfillmentPending,
           ...(existingInviteToken
             ? { invitationUrl: `/portal/accept-invite?token=${existingInviteToken}` }
             : {}),
@@ -998,11 +1013,20 @@ export async function handleServiceChargeTokenRequest(
             success: true,
             verified: true,
             duplicate: true,
-            message: 'Payment has already been verified and reconciled.',
+            message: sbResult.fulfillmentPending
+              ? 'Payment is already recorded. Service activation is being retried automatically.'
+              : sbResult.awaitingFullPayment
+                ? 'Payment is recorded. Service activation will complete once the invoice is paid in full.'
+                : 'Payment has already been verified and reconciled.',
             payment: sbResult.payment,
             invoiceNumber: invNumber,
             transactionId: verifiedRef,
             amountCents: verifiedAmountCents,
+            fulfillmentPending: Boolean(sbResult.fulfillmentPending),
+            awaitingFullPayment: Boolean(sbResult.awaitingFullPayment),
+            ...(sbResult.invitationToken
+              ? { invitationUrl: `/portal/accept-invite?token=${sbResult.invitationToken}` }
+              : {}),
           });
         }
 
@@ -1020,14 +1044,21 @@ export async function handleServiceChargeTokenRequest(
         }
 
         await queueOnboardingPaymentConfirmation(sbResult.payment);
+        const onboardingMessage = sbResult.fulfillmentPending
+          ? 'Payment received. Your service activation is being retried automatically.'
+          : sbResult.awaitingFullPayment
+            ? 'Payment received. Your service will activate once the invoice is paid in full.'
+            : 'Payment completed successfully. Your managed service is now activated!';
         return res.status(200).json({
           success: true,
           verified: true,
-          message: 'Payment completed successfully. Your managed service is now activated!',
+          message: onboardingMessage,
           payment: sbResult.payment,
           invoiceNumber: invNumber,
           transactionId: verifiedRef,
           amountCents: verifiedAmountCents,
+          fulfillmentPending: Boolean(sbResult.fulfillmentPending),
+          awaitingFullPayment: Boolean(sbResult.awaitingFullPayment),
           ...(sbResult.invitationToken
             ? { invitationUrl: `/portal/accept-invite?token=${sbResult.invitationToken}` }
             : {}),
@@ -2211,11 +2242,29 @@ export function createExpressApp() {
           error: 'Database service unavailable: Supabase service-role client is not configured.',
         });
       }
-      const result = await processEmailOutbox(supabase, 5);
-      return res.status(200).json({
-        success: true,
+      let result = { processed: 0, sent: 0 };
+      let emailProcessingFailed = false;
+      try {
+        result = await processEmailOutbox(supabase, 5);
+      } catch (emailError) {
+        emailProcessingFailed = true;
+        console.error('[EmailOutboxCron] Email batch failed:', emailError);
+      }
+
+      // Reuse the existing daily worker so this does not add another Vercel cron.
+      let directOrderFulfillment = { processed: 0, completed: 0, failed: 0 };
+      try {
+        directOrderFulfillment = await processPendingDirectOrderFulfillments(supabase, 5);
+      } catch (fulfillmentError) {
+        console.error('[DirectOrderFulfillmentCron] Retry batch failed:', fulfillmentError);
+      }
+
+      return res.status(emailProcessingFailed ? 500 : 200).json({
+        success: !emailProcessingFailed,
         executedAt: new Date().toISOString(),
         ...result,
+        directOrderFulfillment,
+        ...(emailProcessingFailed ? { error: 'Transactional email queue processing failed.' } : {}),
       });
     } catch (err: any) {
       console.error('[EmailOutboxCron] Processing failed:', err?.message || 'Unknown error');
