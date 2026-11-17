@@ -4122,11 +4122,19 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
             generated = recovery.data;
             linkError = recovery.error;
           }
-          if (linkError || !generated?.properties?.action_link) {
-            throw linkError || new Error('Supabase Auth did not return an affiliate activation link.');
+          const tokenHash = generated?.properties?.hashed_token;
+          const verificationType = generated?.properties?.verification_type;
+          if (
+            linkError ||
+            !tokenHash ||
+            !['invite', 'recovery'].includes(verificationType || '')
+          ) {
+            throw linkError || new Error('Supabase Auth did not return a supported one-time affiliate activation token.');
           }
           const safeName = escapeEmailHtml(affiliateRow.full_name || 'there');
-          const activationUrl = generated.properties.action_link;
+          // Keep the link on our own domain. The browser exchanges this
+          // single-use token hash with Supabase Auth after the click.
+          const activationUrl = `${appUrl}/affiliate-activate?token_hash=${encodeURIComponent(tokenHash)}&type=${encodeURIComponent(verificationType)}`;
           const emailResult = await queueAndAttemptTransactionalEmail(supabase, {
             idempotencyKey: `affiliate-activation:${affiliateRow.id}:${new Date().toISOString().slice(0, 10)}`,
             to: affiliateRow.email,
@@ -4134,7 +4142,7 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
             subject: 'Your AVIO CLOUD affiliate account is approved',
             type: 'affiliate_activation',
             text: `Hello ${affiliateRow.full_name || 'there'}, your AVIO CLOUD affiliate application has been approved. Set up your login using this secure link: ${activationUrl}`,
-            html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>Your application is approved</h2><p>Hello ${safeName},</p><p>Your AVIO CLOUD affiliate application has been approved. Set up your account using the secure link below.</p><p><a href="${escapeEmailHtml(activationUrl)}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;text-decoration:none;border-radius:6px">Activate affiliate account</a></p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
+            html: `<h1 style="margin:0 0 14px;font-size:24px;line-height:1.25;color:#172438;">Your application is approved</h1><p style="margin:0 0 22px;">Hello ${safeName},</p><p style="margin:0 0 22px;">Your AVIO CLOUD affiliate application has been approved. Set up your partner account using the secure button below.</p><p style="margin:26px 0;"><a href="${escapeEmailHtml(activationUrl)}" style="display:inline-block;padding:13px 22px;background:#172438;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:700;">Activate affiliate account</a></p><p style="margin:0;font-size:13px;color:#68778a;">This single-use link will expire. If you were not expecting this message, contact AVIO CLOUD support.</p>`,
             metadata: { affiliateId: affiliateRow.id },
           });
           console.info('[AffiliateActivationEmail]', { affiliateId: affiliateRow.id, queued: emailResult.queued, sent: emailResult.sent });
