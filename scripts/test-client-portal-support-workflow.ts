@@ -39,7 +39,8 @@ assert.match(supportUi, /getSearchParam\('service'\)/, 'Support form reads the s
 assert.match(supportUi, /Service enquiry:/, 'Support request is prefilled with the selected service');
 assert.match(supportUi, /aria-pressed=\{isSelected\}/, 'Ticket selection is accessible to keyboard and assistive-technology users');
 
-assert.doesNotMatch(billingUi, /\/api\/portal\/payments\/paystack\/verify/, 'Billing return flow does not call the unregistered Paystack verification endpoint');
-assert.match(billingUi, /verified Paystack webhook/, 'Billing return flow waits for authoritative webhook settlement');
+assert.match(billingUi, /\/api\/portal\/payments\/paystack\/verify/, 'Billing return flow calls the authenticated Paystack verification endpoint');
+assert.match(routes, /portalRouter\.post\('\/payments\/paystack\/verify'/, 'Paystack verification endpoint is registered in the portal API');
+assert.match(routes, /handlePaystackVerifyRequest/, 'The registered endpoint delegates to the server-side ownership and settlement handler');
 
 console.log('CLIENT PORTAL SUPPORT WORKFLOW: ALL TESTS PASSED');
