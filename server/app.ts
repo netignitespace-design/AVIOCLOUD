@@ -1466,6 +1466,12 @@ export function createExpressApp() {
         const taxSettings = await getPublicTaxSettingsFromSupabase(supabase);
         return res.status(200).json({ success: true, taxSettings });
       }
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({
+          success: false,
+          error: 'Public tax settings service is temporarily unavailable.',
+        });
+      }
       const taxSettings = dbManager.getPublicTaxSettings();
       return res.status(200).json({ success: true, taxSettings });
     } catch (err: any) {
