@@ -1,10 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
-import { useTheme } from '../../context/ThemeContext';
-import { ClientInvoice, ClientRecord, CompanySettings, EffectiveTaxPolicy, ServicePackage } from '../../portal/types';
+import {
+  ClientInvoice,
+  ClientRecord,
+  CompanySettings,
+  EffectiveTaxPolicy,
+  ServicePackage,
+} from '../../portal/types';
 import { calculateVatCentsBigInt, parseRandsToCentsStrict } from '@/shared/financialMath';
-import { X, Plus, Trash2, Eye, Send, Loader2, AlertCircle, Package } from 'lucide-react';
+import { Plus, Trash2, Eye, Send, Package } from 'lucide-react';
 import { PrintableInvoiceModal } from './PrintableInvoiceModal';
+import {
+  Modal,
+  Button,
+  Badge,
+  Card,
+  Field,
+  Input,
+  Select,
+  Textarea,
+  ErrorBanner,
+  cn,
+} from '../../components/portal-ui';
 
 interface InvoiceBuilderModalProps {
   preselectedClientId?: string;
@@ -27,10 +44,11 @@ export function InvoiceBuilderModal({
   onClose,
   onSuccess,
 }: InvoiceBuilderModalProps) {
-  const { token, user } = usePortalAuth();
-  const { isDark } = useTheme();
+  const { token } = usePortalAuth();
 
-  const [selectedClientId, setSelectedClientId] = useState(preselectedClientId || (clients[0]?.id || ''));
+  const [selectedClientId, setSelectedClientId] = useState(
+    preselectedClientId || (clients[0]?.id || '')
+  );
   const [invoiceNumber, setInvoiceNumber] = useState('Loading...');
   const [issueDate, setIssueDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [dueDate, setDueDate] = useState(() => {
@@ -61,7 +79,6 @@ export function InvoiceBuilderModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Load next invoice number, authoritative service packages, and central tax/company settings
   useEffect(() => {
     if (!token) return;
     async function fetchBuilderBootstrap() {
@@ -83,7 +100,9 @@ export function InvoiceBuilderModal({
         }
         const pkgJson = await pkgRes.json().catch(() => ({}));
         if (pkgRes.ok && pkgJson.success && Array.isArray(pkgJson.packages)) {
-          const active: ServicePackage[] = pkgJson.packages.filter((p: ServicePackage) => p.isActive);
+          const active: ServicePackage[] = pkgJson.packages.filter(
+            (p: ServicePackage) => p.isActive
+          );
           setPackages(active);
           if (active.length > 0) {
             setSelectedQuickPkgId(active[0].id);
@@ -94,7 +113,9 @@ export function InvoiceBuilderModal({
           setCompanySettings(settingsJson.settings);
           if (settingsJson.taxPolicy) {
             setTaxPolicy(settingsJson.taxPolicy);
-            setVatRatePercent(settingsJson.taxPolicy.vatActive ? settingsJson.taxPolicy.effectiveVatRatePercent : 0);
+            setVatRatePercent(
+              settingsJson.taxPolicy.vatActive ? settingsJson.taxPolicy.effectiveVatRatePercent : 0
+            );
           }
           if (settingsJson.settings.defaultPaymentTerms) {
             setPaymentTerms(settingsJson.settings.defaultPaymentTerms);
@@ -110,9 +131,10 @@ export function InvoiceBuilderModal({
     fetchBuilderBootstrap();
   }, [token]);
 
-  // Update recipient email when client changes
   useEffect(() => {
-    const matched = clients.find((c) => c.id === selectedClientId || c.userId === selectedClientId);
+    const matched = clients.find(
+      (c) => c.id === selectedClientId || c.userId === selectedClientId
+    );
     if (matched) {
       setRecipientEmail(matched.billingEmail || matched.email);
     }
@@ -162,7 +184,6 @@ export function InvoiceBuilderModal({
       prev.map((it) => {
         if (it.id !== id) return it;
         if (field === 'unitPriceRands' && it.packageId) {
-          // Editing unit price converts a package-linked item into a custom line item
           return { ...it, packageId: undefined, unitPriceRands: value };
         }
         return { ...it, [field]: value };
@@ -170,7 +191,6 @@ export function InvoiceBuilderModal({
     );
   };
 
-  // Preset terms handler
   const handleTermsPreset = (days: number, label: string) => {
     setPaymentTerms(label);
     const d = new Date(issueDate);
@@ -183,7 +203,6 @@ export function InvoiceBuilderModal({
     return parsed ?? 0;
   };
 
-  // Exact integer-cents & BigInt VAT calculations
   const vatActive = Boolean(taxPolicy?.vatActive);
   const effectiveVatRatePercent = vatActive ? vatRatePercent : 0;
   const effectiveVatRateBps = Math.round(effectiveVatRatePercent * 100);
@@ -194,7 +213,9 @@ export function InvoiceBuilderModal({
     return sum + qty * unitCents;
   }, 0);
 
-  const vatAmountCents = vatActive ? calculateVatCentsBigInt(subtotalCents, effectiveVatRateBps) : 0;
+  const vatAmountCents = vatActive
+    ? calculateVatCentsBigInt(subtotalCents, effectiveVatRateBps)
+    : 0;
   const totalAmountCents = subtotalCents + vatAmountCents;
 
   const subtotalRands = subtotalCents / 100;
@@ -202,7 +223,9 @@ export function InvoiceBuilderModal({
   const totalRands = totalAmountCents / 100;
 
   const buildInvoicePayload = (status: 'Draft' | 'Sent') => {
-    const selectedClient = clients.find((c) => c.id === selectedClientId || c.userId === selectedClientId);
+    const selectedClient = clients.find(
+      (c) => c.id === selectedClientId || c.userId === selectedClientId
+    );
     return {
       clientId: selectedClientId,
       clientBusiness: selectedClient?.businessName || 'Client',
@@ -227,7 +250,9 @@ export function InvoiceBuilderModal({
 
   const handlePreview = () => {
     const payload = buildInvoicePayload('Draft');
-    const hasConfiguredBank = Boolean(companySettings?.bankName && companySettings?.bankAccountNumber);
+    const hasConfiguredBank = Boolean(
+      companySettings?.bankName && companySettings?.bankAccountNumber
+    );
     const invoiceForPreview: any = {
       ...payload,
       id: `preview_${Date.now()}`,
@@ -247,7 +272,9 @@ export function InvoiceBuilderModal({
             vatEnabled: vatActive,
             effectiveVatRateBps,
             effectiveVatRatePercent,
-            vatRegistrationNumber: vatActive ? taxPolicy?.vatRegistrationNumber || companySettings.vatRegistrationNumber : null,
+            vatRegistrationNumber: vatActive
+              ? taxPolicy?.vatRegistrationNumber || companySettings.vatRegistrationNumber
+              : null,
             companyName: companySettings.companyName,
             legalEntityName: companySettings.legalEntityName,
             companyRegistrationNumber: companySettings.companyRegistrationNumber,
@@ -326,407 +353,317 @@ export function InvoiceBuilderModal({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-xs overflow-y-auto">
-        <div
-          className={`w-full max-w-3xl rounded-2xl border shadow-2xl overflow-hidden my-auto flex flex-col ${
-            isDark ? 'bg-[#18181B] border-[#27272A] text-[#FAFAFA]' : 'bg-[#FFFFFF] border-[#E4E4E7] text-[#18181B]'
-          }`}
-        >
-          {/* Header */}
-          <div
-            className={`px-6 py-4 border-b flex items-center justify-between ${
-              isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-            }`}
-          >
-            <div>
-              <h3 className="text-sm font-bold flex items-center gap-2">
-                <span>Create Client Invoice</span>
-                <span className="font-mono text-xs px-2 py-0.5 rounded bg-neutral-500/10 text-emerald-600 dark:text-emerald-400">
-                  {invoiceNumber}
-                </span>
-              </h3>
-              <p className="text-[11px] opacity-70 mt-0.5">
-                Issue tax invoice with line items, VAT calculations, and banking details
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg opacity-60 hover:opacity-100 hover:bg-neutral-500/10 transition-colors"
+      <Modal
+        open={true}
+        onClose={() => {
+          if (!isSubmitting) onClose();
+        }}
+        preventClose={isSubmitting}
+        size="lg"
+        title={
+          <span className="inline-flex items-center gap-2.5 flex-wrap">
+            <span>Create Client Invoice</span>
+            <Badge tone="neutral" size="sm" className="font-mono">
+              {invoiceNumber}
+            </Badge>
+          </span>
+        }
+        description="Issue tax invoice with line items, central VAT policy calculations, and banking details"
+        footer={
+          <div className="w-full flex flex-wrap items-center justify-between gap-2.5">
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<Eye className="w-3.5 h-3.5" />}
+              onClick={handlePreview}
             >
-              <X className="w-4 h-4" />
-            </button>
+              Preview Tax Invoice
+            </Button>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+                Cancel
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => handleSubmit('Draft')}
+                disabled={isSubmitting}
+              >
+                Save as Draft
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => handleSubmit('Sent')}
+                isLoading={isSubmitting}
+                disabled={isSubmitting}
+                leftIcon={!isSubmitting ? <Send className="w-3.5 h-3.5" /> : undefined}
+              >
+                {isSubmitting ? 'Dispatching...' : 'Save & Send to Client'}
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-5 text-xs">
+          {error && <ErrorBanner message={error} />}
+
+          {/* Client & Recipient */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Select Client" htmlFor="inv-client" required>
+              <Select
+                id="inv-client"
+                value={selectedClientId}
+                onChange={(e) => setSelectedClientId(e.target.value)}
+              >
+                {clients.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.businessName} ({c.contactName})
+                  </option>
+                ))}
+              </Select>
+            </Field>
+
+            <Field label="Recipient Dispatch Email" htmlFor="inv-recipient-email">
+              <Input
+                id="inv-recipient-email"
+                type="email"
+                value={recipientEmail}
+                onChange={(e) => setRecipientEmail(e.target.value)}
+                placeholder="accounts@client.co.za"
+                className="font-mono"
+              />
+            </Field>
           </div>
 
-          <div className="p-6 flex flex-col gap-6 text-xs overflow-y-auto max-h-[80vh]">
-            {error && (
-              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
+          {/* Dates & Payment Terms */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Field label="Issue Date" htmlFor="inv-issue-date">
+              <Input
+                id="inv-issue-date"
+                type="date"
+                value={issueDate}
+                onChange={(e) => setIssueDate(e.target.value)}
+              />
+            </Field>
 
-            {/* Client & Metadata Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold text-[11px] opacity-80 uppercase tracking-wider font-mono">
-                  Select Client <span className="text-red-500">*</span>
-                </label>
-                <select
-                  value={selectedClientId}
-                  onChange={(e) => setSelectedClientId(e.target.value)}
-                  className={`w-full px-3 py-2.5 rounded-xl border text-xs focus:outline-hidden ${
-                    isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                  }`}
-                >
-                  {clients.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.businessName} ({c.contactName})
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <Field label="Due Date" htmlFor="inv-due-date">
+              <Input
+                id="inv-due-date"
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+              />
+            </Field>
 
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold text-[11px] opacity-80 uppercase tracking-wider font-mono">
-                  Recipient Dispatch Email
-                </label>
-                <input
-                  type="email"
-                  value={recipientEmail}
-                  onChange={(e) => setRecipientEmail(e.target.value)}
-                  placeholder="accounts@client.co.za"
-                  className={`w-full px-3 py-2.5 rounded-xl border font-mono text-xs focus:outline-hidden ${
-                    isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                  }`}
-                />
-              </div>
-            </div>
-
-            {/* Dates & Payment Terms */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold text-[11px] opacity-80 uppercase tracking-wider font-mono">
-                  Issue Date
-                </label>
-                <input
-                  type="date"
-                  value={issueDate}
-                  onChange={(e) => setIssueDate(e.target.value)}
-                  className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-hidden ${
-                    isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                  }`}
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold text-[11px] opacity-80 uppercase tracking-wider font-mono">
-                  Due Date
-                </label>
-                <input
-                  type="date"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-hidden ${
-                    isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                  }`}
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold text-[11px] opacity-80 uppercase tracking-wider font-mono">
-                  Payment Terms
-                </label>
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => handleTermsPreset(0, 'Due on Receipt')}
-                    className={`px-2 py-1 rounded text-[10px] font-mono border transition-colors ${
-                      paymentTerms === 'Due on Receipt'
-                        ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500'
-                        : 'border-inherit opacity-70'
-                    }`}
-                  >
-                    Immediate
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleTermsPreset(15, 'Net 15 Days')}
-                    className={`px-2 py-1 rounded text-[10px] font-mono border transition-colors ${
-                      paymentTerms === 'Net 15 Days'
-                        ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500'
-                        : 'border-inherit opacity-70'
-                    }`}
-                  >
-                    Net 15
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleTermsPreset(30, 'Net 30 Days')}
-                    className={`px-2 py-1 rounded text-[10px] font-mono border transition-colors ${
-                      paymentTerms === 'Net 30 Days'
-                        ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500'
-                        : 'border-inherit opacity-70'
-                    }`}
-                  >
-                    Net 30
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Line Items Builder */}
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="font-semibold text-[11px] opacity-80 uppercase tracking-wider font-mono">
-                  Invoice Line Items
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  {packages.length > 0 && (
-                    <div className="flex items-center gap-1.5">
-                      <select
-                        value={selectedQuickPkgId}
-                        onChange={(e) => setSelectedQuickPkgId(e.target.value)}
-                        className={`px-2.5 py-1 rounded-lg border text-xs focus:outline-hidden ${
-                          isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                        }`}
-                      >
-                        {packages.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name} (R {(p.subtotalCents / 100).toFixed(2)})
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={handleAddPackageItem}
-                        className="px-2.5 py-1 rounded-lg text-xs font-semibold border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 flex items-center gap-1 transition-colors cursor-pointer"
-                      >
-                        <Package className="w-3.5 h-3.5" />
-                        <span>Insert Package</span>
-                      </button>
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleAddItem}
-                    className="px-2.5 py-1 rounded-lg text-xs font-semibold border border-inherit hover:bg-neutral-500/10 flex items-center gap-1 transition-colors cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Line Item</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-2.5">
-                {items.map((it, idx) => {
-                  const qty = Math.max(1, Math.round(Number(it.quantity) || 1));
-                  const lineTotal = (qty * parseLineUnitCents(it.unitPriceRands)) / 100;
+            <Field label="Payment Terms">
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {[
+                  { days: 0, label: 'Due on Receipt', short: 'Immediate' },
+                  { days: 15, label: 'Net 15 Days', short: 'Net 15' },
+                  { days: 30, label: 'Net 30 Days', short: 'Net 30' },
+                ].map((preset) => {
+                  const active = paymentTerms === preset.label;
                   return (
-                    <div
-                      key={it.id}
-                      className="p-3 rounded-xl border border-inherit bg-neutral-500/5 flex flex-col sm:flex-row gap-3 items-start sm:items-center"
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => handleTermsPreset(preset.days, preset.label)}
+                      className={cn(
+                        'px-2.5 py-1.5 rounded-md text-[11px] font-mono border transition-colors cursor-pointer',
+                        active
+                          ? 'border-[#FF5A1F] bg-[var(--portal-accent-soft)] text-[var(--portal-accent-text)] font-semibold'
+                          : 'border-[var(--portal-border)] text-[var(--portal-text-secondary)] hover:border-[var(--portal-border-strong)]'
+                      )}
                     >
-                      <div className="flex-1 w-full">
-                        <input
-                          type="text"
-                          placeholder="Line item description..."
-                          value={it.description}
-                          onChange={(e) => handleItemChange(it.id, 'description', e.target.value)}
-                          className={`w-full px-3 py-1.5 rounded-lg border text-xs focus:outline-hidden ${
-                            isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-                          }`}
-                        />
-                      </div>
-
-                      <div className="flex items-center gap-2 w-full sm:w-auto">
-                        <div className="w-20">
-                          <input
-                            type="number"
-                            min="1"
-                            placeholder="Qty"
-                            value={it.quantity}
-                            onChange={(e) => handleItemChange(it.id, 'quantity', e.target.value)}
-                            className={`w-full px-2.5 py-1.5 rounded-lg border text-xs font-mono text-center focus:outline-hidden ${
-                              isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-                            }`}
-                          />
-                        </div>
-
-                        <div className="relative w-32">
-                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 opacity-60 font-mono text-[11px]">
-                            R
-                          </span>
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            placeholder="0.00"
-                            value={it.unitPriceRands}
-                            onChange={(e) => handleItemChange(it.id, 'unitPriceRands', e.target.value)}
-                            className={`w-full pl-6 pr-2.5 py-1.5 rounded-lg border text-xs font-mono text-right focus:outline-hidden ${
-                              isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-                            }`}
-                          />
-                        </div>
-
-                        <div className="w-28 text-right font-mono font-semibold text-xs">
-                          R {lineTotal.toFixed(2)}
-                        </div>
-
-                        <button
-                          type="button"
-                          disabled={items.length <= 1}
-                          onClick={() => handleRemoveItem(it.id)}
-                          className="p-1.5 rounded-lg opacity-40 hover:opacity-100 hover:text-red-500 transition-colors disabled:opacity-10"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
+                      {preset.short}
+                    </button>
                   );
                 })}
               </div>
-            </div>
+            </Field>
+          </div>
 
-            {/* Calculations Breakdown */}
-            <div className="p-4 rounded-xl border border-inherit bg-neutral-500/5 flex flex-col sm:flex-row justify-between gap-4">
-              <div className="flex flex-col gap-2 max-w-sm">
-                <span className="font-mono text-[10px] uppercase tracking-wider font-semibold opacity-60">
-                  Tax Configuration (Central Policy)
-                </span>
-                <div className="flex items-center gap-2">
-                  <span className="opacity-70">South African VAT Rate:</span>
-                  <select
-                    value={effectiveVatRatePercent}
-                    disabled={!vatActive}
-                    onChange={(e) => setVatRatePercent(Number(e.target.value))}
-                    className={`px-2 py-1 rounded border font-mono text-xs ${
-                      isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-white border-[#E4E4E7]'
-                    } ${!vatActive ? 'opacity-60 cursor-not-allowed' : ''}`}
-                  >
-                    {vatActive && (
-                      <option value={taxPolicy?.effectiveVatRatePercent || 15}>
-                        {taxPolicy?.effectiveVatRatePercent || 15}% Standard VAT
-                      </option>
-                    )}
-                    <option value={0}>0% (VAT Not Charged)</option>
-                  </select>
-                </div>
-                {!vatActive && (
-                  <span className="text-[11px] opacity-65">
-                    Central VAT engine is inactive. Enable VAT with a registered VAT number in Company Settings to apply VAT.
-                  </span>
+          {/* Line Items Builder */}
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--portal-text)]">
+                Invoice Line Items
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {packages.length > 0 && (
+                  <div className="flex items-center gap-1.5">
+                    <Select
+                      value={selectedQuickPkgId}
+                      onChange={(e) => setSelectedQuickPkgId(e.target.value)}
+                      className="min-h-[34px] py-1 text-xs w-auto max-w-[220px]"
+                    >
+                      {packages.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} (R {(p.subtotalCents / 100).toFixed(2)})
+                        </option>
+                      ))}
+                    </Select>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      leftIcon={<Package className="w-3.5 h-3.5" />}
+                      onClick={handleAddPackageItem}
+                    >
+                      Insert Package
+                    </Button>
+                  </div>
                 )}
-              </div>
-
-              <div className="w-full sm:w-64 flex flex-col gap-1.5 font-mono text-xs">
-                <div className="flex justify-between py-1 border-b border-inherit">
-                  <span className="opacity-60">Subtotal:</span>
-                  <span>R {subtotalRands.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-inherit">
-                  <span className="opacity-60">VAT ({effectiveVatRatePercent}%):</span>
-                  <span>R {vatRands.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between py-2 text-sm font-bold border-b border-inherit">
-                  <span>Total Amount:</span>
-                  <span className="text-emerald-600 dark:text-emerald-400">R {totalRands.toFixed(2)}</span>
-                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<Plus className="w-3.5 h-3.5" />}
+                  onClick={handleAddItem}
+                >
+                  Add Line Item
+                </Button>
               </div>
             </div>
 
-            {/* Notes & Internal Staff Notes */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold text-[11px] opacity-80 uppercase tracking-wider font-mono">
-                  Client Facing Notes
-                </label>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${
-                    isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                  }`}
-                />
-              </div>
+            <div className="flex flex-col gap-2.5">
+              {items.map((it) => {
+                const qty = Math.max(1, Math.round(Number(it.quantity) || 1));
+                const lineTotal = (qty * parseLineUnitCents(it.unitPriceRands)) / 100;
+                return (
+                  <div
+                    key={it.id}
+                    className="p-3 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] flex flex-col sm:flex-row gap-2.5 items-start sm:items-center"
+                  >
+                    <div className="flex-1 w-full">
+                      <Input
+                        type="text"
+                        placeholder="Line item description..."
+                        value={it.description}
+                        onChange={(e) => handleItemChange(it.id, 'description', e.target.value)}
+                      />
+                    </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold text-[11px] opacity-80 uppercase tracking-wider font-mono text-amber-500">
-                  Internal Staff Notes (Hidden from Client)
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="e.g. Deposit for phase 2. Verified by partner."
-                  value={internalNotes}
-                  onChange={(e) => setInternalNotes(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${
-                    isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                  }`}
-                />
-              </div>
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                      <div className="w-20">
+                        <Input
+                          type="number"
+                          min="1"
+                          placeholder="Qty"
+                          value={it.quantity}
+                          onChange={(e) => handleItemChange(it.id, 'quantity', e.target.value)}
+                          className="font-mono text-center tabular-nums"
+                        />
+                      </div>
+
+                      <div className="w-32">
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          value={it.unitPriceRands}
+                          onChange={(e) =>
+                            handleItemChange(it.id, 'unitPriceRands', e.target.value)
+                          }
+                          leftIcon={<span className="font-mono text-[11px]">R</span>}
+                          className="font-mono text-right tabular-nums"
+                        />
+                      </div>
+
+                      <div className="w-28 text-right font-mono font-semibold tabular-nums text-xs text-[var(--portal-text)]">
+                        R {lineTotal.toFixed(2)}
+                      </div>
+
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        disabled={items.length <= 1}
+                        onClick={() => handleRemoveItem(it.id)}
+                        aria-label="Remove line item"
+                        className="hover:text-rose-500"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div
-            className={`p-4 sm:p-5 border-t flex flex-wrap items-center justify-between gap-3 ${
-              isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={handlePreview}
-              className="px-3.5 py-2 rounded-xl border border-inherit font-semibold hover:bg-neutral-500/10 flex items-center gap-1.5 transition-colors"
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span>Preview Tax Invoice</span>
-            </button>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={isSubmitting}
-                className="px-4 py-2 rounded-xl border border-inherit font-semibold hover:bg-neutral-500/10 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSubmit('Draft')}
-                disabled={isSubmitting}
-                className={`px-4 py-2 rounded-xl font-semibold border transition-colors ${
-                  isDark ? 'border-[#27272A] hover:bg-[#222226]' : 'border-[#E4E4E7] hover:bg-neutral-100'
-                }`}
-              >
-                Save as Draft
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSubmit('Sent')}
-                disabled={isSubmitting}
-                className="px-5 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-2 transition-colors disabled:opacity-50"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Dispatching...</span>
-                  </>
-                ) : (
-                  <>
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Save & Send to Client</span>
-                  </>
-                )}
-              </button>
+          {/* Calculations Breakdown */}
+          <Card padding="sm" surface="subtle" className="flex flex-col sm:flex-row justify-between gap-4">
+            <div className="flex flex-col gap-2 max-w-sm">
+              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[var(--portal-text-muted)]">
+                Tax Configuration (Central Policy)
+              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[var(--portal-text-secondary)]">South African VAT Rate:</span>
+                <Select
+                  value={effectiveVatRatePercent}
+                  disabled={!vatActive}
+                  onChange={(e) => setVatRatePercent(Number(e.target.value))}
+                  className="min-h-[34px] py-1 w-auto font-mono text-xs"
+                >
+                  {vatActive && (
+                    <option value={taxPolicy?.effectiveVatRatePercent || 15}>
+                      {taxPolicy?.effectiveVatRatePercent || 15}% Standard VAT
+                    </option>
+                  )}
+                  <option value={0}>0% (VAT Not Charged)</option>
+                </Select>
+              </div>
+              {!vatActive && (
+                <span className="text-[11px] text-[var(--portal-text-muted)] leading-snug">
+                  Central VAT engine is inactive. Enable VAT with a registered VAT number in Company
+                  Settings to apply VAT.
+                </span>
+              )}
             </div>
+
+            <div className="w-full sm:w-64 flex flex-col gap-1.5 font-mono text-xs tabular-nums">
+              <div className="flex justify-between py-1 border-b border-[var(--portal-border)]">
+                <span className="text-[var(--portal-text-muted)]">Subtotal</span>
+                <span className="text-[var(--portal-text)]">R {subtotalRands.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-[var(--portal-border)]">
+                <span className="text-[var(--portal-text-muted)]">
+                  VAT ({effectiveVatRatePercent}%)
+                </span>
+                <span className="text-[var(--portal-text)]">R {vatRands.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between pt-2 text-sm font-bold">
+                <span className="text-[var(--portal-text)]">Total Amount</span>
+                <span className="text-emerald-600 dark:text-emerald-400">
+                  R {totalRands.toFixed(2)}
+                </span>
+              </div>
+            </div>
+          </Card>
+
+          {/* Notes */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Client Facing Notes" htmlFor="inv-notes">
+              <Textarea
+                id="inv-notes"
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </Field>
+
+            <Field label="Internal Staff Notes (Hidden from Client)" htmlFor="inv-internal-notes">
+              <Textarea
+                id="inv-internal-notes"
+                rows={2}
+                placeholder="e.g. Deposit for phase 2. Verified by partner."
+                value={internalNotes}
+                onChange={(e) => setInternalNotes(e.target.value)}
+              />
+            </Field>
           </div>
         </div>
-      </div>
+      </Modal>
 
-      {/* Embedded Live Preview Modal */}
       {previewInvoice && (
         <PrintableInvoiceModal
           invoice={previewInvoice}

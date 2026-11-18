@@ -2,8 +2,24 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from '../router/RouterContext';
 import { SEOHead } from '../components/SEOHead';
 import { usePortalAuth } from '../context/PortalAuthContext';
-import { Loader2, AlertCircle, ShieldAlert, CheckCircle2, ArrowRight, LogOut, ExternalLink } from 'lucide-react';
+import {
+  ShieldAlert,
+  CheckCircle2,
+  ArrowRight,
+  LogOut,
+  ExternalLink,
+  Share2,
+} from 'lucide-react';
 import { PasswordInput } from '../components/PasswordInput.js';
+import {
+  Card,
+  Badge,
+  Button,
+  Field,
+  Input,
+  Modal,
+  ErrorBanner,
+} from '../components/portal-ui';
 
 export function AffiliateLogin() {
   const { user, login, logout, requestPasswordReset, isLoading: authLoading } = usePortalAuth();
@@ -70,7 +86,7 @@ export function AffiliateLogin() {
 
       if (res.success) {
         const hasAffiliateRole = res.role === 'affiliate' || Boolean(res.availableRoles?.includes('affiliate'));
-        
+
         if (!hasAffiliateRole) {
           await logout();
           setErrorMessage('Invalid email address or password.');
@@ -85,7 +101,9 @@ export function AffiliateLogin() {
         setErrorMessage('Invalid email address or password.');
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Authentication request failed. Please check your network and try again.');
+      setErrorMessage(
+        err.message || 'Authentication request failed. Please check your network and try again.'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -129,57 +147,59 @@ export function AffiliateLogin() {
           description="AVIO CLOUD portal access assistance."
           path="/affiliate/login"
         />
-        <div className="min-h-screen bg-gradient-to-b from-[#FAFAFA] to-[#FFFFFF] dark:from-[#101827] dark:via-[#141E30] dark:to-[#0C1421] text-[#171717] dark:text-[#F1F4F8] flex flex-col items-center pt-28 pb-12 px-4 sm:px-6 transition-colors duration-200 relative overflow-hidden">
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[350px] bg-[#35577D]/15 rounded-full blur-[100px] pointer-events-none -z-0" />
-          <div className="max-w-md w-full p-8 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/90 glass-rich elevation-3 border border-[#E2E2E2] dark:border-[#526984]/40 shadow-2xl dark:shadow-[#0C1421]/80 text-center flex flex-col items-center gap-4 relative z-10">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center">
-              <ShieldAlert className="w-6 h-6" />
+        <section className="portal-root min-h-[calc(100vh-4rem)] pt-28 pb-16 px-4 sm:px-6 flex items-center justify-center">
+          <Card padding="lg" className="max-w-md w-full text-center flex flex-col items-center gap-4">
+            <div className="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <ShieldAlert className="w-5 h-5" aria-hidden="true" />
             </div>
 
-            <div>
-              <span className="text-[10px] font-mono uppercase font-bold tracking-wider text-amber-500 block mb-1">
+            <div className="flex flex-col items-center gap-1.5">
+              <Badge tone="warning" size="sm">
                 ACCESS RESTRICTED
-              </span>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F1F4F8]">
+              </Badge>
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--portal-text)] mt-1">
                 Partner Portal Unavailable
               </h1>
-              <p className="text-xs sm:text-sm text-[#666666] dark:text-[#AAB7C7] mt-2 leading-relaxed">
-                We couldn't open the partner portal. Sign in with the account associated with your partner access, or contact AVIO CLOUD support for assistance.
+              <p className="text-xs sm:text-sm text-[var(--portal-text-secondary)] leading-relaxed">
+                {"We couldn't open the partner portal. Sign in with the account associated with your partner access, or contact AVIO CLOUD support for assistance."}
               </p>
             </div>
 
             <div className="pt-2 w-full flex flex-col gap-2.5">
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="lg"
+                fullWidth
+                leftIcon={<LogOut className="w-3.5 h-3.5" />}
                 onClick={handleSignOutAndRetry}
-                className="btn-mirage-primary text-xs uppercase tracking-wider py-3 px-4 w-full cursor-pointer flex items-center justify-center gap-2"
               >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Sign Out</span>
-              </button>
+                Sign Out
+              </Button>
 
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="md"
+                fullWidth
+                rightIcon={<ExternalLink className="w-3.5 h-3.5" />}
                 onClick={() => navigate('/affiliates#apply')}
-                className="btn-mirage-secondary text-xs uppercase tracking-wider py-2.5 px-4 w-full cursor-pointer flex items-center justify-center gap-2"
               >
-                <span>Apply to Partner Programme</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </button>
+                Apply to Partner Programme
+              </Button>
 
               {user.role === 'client' && (
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  fullWidth
+                  rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
                   onClick={() => navigate('/portal')}
-                  className="w-full inline-flex items-center justify-center gap-2 py-2 text-xs font-medium text-[#858585] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] transition-colors cursor-pointer"
                 >
-                  <span>Continue</span>
-                  <ArrowRight className="w-3 h-3" />
-                </button>
+                  Continue
+                </Button>
               )}
             </div>
-          </div>
-        </div>
+          </Card>
+        </section>
       </>
     );
   }
@@ -192,53 +212,30 @@ export function AffiliateLogin() {
         path="/affiliate/login"
       />
 
-      <div className="min-h-screen bg-gradient-to-b from-[#FAFAFA] to-[#FFFFFF] dark:from-[#101827] dark:via-[#141E30] dark:to-[#0C1421] text-[#171717] dark:text-[#F1F4F8] flex flex-col items-center pt-28 pb-12 px-4 sm:px-6 transition-colors duration-200 relative overflow-hidden">
-        {/* Subtle radial ambient glow */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[350px] bg-[#35577D]/15 rounded-full blur-[100px] pointer-events-none -z-0" />
-        <div className="w-full max-w-md mx-auto relative z-10">
-          {/* Card Container */}
-          <div className="p-8 sm:p-10 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/90 glass-rich elevation-3 border border-[#E2E2E2] dark:border-[#526984]/40 shadow-2xl dark:shadow-[#0C1421]/80 relative">
-            
+      <section className="portal-root min-h-[calc(100vh-4rem)] pt-28 pb-16 px-4 sm:px-6 flex items-center justify-center">
+        <div className="w-full max-w-md mx-auto">
+          <Card padding="lg" className="shadow-sm">
             {/* Header */}
-            <div className="flex flex-col gap-2 mb-8 text-center">
-              <div>
-                <span className="text-xs font-bold tracking-tight text-[#171717] dark:text-[#F1F4F8] uppercase">
-                  AVIOCLOUD
-                </span>
+            <div className="flex flex-col gap-2 mb-6">
+              <div className="flex items-center gap-2">
+                <Badge tone="accent" size="sm">
+                  <Share2 className="w-3 h-3" aria-hidden="true" />
+                  <span>Partner Network</span>
+                </Badge>
               </div>
-
-              <div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#171717] dark:text-[#F1F4F8]">
-                  Partner Sign In
-                </h1>
-                <p className="text-xs sm:text-sm text-[#666666] dark:text-[#AAB7C7] mt-1 leading-relaxed">
-                  Enter your credentials to access your referral dashboard and commission accounting.
-                </p>
-              </div>
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--portal-text)] mt-1">
+                Partner Sign In
+              </h1>
+              <p className="text-xs sm:text-sm text-[var(--portal-text-secondary)] leading-relaxed">
+                Enter your credentials to access your referral dashboard and commission accounting.
+              </p>
             </div>
 
-            {/* Error Message */}
-            {errorMessage && (
-              <div
-                className="mb-4 p-3 rounded-xl text-xs flex items-start gap-2 bg-[#FEF2F2] dark:bg-red-500/10 border border-[#FECACA] dark:border-red-500/30 text-[#DC2626] dark:text-red-400"
-                role="alert"
-              >
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-current" />
-                <span className="leading-relaxed">{errorMessage}</span>
-              </div>
-            )}
+            {errorMessage && <ErrorBanner message={errorMessage} className="mb-5" />}
 
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
-              {/* Field 1: Email Address */}
-              <div className="flex flex-col gap-1">
-                <label
-                  htmlFor="affiliate-email"
-                  className="text-[11px] font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F1F4F8]"
-                >
-                  Email address
-                </label>
-                <input
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+              <Field label="Email Address" htmlFor="affiliate-email" required>
+                <Input
                   id="affiliate-email"
                   type="email"
                   autoComplete="email"
@@ -250,32 +247,10 @@ export function AffiliateLogin() {
                   }}
                   required
                   placeholder="partner@domain.co.za"
-                  className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm text-[#171717] dark:text-[#F1F4F8] placeholder-[#858585] dark:placeholder-[#7F91A8] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#35577D] dark:focus:border-[#35577D] transition-colors disabled:opacity-60"
                 />
-              </div>
+              </Field>
 
-              {/* Field 2: Password with Show/Hide Control */}
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between">
-                  <label
-                    htmlFor="affiliate-password"
-                    className="text-[11px] font-semibold uppercase tracking-wider text-[#171717] dark:text-[#F1F4F8]"
-                  >
-                    Password
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setResetSuccess(false);
-                      setResetError(null);
-                      setResetEmail(email.trim());
-                      setResetModalOpen(true);
-                    }}
-                    className="text-xs text-[#858585] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] transition-colors cursor-pointer"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
+              <Field label="Password" htmlFor="affiliate-password" required>
                 <PasswordInput
                   id="affiliate-password"
                   autoComplete="current-password"
@@ -286,105 +261,110 @@ export function AffiliateLogin() {
                     if (errorMessage) setErrorMessage(null);
                   }}
                   required
-                  placeholder="••••••••••••"
-                  className="w-full pl-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm text-[#171717] dark:text-[#F1F4F8] placeholder-[#858585] dark:placeholder-[#7F91A8] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#35577D] dark:focus:border-[#35577D] transition-colors disabled:opacity-60"
+                  placeholder="Enter password"
+                  className="w-full min-h-[38px] px-3 py-2 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-xs sm:text-sm text-[var(--portal-text)] placeholder-[var(--portal-text-muted)] hover:border-[var(--portal-border-strong)] focus:outline-none focus:border-[#FF5A1F] focus:ring-2 focus:ring-[#FF5A1F]/15 transition-colors disabled:opacity-55"
                 />
+              </Field>
+
+              <div className="flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetSuccess(false);
+                    setResetError(null);
+                    setResetEmail(email.trim());
+                    setResetModalOpen(true);
+                  }}
+                  className="text-xs font-medium text-[var(--portal-text-secondary)] hover:text-[var(--portal-text)] transition-colors cursor-pointer"
+                >
+                  Forgot password?
+                </button>
               </div>
 
-              {/* Primary Sign In Button */}
-              <button
+              <Button
                 type="submit"
-                disabled={isSubmitting}
-                className="btn-mirage-primary text-xs uppercase tracking-wider py-3.5 px-4 w-full mt-2 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+                variant="primary"
+                size="lg"
+                fullWidth
+                isLoading={isSubmitting}
+                rightIcon={!isSubmitting ? <ArrowRight className="w-3.5 h-3.5" /> : undefined}
+                className="mt-1"
               >
-                {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>{isSubmitting ? 'Authenticating...' : 'Sign In to Partner Portal'}</span>
-              </button>
+                {isSubmitting ? 'Authenticating...' : 'Sign In to Partner Portal'}
+              </Button>
             </form>
 
             {/* Footer Navigation */}
-            <div className="mt-6 pt-5 border-t border-[#E2E2E2] dark:border-[#526984]/30 flex flex-col gap-2 text-center text-xs text-[#666666] dark:text-[#AAB7C7]">
-              <div>
-                Not an affiliate partner yet?{' '}
-                <button
-                  type="button"
-                  onClick={() => navigate('/affiliates#apply')}
-                  className="font-semibold text-[#171717] dark:text-[#F1F4F8] hover:underline cursor-pointer"
-                >
-                  Apply now
-                </button>
-              </div>
+            <div className="mt-6 pt-5 border-t border-[var(--portal-border)] text-center text-xs text-[var(--portal-text-secondary)]">
+              Not an affiliate partner yet?{' '}
+              <button
+                type="button"
+                onClick={() => navigate('/affiliates#apply')}
+                className="font-semibold text-[var(--portal-text)] hover:underline cursor-pointer"
+              >
+                Apply now
+              </button>
             </div>
-          </div>
+          </Card>
         </div>
 
-        {/* Forgot Password Modal */}
-        {resetModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0C1421]/80 backdrop-blur-md animate-in fade-in duration-200">
-            <div className="w-full max-w-sm rounded-3xl bg-[#FFFFFF] dark:bg-[#172438] glass-deep elevation-4 border border-[#E2E2E2] dark:border-[#526984]/40 p-6 sm:p-7 shadow-2xl relative text-[#171717] dark:text-[#F1F4F8]">
-              <h2 className="text-lg font-bold text-[#171717] dark:text-[#F1F4F8] mb-1">
-                Reset Password
-              </h2>
-              <p className="text-xs text-[#666666] dark:text-[#AAB7C7] mb-4 leading-relaxed">
-                Enter your partner account email address. We will dispatch a secure password recovery link to your inbox.
+        {/* Password Reset Modal */}
+        <Modal
+          open={resetModalOpen}
+          onClose={() => {
+            if (!resetSubmitting) setResetModalOpen(false);
+          }}
+          title="Reset Password"
+          description="Enter your partner account email address. We will dispatch a secure password recovery link to your inbox."
+          size="sm"
+          preventClose={resetSubmitting}
+        >
+          {resetSuccess ? (
+            <div className="py-2 text-center flex flex-col items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+              <p className="text-xs sm:text-sm text-[var(--portal-text)] font-medium leading-relaxed">
+                Recovery instructions sent. Please check your email inbox.
               </p>
-
-              {resetSuccess ? (
-                <div className="flex flex-col gap-3 py-2">
-                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>Recovery instructions sent. Please check your email inbox.</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setResetModalOpen(false)}
-                    className="btn-mirage-primary text-xs uppercase tracking-wider py-2.5 px-6 w-full mt-2 cursor-pointer"
-                  >
-                    Close
-                  </button>
-                </div>
-              ) : (
-                <form onSubmit={handleResetSubmit} className="flex flex-col gap-3">
-                  {resetError && (
-                    <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      <span>{resetError}</span>
-                    </div>
-                  )}
-
-                  <input
-                    type="email"
-                    required
-                    placeholder="partner@domain.co.za"
-                    value={resetEmail}
-                    onChange={(e) => setResetEmail(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm text-[#171717] dark:text-[#F1F4F8] placeholder-[#858585] dark:placeholder-[#7F91A8] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#35577D] dark:focus:border-[#35577D]"
-                  />
-
-                  <div className="flex items-center gap-2 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setResetModalOpen(false)}
-                      className="flex-1 py-2.5 rounded-full border border-[#E2E2E2] dark:border-[#526984]/40 text-xs font-semibold text-[#666666] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={resetSubmitting}
-                      className="btn-mirage-primary flex-1 py-2.5 text-xs uppercase tracking-wider disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      {resetSubmitting && <Loader2 className="w-3 h-3 animate-spin" />}
-                      <span>{resetSubmitting ? 'Sending...' : 'Send Link'}</span>
-                    </button>
-                  </div>
-                </form>
-              )}
+              <Button
+                variant="primary"
+                fullWidth
+                onClick={() => setResetModalOpen(false)}
+                className="mt-1"
+              >
+                Close
+              </Button>
             </div>
-          </div>
-        )}
-      </div>
+          ) : (
+            <form onSubmit={handleResetSubmit} className="flex flex-col gap-4">
+              {resetError && <ErrorBanner message={resetError} />}
+              <Field label="Partner Email" htmlFor="reset-affiliate-email" required>
+                <Input
+                  id="reset-affiliate-email"
+                  type="email"
+                  required
+                  value={resetEmail}
+                  onChange={(e) => setResetEmail(e.target.value)}
+                  placeholder="partner@domain.co.za"
+                />
+              </Field>
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => setResetModalOpen(false)}
+                  disabled={resetSubmitting}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" isLoading={resetSubmitting}>
+                  Send Link
+                </Button>
+              </div>
+            </form>
+          )}
+        </Modal>
+      </section>
     </>
   );
 }
-

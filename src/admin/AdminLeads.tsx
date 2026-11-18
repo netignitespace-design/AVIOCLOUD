@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { usePortalAuth } from '../context/PortalAuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { useRouter } from '../router/RouterContext';
 import type { AssignableAdminOption, ManagementLead } from '../portal/types';
 import {
@@ -21,12 +20,8 @@ import {
 } from '../portal/crmPipeline';
 import {
   Plus,
-  Search,
   SlidersHorizontal,
   RefreshCw,
-  AlertCircle,
-  CheckCircle2,
-  X,
   LayoutGrid,
   List,
   CalendarClock,
@@ -34,7 +29,24 @@ import {
   ArrowUpRight,
   GripVertical,
   RotateCcw,
+  Briefcase,
 } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorBanner,
+  Field,
+  Input,
+  MetricCard,
+  NoticeBanner,
+  SearchInput,
+  Select,
+  SkeletonCard,
+  Tabs,
+  cn,
+} from '../components/portal-ui';
 import { LeadDetailView } from './pages/LeadDetailView';
 import { LeadFormModal } from './components/LeadFormModal';
 import { LostLeadModal } from './components/LostLeadModal';
@@ -59,7 +71,6 @@ function formatShortDate(iso: string | null | undefined): string {
 
 export function AdminLeads() {
   const { token } = usePortalAuth();
-  const { isDark } = useTheme();
   const { path, getSearchParam, navigate } = useRouter();
 
   const rawSelectedLeadId = path.startsWith('/admin/crm/leads/')
@@ -179,7 +190,6 @@ export function AdminLeads() {
     [adminNameById]
   );
 
-  // Filter options derived from standard + observed values
   const availableServices = useMemo(() => {
     const set = new Set<string>([...STANDARD_SERVICE_OPTIONS]);
     for (const l of leads) {
@@ -212,7 +222,6 @@ export function AdminLeads() {
     [filteredLeads]
   );
 
-  // Show backend-wide totals when unfiltered & available, otherwise exact filtered totals
   const displayMetrics = useMemo(() => {
     if (activeFilterCount === 0 && backendMetrics) {
       const fallback = computePipelineMetrics(leads);
@@ -234,7 +243,6 @@ export function AdminLeads() {
     return computedFilteredMetrics;
   }, [activeFilterCount, backendMetrics, leads, computedFilteredMetrics]);
 
-  // Visible stages on Kanban board
   const visibleStages = useMemo(() => {
     if (showLostLeads || filters.stage === 'lost') {
       return CANONICAL_PIPELINE_STAGES;
@@ -260,7 +268,6 @@ export function AdminLeads() {
 
     const previousSnapshot = leads;
 
-    // Optimistic update (non-'won' stages only)
     setUpdatingLeadId(lead.id);
     setActionBanner(null);
     setLeads((prev) =>
@@ -270,10 +277,7 @@ export function AdminLeads() {
               ...item,
               status: nextStage,
               pipelineStage: nextStage,
-              probabilityPercent:
-                nextStage === 'lost'
-                  ? 0
-                  : item.probabilityPercent,
+              probabilityPercent: nextStage === 'lost' ? 0 : item.probabilityPercent,
               lostReason: nextStage === 'lost' ? reason || item.lostReason : item.lostReason,
             }
           : item
@@ -305,7 +309,6 @@ export function AdminLeads() {
       });
       await loadPipelineData(true);
     } catch (err: any) {
-      // Roll back optimistic state immediately
       setLeads(previousSnapshot);
       setActionBanner({
         type: 'error',
@@ -396,7 +399,6 @@ export function AdminLeads() {
       });
       await loadPipelineData(true);
     } catch (err: any) {
-      // Original stage remains untouched on failure; display actionable error inside modal
       const msg = err?.message || 'Lead conversion failed. Original stage has been preserved.';
       setConvertError(msg);
       setActionBanner({
@@ -413,7 +415,6 @@ export function AdminLeads() {
     setFilters(DEFAULT_PIPELINE_FILTERS);
   };
 
-  // Render Lead Detail Workspace if selected
   if (selectedLeadId) {
     return (
       <LeadDetailView
@@ -426,89 +427,41 @@ export function AdminLeads() {
     );
   }
 
-  // Shared surface tokens (AVIO CLOUD Navy Mirage + Clean Neutral Light)
-  const cardSurface = isDark
-    ? 'bg-[#172438] border-[#526984]/40 text-[#F1F4F8]'
-    : 'bg-white border-[#DCE3EB] text-[#172438]';
-  const mutedText = isDark ? 'text-[#AAB7C7]' : 'text-[#526984]';
-  const subtleBg = isDark ? 'bg-[#101827]' : 'bg-[#F4F6F9]';
-  const controlCls = `px-3 py-2 rounded-lg border text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/40 focus:border-[#FF5A1F] ${
-    isDark
-      ? 'bg-[#101827] border-[#526984]/45 text-[#F1F4F8] placeholder:text-[#7F91A8]'
-      : 'bg-[#F9FAFC] border-[#DCE3EB] text-[#172438] placeholder:text-[#7F8DA0]'
-  }`;
+  const listLeads = filteredLeads.filter(
+    (l) => showLostLeads || filters.stage === 'lost' || resolveLeadStage(l) !== 'lost'
+  );
 
   return (
     <div className="flex flex-col gap-5 pb-10">
-      {/* 1. REFINED HEADER */}
+      {/* Header Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
+        <div className="space-y-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
+            <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--portal-text)]">
               Sales &amp; Onboarding Pipeline
-            </h1>
-            <span
-              className={`text-xs font-mono tabular-nums px-2 py-0.5 rounded-md border ${
-                isDark
-                  ? 'bg-[#172438] border-[#526984]/40 text-[#AAB7C7]'
-                  : 'bg-[#EDF1F5] border-[#DCE3EB] text-[#526984]'
-              }`}
-            >
+            </h2>
+            <Badge tone="neutral" className="font-mono">
               {displayMetrics.totalLeads} {displayMetrics.totalLeads === 1 ? 'lead' : 'leads'}
-            </span>
+            </Badge>
           </div>
-          <p className={`text-xs mt-1 ${mutedText}`}>
+          <p className="text-xs text-[var(--portal-text-secondary)]">
             Track qualified enquiries from initial contact through proposal, negotiation, and client conversion.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {/* Board / List View Toggle */}
-          <div
-            className={`inline-flex p-0.5 rounded-lg border ${
-              isDark ? 'bg-[#101827] border-[#526984]/40' : 'bg-[#EDF1F5] border-[#DCE3EB]'
-            }`}
-            role="group"
-            aria-label="Pipeline view mode"
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode('board')}
-              className={`px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                viewMode === 'board'
-                  ? isDark
-                    ? 'bg-[#1B2A40] text-[#F1F4F8] shadow-xs'
-                    : 'bg-white text-[#172438] shadow-xs'
-                  : `${mutedText} hover:opacity-100`
-              }`}
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>Board</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              className={`px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                viewMode === 'list'
-                  ? isDark
-                    ? 'bg-[#1B2A40] text-[#F1F4F8] shadow-xs'
-                    : 'bg-white text-[#172438] shadow-xs'
-                  : `${mutedText} hover:opacity-100`
-              }`}
-            >
-              <List className="w-3.5 h-3.5" />
-              <span>List</span>
-            </button>
-          </div>
+          <Tabs
+            variant="segmented"
+            ariaLabel="Pipeline view mode"
+            value={viewMode}
+            onChange={(val) => setViewMode(val)}
+            items={[
+              { id: 'board', label: 'Board', icon: <LayoutGrid className="w-3.5 h-3.5" /> },
+              { id: 'list', label: 'List', icon: <List className="w-3.5 h-3.5" /> },
+            ]}
+          />
 
-          {/* Show Lost Toggle */}
-          <label
-            className={`px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-2 cursor-pointer select-none ${
-              isDark
-                ? 'bg-[#172438] border-[#526984]/40 text-[#AAB7C7] hover:border-[#526984]'
-                : 'bg-white border-[#DCE3EB] text-[#526984] hover:border-[#526984]/60'
-            }`}
-          >
+          <label className="min-h-[34px] px-3 py-1.5 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] hover:border-[var(--portal-border-strong)] text-xs font-medium text-[var(--portal-text-secondary)] inline-flex items-center gap-2 cursor-pointer select-none transition-colors">
             <input
               type="checkbox"
               checked={showLostLeads}
@@ -518,104 +471,92 @@ export function AdminLeads() {
             <span>Show Lost</span>
           </label>
 
-          {/* Refresh */}
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="icon"
             onClick={() => loadPipelineData(true)}
             disabled={isRefreshing || isLoading}
             title="Refresh pipeline"
-            className={`p-2 rounded-lg border text-xs cursor-pointer transition-colors disabled:opacity-50 ${
-              isDark
-                ? 'bg-[#172438] border-[#526984]/40 text-[#AAB7C7] hover:text-white'
-                : 'bg-white border-[#DCE3EB] text-[#526984] hover:text-[#172438]'
-            }`}
             aria-label="Refresh pipeline"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-          </button>
+            <RefreshCw className={cn('w-3.5 h-3.5', isRefreshing && 'animate-spin')} />
+          </Button>
 
-          {/* Add Lead Primary Action */}
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
             onClick={() => setShowCreateModal(true)}
-            className="px-4 py-2 rounded-lg bg-[#FF5A1F] hover:bg-[#E94B16] text-[#101827] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs whitespace-nowrap"
+            leftIcon={<Plus className="w-3.5 h-3.5" />}
           >
-            <Plus className="w-4 h-4" />
-            <span>Add Lead</span>
-          </button>
+            Add Lead
+          </Button>
         </div>
       </div>
 
-      {/* 2. COMPACT KPI SUMMARY ROW */}
+      {/* KPI Summary Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
-        <div className={`p-3.5 rounded-xl border flex flex-col gap-1 ${cardSurface}`}>
-          <span className={`text-[11px] font-medium ${mutedText}`}>Open Opportunities</span>
-          <span className="text-xl font-bold tabular-nums">
-            {isLoading ? '—' : displayMetrics.openOpportunitiesCount}
-          </span>
-          <span className={`text-[10px] ${mutedText}`}>Excludes Won &amp; Lost</span>
-        </div>
-
-        <div className={`p-3.5 rounded-xl border flex flex-col gap-1 ${cardSurface}`}>
-          <span className={`text-[11px] font-medium ${mutedText}`}>New Leads</span>
-          <span className="text-xl font-bold tabular-nums text-sky-600 dark:text-sky-400">
-            {isLoading ? '—' : displayMetrics.newLeadsCount}
-          </span>
-          <span className={`text-[10px] ${mutedText}`}>Awaiting initial outreach</span>
-        </div>
-
-        <div className={`p-3.5 rounded-xl border flex flex-col gap-1 ${cardSurface}`}>
-          <span className={`text-[11px] font-medium ${mutedText}`}>Needs Follow-up</span>
-          <span className="text-xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
-            {isLoading ? '—' : displayMetrics.leadsRequiringFollowupCount}
-          </span>
-          <span className={`text-[10px] ${mutedText}`}>Open leads with tasks</span>
-        </div>
-
-        <div className={`p-3.5 rounded-xl border flex flex-col gap-1 ${cardSurface}`}>
-          <span className={`text-[11px] font-medium ${mutedText}`}>Open Pipeline Value</span>
-          <span className="text-lg sm:text-xl font-bold font-mono tabular-nums truncate">
-            {isLoading ? '—' : formatZarFromCents(displayMetrics.openPipelineValueCents)}
-          </span>
-          <span className={`text-[10px] ${mutedText}`}>Active deal total</span>
-        </div>
-
-        <div className={`p-3.5 rounded-xl border flex flex-col gap-1 ${cardSurface}`}>
-          <span className={`text-[11px] font-medium ${mutedText}`}>Won Deal Value</span>
-          <span className="text-lg sm:text-xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 truncate">
-            {isLoading ? '—' : formatZarFromCents(displayMetrics.wonDealValueCents)}
-          </span>
-          <span className={`text-[10px] ${mutedText}`}>Converted revenue</span>
-        </div>
-
-        <div className={`p-3.5 rounded-xl border flex flex-col gap-1 ${cardSurface}`}>
-          <span className={`text-[11px] font-medium ${mutedText}`}>Weighted Pipeline</span>
-          <span className="text-lg sm:text-xl font-bold font-mono tabular-nums text-[#FF5A1F] truncate">
-            {isLoading ? '—' : formatZarFromCents(displayMetrics.weightedPipelineValueCents)}
-          </span>
-          <span className={`text-[10px] ${mutedText}`}>Probability-adjusted</span>
-        </div>
+        <MetricCard
+          label="Open Opportunities"
+          value={isLoading ? '—' : displayMetrics.openOpportunitiesCount}
+          hint="Excludes Won & Lost"
+        />
+        <MetricCard
+          label="New Leads"
+          value={isLoading ? '—' : displayMetrics.newLeadsCount}
+          tone="info"
+          hint="Awaiting outreach"
+        />
+        <MetricCard
+          label="Needs Follow-up"
+          value={isLoading ? '—' : displayMetrics.leadsRequiringFollowupCount}
+          tone="warning"
+          hint="Open leads with tasks"
+        />
+        <MetricCard
+          label="Open Pipeline"
+          value={
+            isLoading
+              ? '—'
+              : formatZarFromCents(displayMetrics.openPipelineValueCents, { compact: true })
+          }
+          hint="Active deal total"
+        />
+        <MetricCard
+          label="Won Deal Value"
+          value={
+            isLoading
+              ? '—'
+              : formatZarFromCents(displayMetrics.wonDealValueCents, { compact: true })
+          }
+          tone="success"
+          hint="Converted revenue"
+        />
+        <MetricCard
+          label="Weighted Pipeline"
+          value={
+            isLoading
+              ? '—'
+              : formatZarFromCents(displayMetrics.weightedPipelineValueCents, { compact: true })
+          }
+          tone="accent"
+          hint="Probability-adjusted"
+        />
       </div>
 
-      {/* 3. SEARCH & MULTI-FILTER BAR */}
-      <div className={`p-3.5 rounded-xl border space-y-3 ${cardSurface}`}>
+      {/* Search & Multi-Filter Bar */}
+      <Card padding="sm" className="space-y-3">
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
-          {/* Search Input */}
-          <div className="relative flex-1 min-w-[220px]">
-            <Search className={`w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 ${mutedText}`} />
-            <input
-              type="text"
+          <div className="flex-1 min-w-[220px]">
+            <SearchInput
               value={filters.search}
-              onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
+              onChange={(val) => setFilters((f) => ({ ...f, search: val }))}
               placeholder="Search business, contact, email, phone, service, notes..."
               aria-label="Search pipeline leads"
-              className={`${controlCls} w-full pl-9`}
             />
           </div>
 
-          {/* Primary Quick Filters */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <select
+            <Select
               aria-label="Filter by stage"
               value={filters.stage}
               onChange={(e) =>
@@ -624,7 +565,6 @@ export function AdminLeads() {
                   stage: e.target.value as 'all' | CanonicalPipelineStage,
                 }))
               }
-              className={controlCls}
             >
               <option value="all">All Stages</option>
               {CANONICAL_PIPELINE_STAGES.map((st) => (
@@ -632,13 +572,12 @@ export function AdminLeads() {
                   {st.label}
                 </option>
               ))}
-            </select>
+            </Select>
 
-            <select
+            <Select
               aria-label="Filter by assigned administrator"
               value={filters.assignedAdminId}
               onChange={(e) => setFilters((f) => ({ ...f, assignedAdminId: e.target.value }))}
-              className={controlCls}
             >
               <option value="all">All Assignees</option>
               <option value="unassigned">Unassigned</option>
@@ -647,13 +586,12 @@ export function AdminLeads() {
                   {adm.fullName}
                 </option>
               ))}
-            </select>
+            </Select>
 
-            <select
+            <Select
               aria-label="Filter by lead source"
               value={filters.source}
               onChange={(e) => setFilters((f) => ({ ...f, source: e.target.value }))}
-              className={controlCls}
             >
               <option value="all">All Sources</option>
               {availableSources.map((src) => (
@@ -661,42 +599,32 @@ export function AdminLeads() {
                   {src.label}
                 </option>
               ))}
-            </select>
+            </Select>
 
-            <button
-              type="button"
+            <Button
+              variant={showAdvancedFilters ? 'primary' : 'secondary'}
+              size="md"
               onClick={() => setShowAdvancedFilters((v) => !v)}
-              className={`px-3 py-2 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-                showAdvancedFilters
-                  ? 'border-[#FF5A1F] text-[#FF5A1F] bg-[#FF5A1F]/10'
-                  : isDark
-                  ? 'border-[#526984]/45 text-[#AAB7C7] hover:text-white'
-                  : 'border-[#DCE3EB] text-[#526984] hover:text-[#172438]'
-              }`}
+              leftIcon={<SlidersHorizontal className="w-3.5 h-3.5" />}
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>More Filters</span>
+              <span>Filters</span>
               {activeFilterCount > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.2 rounded bg-[#FF5A1F] text-[#101827] text-[10px] font-bold tabular-nums">
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-sm bg-[#FF5A1F] text-white text-[10px] font-mono font-bold tabular-nums leading-none">
                   {activeFilterCount}
                 </span>
               )}
-            </button>
+            </Button>
           </div>
         </div>
 
         {/* Advanced Multi-Filter Row */}
         {showAdvancedFilters && (
-          <div className="pt-3 border-t border-inherit grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs">
-            <div>
-              <label className={`block text-[10px] font-semibold uppercase mb-1 ${mutedText}`}>
-                Requested Service
-              </label>
-              <select
+          <div className="pt-3 border-t border-[var(--portal-border)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+            <Field label="Requested Service">
+              <Select
                 aria-label="Filter by service"
                 value={filters.service}
                 onChange={(e) => setFilters((f) => ({ ...f, service: e.target.value }))}
-                className={`${controlCls} w-full`}
               >
                 <option value="all">All Services</option>
                 {availableServices.map((svc) => (
@@ -704,14 +632,11 @@ export function AdminLeads() {
                     {svc}
                   </option>
                 ))}
-              </select>
-            </div>
+              </Select>
+            </Field>
 
-            <div>
-              <label className={`block text-[10px] font-semibold uppercase mb-1 ${mutedText}`}>
-                Follow-up Status
-              </label>
-              <select
+            <Field label="Follow-up Status">
+              <Select
                 aria-label="Filter by follow-up status"
                 value={filters.followupStatus}
                 onChange={(e) =>
@@ -720,197 +645,138 @@ export function AdminLeads() {
                     followupStatus: e.target.value as PipelineFilterState['followupStatus'],
                   }))
                 }
-                className={`${controlCls} w-full`}
               >
                 <option value="all">Any Follow-up Status</option>
                 <option value="needs_followup">Needs Follow-up</option>
                 <option value="overdue">Overdue Follow-up</option>
                 <option value="none">No Open Follow-ups</option>
-              </select>
-            </div>
+              </Select>
+            </Field>
 
-            <div>
-              <label className={`block text-[10px] font-semibold uppercase mb-1 ${mutedText}`}>
-                Created From
-              </label>
-              <input
+            <Field label="Created From">
+              <Input
                 type="date"
                 aria-label="Created from date"
                 value={filters.dateFrom}
                 onChange={(e) => setFilters((f) => ({ ...f, dateFrom: e.target.value }))}
-                className={`${controlCls} w-full`}
               />
-            </div>
+            </Field>
 
-            <div>
-              <label className={`block text-[10px] font-semibold uppercase mb-1 ${mutedText}`}>
-                Created To
-              </label>
-              <input
+            <Field label="Created To">
+              <Input
                 type="date"
                 aria-label="Created to date"
                 value={filters.dateTo}
                 onChange={(e) => setFilters((f) => ({ ...f, dateTo: e.target.value }))}
-                className={`${controlCls} w-full`}
               />
-            </div>
+            </Field>
 
-            <div>
-              <label className={`block text-[10px] font-semibold uppercase mb-1 ${mutedText}`}>
-                Min Deal (ZAR)
-              </label>
-              <input
+            <Field label="Min Deal (ZAR)">
+              <Input
                 type="number"
                 min="0"
                 placeholder="0"
                 aria-label="Minimum deal value in ZAR"
                 value={filters.minDealRands}
                 onChange={(e) => setFilters((f) => ({ ...f, minDealRands: e.target.value }))}
-                className={`${controlCls} w-full font-mono tabular-nums`}
+                className="font-mono tabular-nums"
               />
-            </div>
+            </Field>
 
-            <div>
-              <label className={`block text-[10px] font-semibold uppercase mb-1 ${mutedText}`}>
-                Max Deal (ZAR)
-              </label>
-              <input
+            <Field label="Max Deal (ZAR)">
+              <Input
                 type="number"
                 min="0"
                 placeholder="Any"
                 aria-label="Maximum deal value in ZAR"
                 value={filters.maxDealRands}
                 onChange={(e) => setFilters((f) => ({ ...f, maxDealRands: e.target.value }))}
-                className={`${controlCls} w-full font-mono tabular-nums`}
+                className="font-mono tabular-nums"
               />
-            </div>
+            </Field>
           </div>
         )}
 
         {/* Active Filter Summary */}
         {activeFilterCount > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-inherit text-xs">
-            <span className={mutedText}>
-              Showing <strong className={isDark ? 'text-[#F1F4F8]' : 'text-[#172438]'}>{filteredLeads.length}</strong> of{' '}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--portal-border)] text-xs">
+            <span className="text-[var(--portal-text-secondary)]">
+              Showing <strong className="text-[var(--portal-text)]">{filteredLeads.length}</strong> of{' '}
               <span className="tabular-nums">{leads.length}</span> leads ({activeFilterCount}{' '}
               {activeFilterCount === 1 ? 'filter' : 'filters'} active)
             </span>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={handleClearFilters}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#FF5A1F] hover:underline cursor-pointer"
+              leftIcon={<RotateCcw className="w-3 h-3" />}
             >
-              <RotateCcw className="w-3 h-3" />
-              <span>Clear filters</span>
-            </button>
+              Clear filters
+            </Button>
           </div>
         )}
-      </div>
+      </Card>
 
-      {/* 4. ACTION FEEDBACK / ROLLBACK ERROR BANNER */}
+      {/* Action Feedback / Rollback Banner */}
       {actionBanner && (
-        <div
-          role={actionBanner.type === 'error' ? 'alert' : 'status'}
-          className={`p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3 ${
-            actionBanner.type === 'success'
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-              : 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {actionBanner.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 shrink-0" />
-            )}
-            <span>{actionBanner.message}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActionBanner(null)}
-            className="p-1 opacity-70 hover:opacity-100 cursor-pointer"
-            aria-label="Dismiss message"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <NoticeBanner
+          tone={actionBanner.type === 'success' ? 'success' : 'danger'}
+          message={actionBanner.message}
+          onDismiss={() => setActionBanner(null)}
+        />
       )}
 
-      {/* 5. API ERROR + RETRY STATE */}
+      {/* API Error + Retry State */}
       {loadError && !isLoading && (
-        <div
-          role="alert"
-          className="p-5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-        >
-          <div className="flex items-start gap-2.5">
-            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-bold">Unable to load CRM pipeline</p>
-              <p className="opacity-85 mt-0.5">{loadError}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => loadPipelineData(false)}
-            className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold shrink-0 cursor-pointer"
-          >
-            Retry
-          </button>
-        </div>
+        <ErrorBanner
+          title="Unable to load CRM pipeline"
+          message={loadError}
+          onRetry={() => loadPipelineData(false)}
+        />
       )}
 
-      {/* 6. LOADING SKELETON STATE */}
+      {/* Loading Skeleton State */}
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
           {CANONICAL_PIPELINE_STAGES.slice(0, 6).map((st) => (
-            <div
-              key={st.value}
-              className={`rounded-xl border p-3.5 space-y-3 animate-pulse ${cardSurface}`}
-            >
-              <div className="flex items-center justify-between pb-2 border-b border-inherit">
-                <div className="h-3.5 w-20 rounded bg-slate-400/20" />
-                <div className="h-4 w-6 rounded bg-slate-400/20" />
-              </div>
-              <div className="h-24 rounded-lg bg-slate-400/15" />
-              <div className="h-24 rounded-lg bg-slate-400/10" />
-            </div>
+            <SkeletonCard key={st.value} rows={4} />
           ))}
         </div>
       ) : !loadError && leads.length === 0 ? (
-        /* 7A. EMPTY PIPELINE STATE */
-        <div className={`p-12 rounded-xl border text-center flex flex-col items-center gap-3 ${cardSurface}`}>
-          <h3 className="text-base font-bold">No leads in pipeline yet</h3>
-          <p className={`text-xs max-w-md ${mutedText}`}>
-            Inbound enquiries from the public website and partner referrals appear here automatically, or you can add an opportunity directly.
-          </p>
-          <button
-            type="button"
-            onClick={() => setShowCreateModal(true)}
-            className="mt-1 px-4 py-2 rounded-lg bg-[#FF5A1F] hover:bg-[#E94B16] text-[#101827] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add First Lead</span>
-          </button>
-        </div>
+        <Card padding="none">
+          <EmptyState
+            icon={<Briefcase className="w-5 h-5" />}
+            title="No leads in pipeline yet"
+            description="Inbound enquiries from the public website and partner referrals appear here automatically, or you can add an opportunity directly."
+            action={
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setShowCreateModal(true)}
+                leftIcon={<Plus className="w-3.5 h-3.5" />}
+              >
+                Add First Lead
+              </Button>
+            }
+          />
+        </Card>
       ) : !loadError && filteredLeads.length === 0 ? (
-        /* 7B. EMPTY FILTERED STATE */
-        <div className={`p-10 rounded-xl border text-center flex flex-col items-center gap-3 ${cardSurface}`}>
-          <h3 className="text-sm font-bold">No leads match your current filters</h3>
-          <p className={`text-xs max-w-md ${mutedText}`}>
-            Try clearing or adjusting your search term, stage, assignee, date range, or deal value filters.
-          </p>
-          <button
-            type="button"
-            onClick={handleClearFilters}
-            className="px-4 py-2 rounded-lg border border-inherit text-xs font-semibold hover:border-[#FF5A1F] cursor-pointer"
-          >
-            Clear All Filters
-          </button>
-        </div>
+        <Card padding="none">
+          <EmptyState
+            icon={<SlidersHorizontal className="w-5 h-5" />}
+            title="No leads match your current filters"
+            description="Try clearing or adjusting your search term, stage, assignee, date range, or deal value filters."
+            action={
+              <Button variant="secondary" size="sm" onClick={handleClearFilters}>
+                Clear All Filters
+              </Button>
+            }
+          />
+        </Card>
       ) : !loadError && viewMode === 'board' ? (
-        /* 8A. CANONICAL 7-STAGE KANBAN BOARD */
+        /* CANONICAL 7-STAGE KANBAN BOARD */
         <div className="flex flex-col gap-3">
-          {/* Mobile Stage Switcher (Focused single-column view on small screens) */}
+          {/* Mobile Stage Switcher */}
           <div className="flex md:hidden items-center gap-1.5 overflow-x-auto pb-1">
             {visibleStages.map((stage) => {
               const count = computedFilteredMetrics.stageCounts[stage.value];
@@ -920,16 +786,15 @@ export function AdminLeads() {
                   key={stage.value}
                   type="button"
                   onClick={() => setMobileStage(stage.value)}
-                  className={`px-3 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
+                  className={cn(
+                    'px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer transition-colors',
                     isSelected
-                      ? 'bg-[#FF5A1F] border-[#FF5A1F] text-[#101827] font-bold'
-                      : `${cardSurface} ${mutedText}`
-                  }`}
+                      ? 'bg-[var(--portal-btn-primary-bg)] border-transparent text-[var(--portal-btn-primary-text)] font-semibold'
+                      : 'bg-[var(--portal-surface)] border-[var(--portal-border)] text-[var(--portal-text-secondary)]'
+                  )}
                 >
                   <span>{stage.label}</span>
-                  <span className="font-mono tabular-nums text-[11px] opacity-80">
-                    ({count})
-                  </span>
+                  <span className="font-mono tabular-nums text-[11px] opacity-80">({count})</span>
                 </button>
               );
             })}
@@ -967,40 +832,36 @@ export function AdminLeads() {
                     onDrop={(e) => {
                       e.preventDefault();
                       setDragOverStage(null);
-                      const droppedId =
-                        draggedLeadId || e.dataTransfer.getData('text/plain');
+                      const droppedId = draggedLeadId || e.dataTransfer.getData('text/plain');
                       setDraggedLeadId(null);
                       const targetLead = leads.find((l) => l.id === droppedId);
                       if (targetLead) {
                         handleRequestStageChange(targetLead, stage.value);
                       }
                     }}
-                    className={`rounded-xl border border-t-2 ${stage.columnAccentClass} flex flex-col min-h-[380px] transition-colors ${
-                      stage.value === mobileStage ? 'flex' : 'hidden md:flex'
-                    } ${
+                    className={cn(
+                      'rounded-xl border border-t-2 flex flex-col min-h-[380px] transition-colors',
+                      stage.columnAccentClass,
+                      stage.value === mobileStage ? 'flex' : 'hidden md:flex',
                       isDropTarget
-                        ? 'border-[#FF5A1F] bg-[#FF5A1F]/5'
-                        : isDark
-                        ? 'bg-[#141E30]/90 border-[#526984]/40'
-                        : 'bg-[#EDF1F5]/75 border-[#DCE3EB]'
-                    }`}
+                        ? 'border-[#FF5A1F] bg-[var(--portal-accent-soft)]'
+                        : 'bg-[var(--portal-surface-subtle)] border-[var(--portal-border)]'
+                    )}
                   >
                     {/* Column Header */}
-                    <div className="p-3 border-b border-inherit flex flex-col gap-1">
+                    <div className="p-3 border-b border-[var(--portal-border)] flex flex-col gap-1">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className={`w-2 h-2 rounded-full shrink-0 ${stage.dotClass}`} />
-                          <span className="text-xs font-bold truncate">{stage.label}</span>
+                          <span className={cn('w-2 h-2 rounded-xs shrink-0', stage.dotClass)} />
+                          <span className="text-xs font-semibold text-[var(--portal-text)] truncate">
+                            {stage.label}
+                          </span>
                         </div>
-                        <span
-                          className={`text-[11px] font-mono font-bold tabular-nums px-1.5 py-0.5 rounded ${
-                            isDark ? 'bg-[#1B2A40] text-[#AAB7C7]' : 'bg-white text-[#526984]'
-                          }`}
-                        >
+                        <Badge tone="neutral" size="sm" className="font-mono">
                           {colLeads.length}
-                        </span>
+                        </Badge>
                       </div>
-                      <div className={`text-[11px] font-mono tabular-nums ${mutedText}`}>
+                      <div className="text-[11px] font-mono tabular-nums text-[var(--portal-text-muted)]">
                         {formatZarFromCents(colValueCents)}
                       </div>
                     </div>
@@ -1008,13 +869,7 @@ export function AdminLeads() {
                     {/* Column Cards */}
                     <div className="p-2.5 flex flex-col gap-2.5 flex-1">
                       {colLeads.length === 0 ? (
-                        <div
-                          className={`flex-1 min-h-[120px] rounded-lg border border-dashed flex items-center justify-center p-4 text-center text-[11px] ${
-                            isDark
-                              ? 'border-[#526984]/30 text-[#7F91A8]'
-                              : 'border-[#DCE3EB] text-[#7F8DA0]'
-                          }`}
-                        >
+                        <div className="flex-1 min-h-[120px] rounded-lg border border-dashed border-[var(--portal-border)] flex items-center justify-center p-4 text-center text-[11px] text-[var(--portal-text-muted)]">
                           Drop lead here to move to {stage.label}
                         </div>
                       ) : (
@@ -1040,34 +895,34 @@ export function AdminLeads() {
                                 setDragOverStage(null);
                               }}
                               onClick={() => navigate(`/admin/crm/leads/${lead.id}`)}
-                              className={`group p-3 rounded-lg border cursor-pointer transition-all flex flex-col gap-2 ${
-                                isDark
-                                  ? 'bg-[#1B2A40] border-[#526984]/45 hover:border-[#FF5A1F]'
-                                  : 'bg-white border-[#DCE3EB] hover:border-[#FF5A1F] shadow-2xs'
-                              } ${isUpdating ? 'opacity-60 pointer-events-none' : ''}`}
+                              className={cn(
+                                'group p-3 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] cursor-pointer transition-colors flex flex-col gap-2',
+                                'hover:border-[var(--portal-border-strong)]',
+                                isUpdating && 'opacity-60 pointer-events-none'
+                              )}
                             >
-                              {/* Top Row: Business / Contact + Drag Grip */}
+                              {/* Top Row */}
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
-                                  <div className="font-bold text-xs leading-snug truncate group-hover:text-[#FF5A1F] transition-colors">
+                                  <div className="font-semibold text-xs text-[var(--portal-text)] leading-snug truncate group-hover:text-[var(--portal-accent-text)] transition-colors">
                                     {lead.businessName || lead.fullName}
                                   </div>
                                   {lead.businessName &&
                                     lead.fullName &&
                                     lead.businessName.toLowerCase() !== lead.fullName.toLowerCase() && (
-                                      <div className={`text-[11px] truncate ${mutedText}`}>
+                                      <div className="text-[11px] text-[var(--portal-text-secondary)] truncate">
                                         {lead.fullName}
                                       </div>
                                     )}
                                 </div>
                                 <GripVertical
-                                  className={`w-3.5 h-3.5 shrink-0 opacity-35 group-hover:opacity-75 mt-0.5`}
+                                  className="w-3.5 h-3.5 shrink-0 text-[var(--portal-text-muted)] opacity-40 group-hover:opacity-80 mt-0.5"
                                   aria-hidden="true"
                                 />
                               </div>
 
-                              {/* Service & Source (Clean unboxed typography) */}
-                              <div className={`text-[11px] truncate ${mutedText}`}>
+                              {/* Service & Source */}
+                              <div className="text-[11px] text-[var(--portal-text-muted)] truncate">
                                 <span>{lead.serviceInterested || lead.requestedService || 'Managed Cloud'}</span>
                                 <span className="mx-1.5 opacity-50">·</span>
                                 <span className="capitalize">{lead.leadSource || lead.source || 'Direct'}</span>
@@ -1075,36 +930,34 @@ export function AdminLeads() {
 
                               {/* Deal Value & Probability */}
                               <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
-                                <span className="font-mono font-bold tabular-nums">
+                                <span className="font-mono font-semibold tabular-nums text-[var(--portal-text)]">
                                   {dealCents > 0
                                     ? formatZarFromCents(dealCents)
                                     : lead.budgetRange || 'R 0'}
                                 </span>
                                 <span
-                                  className={`text-[11px] font-mono tabular-nums ${
+                                  className={cn(
+                                    'text-[11px] font-mono tabular-nums',
                                     stage.value === 'won'
                                       ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
                                       : stage.value === 'lost'
                                       ? 'text-rose-600 dark:text-rose-400'
-                                      : mutedText
-                                  }`}
+                                      : 'text-[var(--portal-text-muted)]'
+                                  )}
                                 >
                                   {probPct}%
                                 </span>
                               </div>
 
-                              {/* Assigned Admin & Next Follow-up / Date */}
-                              <div
-                                className={`pt-2 border-t flex items-center justify-between gap-2 text-[10px] ${
-                                  isDark ? 'border-[#526984]/30' : 'border-[#EDF1F5]'
-                                }`}
-                              >
+                              {/* Assigned Admin & Next Follow-up */}
+                              <div className="pt-2 border-t border-[var(--portal-border)] flex items-center justify-between gap-2 text-[11px]">
                                 <span
-                                  className={`inline-flex items-center gap-1 truncate ${
+                                  className={cn(
+                                    'inline-flex items-center gap-1 truncate',
                                     adminLabel === 'Unassigned'
-                                      ? `${mutedText} opacity-75`
-                                      : 'font-medium'
-                                  }`}
+                                      ? 'text-[var(--portal-text-muted)]'
+                                      : 'font-medium text-[var(--portal-text-secondary)]'
+                                  )}
                                 >
                                   <UserCheck className="w-3 h-3 shrink-0 opacity-70" />
                                   <span className="truncate">{adminLabel}</span>
@@ -1112,11 +965,12 @@ export function AdminLeads() {
 
                                 {lead.nextFollowupAt ? (
                                   <span
-                                    className={`inline-flex items-center gap-1 font-mono tabular-nums shrink-0 ${
+                                    className={cn(
+                                      'inline-flex items-center gap-1 font-mono tabular-nums shrink-0',
                                       overdueCount > 0
-                                        ? 'text-rose-600 dark:text-rose-400 font-bold'
+                                        ? 'text-rose-600 dark:text-rose-400 font-semibold'
                                         : 'text-amber-600 dark:text-amber-400 font-medium'
-                                    }`}
+                                    )}
                                     title={
                                       overdueCount > 0
                                         ? `${overdueCount} overdue follow-up(s)`
@@ -1127,17 +981,14 @@ export function AdminLeads() {
                                     <span>{formatShortDate(lead.nextFollowupAt)}</span>
                                   </span>
                                 ) : (
-                                  <span className={`font-mono tabular-nums shrink-0 ${mutedText}`}>
+                                  <span className="font-mono tabular-nums shrink-0 text-[var(--portal-text-muted)]">
                                     {formatShortDate(lead.createdAt)}
                                   </span>
                                 )}
                               </div>
 
                               {/* Accessible Inline Stage Switcher */}
-                              <div
-                                className="pt-1"
-                                onClick={(e) => e.stopPropagation()}
-                              >
+                              <div className="pt-0.5" onClick={(e) => e.stopPropagation()}>
                                 <select
                                   aria-label={`Change stage for ${lead.businessName || lead.fullName}`}
                                   value={stage.value}
@@ -1148,11 +999,7 @@ export function AdminLeads() {
                                       e.target.value as CanonicalPipelineStage
                                     )
                                   }
-                                  className={`w-full px-2 py-1 rounded border text-[11px] font-medium cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#FF5A1F] ${
-                                    isDark
-                                      ? 'bg-[#101827] border-[#526984]/40 text-[#AAB7C7]'
-                                      : 'bg-[#F9FAFC] border-[#DCE3EB] text-[#526984]'
-                                  }`}
+                                  className="w-full px-2 py-1 rounded-md border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] text-[var(--portal-text-secondary)] text-[11px] font-medium cursor-pointer focus:outline-none focus:border-[#FF5A1F]"
                                 >
                                   {CANONICAL_PIPELINE_STAGES.map((opt) => (
                                     <option key={opt.value} value={opt.value}>
@@ -1173,14 +1020,13 @@ export function AdminLeads() {
           </div>
         </div>
       ) : !loadError ? (
-        /* 8B. HIGH-DENSITY LIST / TABLE VIEW */
-        <div className={`rounded-xl border overflow-hidden ${cardSurface}`}>
-          <div className="overflow-x-auto">
+        /* HIGH-DENSITY LIST VIEW */
+        <Card padding="none" className="overflow-hidden">
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr
-                  className={`border-b border-inherit text-[11px] font-semibold uppercase tracking-wider ${subtleBg} ${mutedText}`}
-                >
+                <tr className="border-b border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
                   <th className="py-3 px-4">Opportunity / Contact</th>
                   <th className="py-3 px-4">Service &amp; Source</th>
                   <th className="py-3 px-4">Stage</th>
@@ -1191,110 +1037,180 @@ export function AdminLeads() {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-inherit">
-                {filteredLeads
-                  .filter((l) => showLostLeads || filters.stage === 'lost' || resolveLeadStage(l) !== 'lost')
-                  .map((lead) => {
-                    const stage = resolveLeadStage(lead);
-                    const stageMeta = getStageMeta(stage);
-                    const dealCents = resolveLeadDealValueCents(lead);
-                    const probPct = resolveLeadProbabilityPercent(lead);
-                    const adminLabel = resolveAssignedAdminLabel(lead);
-                    const isUpdating = updatingLeadId === lead.id;
+              <tbody className="divide-y divide-[var(--portal-border)]">
+                {listLeads.map((lead) => {
+                  const stage = resolveLeadStage(lead);
+                  const stageMeta = getStageMeta(stage);
+                  const dealCents = resolveLeadDealValueCents(lead);
+                  const probPct = resolveLeadProbabilityPercent(lead);
+                  const adminLabel = resolveAssignedAdminLabel(lead);
+                  const isUpdating = updatingLeadId === lead.id;
 
-                    return (
-                      <tr
-                        key={lead.id}
-                        onClick={() => navigate(`/admin/crm/leads/${lead.id}`)}
-                        className={`cursor-pointer transition-colors ${
-                          isDark ? 'hover:bg-[#1B2A40]/70' : 'hover:bg-[#F9FAFC]'
-                        }`}
-                      >
-                        <td className="py-3 px-4">
-                          <div className="font-bold">{lead.businessName || lead.fullName}</div>
-                          <div className={`text-[11px] ${mutedText}`}>
-                            {lead.fullName} · <span className="font-mono">{lead.email}</span>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="font-medium">
-                            {lead.serviceInterested || lead.requestedService}
-                          </div>
-                          <div className={`text-[11px] capitalize ${mutedText}`}>
-                            {lead.leadSource || lead.source || 'Direct'}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
-                          <select
-                            aria-label={`Stage for ${lead.businessName || lead.fullName}`}
-                            value={stage}
-                            disabled={isUpdating}
-                            onChange={(e) =>
-                              handleRequestStageChange(
-                                lead,
-                                e.target.value as CanonicalPipelineStage
-                              )
-                            }
-                            className={`px-2 py-1 rounded-md border text-[11px] font-semibold cursor-pointer ${stageMeta.badgeClass} bg-transparent`}
-                          >
-                            {CANONICAL_PIPELINE_STAGES.map((opt) => (
-                              <option
-                                key={opt.value}
-                                value={opt.value}
-                                className={isDark ? 'bg-[#172438] text-[#F1F4F8]' : 'bg-white text-[#172438]'}
-                              >
-                                {opt.label}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono font-bold tabular-nums">
-                          {formatZarFromCents(dealCents)}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums">
-                          {probPct}%
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className={adminLabel === 'Unassigned' ? `${mutedText} opacity-75` : 'font-medium'}>
-                            {adminLabel}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 font-mono tabular-nums text-[11px]">
-                          {lead.nextFollowupAt ? (
-                            <span
-                              className={
-                                (lead.overdueFollowupsCount ?? 0) > 0
-                                  ? 'text-rose-600 dark:text-rose-400 font-bold'
-                                  : 'text-amber-600 dark:text-amber-400'
-                              }
-                            >
-                              {formatShortDate(lead.nextFollowupAt)}
-                            </span>
-                          ) : (
-                            <span className={mutedText}>None</span>
+                  return (
+                    <tr
+                      key={lead.id}
+                      onClick={() => navigate(`/admin/crm/leads/${lead.id}`)}
+                      className="cursor-pointer transition-colors hover:bg-[var(--portal-surface-hover)]/45"
+                    >
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-[var(--portal-text)]">
+                          {lead.businessName || lead.fullName}
+                        </div>
+                        <div className="text-[11px] text-[var(--portal-text-secondary)]">
+                          {lead.fullName} · <span className="font-mono">{lead.email}</span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-medium text-[var(--portal-text)]">
+                          {lead.serviceInterested || lead.requestedService}
+                        </div>
+                        <div className="text-[11px] capitalize text-[var(--portal-text-muted)]">
+                          {lead.leadSource || lead.source || 'Direct'}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
+                        <select
+                          aria-label={`Stage for ${lead.businessName || lead.fullName}`}
+                          value={stage}
+                          disabled={isUpdating}
+                          onChange={(e) =>
+                            handleRequestStageChange(
+                              lead,
+                              e.target.value as CanonicalPipelineStage
+                            )
+                          }
+                          className={cn(
+                            'px-2 py-1 rounded-md border text-[11px] font-semibold cursor-pointer',
+                            stageMeta.badgeClass
                           )}
-                        </td>
-                        <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/admin/crm/leads/${lead.id}`)}
-                            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
-                              isDark
-                                ? 'border-[#526984]/45 hover:border-[#FF5A1F]'
-                                : 'border-[#DCE3EB] hover:border-[#FF5A1F]'
-                            }`}
+                        >
+                          {CANONICAL_PIPELINE_STAGES.map((opt) => (
+                            <option
+                              key={opt.value}
+                              value={opt.value}
+                              className="bg-[var(--portal-surface)] text-[var(--portal-text)]"
+                            >
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono font-semibold tabular-nums text-[var(--portal-text)]">
+                        {formatZarFromCents(dealCents)}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-[var(--portal-text-secondary)]">
+                        {probPct}%
+                      </td>
+                      <td className="py-3 px-4">
+                        <span
+                          className={
+                            adminLabel === 'Unassigned'
+                              ? 'text-[var(--portal-text-muted)]'
+                              : 'font-medium text-[var(--portal-text)]'
+                          }
+                        >
+                          {adminLabel}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 font-mono tabular-nums text-[11px]">
+                        {lead.nextFollowupAt ? (
+                          <span
+                            className={
+                              (lead.overdueFollowupsCount ?? 0) > 0
+                                ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                                : 'text-amber-600 dark:text-amber-400'
+                            }
                           >
-                            <span>Open</span>
-                            <ArrowUpRight className="w-3 h-3" />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                            {formatShortDate(lead.nextFollowupAt)}
+                          </span>
+                        ) : (
+                          <span className="text-[var(--portal-text-muted)]">None</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => navigate(`/admin/crm/leads/${lead.id}`)}
+                          rightIcon={<ArrowUpRight className="w-3 h-3" />}
+                        >
+                          Open
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
-        </div>
+
+          {/* Mobile Card List */}
+          <div className="md:hidden divide-y divide-[var(--portal-border)]">
+            {listLeads.map((lead) => {
+              const stage = resolveLeadStage(lead);
+              const stageMeta = getStageMeta(stage);
+              const dealCents = resolveLeadDealValueCents(lead);
+              const probPct = resolveLeadProbabilityPercent(lead);
+              const adminLabel = resolveAssignedAdminLabel(lead);
+              const isUpdating = updatingLeadId === lead.id;
+
+              return (
+                <div
+                  key={lead.id}
+                  onClick={() => navigate(`/admin/crm/leads/${lead.id}`)}
+                  className="p-4 flex flex-col gap-2.5 cursor-pointer hover:bg-[var(--portal-surface-hover)]/40 transition-colors"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[var(--portal-text)] truncate">
+                        {lead.businessName || lead.fullName}
+                      </div>
+                      <div className="text-xs text-[var(--portal-text-secondary)] truncate">
+                        {lead.fullName} · {lead.email}
+                      </div>
+                    </div>
+                    <span className="text-xs font-mono font-semibold tabular-nums text-[var(--portal-text)] shrink-0">
+                      {formatZarFromCents(dealCents)} ({probPct}%)
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-[var(--portal-text-muted)]">
+                      {lead.serviceInterested || lead.requestedService} · {adminLabel}
+                    </span>
+                    <div onClick={(e) => e.stopPropagation()}>
+                      <select
+                        aria-label={`Stage for ${lead.businessName || lead.fullName}`}
+                        value={stage}
+                        disabled={isUpdating}
+                        onChange={(e) =>
+                          handleRequestStageChange(
+                            lead,
+                            e.target.value as CanonicalPipelineStage
+                          )
+                        }
+                        className={cn(
+                          'px-2 py-1 rounded-md border text-[11px] font-semibold cursor-pointer',
+                          stageMeta.badgeClass
+                        )}
+                      >
+                        {CANONICAL_PIPELINE_STAGES.map((opt) => (
+                          <option
+                            key={opt.value}
+                            value={opt.value}
+                            className="bg-[var(--portal-surface)] text-[var(--portal-text)]"
+                          >
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
       ) : null}
 
       {/* CREATE LEAD MODAL */}
@@ -1328,7 +1244,7 @@ export function AdminLeads() {
         />
       )}
 
-      {/* CONVERT LEAD MODAL (Guarantees explicit confirmation for all Kanban & dropdown actions) */}
+      {/* CONVERT LEAD MODAL */}
       {pendingConvertLead && (
         <ConvertLeadModal
           leadName={pendingConvertLead.businessName || pendingConvertLead.fullName}

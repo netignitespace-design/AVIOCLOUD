@@ -1,22 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../context/PortalAuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { useRouter } from '../router/RouterContext';
 import { supabase, isClientSupabaseConfigured } from '../lib/supabase';
 import { RecordFollowupsPanel } from './components/RecordFollowupsPanel';
 import {
-  Search,
   CheckCircle2,
   XCircle,
-  AlertCircle,
-  Loader2,
-  Mail,
-  Phone,
-  Building2,
   ExternalLink,
-  Copy,
-  Check,
-  X,
   ShieldCheck,
   UserCheck,
   Clock,
@@ -34,13 +24,30 @@ import {
   RotateCcw,
   Trash2,
   Download,
-  MoreVertical,
   Eye,
-  ChevronDown,
-  Layers,
-  History,
-  FileSpreadsheet,
+  Check,
 } from 'lucide-react';
+import {
+  Card,
+  CardTitle,
+  CardDescription,
+  MetricCard,
+  Badge,
+  Button,
+  Tabs,
+  Field,
+  Input,
+  Select,
+  Textarea,
+  SearchInput,
+  Modal,
+  NoticeBanner,
+  ErrorBanner,
+  EmptyState,
+  SkeletonCard,
+  SkeletonTable,
+  cn,
+} from '../components/portal-ui';
 
 export interface AffiliateItem {
   id: string;
@@ -140,11 +147,12 @@ export interface ProgrammeSettings {
 
 export function AdminAffiliates() {
   const { token } = usePortalAuth();
-  const { isDark } = useTheme();
   const { getSearchParam } = useRouter();
 
   // Subtabs
-  const [activeTab, setActiveTab] = useState<'partners' | 'commissions' | 'payouts' | 'settings'>('partners');
+  const [activeTab, setActiveTab] = useState<'partners' | 'commissions' | 'payouts' | 'settings'>(
+    'partners'
+  );
 
   // Overview metrics
   const [overview, setOverview] = useState<AdminAffiliateOverview>({
@@ -162,17 +170,21 @@ export function AdminAffiliates() {
   const [affiliates, setAffiliates] = useState<AffiliateItem[]>([]);
   const [isLoadingPartners, setIsLoadingPartners] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [statusFilter, setStatusFilter] = useState<
+    'All' | 'Pending' | 'Approved' | 'Rejected' | 'Suspended' | 'Archived'
+  >('All');
   const [selectedAffiliateIds, setSelectedAffiliateIds] = useState<string[]>([]);
-  
+
   // Single Affiliate Dossier Modal state
   const [selectedAffiliate, setSelectedAffiliate] = useState<AffiliateItem | null>(null);
-  const [dossierTab, setDossierTab] = useState<'overview' | 'referrals' | 'commissions' | 'payouts' | 'followups' | 'audit'>('overview');
+  const [dossierTab, setDossierTab] = useState<
+    'overview' | 'referrals' | 'commissions' | 'payouts' | 'followups' | 'audit'
+  >('overview');
   const [detailReferrals, setDetailReferrals] = useState<any[]>([]);
   const [detailCommissions, setDetailCommissions] = useState<any[]>([]);
   const [detailPayouts, setDetailPayouts] = useState<any[]>([]);
-  const [loadingDetail, setLoadingDetail] = useState(false);
-  
+  const [, setLoadingDetail] = useState(false);
+
   // Review notes state
   const [editNotes, setEditNotes] = useState('');
   const [isSavingNotes, setIsSavingNotes] = useState(false);
@@ -180,7 +192,6 @@ export function AdminAffiliates() {
 
   // Bulk action modals & inputs
   const [bulkNotesModalOpen, setBulkNotesModalOpen] = useState(false);
-  const [bulkActionTargetStatus, setBulkActionTargetStatus] = useState<'Approved' | 'Rejected' | 'Suspended' | 'Archived'>('Approved');
   const [bulkNotesInput, setBulkNotesInput] = useState('');
   const [isExecutingBulk, setIsExecutingBulk] = useState(false);
 
@@ -192,9 +203,14 @@ export function AdminAffiliates() {
   // Commissions state
   const [commissions, setCommissions] = useState<CommissionItem[]>([]);
   const [isLoadingCommissions, setIsLoadingCommissions] = useState(false);
-  const [commissionStatusFilter, setCommissionStatusFilter] = useState<string>('All');
-  const [selectedCommissionForAction, setSelectedCommissionForAction] = useState<CommissionItem | null>(null);
-  const [commissionActionModal, setCommissionActionModal] = useState<'dispute' | 'reverse' | null>(null);
+  const [commissionStatusFilter, setCommissionStatusFilter] = useState<
+    'All' | 'Pending' | 'Approved' | 'Paid' | 'Disputed' | 'Reversed'
+  >('All');
+  const [selectedCommissionForAction, setSelectedCommissionForAction] =
+    useState<CommissionItem | null>(null);
+  const [commissionActionModal, setCommissionActionModal] = useState<'dispute' | 'reverse' | null>(
+    null
+  );
   const [disputeReasonInput, setDisputeReasonInput] = useState('');
   const [isProcessingCommissionAction, setIsProcessingCommissionAction] = useState(false);
 
@@ -217,7 +233,6 @@ export function AdminAffiliates() {
   const [isSavingSettings, setIsSavingSettings] = useState(false);
 
   // Clipboard copy helpers
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
 
   // Global notifications
@@ -465,7 +480,10 @@ export function AdminAffiliates() {
     }
   };
 
-  const handleExecuteBulkStatusUpdate = async (status: 'Approved' | 'Rejected' | 'Suspended' | 'Archived', notes?: string) => {
+  const handleExecuteBulkStatusUpdate = async (
+    status: 'Approved' | 'Rejected' | 'Suspended' | 'Archived',
+    notes?: string
+  ) => {
     if (selectedAffiliateIds.length === 0) return;
     setIsExecutingBulk(true);
     setSuccessNotice(null);
@@ -508,10 +526,20 @@ export function AdminAffiliates() {
     if (searchQuery.trim()) params.append('search', searchQuery.trim());
     if (statusFilter !== 'All') params.append('status', statusFilter);
 
-    window.open(`/api/portal/admin/affiliates/export?${params.toString()}`, '_blank');
+    const url = `/api/portal/admin/affiliates/export?${params.toString()}`;
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
-  const openAffiliateDetail = async (aff: AffiliateItem, defaultTab: 'overview' | 'referrals' | 'commissions' | 'payouts' | 'followups' | 'audit' = 'overview') => {
+  const openAffiliateDetail = async (
+    aff: AffiliateItem,
+    defaultTab: 'overview' | 'referrals' | 'commissions' | 'payouts' | 'followups' | 'audit' = 'overview'
+  ) => {
     setSelectedAffiliate(aff);
     setDossierTab(defaultTab);
     setEditNotes(aff.reviewNotes || '');
@@ -537,7 +565,10 @@ export function AdminAffiliates() {
     }
   };
 
-  const handleUpdateSingleStatus = async (affId: string, newStatus: 'Approved' | 'Rejected' | 'Suspended') => {
+  const handleUpdateSingleStatus = async (
+    affId: string,
+    newStatus: 'Approved' | 'Rejected' | 'Suspended'
+  ) => {
     setIsUpdatingStatus(true);
     setSuccessNotice(null);
     setErrorNotice(null);
@@ -698,7 +729,6 @@ export function AdminAffiliates() {
     }
   };
 
-  // Commission status action
   const handleCommissionStatusChange = async (
     commissionId: string,
     newStatus: 'Approved' | 'Disputed' | 'Reversed',
@@ -846,16 +876,11 @@ export function AdminAffiliates() {
     }
   };
 
-  const copyToClipboard = (text: string, type: 'code' | 'link') => {
+  const copyToClipboard = (text: string) => {
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text);
-      if (type === 'code') {
-        setCopiedCode(text);
-        setTimeout(() => setCopiedCode(null), 2000);
-      } else {
-        setCopiedLink(text);
-        setTimeout(() => setCopiedLink(null), 2000);
-      }
+      setCopiedLink(text);
+      setTimeout(() => setCopiedLink(null), 2000);
     }
   };
 
@@ -863,1638 +888,1715 @@ export function AdminAffiliates() {
     switch (status) {
       case 'Approved':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <Badge tone="success" size="sm" dot>
             Approved
-          </span>
+          </Badge>
         );
       case 'Pending':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+          <Badge tone="warning" size="sm" dot>
             Pending Review
-          </span>
+          </Badge>
         );
       case 'Paid':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-            <Check className="w-3 h-3" />
+          <Badge tone="info" size="sm">
             Paid
-          </span>
+          </Badge>
         );
       case 'Rejected':
       case 'Disputed':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
-            <XCircle className="w-3 h-3" />
+          <Badge tone="danger" size="sm">
             {status}
-          </span>
+          </Badge>
         );
       case 'Reversed':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-500/10 text-neutral-600 dark:text-neutral-400 border border-neutral-500/20">
-            <Ban className="w-3 h-3" />
+          <Badge tone="neutral" size="sm">
             Reversed
-          </span>
+          </Badge>
         );
       case 'Suspended':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
-            <Ban className="w-3 h-3" />
+          <Badge tone="accent" size="sm">
             Suspended
-          </span>
+          </Badge>
         );
       case 'Archived':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-500/10 text-neutral-500 dark:text-neutral-400 border border-neutral-500/20">
-            <Archive className="w-3 h-3" />
+          <Badge tone="neutral" size="sm">
             Archived
-          </span>
+          </Badge>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-500/10 text-neutral-600 dark:text-neutral-400">
+          <Badge tone="neutral" size="sm">
             {status}
-          </span>
+          </Badge>
         );
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       {/* Overview Metrics Banner */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-xs">
-          <div className="flex items-center justify-between text-[#858585] dark:text-[#737373]">
-            <span className="text-xs font-mono uppercase font-semibold">Active Partners</span>
-            <ShieldCheck className="w-4 h-4 text-emerald-500" />
-          </div>
-          <div className="text-2xl font-bold text-[#171717] dark:text-[#F5F5F5] mt-2">
-            {overview.activeAffiliates}
-          </div>
-          <div className="text-[11px] text-[#858585] dark:text-[#737373] mt-1">
-            {overview.pendingApplications} pending review
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-xs">
-          <div className="flex items-center justify-between text-[#858585] dark:text-[#737373]">
-            <span className="text-xs font-mono uppercase font-semibold">Attributed Revenue</span>
-            <TrendingUp className="w-4 h-4 text-blue-500" />
-          </div>
-          <div className="text-2xl font-bold text-[#171717] dark:text-[#F5F5F5] mt-2">
-            R {(overview.totalRevenueAttributedCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-          </div>
-          <div className="text-[11px] text-[#858585] dark:text-[#737373] mt-1">
-            Net qualifying payments
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-xs">
-          <div className="flex items-center justify-between text-[#858585] dark:text-[#737373]">
-            <span className="text-xs font-mono uppercase font-semibold">Approved Unpaid</span>
-            <Clock className="w-4 h-4 text-amber-500" />
-          </div>
-          <div className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-2">
-            R {(overview.approvedCommissionCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-          </div>
-          <div className="text-[11px] text-[#858585] dark:text-[#737373] mt-1">
-            Awaiting EFT payout
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-xs">
-          <div className="flex items-center justify-between text-[#858585] dark:text-[#737373]">
-            <span className="text-xs font-mono uppercase font-semibold">Total Paid Out</span>
-            <DollarSign className="w-4 h-4 text-emerald-500" />
-          </div>
-          <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-2">
-            R {(overview.totalPaidOutCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-          </div>
-          <div className="text-[11px] text-[#858585] dark:text-[#737373] mt-1">
-            Settled via manual EFT
-          </div>
-        </div>
+        <MetricCard
+          label="Active Partners"
+          value={overview.activeAffiliates}
+          hint={`${overview.pendingApplications} pending review`}
+          icon={<ShieldCheck className="w-4 h-4" />}
+        />
+        <MetricCard
+          label="Attributed Revenue"
+          value={`R ${(overview.totalRevenueAttributedCents / 100).toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+          })}`}
+          hint="Net qualifying payments"
+          icon={<TrendingUp className="w-4 h-4" />}
+        />
+        <MetricCard
+          label="Approved Unpaid"
+          value={`R ${(overview.approvedCommissionCents / 100).toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+          })}`}
+          tone="warning"
+          hint="Awaiting EFT payout"
+          icon={<Clock className="w-4 h-4" />}
+        />
+        <MetricCard
+          label="Total Paid Out"
+          value={`R ${(overview.totalPaidOutCents / 100).toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+          })}`}
+          tone="success"
+          hint="Settled via manual EFT"
+          icon={<DollarSign className="w-4 h-4" />}
+        />
       </div>
 
-      {/* Global Alerts */}
       {successNotice && (
-        <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{successNotice}</span>
-          </div>
-          <button onClick={() => setSuccessNotice(null)} className="cursor-pointer">
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <NoticeBanner
+          tone="success"
+          message={successNotice}
+          onDismiss={() => setSuccessNotice(null)}
+        />
       )}
-      {errorNotice && (
-        <div className="p-3.5 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{errorNotice}</span>
-          </div>
-          <button onClick={() => setErrorNotice(null)} className="cursor-pointer">
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+      {errorNotice && <ErrorBanner message={errorNotice} />}
 
       {/* Primary Subnavigation Tab Switcher */}
-      <div className="flex border-b border-[#E2E2E2] dark:border-[#303030] overflow-x-auto pb-px">
-        <button
-          onClick={() => setActiveTab('partners')}
-          className={`pb-3 px-4 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-2 shrink-0 ${
-            activeTab === 'partners'
-              ? 'border-b-2 border-[#171717] dark:border-[#F5F5F5] text-[#171717] dark:text-[#F5F5F5]'
-              : 'text-[#858585] dark:text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5]'
-          }`}
-        >
-          <UserCheck className="w-4 h-4" />
-          <span>Partners & Applications</span>
-          {overview.pendingApplications > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-400 font-bold font-mono">
-              {overview.pendingApplications}
-            </span>
-          )}
-        </button>
-
-        <button
-          onClick={() => setActiveTab('commissions')}
-          className={`pb-3 px-4 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-2 shrink-0 ${
-            activeTab === 'commissions'
-              ? 'border-b-2 border-[#171717] dark:border-[#F5F5F5] text-[#171717] dark:text-[#F5F5F5]'
-              : 'text-[#858585] dark:text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5]'
-          }`}
-        >
-          <Percent className="w-4 h-4" />
-          <span>Commissions Ledger</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('payouts')}
-          className={`pb-3 px-4 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-2 shrink-0 ${
-            activeTab === 'payouts'
-              ? 'border-b-2 border-[#171717] dark:border-[#F5F5F5] text-[#171717] dark:text-[#F5F5F5]'
-              : 'text-[#858585] dark:text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5]'
-          }`}
-        >
-          <CreditCard className="w-4 h-4" />
-          <span>EFT Payouts Runner</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('settings')}
-          className={`pb-3 px-4 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-2 shrink-0 ${
-            activeTab === 'settings'
-              ? 'border-b-2 border-[#171717] dark:border-[#F5F5F5] text-[#171717] dark:text-[#F5F5F5]'
-              : 'text-[#858585] dark:text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5]'
-          }`}
-        >
-          <Settings className="w-4 h-4" />
-          <span>Programme Settings</span>
-        </button>
-      </div>
+      <Tabs
+        variant="underline"
+        ariaLabel="Affiliate programme sections"
+        value={activeTab}
+        onChange={setActiveTab}
+        items={[
+          {
+            id: 'partners',
+            label: 'Partners & Applications',
+            count: overview.pendingApplications > 0 ? overview.pendingApplications : undefined,
+            icon: <UserCheck className="w-3.5 h-3.5" />,
+          },
+          {
+            id: 'commissions',
+            label: 'Commissions Ledger',
+            icon: <Percent className="w-3.5 h-3.5" />,
+          },
+          {
+            id: 'payouts',
+            label: 'EFT Payouts Runner',
+            icon: <CreditCard className="w-3.5 h-3.5" />,
+          },
+          {
+            id: 'settings',
+            label: 'Programme Settings',
+            icon: <Settings className="w-3.5 h-3.5" />,
+          },
+        ]}
+      />
 
       {/* TAB 1: PARTNERS & APPLICATIONS */}
       {activeTab === 'partners' && (
-        <div className="space-y-4">
-          {/* Floating / Sticky Bulk Action Toolbar */}
+        <div className="flex flex-col gap-4">
           {selectedAffiliateIds.length > 0 && (
-            <div className="p-3 px-4 rounded-2xl bg-[#171717] dark:bg-[#1E1E1E] text-white shadow-lg flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-200 border border-[#303030]">
+            <Card
+              padding="sm"
+              className="bg-[#111214] dark:bg-[#181B22] text-white border-[var(--portal-border-strong)] flex flex-wrap items-center justify-between gap-3"
+            >
               <div className="flex items-center gap-3">
-                <span className="px-2.5 py-1 rounded-lg bg-[#303030] text-xs font-mono font-bold">
-                  {selectedAffiliateIds.length} partner{selectedAffiliateIds.length > 1 ? 's' : ''} selected
-                </span>
+                <Badge tone="neutral" size="md" className="bg-white/10 text-white border-white/15">
+                  {selectedAffiliateIds.length} partner
+                  {selectedAffiliateIds.length > 1 ? 's' : ''} selected
+                </Badge>
                 <button
                   type="button"
                   onClick={() => setSelectedAffiliateIds([])}
-                  className="text-xs text-[#A3A3A3] hover:text-white underline cursor-pointer"
+                  className="text-xs text-white/75 hover:text-white underline underline-offset-2 cursor-pointer"
                 >
                   Deselect All
                 </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
                   onClick={() => handleExecuteBulkStatusUpdate('Approved')}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Approve Selected</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBulkActionTargetStatus('Rejected');
-                    setBulkNotesModalOpen(true);
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-red-600/80 hover:bg-red-600 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                  Approve Selected
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  leftIcon={<XCircle className="w-3.5 h-3.5" />}
+                  onClick={() => setBulkNotesModalOpen(true)}
                 >
-                  <XCircle className="w-3.5 h-3.5" />
-                  <span>Reject Selected</span>
-                </button>
-
-                <button
-                  type="button"
+                  Reject Selected
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<Ban className="w-3.5 h-3.5" />}
                   onClick={() => handleExecuteBulkStatusUpdate('Suspended')}
-                  className="px-3 py-1.5 rounded-xl bg-purple-600/80 hover:bg-purple-600 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Ban className="w-3.5 h-3.5" />
-                  <span>Suspend Selected</span>
-                </button>
-
-                <button
-                  type="button"
+                  Suspend Selected
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<Archive className="w-3.5 h-3.5" />}
                   onClick={() => handleExecuteBulkStatusUpdate('Archived')}
-                  className="px-3 py-1.5 rounded-xl bg-neutral-700 hover:bg-neutral-600 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Archive className="w-3.5 h-3.5" />
-                  <span>Archive Selected</span>
-                </button>
-
-                <button
-                  type="button"
+                  Archive Selected
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  leftIcon={<Trash2 className="w-3.5 h-3.5" />}
                   onClick={openBulkDeleteModal}
-                  className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete Permanently</span>
-                </button>
-
-                <button
-                  type="button"
+                  Delete Permanently
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<Download className="w-3.5 h-3.5" />}
                   onClick={handleExportData}
-                  className="px-3 py-1.5 rounded-xl border border-[#404040] hover:bg-[#303030] text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Export Selected</span>
-                </button>
+                  Export Selected
+                </Button>
               </div>
-            </div>
+            </Card>
           )}
 
           {/* Filter Bar */}
-          <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(['All', 'Pending', 'Approved', 'Rejected', 'Suspended', 'Archived'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setStatusFilter(tab)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    statusFilter === tab
-                      ? 'bg-[#171717] text-white dark:bg-[#F5F5F5] dark:text-[#090909]'
-                      : 'bg-[#FAFAFA] dark:bg-[#1E1E1E] text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5]'
-                  }`}
-                >
-                  {tab}
-                  {tab === 'Pending' && overview.pendingApplications > 0 && (
-                    <span className="ml-1.5 px-1.5 py-0.2 rounded-full text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-400 font-bold">
-                      {overview.pendingApplications}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
+          <Card
+            padding="sm"
+            className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3"
+          >
+            <Tabs
+              variant="segmented"
+              ariaLabel="Filter affiliate partners by status"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              items={[
+                { id: 'All', label: 'All' },
+                {
+                  id: 'Pending',
+                  label: 'Pending',
+                  count: overview.pendingApplications > 0 ? overview.pendingApplications : undefined,
+                },
+                { id: 'Approved', label: 'Approved' },
+                { id: 'Rejected', label: 'Rejected' },
+                { id: 'Suspended', label: 'Suspended' },
+                { id: 'Archived', label: 'Archived' },
+              ]}
+            />
 
             <div className="flex items-center gap-2">
-              <div className="relative flex-1 sm:w-64">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#858585]" />
-                <input
-                  type="text"
+              <div className="flex-1 sm:w-64">
+                <SearchInput
                   placeholder="Search name, email, code..."
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#FAFAFA] dark:bg-[#1E1E1E] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
+                  onChange={setSearchQuery}
                 />
               </div>
-
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="icon"
                 onClick={handleExportData}
                 title="Export Data CSV"
-                className="p-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#1E1E1E] text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5] cursor-pointer"
+                aria-label="Export Data CSV"
               >
                 <Download className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="secondary"
+                size="icon"
                 onClick={fetchAffiliates}
                 title="Refresh List"
-                className="p-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#1E1E1E] text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5] cursor-pointer"
+                aria-label="Refresh List"
               >
                 <RefreshCw className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
-          </div>
+          </Card>
 
-          {/* Compact Table */}
-          <div className="rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-xs overflow-hidden">
-            {isLoadingPartners ? (
-              <div className="p-12 text-center flex flex-col items-center justify-center gap-2 text-[#858585]">
-                <Loader2 className="w-6 h-6 animate-spin" />
-                <span className="text-xs font-mono uppercase tracking-wider">Loading Partners...</span>
-              </div>
-            ) : affiliates.length === 0 ? (
-              <div className="p-12 text-center flex flex-col items-center justify-center gap-2 text-[#858585]">
-                <UserCheck className="w-8 h-8 opacity-40 mb-1" />
-                <div className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">No applications found</div>
-                <p className="text-xs text-[#666666] dark:text-[#A3A3A3] max-w-sm">
-                  {searchQuery
-                    ? 'No affiliate applications matched your search terms.'
-                    : 'No affiliate applications submitted under this status category yet.'}
-                </p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#FAFAFA] dark:bg-[#1A1A1A] border-b border-[#E2E2E2] dark:border-[#303030] text-[#858585] dark:text-[#737373] font-mono uppercase tracking-wider text-[11px]">
-                    <tr>
-                      <th className="py-3 px-3 w-10 text-center">
-                        <button
-                          type="button"
-                          onClick={handleToggleSelectAll}
-                          className="text-[#858585] hover:text-[#171717] dark:hover:text-white cursor-pointer"
-                        >
-                          {selectedAffiliateIds.length === affiliates.length && affiliates.length > 0 ? (
-                            <CheckSquare className="w-4 h-4 text-emerald-500" />
-                          ) : (
-                            <Square className="w-4 h-4" />
-                          )}
-                        </button>
-                      </th>
-                      <th className="py-3 px-4 font-semibold">Partner & Contact</th>
-                      <th className="py-3 px-4 font-semibold">Channel & Code</th>
-                      <th className="py-3 px-4 font-semibold">Status</th>
-                      <th className="py-3 px-4 font-semibold">Performance</th>
-                      <th className="py-3 px-4 text-right font-semibold">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E2E2E2] dark:divide-[#303030] text-[#171717] dark:text-[#F5F5F5]">
-                    {affiliates.map((aff) => {
-                      const isSelected = selectedAffiliateIds.includes(aff.id);
-                      return (
-                        <tr
-                          key={aff.id}
-                          className={`hover:bg-[#FAFAFA] dark:hover:bg-[#1A1A1A] transition-colors ${
-                            isSelected ? 'bg-[#171717]/5 dark:bg-[#F5F5F5]/5' : ''
-                          }`}
-                        >
-                          <td className="py-3.5 px-3 text-center">
+          {/* Partners Table / Mobile Cards */}
+          {isLoadingPartners ? (
+            <SkeletonTable rows={5} columns={5} />
+          ) : (
+            <Card padding="none" className="overflow-hidden">
+              {affiliates.length === 0 ? (
+                <EmptyState
+                  icon={<UserCheck className="w-5 h-5" />}
+                  title="No applications found"
+                  description={
+                    searchQuery
+                      ? 'No affiliate applications matched your search terms.'
+                      : 'No affiliate applications submitted under this status category yet.'
+                  }
+                />
+              ) : (
+                <>
+                  <div className="hidden lg:block overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                          <th className="py-3 px-3 w-10 text-center">
                             <button
                               type="button"
-                              onClick={() => handleToggleSelectRow(aff.id)}
-                              className="text-[#858585] hover:text-[#171717] dark:hover:text-white cursor-pointer"
+                              onClick={handleToggleSelectAll}
+                              className="text-[var(--portal-text-muted)] hover:text-[var(--portal-text)] cursor-pointer"
+                              aria-label="Select all affiliates"
                             >
-                              {isSelected ? (
+                              {selectedAffiliateIds.length === affiliates.length &&
+                              affiliates.length > 0 ? (
                                 <CheckSquare className="w-4 h-4 text-emerald-500" />
                               ) : (
                                 <Square className="w-4 h-4" />
                               )}
                             </button>
-                          </td>
-
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => openAffiliateDetail(aff, 'overview')}
-                                className="font-semibold text-xs sm:text-sm hover:underline text-left cursor-pointer text-[#171717] dark:text-[#F5F5F5]"
-                              >
-                                {aff.fullName}
-                              </button>
-                              {aff.businessName && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-[#858585]">
-                                  {aff.businessName}
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-[#858585] dark:text-[#737373] flex items-center gap-2 mt-0.5 font-mono">
-                              <span>{aff.email}</span>
-                              <span>·</span>
-                              <span>{aff.whatsapp}</span>
-                            </div>
-                          </td>
-
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium text-xs text-[#171717] dark:text-[#F5F5F5]">
-                                {aff.promotionalPlatform}
-                              </span>
-                              <span className="px-2 py-0.5 rounded-md bg-[#FAFAFA] dark:bg-[#1E1E1E] border border-[#E2E2E2] dark:border-[#303030] font-mono font-bold text-[11px]">
-                                {aff.referralCode}
-                              </span>
-                            </div>
-                            {aff.promotionalUrl && (
-                              <a
-                                href={aff.promotionalUrl.startsWith('http') ? aff.promotionalUrl : `https://${aff.promotionalUrl}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 mt-0.5 truncate max-w-[180px]"
-                              >
-                                <span className="truncate">{aff.promotionalUrl}</span>
-                                <ExternalLink className="w-3 h-3 shrink-0" />
-                              </a>
-                            )}
-                          </td>
-
-                          <td className="py-3.5 px-4">
-                            {getStatusBadge(aff.status)}
-                          </td>
-
-                          <td className="py-3.5 px-4 font-mono text-[11px]">
-                            <div className="flex items-center gap-3">
-                              <div>
-                                <span className="text-[#858585]">Clicks: </span>
-                                <span className="font-semibold">{aff.clicksCount || 0}</span>
-                              </div>
-                              <div>
-                                <span className="text-[#858585]">Leads: </span>
-                                <span className="font-semibold">{aff.referralsCount || 0}</span>
-                              </div>
-                              <div>
-                                <span className="text-[#858585]">Won: </span>
-                                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                                  {aff.convertedCount || 0}
-                                </span>
-                              </div>
-                            </div>
-                          </td>
-
-                          <td className="py-3.5 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => openAffiliateDetail(aff, 'overview')}
-                                title="View Dossier"
-                                className="px-2.5 py-1.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FFFFFF] dark:bg-[#1E1E1E] text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] hover:bg-[#FAFAFA] dark:hover:bg-[#252525] transition-colors cursor-pointer flex items-center gap-1"
-                              >
-                                <Eye className="w-3.5 h-3.5 text-[#858585]" />
-                                <span>Dossier</span>
-                              </button>
-
-                              {aff.status === 'Pending' && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateSingleStatus(aff.id, 'Approved')}
-                                  title="Approve Partner"
-                                  className="p-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                                >
-                                  <CheckCircle2 className="w-4 h-4" />
-                                </button>
-                              )}
-
-                              {aff.status === 'Approved' && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateSingleStatus(aff.id, 'Suspended')}
-                                  title="Suspend Partner"
-                                  className="p-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/20 cursor-pointer"
-                                >
-                                  <Ban className="w-4 h-4" />
-                                </button>
-                              )}
-
-                              {aff.status === 'Suspended' && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateSingleStatus(aff.id, 'Approved')}
-                                  title="Reactivate Partner"
-                                  className="p-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 cursor-pointer"
-                                >
-                                  <RotateCcw className="w-4 h-4" />
-                                </button>
-                              )}
-
-                              {aff.status !== 'Archived' ? (
-                                <button
-                                  type="button"
-                                  onClick={() => handleArchiveSingle(aff.id)}
-                                  title="Archive Partner"
-                                  className="p-1.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-[#858585] hover:text-[#171717] dark:hover:text-white cursor-pointer"
-                                >
-                                  <Archive className="w-4 h-4" />
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => handleRestoreSingle(aff.id)}
-                                  title="Restore Partner"
-                                  className="p-1.5 rounded-xl border border-blue-500/20 text-blue-600 hover:bg-blue-500/10 cursor-pointer"
-                                >
-                                  <RotateCcw className="w-4 h-4" />
-                                </button>
-                              )}
-
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteSingle(aff)}
-                                title="Delete Partner"
-                                className="p-1.5 rounded-xl border border-red-500/20 text-red-600 hover:bg-red-500/10 cursor-pointer"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </td>
+                          </th>
+                          <th className="py-3 px-4">Partner & Contact</th>
+                          <th className="py-3 px-4">Channel & Code</th>
+                          <th className="py-3 px-4">Status</th>
+                          <th className="py-3 px-4">Performance</th>
+                          <th className="py-3 px-5 text-right">Actions</th>
                         </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--portal-border)]">
+                        {affiliates.map((aff) => {
+                          const isSelected = selectedAffiliateIds.includes(aff.id);
+                          return (
+                            <tr
+                              key={aff.id}
+                              className={cn(
+                                'hover:bg-[var(--portal-surface-hover)]/45 transition-colors',
+                                isSelected && 'bg-[var(--portal-surface-subtle)]/70'
+                              )}
+                            >
+                              <td className="py-3.5 px-3 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleSelectRow(aff.id)}
+                                  className="text-[var(--portal-text-muted)] hover:text-[var(--portal-text)] cursor-pointer"
+                                  aria-label={`Select ${aff.fullName}`}
+                                >
+                                  {isSelected ? (
+                                    <CheckSquare className="w-4 h-4 text-emerald-500" />
+                                  ) : (
+                                    <Square className="w-4 h-4" />
+                                  )}
+                                </button>
+                              </td>
+
+                              <td className="py-3.5 px-4">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <button
+                                    type="button"
+                                    onClick={() => openAffiliateDetail(aff, 'overview')}
+                                    className="font-semibold text-sm hover:underline text-left cursor-pointer text-[var(--portal-text)]"
+                                  >
+                                    {aff.fullName}
+                                  </button>
+                                  {aff.businessName && (
+                                    <Badge tone="neutral" size="sm">
+                                      {aff.businessName}
+                                    </Badge>
+                                  )}
+                                </div>
+                                <div className="text-[11px] text-[var(--portal-text-muted)] flex items-center gap-2 mt-0.5 font-mono">
+                                  <span>{aff.email}</span>
+                                  <span>·</span>
+                                  <span>{aff.whatsapp}</span>
+                                </div>
+                              </td>
+
+                              <td className="py-3.5 px-4">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium text-xs text-[var(--portal-text)]">
+                                    {aff.promotionalPlatform}
+                                  </span>
+                                  <Badge tone="neutral" size="sm" className="font-mono font-bold">
+                                    {aff.referralCode}
+                                  </Badge>
+                                </div>
+                                {aff.promotionalUrl && (
+                                  <a
+                                    href={
+                                      aff.promotionalUrl.startsWith('http')
+                                        ? aff.promotionalUrl
+                                        : `https://${aff.promotionalUrl}`
+                                    }
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-[11px] text-[var(--portal-text-secondary)] hover:underline flex items-center gap-1 mt-0.5 truncate max-w-[200px]"
+                                  >
+                                    <span className="truncate">{aff.promotionalUrl}</span>
+                                    <ExternalLink className="w-3 h-3 shrink-0" />
+                                  </a>
+                                )}
+                              </td>
+
+                              <td className="py-3.5 px-4">{getStatusBadge(aff.status)}</td>
+
+                              <td className="py-3.5 px-4 font-mono tabular-nums text-[11px]">
+                                <div className="flex items-center gap-3">
+                                  <div>
+                                    <span className="text-[var(--portal-text-muted)]">Clicks: </span>
+                                    <span className="font-semibold text-[var(--portal-text)]">
+                                      {aff.clicksCount || 0}
+                                    </span>
+                                  </div>
+                                  <div>
+                                    <span className="text-[var(--portal-text-muted)]">Leads: </span>
+                                    <span className="font-semibold text-[var(--portal-text)]">
+                                      {aff.referralsCount || 0}
+                                    </span>
+                                  </div>
+                                  <div>
+                                    <span className="text-[var(--portal-text-muted)]">Won: </span>
+                                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                                      {aff.convertedCount || 0}
+                                    </span>
+                                  </div>
+                                </div>
+                              </td>
+
+                              <td className="py-3.5 px-5 text-right">
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    leftIcon={<Eye className="w-3.5 h-3.5" />}
+                                    onClick={() => openAffiliateDetail(aff, 'overview')}
+                                  >
+                                    Dossier
+                                  </Button>
+
+                                  {aff.status === 'Pending' && (
+                                    <Button
+                                      variant="primary"
+                                      size="icon"
+                                      onClick={() => handleUpdateSingleStatus(aff.id, 'Approved')}
+                                      title="Approve Partner"
+                                      aria-label={`Approve ${aff.fullName}`}
+                                    >
+                                      <CheckCircle2 className="w-4 h-4" />
+                                    </Button>
+                                  )}
+
+                                  {aff.status === 'Approved' && (
+                                    <Button
+                                      variant="secondary"
+                                      size="icon"
+                                      onClick={() => handleUpdateSingleStatus(aff.id, 'Suspended')}
+                                      title="Suspend Partner"
+                                      aria-label={`Suspend ${aff.fullName}`}
+                                    >
+                                      <Ban className="w-4 h-4" />
+                                    </Button>
+                                  )}
+
+                                  {aff.status === 'Suspended' && (
+                                    <Button
+                                      variant="secondary"
+                                      size="icon"
+                                      onClick={() => handleUpdateSingleStatus(aff.id, 'Approved')}
+                                      title="Reactivate Partner"
+                                      aria-label={`Reactivate ${aff.fullName}`}
+                                    >
+                                      <RotateCcw className="w-4 h-4" />
+                                    </Button>
+                                  )}
+
+                                  {aff.status !== 'Archived' ? (
+                                    <Button
+                                      variant="secondary"
+                                      size="icon"
+                                      onClick={() => handleArchiveSingle(aff.id)}
+                                      title="Archive Partner"
+                                      aria-label={`Archive ${aff.fullName}`}
+                                    >
+                                      <Archive className="w-4 h-4" />
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      variant="secondary"
+                                      size="icon"
+                                      onClick={() => handleRestoreSingle(aff.id)}
+                                      title="Restore Partner"
+                                      aria-label={`Restore ${aff.fullName}`}
+                                    >
+                                      <RotateCcw className="w-4 h-4" />
+                                    </Button>
+                                  )}
+
+                                  <Button
+                                    variant="danger"
+                                    size="icon"
+                                    onClick={() => handleDeleteSingle(aff)}
+                                    title="Delete Partner"
+                                    aria-label={`Delete ${aff.fullName}`}
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </Button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Mobile Stacked Cards */}
+                  <div className="lg:hidden divide-y divide-[var(--portal-border)]">
+                    {affiliates.map((aff) => {
+                      const isSelected = selectedAffiliateIds.includes(aff.id);
+                      return (
+                        <div key={aff.id} className="p-4 flex flex-col gap-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleSelectRow(aff.id)}
+                                className="mt-0.5 text-[var(--portal-text-muted)] cursor-pointer shrink-0"
+                                aria-label={`Select ${aff.fullName}`}
+                              >
+                                {isSelected ? (
+                                  <CheckSquare className="w-4 h-4 text-emerald-500" />
+                                ) : (
+                                  <Square className="w-4 h-4" />
+                                )}
+                              </button>
+                              <div className="min-w-0">
+                                <button
+                                  type="button"
+                                  onClick={() => openAffiliateDetail(aff, 'overview')}
+                                  className="text-sm font-semibold text-[var(--portal-text)] hover:underline text-left truncate block"
+                                >
+                                  {aff.fullName}
+                                </button>
+                                <div className="text-[11px] font-mono text-[var(--portal-text-muted)] truncate">
+                                  {aff.email} · {aff.referralCode}
+                                </div>
+                              </div>
+                            </div>
+                            {getStatusBadge(aff.status)}
+                          </div>
+
+                          <div className="flex items-center gap-4 text-[11px] font-mono tabular-nums text-[var(--portal-text-secondary)]">
+                            <span>Clicks: {aff.clicksCount || 0}</span>
+                            <span>Leads: {aff.referralsCount || 0}</span>
+                            <span className="text-emerald-600 dark:text-emerald-400">
+                              Won: {aff.convertedCount || 0}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              leftIcon={<Eye className="w-3.5 h-3.5" />}
+                              onClick={() => openAffiliateDetail(aff, 'overview')}
+                            >
+                              Dossier
+                            </Button>
+                            {aff.status === 'Pending' && (
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                onClick={() => handleUpdateSingleStatus(aff.id, 'Approved')}
+                              >
+                                Approve
+                              </Button>
+                            )}
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              onClick={() => handleDeleteSingle(aff)}
+                            >
+                              Delete
+                            </Button>
+                          </div>
+                        </div>
                       );
                     })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+                  </div>
+                </>
+              )}
+            </Card>
+          )}
         </div>
       )}
 
       {/* TAB 2: COMMISSIONS LEDGER */}
       {activeTab === 'commissions' && (
-        <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(['All', 'Pending', 'Approved', 'Paid', 'Disputed', 'Reversed'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setCommissionStatusFilter(tab)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    commissionStatusFilter === tab
-                      ? 'bg-[#171717] text-white dark:bg-[#F5F5F5] dark:text-[#090909]'
-                      : 'bg-[#FAFAFA] dark:bg-[#1E1E1E] text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5]'
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
-            </div>
+        <div className="flex flex-col gap-4">
+          <Card padding="sm" className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <Tabs
+              variant="segmented"
+              ariaLabel="Filter commissions by status"
+              value={commissionStatusFilter}
+              onChange={setCommissionStatusFilter}
+              items={[
+                { id: 'All', label: 'All' },
+                { id: 'Pending', label: 'Pending' },
+                { id: 'Approved', label: 'Approved' },
+                { id: 'Paid', label: 'Paid' },
+                { id: 'Disputed', label: 'Disputed' },
+                { id: 'Reversed', label: 'Reversed' },
+              ]}
+            />
 
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="icon"
               onClick={fetchCommissions}
-              className="p-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#1E1E1E] text-[#666666] dark:text-[#A3A3A3] hover:text-[#171717] dark:hover:text-[#F5F5F5] cursor-pointer self-end sm:self-auto"
+              title="Refresh Commissions"
+              aria-label="Refresh Commissions"
+              className="self-end sm:self-auto"
             >
               <RefreshCw className="w-4 h-4" />
-            </button>
-          </div>
+            </Button>
+          </Card>
 
-          <div className="rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-xs overflow-hidden">
-            {isLoadingCommissions ? (
-              <div className="p-12 text-center flex flex-col items-center justify-center gap-2 text-[#858585]">
-                <Loader2 className="w-6 h-6 animate-spin" />
-                <span className="text-xs font-mono uppercase tracking-wider">Loading Commissions...</span>
-              </div>
-            ) : commissions.length === 0 ? (
-              <div className="p-12 text-center flex flex-col items-center justify-center gap-2 text-[#858585]">
-                <Percent className="w-8 h-8 opacity-40 mb-1" />
-                <div className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">No commissions recorded</div>
-                <p className="text-xs text-[#666666] dark:text-[#A3A3A3] max-w-sm">
-                  Commissions are automatically calculated at 20% on qualifying client payments excluding VAT.
-                </p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#FAFAFA] dark:bg-[#1A1A1A] border-b border-[#E2E2E2] dark:border-[#303030] text-[#858585] dark:text-[#737373] font-mono uppercase tracking-wider text-[11px]">
-                    <tr>
-                      <th className="py-3 px-4 font-semibold">Affiliate Partner</th>
-                      <th className="py-3 px-4 font-semibold">Payment / Invoice</th>
-                      <th className="py-3 px-4 font-semibold">Qualifying Net</th>
-                      <th className="py-3 px-4 font-semibold">Rate</th>
-                      <th className="py-3 px-4 font-semibold">Commission</th>
-                      <th className="py-3 px-4 font-semibold">Status</th>
-                      <th className="py-3 px-4 font-semibold">Date</th>
-                      <th className="py-3 px-4 text-right font-semibold">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E2E2E2] dark:divide-[#303030] text-[#171717] dark:text-[#F5F5F5]">
+          {isLoadingCommissions ? (
+            <SkeletonTable rows={5} columns={7} />
+          ) : (
+            <Card padding="none" className="overflow-hidden">
+              {commissions.length === 0 ? (
+                <EmptyState
+                  icon={<Percent className="w-5 h-5" />}
+                  title="No commissions recorded"
+                  description="Commissions are automatically calculated on qualifying client payments excluding VAT."
+                />
+              ) : (
+                <>
+                  <div className="hidden lg:block overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                          <th className="py-3 px-5">Affiliate Partner</th>
+                          <th className="py-3 px-4">Payment / Invoice</th>
+                          <th className="py-3 px-4">Qualifying Net</th>
+                          <th className="py-3 px-4">Rate</th>
+                          <th className="py-3 px-4">Commission</th>
+                          <th className="py-3 px-4">Status</th>
+                          <th className="py-3 px-4">Date</th>
+                          <th className="py-3 px-5 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--portal-border)]">
+                        {commissions.map((comm) => (
+                          <tr
+                            key={comm.id}
+                            className="hover:bg-[var(--portal-surface-hover)]/45 transition-colors"
+                          >
+                            <td className="py-3.5 px-5">
+                              <div className="font-semibold text-[var(--portal-text)]">
+                                {comm.affiliateName || 'Partner'}
+                              </div>
+                              <div className="text-[11px] font-mono text-[var(--portal-text-muted)]">
+                                {comm.affiliateEmail}
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4 font-mono tabular-nums text-[11px] text-[var(--portal-text)]">
+                              <div>
+                                R{' '}
+                                {(comm.paymentAmountCents / 100).toLocaleString(undefined, {
+                                  minimumFractionDigits: 2,
+                                })}{' '}
+                                incl. VAT
+                              </div>
+                              <div className="text-[var(--portal-text-muted)]">
+                                {comm.paymentId ? `Pay #${comm.paymentId.slice(0, 8)}` : 'Initial'}
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4 font-mono tabular-nums text-[11px] text-[var(--portal-text)]">
+                              R{' '}
+                              {(comm.qualifyingAmountCents / 100).toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                              })}
+                              <div className="text-[10px] text-[var(--portal-text-muted)]">
+                                Excl. {comm.vatRatePercent}% VAT
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4 font-mono tabular-nums text-[11px] font-semibold text-[var(--portal-text)]">
+                              {comm.commissionRatePercent}%
+                            </td>
+                            <td className="py-3.5 px-4 font-mono tabular-nums text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                              R{' '}
+                              {(comm.commissionAmountCents / 100).toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                              })}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              {getStatusBadge(comm.status)}
+                              {comm.disputeReason && (
+                                <div
+                                  className="text-[10px] text-rose-600 dark:text-rose-400 mt-1 max-w-[160px] truncate"
+                                  title={comm.disputeReason}
+                                >
+                                  {comm.disputeReason}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4 text-[11px] font-mono tabular-nums text-[var(--portal-text-muted)] whitespace-nowrap">
+                              {new Date(comm.createdAt).toLocaleDateString()}
+                            </td>
+                            <td className="py-3.5 px-5 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {comm.status === 'Pending' && (
+                                  <Button
+                                    variant="primary"
+                                    size="sm"
+                                    onClick={() =>
+                                      handleCommissionStatusChange(comm.id, 'Approved')
+                                    }
+                                  >
+                                    Approve
+                                  </Button>
+                                )}
+                                {comm.status !== 'Paid' && comm.status !== 'Reversed' && (
+                                  <Button
+                                    variant="danger"
+                                    size="sm"
+                                    onClick={() => {
+                                      setSelectedCommissionForAction(comm);
+                                      setCommissionActionModal('dispute');
+                                    }}
+                                  >
+                                    Reject
+                                  </Button>
+                                )}
+                                {comm.status === 'Approved' && (
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={() => {
+                                      setSelectedCommissionForAction(comm);
+                                      setCommissionActionModal('reverse');
+                                    }}
+                                  >
+                                    Reverse
+                                  </Button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Mobile Stacked Cards */}
+                  <div className="lg:hidden divide-y divide-[var(--portal-border)]">
                     {commissions.map((comm) => (
-                      <tr key={comm.id} className="hover:bg-[#FAFAFA] dark:hover:bg-[#1A1A1A] transition-colors">
-                        <td className="py-3.5 px-4">
-                          <div className="font-semibold">{comm.affiliateName || 'Partner'}</div>
-                          <div className="text-[11px] font-mono text-[#858585]">{comm.affiliateEmail}</div>
-                        </td>
-                        <td className="py-3.5 px-4 font-mono text-[11px]">
-                          <div>R {(comm.paymentAmountCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })} incl. VAT</div>
-                          <div className="text-[#858585]">{comm.paymentId ? `Pay #${comm.paymentId.slice(0, 8)}` : 'Initial'}</div>
-                        </td>
-                        <td className="py-3.5 px-4 font-mono text-[11px]">
-                          R {(comm.qualifyingAmountCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          <div className="text-[10px] text-[#858585]">Excl. {comm.vatRatePercent}% VAT</div>
-                        </td>
-                        <td className="py-3.5 px-4 font-mono text-[11px] font-bold">
-                          {comm.commissionRatePercent}%
-                        </td>
-                        <td className="py-3.5 px-4 font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                          R {(comm.commissionAmountCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                        </td>
-                        <td className="py-3.5 px-4">
-                          {getStatusBadge(comm.status)}
-                          {comm.disputeReason && (
-                            <div className="text-[10px] text-red-500 mt-0.5 max-w-[150px] truncate" title={comm.disputeReason}>
-                              {comm.disputeReason}
+                      <div key={comm.id} className="p-4 flex flex-col gap-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="text-sm font-semibold text-[var(--portal-text)]">
+                              {comm.affiliateName || 'Partner'}
                             </div>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 text-[11px] font-mono text-[#858585] whitespace-nowrap">
-                          {new Date(comm.createdAt).toLocaleDateString()}
-                        </td>
-                        <td className="py-3.5 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {comm.status === 'Pending' && (
-                              <button
-                                type="button"
-                                onClick={() => handleCommissionStatusChange(comm.id, 'Approved')}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition-colors cursor-pointer"
-                              >
-                                Approve
-                              </button>
-                            )}
-                            {comm.status !== 'Paid' && comm.status !== 'Reversed' && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedCommissionForAction(comm);
-                                  setCommissionActionModal('dispute');
-                                }}
-                                className="px-2.5 py-1 rounded-lg border border-red-500/30 text-red-600 hover:bg-red-500/10 text-[11px] font-semibold transition-colors cursor-pointer"
-                              >
-                                Reject
-                              </button>
-                            )}
-                            {comm.status === 'Approved' && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedCommissionForAction(comm);
-                                  setCommissionActionModal('reverse');
-                                }}
-                                className="px-2.5 py-1 rounded-lg border border-[#E2E2E2] dark:border-[#303030] text-[#858585] hover:text-[#171717] dark:hover:text-white text-[11px] font-semibold transition-colors cursor-pointer"
-                              >
-                                Reverse
-                              </button>
-                            )}
+                            <div className="text-[11px] font-mono text-[var(--portal-text-muted)]">
+                              {comm.affiliateEmail}
+                            </div>
                           </div>
-                        </td>
-                      </tr>
+                          {getStatusBadge(comm.status)}
+                        </div>
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-mono text-[var(--portal-text-secondary)]">
+                            Net R {(comm.qualifyingAmountCents / 100).toLocaleString()} ({comm.commissionRatePercent}%)
+                          </span>
+                          <span className="font-mono font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                            R{' '}
+                            {(comm.commissionAmountCents / 100).toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                            })}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {comm.status === 'Pending' && (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => handleCommissionStatusChange(comm.id, 'Approved')}
+                            >
+                              Approve
+                            </Button>
+                          )}
+                          {comm.status !== 'Paid' && comm.status !== 'Reversed' && (
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedCommissionForAction(comm);
+                                setCommissionActionModal('dispute');
+                              }}
+                            >
+                              Reject
+                            </Button>
+                          )}
+                          {comm.status === 'Approved' && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedCommissionForAction(comm);
+                                setCommissionActionModal('reverse');
+                              }}
+                            >
+                              Reverse
+                            </Button>
+                          )}
+                        </div>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+                  </div>
+                </>
+              )}
+            </Card>
+          )}
         </div>
       )}
 
       {/* TAB 3: EFT PAYOUTS RUNNER */}
       {activeTab === 'payouts' && (
-        <div className="space-y-6">
-          <div className="p-6 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-xs space-y-6">
-            <div>
-              <h3 className="text-base font-bold text-[#171717] dark:text-[#F5F5F5] flex items-center gap-2">
-                <CreditCard className="w-5 h-5 text-emerald-500" />
-                <span>Manual South African EFT Payout Runner</span>
-              </h3>
-              <p className="text-xs text-[#666666] dark:text-[#A3A3A3] mt-1 max-w-2xl">
-                Select an approved affiliate partner to view their unpaid approved commissions. Confirm their South African EFT banking details, select line items to settle, enter the bank payment confirmation reference, and record the payout atomically.
-              </p>
+        <Card padding="lg" className="flex flex-col gap-6">
+          <div>
+            <div className="flex items-center gap-2">
+              <CreditCard className="w-4 h-4 text-[var(--portal-text-muted)]" />
+              <CardTitle>Manual South African EFT Payout Runner</CardTitle>
             </div>
+            <CardDescription className="mt-1 max-w-2xl">
+              Select an approved affiliate partner to view their unpaid approved commissions. Confirm their South African EFT banking details, select line items to settle, enter the bank payment confirmation reference, and record the payout atomically.
+            </CardDescription>
+          </div>
 
-            {/* Step 1: Select Affiliate */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-mono uppercase font-semibold text-[#858585] dark:text-[#737373] mb-2">
-                  Select Affiliate Partner
-                </label>
-                <select
-                  value={selectedPayoutAffiliateId}
-                  onChange={(e) => {
-                    setSelectedPayoutAffiliateId(e.target.value);
-                    setSelectedCommissionIds([]);
-                  }}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
-                >
-                  <option value="">-- Choose an approved partner --</option>
-                  {affiliates
-                    .filter((a) => a.status === 'Approved')
-                    .map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.fullName} ({a.email}) - {a.referralCode}
-                      </option>
-                    ))}
-                </select>
-              </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Field label="Select Affiliate Partner">
+              <Select
+                value={selectedPayoutAffiliateId}
+                onChange={(e) => {
+                  setSelectedPayoutAffiliateId(e.target.value);
+                  setSelectedCommissionIds([]);
+                }}
+              >
+                <option value="">-- Choose an approved partner --</option>
+                {affiliates
+                  .filter((a) => a.status === 'Approved')
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.fullName} ({a.email}) - {a.referralCode}
+                    </option>
+                  ))}
+              </Select>
+            </Field>
 
-              {/* Step 2: EFT Banking Details Preview */}
-              <div>
-                <label className="block text-xs font-mono uppercase font-semibold text-[#858585] dark:text-[#737373] mb-2">
-                  EFT Banking Details (POPIA Compliant)
-                </label>
-                {selectedAffiliateForPayout ? (
-                  selectedAffiliateForPayout.payoutDetails?.bankName ? (
-                    <div className="p-3.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                          {selectedAffiliateForPayout.payoutDetails.bankName}
-                        </span>
-                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                          {selectedAffiliateForPayout.payoutDetails.accountType}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-[#666666] dark:text-[#A3A3A3] flex items-center justify-between">
-                        <span>Holder: {selectedAffiliateForPayout.payoutDetails.accountHolder}</span>
-                        <span>Branch: {selectedAffiliateForPayout.payoutDetails.branchCode}</span>
-                      </div>
-                      <div className="font-mono text-xs text-[#171717] dark:text-[#F5F5F5] pt-0.5">
-                        Acc: {selectedAffiliateForPayout.payoutDetails.accountNumberMasked || selectedAffiliateForPayout.payoutDetails.accountNumber}
-                      </div>
+            <Field label="EFT Banking Details (POPIA Compliant)">
+              {selectedAffiliateForPayout ? (
+                selectedAffiliateForPayout.payoutDetails?.bankName ? (
+                  <Card surface="subtle" padding="sm" className="text-xs space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[var(--portal-text)]">
+                        {selectedAffiliateForPayout.payoutDetails.bankName}
+                      </span>
+                      <Badge tone="success" size="sm" className="font-mono">
+                        {selectedAffiliateForPayout.payoutDetails.accountType}
+                      </Badge>
                     </div>
-                  ) : (
-                    <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2">
-                      <AlertTriangle className="w-4 h-4 shrink-0" />
-                      <span>Partner has not yet saved EFT banking details in their portal.</span>
+                    <div className="text-[11px] text-[var(--portal-text-secondary)] flex items-center justify-between">
+                      <span>Holder: {selectedAffiliateForPayout.payoutDetails.accountHolder}</span>
+                      <span>Branch: {selectedAffiliateForPayout.payoutDetails.branchCode}</span>
                     </div>
-                  )
+                    <div className="font-mono text-xs text-[var(--portal-text)] pt-0.5">
+                      Acc:{' '}
+                      {selectedAffiliateForPayout.payoutDetails.accountNumberMasked ||
+                        selectedAffiliateForPayout.payoutDetails.accountNumber}
+                    </div>
+                  </Card>
                 ) : (
-                  <div className="p-3.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#858585]">
-                    Select a partner above to verify bank credentials.
-                  </div>
+                  <NoticeBanner
+                    tone="warning"
+                    message="Partner has not yet saved EFT banking details in their portal."
+                  />
+                )
+              ) : (
+                <Card surface="subtle" padding="sm" className="text-xs text-[var(--portal-text-muted)]">
+                  Select a partner above to verify bank credentials.
+                </Card>
+              )}
+            </Field>
+          </div>
+
+          {selectedPayoutAffiliateId && (
+            <div className="space-y-3 pt-2">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                  Eligible Approved Commissions ({eligibleCommissionsForSelectedAffiliate.length})
+                </h4>
+                {eligibleCommissionsForSelectedAffiliate.length > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleToggleSelectAllCommissions}
+                    leftIcon={
+                      selectedCommissionIds.length ===
+                      eligibleCommissionsForSelectedAffiliate.length ? (
+                        <Square className="w-3.5 h-3.5" />
+                      ) : (
+                        <CheckSquare className="w-3.5 h-3.5" />
+                      )
+                    }
+                  >
+                    {selectedCommissionIds.length ===
+                    eligibleCommissionsForSelectedAffiliate.length
+                      ? 'Deselect All'
+                      : 'Select All'}
+                  </Button>
                 )}
               </div>
-            </div>
 
-            {/* Step 3: Commission Selection */}
-            {selectedPayoutAffiliateId && (
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-mono uppercase font-bold text-[#858585] dark:text-[#737373]">
-                    Eligible Approved Commissions ({eligibleCommissionsForSelectedAffiliate.length})
-                  </h4>
-                  {eligibleCommissionsForSelectedAffiliate.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleToggleSelectAllCommissions}
-                      className="text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
-                    >
-                      {selectedCommissionIds.length === eligibleCommissionsForSelectedAffiliate.length ? (
-                        <>
-                          <Square className="w-3.5 h-3.5" />
-                          <span>Deselect All</span>
-                        </>
-                      ) : (
-                        <>
-                          <CheckSquare className="w-3.5 h-3.5" />
-                          <span>Select All</span>
-                        </>
-                      )}
-                    </button>
-                  )}
-                </div>
-
-                {eligibleCommissionsForSelectedAffiliate.length === 0 ? (
-                  <div className="p-6 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#858585] text-center">
-                    This partner has no approved unpaid commissions at this time. Commissions must be approved in the Commissions Ledger first.
-                  </div>
-                ) : (
-                  <div className="space-y-2 max-h-60 overflow-y-auto">
-                    {eligibleCommissionsForSelectedAffiliate.map((comm) => {
-                      const isSelected = selectedCommissionIds.includes(comm.id);
-                      return (
-                        <div
-                          key={comm.id}
-                          onClick={() => handleToggleSelectCommission(comm.id)}
-                          className={`p-3 rounded-xl border text-xs flex items-center justify-between cursor-pointer transition-colors ${
-                            isSelected
-                              ? 'bg-[#171717]/5 dark:bg-[#F5F5F5]/10 border-[#171717] dark:border-[#F5F5F5]'
-                              : 'bg-[#FAFAFA] dark:bg-[#1A1A1A] border-[#E2E2E2] dark:border-[#303030]'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className="text-[#171717] dark:text-[#F5F5F5]">
-                              {isSelected ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 opacity-50" />}
+              {eligibleCommissionsForSelectedAffiliate.length === 0 ? (
+                <Card surface="subtle" padding="md" className="text-xs text-[var(--portal-text-muted)] text-center">
+                  This partner has no approved unpaid commissions at this time. Commissions must be approved in the Commissions Ledger first.
+                </Card>
+              ) : (
+                <div className="space-y-2 max-h-60 overflow-y-auto">
+                  {eligibleCommissionsForSelectedAffiliate.map((comm) => {
+                    const isSelected = selectedCommissionIds.includes(comm.id);
+                    return (
+                      <button
+                        key={comm.id}
+                        type="button"
+                        onClick={() => handleToggleSelectCommission(comm.id)}
+                        className={cn(
+                          'w-full text-left p-3 rounded-lg border text-xs flex items-center justify-between cursor-pointer transition-colors',
+                          isSelected
+                            ? 'bg-[var(--portal-surface-subtle)] border-[var(--portal-border-strong)] border-l-2 border-l-[#FF5A1F]'
+                            : 'bg-[var(--portal-surface)] border-[var(--portal-border)] hover:bg-[var(--portal-surface-hover)]/45'
+                        )}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="text-[var(--portal-text)]">
+                            {isSelected ? (
+                              <CheckSquare className="w-4 h-4 text-emerald-500" />
+                            ) : (
+                              <Square className="w-4 h-4 text-[var(--portal-text-muted)]" />
+                            )}
+                          </span>
+                          <div>
+                            <div className="font-semibold text-[var(--portal-text)]">
+                              Commission on Payment R{' '}
+                              {(comm.paymentAmountCents / 100).toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                              })}
                             </div>
-                            <div>
-                              <div className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                                Commission on Payment R {(comm.paymentAmountCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </div>
-                              <div className="text-[11px] text-[#858585] font-mono">
-                                Approved on {comm.approvedAt ? new Date(comm.approvedAt).toLocaleDateString() : 'N/A'} · ID: {comm.id.slice(0, 8)}
-                              </div>
+                            <div className="text-[11px] text-[var(--portal-text-muted)] font-mono">
+                              Approved on{' '}
+                              {comm.approvedAt
+                                ? new Date(comm.approvedAt).toLocaleDateString()
+                                : 'N/A'}{' '}
+                              · ID: {comm.id.slice(0, 8)}
                             </div>
-                          </div>
-                          <div className="font-mono font-bold text-sm text-emerald-600 dark:text-emerald-400">
-                            R {(comm.commissionAmountCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
+                        <div className="font-mono tabular-nums font-bold text-sm text-emerald-600 dark:text-emerald-400">
+                          R{' '}
+                          {(comm.commissionAmountCents / 100).toLocaleString(undefined, {
+                            minimumFractionDigits: 2,
+                          })}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
-            {/* Step 4: Bank Payment Reference & Execution */}
-            {selectedPayoutAffiliateId && (
-              <div className="pt-4 border-t border-[#E2E2E2] dark:border-[#303030] space-y-4">
+              <div className="pt-4 border-t border-[var(--portal-border)] space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-mono uppercase font-semibold text-[#858585] dark:text-[#737373] mb-1">
-                      Bank Payment Reference <span className="text-red-500">*</span>
-                    </label>
-                    <input
+                  <Field
+                    label="Bank Payment Reference"
+                    required
+                    hint="The official bank statement transaction reference provided during the bank EFT transfer."
+                  >
+                    <Input
                       type="text"
                       placeholder="e.g. AVIO-EFT-202611-001"
                       value={bankReferenceInput}
                       onChange={(e) => setBankReferenceInput(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs font-mono text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
+                      className="font-mono"
                     />
-                    <span className="text-[10px] text-[#858585] mt-1 block">
-                      The official bank statement transaction reference provided during the bank EFT transfer.
-                    </span>
-                  </div>
+                  </Field>
 
-                  <div>
-                    <label className="block text-xs font-mono uppercase font-semibold text-[#858585] dark:text-[#737373] mb-1">
-                      Internal Accounting Notes (Optional)
-                    </label>
-                    <input
+                  <Field label="Internal Accounting Notes (Optional)">
+                    <Input
                       type="text"
                       placeholder="e.g. Monthly Affiliate EFT Settlement"
                       value={payoutNotesInput}
                       onChange={(e) => setPayoutNotesInput(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
                     />
-                  </div>
+                  </Field>
                 </div>
 
-                {/* Total and Process button */}
-                <div className="p-4 rounded-xl bg-[#FAFAFA] dark:bg-[#1E1E1E] border border-[#E2E2E2] dark:border-[#303030] flex flex-col sm:flex-row items-center justify-between gap-4">
+                <Card
+                  surface="subtle"
+                  padding="sm"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
                   <div>
-                    <div className="text-[11px] font-mono uppercase text-[#858585]">Total Payout Amount</div>
-                    <div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                      R {(totalSelectedPayoutCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    <div className="text-[11px] uppercase tracking-wider text-[var(--portal-text-muted)]">
+                      Total Payout Amount
                     </div>
-                    <div className="text-[11px] text-[#858585]">
+                    <div className="text-2xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                      R{' '}
+                      {(totalSelectedPayoutCents / 100).toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                      })}
+                    </div>
+                    <div className="text-[11px] text-[var(--portal-text-secondary)]">
                       {selectedCommissionIds.length} commission item(s) selected
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={isExecutingPayout || selectedCommissionIds.length === 0 || !bankReferenceInput.trim()}
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    isLoading={isExecutingPayout}
+                    disabled={
+                      isExecutingPayout ||
+                      selectedCommissionIds.length === 0 ||
+                      !bankReferenceInput.trim()
+                    }
                     onClick={handleExecutePayout}
-                    className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#171717] hover:bg-[#303030] dark:bg-[#F5F5F5] dark:hover:bg-[#E2E2E2] text-white dark:text-[#090909] text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    leftIcon={<CheckCircle2 className="w-4 h-4" />}
                   >
-                    {isExecutingPayout ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Recording Payout...</span>
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>Record EFT Settlement</span>
-                      </>
-                    )}
-                  </button>
-                </div>
+                    {isExecutingPayout ? 'Recording Payout...' : 'Record EFT Settlement'}
+                  </Button>
+                </Card>
               </div>
-            )}
-          </div>
-        </div>
+            </div>
+          )}
+        </Card>
       )}
 
       {/* TAB 4: PROGRAMME SETTINGS */}
       {activeTab === 'settings' && (
         <div className="max-w-2xl">
-          <form
-            onSubmit={handleSaveSettings}
-            className="p-6 rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-xs space-y-6"
-          >
-            <div>
-              <h3 className="text-base font-bold text-[#171717] dark:text-[#F5F5F5] flex items-center gap-2">
-                <Settings className="w-5 h-5 text-blue-500" />
-                <span>Affiliate Programme Policy & Settings</span>
-              </h3>
-              <p className="text-xs text-[#666666] dark:text-[#A3A3A3] mt-1">
-                Configure global affiliate programme rates and attribution rules. Changes are audited server-side.
-              </p>
-            </div>
-
-            {/* Toggle Programme Status */}
-            <div className="p-4 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] flex items-center justify-between">
-              <div>
-                <div className="text-xs font-bold text-[#171717] dark:text-[#F5F5F5]">
-                  Affiliate Programme Status
+          {isLoadingSettings ? (
+            <SkeletonCard rows={4} />
+          ) : (
+            <Card padding="lg">
+              <form onSubmit={handleSaveSettings} className="space-y-5">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Settings className="w-4 h-4 text-[var(--portal-text-muted)]" />
+                    <CardTitle>Affiliate Programme Policy & Settings</CardTitle>
+                  </div>
+                  <CardDescription className="mt-1">
+                    Configure global affiliate programme rates and attribution rules. Changes are audited server-side.
+                  </CardDescription>
                 </div>
-                <div className="text-[11px] text-[#858585]">
-                  When disabled, new referral link clicks and attribution cookie drops are paused.
+
+                <label className="p-4 rounded-lg bg-[var(--portal-surface-subtle)] border border-[var(--portal-border)] flex items-center justify-between gap-4 cursor-pointer">
+                  <div>
+                    <div className="text-xs font-semibold text-[var(--portal-text)]">
+                      Affiliate Programme Status
+                    </div>
+                    <div className="text-[11px] text-[var(--portal-text-secondary)]">
+                      When disabled, new referral link clicks and attribution cookie drops are paused.
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={settings.programmeEnabled}
+                    onChange={(e) =>
+                      setSettings({ ...settings, programmeEnabled: e.target.checked })
+                    }
+                    className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
+                  />
+                </label>
+
+                <Field
+                  label="Standard Commission Rate (%)"
+                  hint="Applied to qualifying invoice payments excluding applicable VAT. Default: 20%."
+                >
+                  <Input
+                    type="number"
+                    min="1"
+                    max="50"
+                    step="1"
+                    value={settings.commissionRatePercent}
+                    onChange={(e) =>
+                      setSettings({ ...settings, commissionRatePercent: Number(e.target.value) })
+                    }
+                    className="w-36 font-mono tabular-nums"
+                  />
+                </Field>
+
+                <Field
+                  label="Attribution Window (Days)"
+                  hint="Referral cookie attribution duration from first visitor link click. Default: 30 days."
+                >
+                  <Input
+                    type="number"
+                    min="1"
+                    max="365"
+                    step="1"
+                    value={settings.attributionWindowDays}
+                    onChange={(e) =>
+                      setSettings({ ...settings, attributionWindowDays: Number(e.target.value) })
+                    }
+                    className="w-36 font-mono tabular-nums"
+                  />
+                </Field>
+
+                <div className="pt-2 flex justify-end">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="lg"
+                    isLoading={isSavingSettings}
+                    leftIcon={<Check className="w-4 h-4" />}
+                  >
+                    {isSavingSettings ? 'Saving Settings...' : 'Save Programme Settings'}
+                  </Button>
                 </div>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settings.programmeEnabled}
-                  onChange={(e) => setSettings({ ...settings, programmeEnabled: e.target.checked })}
-                  className="sr-only peer"
-                />
-                <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer dark:bg-neutral-800 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-emerald-600"></div>
-              </label>
-            </div>
-
-            {/* Commission Rate */}
-            <div>
-              <label className="block text-xs font-mono uppercase font-semibold text-[#858585] dark:text-[#737373] mb-1">
-                Standard Commission Rate (%)
-              </label>
-              <div className="flex items-center gap-3">
-                <input
-                  type="number"
-                  min="1"
-                  max="50"
-                  step="1"
-                  value={settings.commissionRatePercent}
-                  onChange={(e) => setSettings({ ...settings, commissionRatePercent: Number(e.target.value) })}
-                  className="w-32 px-3.5 py-2 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs font-mono font-bold text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
-                />
-                <span className="text-xs text-[#858585]">
-                  Applied to qualifying invoice payments excluding applicable VAT. Default: 20%.
-                </span>
-              </div>
-            </div>
-
-            {/* Attribution Window */}
-            <div>
-              <label className="block text-xs font-mono uppercase font-semibold text-[#858585] dark:text-[#737373] mb-1">
-                Attribution Window (Days)
-              </label>
-              <div className="flex items-center gap-3">
-                <input
-                  type="number"
-                  min="1"
-                  max="365"
-                  step="1"
-                  value={settings.attributionWindowDays}
-                  onChange={(e) => setSettings({ ...settings, attributionWindowDays: Number(e.target.value) })}
-                  className="w-32 px-3.5 py-2 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs font-mono font-bold text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
-                />
-                <span className="text-xs text-[#858585]">
-                  Referral cookie attribution duration from first visitor link click. Default: 30 days.
-                </span>
-              </div>
-            </div>
-
-            <div className="pt-2 flex justify-end">
-              <button
-                type="submit"
-                disabled={isSavingSettings}
-                className="px-6 py-2.5 rounded-xl bg-[#171717] hover:bg-[#303030] dark:bg-[#F5F5F5] dark:hover:bg-[#E2E2E2] text-white dark:text-[#090909] text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                {isSavingSettings ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Saving Settings...</span>
-                  </>
-                ) : (
-                  <>
-                    <Check className="w-4 h-4" />
-                    <span>Save Programme Settings</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
+              </form>
+            </Card>
+          )}
         </div>
       )}
 
-      {/* MODAL: DETAILED AFFILIATE PROFILE & DOSSIER (5 TABS) */}
-      {selectedAffiliate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-3xl max-h-[90vh] rounded-3xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            {/* Modal Header */}
-            <div className="p-6 border-b border-[#E2E2E2] dark:border-[#303030] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono uppercase tracking-wider text-[#858585] dark:text-[#737373]">
-                    Partner Dossier
-                  </span>
-                  {getStatusBadge(selectedAffiliate.status)}
-                </div>
-                <h3 className="text-xl font-bold text-[#171717] dark:text-[#F5F5F5] mt-1 flex items-center gap-2">
-                  <span>{selectedAffiliate.fullName}</span>
-                  {selectedAffiliate.businessName && (
-                    <span className="text-xs font-normal text-[#858585]">
-                      ({selectedAffiliate.businessName})
-                    </span>
-                  )}
-                </h3>
-              </div>
-
-              <div className="flex items-center gap-2">
+      {/* MODAL: DETAILED AFFILIATE PROFILE & DOSSIER */}
+      <Modal
+        open={Boolean(selectedAffiliate)}
+        onClose={() => setSelectedAffiliate(null)}
+        size="lg"
+        title={
+          selectedAffiliate ? (
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span>{selectedAffiliate.fullName}</span>
+              {selectedAffiliate.businessName && (
+                <span className="text-xs font-normal text-[var(--portal-text-muted)]">
+                  ({selectedAffiliate.businessName})
+                </span>
+              )}
+              {getStatusBadge(selectedAffiliate.status)}
+            </div>
+          ) : (
+            ''
+          )
+        }
+        description={
+          selectedAffiliate ? (
+            <span className="font-mono text-[11px]">
+              Partner Dossier · {selectedAffiliate.referralCode}
+            </span>
+          ) : undefined
+        }
+        footer={
+          selectedAffiliate ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+              <div className="flex flex-wrap items-center gap-2">
                 {selectedAffiliate.status !== 'Approved' && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
+                    size="sm"
                     disabled={isUpdatingStatus}
                     onClick={() => handleUpdateSingleStatus(selectedAffiliate.id, 'Approved')}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer"
                   >
                     Approve
-                  </button>
+                  </Button>
                 )}
-
                 {selectedAffiliate.status === 'Approved' && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     disabled={isUpdatingStatus}
                     onClick={() => handleUpdateSingleStatus(selectedAffiliate.id, 'Suspended')}
-                    className="px-3 py-1.5 rounded-xl bg-purple-600/10 hover:bg-purple-600/20 text-purple-600 dark:text-purple-400 border border-purple-500/20 text-xs font-semibold cursor-pointer"
                   >
                     Suspend
-                  </button>
+                  </Button>
                 )}
-
                 {selectedAffiliate.status !== 'Archived' ? (
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={isUpdatingStatus}
                     onClick={() => handleArchiveSingle(selectedAffiliate.id)}
-                    className="px-3 py-1.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs font-semibold text-[#858585] hover:text-[#171717] dark:hover:text-white cursor-pointer"
                   >
                     Archive
-                  </button>
+                  </Button>
                 ) : (
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={isUpdatingStatus}
                     onClick={() => handleRestoreSingle(selectedAffiliate.id)}
-                    className="px-3 py-1.5 rounded-xl border border-blue-500/20 text-xs font-semibold text-blue-600 hover:bg-blue-500/10 cursor-pointer"
                   >
                     Restore
-                  </button>
+                  </Button>
                 )}
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedAffiliate(null)}
-                  className="p-2 rounded-xl text-[#858585] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-[#FAFAFA] dark:hover:bg-[#1E1E1E] transition-colors cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
               </div>
+              <Button variant="secondary" size="sm" onClick={() => setSelectedAffiliate(null)}>
+                Close
+              </Button>
             </div>
+          ) : undefined
+        }
+      >
+        {selectedAffiliate && (
+          <div className="flex flex-col gap-5">
+            <Tabs
+              variant="underline"
+              ariaLabel="Partner dossier tabs"
+              value={dossierTab}
+              onChange={setDossierTab}
+              items={[
+                { id: 'overview', label: 'Overview & Application' },
+                { id: 'referrals', label: 'Referral Pipeline', count: detailReferrals.length },
+                { id: 'commissions', label: 'Commissions', count: detailCommissions.length },
+                { id: 'payouts', label: 'Payout Info & Bank' },
+                { id: 'followups', label: 'Follow-ups' },
+                { id: 'audit', label: 'Audit Trail' },
+              ]}
+            />
 
-            {/* Dossier Tabs */}
-            <div className="flex border-b border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#1A1A1A] px-6 overflow-x-auto">
-              <button
-                type="button"
-                onClick={() => setDossierTab('overview')}
-                className={`py-3 px-4 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer shrink-0 ${
-                  dossierTab === 'overview'
-                    ? 'border-[#171717] dark:border-[#F5F5F5] text-[#171717] dark:text-[#F5F5F5]'
-                    : 'border-transparent text-[#858585] hover:text-[#171717] dark:hover:text-white'
-                }`}
-              >
-                Overview & Application
-              </button>
-              <button
-                type="button"
-                onClick={() => setDossierTab('referrals')}
-                className={`py-3 px-4 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer shrink-0 ${
-                  dossierTab === 'referrals'
-                    ? 'border-[#171717] dark:border-[#F5F5F5] text-[#171717] dark:text-[#F5F5F5]'
-                    : 'border-transparent text-[#858585] hover:text-[#171717] dark:hover:text-white'
-                }`}
-              >
-                Referral Pipeline ({detailReferrals.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setDossierTab('commissions')}
-                className={`py-3 px-4 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer shrink-0 ${
-                  dossierTab === 'commissions'
-                    ? 'border-[#171717] dark:border-[#F5F5F5] text-[#171717] dark:text-[#F5F5F5]'
-                    : 'border-transparent text-[#858585] hover:text-[#171717] dark:hover:text-white'
-                }`}
-              >
-                Commissions ({detailCommissions.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setDossierTab('payouts')}
-                className={`py-3 px-4 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer shrink-0 ${
-                  dossierTab === 'payouts'
-                    ? 'border-[#171717] dark:border-[#F5F5F5] text-[#171717] dark:text-[#F5F5F5]'
-                    : 'border-transparent text-[#858585] hover:text-[#171717] dark:hover:text-white'
-                }`}
-              >
-                Payout Info & Bank
-              </button>
-              <button
-                type="button"
-                onClick={() => setDossierTab('followups')}
-                className={`py-3 px-4 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer shrink-0 ${
-                  dossierTab === 'followups'
-                    ? 'border-[#171717] dark:border-[#F5F5F5] text-[#171717] dark:text-[#F5F5F5]'
-                    : 'border-transparent text-[#858585] hover:text-[#171717] dark:hover:text-white'
-                }`}
-              >
-                Follow-ups
-              </button>
-              <button
-                type="button"
-                onClick={() => setDossierTab('audit')}
-                className={`py-3 px-4 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors cursor-pointer shrink-0 ${
-                  dossierTab === 'audit'
-                    ? 'border-[#171717] dark:border-[#F5F5F5] text-[#171717] dark:text-[#F5F5F5]'
-                    : 'border-transparent text-[#858585] hover:text-[#171717] dark:hover:text-white'
-                }`}
-              >
-                Audit Trail
-              </button>
-            </div>
-
-            {/* Modal Body Tab Contents */}
-            <div className="p-6 overflow-y-auto space-y-6 flex-1">
-              {dossierTab === 'overview' && (
-                <div className="space-y-6">
-                  {/* Contact & Profile Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs">
+            {dossierTab === 'overview' && (
+              <div className="space-y-5">
+                <Card surface="subtle" padding="sm">
+                  <dl className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
                     <div>
-                      <span className="text-[#858585] text-[10px] font-mono uppercase block">Email Address</span>
-                      <span className="font-semibold">{selectedAffiliate.email}</span>
+                      <dt className="text-[10px] font-mono uppercase text-[var(--portal-text-muted)]">
+                        Email Address
+                      </dt>
+                      <dd className="font-semibold text-[var(--portal-text)] mt-0.5 break-all">
+                        {selectedAffiliate.email}
+                      </dd>
                     </div>
                     <div>
-                      <span className="text-[#858585] text-[10px] font-mono uppercase block">WhatsApp / Phone</span>
-                      <span className="font-semibold">{selectedAffiliate.whatsapp}</span>
+                      <dt className="text-[10px] font-mono uppercase text-[var(--portal-text-muted)]">
+                        WhatsApp / Phone
+                      </dt>
+                      <dd className="font-semibold text-[var(--portal-text)] mt-0.5">
+                        {selectedAffiliate.whatsapp}
+                      </dd>
                     </div>
                     <div>
-                      <span className="text-[#858585] text-[10px] font-mono uppercase block">Country</span>
-                      <span className="font-semibold">{selectedAffiliate.country}</span>
+                      <dt className="text-[10px] font-mono uppercase text-[var(--portal-text-muted)]">
+                        Country
+                      </dt>
+                      <dd className="font-semibold text-[var(--portal-text)] mt-0.5">
+                        {selectedAffiliate.country}
+                      </dd>
                     </div>
                     <div>
-                      <span className="text-[#858585] text-[10px] font-mono uppercase block">Referral Code</span>
-                      <span className="font-mono font-bold text-[#171717] dark:text-[#F5F5F5]">
+                      <dt className="text-[10px] font-mono uppercase text-[var(--portal-text-muted)]">
+                        Referral Code
+                      </dt>
+                      <dd className="font-mono font-bold text-[var(--portal-text)] mt-0.5">
                         {selectedAffiliate.referralCode}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[10px] font-mono uppercase text-[var(--portal-text-muted)]">
+                        Audience Size
+                      </dt>
+                      <dd className="font-semibold text-[var(--portal-text)] mt-0.5">
+                        {selectedAffiliate.audienceSize || 'Not specified'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[10px] font-mono uppercase text-[var(--portal-text-muted)]">
+                        Applied Date
+                      </dt>
+                      <dd className="font-mono tabular-nums text-[var(--portal-text)] mt-0.5">
+                        {new Date(selectedAffiliate.createdAt).toLocaleDateString()}
+                      </dd>
+                    </div>
+                  </dl>
+                </Card>
+
+                <div className="space-y-2">
+                  <h4 className="text-xs font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                    Promotional Channel
+                  </h4>
+                  <Card surface="subtle" padding="sm" className="text-xs space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="font-semibold text-[var(--portal-text)]">
+                        {selectedAffiliate.promotionalPlatform}
                       </span>
-                    </div>
-                    <div>
-                      <span className="text-[#858585] text-[10px] font-mono uppercase block">Audience Size</span>
-                      <span className="font-semibold">{selectedAffiliate.audienceSize || 'Not specified'}</span>
-                    </div>
-                    <div>
-                      <span className="text-[#858585] text-[10px] font-mono uppercase block">Applied Date</span>
-                      <span className="font-mono">{new Date(selectedAffiliate.createdAt).toLocaleDateString()}</span>
-                    </div>
-                  </div>
-
-                  {/* Promotional Details */}
-                  <div className="space-y-3">
-                    <h4 className="text-xs font-mono uppercase font-bold text-[#858585]">Promotional Channel</h4>
-                    <div className="p-4 rounded-2xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold">{selectedAffiliate.promotionalPlatform}</span>
-                        {selectedAffiliate.promotionalUrl && (
-                          <a
-                            href={selectedAffiliate.promotionalUrl.startsWith('http') ? selectedAffiliate.promotionalUrl : `https://${selectedAffiliate.promotionalUrl}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-mono"
-                          >
-                            <span>{selectedAffiliate.promotionalUrl}</span>
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </a>
-                        )}
-                      </div>
-                      {selectedAffiliate.audienceDescription && (
-                        <p className="text-[#666666] dark:text-[#A3A3A3] text-xs border-t border-[#E2E2E2] dark:border-[#303030] pt-2">
-                          <span className="font-semibold text-[#171717] dark:text-[#F5F5F5]">Audience: </span>
-                          {selectedAffiliate.audienceDescription}
-                        </p>
-                      )}
-                      {selectedAffiliate.promotionStrategy && (
-                        <p className="text-[#666666] dark:text-[#A3A3A3] text-xs border-t border-[#E2E2E2] dark:border-[#303030] pt-2">
-                          <span className="font-semibold text-[#171717] dark:text-[#F5F5F5]">Strategy: </span>
-                          {selectedAffiliate.promotionStrategy}
-                        </p>
+                      {selectedAffiliate.promotionalUrl && (
+                        <a
+                          href={
+                            selectedAffiliate.promotionalUrl.startsWith('http')
+                              ? selectedAffiliate.promotionalUrl
+                              : `https://${selectedAffiliate.promotionalUrl}`
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[var(--portal-text-secondary)] hover:underline flex items-center gap-1 font-mono"
+                        >
+                          <span>{selectedAffiliate.promotionalUrl}</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
                       )}
                     </div>
-                  </div>
+                    {selectedAffiliate.audienceDescription && (
+                      <p className="text-[var(--portal-text-secondary)] text-xs border-t border-[var(--portal-border)] pt-2">
+                        <span className="font-semibold text-[var(--portal-text)]">Audience: </span>
+                        {selectedAffiliate.audienceDescription}
+                      </p>
+                    )}
+                    {selectedAffiliate.promotionStrategy && (
+                      <p className="text-[var(--portal-text-secondary)] text-xs border-t border-[var(--portal-border)] pt-2">
+                        <span className="font-semibold text-[var(--portal-text)]">Strategy: </span>
+                        {selectedAffiliate.promotionStrategy}
+                      </p>
+                    )}
+                  </Card>
+                </div>
 
-                  {/* Review Notes */}
-                  <div className="space-y-3">
-                    <h4 className="text-xs font-mono uppercase font-bold text-[#858585]">Internal Operations Notes</h4>
-                    <textarea
+                <div className="space-y-2">
+                  <Field label="Internal Operations Notes">
+                    <Textarea
                       rows={3}
                       value={editNotes}
                       onChange={(e) => setEditNotes(e.target.value)}
                       placeholder="Record review notes..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] focus:outline-none"
                     />
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        disabled={isSavingNotes}
-                        onClick={handleSaveNotes}
-                        className="px-4 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs font-semibold hover:bg-[#FAFAFA] dark:hover:bg-[#202020] cursor-pointer"
-                      >
-                        {isSavingNotes ? 'Saving...' : 'Save Internal Notes'}
-                      </button>
-                    </div>
+                  </Field>
+                  <div className="flex justify-end">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      isLoading={isSavingNotes}
+                      onClick={handleSaveNotes}
+                    >
+                      {isSavingNotes ? 'Saving...' : 'Save Internal Notes'}
+                    </Button>
                   </div>
                 </div>
-              )}
+              </div>
+            )}
 
-              {dossierTab === 'referrals' && (
-                <div className="space-y-4">
-                  <div className="p-4 rounded-2xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs space-y-2">
-                    <div className="text-xs font-mono uppercase font-bold text-[#858585]">Partner Referral Link</div>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        readOnly
-                        value={`https://www.aviocloud.space/?ref=${selectedAffiliate.referralCode}`}
-                        className="flex-1 px-3 py-1.5 rounded-lg bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] font-mono text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => copyToClipboard(`https://www.aviocloud.space/?ref=${selectedAffiliate.referralCode}`, 'link')}
-                        className="px-3 py-1.5 rounded-lg bg-[#171717] text-white dark:bg-[#F5F5F5] dark:text-[#090909] font-semibold text-xs cursor-pointer"
-                      >
-                        {copiedLink === `https://www.aviocloud.space/?ref=${selectedAffiliate.referralCode}` ? 'Copied' : 'Copy'}
-                      </button>
-                    </div>
+            {dossierTab === 'referrals' && (
+              <div className="space-y-4">
+                <Card surface="subtle" padding="sm" className="space-y-2">
+                  <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                    Partner Referral Link
                   </div>
-
-                  <div className="space-y-2">
-                    <h4 className="text-xs font-mono uppercase font-bold text-[#858585]">
-                      Attributed Customer Inquiries & Leads ({detailReferrals.length})
-                    </h4>
-                    {detailReferrals.length === 0 ? (
-                      <div className="p-6 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#858585] text-center">
-                        No client inquiries attributed to this partner yet.
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {detailReferrals.map((ref) => (
-                          <div
-                            key={ref.id}
-                            className="p-3.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs flex items-center justify-between"
-                          >
-                            <div>
-                              <div className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                                {ref.leadName || ref.maskedReference || 'Attributed Customer Inquiry'}
-                              </div>
-                              <div className="text-[11px] text-[#858585] font-mono mt-0.5">
-                                Referred on {new Date(ref.referredAt).toLocaleDateString()}
-                              </div>
-                            </div>
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                              {ref.status}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="text"
+                      readOnly
+                      value={`https://www.aviocloud.space/?ref=${selectedAffiliate.referralCode}`}
+                      className="flex-1 font-mono"
+                    />
+                    <Button
+                      variant="primary"
+                      size="md"
+                      onClick={() =>
+                        copyToClipboard(
+                          `https://www.aviocloud.space/?ref=${selectedAffiliate.referralCode}`
+                        )
+                      }
+                    >
+                      {copiedLink ===
+                      `https://www.aviocloud.space/?ref=${selectedAffiliate.referralCode}`
+                        ? 'Copied'
+                        : 'Copy'}
+                    </Button>
                   </div>
-                </div>
-              )}
+                </Card>
 
-              {dossierTab === 'commissions' && (
-                <div className="space-y-4">
-                  <h4 className="text-xs font-mono uppercase font-bold text-[#858585]">
-                    Commission History ({detailCommissions.length})
+                <div className="space-y-2">
+                  <h4 className="text-xs font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                    Attributed Customer Inquiries & Leads ({detailReferrals.length})
                   </h4>
-                  {detailCommissions.length === 0 ? (
-                    <div className="p-6 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#858585] text-center">
-                      No commissions calculated for this partner yet.
-                    </div>
+                  {detailReferrals.length === 0 ? (
+                    <EmptyState
+                      title="No client inquiries attributed yet"
+                      description="Attributed referrals submitted through this partner's link will appear here."
+                    />
                   ) : (
-                    <div className="space-y-2 max-h-64 overflow-y-auto">
-                      {detailCommissions.map((comm) => (
-                        <div
-                          key={comm.id}
-                          className="p-3.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs flex items-center justify-between"
+                    <div className="space-y-2">
+                      {detailReferrals.map((ref) => (
+                        <Card
+                          key={ref.id}
+                          surface="subtle"
+                          padding="sm"
+                          className="text-xs flex items-center justify-between"
                         >
                           <div>
-                            <div className="font-bold text-[#171717] dark:text-[#F5F5F5]">
-                              R {(comm.commissionAmountCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })} Net Commission
+                            <div className="font-semibold text-[var(--portal-text)]">
+                              {ref.leadName || ref.maskedReference || 'Attributed Customer Inquiry'}
                             </div>
-                            <div className="text-[11px] text-[#858585] font-mono mt-0.5">
-                              Qualifying Net: R {(comm.qualifyingAmountCents / 100).toLocaleString()} (20% rate)
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            {getStatusBadge(comm.status)}
-                            <div className="text-[10px] text-[#858585] font-mono mt-1">
-                              {new Date(comm.createdAt).toLocaleDateString()}
+                            <div className="text-[11px] text-[var(--portal-text-muted)] font-mono mt-0.5">
+                              Referred on {new Date(ref.referredAt).toLocaleDateString()}
                             </div>
                           </div>
-                        </div>
+                          <Badge tone="info" size="sm">
+                            {ref.status}
+                          </Badge>
+                        </Card>
                       ))}
                     </div>
                   )}
                 </div>
-              )}
-
-              {dossierTab === 'payouts' && (
-                <div className="space-y-6">
-                  <div className="p-4 rounded-2xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs space-y-2">
-                    <div className="text-xs font-mono uppercase font-bold text-[#858585]">
-                      Saved EFT Banking Credentials (POPIA Compliant)
-                    </div>
-                    {selectedAffiliate.payoutDetails?.bankName ? (
-                      <div className="space-y-1 pt-1">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-sm">{selectedAffiliate.payoutDetails.bankName}</span>
-                          <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono text-[10px]">
-                            {selectedAffiliate.payoutDetails.accountType}
-                          </span>
-                        </div>
-                        <div className="text-[#858585] flex items-center justify-between">
-                          <span>Holder: {selectedAffiliate.payoutDetails.accountHolder}</span>
-                          <span>Branch Code: {selectedAffiliate.payoutDetails.branchCode}</span>
-                        </div>
-                        <div className="font-mono text-[#171717] dark:text-[#F5F5F5] font-bold pt-1">
-                          Account Number: {selectedAffiliate.payoutDetails.accountNumberMasked || selectedAffiliate.payoutDetails.accountNumber}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="text-[#858585]">No EFT banking details saved yet by partner.</div>
-                    )}
-                  </div>
-
-                  <div className="space-y-3">
-                    <h4 className="text-xs font-mono uppercase font-bold text-[#858585]">
-                      EFT Payout History ({detailPayouts.length})
-                    </h4>
-                    {detailPayouts.length === 0 ? (
-                      <div className="p-6 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#858585] text-center">
-                        No EFT payouts issued yet.
-                      </div>
-                    ) : (
-                      <div className="space-y-2 max-h-48 overflow-y-auto">
-                        {detailPayouts.map((p) => (
-                          <div
-                            key={p.id}
-                            className="p-3.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs flex items-center justify-between"
-                          >
-                            <div>
-                              <div className="font-bold text-[#171717] dark:text-[#F5F5F5]">
-                                R {(p.amountCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </div>
-                              <div className="text-[11px] text-[#858585] font-mono mt-0.5">
-                                Bank Ref: {p.bankReference} · {p.payoutReference}
-                              </div>
-                            </div>
-                            <div className="text-right font-mono text-[11px] text-[#858585]">
-                              {new Date(p.paidAt || p.createdAt).toLocaleDateString()}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {dossierTab === 'followups' && (
-                <RecordFollowupsPanel
-                  recordType="affiliate"
-                  recordId={selectedAffiliate.id}
-                  recordLabel={`${selectedAffiliate.fullName} (${selectedAffiliate.referralCode})`}
-                  defaultCategory="operations"
-                  title="Affiliate Partner Follow-ups & Reviews"
-                />
-              )}
-
-              {dossierTab === 'audit' && (
-                <div className="space-y-3">
-                  <h4 className="text-xs font-mono uppercase font-bold text-[#858585]">
-                    Account Event Timeline
-                  </h4>
-                  <div className="space-y-3 p-4 rounded-2xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs">
-                    <div className="flex items-start gap-3">
-                      <div className="w-2 h-2 rounded-full bg-blue-500 mt-1.5 shrink-0"></div>
-                      <div>
-                        <div className="font-semibold">Application Submitted</div>
-                        <div className="text-[11px] text-[#858585] font-mono">
-                          {new Date(selectedAffiliate.createdAt).toLocaleString()}
-                        </div>
-                      </div>
-                    </div>
-
-                    {selectedAffiliate.approvedAt && (
-                      <div className="flex items-start gap-3">
-                        <div className="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0"></div>
-                        <div>
-                          <div className="font-semibold">Partner Application Approved</div>
-                          <div className="text-[11px] text-[#858585] font-mono">
-                            {new Date(selectedAffiliate.approvedAt).toLocaleString()} by {selectedAffiliate.approvedBy || 'Administrator'}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {selectedAffiliate.archived && (
-                      <div className="flex items-start gap-3">
-                        <div className="w-2 h-2 rounded-full bg-neutral-500 mt-1.5 shrink-0"></div>
-                        <div>
-                          <div className="font-semibold">Account Archived</div>
-                          <div className="text-[11px] text-[#858585] font-mono">
-                            {selectedAffiliate.archivedAt ? new Date(selectedAffiliate.archivedAt).toLocaleString() : 'Archived'}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: BULK REJECT NOTES */}
-      {bulkNotesModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-2xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#171717] dark:text-[#F5F5F5]">
-                Bulk Reject Rationale
-              </h3>
-              <button
-                type="button"
-                onClick={() => setBulkNotesModalOpen(false)}
-                className="text-[#858585] hover:text-[#171717] dark:hover:text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-xs text-[#666666] dark:text-[#A3A3A3]">
-              Optionally provide review notes for rejecting the selected {selectedAffiliateIds.length} partner application(s).
-            </p>
-
-            <textarea
-              rows={3}
-              value={bulkNotesInput}
-              onChange={(e) => setBulkNotesInput(e.target.value)}
-              placeholder="e.g. Ineligible promotional channel / Incomplete application details."
-              className="w-full px-3 py-2 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] focus:outline-none"
-            />
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setBulkNotesModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs font-semibold cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={isExecutingBulk}
-                onClick={() => handleExecuteBulkStatusUpdate('Rejected', bulkNotesInput)}
-                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
-              >
-                {isExecutingBulk ? 'Processing...' : 'Confirm Bulk Rejection'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: DELETE AFFILIATE SAFETY GUARD */}
-      {deleteTargetAffiliate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-2xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-red-600 dark:text-red-400 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4" />
-                <span>Delete Partner Account</span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => setDeleteTargetAffiliate(null)}
-                className="text-[#858585] hover:text-[#171717] dark:hover:text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {deletionBlockedReason ? (
-              <div className="space-y-4">
-                <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-700 dark:text-red-300 leading-relaxed">
-                  {deletionBlockedReason}
-                </div>
-
-                <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTargetAffiliate(null)}
-                    className="px-4 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs font-semibold cursor-pointer"
-                  >
-                    Close
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const affId = deleteTargetAffiliate.id;
-                      setDeleteTargetAffiliate(null);
-                      handleArchiveSingle(affId);
-                    }}
-                    className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    Archive Partner Instead
-                  </button>
-                </div>
               </div>
-            ) : (
-              <div className="space-y-4">
-                <p className="text-xs text-[#666666] dark:text-[#A3A3A3]">
-                  Are you sure you want to permanently delete partner <span className="font-bold text-[#171717] dark:text-white">{deleteTargetAffiliate.fullName}</span> ({deleteTargetAffiliate.email})?
-                </p>
-                <p className="text-[11px] text-[#858585]">
-                  This action will fail if linked referral, commission, or payout records exist to protect financial audit integrity.
-                </p>
+            )}
 
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTargetAffiliate(null)}
-                    className="px-4 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs font-semibold cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isDeletingAffiliate}
-                    onClick={confirmDeleteSingle}
-                    className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    {isDeletingAffiliate ? 'Verifying & Deleting...' : 'Confirm Permanent Deletion'}
-                  </button>
+            {dossierTab === 'commissions' && (
+              <div className="space-y-3">
+                <h4 className="text-xs font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                  Commission History ({detailCommissions.length})
+                </h4>
+                {detailCommissions.length === 0 ? (
+                  <EmptyState
+                    title="No commissions calculated yet"
+                    description="Qualifying commissions appear here once referred clients settle invoices."
+                  />
+                ) : (
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {detailCommissions.map((comm) => (
+                      <Card
+                        key={comm.id}
+                        surface="subtle"
+                        padding="sm"
+                        className="text-xs flex items-center justify-between"
+                      >
+                        <div>
+                          <div className="font-semibold text-[var(--portal-text)] font-mono tabular-nums">
+                            R{' '}
+                            {(comm.commissionAmountCents / 100).toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                            })}{' '}
+                            Net Commission
+                          </div>
+                          <div className="text-[11px] text-[var(--portal-text-muted)] font-mono mt-0.5">
+                            Qualifying Net: R {(comm.qualifyingAmountCents / 100).toLocaleString()} (20% rate)
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          {getStatusBadge(comm.status)}
+                          <div className="text-[10px] text-[var(--portal-text-muted)] font-mono mt-1">
+                            {new Date(comm.createdAt).toLocaleDateString()}
+                          </div>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {dossierTab === 'payouts' && (
+              <div className="space-y-5">
+                <Card surface="subtle" padding="sm" className="text-xs space-y-2">
+                  <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                    Saved EFT Banking Credentials (POPIA Compliant)
+                  </div>
+                  {selectedAffiliate.payoutDetails?.bankName ? (
+                    <div className="space-y-1 pt-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-sm text-[var(--portal-text)]">
+                          {selectedAffiliate.payoutDetails.bankName}
+                        </span>
+                        <Badge tone="success" size="sm" className="font-mono">
+                          {selectedAffiliate.payoutDetails.accountType}
+                        </Badge>
+                      </div>
+                      <div className="text-[var(--portal-text-secondary)] flex items-center justify-between">
+                        <span>Holder: {selectedAffiliate.payoutDetails.accountHolder}</span>
+                        <span>Branch Code: {selectedAffiliate.payoutDetails.branchCode}</span>
+                      </div>
+                      <div className="font-mono text-[var(--portal-text)] font-semibold pt-1">
+                        Account Number:{' '}
+                        {selectedAffiliate.payoutDetails.accountNumberMasked ||
+                          selectedAffiliate.payoutDetails.accountNumber}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-[var(--portal-text-muted)]">
+                      No EFT banking details saved yet by partner.
+                    </div>
+                  )}
+                </Card>
+
+                <div className="space-y-3">
+                  <h4 className="text-xs font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                    EFT Payout History ({detailPayouts.length})
+                  </h4>
+                  {detailPayouts.length === 0 ? (
+                    <EmptyState
+                      title="No EFT payouts issued yet"
+                      description="Completed manual EFT settlements for this partner appear here."
+                    />
+                  ) : (
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {detailPayouts.map((p) => (
+                        <Card
+                          key={p.id}
+                          surface="subtle"
+                          padding="sm"
+                          className="text-xs flex items-center justify-between"
+                        >
+                          <div>
+                            <div className="font-semibold text-[var(--portal-text)] font-mono tabular-nums">
+                              R{' '}
+                              {(p.amountCents / 100).toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                              })}
+                            </div>
+                            <div className="text-[11px] text-[var(--portal-text-muted)] font-mono mt-0.5">
+                              Bank Ref: {p.bankReference} · {p.payoutReference}
+                            </div>
+                          </div>
+                          <div className="text-right font-mono text-[11px] text-[var(--portal-text-muted)]">
+                            {new Date(p.paidAt || p.createdAt).toLocaleDateString()}
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
+
+            {dossierTab === 'followups' && (
+              <RecordFollowupsPanel
+                recordType="affiliate"
+                recordId={selectedAffiliate.id}
+                recordLabel={`${selectedAffiliate.fullName} (${selectedAffiliate.referralCode})`}
+                defaultCategory="operations"
+                title="Affiliate Partner Follow-ups & Reviews"
+              />
+            )}
+
+            {dossierTab === 'audit' && (
+              <div className="space-y-3">
+                <h4 className="text-xs font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                  Account Event Timeline
+                </h4>
+                <Card surface="subtle" padding="sm" className="space-y-3 text-xs">
+                  <div className="flex items-start gap-3">
+                    <span className="w-2 h-2 rounded-xs bg-sky-500 mt-1.5 shrink-0" />
+                    <div>
+                      <div className="font-semibold text-[var(--portal-text)]">
+                        Application Submitted
+                      </div>
+                      <div className="text-[11px] text-[var(--portal-text-muted)] font-mono">
+                        {new Date(selectedAffiliate.createdAt).toLocaleString()}
+                      </div>
+                    </div>
+                  </div>
+
+                  {selectedAffiliate.approvedAt && (
+                    <div className="flex items-start gap-3">
+                      <span className="w-2 h-2 rounded-xs bg-emerald-500 mt-1.5 shrink-0" />
+                      <div>
+                        <div className="font-semibold text-[var(--portal-text)]">
+                          Partner Application Approved
+                        </div>
+                        <div className="text-[11px] text-[var(--portal-text-muted)] font-mono">
+                          {new Date(selectedAffiliate.approvedAt).toLocaleString()} by{' '}
+                          {selectedAffiliate.approvedBy || 'Administrator'}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedAffiliate.archived && (
+                    <div className="flex items-start gap-3">
+                      <span className="w-2 h-2 rounded-xs bg-[var(--portal-text-muted)] mt-1.5 shrink-0" />
+                      <div>
+                        <div className="font-semibold text-[var(--portal-text)]">
+                          Account Archived
+                        </div>
+                        <div className="text-[11px] text-[var(--portal-text-muted)] font-mono">
+                          {selectedAffiliate.archivedAt
+                            ? new Date(selectedAffiliate.archivedAt).toLocaleString()
+                            : 'Archived'}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </Card>
+              </div>
+            )}
           </div>
+        )}
+      </Modal>
+
+      {/* MODAL: BULK REJECT NOTES */}
+      <Modal
+        open={bulkNotesModalOpen}
+        onClose={() => {
+          if (!isExecutingBulk) setBulkNotesModalOpen(false);
+        }}
+        preventClose={isExecutingBulk}
+        size="sm"
+        title="Bulk Reject Rationale"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setBulkNotesModalOpen(false)}
+              disabled={isExecutingBulk}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              isLoading={isExecutingBulk}
+              onClick={() => handleExecuteBulkStatusUpdate('Rejected', bulkNotesInput)}
+            >
+              Confirm Bulk Rejection
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <p className="text-xs text-[var(--portal-text-secondary)]">
+            Optionally provide review notes for rejecting the selected {selectedAffiliateIds.length}{' '}
+            partner application(s).
+          </p>
+          <Textarea
+            rows={3}
+            value={bulkNotesInput}
+            onChange={(e) => setBulkNotesInput(e.target.value)}
+            placeholder="e.g. Ineligible promotional channel / Incomplete application details."
+          />
         </div>
-      )}
+      </Modal>
+
+      {/* MODAL: DELETE AFFILIATE SAFETY GUARD */}
+      <Modal
+        open={Boolean(deleteTargetAffiliate)}
+        onClose={() => {
+          if (!isDeletingAffiliate) setDeleteTargetAffiliate(null);
+        }}
+        preventClose={isDeletingAffiliate}
+        size="sm"
+        title="Delete Partner Account"
+        footer={
+          deleteTargetAffiliate ? (
+            deletionBlockedReason ? (
+              <>
+                <Button variant="secondary" onClick={() => setDeleteTargetAffiliate(null)}>
+                  Close
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    const affId = deleteTargetAffiliate.id;
+                    setDeleteTargetAffiliate(null);
+                    handleArchiveSingle(affId);
+                  }}
+                >
+                  Archive Partner Instead
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="secondary"
+                  onClick={() => setDeleteTargetAffiliate(null)}
+                  disabled={isDeletingAffiliate}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="danger"
+                  isLoading={isDeletingAffiliate}
+                  onClick={confirmDeleteSingle}
+                >
+                  {isDeletingAffiliate ? 'Verifying & Deleting...' : 'Confirm Permanent Deletion'}
+                </Button>
+              </>
+            )
+          ) : undefined
+        }
+      >
+        {deleteTargetAffiliate && (
+          <div className="space-y-3">
+            {deletionBlockedReason ? (
+              <ErrorBanner message={deletionBlockedReason} />
+            ) : (
+              <>
+                <p className="text-xs text-[var(--portal-text-secondary)]">
+                  Are you sure you want to permanently delete partner{' '}
+                  <strong className="text-[var(--portal-text)]">
+                    {deleteTargetAffiliate.fullName}
+                  </strong>{' '}
+                  ({deleteTargetAffiliate.email})?
+                </p>
+                <p className="text-[11px] text-[var(--portal-text-muted)]">
+                  This action will fail if linked referral, commission, or payout records exist to protect financial audit integrity.
+                </p>
+              </>
+            )}
+          </div>
+        )}
+      </Modal>
 
       {/* MODAL: COMMISSION ACTION (DISPUTE / REVERSE) */}
-      {commissionActionModal && selectedCommissionForAction && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-2xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#171717] dark:text-[#F5F5F5]">
-                {commissionActionModal === 'dispute' ? 'Reject / Dispute Commission' : 'Reverse Commission'}
-              </h3>
-              <button
-                type="button"
+      <Modal
+        open={Boolean(commissionActionModal && selectedCommissionForAction)}
+        onClose={() => {
+          if (!isProcessingCommissionAction) {
+            setCommissionActionModal(null);
+            setSelectedCommissionForAction(null);
+          }
+        }}
+        preventClose={isProcessingCommissionAction}
+        size="sm"
+        title={
+          commissionActionModal === 'dispute' ? 'Reject / Dispute Commission' : 'Reverse Commission'
+        }
+        footer={
+          selectedCommissionForAction ? (
+            <>
+              <Button
+                variant="secondary"
                 onClick={() => {
                   setCommissionActionModal(null);
                   setSelectedCommissionForAction(null);
                 }}
-                className="text-[#858585] hover:text-[#171717] dark:hover:text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-xs text-[#666666] dark:text-[#A3A3A3]">
-              {commissionActionModal === 'dispute'
-                ? 'Provide the reason for rejecting or disputing this commission item.'
-                : 'Reversing this commission will mark it as reversed.'}
-            </p>
-
-            <div>
-              <label className="block text-xs font-mono uppercase font-semibold text-[#858585] mb-1">
-                Reason / Note <span className="text-red-500">*</span>
-              </label>
-              <textarea
-                rows={3}
-                value={disputeReasonInput}
-                onChange={(e) => setDisputeReasonInput(e.target.value)}
-                placeholder="e.g. Client requested a full refund."
-                className="w-full px-3 py-2 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] focus:outline-none"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setCommissionActionModal(null);
-                  setSelectedCommissionForAction(null);
-                }}
-                className="px-4 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs font-semibold cursor-pointer"
+                disabled={isProcessingCommissionAction}
               >
                 Cancel
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="danger"
+                isLoading={isProcessingCommissionAction}
                 disabled={isProcessingCommissionAction || !disputeReasonInput.trim()}
                 onClick={() =>
                   handleCommissionStatusChange(
@@ -2503,123 +2605,136 @@ export function AdminAffiliates() {
                     disputeReasonInput.trim()
                   )
                 }
-                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
               >
-                {isProcessingCommissionAction ? 'Processing...' : 'Confirm Action'}
-              </button>
-            </div>
-          </div>
+                Confirm Action
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        <div className="space-y-3">
+          <p className="text-xs text-[var(--portal-text-secondary)]">
+            {commissionActionModal === 'dispute'
+              ? 'Provide the reason for rejecting or disputing this commission item.'
+              : 'Reversing this commission will mark it as reversed.'}
+          </p>
+          <Field label="Reason / Note" required>
+            <Textarea
+              rows={3}
+              value={disputeReasonInput}
+              onChange={(e) => setDisputeReasonInput(e.target.value)}
+              placeholder="e.g. Client requested a full refund."
+            />
+          </Field>
         </div>
-      )}
+      </Modal>
+
       {/* MODAL: BULK DELETE REVIEW & CONFIRMATION */}
-      {bulkDeleteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl bg-[#FFFFFF] dark:bg-[#141414] border border-[#E2E2E2] dark:border-[#303030] shadow-2xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] flex flex-col">
-            <div className="flex items-center justify-between shrink-0">
-              <h3 className="text-sm font-bold text-red-600 dark:text-red-400 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4" />
-                <span>Bulk Permanent Deletion Review</span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => setBulkDeleteModalOpen(false)}
-                className="text-[#858585] hover:text-[#171717] dark:hover:text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {isEvaluatingBulkDelete ? (
-              <div className="py-12 flex flex-col items-center justify-center gap-2 text-[#858585]">
-                <Loader2 className="w-6 h-6 animate-spin" />
-                <span className="text-xs font-mono uppercase tracking-wider">Evaluating Deletion Safety...</span>
+      <Modal
+        open={bulkDeleteModalOpen}
+        onClose={() => {
+          if (!isExecutingBulkDelete) setBulkDeleteModalOpen(false);
+        }}
+        preventClose={isExecutingBulkDelete}
+        size="md"
+        title="Bulk Permanent Deletion Review"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setBulkDeleteModalOpen(false)}
+              disabled={isExecutingBulkDelete}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              isLoading={isExecutingBulkDelete}
+              disabled={
+                isExecutingBulkDelete ||
+                !bulkDeleteEvaluation ||
+                bulkDeleteEvaluation.eligibleCount === 0
+              }
+              onClick={confirmExecuteBulkDelete}
+            >
+              {isExecutingBulkDelete
+                ? 'Deleting...'
+                : `Confirm Delete (${bulkDeleteEvaluation?.eligibleCount || 0} Eligible)`}
+            </Button>
+          </>
+        }
+      >
+        {isEvaluatingBulkDelete ? (
+          <SkeletonCard rows={3} />
+        ) : bulkDeleteEvaluation ? (
+          <div className="space-y-4">
+            <Card surface="subtle" padding="sm" className="text-xs space-y-1">
+              <div className="font-semibold text-[var(--portal-text)]">
+                Selected Partners: {selectedAffiliateIds.length}
               </div>
-            ) : bulkDeleteEvaluation ? (
-              <div className="space-y-4 overflow-y-auto pr-1 flex-1">
-                <div className="p-3.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1A1A1A] border border-[#E2E2E2] dark:border-[#303030] text-xs space-y-1">
-                  <div className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                    Selected Partners: {selectedAffiliateIds.length}
-                  </div>
-                  <div className="flex items-center gap-4 text-[11px] text-[#858585]">
-                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                      Eligible: {bulkDeleteEvaluation.eligibleCount}
-                    </span>
-                    <span className="text-amber-600 dark:text-amber-400 font-semibold">
-                      Blocked: {bulkDeleteEvaluation.blockedCount}
-                    </span>
-                  </div>
+              <div className="flex items-center gap-4 text-[11px]">
+                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                  Eligible: {bulkDeleteEvaluation.eligibleCount}
+                </span>
+                <span className="text-amber-600 dark:text-amber-400 font-semibold">
+                  Blocked: {bulkDeleteEvaluation.blockedCount}
+                </span>
+              </div>
+            </Card>
+
+            {bulkDeleteEvaluation.blockedCount > 0 && (
+              <div className="space-y-2">
+                <span className="text-xs font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400 block">
+                  Blocked Partners (Financial History)
+                </span>
+                <div className="max-h-40 overflow-y-auto divide-y divide-[var(--portal-border)] border border-amber-500/25 rounded-lg bg-amber-500/5 p-2 text-xs">
+                  {bulkDeleteEvaluation.evaluations
+                    .filter((e) => !e.canDelete)
+                    .map((item) => (
+                      <div key={item.id} className="py-1.5 px-1 space-y-0.5">
+                        <div className="font-semibold text-[var(--portal-text)]">
+                          {item.name || item.id} ({item.email || 'No email'})
+                        </div>
+                        <div className="text-[11px] text-amber-700 dark:text-amber-300">
+                          {item.reason}
+                        </div>
+                      </div>
+                    ))}
                 </div>
-
-                {/* List of Blocked Partners if any */}
-                {bulkDeleteEvaluation.blockedCount > 0 && (
-                  <div className="space-y-2">
-                    <span className="text-xs font-mono uppercase font-bold text-amber-600 dark:text-amber-400 block">
-                      Blocked Partners (Financial History)
-                    </span>
-                    <div className="max-h-40 overflow-y-auto divide-y divide-[#E2E2E2] dark:divide-[#303030] border border-amber-500/20 rounded-xl bg-amber-500/5 p-2 text-xs">
-                      {bulkDeleteEvaluation.evaluations
-                        .filter((e) => !e.canDelete)
-                        .map((item) => (
-                          <div key={item.id} className="py-1.5 px-1 space-y-0.5">
-                            <div className="font-bold text-[#171717] dark:text-[#F5F5F5]">
-                              {item.name || item.id} ({item.email || 'No email'})
-                            </div>
-                            <div className="text-[11px] text-amber-700 dark:text-amber-300">
-                              {item.reason}
-                            </div>
-                          </div>
-                        ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* List of Eligible Partners if any */}
-                {bulkDeleteEvaluation.eligibleCount > 0 && (
-                  <div className="space-y-2">
-                    <span className="text-xs font-mono uppercase font-bold text-emerald-600 dark:text-emerald-400 block">
-                      Eligible for Permanent Deletion
-                    </span>
-                    <div className="max-h-32 overflow-y-auto divide-y divide-[#E2E2E2] dark:divide-[#303030] border border-emerald-500/20 rounded-xl bg-emerald-500/5 p-2 text-xs">
-                      {bulkDeleteEvaluation.evaluations
-                        .filter((e) => e.canDelete)
-                        .map((item) => (
-                          <div key={item.id} className="py-1 px-1 flex items-center justify-between text-[#171717] dark:text-[#F5F5F5]">
-                            <span>{item.name || item.id} ({item.email})</span>
-                            <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">Ready</span>
-                          </div>
-                        ))}
-                    </div>
-                  </div>
-                )}
-
-                <p className="text-[11px] text-[#858585] leading-relaxed">
-                  Permanent deletion completely removes partner accounts and associated test clicks/leads. Blocked accounts will be skipped to protect financial audit integrity.
-                </p>
               </div>
-            ) : null}
+            )}
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E2E2] dark:border-[#303030] shrink-0">
-              <button
-                type="button"
-                onClick={() => setBulkDeleteModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-[#E2E2E2] dark:border-[#303030] text-xs font-semibold cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={isExecutingBulkDelete || !bulkDeleteEvaluation || bulkDeleteEvaluation.eligibleCount === 0}
-                onClick={confirmExecuteBulkDelete}
-                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
-              >
-                {isExecutingBulkDelete
-                  ? 'Deleting...'
-                  : `Confirm Delete (${bulkDeleteEvaluation?.eligibleCount || 0} Eligible)`}
-              </button>
-            </div>
+            {bulkDeleteEvaluation.eligibleCount > 0 && (
+              <div className="space-y-2">
+                <span className="text-xs font-medium uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">
+                  Eligible for Permanent Deletion
+                </span>
+                <div className="max-h-32 overflow-y-auto divide-y divide-[var(--portal-border)] border border-emerald-500/25 rounded-lg bg-emerald-500/5 p-2 text-xs">
+                  {bulkDeleteEvaluation.evaluations
+                    .filter((e) => e.canDelete)
+                    .map((item) => (
+                      <div
+                        key={item.id}
+                        className="py-1 px-1 flex items-center justify-between text-[var(--portal-text)]"
+                      >
+                        <span>
+                          {item.name || item.id} ({item.email})
+                        </span>
+                        <Badge tone="success" size="sm">
+                          Ready
+                        </Badge>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            <p className="text-[11px] text-[var(--portal-text-muted)] leading-relaxed">
+              Permanent deletion completely removes partner accounts and associated test clicks/leads. Blocked accounts will be skipped to protect financial audit integrity.
+            </p>
           </div>
-        </div>
-      )}
+        ) : null}
+      </Modal>
     </div>
   );
 }

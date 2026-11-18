@@ -5,6 +5,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { captureReferralCode } from './lib/referral';
+import { PortalLoadingScreen } from './components/portal-ui';
 import { ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -12,12 +13,8 @@ const PortalApp = lazy(() => import('./portal/PortalApp').then((module) => ({ de
 const AffiliatePortalApp = lazy(() => import('./affiliate/AffiliatePortalApp').then((module) => ({ default: module.AffiliatePortalApp })));
 const AdminPortal = lazy(() => import('./admin/AdminPortal').then((module) => ({ default: module.AdminPortal })));
 
-function PortalRouteFallback() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-[#101827] text-[#AAB7C7]">
-      <span className="text-xs font-mono uppercase tracking-wider">Loading secure workspace...</span>
-    </div>
-  );
+function PortalRouteFallback({ fullScreen = true }: { fullScreen?: boolean }) {
+  return <PortalLoadingScreen label="Loading secure workspace..." fullScreen={fullScreen} />;
 }
 
 const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })));
@@ -58,37 +55,37 @@ function PageRouter() {
     Component = AffiliatePage;
   } else if (path === '/login' || path === '/affiliate/login') {
     return (
-      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback />}>
+      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback fullScreen={false} />}>
         {path === '/affiliate/login' ? <AffiliateLogin /> : <LoginPage />}
       </Suspense></main>
     );
   } else if (path === '/select-portal') {
     return (
-      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback />}>
+      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback fullScreen={false} />}>
         <SelectPortalPage />
       </Suspense></main>
     );
   } else if (path === '/access-denied') {
     return (
-      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback />}>
+      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback fullScreen={false} />}>
         <AccessDeniedPage />
       </Suspense></main>
     );
   } else if (path === '/affiliate-activate') {
     return (
-      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback />}>
+      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback fullScreen={false} />}>
         <AffiliateActivationPage />
       </Suspense></main>
     );
   } else if (path === '/reset-password') {
     return (
-      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback />}>
+      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback fullScreen={false} />}>
         <ResetPasswordPage />
       </Suspense></main>
     );
   } else if (path === '/pending-activation') {
     return (
-      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback />}>
+      <main className="flex-grow"><Suspense fallback={<PortalRouteFallback fullScreen={false} />}>
         <PendingActivationPage />
       </Suspense></main>
     );
@@ -120,7 +117,7 @@ function PageRouter() {
 
   return (
     <main className="flex-grow flex flex-col">
-      <Suspense fallback={<PortalRouteFallback />}><Component /></Suspense>
+      <Suspense fallback={<PortalRouteFallback fullScreen={false} />}><Component /></Suspense>
     </main>
   );
 }

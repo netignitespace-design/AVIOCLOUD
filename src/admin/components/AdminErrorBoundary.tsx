@@ -1,5 +1,6 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react';
+import { Button, Card } from '../../components/portal-ui';
 
 interface AdminErrorBoundaryProps {
   children: ReactNode;
@@ -45,37 +46,44 @@ export class AdminErrorBoundary extends Component<
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="max-w-xl mx-auto mt-6 p-8 rounded-xl border border-rose-500/30 bg-white dark:bg-[#172438] text-[#172438] dark:text-[#F1F4F8] text-center flex flex-col items-center gap-3 shadow-sm">
-          <AlertCircle className="w-9 h-9 text-rose-500" />
-          <h2 className="text-base font-bold">Unable to display this view</h2>
-          <p className="text-xs text-[#526984] dark:text-[#AAB7C7] max-w-md leading-relaxed">
+        <Card
+          padding="lg"
+          className="max-w-xl mx-auto mt-6 border-rose-500/30 text-center flex flex-col items-center gap-3"
+        >
+          <div className="w-10 h-10 rounded-lg border border-rose-500/25 bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+            <AlertCircle className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <h2 className="text-base font-semibold tracking-tight text-[var(--portal-text)]">
+            Unable to display this view
+          </h2>
+          <p className="text-xs text-[var(--portal-text-secondary)] max-w-md leading-relaxed">
             {this.state.errorMessage ||
               'A rendering error interrupted this page. Your session and navigation remain active.'}
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-            <button
-              type="button"
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
               onClick={this.handleRetry}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DCE3EB] dark:border-[#526984]/50 text-xs font-semibold hover:bg-[#F4F6F9] dark:hover:bg-white/5 cursor-pointer"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Retry View</span>
-            </button>
+              Retry View
+            </Button>
             {this.props.onNavigatePipeline && (
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
                 onClick={() => {
                   this.handleRetry();
                   this.props.onNavigatePipeline?.();
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#FF5A1F] hover:bg-[#E94B16] text-[#101827] text-xs font-bold cursor-pointer"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Return to Pipeline</span>
-              </button>
+                Return to Pipeline
+              </Button>
             )}
           </div>
-        </div>
+        </Card>
       );
     }
 

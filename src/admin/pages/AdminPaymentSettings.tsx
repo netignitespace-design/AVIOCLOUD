@@ -1,25 +1,30 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
-import { useTheme } from '../../context/ThemeContext';
 import { PasswordInput } from '../../components/PasswordInput.js';
 import {
   CreditCard,
   ShieldCheck,
-  AlertTriangle,
-  CheckCircle2,
-  XCircle,
-  Loader2,
   RefreshCw,
   Copy,
   Check,
   Power,
   Globe,
   Lock,
-  Radio,
-  FileCheck,
-  Activity,
-  ArrowUpRight
 } from 'lucide-react';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  Badge,
+  Button,
+  Tabs,
+  Field,
+  Input,
+  ConfirmDialog,
+  NoticeBanner,
+  SkeletonCard,
+} from '../../components/portal-ui';
 
 interface PaystackAdminConfig {
   managedExternally?: boolean;
@@ -54,9 +59,14 @@ interface PaystackAdminConfig {
   updatedAt: string;
 }
 
+const PASSWORD_INPUT_CLASSES =
+  'w-full rounded-lg border text-xs sm:text-sm text-[var(--portal-text)] placeholder-[var(--portal-text-muted)] transition-colors duration-150 ' +
+  'bg-[var(--portal-surface)] border-[var(--portal-border)] hover:border-[var(--portal-border-strong)] ' +
+  'focus:outline-none focus:border-[#FF5A1F] focus:ring-2 focus:ring-[#FF5A1F]/15 ' +
+  'disabled:opacity-55 disabled:cursor-not-allowed disabled:bg-[var(--portal-surface-subtle)] min-h-[38px] px-3 py-2 font-mono';
+
 export function AdminPaymentSettings() {
   const { token } = usePortalAuth();
-  const { isDark } = useTheme();
 
   const [config, setConfig] = useState<PaystackAdminConfig | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -76,7 +86,9 @@ export function AdminPaymentSettings() {
   const [isEditingWebhook, setIsEditingWebhook] = useState(false);
 
   // Alerts
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
+    null
+  );
   const [copiedWebhook, setCopiedWebhook] = useState(false);
 
   const fetchSettings = async () => {
@@ -106,7 +118,10 @@ export function AdminPaymentSettings() {
     e.preventDefault();
     if (!token) return;
     if (config?.managedExternally) {
-      setFeedback({ type: 'error', message: 'Hosted Paystack settings are managed through Vercel environment variables.' });
+      setFeedback({
+        type: 'error',
+        message: 'Hosted Paystack settings are managed through Vercel environment variables.',
+      });
       return;
     }
 
@@ -138,7 +153,10 @@ export function AdminPaymentSettings() {
       }
 
       setConfig(data.config);
-      setFeedback({ type: 'success', message: 'Paystack payment credentials and settings saved successfully.' });
+      setFeedback({
+        type: 'success',
+        message: 'Paystack payment credentials and settings saved successfully.',
+      });
       setIsEditingSecret(false);
       setIsEditingWebhook(false);
       setSecretKey('');
@@ -202,7 +220,8 @@ export function AdminPaymentSettings() {
         setShowDisconnectModal(false);
         setFeedback({
           type: 'success',
-          message: 'Paystack gateway disabled. Online checkouts are paused while manual EFT payments remain active.',
+          message:
+            'Paystack gateway disabled. Online checkouts are paused while manual EFT payments remain active.',
         });
       } else {
         throw new Error(data.error || 'Failed to disconnect gateway');
@@ -223,9 +242,9 @@ export function AdminPaymentSettings() {
 
   if (isLoading) {
     return (
-      <div className="py-24 flex flex-col items-center justify-center gap-3 opacity-60">
-        <Loader2 className="w-6 h-6 animate-spin" />
-        <span className="text-xs font-mono uppercase tracking-wider">Loading Paystack Gateway Settings...</span>
+      <div className="flex flex-col gap-6 max-w-4xl">
+        <SkeletonCard rows={4} />
+        <SkeletonCard rows={5} />
       </div>
     );
   }
@@ -238,376 +257,326 @@ export function AdminPaymentSettings() {
 
   return (
     <div className="flex flex-col gap-6 max-w-4xl">
-      {/* Feedback Banner */}
       {feedback && (
-        <div
-          className={`p-4 rounded-xl border text-xs flex items-center justify-between gap-3 ${
-            feedback.type === 'success'
-              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
-              : 'bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {feedback.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-            ) : (
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-            )}
-            <span>{feedback.message}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="text-[10px] uppercase font-bold opacity-70 hover:opacity-100"
-          >
-            Dismiss
-          </button>
-        </div>
+        <NoticeBanner
+          tone={feedback.type === 'success' ? 'success' : 'danger'}
+          message={feedback.message}
+          onDismiss={() => setFeedback(null)}
+        />
       )}
 
       {config?.managedExternally && (
-        <div className="p-4 rounded-xl border border-sky-500/25 bg-sky-500/5 text-xs leading-relaxed">
-          <div className="font-semibold mb-1">Production configuration is managed externally</div>
-          Paystack keys and gateway enablement are read from deployment environment variables. This portal is read-only on hosted deployments because filesystem changes do not persist. Update PAYSTACK_PUBLIC_KEY, PAYSTACK_SECRET_KEY, PAYSTACK_WEBHOOK_SECRET, PAYSTACK_ENV and PAYSTACK_ENABLED in Vercel instead.
-        </div>
+        <NoticeBanner
+          tone="info"
+          title="Production configuration is managed externally"
+          message="Paystack keys and gateway enablement are read from deployment environment variables. This portal is read-only on hosted deployments because filesystem changes do not persist. Update PAYSTACK_PUBLIC_KEY, PAYSTACK_SECRET_KEY, PAYSTACK_WEBHOOK_SECRET, PAYSTACK_ENV and PAYSTACK_ENABLED in Vercel instead."
+        />
       )}
 
       {/* Gateway Overview Card */}
-      <div
-        className={`p-6 rounded-2xl border flex flex-col gap-5 ${
-          isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-        }`}
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-inherit">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#0BA4DB]/10 border border-[#0BA4DB]/20 flex items-center justify-center text-[#0BA4DB]">
+      <Card padding="lg" className="flex flex-col gap-5">
+        <CardHeader className="mb-0">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] flex items-center justify-center text-[var(--portal-text)] shrink-0">
               <CreditCard className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold">Paystack Payment Gateway</h3>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider ${
-                    isConnected
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                      : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
-                  }`}
-                >
+              <div className="flex items-center gap-2 flex-wrap">
+                <CardTitle>Paystack Payment Gateway</CardTitle>
+                <Badge tone={isConnected ? 'success' : 'warning'} size="sm" dot>
                   {isConnected ? 'Active & Connected' : 'Configuration Pending'}
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                </Badge>
+                <Badge tone="info" size="sm">
                   {config?.environment?.toUpperCase() || 'TEST'} MODE
-                </span>
+                </Badge>
               </div>
-              <p className="text-xs opacity-60 mt-0.5">
+              <CardDescription className="mt-1">
                 Exclusive payment engine for automated ZAR card processing, subscription billing, and atomic invoice settlement.
-              </p>
+              </CardDescription>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={handleTestConnection}
-              disabled={isTesting}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-inherit hover:bg-neutral-500/10 flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+              isLoading={isTesting}
+              leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
             >
-              {isTesting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-              <span>Test API</span>
-            </button>
+              Test API
+            </Button>
 
             {isConnected && !config?.managedExternally && (
-              <button
-                type="button"
+              <Button
+                variant="danger"
+                size="sm"
                 onClick={() => setShowDisconnectModal(true)}
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 border border-red-500/20 hover:bg-red-500/10 flex items-center gap-1.5 transition-colors cursor-pointer"
+                leftIcon={<Power className="w-3.5 h-3.5" />}
               >
-                <Power className="w-3.5 h-3.5" />
-                <span>Disable</span>
-              </button>
+                Disable
+              </Button>
             )}
           </div>
-        </div>
+        </CardHeader>
 
         {/* Status Metrics */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="p-3.5 rounded-xl border border-inherit bg-neutral-500/5 flex flex-col gap-1">
-            <span className="text-[10px] font-mono uppercase tracking-wider opacity-60">Settlement Engine</span>
-            <div className="flex items-center gap-1.5 font-bold text-xs">
+          <Card surface="subtle" padding="sm" className="flex flex-col gap-1">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+              Settlement Engine
+            </span>
+            <div className="flex items-center gap-1.5 font-semibold text-xs text-[var(--portal-text)]">
               <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
               <span>Atomic RPC (PostgreSQL)</span>
             </div>
-            <span className="text-[10px] opacity-50">settle_invoice_payment_atomic</span>
-          </div>
+            <span className="text-[11px] font-mono text-[var(--portal-text-muted)]">
+              settle_invoice_payment_atomic
+            </span>
+          </Card>
 
-          <div className="p-3.5 rounded-xl border border-inherit bg-neutral-500/5 flex flex-col gap-1">
-            <span className="text-[10px] font-mono uppercase tracking-wider opacity-60">Webhook Verification</span>
-            <div className="flex items-center gap-1.5 font-bold text-xs">
-              <Lock className="w-4 h-4 text-[#0BA4DB] shrink-0" />
+          <Card surface="subtle" padding="sm" className="flex flex-col gap-1">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+              Webhook Verification
+            </span>
+            <div className="flex items-center gap-1.5 font-semibold text-xs text-[var(--portal-text)]">
+              <Lock className="w-4 h-4 text-[var(--portal-text-secondary)] shrink-0" />
               <span>HMAC-SHA512 Verified</span>
             </div>
-            <span className="text-[10px] opacity-50">Raw-body replay protected</span>
-          </div>
+            <span className="text-[11px] text-[var(--portal-text-muted)]">
+              Raw-body replay protected
+            </span>
+          </Card>
 
-          <div className="p-3.5 rounded-xl border border-inherit bg-neutral-500/5 flex flex-col gap-1">
-            <span className="text-[10px] font-mono uppercase tracking-wider opacity-60">Last Online Activity</span>
+          <Card surface="subtle" padding="sm" className="flex flex-col gap-1">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+              Last Online Activity
+            </span>
             {config?.lastPaymentActivity ? (
               <div className="flex flex-col">
-                <div className="flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400">
+                <div className="flex items-center gap-1.5 font-semibold text-xs text-emerald-600 dark:text-emerald-400 tabular-nums">
                   <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                   <span>
-                    R {((config.lastPaymentActivity.amountCents || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    R{' '}
+                    {((config.lastPaymentActivity.amountCents || 0) / 100).toLocaleString(
+                      undefined,
+                      { minimumFractionDigits: 2 }
+                    )}
                   </span>
                   {config.lastPaymentActivity.invoiceNumber && (
-                    <span className="text-[10px] opacity-70">({config.lastPaymentActivity.invoiceNumber})</span>
+                    <span className="text-[11px] font-mono text-[var(--portal-text-muted)]">
+                      ({config.lastPaymentActivity.invoiceNumber})
+                    </span>
                   )}
                 </div>
-                <span className="text-[10px] opacity-50">
+                <span className="text-[11px] text-[var(--portal-text-muted)]">
                   {new Date(config.lastPaymentActivity.timestamp).toLocaleString('en-ZA')}
                 </span>
               </div>
             ) : (
-              <span className="opacity-50 text-[11px]">R 0.00 online settlements</span>
+              <span className="text-xs text-[var(--portal-text-muted)]">
+                R 0.00 online settlements
+              </span>
             )}
-          </div>
+          </Card>
         </div>
-      </div>
+      </Card>
 
       {/* Configuration Form */}
       <form onSubmit={handleSaveSettings} className="flex flex-col gap-6">
         <fieldset disabled={Boolean(config?.managedExternally)} className="contents">
-        {/* Credential Inputs */}
-        <div
-          className={`p-6 rounded-2xl border flex flex-col gap-5 ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <h4 className="font-bold text-sm">Paystack API Credentials</h4>
-              <p className="text-xs opacity-60 mt-0.5">
-                Obtained from your Paystack Dashboard (<a href="https://dashboard.paystack.com/#/settings/developer" target="_blank" rel="noreferrer" className="underline hover:opacity-100 text-[#0BA4DB]">dashboard.paystack.com</a>).
-              </p>
-            </div>
-
-            {/* Environment Toggle */}
-            <div className="flex items-center gap-2 p-1 rounded-xl border border-inherit bg-neutral-500/5 text-xs">
-              <button
-                type="button"
-                onClick={() => setEnvironment('test')}
-                className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
-                  environment === 'test'
-                    ? 'bg-[#0BA4DB] text-white shadow-xs'
-                    : 'opacity-60 hover:opacity-100'
-                }`}
-              >
-                Test Mode
-              </button>
-              <button
-                type="button"
-                onClick={() => setEnvironment('live')}
-                className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
-                  environment === 'live'
-                    ? 'bg-[#0BA4DB] text-white shadow-xs'
-                    : 'opacity-60 hover:opacity-100'
-                }`}
-              >
-                Live Production
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-4 text-xs">
-            {/* Secret API Key */}
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between">
-                <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">
-                  Secret Key ({environment === 'live' ? 'sk_live_...' : 'sk_test_...'})
-                </label>
-                {hasSecret && !isEditingSecret && (
-                  <button
-                    type="button"
-                    onClick={() => setIsEditingSecret(true)}
-                    className="text-[10px] text-[#0BA4DB] hover:underline cursor-pointer"
+          {/* Credential Inputs */}
+          <Card padding="lg" className="flex flex-col gap-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <CardTitle>Paystack API Credentials</CardTitle>
+                <CardDescription className="mt-0.5">
+                  Obtained from your Paystack Dashboard (
+                  <a
+                    href="https://dashboard.paystack.com/#/settings/developer"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline hover:text-[var(--portal-text)]"
                   >
-                    Replace Key
-                  </button>
-                )}
+                    dashboard.paystack.com
+                  </a>
+                  ).
+                </CardDescription>
               </div>
 
-              {hasSecret && !isEditingSecret ? (
-                <div className="p-2.5 rounded-xl border border-inherit bg-neutral-500/5 font-mono text-xs flex items-center justify-between">
-                  <span className="opacity-80">{maskedSecret}</span>
-                  <span className="text-[10px] text-emerald-500 font-semibold uppercase">Configured</span>
-                </div>
-              ) : (
-                <PasswordInput
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={secretKey}
-                  onChange={(e) => setSecretKey(e.target.value)}
-                  placeholder={environment === 'live' ? 'sk_live_...' : 'sk_test_...'}
-                  className={`w-full p-2.5 rounded-xl border font-mono text-xs focus:outline-hidden ${
-                    isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                  }`}
-                />
-              )}
-              <span className="text-[10px] opacity-50">
-                Used strictly server-side for authenticated checkout session creation and transaction verification. Never sent to browser clients.
-              </span>
-            </div>
-
-            {/* Public Key */}
-            <div className="flex flex-col gap-1.5">
-              <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">
-                Public Key ({environment === 'live' ? 'pk_live_...' : 'pk_test_...'})
-              </label>
-              <input
-                type="text"
-                value={publicKey}
-                onChange={(e) => setPublicKey(e.target.value)}
-                placeholder={config?.publicKeyMasked || (environment === 'live' ? 'pk_live_...' : 'pk_test_...')}
-                className={`w-full p-2.5 rounded-xl border font-mono text-xs focus:outline-hidden ${
-                  isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                }`}
+              <Tabs
+                variant="segmented"
+                ariaLabel="Paystack gateway environment"
+                value={environment}
+                onChange={setEnvironment}
+                items={[
+                  { id: 'test', label: 'Test Mode' },
+                  { id: 'live', label: 'Live Production' },
+                ]}
               />
-              <span className="text-[10px] opacity-50">
-                Client-safe public identifier used for checkout initialization and public onboarding modal.
-              </span>
             </div>
 
-            {/* Webhook Secret */}
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between">
-                <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">
-                  Webhook Secret / Signing Key
-                </label>
-                {hasWebhook && !isEditingWebhook && (
-                  <button
-                    type="button"
-                    onClick={() => setIsEditingWebhook(true)}
-                    className="text-[10px] text-[#0BA4DB] hover:underline cursor-pointer"
-                  >
-                    Replace Secret
-                  </button>
+            <div className="space-y-4">
+              {/* Secret API Key */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-[var(--portal-text)]">
+                    Secret Key ({environment === 'live' ? 'sk_live_...' : 'sk_test_...'})
+                  </label>
+                  {hasSecret && !isEditingSecret && (
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingSecret(true)}
+                      className="text-xs font-medium text-[var(--portal-text-secondary)] hover:text-[var(--portal-text)] underline underline-offset-2 cursor-pointer"
+                    >
+                      Replace Key
+                    </button>
+                  )}
+                </div>
+
+                {hasSecret && !isEditingSecret ? (
+                  <div className="px-3 py-2 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] font-mono text-xs flex items-center justify-between gap-2">
+                    <span className="text-[var(--portal-text)]">{maskedSecret}</span>
+                    <Badge tone="success" size="sm">
+                      Configured
+                    </Badge>
+                  </div>
+                ) : (
+                  <PasswordInput
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={secretKey}
+                    onChange={(e) => setSecretKey(e.target.value)}
+                    placeholder={environment === 'live' ? 'sk_live_...' : 'sk_test_...'}
+                    className={PASSWORD_INPUT_CLASSES}
+                  />
                 )}
+                <p className="text-[11px] text-[var(--portal-text-muted)]">
+                  Used strictly server-side for authenticated checkout session creation and transaction verification. Never sent to browser clients.
+                </p>
               </div>
 
-              {hasWebhook && !isEditingWebhook ? (
-                <div className="p-2.5 rounded-xl border border-inherit bg-neutral-500/5 font-mono text-xs flex items-center justify-between">
-                  <span className="opacity-80">{maskedWebhook}</span>
-                  <span className="text-[10px] text-emerald-500 font-semibold uppercase">Configured</span>
-                </div>
-              ) : (
-                <PasswordInput
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={webhookSecret}
-                  onChange={(e) => setWebhookSecret(e.target.value)}
-                  placeholder="Paystack Secret Key or Webhook Signature Key"
-                  className={`w-full p-2.5 rounded-xl border font-mono text-xs focus:outline-hidden ${
-                    isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                  }`}
+              {/* Public Key */}
+              <Field
+                label={`Public Key (${environment === 'live' ? 'pk_live_...' : 'pk_test_...'})`}
+                hint="Client-safe public identifier used for checkout initialization and public onboarding modal."
+              >
+                <Input
+                  type="text"
+                  value={publicKey}
+                  onChange={(e) => setPublicKey(e.target.value)}
+                  placeholder={
+                    config?.publicKeyMasked || (environment === 'live' ? 'pk_live_...' : 'pk_test_...')
+                  }
+                  className="font-mono"
                 />
-              )}
-              <span className="text-[10px] opacity-50">
-                Used to verify HMAC-SHA512 signatures on incoming webhook notifications from Paystack servers.
-              </span>
+              </Field>
+
+              {/* Webhook Secret */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-[var(--portal-text)]">
+                    Webhook Secret / Signing Key
+                  </label>
+                  {hasWebhook && !isEditingWebhook && (
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingWebhook(true)}
+                      className="text-xs font-medium text-[var(--portal-text-secondary)] hover:text-[var(--portal-text)] underline underline-offset-2 cursor-pointer"
+                    >
+                      Replace Secret
+                    </button>
+                  )}
+                </div>
+
+                {hasWebhook && !isEditingWebhook ? (
+                  <div className="px-3 py-2 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] font-mono text-xs flex items-center justify-between gap-2">
+                    <span className="text-[var(--portal-text)]">{maskedWebhook}</span>
+                    <Badge tone="success" size="sm">
+                      Configured
+                    </Badge>
+                  </div>
+                ) : (
+                  <PasswordInput
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={webhookSecret}
+                    onChange={(e) => setWebhookSecret(e.target.value)}
+                    placeholder="Paystack Secret Key or Webhook Signature Key"
+                    className={PASSWORD_INPUT_CLASSES}
+                  />
+                )}
+                <p className="text-[11px] text-[var(--portal-text-muted)]">
+                  Used to verify HMAC-SHA512 signatures on incoming webhook notifications from Paystack servers.
+                </p>
+              </div>
             </div>
-          </div>
-        </div>
+          </Card>
 
-        {/* Webhook Endpoint Instructions Card */}
-        <div
-          className={`p-6 rounded-2xl border flex flex-col gap-3 ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            <Globe className="w-4 h-4 text-[#0BA4DB]" />
-            <h4 className="font-bold text-sm">Paystack Webhook URL Configuration</h4>
-          </div>
-          <p className="text-xs opacity-70 leading-relaxed">
-            Register this exact webhook endpoint in your Paystack Dashboard under <strong>Settings &rarr; Preferences &rarr; Webhook URL</strong>.
-          </p>
+          {/* Webhook Endpoint Instructions Card */}
+          <Card padding="lg" className="flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <Globe className="w-4 h-4 text-[var(--portal-text-muted)]" />
+              <CardTitle>Paystack Webhook URL Configuration</CardTitle>
+            </div>
+            <CardDescription>
+              Register this exact webhook endpoint in your Paystack Dashboard under{' '}
+              <strong>Settings &rarr; Preferences &rarr; Webhook URL</strong>.
+            </CardDescription>
 
-          <div className="p-3 rounded-xl border border-inherit bg-neutral-500/5 font-mono text-xs flex items-center justify-between gap-3">
-            <span className="select-all overflow-x-auto text-[11px]">{config?.webhookUrl || `${window.location.origin}/api/payments/webhook/paystack`}</span>
-            <button
-              type="button"
-              onClick={copyWebhookUrl}
-              className="p-1.5 rounded-lg border border-inherit hover:bg-neutral-500/10 text-xs shrink-0 flex items-center gap-1 transition-colors cursor-pointer"
-              title="Copy Webhook URL"
+            <div className="p-3 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] font-mono text-xs flex items-center justify-between gap-3">
+              <span className="select-all overflow-x-auto text-[11px] text-[var(--portal-text)]">
+                {config?.webhookUrl || `${window.location.origin}/api/payments/webhook/paystack`}
+              </span>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={copyWebhookUrl}
+                leftIcon={
+                  copiedWebhook ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )
+                }
+                title="Copy Webhook URL"
+              >
+                {copiedWebhook ? 'Copied' : 'Copy'}
+              </Button>
+            </div>
+          </Card>
+
+          <div className="flex items-center justify-end gap-3">
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              isLoading={isSaving}
+              disabled={Boolean(config?.managedExternally)}
+              leftIcon={<ShieldCheck className="w-4 h-4" />}
             >
-              {copiedWebhook ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedWebhook ? 'Copied' : 'Copy'}</span>
-            </button>
+              {isSaving ? 'Saving Credentials...' : 'Save Paystack Settings'}
+            </Button>
           </div>
-        </div>
-
-        {/* Form Actions */}
-        <div className="flex items-center justify-end gap-3 pt-2">
-          <button
-            type="submit"
-            disabled={isSaving || Boolean(config?.managedExternally)}
-            className="px-6 py-2.5 rounded-xl font-semibold bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-black text-xs uppercase tracking-wider flex items-center gap-2 transition-colors disabled:opacity-50 shadow-xs cursor-pointer"
-          >
-            {isSaving ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Saving Credentials...</span>
-              </>
-            ) : (
-              <>
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Save Paystack Settings</span>
-              </>
-            )}
-          </button>
-        </div>
         </fieldset>
       </form>
 
       {/* Disconnect Confirmation Modal */}
-      {showDisconnectModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div
-            className={`w-full max-w-md p-6 rounded-2xl border shadow-2xl flex flex-col gap-4 text-xs ${
-              isDark ? 'bg-[#18181B] border-red-500/30 text-[#F5F5F5]' : 'bg-[#FFFFFF] border-red-500/30 text-[#171717]'
-            }`}
-          >
-            <div className="flex items-center gap-3 border-b border-inherit pb-3 text-red-600 dark:text-red-400">
-              <AlertTriangle className="w-5 h-5 shrink-0" />
-              <h4 className="font-bold text-sm">Disable Paystack Gateway?</h4>
-            </div>
-
-            <p className="leading-relaxed opacity-90">
-              Disabling Paystack will temporarily suspend online credit card checkouts. Invoices will direct clients to manual EFT bank payments until re-enabled.
-            </p>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowDisconnectModal(false)}
-                disabled={isDisconnecting}
-                className="px-4 py-2 rounded-xl border border-inherit hover:bg-neutral-500/10 transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-
-              <button
-                type="button"
-                onClick={handleDisconnect}
-                disabled={isDisconnecting}
-                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                {isDisconnecting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Power className="w-3.5 h-3.5" />}
-                <span>Confirm Disable</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={showDisconnectModal}
+        onCancel={() => {
+          if (!isDisconnecting) setShowDisconnectModal(false);
+        }}
+        onConfirm={handleDisconnect}
+        title="Disable Paystack Gateway?"
+        confirmLabel="Confirm Disable"
+        confirmTone="danger"
+        isConfirming={isDisconnecting}
+      >
+        <p className="text-xs leading-relaxed text-[var(--portal-text-secondary)]">
+          Disabling Paystack will temporarily suspend online credit card checkouts. Invoices will direct clients to manual EFT bank payments until re-enabled.
+        </p>
+      </ConfirmDialog>
     </div>
   );
 }

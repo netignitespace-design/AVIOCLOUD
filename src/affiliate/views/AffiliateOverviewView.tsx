@@ -1,7 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
 import { useRouter } from '../../router/RouterContext';
 import { fetchSessionDashboard, clearSessionDashboardCache } from '../../lib/sessionDashboardCache';
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  ErrorBanner,
+  MetricCard,
+  NoticeBanner,
+  SkeletonCard,
+} from '../../components/portal-ui';
 import {
   MousePointerClick,
   Users,
@@ -11,14 +23,10 @@ import {
   Check,
   CreditCard,
   Copy,
-  ExternalLink,
   Coins,
   ArrowRight,
-  ShieldCheck,
-  AlertCircle,
-  Loader2,
-  Sparkles,
-  Info,
+  Link2,
+  Wallet,
 } from 'lucide-react';
 
 interface OverviewData {
@@ -28,7 +36,7 @@ interface OverviewData {
     email: string;
     referralCode: string;
     status: string;
-    promotionalPlatform: string;
+    promotionalPlatform?: string;
   };
   metrics: {
     totalClicks: number;
@@ -46,6 +54,42 @@ interface OverviewData {
   hasPayoutDetails: boolean;
 }
 
+const formatZar = (cents: number) =>
+  `R ${(Number(cents || 0) / 100).toLocaleString('en-ZA', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
+function getReferralStatusTone(status: string): 'success' | 'info' | 'warning' | 'neutral' {
+  switch (status) {
+    case 'Active Client':
+    case 'Completed':
+      return 'success';
+    case 'In Discussion':
+      return 'info';
+    case 'Cancelled':
+      return 'neutral';
+    default:
+      return 'warning';
+  }
+}
+
+function getCommissionStatusTone(status: string): 'success' | 'info' | 'warning' | 'danger' | 'neutral' {
+  switch (status) {
+    case 'Paid':
+      return 'success';
+    case 'Approved':
+      return 'info';
+    case 'Pending':
+      return 'warning';
+    case 'Reversed':
+    case 'Disputed':
+      return 'danger';
+    default:
+      return 'neutral';
+  }
+}
+
 export function AffiliateOverviewView() {
   const { token } = usePortalAuth();
   const { navigate } = useRouter();
@@ -58,7 +102,7 @@ export function AffiliateOverviewView() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
 
-  const fetchOverview = async () => {
+  const fetchOverview = useCallback(async () => {
     if (!token) return;
     try {
       setIsLoading(true);
@@ -69,7 +113,9 @@ export function AffiliateOverviewView() {
           cache: 'no-store',
         });
         const json = await response.json();
-        if (!response.ok || !json.success) throw new Error(json.error || 'Failed to load affiliate dashboard data.');
+        if (!response.ok || !json.success) {
+          throw new Error(json.error || 'Failed to load affiliate dashboard data.');
+        }
         return json;
       });
       setData(payload);
@@ -80,11 +126,11 @@ export function AffiliateOverviewView() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [token]);
 
   useEffect(() => {
     fetchOverview();
-  }, [token]);
+  }, [fetchOverview]);
 
   const copyToClipboard = (text: string, type: 'link' | 'code') => {
     if (navigator.clipboard) {
@@ -101,26 +147,38 @@ export function AffiliateOverviewView() {
 
   if (isLoading) {
     return (
-      <div className="p-16 text-center flex flex-col items-center justify-center gap-2 text-[#858585]">
-        <Loader2 className="w-6 h-6 animate-spin" />
-        <span className="text-xs font-mono uppercase tracking-wider">Loading Partner Overview...</span>
+      <div className="space-y-6">
+        <SkeletonCard rows={3} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <SkeletonCard rows={2} />
+          <SkeletonCard rows={2} />
+          <SkeletonCard rows={2} />
+          <SkeletonCard rows={2} />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <SkeletonCard rows={2} />
+          <SkeletonCard rows={2} />
+          <SkeletonCard rows={2} />
+          <SkeletonCard rows={2} />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <SkeletonCard rows={4} />
+          <SkeletonCard rows={4} />
+        </div>
       </div>
     );
   }
 
   if (error || !data) {
     return (
-      <div className="p-8 text-center flex flex-col items-center justify-center gap-3 text-red-500 text-xs">
-        <AlertCircle className="w-5 h-5" />
-        <span>{error || 'Unable to load partner dashboard.'}</span>
-        <button
-          type="button"
-          onClick={() => { clearSessionDashboardCache(token || undefined, 'affiliate-dashboard-bootstrap'); fetchOverview(); }}
-          className="px-4 py-2 rounded-xl border border-current text-xs font-semibold cursor-pointer"
-        >
-          Try Again
-        </button>
-      </div>
+      <ErrorBanner
+        title="Unable to load partner overview"
+        message={error || 'Unable to load partner dashboard.'}
+        onRetry={() => {
+          clearSessionDashboardCache(token || undefined, 'affiliate-dashboard-bootstrap');
+          fetchOverview();
+        }}
+      />
     );
   }
 
@@ -132,293 +190,271 @@ export function AffiliateOverviewView() {
       ? ((metrics.convertedCustomers / metrics.totalReferrals) * 100).toFixed(1)
       : '0.0';
 
+  const pendingClawbackCents = Number(metrics.pendingClawbackCents ?? 0);
+
   return (
     <div className="space-y-6">
-      {/* Banking Details Warning Banner if not set */}
+      {/* Important Notices */}
       {!data.hasPayoutDetails && (
-        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-2.5">
-            <Info className="w-4 h-4 shrink-0" />
-            <span>
-              <strong>EFT Banking Details Required:</strong> Please provide your South African bank account details to enable manual EFT commission payouts.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate('/affiliate/banking')}
-            className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold uppercase tracking-wider text-[11px] transition-colors cursor-pointer shrink-0"
-          >
-            Add Banking Details
-          </button>
-        </div>
+        <NoticeBanner
+          tone="warning"
+          title="EFT Banking Details Required"
+          message="Provide your South African bank account details so approved commissions can be included in manual EFT payouts."
+          action={
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => navigate('/affiliate/banking')}
+            >
+              Add Banking Details
+            </Button>
+          }
+        />
+      )}
+
+      {pendingClawbackCents > 0 && (
+        <NoticeBanner
+          tone="info"
+          title="Active Clawback Offset Applied"
+          message={`A reversal offset of ${formatZar(pendingClawbackCents)} from a refunded or disputed client payment is currently deducted from your approved payout balance.`}
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate('/affiliate/commissions')}
+            >
+              Inspect Ledger
+            </Button>
+          }
+        />
       )}
 
       {/* Referral Link Showcase Card */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-[#FAFAFA] to-[#F5F5F5] dark:from-[#14141A] dark:to-[#0D0D12] border border-[#E2E2E2] dark:border-white/[0.08] shadow-sm flex flex-col gap-4">
+      <Card padding="md" className="flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-mono uppercase font-bold text-emerald-600 dark:text-emerald-400">
-              YOUR UNIQUE REFERRAL LINK
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--portal-text)]">
+              <Link2 className="w-3.5 h-3.5 text-[#FF5A1F]" aria-hidden="true" />
+              <span>Your Unique Referral Link</span>
             </span>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold">
-              30-DAY ATTRIBUTION
-            </span>
+            <Badge tone="accent" size="sm">
+              30-Day Attribution Lock
+            </Badge>
           </div>
-          <div className="text-[11px] text-[#858585] dark:text-[#737373]">
+          <span className="text-xs text-[var(--portal-text-secondary)]">
             20% commission on qualifying net revenue (excl. VAT)
-          </div>
+          </span>
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <div className="flex-1 px-4 py-3 rounded-2xl bg-[#FFFFFF] dark:bg-[#1C1C24] border border-[#E2E2E2] dark:border-white/10 font-mono text-xs sm:text-sm font-semibold truncate select-all text-[#171717] dark:text-[#F5F5F5]">
+          <div className="flex-1 min-w-0 px-3.5 py-2.5 rounded-lg bg-[var(--portal-surface-subtle)] border border-[var(--portal-border)] font-mono text-xs sm:text-sm font-medium truncate select-all text-[var(--portal-text)]">
             {fullReferralLink}
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="primary"
+              size="md"
+              leftIcon={copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
               onClick={() => copyToClipboard(fullReferralLink, 'link')}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#FFFFFF] dark:text-[#090909] text-xs font-bold uppercase tracking-wider transition-all shadow-sm cursor-pointer"
+              className="flex-1 sm:flex-none"
             >
-              {copiedLink ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
-              <span>{copiedLink ? 'Copied Link' : 'Copy Link'}</span>
-            </button>
+              {copiedLink ? 'Copied Link' : 'Copy Link'}
+            </Button>
 
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="md"
+              title="Copy Referral Code Only"
+              leftIcon={copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : undefined}
               onClick={() => copyToClipboard(referralCode, 'code')}
-              title="Copy Code Only"
-              className="p-3 rounded-2xl border border-[#E2E2E2] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#1C1C24] text-[#858585] hover:text-[#171717] dark:hover:text-[#F5F5F5] cursor-pointer"
+              className="font-mono"
             >
-              {copiedCode ? <Check className="w-4 h-4 text-emerald-500" /> : <span className="font-mono text-xs font-bold">{referralCode}</span>}
-            </button>
+              {copiedCode ? 'Copied' : referralCode}
+            </Button>
           </div>
         </div>
 
-        <p className="text-xs text-[#858585] dark:text-[#737373] leading-relaxed">
+        <p className="text-xs text-[var(--portal-text-secondary)] leading-relaxed">
           Share this link with prospects who need web design, custom web portals, or managed cloud hosting. When they visit AVIO CLOUD via your link and submit an inquiry within 30 days, their client identity is locked to your account.
         </p>
-      </div>
+      </Card>
 
-      {/* 8-Block Live Performance Metrics */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {/* Metric 1: Clicks */}
-        <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#14141A] border border-[#E2E2E2] dark:border-white/[0.08] shadow-xs">
-          <div className="flex items-center justify-between text-[#858585] dark:text-[#737373]">
-            <span className="text-[11px] font-mono uppercase font-semibold">Total Clicks</span>
-            <MousePointerClick className="w-4 h-4 text-blue-500" />
-          </div>
-          <div className="text-2xl font-black text-[#171717] dark:text-[#F5F5F5] mt-2">
-            {metrics.totalClicks.toLocaleString()}
-          </div>
-          <div className="text-[11px] text-[#858585] dark:text-[#737373] mt-0.5">
-            Unique referral visits
-          </div>
+      {/* Live Performance Metrics — Funnel & Attribution */}
+      <section aria-label="Referral performance metrics" className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <MetricCard
+            label="Total Clicks"
+            value={metrics.totalClicks.toLocaleString()}
+            hint="Unique referral visits"
+            icon={<MousePointerClick className="w-4 h-4" />}
+          />
+
+          <MetricCard
+            label="Inquiries Locked"
+            value={metrics.totalReferrals.toLocaleString()}
+            hint="View attributed leads"
+            icon={<Users className="w-4 h-4" />}
+            onClick={() => navigate('/affiliate/referrals')}
+          />
+
+          <MetricCard
+            label="Converted Clients"
+            value={metrics.convertedCustomers.toLocaleString()}
+            hint="Active paying clients"
+            tone="success"
+            icon={<CheckCircle2 className="w-4 h-4" />}
+            onClick={() => navigate('/affiliate/referrals')}
+          />
+
+          <MetricCard
+            label="Conversion Rate"
+            value={`${conversionRate}%`}
+            hint="Inquiries converted"
+            icon={<TrendingUp className="w-4 h-4" />}
+            onClick={() => navigate('/affiliate/referrals')}
+          />
         </div>
 
-        {/* Metric 2: Referred Inquiries */}
-        <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#14141A] border border-[#E2E2E2] dark:border-white/[0.08] shadow-xs">
-          <div className="flex items-center justify-between text-[#858585] dark:text-[#737373]">
-            <span className="text-[11px] font-mono uppercase font-semibold">Inquiries Locked</span>
-            <Users className="w-4 h-4 text-purple-500" />
-          </div>
-          <div className="text-2xl font-black text-[#171717] dark:text-[#F5F5F5] mt-2">
-            {metrics.totalReferrals.toLocaleString()}
-          </div>
-          <div className="text-[11px] text-[#858585] dark:text-[#737373] mt-0.5">
-            Attributed client leads
-          </div>
-        </div>
+        {/* Live Commission & Settlement Accounting */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <MetricCard
+            label="Pending Review"
+            value={formatZar(metrics.pendingEarningsCents)}
+            hint="Under admin verification"
+            tone="warning"
+            icon={<Clock className="w-4 h-4" />}
+            onClick={() => navigate('/affiliate/commissions')}
+          />
 
-        {/* Metric 3: Converted Customers */}
-        <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#14141A] border border-[#E2E2E2] dark:border-white/[0.08] shadow-xs">
-          <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
-            <span className="text-[11px] font-mono uppercase font-semibold">Conversions</span>
-            <CheckCircle2 className="w-4 h-4" />
-          </div>
-          <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-2">
-            {metrics.convertedCustomers.toLocaleString()}
-          </div>
-          <div className="text-[11px] text-[#858585] dark:text-[#737373] mt-0.5">
-            Active paying clients
-          </div>
-        </div>
+          <MetricCard
+            label="Approved Unpaid"
+            value={formatZar(metrics.approvedEarningsCents)}
+            hint={
+              pendingClawbackCents > 0
+                ? `Net after ${formatZar(pendingClawbackCents)} clawback offset`
+                : 'Ready for next EFT payout'
+            }
+            tone="success"
+            icon={<Coins className="w-4 h-4" />}
+            onClick={() => navigate('/affiliate/commissions')}
+          />
 
-        {/* Metric 4: Conversion Rate */}
-        <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#14141A] border border-[#E2E2E2] dark:border-white/[0.08] shadow-xs">
-          <div className="flex items-center justify-between text-[#858585] dark:text-[#737373]">
-            <span className="text-[11px] font-mono uppercase font-semibold">Conversion Rate</span>
-            <TrendingUp className="w-4 h-4 text-cyan-500" />
-          </div>
-          <div className="text-2xl font-black text-[#171717] dark:text-[#F5F5F5] mt-2">
-            {conversionRate}%
-          </div>
-          <div className="text-[11px] text-[#858585] dark:text-[#737373] mt-0.5">
-            Leads to client conversion
-          </div>
-        </div>
+          <MetricCard
+            label="Total Paid Out"
+            value={formatZar(metrics.paidEarningsCents)}
+            hint="Completed EFT transfers"
+            icon={<CreditCard className="w-4 h-4" />}
+            onClick={() => navigate('/affiliate/payouts')}
+          />
 
-        {/* Metric 5: Pending Commission */}
-        <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#14141A] border border-[#E2E2E2] dark:border-white/[0.08] shadow-xs">
-          <div className="flex items-center justify-between text-amber-600 dark:text-amber-400">
-            <span className="text-[11px] font-mono uppercase font-semibold">Pending Review</span>
-            <Clock className="w-4 h-4" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-amber-600 dark:text-amber-400 mt-2">
-            R {(metrics.pendingEarningsCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2 })}
-          </div>
-          <div className="text-[11px] text-[#858585] dark:text-[#737373] mt-0.5">
-            Under admin verification
-          </div>
+          <MetricCard
+            label="Total Net Earnings"
+            value={formatZar(metrics.totalEarningsCents)}
+            hint="Cumulative net commission"
+            icon={<Wallet className="w-4 h-4" />}
+            onClick={() => navigate('/affiliate/commissions')}
+          />
         </div>
-
-        {/* Metric 6: Approved Unpaid (Available Balance) */}
-        <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#14141A] border border-[#E2E2E2] dark:border-white/[0.08] shadow-xs">
-          <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
-            <span className="text-[11px] font-mono uppercase font-semibold">Approved Unpaid</span>
-            <Coins className="w-4 h-4" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-2">
-            R {(metrics.approvedEarningsCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2 })}
-          </div>
-          <div className="text-[11px] text-[#858585] dark:text-[#737373] mt-0.5">
-            {(metrics.pendingClawbackCents ?? 0) > 0
-              ? `Net after R ${((metrics.pendingClawbackCents ?? 0) / 100).toLocaleString('en-ZA', {
-                  minimumFractionDigits: 2,
-                })} clawback offset`
-              : 'Ready for next EFT payout'}
-          </div>
-        </div>
-
-        {/* Metric 7: Total Paid Out */}
-        <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#14141A] border border-[#E2E2E2] dark:border-white/[0.08] shadow-xs">
-          <div className="flex items-center justify-between text-[#858585] dark:text-[#737373]">
-            <span className="text-[11px] font-mono uppercase font-semibold">Total Paid Out</span>
-            <CreditCard className="w-4 h-4 text-emerald-500" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-[#171717] dark:text-[#F5F5F5] mt-2">
-            R {(metrics.paidEarningsCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2 })}
-          </div>
-          <div className="text-[11px] text-[#858585] dark:text-[#737373] mt-0.5">
-            Completed EFT transfers
-          </div>
-        </div>
-
-        {/* Metric 8: Total Net Earnings */}
-        <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#14141A] border border-[#E2E2E2] dark:border-white/[0.08] shadow-xs">
-          <div className="flex items-center justify-between text-[#858585] dark:text-[#737373]">
-            <span className="text-[11px] font-mono uppercase font-semibold">Total Earnings</span>
-            <Sparkles className="w-4 h-4 text-amber-500" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-[#171717] dark:text-[#F5F5F5] mt-2">
-            R {(metrics.totalEarningsCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2 })}
-          </div>
-          <div className="text-[11px] text-[#858585] dark:text-[#737373] mt-0.5">
-            Cumulative commission
-          </div>
-        </div>
-      </div>
+      </section>
 
       {/* Two Column Section: Recent Referrals & Recent Commissions */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Attributed Referrals Preview */}
-        <div className="p-5 sm:p-6 rounded-3xl bg-[#FFFFFF] dark:bg-[#14141A] border border-[#E2E2E2] dark:border-white/[0.08] shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b border-[#E2E2E2] dark:border-white/10">
-              <h3 className="font-bold text-sm text-[#171717] dark:text-[#F5F5F5]">
-                Attributed Inquiries ({referrals.length})
-              </h3>
-              <button
-                type="button"
-                onClick={() => navigate('/affiliate/referrals')}
-                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
-              >
-                <span>View All</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
-            </div>
+        <Card padding="md" className="flex flex-col">
+          <CardHeader>
+            <CardTitle>Attributed Inquiries ({referrals.length})</CardTitle>
+            <Button
+              variant="ghost"
+              size="sm"
+              rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+              onClick={() => navigate('/affiliate/referrals')}
+            >
+              View All
+            </Button>
+          </CardHeader>
 
-            {referrals.length === 0 ? (
-              <div className="py-8 text-center text-xs text-[#858585]">
-                No customer inquiries attributed to your link yet. Share your referral link to begin earning.
-              </div>
-            ) : (
-              <div className="mt-3 divide-y divide-[#E2E2E2] dark:divide-white/[0.06] text-xs">
-                {referrals.slice(0, 4).map((ref) => (
-                  <div key={ref.id} className="py-2.5 flex items-center justify-between">
-                    <div>
-                      <div className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                        {ref.maskedReference}
-                      </div>
-                      <div className="text-[11px] text-[#858585] dark:text-[#737373]">
-                        Referred on {new Date(ref.referredAt).toLocaleDateString()}
-                      </div>
+          {referrals.length === 0 ? (
+            <EmptyState
+              icon={<Users className="w-5 h-5" />}
+              title="No attributed inquiries yet"
+              description="Share your unique referral link with prospects. Inquiries submitted within the 30-day attribution window appear here."
+            />
+          ) : (
+            <div className="divide-y divide-[var(--portal-border)] text-xs">
+              {referrals.slice(0, 5).map((ref) => (
+                <div
+                  key={ref.id}
+                  className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[var(--portal-text)] truncate">
+                      {ref.maskedReference || ref.maskedClient || 'Attributed Inquiry'}
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                      {ref.status}
-                    </span>
+                    <div className="text-[11px] text-[var(--portal-text-muted)] mt-0.5 tabular-nums">
+                      {ref.serviceRequested ? `${ref.serviceRequested} · ` : ''}
+                      Referred {new Date(ref.referredAt).toLocaleDateString('en-ZA')}
+                    </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+                  <Badge tone={getReferralStatusTone(ref.status)} size="sm" dot>
+                    {ref.status}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
 
         {/* Commissions Preview */}
-        <div className="p-5 sm:p-6 rounded-3xl bg-[#FFFFFF] dark:bg-[#14141A] border border-[#E2E2E2] dark:border-white/[0.08] shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b border-[#E2E2E2] dark:border-white/10">
-              <h3 className="font-bold text-sm text-[#171717] dark:text-[#F5F5F5]">
-                Recent Commissions ({commissions.length})
-              </h3>
-              <button
-                type="button"
-                onClick={() => navigate('/affiliate/commissions')}
-                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
-              >
-                <span>View Ledger</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
-            </div>
+        <Card padding="md" className="flex flex-col">
+          <CardHeader>
+            <CardTitle>Recent Commissions ({commissions.length})</CardTitle>
+            <Button
+              variant="ghost"
+              size="sm"
+              rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+              onClick={() => navigate('/affiliate/commissions')}
+            >
+              View Ledger
+            </Button>
+          </CardHeader>
 
-            {commissions.length === 0 ? (
-              <div className="py-8 text-center text-xs text-[#858585]">
-                No commissions generated yet. When your referred clients pay for services, commissions will appear here automatically.
-              </div>
-            ) : (
-              <div className="mt-3 divide-y divide-[#E2E2E2] dark:divide-white/[0.06] text-xs">
-                {commissions.slice(0, 4).map((comm) => (
-                  <div key={comm.id} className="py-2.5 flex items-center justify-between">
-                    <div>
-                      <div className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                        R {(comm.commissionAmountCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2 })}
-                        <span className="ml-2 font-normal text-[11px] text-[#858585]">
-                          (20% of R {(comm.qualifyingAmountCents / 100).toLocaleString('en-ZA')} excl. VAT)
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-[#858585] dark:text-[#737373]">
-                        Invoice #{comm.invoiceNumber || 'INV'} · {new Date(comm.createdAt).toLocaleDateString()}
-                      </div>
+          {commissions.length === 0 ? (
+            <EmptyState
+              icon={<Coins className="w-5 h-5" />}
+              title="No commissions recorded yet"
+              description="When your attributed clients settle qualifying invoices, 20% ex-VAT commissions appear here automatically."
+            />
+          ) : (
+            <div className="divide-y divide-[var(--portal-border)] text-xs">
+              {commissions.slice(0, 5).map((comm) => (
+                <div
+                  key={comm.id}
+                  className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="font-mono font-semibold text-[var(--portal-text)] tabular-nums">
+                        {formatZar(comm.commissionAmountCents)}
+                      </span>
+                      <span className="text-[11px] text-[var(--portal-text-muted)] tabular-nums">
+                        ({Math.round((Number(comm.commissionRate) || 0.2) * 100)}% of{' '}
+                        {formatZar(comm.qualifyingAmountCents)} excl. VAT)
+                      </span>
                     </div>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                        comm.status === 'Paid'
-                          ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
-                          : comm.status === 'Approved'
-                          ? 'bg-blue-500/10 text-blue-600 border-blue-500/20'
-                          : comm.status === 'Pending'
-                          ? 'bg-amber-500/10 text-amber-600 border-amber-500/20'
-                          : 'bg-red-500/10 text-red-600 border-red-500/20'
-                      }`}
-                    >
-                      {comm.status}
-                    </span>
+                    <div className="text-[11px] text-[var(--portal-text-muted)] mt-0.5 tabular-nums">
+                      Invoice #{comm.invoiceNumber || 'INV'} ·{' '}
+                      {new Date(comm.createdAt).toLocaleDateString('en-ZA')}
+                    </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+                  <Badge tone={getCommissionStatusTone(comm.status)} size="sm" dot>
+                    {comm.status}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
       </div>
     </div>
   );

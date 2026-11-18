@@ -1,16 +1,21 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
-import { useTheme } from '../../context/ThemeContext';
 import {
   CalendarClock,
   Plus,
   Loader2,
-  AlertCircle,
   CheckCircle2,
   Clock,
   Sparkles,
-  RefreshCw,
 } from 'lucide-react';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorBanner,
+  Badge,
+  cn,
+} from '../../components/portal-ui';
 import {
   CATEGORY_LABELS,
   FOLLOWUP_TYPE_LABELS,
@@ -44,7 +49,6 @@ export function RecordFollowupsPanel({
   onChanged,
 }: RecordFollowupsPanelProps) {
   const { token } = usePortalAuth();
-  const { isDark } = useTheme();
 
   const [followups, setFollowups] = useState<HydratedFollowup[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -96,7 +100,11 @@ export function RecordFollowupsPanel({
       }
       setFollowups(Array.isArray(json.followups) ? json.followups : []);
     } catch (err: any) {
-      if (err?.name === 'AbortError' || controller.signal.aborted || reqId !== requestSeqRef.current) {
+      if (
+        err?.name === 'AbortError' ||
+        controller.signal.aborted ||
+        reqId !== requestSeqRef.current
+      ) {
         return;
       }
       setError(err?.message || 'Unable to fetch follow-ups for this record.');
@@ -119,62 +127,56 @@ export function RecordFollowupsPanel({
     if (onChanged) onChanged();
   };
 
-  const activeCount = followups.filter((f) => f.status === 'pending' || f.status === 'in_progress').length;
+  const activeCount = followups.filter(
+    (f) => f.status === 'pending' || f.status === 'in_progress'
+  ).length;
   const overdueCount = followups.filter((f) => f.isOverdue).length;
-
-  const surface = isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-white border-[#E4E4E7]';
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h4 className="text-sm font-bold flex items-center gap-2">
-            <CalendarClock className="w-4 h-4 text-blue-500" />
+          <h4 className="text-sm font-semibold text-[var(--portal-text)] flex items-center gap-2">
+            <CalendarClock className="w-4 h-4 text-[var(--portal-text-muted)]" />
             <span>{title || `Follow-ups & Reminders (${followups.length})`}</span>
           </h4>
-          <p className="text-[11px] opacity-65 mt-0.5">
-            {activeCount} active{overdueCount > 0 ? ` · ${overdueCount} overdue` : ''} · Linked to {recordLabel}
+          <p className="text-[11px] text-[var(--portal-text-secondary)] mt-0.5">
+            {activeCount} active{overdueCount > 0 ? ` · ${overdueCount} overdue` : ''} · Linked to{' '}
+            {recordLabel}
           </p>
         </div>
 
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          size="sm"
+          leftIcon={<Plus className="w-3.5 h-3.5" />}
           onClick={() => setShowCreateModal(true)}
-          className="px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
         >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Schedule Follow-up</span>
-        </button>
+          Schedule Follow-up
+        </Button>
       </div>
 
-      {error && (
-        <div className="p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 text-xs flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-          <button
-            type="button"
-            onClick={loadRecordFollowups}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-current/25 text-[11px] font-semibold hover:bg-black/5 dark:hover:bg-white/5 shrink-0 cursor-pointer"
-          >
-            <RefreshCw className="w-3 h-3" />
-            <span>Retry</span>
-          </button>
-        </div>
-      )}
+      {error && <ErrorBanner message={error} onRetry={loadRecordFollowups} />}
 
       {isLoading ? (
-        <div className={`p-8 rounded-2xl border text-center text-xs opacity-60 ${surface}`}>
+        <Card padding="lg" className="text-center text-xs text-[var(--portal-text-muted)]">
           <Loader2 className="w-4 h-4 animate-spin inline-block mr-2" />
           Loading follow-ups...
-        </div>
+        </Card>
       ) : followups.length === 0 ? (
-        <div className={`p-8 rounded-2xl border text-center text-xs opacity-65 ${surface}`}>
-          {error
-            ? 'Follow-ups are currently unavailable.'
-            : 'No follow-ups scheduled for this record yet. Click “Schedule Follow-up” to create one.'}
-        </div>
+        <Card padding="none">
+          <EmptyState
+            icon={<CalendarClock className="w-5 h-5" />}
+            title={
+              error
+                ? 'Follow-ups are currently unavailable'
+                : 'No follow-ups scheduled for this record yet'
+            }
+            description={
+              error ? undefined : 'Click Schedule Follow-up to add a reminder or client action.'
+            }
+          />
+        </Card>
       ) : (
         <div className="flex flex-col gap-2.5">
           {followups.map((fol, idx) => {
@@ -198,19 +200,22 @@ export function RecordFollowupsPanel({
                   setSelectedInitialAction('view');
                   setSelectedDetailId(fol.id);
                 }}
-                className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer transition-colors ${
+                className={cn(
+                  'p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer transition-colors',
                   fol.isOverdue
-                    ? 'border-red-500/40 bg-red-500/5 hover:bg-red-500/10'
+                    ? 'border-rose-500/35 bg-rose-500/5 hover:bg-rose-500/10'
                     : isClosed
-                    ? `${surface} opacity-70`
-                    : `${surface} hover:border-blue-500/40`
-                }`}
+                    ? 'border-[var(--portal-border)] bg-[var(--portal-surface)] opacity-70 hover:border-[var(--portal-border-strong)]'
+                    : 'border-[var(--portal-border)] bg-[var(--portal-surface)] hover:border-[var(--portal-border-strong)]'
+                )}
               >
-                <div className="min-w-0 space-y-1">
+                <div className="min-w-0 space-y-1.5">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-xs">{fol.title || 'Follow-up Reminder'}</span>
+                    <span className="font-semibold text-xs text-[var(--portal-text)]">
+                      {fol.title || 'Follow-up Reminder'}
+                    </span>
                     <span
-                      className={`px-2 py-0.5 rounded border text-[9px] font-mono font-bold uppercase ${getStatusBadgeClass(
+                      className={`px-2 py-0.5 rounded-md border text-[10px] font-mono font-semibold uppercase ${getStatusBadgeClass(
                         fol.status,
                         Boolean(fol.isOverdue)
                       )}`}
@@ -218,31 +223,37 @@ export function RecordFollowupsPanel({
                       {statusLabel}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded border text-[9px] font-mono font-bold uppercase ${getPriorityBadgeClass(
+                      className={`px-2 py-0.5 rounded-md border text-[10px] font-mono font-semibold uppercase ${getPriorityBadgeClass(
                         fol.priority
                       )}`}
                     >
                       {priorityLabel}
                     </span>
                     {fol.source === 'automation' && (
-                      <span className="text-[10px] font-mono text-purple-600 dark:text-purple-400 inline-flex items-center gap-0.5">
+                      <Badge tone="neutral" size="sm">
                         <Sparkles className="w-3 h-3" />
-                        Auto
-                      </span>
+                        <span>Auto</span>
+                      </Badge>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] opacity-70 font-mono">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--portal-text-secondary)] font-mono">
                     <span className="inline-flex items-center gap-1">
                       <Clock className="w-3 h-3" />
                       {formatFollowupDateTime(fol.scheduledAt)} SAST
                     </span>
                     <span>{categoryLabel}</span>
                     <span>{typeLabel}</span>
-                    {fol.assignedAdmin?.fullName && <span>Owner: {fol.assignedAdmin.fullName}</span>}
+                    {fol.assignedAdmin?.fullName && (
+                      <span>Owner: {fol.assignedAdmin.fullName}</span>
+                    )}
                   </div>
 
-                  {fol.notes && <p className="text-xs opacity-80 line-clamp-2">{fol.notes}</p>}
+                  {fol.notes && (
+                    <p className="text-xs text-[var(--portal-text-secondary)] line-clamp-2">
+                      {fol.notes}
+                    </p>
+                  )}
                   {fol.outcome && (
                     <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
                       Outcome: {fol.outcome}
@@ -250,30 +261,33 @@ export function RecordFollowupsPanel({
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+                <div
+                  className="flex items-center gap-2 shrink-0"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   {!isClosed && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      leftIcon={<CheckCircle2 className="w-3 h-3" />}
                       onClick={() => {
                         setSelectedInitialAction('complete');
                         setSelectedDetailId(fol.id);
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <CheckCircle2 className="w-3 h-3" />
-                      <span>Complete</span>
-                    </button>
+                      Complete
+                    </Button>
                   )}
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => {
                       setSelectedInitialAction('view');
                       setSelectedDetailId(fol.id);
                     }}
-                    className="px-2.5 py-1.5 rounded-lg border border-inherit text-[11px] font-semibold hover:bg-zinc-500/10 cursor-pointer"
                   >
                     Manage
-                  </button>
+                  </Button>
                 </div>
               </div>
             );

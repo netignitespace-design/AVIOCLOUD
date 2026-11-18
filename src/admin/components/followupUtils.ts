@@ -184,29 +184,29 @@ export function toJohannesburgDateAndTimeInputs(iso?: string | null): { date: st
 export function getPriorityBadgeClass(priority: FollowupPriority): string {
   switch (priority) {
     case 'urgent':
-      return 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30';
+      return 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/25';
     case 'high':
-      return 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30';
+      return 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25';
     case 'normal':
-      return 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30';
+      return 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/25';
     case 'low':
-      return 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border-zinc-500/30';
+      return 'bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 border-zinc-500/25';
   }
 }
 
 export function getStatusBadgeClass(status: FollowupStatus, isOverdue: boolean): string {
   if (isOverdue) {
-    return 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30';
+    return 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/25';
   }
   switch (status) {
     case 'completed':
-      return 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
+      return 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25';
     case 'in_progress':
-      return 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30';
+      return 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/25';
     case 'cancelled':
-      return 'bg-zinc-500/15 text-zinc-500 dark:text-zinc-400 border-zinc-500/30';
+      return 'bg-zinc-500/10 text-zinc-500 dark:text-zinc-400 border-zinc-500/25';
     case 'pending':
     default:
-      return 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30';
+      return 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25';
   }
 }

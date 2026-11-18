@@ -1,17 +1,34 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
-import { useTheme } from '../../context/ThemeContext';
 import { SupportTicket } from '../types';
-import { Plus, Send, Loader2, X, MessageSquare, AlertCircle } from 'lucide-react';
+import {
+  Card,
+  Badge,
+  Button,
+  Tabs,
+  Modal,
+  Field,
+  Input,
+  Select,
+  Textarea,
+  SearchInput,
+  NoticeBanner,
+  ErrorBanner,
+  EmptyState,
+  SkeletonCard,
+  cn,
+} from '../../components/portal-ui';
+import { Plus, Send, MessageSquare } from 'lucide-react';
 
 export function PortalSupport() {
   const { token } = usePortalAuth();
-  const { isDark } = useTheme();
 
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<SupportTicket | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'resolved'>('all');
 
   // New ticket modal
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -27,7 +44,9 @@ export function PortalSupport() {
     const cleanService = requestedService?.trim().slice(0, 120);
     if (!cleanService) return;
     setNewSubject(`Service enquiry: ${cleanService}`);
-    setNewDescription(`I would like to discuss ${cleanService}. Please contact me with the next steps.`);
+    setNewDescription(
+      `I would like to discuss ${cleanService}. Please contact me with the next steps.`
+    );
     setCreateModalOpen(true);
   }, []);
 
@@ -94,8 +113,13 @@ export function PortalSupport() {
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Failed to submit ticket');
 
-      setTickets((previous) => [json.ticket, ...previous.filter((ticket) => ticket.id !== json.ticket.id)]);
+      setTickets((previous) => [
+        json.ticket,
+        ...previous.filter((ticket) => ticket.id !== json.ticket.id),
+      ]);
       setSelectedTicket(json.ticket);
+      setStatusFilter('all');
+      setSearchQuery('');
       setCreateModalOpen(false);
       setNewSubject('');
       setNewDescription('');
@@ -135,309 +159,430 @@ export function PortalSupport() {
     }
   };
 
-  const categoryLabel = (category: SupportTicket['category']) => ({ general: 'General Question', technical: 'Technical Issue', billing: 'Billing / Plan', domain: 'Email / DNS', urgent: 'Urgent' }[category]);
-  const priorityLabel = (priority: SupportTicket['priority']) => ({ low: 'Low', medium: 'Normal', high: 'High', critical: 'Urgent' }[priority]);
-  const statusLabel = (status: SupportTicket['status']) => ({ open: 'Open', in_progress: 'In Progress', waiting_on_client: 'Waiting for Client', resolved: 'Resolved', closed: 'Closed' }[status]);
-  const isResolved = (status: SupportTicket['status']) => status === 'resolved' || status === 'closed';
+  const categoryLabel = (category: SupportTicket['category']) =>
+    ({
+      general: 'General Question',
+      technical: 'Technical Issue',
+      billing: 'Billing / Plan',
+      domain: 'Email / DNS',
+      urgent: 'Urgent',
+    }[category]);
+
+  const priorityLabel = (priority: SupportTicket['priority']) =>
+    ({
+      low: 'Low',
+      medium: 'Normal',
+      high: 'High',
+      critical: 'Urgent',
+    }[priority]);
+
+  const statusLabel = (status: SupportTicket['status']) =>
+    ({
+      open: 'Open',
+      in_progress: 'In Progress',
+      waiting_on_client: 'Waiting for Client',
+      resolved: 'Resolved',
+      closed: 'Closed',
+    }[status]);
+
+  const isResolved = (status: SupportTicket['status']) =>
+    status === 'resolved' || status === 'closed';
+
+  const statusTone = (status: SupportTicket['status']) => {
+    if (isResolved(status)) return 'success' as const;
+    if (status === 'in_progress') return 'warning' as const;
+    if (status === 'waiting_on_client') return 'accent' as const;
+    return 'info' as const;
+  };
+
+  const filteredTickets = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return tickets.filter((t) => {
+      if (statusFilter === 'open' && isResolved(t.status)) return false;
+      if (statusFilter === 'resolved' && !isResolved(t.status)) return false;
+      if (!q) return true;
+      return (
+        t.subject.toLowerCase().includes(q) ||
+        t.ticketNumber.toLowerCase().includes(q) ||
+        categoryLabel(t.category).toLowerCase().includes(q)
+      );
+    });
+  }, [tickets, searchQuery, statusFilter]);
 
   if (isLoading) {
     return (
-      <div className="py-24 flex flex-col items-center justify-center gap-3 opacity-60">
-        <Loader2 className="w-6 h-6 animate-spin" />
-        <span className="text-xs font-mono uppercase tracking-wider">Loading support...</span>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-5">
+          <SkeletonCard rows={5} />
+        </div>
+        <div className="lg:col-span-7">
+          <SkeletonCard rows={6} />
+        </div>
       </div>
     );
   }
 
+  const openCount = tickets.filter((t) => !isResolved(t.status)).length;
+  const resolvedCount = tickets.filter((t) => isResolved(t.status)).length;
+
   return (
     <div className="flex flex-col gap-6">
       {error && (
-        <div className="p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 text-xs flex items-center justify-between gap-3">
-          <span>{error}</span>
-          <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="font-semibold underline underline-offset-2">Try again</button>
-        </div>
+        <ErrorBanner
+          title="Unable to load support requests"
+          message={error}
+          onRetry={() => setReloadKey((value) => value + 1)}
+          retryLabel="Try again"
+        />
       )}
-      {/* Top Bar */}
-      <div className="flex items-center justify-between">
-        <span className={`text-xs font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-          Help Desk ({tickets.length} requests)
-        </span>
-        <button
-          type="button"
-          onClick={() => setCreateModalOpen(true)}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors shadow-xs ${
-            isDark ? 'bg-[#FFFFFF] hover:bg-[#E4E4E7] text-[#0A0A0A]' : 'bg-[#18181B] hover:bg-[#27272A] text-[#FFFFFF]'
-          }`}
+
+      {/* Action Toolbar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <Tabs
+          variant="segmented"
+          ariaLabel="Filter support requests"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          items={[
+            { id: 'all', label: 'All requests', count: tickets.length },
+            { id: 'open', label: 'Active', count: openCount },
+            { id: 'resolved', label: 'Resolved', count: resolvedCount },
+          ]}
+        />
+
+        <Button
+          variant="primary"
+          size="md"
+          leftIcon={<Plus className="w-4 h-4" />}
+          onClick={() => {
+            setFormError(null);
+            setCreateModalOpen(true);
+          }}
         >
-          <Plus className="w-3.5 h-3.5" />
-          <span>New request</span>
-        </button>
+          New request
+        </Button>
       </div>
 
-      {/* Main Grid: Ticket List (Left) & Ticket Detail (Right) */}
+      {/* Main Split Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: List */}
-        <div
-          className={`lg:col-span-5 rounded-2xl border overflow-hidden p-3 transition-colors ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-          }`}
-        >
-          {tickets.length === 0 ? (
-            <div className="p-8 text-center text-xs opacity-60">No support requests.</div>
+        {/* Left: Ticket Navigation List */}
+        <Card padding="none" className="lg:col-span-5 overflow-hidden">
+          <div className="p-3.5 border-b border-[var(--portal-border)] bg-[var(--portal-surface-subtle)]/50">
+            <SearchInput
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search subject or ticket #..."
+              aria-label="Search support tickets"
+            />
+          </div>
+
+          {filteredTickets.length === 0 ? (
+            <EmptyState
+              icon={<MessageSquare className="w-4 h-4" />}
+              title={
+                tickets.length === 0
+                  ? 'No support requests yet'
+                  : 'No matching requests'
+              }
+              description={
+                tickets.length === 0
+                  ? 'Open a request whenever you need updates, technical assistance, or billing help.'
+                  : 'Try adjusting your search query or status filter.'
+              }
+              action={
+                tickets.length === 0 ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setCreateModalOpen(true)}
+                  >
+                    Create first request
+                  </Button>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setStatusFilter('all');
+                    }}
+                  >
+                    Reset filters
+                  </Button>
+                )
+              }
+            />
           ) : (
-            <div className="space-y-1.5 overflow-y-auto max-h-[560px]">
-              {tickets.map((t) => {
+            <div className="divide-y divide-[var(--portal-border)] max-h-[560px] overflow-y-auto">
+              {filteredTickets.map((t) => {
                 const isSelected = selectedTicket?.id === t.id;
                 return (
-                  <div
+                  <button
                     key={t.id}
-                    role="button"
-                    tabIndex={0}
+                    type="button"
                     aria-pressed={isSelected}
-                    onClick={() => setSelectedTicket(t)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        setSelectedTicket(t);
-                      }
+                    onClick={() => {
+                      setSelectedTicket(t);
+                      setReplyError(null);
                     }}
-                    className={`p-3 rounded-xl border text-xs cursor-pointer transition-colors flex flex-col gap-1 ${
+                    className={cn(
+                      'relative w-full text-left px-4 py-3.5 flex flex-col gap-1.5 transition-colors cursor-pointer',
+                      'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#FF5A1F]',
                       isSelected
-                        ? isDark
-                          ? 'bg-[#27272A] border-[#3F3F46]'
-                          : 'bg-[#F4F4F5] border-[#D4D4D8]'
-                        : isDark
-                        ? 'bg-[#141417] border-[#222226] hover:border-[#2E2E33]'
-                        : 'bg-[#F8F9FA] border-[#ECECEF] hover:border-[#D4D4D8]'
-                    }`}
+                        ? 'bg-[var(--portal-surface-subtle)]'
+                        : 'hover:bg-[var(--portal-surface-hover)]/50'
+                    )}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] opacity-75">{t.ticketNumber}</span>
+                    {isSelected && (
                       <span
-                        className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${
-                          isResolved(t.status)
-                            ? 'bg-[#10B981]/15 text-[#10B981]'
-                            : t.status === 'in_progress'
-                            ? 'bg-[#F59E0B]/15 text-[#F59E0B]'
-                            : 'opacity-75'
-                        }`}
-                      >
-                        {statusLabel(t.status)}
+                        className="absolute left-0 top-2 bottom-2 w-[2.5px] rounded-r bg-[#FF5A1F]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono tabular-nums text-[11px] text-[var(--portal-text-muted)]">
+                        {t.ticketNumber}
                       </span>
+                      <Badge tone={statusTone(t.status)} size="sm">
+                        {statusLabel(t.status)}
+                      </Badge>
                     </div>
-                    <span className="font-semibold truncate">{t.subject}</span>
-                    <span className={`text-[10px] ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-                      {categoryLabel(t.category)} · {priorityLabel(t.priority)}
+                    <span className="text-xs sm:text-sm font-semibold text-[var(--portal-text)] truncate">
+                      {t.subject}
                     </span>
-                  </div>
+                    <div className="flex items-center gap-1.5 text-[11px] text-[var(--portal-text-muted)] flex-wrap">
+                      <span>{categoryLabel(t.category)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{priorityLabel(t.priority)} priority</span>
+                    </div>
+                  </button>
                 );
               })}
             </div>
           )}
-        </div>
+        </Card>
 
-        {/* Right: Selected Ticket Detail & Messages */}
-        <div
-          className={`lg:col-span-7 rounded-2xl border p-5 sm:p-6 flex flex-col gap-5 transition-colors ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-          }`}
-        >
+        {/* Right: Selected Ticket Conversation */}
+        <Card padding="none" className="lg:col-span-7 overflow-hidden flex flex-col">
           {selectedTicket ? (
             <>
-              {/* Header */}
-              <div className="flex flex-col gap-1.5 pb-4 border-b border-inherit">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-bold">{selectedTicket.ticketNumber}</span>
-                  <span className="text-[10px] font-mono opacity-70">
+              {/* Conversation Header */}
+              <div className="p-5 sm:px-6 border-b border-[var(--portal-border)] flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono tabular-nums text-xs font-semibold text-[var(--portal-text)]">
+                      {selectedTicket.ticketNumber}
+                    </span>
+                    <Badge tone={statusTone(selectedTicket.status)} size="sm">
+                      {statusLabel(selectedTicket.status)}
+                    </Badge>
+                  </div>
+                  <span className="text-xs text-[var(--portal-text-muted)]">
                     Priority: {priorityLabel(selectedTicket.priority)}
                   </span>
                 </div>
-                <h3 className="text-base font-bold">{selectedTicket.subject}</h3>
-                <span className={`text-xs ${isDark ? 'text-[#A1A1AA]' : 'text-[#71717A]'}`}>
-                  Category: {categoryLabel(selectedTicket.category)} · Opened {new Date(selectedTicket.createdAt).toLocaleDateString('en-ZA')}
-                </span>
+
+                <h3 className="text-base font-semibold tracking-tight text-[var(--portal-text)]">
+                  {selectedTicket.subject}
+                </h3>
+
+                <div className="flex items-center gap-2 text-xs text-[var(--portal-text-secondary)] flex-wrap">
+                  <span>{categoryLabel(selectedTicket.category)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono tabular-nums">
+                    Opened {new Date(selectedTicket.createdAt).toLocaleDateString('en-ZA')}
+                  </span>
+                </div>
               </div>
 
               {/* Messages Thread */}
-              <div className="flex flex-col gap-3 max-h-[360px] overflow-y-auto pr-1">
+              <div className="p-5 sm:px-6 flex flex-col gap-3.5 max-h-[400px] overflow-y-auto bg-[var(--portal-bg)]/40">
                 {selectedTicket.messages.map((msg) => {
                   const isClient = msg.senderRole === 'client';
                   return (
                     <div
                       key={msg.id}
-                      className={`p-3.5 rounded-xl border text-xs max-w-[85%] flex flex-col gap-1 ${
+                      className={cn(
+                        'p-3.5 rounded-xl border text-xs sm:text-[13px] max-w-[88%] sm:max-w-[82%] flex flex-col gap-1.5',
                         isClient
-                          ? 'self-end bg-[#18181B] dark:bg-[#27272A] border-inherit'
-                          : 'self-start bg-[#F4F4F5] dark:bg-[#141417] border-inherit'
-                      }`}
+                          ? 'self-end bg-[#18181B] text-[#FFFFFF] border-[#18181B] dark:bg-[#232730] dark:text-[#F4F4F5] dark:border-[#363B47]'
+                          : 'self-start bg-[var(--portal-surface)] text-[var(--portal-text)] border-[var(--portal-border)]'
+                      )}
                     >
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="font-bold">
-                          {msg.senderName} {isClient ? '(You)' : '(Engineer)'}
+                      <div className="flex items-center justify-between gap-4">
+                        <span
+                          className={cn(
+                            'font-semibold text-[11px]',
+                            isClient
+                              ? 'text-zinc-200 dark:text-[#F4F4F5]'
+                              : 'text-[var(--portal-text)]'
+                          )}
+                        >
+                          {msg.senderName}{' '}
+                          <span
+                            className={cn(
+                              'font-normal',
+                              isClient
+                                ? 'text-zinc-400 dark:text-[#A1A1AA]'
+                                : 'text-[var(--portal-text-muted)]'
+                            )}
+                          >
+                            {isClient ? '(You)' : '(Engineering)'}
+                          </span>
                         </span>
-                        <span className="text-[10px] opacity-60 font-mono">
-                          {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        <span
+                          className={cn(
+                            'text-[10px] font-mono tabular-nums shrink-0',
+                            isClient
+                              ? 'text-zinc-400 dark:text-[#A1A1AA]'
+                              : 'text-[var(--portal-text-muted)]'
+                          )}
+                        >
+                          {new Date(msg.timestamp).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
                         </span>
                       </div>
-                      <p className="leading-relaxed whitespace-pre-wrap">{msg.message}</p>
+                      <p className="leading-relaxed whitespace-pre-wrap break-words">
+                        {msg.message}
+                      </p>
                     </div>
                   );
                 })}
               </div>
 
-              {/* Reply Box */}
-              {!isResolved(selectedTicket.status) ? (
-                <form onSubmit={handleSendReply} className="pt-3 border-t border-inherit flex flex-col gap-2.5">
-                  {replyError && (
-                    <div className="p-2.5 rounded-lg text-xs bg-red-500/15 border border-red-500/30 text-red-600 dark:text-red-400 flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 shrink-0" />
-                      <span>{replyError}</span>
+              {/* Reply Composer or Resolved Banner */}
+              <div className="p-4 sm:px-6 border-t border-[var(--portal-border)] bg-[var(--portal-surface)]">
+                {!isResolved(selectedTicket.status) ? (
+                  <form onSubmit={handleSendReply} className="flex flex-col gap-3">
+                    {replyError && <ErrorBanner message={replyError} />}
+                    <Field label="Reply to thread" htmlFor="support-reply-input">
+                      <Textarea
+                        id="support-reply-input"
+                        value={replyText}
+                        onChange={(e) => setReplyText(e.target.value)}
+                        placeholder="Write a clear message or provide requested details..."
+                        rows={3}
+                        required
+                      />
+                    </Field>
+                    <div className="flex justify-end">
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="md"
+                        isLoading={isReplying}
+                        disabled={!replyText.trim()}
+                        leftIcon={<Send className="w-3.5 h-3.5" />}
+                      >
+                        Send reply
+                      </Button>
                     </div>
-                  )}
-                  <textarea
-                    value={replyText}
-                    onChange={(e) => setReplyText(e.target.value)}
-                    placeholder="Type your response..."
-                    rows={3}
-                    required
-                    className={`w-full p-3 rounded-xl border text-xs focus:outline-none focus:ring-2 resize-none ${
-                      isDark
-                        ? 'bg-[#121214] border-[#2E2E33] text-[#F4F4F5] focus:ring-[#FFFFFF]/20'
-                        : 'bg-[#FFFFFF] border-[#D4D4D8] text-[#18181B] focus:ring-[#18181B]/15'
-                    }`}
+                  </form>
+                ) : (
+                  <NoticeBanner
+                    tone="success"
+                    message="This request has been resolved. Open a new request if you need additional assistance."
                   />
-                  <div className="flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={isReplying || !replyText.trim()}
-                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors ${
-                        isDark ? 'bg-[#FFFFFF] text-[#0A0A0A]' : 'bg-[#18181B] text-[#FFFFFF]'
-                      }`}
-                    >
-                      {isReplying ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                      <span>Reply</span>
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-600 dark:text-emerald-400 text-center">
-                  This request has been resolved.
-                </div>
-              )}
+                )}
+              </div>
             </>
           ) : (
-            <div className="py-20 text-center text-xs opacity-60">Select a request to view conversation.</div>
+            <EmptyState
+              icon={<MessageSquare className="w-5 h-5" />}
+              title="Select a request"
+              description="Choose a support ticket from the list to read messages and respond."
+              className="py-20"
+            />
           )}
-        </div>
+        </Card>
       </div>
 
-      {/* Modal: New Ticket */}
-      {createModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs" onClick={() => setCreateModalOpen(false)} />
-          <div
-            className={`relative w-full max-w-md p-6 rounded-2xl border z-10 flex flex-col gap-4 shadow-xl ${
-              isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold">New support request</h3>
-              <button onClick={() => setCreateModalOpen(false)} className="opacity-70 hover:opacity-100">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      {/* New Support Request Modal */}
+      <Modal
+        open={createModalOpen}
+        onClose={() => {
+          if (!isCreating) setCreateModalOpen(false);
+        }}
+        title="New support request"
+        description="Send a direct message to AVIO CLOUD engineering."
+        size="md"
+        preventClose={isCreating}
+      >
+        <form onSubmit={handleCreateTicket} className="flex flex-col gap-4">
+          {formError && <ErrorBanner message={formError} />}
 
-            <form onSubmit={handleCreateTicket} className="flex flex-col gap-3">
-              {formError && (
-                <div className="p-2.5 rounded-lg text-xs bg-red-500/15 border border-red-500/30 text-red-600 dark:text-red-400 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{formError}</span>
-                </div>
-              )}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold opacity-80">Category</label>
-                  <select
-                    value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value as any)}
-                    className={`px-3 py-2 rounded-lg border text-xs ${
-                      isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
-                    }`}
-                  >
-                    <option value="general">General Question</option>
-                    <option value="technical">Technical Issue</option>
-                    <option value="billing">Billing / Plan</option>
-                    <option value="domain">Email / DNS</option>
-                    <option value="urgent">Urgent</option>
-                  </select>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold opacity-80">Priority</label>
-                  <select
-                    value={newPriority}
-                    onChange={(e) => setNewPriority(e.target.value as any)}
-                    className={`px-3 py-2 rounded-lg border text-xs ${
-                      isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
-                    }`}
-                  >
-                    <option value="low">Low</option>
-                    <option value="medium">Normal</option>
-                    <option value="high">High</option>
-                    <option value="critical">Urgent</option>
-                  </select>
-                </div>
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <Field label="Category" htmlFor="new-ticket-category">
+              <Select
+                id="new-ticket-category"
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value as SupportTicket['category'])}
+              >
+                <option value="general">General Question</option>
+                <option value="technical">Technical Issue</option>
+                <option value="billing">Billing / Plan</option>
+                <option value="domain">Email / DNS</option>
+                <option value="urgent">Urgent</option>
+              </Select>
+            </Field>
 
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold opacity-80">Subject</label>
-                <input
-                  type="text"
-                  value={newSubject}
-                  onChange={(e) => setNewSubject(e.target.value)}
-                  placeholder="Summary of request"
-                  required
-                  className={`w-full px-3.5 py-2 rounded-lg border text-xs ${
-                    isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
-                  }`}
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold opacity-80">Details</label>
-                <textarea
-                  value={newDescription}
-                  onChange={(e) => setNewDescription(e.target.value)}
-                  placeholder="Provide precise details or instructions..."
-                  rows={4}
-                  required
-                  className={`w-full p-3 rounded-lg border text-xs resize-none ${
-                    isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
-                  }`}
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setCreateModalOpen(false)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium opacity-70 hover:opacity-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isCreating}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider ${
-                    isDark ? 'bg-[#FFFFFF] text-[#0A0A0A]' : 'bg-[#18181B] text-[#FFFFFF]'
-                  }`}
-                >
-                  {isCreating ? 'Submitting...' : 'Submit request'}
-                </button>
-              </div>
-            </form>
+            <Field label="Priority" htmlFor="new-ticket-priority">
+              <Select
+                id="new-ticket-priority"
+                value={newPriority}
+                onChange={(e) => setNewPriority(e.target.value as SupportTicket['priority'])}
+              >
+                <option value="low">Low</option>
+                <option value="medium">Normal</option>
+                <option value="high">High</option>
+                <option value="critical">Urgent</option>
+              </Select>
+            </Field>
           </div>
-        </div>
-      )}
+
+          <Field label="Subject" htmlFor="new-ticket-subject" required>
+            <Input
+              id="new-ticket-subject"
+              type="text"
+              value={newSubject}
+              onChange={(e) => setNewSubject(e.target.value)}
+              placeholder="Concise summary of your request"
+              required
+            />
+          </Field>
+
+          <Field label="Details" htmlFor="new-ticket-details" required>
+            <Textarea
+              id="new-ticket-details"
+              value={newDescription}
+              onChange={(e) => setNewDescription(e.target.value)}
+              placeholder="Share clear context, URLs, or instructions so our team can assist promptly..."
+              rows={4}
+              required
+            />
+          </Field>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button
+              variant="secondary"
+              onClick={() => setCreateModalOpen(false)}
+              disabled={isCreating}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              isLoading={isCreating}
+              disabled={!newSubject.trim() || !newDescription.trim()}
+            >
+              Submit request
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

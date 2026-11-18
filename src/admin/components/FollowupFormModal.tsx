@@ -1,7 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
-import { useTheme } from '../../context/ThemeContext';
-import { X, Loader2, Search, AlertCircle, CheckCircle2, Link2 } from 'lucide-react';
+import { Loader2, CheckCircle2, Link2 } from 'lucide-react';
+import {
+  Modal,
+  Button,
+  Card,
+  Field,
+  Input,
+  Select,
+  Textarea,
+  SearchInput,
+  ErrorBanner,
+  Badge,
+} from '../../components/portal-ui';
 import {
   AdminUserOption,
   CATEGORY_GUIDANCE,
@@ -45,7 +56,6 @@ export function FollowupFormModal({
   onSuccess,
 }: FollowupFormModalProps) {
   const { token } = usePortalAuth();
-  const { isDark } = useTheme();
 
   const defaultDt = toJohannesburgDateAndTimeInputs(
     mode === 'edit' && initialFollowup ? initialFollowup.scheduledAt : null
@@ -88,7 +98,6 @@ export function FollowupFormModal({
     mode === 'edit' && initialFollowup ? initialFollowup.assignedTo || '' : ''
   );
 
-  // Live lookups
   const [admins, setAdmins] = useState<AdminUserOption[]>([]);
   const [adminsLoading, setAdminsLoading] = useState(false);
 
@@ -101,7 +110,6 @@ export function FollowupFormModal({
 
   const isRecordLocked = mode === 'edit' || Boolean(lockedRecord);
 
-  // Fetch active administrators
   useEffect(() => {
     if (!token) return;
     let active = true;
@@ -124,7 +132,6 @@ export function FollowupFormModal({
     };
   }, [token]);
 
-  // Search linkable records when creating without a locked record
   useEffect(() => {
     if (!token || isRecordLocked) return;
     let active = true;
@@ -242,306 +249,249 @@ export function FollowupFormModal({
     }
   };
 
-  const surface = isDark ? 'bg-[#14141A] border-[#27272A] text-[#F1F4F8]' : 'bg-white border-[#E4E4E7] text-[#18181B]';
-  const inputCls = `w-full px-3 py-2 rounded-xl border text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 ${
-    isDark ? 'bg-[#0E0E13] border-[#27272A] text-[#F1F4F8]' : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#18181B]'
-  }`;
-
   const guidance = CATEGORY_GUIDANCE[category];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
-      <div className={`w-full max-w-2xl max-h-[92vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden ${surface}`}>
-        <div className="px-6 py-4 border-b border-inherit flex items-center justify-between">
-          <div>
-            <span className="text-[10px] font-mono uppercase tracking-wider opacity-60 block">
-              {mode === 'create' ? 'Schedule Action' : 'Modify Follow-up'}
-            </span>
-            <h3 className="text-base font-bold">
-              {mode === 'create' ? 'Create Follow-up & Reminder' : 'Edit Follow-up Details'}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
-            aria-label="Close modal"
+    <Modal
+      open={true}
+      onClose={() => {
+        if (!isSubmitting) onClose();
+      }}
+      preventClose={isSubmitting}
+      size="lg"
+      title={mode === 'create' ? 'Create Follow-up & Reminder' : 'Edit Follow-up Details'}
+      description={mode === 'create' ? 'Schedule action (Africa/Johannesburg)' : 'Modify follow-up details'}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="followup-form-modal-form"
+            variant="primary"
+            isLoading={isSubmitting}
+            disabled={isSubmitting || !recordId}
           >
-            <X className="w-5 h-5" />
-          </button>
+            {mode === 'create' ? 'Schedule Follow-up' : 'Save Changes'}
+          </Button>
+        </>
+      }
+    >
+      <form id="followup-form-modal-form" onSubmit={handleSubmit} className="space-y-4 text-xs">
+        {error && <ErrorBanner message={error} />}
+
+        <Field label="Title" htmlFor="fol-title" required>
+          <Input
+            id="fol-title"
+            type="text"
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Confirm hosting migration window with client"
+          />
+        </Field>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="Category" htmlFor="fol-category" required>
+            <Select
+              id="fol-category"
+              value={category}
+              onChange={(e) => handleCategoryChange(e.target.value as FollowupCategory)}
+            >
+              {(Object.keys(CATEGORY_LABELS) as FollowupCategory[]).map((cat) => (
+                <option key={cat} value={cat}>
+                  {CATEGORY_LABELS[cat]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <Field label="Follow-up Type" htmlFor="fol-type" required>
+            <Select
+              id="fol-type"
+              value={followupType}
+              onChange={(e) => setFollowupType(e.target.value as FollowupType)}
+            >
+              {(Object.keys(FOLLOWUP_TYPE_LABELS) as FollowupType[]).map((ft) => (
+                <option key={ft} value={ft}>
+                  {FOLLOWUP_TYPE_LABELS[ft]}
+                </option>
+              ))}
+            </Select>
+          </Field>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 text-xs">
-          {error && (
-            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
+        <p className="text-[11px] text-[var(--portal-text-muted)] -mt-1">{guidance.hint}</p>
 
-          {/* 1. Title */}
-          <div>
-            <label className="block text-[10px] font-mono uppercase tracking-wider opacity-70 mb-1">
-              1. Title *
-            </label>
-            <input
-              type="text"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Confirm hosting migration window with client"
-              className={inputCls}
-            />
-          </div>
-
-          {/* 2. Category + 6. Type */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[10px] font-mono uppercase tracking-wider opacity-70 mb-1">
-                2. Category *
-              </label>
-              <select
-                value={category}
-                onChange={(e) => handleCategoryChange(e.target.value as FollowupCategory)}
-                className={inputCls}
-              >
-                {(Object.keys(CATEGORY_LABELS) as FollowupCategory[]).map((cat) => (
-                  <option key={cat} value={cat}>
-                    {CATEGORY_LABELS[cat]}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-mono uppercase tracking-wider opacity-70 mb-1">
-                6. Follow-up Type *
-              </label>
-              <select
-                value={followupType}
-                onChange={(e) => setFollowupType(e.target.value as FollowupType)}
-                className={inputCls}
-              >
-                {(Object.keys(FOLLOWUP_TYPE_LABELS) as FollowupType[]).map((ft) => (
-                  <option key={ft} value={ft}>
-                    {FOLLOWUP_TYPE_LABELS[ft]}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <p className="text-[11px] opacity-65 -mt-1">{guidance.hint}</p>
-
-          {/* 3 & 4. Related Record Type & Live Searchable Record */}
-          <div
-            className={`p-4 rounded-xl border space-y-3 ${
-              isDark ? 'bg-[#0E0E13] border-[#27272A]' : 'bg-[#F8FAFC] border-[#E2E8F0]'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider font-bold opacity-75 flex items-center gap-1.5">
-                <Link2 className="w-3.5 h-3.5 text-blue-500" />
-                <span>3 &amp; 4. Primary Linked Record (Required)</span>
-              </span>
-              {selectedRecordLabel && (
-                <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" />
-                  <span>Linked</span>
-                </span>
-              )}
-            </div>
-
-            {isRecordLocked ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <span className="text-[10px] font-mono opacity-60 block mb-0.5">Record Type</span>
-                  <div className="font-semibold">{RECORD_TYPE_LABELS[recordType]}</div>
-                </div>
-                <div>
-                  <span className="text-[10px] font-mono opacity-60 block mb-0.5">Linked Record</span>
-                  <div className="font-semibold truncate">{selectedRecordLabel}</div>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[10px] font-mono uppercase opacity-60 mb-1">
-                      Related Record Type *
-                    </label>
-                    <select
-                      value={recordType}
-                      onChange={(e) => {
-                        setRecordType(e.target.value as PrimaryRecordType);
-                        setRecordId('');
-                        setSelectedRecordLabel('');
-                        setRecordSearch('');
-                      }}
-                      className={inputCls}
-                    >
-                      {(Object.keys(RECORD_TYPE_LABELS) as PrimaryRecordType[]).map((rt) => (
-                        <option key={rt} value={rt}>
-                          {RECORD_TYPE_LABELS[rt]}
-                          {guidance.recommendedTypes.includes(rt) ? ' (Recommended)' : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-mono uppercase opacity-60 mb-1">
-                      Search {RECORD_TYPE_LABELS[recordType]}s
-                    </label>
-                    <div className="relative">
-                      <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
-                      <input
-                        type="text"
-                        value={recordSearch}
-                        onChange={(e) => setRecordSearch(e.target.value)}
-                        placeholder={`Filter ${RECORD_TYPE_LABELS[recordType].toLowerCase()}...`}
-                        className={`${inputCls} pl-8`}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-mono uppercase opacity-60 mb-1">
-                    Select Related Record *
-                  </label>
-                  {recordsLoading ? (
-                    <div className="flex items-center gap-2 py-2 opacity-60 text-[11px]">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Searching live records...</span>
-                    </div>
-                  ) : (
-                    <select
-                      required
-                      value={recordId}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setRecordId(val);
-                        const match = recordOptions.find((o) => o.id === val);
-                        setSelectedRecordLabel(match ? match.label : '');
-                      }}
-                      className={inputCls}
-                    >
-                      <option value="">
-                        {recordOptions.length === 0
-                          ? `No ${RECORD_TYPE_LABELS[recordType].toLowerCase()} records found`
-                          : `-- Choose ${RECORD_TYPE_LABELS[recordType]} --`}
-                      </option>
-                      {recordOptions.map((opt) => (
-                        <option key={opt.id} value={opt.id}>
-                          {opt.label} ({opt.secondaryLabel})
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-              </div>
+        {/* Related Record Linking */}
+        <Card padding="sm" surface="subtle" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[var(--portal-text-secondary)] flex items-center gap-1.5">
+              <Link2 className="w-3.5 h-3.5 text-[var(--portal-text-muted)]" />
+              <span>Primary Linked Record (Required)</span>
+            </span>
+            {selectedRecordLabel && (
+              <Badge tone="success" size="sm">
+                <CheckCircle2 className="w-3 h-3" />
+                <span>Linked</span>
+              </Badge>
             )}
           </div>
 
-          {/* 7. Due Date, 8. Due Time, 9. Priority, 10. Assigned Admin */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <label className="block text-[10px] font-mono uppercase tracking-wider opacity-70 mb-1">
-                7. Due Date (SAST) *
-              </label>
-              <input
-                type="date"
-                required
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className={inputCls}
-              />
+          {isRecordLocked ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <span className="text-[10px] font-mono text-[var(--portal-text-muted)] block mb-0.5">
+                  Record Type
+                </span>
+                <div className="font-semibold text-[var(--portal-text)]">
+                  {RECORD_TYPE_LABELS[recordType]}
+                </div>
+              </div>
+              <div>
+                <span className="text-[10px] font-mono text-[var(--portal-text-muted)] block mb-0.5">
+                  Linked Record
+                </span>
+                <div className="font-semibold text-[var(--portal-text)] truncate">
+                  {selectedRecordLabel}
+                </div>
+              </div>
             </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Field label="Related Record Type" htmlFor="fol-record-type" required>
+                  <Select
+                    id="fol-record-type"
+                    value={recordType}
+                    onChange={(e) => {
+                      setRecordType(e.target.value as PrimaryRecordType);
+                      setRecordId('');
+                      setSelectedRecordLabel('');
+                      setRecordSearch('');
+                    }}
+                  >
+                    {(Object.keys(RECORD_TYPE_LABELS) as PrimaryRecordType[]).map((rt) => (
+                      <option key={rt} value={rt}>
+                        {RECORD_TYPE_LABELS[rt]}
+                        {guidance.recommendedTypes.includes(rt) ? ' (Recommended)' : ''}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
 
-            <div>
-              <label className="block text-[10px] font-mono uppercase tracking-wider opacity-70 mb-1">
-                8. Due Time (SAST) *
-              </label>
-              <input
-                type="time"
-                required
-                value={dueTime}
-                onChange={(e) => setDueTime(e.target.value)}
-                className={inputCls}
-              />
+                <Field
+                  label={`Search ${RECORD_TYPE_LABELS[recordType]}s`}
+                  htmlFor="fol-record-search"
+                >
+                  <SearchInput
+                    id="fol-record-search"
+                    value={recordSearch}
+                    onChange={setRecordSearch}
+                    placeholder={`Filter ${RECORD_TYPE_LABELS[recordType].toLowerCase()}...`}
+                  />
+                </Field>
+              </div>
+
+              <Field label="Select Related Record" htmlFor="fol-record-id" required>
+                {recordsLoading ? (
+                  <div className="flex items-center gap-2 py-2 text-[var(--portal-text-muted)] text-[11px]">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Searching live records...</span>
+                  </div>
+                ) : (
+                  <Select
+                    id="fol-record-id"
+                    required
+                    value={recordId}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setRecordId(val);
+                      const match = recordOptions.find((o) => o.id === val);
+                      setSelectedRecordLabel(match ? match.label : '');
+                    }}
+                  >
+                    <option value="">
+                      {recordOptions.length === 0
+                        ? `No ${RECORD_TYPE_LABELS[recordType].toLowerCase()} records found`
+                        : `-- Choose ${RECORD_TYPE_LABELS[recordType]} --`}
+                    </option>
+                    {recordOptions.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label} ({opt.secondaryLabel})
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
             </div>
+          )}
+        </Card>
 
-            <div>
-              <label className="block text-[10px] font-mono uppercase tracking-wider opacity-70 mb-1">
-                9. Priority *
-              </label>
-              <select
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as FollowupPriority)}
-                className={inputCls}
-              >
-                {(Object.keys(PRIORITY_LABELS) as FollowupPriority[]).map((p) => (
-                  <option key={p} value={p}>
-                    {PRIORITY_LABELS[p]}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-mono uppercase tracking-wider opacity-70 mb-1">
-                10. Assigned Admin
-              </label>
-              <select
-                value={assignedTo}
-                onChange={(e) => setAssignedTo(e.target.value)}
-                disabled={adminsLoading}
-                className={inputCls}
-              >
-                <option value="">{adminsLoading ? 'Loading...' : 'Auto / Current Admin'}</option>
-                {admins.map((adm) => (
-                  <option key={adm.id} value={adm.id}>
-                    {adm.fullName}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* 5. Description / Notes */}
-          <div>
-            <label className="block text-[10px] font-mono uppercase tracking-wider opacity-70 mb-1">
-              5. Description / Notes
-            </label>
-            <textarea
-              rows={3}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Context, agenda, SLA commitments, or talking points..."
-              className={inputCls}
+        {/* Due Date, Time, Priority, Assigned */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <Field label="Due Date (SAST)" htmlFor="fol-due-date" required>
+            <Input
+              id="fol-due-date"
+              type="date"
+              required
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
             />
-          </div>
+          </Field>
 
-          <div className="pt-3 border-t border-inherit flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-inherit text-xs font-semibold opacity-80 hover:opacity-100 cursor-pointer"
+          <Field label="Due Time (SAST)" htmlFor="fol-due-time" required>
+            <Input
+              id="fol-due-time"
+              type="time"
+              required
+              value={dueTime}
+              onChange={(e) => setDueTime(e.target.value)}
+            />
+          </Field>
+
+          <Field label="Priority" htmlFor="fol-priority" required>
+            <Select
+              id="fol-priority"
+              value={priority}
+              onChange={(e) => setPriority(e.target.value as FollowupPriority)}
             >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting || !recordId}
-              className="px-5 py-2 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-bold flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+              {(Object.keys(PRIORITY_LABELS) as FollowupPriority[]).map((p) => (
+                <option key={p} value={p}>
+                  {PRIORITY_LABELS[p]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <Field label="Assigned Admin" htmlFor="fol-assigned">
+            <Select
+              id="fol-assigned"
+              value={assignedTo}
+              onChange={(e) => setAssignedTo(e.target.value)}
+              disabled={adminsLoading}
             >
-              {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>{mode === 'create' ? 'Schedule Follow-up' : 'Save Changes'}</span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+              <option value="">{adminsLoading ? 'Loading...' : 'Auto / Current Admin'}</option>
+              {admins.map((adm) => (
+                <option key={adm.id} value={adm.id}>
+                  {adm.fullName}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+
+        <Field label="Description / Notes" htmlFor="fol-notes">
+          <Textarea
+            id="fol-notes"
+            rows={3}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Context, agenda, SLA commitments, or talking points..."
+          />
+        </Field>
+      </form>
+    </Modal>
   );
 }

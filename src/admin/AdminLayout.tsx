@@ -1,11 +1,22 @@
-import React, { useState, useEffect, useCallback, ReactNode } from 'react';
+import React, { useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { useRouter } from '../router/RouterContext';
 import { usePortalAuth } from '../context/PortalAuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { AdminErrorBoundary } from './components/AdminErrorBoundary';
 import {
+  PortalFrame,
+  PortalTopBar,
+  PortalSidebar,
+  PortalNavItem,
+  PortalSidebarSectionLabel,
+  PortalAvatar,
+  PortalMobileDrawer,
+  Badge,
+  cn,
+} from '../components/portal-ui';
+import {
   LayoutDashboard,
+  Kanban,
   Users,
   FolderGit2,
   LifeBuoy,
@@ -14,10 +25,7 @@ import {
   Settings,
   LogOut,
   Menu,
-  X,
-  ShieldCheck,
   ChevronDown,
-  UserCheck,
   Share2,
   Clock,
   Bell,
@@ -26,10 +34,31 @@ import {
 
 interface AdminLayoutProps {
   children: ReactNode;
-  activeTab: 'overview' | 'pipeline' | 'clients' | 'followups' | 'projects' | 'services' | 'pricing' | 'websites' | 'finance' | 'billing' | 'support' | 'affiliates' | 'settings';
+  activeTab:
+    | 'overview'
+    | 'pipeline'
+    | 'clients'
+    | 'followups'
+    | 'projects'
+    | 'services'
+    | 'pricing'
+    | 'websites'
+    | 'finance'
+    | 'billing'
+    | 'support'
+    | 'affiliates'
+    | 'settings';
   pageTitle: string;
   pageSubtitle?: string;
   breadcrumb?: string;
+}
+
+interface AdminNavItem {
+  id: string;
+  label: string;
+  path: string;
+  icon: React.ComponentType<{ className?: string }>;
+  aliases?: string[];
 }
 
 export function AdminLayout({
@@ -37,14 +66,17 @@ export function AdminLayout({
   activeTab,
   pageTitle,
   pageSubtitle,
+  breadcrumb,
 }: AdminLayoutProps) {
   const { user, token, logout } = usePortalAuth();
-  const { isDark } = useTheme();
   const { path, navigate } = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
+
+  const notificationsRef = useRef<HTMLDivElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
   const loadNotifications = useCallback(async () => {
     if (!token) return;
@@ -66,6 +98,39 @@ export function AdminLayout({
     loadNotifications();
   }, [loadNotifications]);
 
+  // Dismiss popovers on outside click or Escape key
+  useEffect(() => {
+    if (!notificationsOpen && !userMenuOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        notificationsOpen &&
+        notificationsRef.current &&
+        !notificationsRef.current.contains(target)
+      ) {
+        setNotificationsOpen(false);
+      }
+      if (userMenuOpen && userMenuRef.current && !userMenuRef.current.contains(target)) {
+        setUserMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setNotificationsOpen(false);
+        setUserMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [notificationsOpen, userMenuOpen]);
+
   const unreadCount = notifications.filter((n) => !n.is_read && !n.read).length;
 
   const handleNotificationClick = async (notif: any) => {
@@ -84,27 +149,42 @@ export function AdminLayout({
     }
   };
 
-  const navSections = [
+  const navSections: Array<{ title: string; items: AdminNavItem[] }> = [
     {
-      title: 'WORKSPACE',
+      title: 'Workspace',
       items: [
         { id: 'overview', label: 'Overview', path: '/admin/dashboard', icon: LayoutDashboard },
-        { id: 'pipeline', label: 'Pipeline', path: '/admin/crm', icon: LayoutDashboard },
+        { id: 'pipeline', label: 'Pipeline', path: '/admin/crm', icon: Kanban },
         { id: 'clients', label: 'Clients', path: '/admin/clients', icon: Users },
         { id: 'followups', label: 'Follow-ups', path: '/admin/followups', icon: Clock },
         { id: 'projects', label: 'Projects', path: '/admin/projects', icon: FolderGit2 },
-        { id: 'services', label: 'Services & Subscriptions', path: '/admin/services', icon: Globe, aliases: ['websites'] },
+      ],
+    },
+    {
+      title: 'Operations & Finance',
+      items: [
+        {
+          id: 'services',
+          label: 'Services & Subscriptions',
+          path: '/admin/services',
+          icon: Globe,
+          aliases: ['websites'],
+        },
         { id: 'pricing', label: 'Service Pricing', path: '/admin/pricing', icon: Tags },
-        { id: 'finance', label: 'Finance', path: '/admin/finance', icon: Receipt, aliases: ['billing'] },
+        {
+          id: 'finance',
+          label: 'Finance',
+          path: '/admin/finance',
+          icon: Receipt,
+          aliases: ['billing'],
+        },
         { id: 'support', label: 'Support Desk', path: '/admin/support', icon: LifeBuoy },
         { id: 'affiliates', label: 'Affiliates', path: '/admin/affiliates', icon: Share2 },
       ],
     },
     {
-      title: 'ADMINISTRATION',
-      items: [
-        { id: 'settings', label: 'Settings', path: '/admin/settings', icon: Settings },
-      ],
+      title: 'Administration',
+      items: [{ id: 'settings', label: 'Settings', path: '/admin/settings', icon: Settings }],
     },
   ];
 
@@ -113,344 +193,334 @@ export function AdminLayout({
     navigate('/admin');
   };
 
+  const toggleNotifications = () => {
+    const next = !notificationsOpen;
+    setNotificationsOpen(next);
+    if (next) loadNotifications();
+  };
+
+  const renderNavSections = (onItemClick?: () => void) => (
+    <nav className="flex flex-col gap-5" aria-label="Admin portal navigation">
+      {navSections.map((sec) => (
+        <div key={sec.title} className="flex flex-col gap-1">
+          <PortalSidebarSectionLabel>{sec.title}</PortalSidebarSectionLabel>
+          {sec.items.map((item) => {
+            const isActive =
+              activeTab === item.id || Boolean(item.aliases && item.aliases.includes(activeTab));
+            return (
+              <PortalNavItem
+                key={item.id}
+                icon={item.icon}
+                label={item.label}
+                active={isActive}
+                onClick={() => {
+                  onItemClick?.();
+                  navigate(item.path);
+                }}
+              />
+            );
+          })}
+        </div>
+      ))}
+    </nav>
+  );
+
   return (
-    <div
-      className={`min-h-screen flex flex-col antialiased transition-colors duration-200 ${
-        isDark
-          ? 'bg-[#101827] text-[#F1F4F8]'
-          : 'bg-gradient-to-br from-[#FFFFFF] via-[#F8FAFC] to-[#F1F5F9] text-[#18181B]'
-      }`}
-    >
-      {/* Top Mobile Bar */}
-      <header
-        className={`lg:hidden sticky top-0 z-40 backdrop-blur-md px-4 py-3 flex items-center justify-between border-b transition-colors ${
-          isDark
-            ? 'bg-[#101827]/90 border-[#526984]/30'
-            : 'bg-white/90 border-[#E2E8F0]'
-        }`}
-      >
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
-              isDark ? 'bg-[#172438] border-[#526984]/40 text-[#F1F4F8]' : 'bg-white border-[#E2E8F0] text-[#18181B]'
-            }`}
-            aria-label="Open menu"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-sm tracking-tight text-light-text dark:text-[#F1F4F8]">AVIOCLOUD</span>
-            <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-red-500/15 text-red-600 dark:text-red-400 font-semibold">
-              ADMIN
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
-          <div
-            className={`w-7 h-7 rounded-full text-[11px] font-mono font-bold flex items-center justify-center ${
-              isDark ? 'bg-[#1B2A40] text-[#F1F4F8] border border-[#526984]/40' : 'bg-[#18181B] text-[#FFFFFF]'
-            }`}
-          >
-            {user?.avatarInitials || 'AD'}
-          </div>
-        </div>
-      </header>
-
-      {/* Desktop Sticky Unified Header Row */}
-      <div
-        className={`hidden lg:flex h-14 sticky top-0 z-30 transition-colors backdrop-blur-md glass-rich elevation-2 border-b items-center ${
-          isDark
-            ? 'bg-[#101827]/90 border-[#526984]/30'
-            : 'bg-white/90 border-[#E2E8F0]'
-        }`}
-      >
-        <div className="w-60 shrink-0 px-5 flex items-center justify-between border-r border-inherit">
-          <div className="flex flex-col gap-0.5">
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-sm tracking-tight text-light-text dark:text-[#F1F4F8]">AVIOCLOUD</span>
-              <span className="text-[9px] uppercase font-mono px-1.5 py-0.2 rounded bg-red-500/15 text-red-600 dark:text-red-400 font-bold">
-                ADMIN
-              </span>
-            </div>
-            <span className={`text-[11px] ${isDark ? 'text-[#7F91A8]' : 'text-[#64748B]'}`}>
-              Operations Console
-            </span>
-          </div>
-        </div>
-
-        <div className="flex-1 flex items-center justify-between px-8">
-          <div className="flex items-center gap-3 min-w-0">
-            <h1 className="text-sm sm:text-base font-bold tracking-tight truncate text-light-text dark:text-[#F1F4F8]">
-              {pageTitle}
-            </h1>
-            {pageSubtitle && (
-              <span className={`hidden xl:inline text-xs truncate ${isDark ? 'text-[#AAB7C7]' : 'text-[#64748B]'}`}>
-                — {pageSubtitle}
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0 relative">
+    <PortalFrame>
+      {/* Unified Compact Top Navigation Bar (h-14 across desktop & mobile) */}
+      <PortalTopBar>
+        <div className="h-14 flex items-center justify-between">
+          {/* Mobile Left: Drawer Trigger + Brand Lockup */}
+          <div className="flex lg:hidden items-center gap-2.5 px-4 min-w-0">
             <button
               type="button"
-              onClick={() => {
-                const next = !notificationsOpen;
-                setNotificationsOpen(next);
-                if (next) loadNotifications();
-              }}
-              aria-label="Open notifications"
-              className={`relative p-2 rounded-xl border transition-colors cursor-pointer ${
-                isDark
-                  ? 'bg-[#172438] border-[#526984]/40 text-[#F1F4F8] hover:border-[#526984]/70'
-                  : 'bg-white border-[#E2E8F0] text-[#18181B] hover:border-[#CBD5E1]'
-              }`}
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open menu"
+              className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] hover:border-[var(--portal-border-strong)] transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]"
             >
-              <Bell className="w-4 h-4" />
-              {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-mono font-bold flex items-center justify-center">
-                  {unreadCount > 9 ? '9+' : unreadCount}
-                </span>
-              )}
+              <Menu className="w-4 h-4" aria-hidden="true" />
             </button>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-bold text-sm tracking-tight text-[var(--portal-text)] whitespace-nowrap">
+                AVIOCLOUD
+              </span>
+              <Badge tone="accent" size="sm">
+                Admin
+              </Badge>
+            </div>
+          </div>
 
-            {notificationsOpen && (
-              <div
-                className={`absolute right-0 top-12 w-80 max-h-96 overflow-y-auto rounded-2xl border shadow-2xl z-50 p-3 flex flex-col gap-2 ${
-                  isDark ? 'bg-[#141C2B] border-[#526984]/40 text-[#F1F4F8]' : 'bg-white border-[#E2E8F0] text-[#18181B]'
-                }`}
-              >
-                <div className="flex items-center justify-between pb-2 border-b border-inherit">
-                  <span className="text-[10px] font-mono uppercase tracking-wider font-bold opacity-70">
-                    Admin Notifications ({unreadCount} unread)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setNotificationsOpen(false)}
-                    className="p-1 opacity-60 hover:opacity-100 cursor-pointer"
+          {/* Desktop Left Brand Lockup aligned to w-60 sidebar */}
+          <div className="hidden lg:flex w-60 shrink-0 h-full px-5 items-center justify-between border-r border-[var(--portal-border)] bg-[var(--portal-sidebar)]/60">
+            <div className="flex flex-col min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-sm tracking-tight text-[var(--portal-text)] whitespace-nowrap">
+                  AVIOCLOUD
+                </span>
+                <Badge tone="accent" size="sm">
+                  Admin
+                </Badge>
+              </div>
+              <span className="text-[11px] truncate text-[var(--portal-text-muted)]">
+                Operations Console
+              </span>
+            </div>
+          </div>
+
+          {/* Desktop Breadcrumb + Right Controls */}
+          <div className="flex-1 flex items-center justify-between px-4 lg:px-8 min-w-0">
+            <div className="hidden lg:flex items-center gap-2 text-xs min-w-0">
+              <span className="text-[var(--portal-text-muted)] whitespace-nowrap">
+                Admin Console
+              </span>
+              <span className="text-[var(--portal-border-strong)]" aria-hidden="true">
+                /
+              </span>
+              <span className="font-medium text-[var(--portal-text)] truncate">
+                {breadcrumb || pageTitle}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 ml-auto shrink-0">
+              <ThemeToggle variant="portal" />
+
+              {/* Notifications Trigger + Popover */}
+              <div className="relative" ref={notificationsRef}>
+                <button
+                  type="button"
+                  onClick={toggleNotifications}
+                  aria-label="Open notifications"
+                  aria-expanded={notificationsOpen}
+                  className={cn(
+                    'relative h-9 w-9 inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer',
+                    'bg-[var(--portal-surface)] border-[var(--portal-border)] text-[var(--portal-text-secondary)]',
+                    'hover:text-[var(--portal-text)] hover:border-[var(--portal-border-strong)] hover:bg-[var(--portal-surface-hover)]',
+                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]'
+                  )}
+                >
+                  <Bell className="w-4 h-4" aria-hidden="true" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-md bg-[#FF5A1F] text-white text-[10px] font-mono font-semibold flex items-center justify-center tabular-nums">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {notificationsOpen && (
+                  <div
+                    role="dialog"
+                    aria-label="Admin notifications"
+                    className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] shadow-xl p-3 z-50 flex flex-col gap-2"
                   >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                    <div className="flex items-center justify-between pb-2 border-b border-[var(--portal-border)]">
+                      <span className="text-xs font-semibold text-[var(--portal-text)]">
+                        Notifications
+                      </span>
+                      {unreadCount > 0 && (
+                        <Badge tone="accent" size="sm">
+                          {unreadCount} unread
+                        </Badge>
+                      )}
+                    </div>
 
-                {notifications.length === 0 ? (
-                  <p className="text-xs opacity-60 py-4 text-center">No notifications recorded.</p>
-                ) : (
-                  <div className="flex flex-col gap-1.5">
-                    {notifications.slice(0, 12).map((notif) => {
-                      const isRead = Boolean(notif.is_read || notif.read);
-                      return (
-                        <button
-                          key={notif.id}
-                          type="button"
-                          onClick={() => handleNotificationClick(notif)}
-                          className={`text-left p-2.5 rounded-xl border transition-colors cursor-pointer ${
-                            isRead
-                              ? 'border-transparent opacity-65 hover:bg-zinc-500/10'
-                              : isDark
-                              ? 'bg-[#1B2A40] border-[#526984]/40 hover:border-blue-400/50'
-                              : 'bg-[#F8FAFC] border-[#E2E8F0] hover:border-blue-500/40'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold truncate">{notif.title}</span>
-                            {!isRead && <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />}
-                          </div>
-                          <p className="text-[11px] opacity-80 mt-0.5 line-clamp-2">{notif.message}</p>
-                        </button>
-                      );
-                    })}
+                    <div className="max-h-72 overflow-y-auto divide-y divide-[var(--portal-border)]">
+                      {notifications.length === 0 ? (
+                        <div className="py-8 text-center text-xs text-[var(--portal-text-muted)]">
+                          No notifications recorded.
+                        </div>
+                      ) : (
+                        notifications.slice(0, 12).map((notif) => {
+                          const isRead = Boolean(notif.is_read || notif.read);
+                          return (
+                            <button
+                              key={notif.id}
+                              type="button"
+                              onClick={() => handleNotificationClick(notif)}
+                              className={cn(
+                                'w-full text-left py-2.5 px-2 rounded-lg text-xs transition-colors cursor-pointer flex flex-col gap-0.5',
+                                isRead
+                                  ? 'opacity-65 hover:bg-[var(--portal-surface-subtle)]'
+                                  : 'hover:bg-[var(--portal-surface-subtle)]'
+                              )}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-semibold text-[var(--portal-text)] truncate">
+                                  {notif.title}
+                                </span>
+                                {!isRead && (
+                                  <span
+                                    className="w-1.5 h-1.5 rounded-xs bg-[#FF5A1F] shrink-0"
+                                    aria-label="Unread"
+                                  />
+                                )}
+                              </div>
+                              <span className="text-[11px] text-[var(--portal-text-secondary)] leading-snug line-clamp-2">
+                                {notif.message}
+                              </span>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
-            )}
 
-            <ThemeToggle />
+              <div className="lg:hidden">
+                <PortalAvatar initials={user?.avatarInitials || 'AD'} />
+              </div>
+            </div>
           </div>
         </div>
-      </div>
+      </PortalTopBar>
 
-      {/* Main Container */}
+      {/* Main Body */}
       <div className="flex-1 flex w-full">
         {/* Desktop Sticky Sidebar */}
-        <aside
-          className={`hidden lg:flex flex-col w-60 border-r shrink-0 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto select-none transition-colors ${
-            isDark
-              ? 'bg-gradient-to-b from-[#0C1421] via-[#101827] to-[#0C1421] border-[#526984]/30'
-              : 'bg-gradient-to-b from-white via-[#F9FAFB] to-[#F1F5F9] border-[#E2E8F0]'
-          }`}
-        >
-          {/* Navigation */}
-          <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
-            {navSections.map((sec) => (
-              <div key={sec.title} className="space-y-1">
-                <span className={`px-3 text-[10px] font-mono font-bold tracking-wider uppercase ${isDark ? 'text-[#7F91A8]' : 'text-[#94A3B8]'}`}>
-                  {sec.title}
-                </span>
-                {sec.items.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeTab === item.id || (item.aliases && item.aliases.includes(activeTab));
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => navigate(item.path)}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
-                        isActive
-                          ? isDark
-                            ? 'bg-[#1B2A40] text-[#F1F4F8] font-semibold shadow-xs border border-[#526984]/50'
-                            : 'bg-white text-zinc-900 font-semibold shadow-xs border border-[#E2E8F0]'
-                          : isDark
-                          ? 'text-[#AAB7C7] hover:text-[#F1F4F8] hover:bg-[#172438]'
-                          : 'text-[#64748B] hover:text-[#0F172A] hover:bg-white/60'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </nav>
+        <PortalSidebar>
+          <div className="flex-1 px-3 py-5 overflow-y-auto">{renderNavSections()}</div>
 
-          {/* Footer */}
-          <div className="p-3 border-t border-inherit flex flex-col gap-2">
-            {/* Admin Pill */}
-            <div className="relative">
+          {/* Sidebar Account Footer */}
+          <div className="p-3 border-t border-[var(--portal-border)]">
+            <div className="relative" ref={userMenuRef}>
               <button
                 type="button"
-                onClick={() => setUserMenuOpen(!userMenuOpen)}
-                className={`w-full flex items-center justify-between p-2 rounded-xl border transition-colors cursor-pointer ${
-                  isDark
-                    ? 'bg-[#172438] border-[#526984]/30 hover:border-[#526984]/60'
-                    : 'bg-white border-[#E2E8F0] hover:border-[#CBD5E1] shadow-2xs'
-                }`}
+                onClick={() => setUserMenuOpen((prev) => !prev)}
+                aria-expanded={userMenuOpen}
+                className={cn(
+                  'w-full flex items-center justify-between gap-2 p-2 rounded-lg border transition-colors cursor-pointer text-left',
+                  'bg-[var(--portal-surface)] border-[var(--portal-border)] hover:border-[var(--portal-border-strong)]',
+                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]'
+                )}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    className={`w-7 h-7 rounded-full font-mono text-[11px] font-bold flex items-center justify-center shrink-0 ${
-                      isDark ? 'bg-[#1B2A40] text-[#F1F4F8] border border-[#526984]/40' : 'bg-[#18181B] text-[#FFFFFF]'
-                    }`}
-                  >
-                    {user?.avatarInitials || 'AW'}
-                  </div>
-                  <div className="flex flex-col text-left min-w-0">
-                    <span className="text-xs font-semibold truncate leading-tight text-light-text dark:text-[#F1F4F8]">
+                  <PortalAvatar initials={user?.avatarInitials || 'AD'} />
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-xs font-semibold truncate text-[var(--portal-text)] leading-tight">
                       {user?.fullName || 'Administrator'}
                     </span>
-                    <span className={`text-[10px] truncate ${isDark ? 'text-[#7F91A8]' : 'text-[#64748B]'}`}>
-                      Admin Privileges
+                    <span className="text-[11px] truncate text-[var(--portal-text-muted)]">
+                      {user?.email || 'Admin Privileges'}
                     </span>
                   </div>
                 </div>
-                <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-60 text-light-text dark:text-[#AAB7C7]" />
+                <ChevronDown
+                  className={cn(
+                    'w-3.5 h-3.5 shrink-0 text-[var(--portal-text-muted)] transition-transform duration-150',
+                    userMenuOpen && 'rotate-180'
+                  )}
+                  aria-hidden="true"
+                />
               </button>
 
               {userMenuOpen && (
                 <div
-                  className={`absolute bottom-full mb-2 left-0 w-full rounded-xl border p-1 shadow-xl z-50 glass-deep elevation-4 flex flex-col gap-0.5 ${
-                    isDark ? 'bg-[#172438] border-[#526984]/40' : 'bg-white border-[#E2E8F0]'
-                  }`}
+                  role="menu"
+                  className="absolute bottom-full mb-2 left-0 w-full rounded-xl border border-[var(--portal-border)] bg-[var(--portal-surface)] shadow-lg p-1 z-50 flex flex-col gap-0.5"
                 >
                   <button
                     type="button"
-                    onClick={handleSignOut}
-                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-500 hover:bg-red-500/10 transition-colors text-left cursor-pointer"
+                    role="menuitem"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      navigate('/admin/settings');
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left text-[var(--portal-text-secondary)] hover:text-[var(--portal-text)] hover:bg-[var(--portal-surface-subtle)] transition-colors cursor-pointer"
                   >
-                    <LogOut className="w-3.5 h-3.5" />
+                    <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Settings Hub</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      handleSignOut();
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Sign Out</span>
                   </button>
                 </div>
               )}
             </div>
           </div>
-        </aside>
+        </PortalSidebar>
 
-        {/* Mobile Navigation Drawer */}
-        {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 flex lg:hidden">
-            <div className="fixed inset-0 bg-black/60 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)} />
-            <div
-              className={`relative w-64 border-r h-full flex flex-col p-5 z-10 ${
-                isDark ? 'bg-[#101827] border-[#526984]/30 text-[#F1F4F8]' : 'bg-white border-[#E2E8F0]'
-              }`}
-            >
-              <div className="flex items-center justify-between pb-4 border-b border-inherit">
-                <span className="font-extrabold text-sm tracking-tight text-light-text dark:text-[#F1F4F8]">AVIO ADMIN</span>
-                <button onClick={() => setMobileMenuOpen(false)} className="opacity-70 hover:opacity-100 cursor-pointer">
-                  <X className="w-5 h-5 text-light-text dark:text-[#F1F4F8]" />
-                </button>
+        {/* Mobile Drawer */}
+        <PortalMobileDrawer
+          open={mobileMenuOpen}
+          onClose={() => setMobileMenuOpen(false)}
+          ariaLabel="Admin navigation menu"
+          header={
+            <div className="flex flex-col min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-sm tracking-tight text-[var(--portal-text)]">
+                  AVIOCLOUD
+                </span>
+                <Badge tone="accent" size="sm">
+                  Admin
+                </Badge>
               </div>
-
-
-              <nav className="flex-1 py-4 space-y-4 overflow-y-auto">
-                {navSections.map((sec) => (
-                  <div key={sec.title} className="space-y-1">
-                    <span className={`px-3 text-[10px] font-mono font-bold tracking-wider uppercase ${isDark ? 'text-[#7F91A8]' : 'text-[#94A3B8]'}`}>
-                      {sec.title}
-                    </span>
-                    {sec.items.map((item) => {
-                      const Icon = item.icon;
-                      const isActive = activeTab === item.id || (item.aliases && item.aliases.includes(activeTab));
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => {
-                            setMobileMenuOpen(false);
-                            navigate(item.path);
-                          }}
-                          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
-                            isActive
-                              ? isDark
-                                ? 'bg-[#1B2A40] text-[#F1F4F8] font-semibold border border-[#526984]/50'
-                                : 'bg-[#F1F5F9] text-[#18181B] font-semibold'
-                              : isDark
-                              ? 'text-[#AAB7C7] hover:text-[#F1F4F8] hover:bg-[#172438]'
-                              : 'text-[#64748B] hover:text-[#18181B]'
-                          }`}
-                        >
-                          <Icon className="w-4 h-4" />
-                          <span>{item.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ))}
-              </nav>
-
-              <div className="pt-3 border-t border-inherit flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-[#EF4444] bg-[#EF4444]/10 cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Sign Out</span>
-                </button>
-              </div>
+              <span className="text-[11px] truncate text-[var(--portal-text-muted)]">
+                Operations Console
+              </span>
             </div>
-          </div>
-        )}
-
-        {/* Content Area (Clean body without redundant title banner) */}
-        <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-          <div className="flex-1 px-6 sm:px-8 py-6 sm:py-8">
-            <div className="max-w-6xl mx-auto">
-              <AdminErrorBoundary
-                resetKey={path}
-                onNavigatePipeline={() => navigate('/admin/crm')}
+          }
+          footer={
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2.5 px-1 py-1">
+                <PortalAvatar initials={user?.avatarInitials || 'AD'} />
+                <div className="flex flex-col min-w-0">
+                  <span className="text-xs font-semibold truncate text-[var(--portal-text)]">
+                    {user?.fullName || 'Administrator'}
+                  </span>
+                  <span className="text-[11px] truncate text-[var(--portal-text-muted)]">
+                    {user?.email || 'Admin Privileges'}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  handleSignOut();
+                }}
+                className="w-full min-h-[40px] flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/8 border border-rose-500/20 hover:bg-rose-500/15 transition-colors cursor-pointer"
               >
-                {children}
-              </AdminErrorBoundary>
+                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Sign Out</span>
+              </button>
             </div>
+          }
+        >
+          {renderNavSections(() => setMobileMenuOpen(false))}
+        </PortalMobileDrawer>
+
+        {/* Main Viewport */}
+        <main className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
+          <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6 sm:gap-7">
+            <header className="flex flex-col gap-1 pb-5 border-b border-[var(--portal-border)]">
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--portal-text)]">
+                {pageTitle}
+              </h1>
+              {pageSubtitle && (
+                <p className="text-xs sm:text-sm text-[var(--portal-text-secondary)] max-w-2xl leading-relaxed">
+                  {pageSubtitle}
+                </p>
+              )}
+            </header>
+
+            <AdminErrorBoundary
+              resetKey={path}
+              onNavigatePipeline={() => navigate('/admin/crm')}
+            >
+              {children}
+            </AdminErrorBoundary>
           </div>
         </main>
       </div>
-    </div>
+    </PortalFrame>
   );
 }

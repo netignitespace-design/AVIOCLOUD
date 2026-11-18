@@ -1,14 +1,21 @@
 import React, { useState } from 'react';
-import { useRouter } from '../../router/RouterContext';
 import { usePortalAuth } from '../../context/PortalAuthContext';
-import { useTheme } from '../../context/ThemeContext';
-import { User, Lock, Bell, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { PasswordInput } from '../../components/PasswordInput.js';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  Badge,
+  Button,
+  Field,
+  Input,
+  NoticeBanner,
+  ErrorBanner,
+} from '../../components/portal-ui';
 
 export function PortalSettings() {
-  const { user, token, updateUser, logout } = usePortalAuth();
-  const { isDark } = useTheme();
-  const { navigate } = useRouter();
+  const { user, token, updateUser } = usePortalAuth();
 
   // Profile fields state
   const [fullName, setFullName] = useState(user?.fullName || '');
@@ -19,10 +26,18 @@ export function PortalSettings() {
   const [profileError, setProfileError] = useState<string | null>(null);
 
   // Notification toggles
-  const [notifMilestones, setNotifMilestones] = useState(user?.notificationsEnabled?.projectMilestones ?? true);
-  const [notifSupport, setNotifSupport] = useState(user?.notificationsEnabled?.supportReplies ?? true);
-  const [notifInvoices, setNotifInvoices] = useState(user?.notificationsEnabled?.invoices ?? true);
-  const [notifMaintenance, setNotifMaintenance] = useState(user?.notificationsEnabled?.maintenanceNotices ?? true);
+  const [notifMilestones, setNotifMilestones] = useState(
+    user?.notificationsEnabled?.projectMilestones ?? true
+  );
+  const [notifSupport, setNotifSupport] = useState(
+    user?.notificationsEnabled?.supportReplies ?? true
+  );
+  const [notifInvoices, setNotifInvoices] = useState(
+    user?.notificationsEnabled?.invoices ?? true
+  );
+  const [notifMaintenance, setNotifMaintenance] = useState(
+    user?.notificationsEnabled?.maintenanceNotices ?? true
+  );
 
   // Password fields state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -64,7 +79,7 @@ export function PortalSettings() {
       if (!res.ok || !json.success) throw new Error(json.error || 'Failed to update profile');
 
       updateUser(json.user);
-      setProfileSuccess('Profile updated successfully.');
+      setProfileSuccess('Profile and notification preferences updated.');
     } catch (err: any) {
       setProfileError(err.message || 'Error updating profile');
     } finally {
@@ -114,217 +129,231 @@ export function PortalSettings() {
     }
   };
 
+  const portalPasswordInputClass =
+    'w-full rounded-lg border text-xs sm:text-sm min-h-[38px] px-3 py-2 text-[var(--portal-text)] placeholder-[var(--portal-text-muted)] bg-[var(--portal-surface)] border-[var(--portal-border)] hover:border-[var(--portal-border-strong)] focus:outline-none focus:border-[#FF5A1F] focus:ring-2 focus:ring-[#FF5A1F]/15 transition-colors duration-150';
+
+  const notificationOptions = [
+    {
+      id: 'notif-milestones',
+      label: 'Project milestones',
+      description: 'Deliverable ready-for-review alerts and stage updates',
+      checked: notifMilestones,
+      onChange: setNotifMilestones,
+    },
+    {
+      id: 'notif-support',
+      label: 'Support replies',
+      description: 'Notifications when engineering responds to your tickets',
+      checked: notifSupport,
+      onChange: setNotifSupport,
+    },
+    {
+      id: 'notif-invoices',
+      label: 'Invoices & receipts',
+      description: 'Issued tax invoices and payment settlement confirmations',
+      checked: notifInvoices,
+      onChange: setNotifInvoices,
+    },
+    {
+      id: 'notif-maintenance',
+      label: 'Maintenance notices',
+      description: 'Scheduled hosting maintenance and security advisories',
+      checked: notifMaintenance,
+      onChange: setNotifMaintenance,
+    },
+  ];
+
   return (
-    <div className="flex flex-col gap-6 max-w-2xl">
-      {/* Profile Form */}
-      <div
-        className={`p-6 rounded-2xl border flex flex-col gap-5 ${
-          isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-        }`}
-      >
-        <div className="flex items-center justify-between pb-3 border-b border-inherit">
-          <h3 className="text-sm font-bold">Profile details</h3>
-          <span className={`text-[10px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-            Role: {user?.role}
-          </span>
-        </div>
+    <div className="flex flex-col gap-6 max-w-3xl">
+      {/* Section 1 & 2: Profile Information & Notification Preferences */}
+      <form onSubmit={handleSaveProfile} className="flex flex-col gap-6">
+        <Card padding="md" className="flex flex-col gap-5">
+          <CardHeader className="mb-0">
+            <div>
+              <CardTitle>Profile details</CardTitle>
+              <CardDescription>
+                Primary contact and business identity used on invoices and support threads.
+              </CardDescription>
+            </div>
+            {user?.role && (
+              <Badge tone="neutral" size="sm" className="capitalize">
+                {user.role} account
+              </Badge>
+            )}
+          </CardHeader>
 
-        {profileSuccess && (
-          <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{profileSuccess}</span>
-          </div>
-        )}
+          {profileSuccess && (
+            <NoticeBanner
+              tone="success"
+              message={profileSuccess}
+              onDismiss={() => setProfileSuccess(null)}
+            />
+          )}
 
-        {profileError && (
-          <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{profileError}</span>
-          </div>
-        )}
+          {profileError && <ErrorBanner message={profileError} />}
 
-        <form onSubmit={handleSaveProfile} className="flex flex-col gap-3.5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold opacity-80">Full name</label>
-              <input
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Full name" htmlFor="settings-full-name" required>
+              <Input
+                id="settings-full-name"
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 required
-                className={`px-3 py-2 rounded-lg border text-xs ${
-                  isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
-                }`}
               />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold opacity-80">Business name</label>
-              <input
+            </Field>
+
+            <Field label="Business name" htmlFor="settings-business-name" required>
+              <Input
+                id="settings-business-name"
                 type="text"
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
                 required
-                className={`px-3 py-2 rounded-lg border text-xs ${
-                  isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
-                }`}
               />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold opacity-80">Email</label>
-              <input
+            </Field>
+
+            <Field
+              label="Account email"
+              htmlFor="settings-email"
+              hint="Managed by your administrator"
+            >
+              <Input
+                id="settings-email"
                 type="email"
                 value={user?.email || ''}
                 disabled
-                className={`px-3 py-2 rounded-lg border text-xs opacity-60 cursor-not-allowed ${
-                  isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
-                }`}
               />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold opacity-80">Phone / WhatsApp</label>
-              <input
+            </Field>
+
+            <Field label="Phone / WhatsApp" htmlFor="settings-phone">
+              <Input
+                id="settings-phone"
                 type="text"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className={`px-3 py-2 rounded-lg border text-xs ${
-                  isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
-                }`}
+                placeholder="+27..."
               />
+            </Field>
+          </div>
+        </Card>
+
+        <Card padding="none" className="overflow-hidden">
+          <CardHeader className="px-5 pt-5 pb-4 mb-0">
+            <div>
+              <CardTitle>Notification preferences</CardTitle>
+              <CardDescription>
+                Choose which portal events generate notifications for your account.
+              </CardDescription>
             </div>
+          </CardHeader>
+
+          <div className="divide-y divide-[var(--portal-border)]">
+            {notificationOptions.map((item) => (
+              <label
+                key={item.id}
+                htmlFor={item.id}
+                className="px-5 py-3.5 flex items-center justify-between gap-4 cursor-pointer hover:bg-[var(--portal-surface-hover)]/40 transition-colors"
+              >
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <span className="text-xs sm:text-sm font-medium text-[var(--portal-text)]">
+                    {item.label}
+                  </span>
+                  <span className="text-xs text-[var(--portal-text-secondary)]">
+                    {item.description}
+                  </span>
+                </div>
+                <input
+                  id={item.id}
+                  type="checkbox"
+                  checked={item.checked}
+                  onChange={(e) => item.onChange(e.target.checked)}
+                  className="h-4 w-4 rounded border-[var(--portal-border-strong)] accent-[#18181B] dark:accent-[#F4F4F5] cursor-pointer shrink-0"
+                />
+              </label>
+            ))}
           </div>
 
-          <div className="pt-2 border-t border-inherit flex flex-col gap-2">
-            <span className="text-xs font-semibold opacity-80">Notification preferences</span>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={notifMilestones}
-                  onChange={(e) => setNotifMilestones(e.target.checked)}
-                />
-                <span>Project milestones</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={notifSupport}
-                  onChange={(e) => setNotifSupport(e.target.checked)}
-                />
-                <span>Support replies</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={notifInvoices}
-                  onChange={(e) => setNotifInvoices(e.target.checked)}
-                />
-                <span>Invoices</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={notifMaintenance}
-                  onChange={(e) => setNotifMaintenance(e.target.checked)}
-                />
-                <span>Maintenance</span>
-              </label>
-            </div>
+          <div className="px-5 py-4 border-t border-[var(--portal-border)] bg-[var(--portal-surface-subtle)]/40 flex justify-end">
+            <Button type="submit" variant="primary" isLoading={isSavingProfile}>
+              Save profile & preferences
+            </Button>
           </div>
+        </Card>
+      </form>
 
-          <div className="flex justify-end pt-2">
-            <button
-              type="submit"
-              disabled={isSavingProfile}
-              className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider ${
-                isDark ? 'bg-[#FFFFFF] text-[#0A0A0A]' : 'bg-[#18181B] text-[#FFFFFF]'
-              }`}
-            >
-              {isSavingProfile ? 'Saving...' : 'Save changes'}
-            </button>
+      {/* Section 3: Security & Credentials */}
+      <Card padding="md" className="flex flex-col gap-5">
+        <CardHeader className="mb-0">
+          <div>
+            <CardTitle>Security & credentials</CardTitle>
+            <CardDescription>
+              Update your account password. Use at least 8 characters.
+            </CardDescription>
           </div>
-        </form>
-      </div>
-
-      {/* Password Change */}
-      <div
-        className={`p-6 rounded-2xl border flex flex-col gap-5 ${
-          isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-        }`}
-      >
-        <div className="flex items-center justify-between pb-3 border-b border-inherit">
-          <h3 className="text-sm font-bold">Security & credentials</h3>
-        </div>
+        </CardHeader>
 
         {passSuccess && (
-          <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{passSuccess}</span>
-          </div>
+          <NoticeBanner
+            tone="success"
+            message={passSuccess}
+            onDismiss={() => setPassSuccess(null)}
+          />
         )}
 
-        {passError && (
-          <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{passError}</span>
-          </div>
-        )}
+        {passError && <ErrorBanner message={passError} />}
 
-        <form onSubmit={handleChangePassword} className="flex flex-col gap-3">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold opacity-80">Current password</label>
+        <form onSubmit={handleChangePassword} className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Field label="Current password" htmlFor="settings-current-password" required>
               <PasswordInput
+                id="settings-current-password"
                 autoComplete="current-password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 required
-                className={`w-full px-3 py-2 rounded-lg border text-xs ${
-                  isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
-                }`}
+                className={portalPasswordInputClass}
               />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold opacity-80">New password</label>
+            </Field>
+
+            <Field label="New password" htmlFor="settings-new-password" required>
               <PasswordInput
+                id="settings-new-password"
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
                 minLength={8}
                 placeholder="Min 8 chars"
-                className={`w-full px-3 py-2 rounded-lg border text-xs ${
-                  isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
-                }`}
+                className={portalPasswordInputClass}
               />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold opacity-80">Confirm new</label>
+            </Field>
+
+            <Field label="Confirm new password" htmlFor="settings-confirm-password" required>
               <PasswordInput
+                id="settings-confirm-password"
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
                 minLength={8}
-                className={`w-full px-3 py-2 rounded-lg border text-xs ${
-                  isDark ? 'bg-[#121214] border-[#2E2E33]' : 'bg-[#FFFFFF] border-[#D4D4D8]'
-                }`}
+                className={portalPasswordInputClass}
               />
-            </div>
+            </Field>
           </div>
 
           <div className="flex justify-end pt-1">
-            <button
+            <Button
               type="submit"
-              disabled={isChangingPass || !currentPassword || !newPassword}
-              className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider ${
-                isDark ? 'bg-[#FFFFFF] text-[#0A0A0A]' : 'bg-[#18181B] text-[#FFFFFF]'
-              }`}
+              variant="primary"
+              isLoading={isChangingPass}
+              disabled={!currentPassword || !newPassword}
             >
-              {isChangingPass ? 'Updating...' : 'Update password'}
-            </button>
+              Update password
+            </Button>
           </div>
         </form>
-      </div>
+      </Card>
     </div>
   );
 }

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
-import { useTheme } from '../../context/ThemeContext';
 import { useRouter } from '../../router/RouterContext';
 import {
   ClientRecord,
@@ -15,10 +14,6 @@ import {
 import {
   ArrowLeft,
   Building2,
-  Mail,
-  Phone,
-  MapPin,
-  Hash,
   Send,
   Plus,
   Receipt,
@@ -27,17 +22,29 @@ import {
   FileText,
   Clock,
   CheckCircle2,
-  AlertCircle,
-  Loader2,
   Edit,
-  ExternalLink,
-  Printer,
-  Copy,
   Share2,
   CalendarClock,
   Upload,
   Download,
 } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  Card,
+  CardTitle,
+  EmptyState,
+  ErrorBanner,
+  Field,
+  Input,
+  MetricCard,
+  NoticeBanner,
+  Select,
+  SkeletonCard,
+  Tabs,
+  Textarea,
+  cn,
+} from '../../components/portal-ui';
 import { PrintableInvoiceModal } from '../components/PrintableInvoiceModal';
 import { PrintableReceiptModal } from '../components/PrintableReceiptModal';
 import { RecordEftModal } from '../components/RecordEftModal';
@@ -51,12 +58,21 @@ interface ClientDetailViewProps {
 }
 
 export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
-  const { token, user } = usePortalAuth();
-  const { isDark } = useTheme();
+  const { token } = usePortalAuth();
   const { navigate } = useRouter();
 
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'activity' | 'services' | 'finance' | 'projects' | 'support' | 'affiliate' | 'followups' | 'billing' | 'websites' | 'documents'
+    | 'overview'
+    | 'activity'
+    | 'services'
+    | 'finance'
+    | 'projects'
+    | 'support'
+    | 'affiliate'
+    | 'followups'
+    | 'billing'
+    | 'websites'
+    | 'documents'
   >('overview');
 
   const [data, setData] = useState<{
@@ -104,6 +120,7 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
     if (!token) return;
     try {
       setIsLoading(true);
+      setError(null);
       const res = await fetch(`/api/portal/admin/clients/${clientId}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -201,887 +218,986 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
       } else {
         setInviteFeedback(json.error || 'Failed to issue invitation');
       }
-    } catch (err: any) {
+    } catch {
       setInviteFeedback('Error inviting client to portal');
     }
   };
 
   if (isLoading) {
     return (
-      <div className="py-24 flex flex-col items-center justify-center gap-3 opacity-60">
-        <Loader2 className="w-6 h-6 animate-spin" />
-        <span className="text-xs font-mono uppercase tracking-wider">Loading client dossier...</span>
+      <div className="flex flex-col gap-5">
+        <SkeletonCard rows={3} />
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <SkeletonCard rows={2} />
+          <SkeletonCard rows={2} />
+          <SkeletonCard rows={2} />
+          <SkeletonCard rows={2} />
+        </div>
       </div>
     );
   }
 
   if (error || !data) {
     return (
-      <div className="p-8 rounded-2xl border border-red-500/20 bg-red-500/5 text-center flex flex-col items-center gap-4">
-        <AlertCircle className="w-8 h-8 text-red-500" />
-        <p className="text-sm font-semibold text-red-500">{error || 'Client record not found'}</p>
-        <button
-          type="button"
-          onClick={onBack}
-          className="px-4 py-2 rounded-xl text-xs font-semibold border border-inherit hover:bg-neutral-500/10"
-        >
-          Return to Client Directory
-        </button>
+      <div className="max-w-xl mx-auto mt-6 space-y-3">
+        <ErrorBanner
+          title="Unable to load client dossier"
+          message={error || 'Client record not found'}
+          onRetry={loadClientDetail}
+        />
+        <div className="flex justify-center">
+          <Button variant="secondary" size="sm" onClick={onBack}>
+            Return to Client Directory
+          </Button>
+        </div>
       </div>
     );
   }
 
-  const { client, projects, websites, invoices, payments, tickets, documents, activities, metrics } = data;
+  const { client, projects, websites, invoices, payments, tickets, documents, activities, metrics } =
+    data;
 
   const outstandingRands = metrics.outstandingBalanceCents / 100;
   const invoicedRands = metrics.totalInvoicedCents / 100;
   const paidRands = metrics.totalPaidCents / 100;
 
+  const normalizedActiveTab =
+    activeTab === 'websites' ? 'services' : activeTab === 'billing' ? 'finance' : activeTab;
+
+  const statusTone =
+    client.status === 'Active' ? 'success' : client.status === 'Lead' ? 'info' : 'danger';
+  const portalStatusTone =
+    client.portalStatus === 'Active'
+      ? 'success'
+      : client.portalStatus === 'Invited'
+      ? 'warning'
+      : 'neutral';
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5 pb-10">
       {/* Top Header Card */}
-      <div
-        className={`p-6 rounded-2xl border flex flex-col gap-5 ${
-          isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-        }`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <button
-            type="button"
+      <Card padding="lg" className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={onBack}
-            className="flex items-center gap-1.5 text-xs font-semibold opacity-70 hover:opacity-100 transition-opacity"
+            leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Client Directory</span>
-          </button>
+            Client Directory
+          </Button>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => setShowEditClient(true)}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-inherit hover:bg-neutral-500/10 flex items-center gap-1.5 transition-colors"
+              leftIcon={<Edit className="w-3.5 h-3.5" />}
             >
-              <Edit className="w-3.5 h-3.5" />
-              <span>Edit Details</span>
-            </button>
+              Edit Details
+            </Button>
 
             {client.portalStatus !== 'Active' && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={handleInviteToPortal}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-inherit hover:bg-neutral-500/10 flex items-center gap-1.5 transition-colors"
+                leftIcon={<Send className="w-3.5 h-3.5" />}
               >
-                <Send className="w-3.5 h-3.5" />
-                <span>Invite to Portal</span>
-              </button>
+                Invite to Portal
+              </Button>
             )}
 
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="sm"
               onClick={() => setShowCreateInvoice(true)}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 transition-colors"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Create Invoice</span>
-            </button>
+              Create Invoice
+            </Button>
           </div>
         </div>
 
         {/* Client Identity & Badges */}
         <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
-          <div>
-            <div className="flex items-center gap-3">
-              <h2 className="text-xl sm:text-2xl font-bold tracking-tight">{client.businessName}</h2>
-              <span
-                className={`px-2.5 py-0.5 rounded text-[11px] font-mono font-semibold uppercase ${
-                  client.status === 'Active'
-                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                    : client.status === 'Lead'
-                    ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
-                    : 'bg-red-500/15 text-red-600 dark:text-red-400'
-                }`}
-              >
-                {client.status}
-              </span>
-              <span
-                className={`px-2 py-0.5 rounded text-[10px] font-mono ${
-                  client.portalStatus === 'Active'
-                    ? 'bg-emerald-500/10 text-emerald-500'
-                    : client.portalStatus === 'Invited'
-                    ? 'bg-amber-500/10 text-amber-500'
-                    : 'bg-neutral-500/10 opacity-70'
-                }`}
-              >
-                Portal: {client.portalStatus}
-              </span>
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--portal-text)]">
+                {client.businessName}
+              </h2>
+              <Badge tone={statusTone}>{client.status}</Badge>
+              <Badge tone={portalStatusTone}>Portal: {client.portalStatus}</Badge>
             </div>
 
-            <p className="text-xs opacity-80 mt-1 flex flex-wrap items-center gap-4">
-              <span>Contact: <strong className="font-semibold">{client.contactName}</strong></span>
-              <span>&bull;</span>
+            <p className="text-xs text-[var(--portal-text-secondary)] flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>
+                Contact: <strong className="font-semibold text-[var(--portal-text)]">{client.contactName}</strong>
+              </span>
+              <span aria-hidden="true">·</span>
               <span className="font-mono">{client.email}</span>
               {client.phone && (
                 <>
-                  <span>&bull;</span>
+                  <span aria-hidden="true">·</span>
                   <span className="font-mono">{client.phone}</span>
                 </>
               )}
             </p>
           </div>
 
-          {/* Quick Balance Stat in Header */}
           <div className="sm:text-right font-mono">
-            <span className="text-[10px] uppercase opacity-60 block">Outstanding Balance</span>
+            <span className="text-[11px] font-sans font-medium uppercase tracking-wider text-[var(--portal-text-muted)] block">
+              Outstanding Balance
+            </span>
             <span
-              className={`text-xl font-bold ${
-                outstandingRands > 0 ? 'text-amber-500' : 'text-emerald-500'
-              }`}
+              className={cn(
+                'text-xl font-bold tabular-nums',
+                outstandingRands > 0
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-emerald-600 dark:text-emerald-400'
+              )}
             >
-              R {outstandingRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              R{' '}
+              {outstandingRands.toLocaleString('en-ZA', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
             </span>
           </div>
         </div>
 
         {inviteFeedback && (
-          <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>{inviteFeedback}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setInviteFeedback(null)}
-              className="text-[10px] opacity-70 hover:opacity-100 uppercase font-mono"
-            >
-              Dismiss
-            </button>
-          </div>
+          <NoticeBanner
+            tone="info"
+            message={inviteFeedback}
+            onDismiss={() => setInviteFeedback(null)}
+          />
         )}
-      </div>
+      </Card>
 
       {/* Tabs Navigation */}
-      <div className="flex items-center gap-1.5 border-b border-inherit overflow-x-auto pb-2 scrollbar-none text-xs font-semibold">
-        {[
-          { key: 'overview', label: '1. Overview', icon: Building2 },
-          { key: 'activity', label: '2. Activity', icon: Clock },
-          { key: 'services', label: `3. Services (${websites.length})`, icon: Globe },
-          { key: 'finance', label: `4. Finance (${invoices.length})`, icon: Receipt },
-          { key: 'projects', label: `5. Projects (${projects.length})`, icon: FileText },
-          { key: 'support', label: `6. Support (${tickets.length})`, icon: LifeBuoy },
-          { key: 'affiliate', label: '7. Affiliate', icon: Share2 },
-          { key: 'followups', label: '8. Follow-ups', icon: CalendarClock },
-          { key: 'documents', label: `9. Documents (${documents.length})`, icon: FileText },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive =
-            activeTab === tab.key ||
-            (tab.key === 'services' && activeTab === 'websites') ||
-            (tab.key === 'finance' && activeTab === 'billing');
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveTab(tab.key as any)}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
-                isActive
-                  ? isDark
-                    ? 'bg-[#27272A] text-white'
-                    : 'bg-[#F4F4F5] text-neutral-900'
-                  : 'opacity-70 hover:opacity-100 hover:bg-neutral-500/5'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      <Tabs
+        variant="underline"
+        ariaLabel="Client dossier sections"
+        value={normalizedActiveTab}
+        onChange={(val) => setActiveTab(val)}
+        items={[
+          { id: 'overview', label: '1. Overview', icon: <Building2 className="w-3.5 h-3.5" /> },
+          { id: 'activity', label: '2. Activity', icon: <Clock className="w-3.5 h-3.5" /> },
+          {
+            id: 'services',
+            label: `3. Services (${websites.length})`,
+            icon: <Globe className="w-3.5 h-3.5" />,
+          },
+          {
+            id: 'finance',
+            label: `4. Finance (${invoices.length})`,
+            icon: <Receipt className="w-3.5 h-3.5" />,
+          },
+          {
+            id: 'projects',
+            label: `5. Projects (${projects.length})`,
+            icon: <FileText className="w-3.5 h-3.5" />,
+          },
+          {
+            id: 'support',
+            label: `6. Support (${tickets.length})`,
+            icon: <LifeBuoy className="w-3.5 h-3.5" />,
+          },
+          { id: 'affiliate', label: '7. Affiliate', icon: <Share2 className="w-3.5 h-3.5" /> },
+          {
+            id: 'followups',
+            label: '8. Follow-ups',
+            icon: <CalendarClock className="w-3.5 h-3.5" />,
+          },
+          {
+            id: 'documents',
+            label: `9. Documents (${documents.length})`,
+            icon: <FileText className="w-3.5 h-3.5" />,
+          },
+        ]}
+      />
 
-      {/* ==================================================== */}
       {/* TAB 1: OVERVIEW */}
-      {/* ==================================================== */}
-      {activeTab === 'overview' && (
-        <div className="flex flex-col gap-6">
-          {/* Key Metrics Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div
-              className={`p-4 rounded-xl border flex flex-col gap-1 ${
-                isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-              }`}
-            >
-              <span className="text-[10px] font-mono uppercase tracking-wider opacity-60">Active Projects</span>
-              <span className="text-2xl font-bold">{metrics.activeProjectsCount}</span>
-            </div>
-            <div
-              className={`p-4 rounded-xl border flex flex-col gap-1 ${
-                isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-              }`}
-            >
-              <span className="text-[10px] font-mono uppercase tracking-wider opacity-60">Managed Websites</span>
-              <span className="text-2xl font-bold">{metrics.managedWebsitesCount}</span>
-            </div>
-            <div
-              className={`p-4 rounded-xl border flex flex-col gap-1 ${
-                isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-              }`}
-            >
-              <span className="text-[10px] font-mono uppercase tracking-wider opacity-60">Total Invoiced</span>
-              <span className="text-2xl font-bold font-mono">
-                R {invoicedRands.toLocaleString(undefined, { maximumFractionDigits: 0 })}
-              </span>
-            </div>
-            <div
-              className={`p-4 rounded-xl border flex flex-col gap-1 ${
-                isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-              }`}
-            >
-              <span className="text-[10px] font-mono uppercase tracking-wider opacity-60">Total Collected</span>
-              <span className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                R {paidRands.toLocaleString(undefined, { maximumFractionDigits: 0 })}
-              </span>
-            </div>
+      {normalizedActiveTab === 'overview' && (
+        <div className="flex flex-col gap-5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            <MetricCard label="Active Projects" value={metrics.activeProjectsCount} />
+            <MetricCard label="Managed Websites" value={metrics.managedWebsitesCount} />
+            <MetricCard
+              label="Total Invoiced"
+              value={`R ${invoicedRands.toLocaleString('en-ZA', { maximumFractionDigits: 0 })}`}
+            />
+            <MetricCard
+              label="Total Collected"
+              value={`R ${paidRands.toLocaleString('en-ZA', { maximumFractionDigits: 0 })}`}
+              tone="success"
+            />
           </div>
 
-          {/* Account Details & Internal Notes */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Account Details */}
-            <div
-              className={`p-5 rounded-2xl border lg:col-span-1 flex flex-col gap-4 text-xs ${
-                isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-              }`}
-            >
-              <h3 className="font-bold text-sm">Account Specification</h3>
-              <div className="divide-y divide-inherit">
-                <div className="py-2 flex justify-between">
-                  <span className="opacity-60">Primary Contact:</span>
-                  <span className="font-semibold">{client.contactName}</span>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <Card padding="md" className="lg:col-span-1 flex flex-col gap-3 text-xs">
+              <CardTitle>Account Specification</CardTitle>
+              <div className="divide-y divide-[var(--portal-border)]">
+                <div className="py-2.5 flex justify-between gap-2">
+                  <span className="text-[var(--portal-text-muted)]">Primary Contact</span>
+                  <span className="font-semibold text-[var(--portal-text)]">{client.contactName}</span>
                 </div>
-                <div className="py-2 flex justify-between">
-                  <span className="opacity-60">Primary Email:</span>
-                  <span className="font-mono">{client.email}</span>
+                <div className="py-2.5 flex justify-between gap-2">
+                  <span className="text-[var(--portal-text-muted)]">Primary Email</span>
+                  <span className="font-mono text-[var(--portal-text)] break-all">{client.email}</span>
                 </div>
-                <div className="py-2 flex justify-between">
-                  <span className="opacity-60">Billing Email:</span>
-                  <span className="font-mono">{client.billingEmail || client.email}</span>
+                <div className="py-2.5 flex justify-between gap-2">
+                  <span className="text-[var(--portal-text-muted)]">Billing Email</span>
+                  <span className="font-mono text-[var(--portal-text)] break-all">
+                    {client.billingEmail || client.email}
+                  </span>
                 </div>
-                <div className="py-2 flex justify-between">
-                  <span className="opacity-60">Phone:</span>
-                  <span className="font-mono">{client.phone || '-'}</span>
+                <div className="py-2.5 flex justify-between gap-2">
+                  <span className="text-[var(--portal-text-muted)]">Phone</span>
+                  <span className="font-mono text-[var(--portal-text)]">{client.phone || '—'}</span>
                 </div>
-                <div className="py-2 flex justify-between">
-                  <span className="opacity-60">Tax / VAT No:</span>
-                  <span className="font-mono font-semibold">{client.vatNumber || '-'}</span>
+                <div className="py-2.5 flex justify-between gap-2">
+                  <span className="text-[var(--portal-text-muted)]">Tax / VAT No</span>
+                  <span className="font-mono font-semibold text-[var(--portal-text)]">
+                    {client.vatNumber || '—'}
+                  </span>
                 </div>
-                <div className="py-2 flex justify-between">
-                  <span className="opacity-60">Address:</span>
-                  <span className="text-right max-w-[180px]">{client.address || '-'}</span>
+                <div className="py-2.5 flex justify-between gap-2">
+                  <span className="text-[var(--portal-text-muted)]">Address</span>
+                  <span className="text-right max-w-[180px] text-[var(--portal-text)]">
+                    {client.address || '—'}
+                  </span>
                 </div>
-                <div className="py-2 flex justify-between">
-                  <span className="opacity-60">Client Since:</span>
-                  <span className="font-mono">{new Date(client.createdAt).toLocaleDateString('en-ZA')}</span>
+                <div className="py-2.5 flex justify-between gap-2">
+                  <span className="text-[var(--portal-text-muted)]">Client Since</span>
+                  <span className="font-mono text-[var(--portal-text-secondary)]">
+                    {new Date(client.createdAt).toLocaleDateString('en-ZA')}
+                  </span>
                 </div>
               </div>
-            </div>
+            </Card>
 
-            {/* Staff Internal Notes (Confidential) */}
-            <div
-              className={`p-5 rounded-2xl border lg:col-span-2 flex flex-col gap-3 text-xs ${
-                isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-              }`}
-            >
-              <div className="flex items-center justify-between">
+            <Card padding="md" className="lg:col-span-2 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="font-bold text-sm flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                  <CardTitle className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-xs bg-amber-500" aria-hidden="true" />
                     <span>Staff Internal Notes</span>
-                  </h3>
-                  <p className="text-[11px] opacity-60">
+                  </CardTitle>
+                  <p className="text-xs text-[var(--portal-text-secondary)] mt-0.5">
                     Restricted internal dossier. Never exposed or visible to client in their portal.
                   </p>
                 </div>
                 {notesSavedAlert && (
-                  <span className="text-[10px] font-mono text-emerald-500 flex items-center gap-1 font-semibold">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  <Badge tone="success">
+                    <CheckCircle2 className="w-3 h-3" />
                     <span>Saved to Ledger</span>
-                  </span>
+                  </Badge>
                 )}
               </div>
 
-              <textarea
+              <Textarea
                 rows={5}
                 value={internalNotes}
                 onChange={(e) => setInternalNotes(e.target.value)}
                 placeholder="Record client communication preferences, SLA provisions, payment terms, or project context..."
-                className={`w-full p-3 rounded-xl border text-xs focus:outline-hidden transition-colors ${
-                  isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                }`}
               />
 
               <div className="flex justify-end">
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="sm"
                   onClick={handleSaveNotes}
-                  disabled={isSavingNotes}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 dark:bg-neutral-200 dark:hover:bg-white dark:text-neutral-900 text-white transition-colors disabled:opacity-50"
+                  isLoading={isSavingNotes}
                 >
-                  {isSavingNotes ? 'Saving...' : 'Update Internal Notes'}
-                </button>
+                  Update Internal Notes
+                </Button>
               </div>
-            </div>
+            </Card>
           </div>
         </div>
       )}
 
-      {/* ==================================================== */}
-      {/* TAB 2: PROJECTS */}
-      {/* ==================================================== */}
-      {activeTab === 'projects' && (
+      {/* TAB 5: PROJECTS */}
+      {normalizedActiveTab === 'projects' && (
         <div className="flex flex-col gap-4">
           {projects.length === 0 ? (
-            <div
-              className={`p-8 rounded-2xl border text-center opacity-70 text-xs ${
-                isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-              }`}
-            >
-              No active projects associated with this client.
-            </div>
+            <Card padding="none">
+              <EmptyState
+                icon={<FileText className="w-5 h-5" />}
+                title="No projects associated"
+                description="No active projects are currently linked to this client account."
+              />
+            </Card>
           ) : (
             projects.map((proj) => (
-              <div
-                key={proj.id}
-                className={`p-5 rounded-2xl border flex flex-col gap-4 ${
-                  isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-                }`}
-              >
+              <Card key={proj.id} padding="md" className="flex flex-col gap-4">
                 <div className="flex flex-col sm:flex-row justify-between items-start gap-2">
                   <div>
-                    <span className="text-xs font-mono uppercase tracking-wider opacity-60">{proj.category}</span>
-                    <h3 className="text-base font-bold mt-0.5">{proj.title}</h3>
-                    <p className="text-xs opacity-70 mt-1 max-w-xl">{proj.description}</p>
-                  </div>
-                  <div className="sm:text-right">
-                    <span
-                      className={`inline-block px-2.5 py-0.5 rounded text-[10px] font-mono font-semibold uppercase ${
-                        proj.stage === 'Completed'
-                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                          : 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
-                      }`}
-                    >
-                      {proj.stage}
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--portal-text-muted)]">
+                      {proj.category}
                     </span>
-                    <span className="text-xs font-mono opacity-60 block mt-1">
+                    <h3 className="text-base font-semibold text-[var(--portal-text)] mt-0.5">
+                      {proj.title}
+                    </h3>
+                    <p className="text-xs text-[var(--portal-text-secondary)] mt-1 max-w-xl">
+                      {proj.description}
+                    </p>
+                  </div>
+                  <div className="sm:text-right flex flex-col sm:items-end gap-1">
+                    <Badge tone={proj.stage === 'Completed' ? 'success' : 'info'}>
+                      {proj.stage}
+                    </Badge>
+                    <span className="text-xs font-mono text-[var(--portal-text-muted)]">
                       Est. Completion: {proj.estimatedCompletion}
                     </span>
                   </div>
                 </div>
 
-                {/* Progress bar */}
                 <div>
-                  <div className="flex justify-between text-[11px] font-mono opacity-80 mb-1">
+                  <div className="flex justify-between text-[11px] font-mono text-[var(--portal-text-secondary)] mb-1.5">
                     <span>Engineering Progress</span>
                     <span>{proj.progressPercent}%</span>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-neutral-500/10 overflow-hidden">
+                  <div className="w-full h-1.5 rounded-sm bg-[var(--portal-surface-subtle)] border border-[var(--portal-border)] overflow-hidden">
                     <div
-                      className="h-full bg-emerald-500 rounded-full transition-all"
+                      className="h-full bg-emerald-500 transition-all"
                       style={{ width: `${proj.progressPercent}%` }}
                     />
                   </div>
                 </div>
 
-                {/* Milestones count */}
-                <div className="text-xs opacity-70 border-t border-inherit pt-3 flex items-center justify-between">
+                <div className="text-xs text-[var(--portal-text-secondary)] border-t border-[var(--portal-border)] pt-3 flex items-center justify-between">
                   <span>
-                    {proj.milestones.length} Milestones &bull;{' '}
+                    {proj.milestones.length} Milestones ·{' '}
                     {proj.milestones.filter((m) => m.status === 'completed').length} completed
                   </span>
                   <span>{proj.deliverables.length} Deliverables linked</span>
                 </div>
-              </div>
+              </Card>
             ))
           )}
         </div>
       )}
 
-      {/* ==================================================== */}
       {/* TAB 4: FINANCE / INVOICES & PAYMENTS */}
-      {/* ==================================================== */}
-      {(activeTab === 'finance' || activeTab === 'billing') && (
+      {normalizedActiveTab === 'finance' && (
         <div className="flex flex-col gap-6">
-          {/* Action Row */}
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold">Issued Tax Invoices ({invoices.length})</h3>
-            <button
-              type="button"
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-[var(--portal-text)]">
+              Issued Tax Invoices ({invoices.length})
+            </h3>
+            <Button
+              variant="primary"
+              size="sm"
               onClick={() => setShowCreateInvoice(true)}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 transition-colors"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Create Invoice</span>
-            </button>
+              Create Invoice
+            </Button>
           </div>
 
-          {/* Invoices Table */}
-          <div
-            className={`rounded-2xl border overflow-hidden ${
-              isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-            }`}
-          >
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-inherit bg-neutral-500/5 font-mono text-[10px] uppercase opacity-70">
-                    <th className="py-3 px-4">Invoice #</th>
-                    <th className="py-3 px-4">Issued</th>
-                    <th className="py-3 px-4">Due Date</th>
-                    <th className="py-3 px-4 text-right">Total Amount</th>
-                    <th className="py-3 px-4 text-right">Paid</th>
-                    <th className="py-3 px-4 text-right">Remaining</th>
-                    <th className="py-3 px-4 text-center">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-inherit">
-                  {invoices.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="py-6 text-center opacity-60">
-                        No invoices generated for this client yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    invoices.map((inv) => {
-                      const totalR = (inv.totalAmountCents ?? Math.round(inv.totalAmount * 100)) / 100;
-                      const paidR = (inv.amountPaidCents ?? (inv.status === 'Paid' ? Math.round(inv.totalAmount * 100) : 0)) / 100;
-                      const remR = (inv.remainingBalanceCents ?? (inv.status === 'Paid' ? 0 : Math.round(inv.totalAmount * 100))) / 100;
-
-                      return (
-                        <tr
-                          key={inv.id}
-                          className={`transition-colors ${
-                            isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
-                          }`}
-                        >
-                          <td className="py-3.5 px-4 font-mono font-semibold">{inv.invoiceNumber}</td>
-                          <td className="py-3.5 px-4 font-mono opacity-80">{inv.issueDate}</td>
-                          <td className="py-3.5 px-4 font-mono opacity-80">{inv.dueDate}</td>
-                          <td className="py-3.5 px-4 text-right font-mono font-bold">
-                            R {totalR.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          </td>
-                          <td className="py-3.5 px-4 text-right font-mono text-emerald-600 dark:text-emerald-400">
-                            R {paidR.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          </td>
-                          <td className="py-3.5 px-4 text-right font-mono font-bold">
-                            R {remR.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          </td>
-                          <td className="py-3.5 px-4 text-center">
-                            <span
-                              className={`inline-flex px-2 py-0.5 rounded text-[10px] font-mono ${
-                                inv.status === 'Paid'
-                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                                  : inv.status === 'Partially Paid'
-                                  ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
-                                  : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                              }`}
-                            >
-                              {inv.status}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              {remR > 0 && inv.status !== 'Void' && (
-                                <button
-                                  type="button"
-                                  onClick={() => setReconcilingInvoice(inv)}
-                                  className="px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
-                                >
-                                  Record EFT
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => setViewingInvoice(inv)}
-                                className="px-2 py-1 rounded border border-inherit hover:bg-neutral-500/10 text-[11px] font-semibold transition-colors"
-                              >
-                                View
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Payment History Table */}
-          <div className="flex flex-col gap-3 mt-4">
-            <h3 className="text-sm font-bold">Payment Reconciliation History ({payments.length})</h3>
-            <div
-              className={`rounded-2xl border overflow-hidden ${
-                isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-              }`}
-            >
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-inherit bg-neutral-500/5 font-mono text-[10px] uppercase opacity-70">
-                      <th className="py-3 px-4">Receipt #</th>
-                      <th className="py-3 px-4">Date</th>
-                      <th className="py-3 px-4">Invoice #</th>
-                      <th className="py-3 px-4">Method</th>
-                      <th className="py-3 px-4">Reference / Txn</th>
-                      <th className="py-3 px-4 text-right">Amount (ZAR)</th>
-                      <th className="py-3 px-4 text-right">Receipt</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-inherit font-mono">
-                    {payments.length === 0 ? (
-                      <tr>
-                        <td colSpan={7} className="py-6 text-center opacity-60 font-sans">
-                          No payments recorded yet for this client.
-                        </td>
+          <Card padding="none" className="overflow-hidden">
+            {invoices.length === 0 ? (
+              <EmptyState
+                icon={<Receipt className="w-5 h-5" />}
+                title="No invoices generated"
+                description="No tax invoices have been generated for this client yet."
+              />
+            ) : (
+              <>
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] font-mono text-[10px] uppercase text-[var(--portal-text-muted)]">
+                        <th className="py-3 px-4">Invoice #</th>
+                        <th className="py-3 px-4">Issued</th>
+                        <th className="py-3 px-4">Due Date</th>
+                        <th className="py-3 px-4 text-right">Total Amount</th>
+                        <th className="py-3 px-4 text-right">Paid</th>
+                        <th className="py-3 px-4 text-right">Remaining</th>
+                        <th className="py-3 px-4 text-center">Status</th>
+                        <th className="py-3 px-4 text-right">Actions</th>
                       </tr>
-                    ) : (
-                      payments.map((p) => (
-                        <tr
-                          key={p.id}
-                          className={`transition-colors ${
-                            isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
-                          }`}
-                        >
-                          <td className="py-3 px-4 font-bold text-emerald-600 dark:text-emerald-400">
-                            {p.receiptNumber}
-                          </td>
-                          <td className="py-3 px-4 opacity-70">
-                            {new Date(p.recordedAt).toLocaleDateString('en-ZA')}
-                          </td>
-                          <td className="py-3 px-4">{p.invoiceNumber}</td>
-                          <td className="py-3 px-4 font-sans">{p.paymentMethod}</td>
-                          <td className="py-3 px-4 opacity-80">{p.bankReference || p.gatewayTransactionId || '-'}</td>
-                          <td className="py-3 px-4 text-right font-bold text-emerald-600 dark:text-emerald-400">
-                            R {(p.amountCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => setViewingReceipt(p)}
-                              className="px-2 py-1 rounded border border-inherit hover:bg-neutral-500/10 text-[11px] font-sans font-semibold transition-colors"
+                    </thead>
+                    <tbody className="divide-y divide-[var(--portal-border)]">
+                      {invoices.map((inv) => {
+                        const totalR =
+                          (inv.totalAmountCents ?? Math.round(inv.totalAmount * 100)) / 100;
+                        const paidR =
+                          (inv.amountPaidCents ??
+                            (inv.status === 'Paid' ? Math.round(inv.totalAmount * 100) : 0)) / 100;
+                        const remR =
+                          (inv.remainingBalanceCents ??
+                            (inv.status === 'Paid' ? 0 : Math.round(inv.totalAmount * 100))) /
+                          100;
+
+                        const invTone =
+                          inv.status === 'Paid'
+                            ? 'success'
+                            : inv.status === 'Partially Paid'
+                            ? 'info'
+                            : inv.status === 'Void'
+                            ? 'neutral'
+                            : 'warning';
+
+                        return (
+                          <tr
+                            key={inv.id}
+                            className="transition-colors hover:bg-[var(--portal-surface-hover)]/45"
+                          >
+                            <td className="py-3.5 px-4 font-mono font-semibold text-[var(--portal-text)]">
+                              {inv.invoiceNumber}
+                            </td>
+                            <td className="py-3.5 px-4 font-mono text-[var(--portal-text-secondary)]">
+                              {inv.issueDate}
+                            </td>
+                            <td className="py-3.5 px-4 font-mono text-[var(--portal-text-secondary)]">
+                              {inv.dueDate}
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-mono font-semibold tabular-nums text-[var(--portal-text)]">
+                              R {totalR.toLocaleString('en-ZA', { minimumFractionDigits: 2 })}
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                              R {paidR.toLocaleString('en-ZA', { minimumFractionDigits: 2 })}
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-mono font-semibold tabular-nums text-[var(--portal-text)]">
+                              R {remR.toLocaleString('en-ZA', { minimumFractionDigits: 2 })}
+                            </td>
+                            <td className="py-3.5 px-4 text-center">
+                              <Badge tone={invTone}>{inv.status}</Badge>
+                            </td>
+                            <td className="py-3.5 px-4 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {remR > 0 && inv.status !== 'Void' && (
+                                  <Button
+                                    variant="primary"
+                                    size="sm"
+                                    onClick={() => setReconcilingInvoice(inv)}
+                                  >
+                                    Record EFT
+                                  </Button>
+                                )}
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => setViewingInvoice(inv)}
+                                >
+                                  View
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Invoices List */}
+                <div className="md:hidden divide-y divide-[var(--portal-border)]">
+                  {invoices.map((inv) => {
+                    const totalR =
+                      (inv.totalAmountCents ?? Math.round(inv.totalAmount * 100)) / 100;
+                    const remR =
+                      (inv.remainingBalanceCents ??
+                        (inv.status === 'Paid' ? 0 : Math.round(inv.totalAmount * 100))) / 100;
+                    const invTone =
+                      inv.status === 'Paid'
+                        ? 'success'
+                        : inv.status === 'Partially Paid'
+                        ? 'info'
+                        : inv.status === 'Void'
+                        ? 'neutral'
+                        : 'warning';
+
+                    return (
+                      <div key={inv.id} className="p-4 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono font-semibold text-xs text-[var(--portal-text)]">
+                            {inv.invoiceNumber}
+                          </span>
+                          <Badge tone={invTone}>{inv.status}</Badge>
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-[var(--portal-text-secondary)]">
+                          <span>Due {inv.dueDate}</span>
+                          <span className="font-mono font-semibold text-[var(--portal-text)]">
+                            R {totalR.toLocaleString('en-ZA', { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-end gap-2">
+                          {remR > 0 && inv.status !== 'Void' && (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => setReconcilingInvoice(inv)}
                             >
-                              Print Receipt
-                            </button>
-                          </td>
+                              Record EFT
+                            </Button>
+                          )}
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setViewingInvoice(inv)}
+                          >
+                            View
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </Card>
+
+          <div className="flex flex-col gap-3">
+            <h3 className="text-sm font-semibold text-[var(--portal-text)]">
+              Payment Reconciliation History ({payments.length})
+            </h3>
+            <Card padding="none" className="overflow-hidden">
+              {payments.length === 0 ? (
+                <EmptyState
+                  icon={<Receipt className="w-5 h-5" />}
+                  title="No payments recorded"
+                  description="No payments have been recorded yet for this client."
+                />
+              ) : (
+                <>
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] font-mono text-[10px] uppercase text-[var(--portal-text-muted)]">
+                          <th className="py-3 px-4">Receipt #</th>
+                          <th className="py-3 px-4">Date</th>
+                          <th className="py-3 px-4">Invoice #</th>
+                          <th className="py-3 px-4">Method</th>
+                          <th className="py-3 px-4">Reference / Txn</th>
+                          <th className="py-3 px-4 text-right">Amount (ZAR)</th>
+                          <th className="py-3 px-4 text-right">Receipt</th>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--portal-border)] font-mono">
+                        {payments.map((p) => (
+                          <tr
+                            key={p.id}
+                            className="transition-colors hover:bg-[var(--portal-surface-hover)]/45"
+                          >
+                            <td className="py-3 px-4 font-semibold text-emerald-600 dark:text-emerald-400">
+                              {p.receiptNumber}
+                            </td>
+                            <td className="py-3 px-4 text-[var(--portal-text-secondary)]">
+                              {new Date(p.recordedAt).toLocaleDateString('en-ZA')}
+                            </td>
+                            <td className="py-3 px-4 text-[var(--portal-text)]">{p.invoiceNumber}</td>
+                            <td className="py-3 px-4 font-sans text-[var(--portal-text)]">
+                              {p.paymentMethod}
+                            </td>
+                            <td className="py-3 px-4 text-[var(--portal-text-secondary)]">
+                              {p.bankReference || p.gatewayTransactionId || '—'}
+                            </td>
+                            <td className="py-3 px-4 text-right font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                              R {(p.amountCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2 })}
+                            </td>
+                            <td className="py-3 px-4 text-right font-sans">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => setViewingReceipt(p)}
+                              >
+                                Print Receipt
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="md:hidden divide-y divide-[var(--portal-border)]">
+                    {payments.map((p) => (
+                      <div key={p.id} className="p-4 space-y-2 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                            {p.receiptNumber}
+                          </span>
+                          <span className="font-mono font-semibold text-[var(--portal-text)]">
+                            R {(p.amountCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-[var(--portal-text-secondary)]">
+                          <span>
+                            {p.invoiceNumber} · {p.paymentMethod}
+                          </span>
+                          <span>{new Date(p.recordedAt).toLocaleDateString('en-ZA')}</span>
+                        </div>
+                        <div className="flex justify-end">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setViewingReceipt(p)}
+                          >
+                            Print Receipt
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </Card>
           </div>
         </div>
       )}
 
-      {/* ==================================================== */}
       {/* TAB 3: SERVICES & MANAGED ENVIRONMENTS */}
-      {/* ==================================================== */}
-      {(activeTab === 'services' || activeTab === 'websites') && (
+      {normalizedActiveTab === 'services' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {websites.length === 0 ? (
-            <div
-              className={`p-8 rounded-2xl border text-center opacity-70 text-xs col-span-2 ${
-                isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-              }`}
-            >
-              No websites currently managed for this client.
-            </div>
+            <Card padding="none" className="md:col-span-2">
+              <EmptyState
+                icon={<Globe className="w-5 h-5" />}
+                title="No managed websites"
+                description="No websites are currently managed for this client."
+              />
+            </Card>
           ) : (
             websites.map((web) => (
-              <div
-                key={web.id}
-                className={`p-5 rounded-2xl border flex flex-col gap-4 ${
-                  isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-                }`}
-              >
-                <div className="flex justify-between items-start">
+              <Card key={web.id} padding="md" className="flex flex-col gap-4">
+                <div className="flex justify-between items-start gap-2">
                   <div>
-                    <h3 className="text-base font-bold">{web.domain}</h3>
-                    <p className="text-xs opacity-70 mt-0.5">{web.websiteName}</p>
+                    <h3 className="text-base font-semibold text-[var(--portal-text)]">{web.domain}</h3>
+                    <p className="text-xs text-[var(--portal-text-secondary)] mt-0.5">
+                      {web.websiteName}
+                    </p>
                   </div>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                    {web.status}
-                  </span>
+                  <Badge tone="success">{web.status}</Badge>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 text-xs divide-y sm:divide-y-0 sm:divide-x divide-inherit">
+                <div className="grid grid-cols-2 gap-3 text-xs pt-2 border-t border-[var(--portal-border)]">
                   <div className="flex flex-col gap-1">
-                    <span className="opacity-60 text-[10px] font-mono uppercase">Hosting Plan</span>
-                    <span className="font-semibold">{web.hostingPlan}</span>
-                    <span className="opacity-60 text-[10px] font-mono uppercase mt-2">SSL Status</span>
-                    <span className="font-semibold text-emerald-500">{web.sslStatus}</span>
+                    <span className="text-[var(--portal-text-muted)] text-[10px] font-mono uppercase">
+                      Hosting Plan
+                    </span>
+                    <span className="font-semibold text-[var(--portal-text)]">{web.hostingPlan}</span>
+                    <span className="text-[var(--portal-text-muted)] text-[10px] font-mono uppercase mt-2">
+                      SSL Status
+                    </span>
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      {web.sslStatus}
+                    </span>
                   </div>
-                  <div className="flex flex-col gap-1 sm:pl-3">
-                    <span className="opacity-60 text-[10px] font-mono uppercase">Backup Frequency</span>
-                    <span className="font-semibold">{web.backupFrequency}</span>
-                    <span className="opacity-60 text-[10px] font-mono uppercase mt-2">Next Renewal</span>
-                    <span className="font-mono font-semibold">{web.nextRenewalDate}</span>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[var(--portal-text-muted)] text-[10px] font-mono uppercase">
+                      Backup Frequency
+                    </span>
+                    <span className="font-semibold text-[var(--portal-text)]">
+                      {web.backupFrequency}
+                    </span>
+                    <span className="text-[var(--portal-text-muted)] text-[10px] font-mono uppercase mt-2">
+                      Next Renewal
+                    </span>
+                    <span className="font-mono font-semibold text-[var(--portal-text)]">
+                      {web.nextRenewalDate}
+                    </span>
                   </div>
                 </div>
 
                 {web.maintenanceNotes && (
-                  <p className="text-[11px] opacity-70 border-t border-inherit pt-3 leading-relaxed">
+                  <p className="text-[11px] text-[var(--portal-text-secondary)] border-t border-[var(--portal-border)] pt-3 leading-relaxed">
                     {web.maintenanceNotes}
                   </p>
                 )}
-              </div>
+              </Card>
             ))
           )}
         </div>
       )}
 
-      {/* ==================================================== */}
-      {/* TAB 5: SUPPORT DESK */}
-      {/* ==================================================== */}
-      {activeTab === 'support' && (
-        <div className="flex flex-col gap-4">
+      {/* TAB 6: SUPPORT DESK */}
+      {normalizedActiveTab === 'support' && (
+        <div className="flex flex-col gap-3.5">
           {tickets.length === 0 ? (
-            <div
-              className={`p-8 rounded-2xl border text-center opacity-70 text-xs ${
-                isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-              }`}
-            >
-              No support tickets logged for this account.
-            </div>
+            <Card padding="none">
+              <EmptyState
+                icon={<LifeBuoy className="w-5 h-5" />}
+                title="No support tickets"
+                description="No support tickets have been logged for this account."
+              />
+            </Card>
           ) : (
             tickets.map((tkt) => (
-              <div
-                key={tkt.id}
-                className={`p-5 rounded-2xl border flex flex-col gap-3 ${
-                  isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-                }`}
-              >
-                <div className="flex justify-between items-start">
+              <Card key={tkt.id} padding="md" className="flex flex-col gap-3">
+                <div className="flex justify-between items-start gap-3">
                   <div>
-                    <span className="text-[10px] font-mono font-bold opacity-60">#{tkt.ticketNumber} &bull; {tkt.category}</span>
-                    <h3 className="text-sm font-bold mt-0.5">{tkt.subject}</h3>
+                    <span className="text-[11px] font-mono text-[var(--portal-text-muted)]">
+                      #{tkt.ticketNumber} · {tkt.category}
+                    </span>
+                    <h3 className="text-sm font-semibold text-[var(--portal-text)] mt-0.5">
+                      {tkt.subject}
+                    </h3>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-neutral-500/10">
-                      {tkt.priority}
-                    </span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-blue-500/15 text-blue-500">
-                      {tkt.status}
-                    </span>
+                  <div className="flex items-center gap-1.5">
+                    <Badge tone="neutral">{tkt.priority}</Badge>
+                    <Badge tone="info">{tkt.status}</Badge>
                   </div>
                 </div>
 
-                <p className="text-xs opacity-80 leading-relaxed">{tkt.description}</p>
+                <p className="text-xs text-[var(--portal-text-secondary)] leading-relaxed">
+                  {tkt.description}
+                </p>
 
-                <div className="text-[11px] opacity-60 border-t border-inherit pt-2 flex justify-between">
+                <div className="text-[11px] text-[var(--portal-text-muted)] border-t border-[var(--portal-border)] pt-2.5 flex justify-between">
                   <span>{tkt.messages.length} messages in thread</span>
                   <span>Updated {new Date(tkt.updatedAt).toLocaleDateString('en-ZA')}</span>
                 </div>
-              </div>
+              </Card>
             ))
           )}
         </div>
       )}
 
-      {/* ==================================================== */}
-      {/* TAB 6: DOCUMENTS */}
-      {/* ==================================================== */}
-      {activeTab === 'documents' && (
+      {/* TAB 9: DOCUMENTS */}
+      {normalizedActiveTab === 'documents' && (
         <div className="flex flex-col gap-4">
-          <div className={`p-5 rounded-2xl border flex flex-col gap-3 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
+          <Card padding="md" className="flex flex-col gap-4">
             <div>
-              <h3 className="text-sm font-bold">Upload client document</h3>
-              <p className="text-[11px] opacity-60 mt-1">Private storage. PDF, PNG or JPG only, up to 15 MB. The client can access uploaded documents from Billing & Documents.</p>
+              <CardTitle>Upload client document</CardTitle>
+              <p className="text-xs text-[var(--portal-text-secondary)] mt-0.5">
+                Private storage. PDF, PNG or JPG only, up to 15 MB. The client can access uploaded documents from Billing &amp; Documents.
+              </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="flex flex-col gap-1 text-[11px] font-semibold">
-                Document title
-                <input value={documentTitle} onChange={(e) => setDocumentTitle(e.target.value)} maxLength={180} placeholder="e.g. Signed Service Agreement" className={`w-full px-3 py-2 rounded-lg border text-xs ${isDark ? 'bg-[#141416] border-[#303036]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`} />
-              </label>
-              <label className="flex flex-col gap-1 text-[11px] font-semibold">
-                Category
-                <select value={documentType} onChange={(e) => setDocumentType(e.target.value)} className={`w-full px-3 py-2 rounded-lg border text-xs ${isDark ? 'bg-[#141416] border-[#303036]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}>
-                  {['Agreement', 'Proposal', 'SLA', 'Specification', 'Asset', 'Receipt'].map((type) => <option key={type} value={type}>{type}</option>)}
-                </select>
-              </label>
+              <Field label="Document title">
+                <Input
+                  value={documentTitle}
+                  onChange={(e) => setDocumentTitle(e.target.value)}
+                  maxLength={180}
+                  placeholder="e.g. Signed Service Agreement"
+                />
+              </Field>
+              <Field label="Category">
+                <Select
+                  value={documentType}
+                  onChange={(e) => setDocumentType(e.target.value)}
+                >
+                  {['Agreement', 'Proposal', 'SLA', 'Specification', 'Asset', 'Receipt'].map(
+                    (type) => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
+                    )
+                  )}
+                </Select>
+              </Field>
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-              <input id="client-document-file" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" onChange={(e) => setDocumentFile(e.target.files?.[0] || null)} className="w-full text-xs" />
-              <button type="button" onClick={handleUploadDocument} disabled={!documentFile || isUploadingDocument} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold disabled:opacity-50 shrink-0">
-                {isUploadingDocument ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                {isUploadingDocument ? 'Uploading…' : 'Upload document'}
-              </button>
-            </div>
-            {documentFeedback && <p role="status" className="text-[11px] opacity-80">{documentFeedback}</p>}
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {documents.length === 0 ? (
-            <div
-              className={`p-8 rounded-2xl border text-center opacity-70 text-xs col-span-2 ${
-                isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-              }`}
-            >
-              No contracts or legal documents uploaded for this client.
-            </div>
-          ) : (
-            documents.map((doc) => (
-              <div
-                key={doc.id}
-                className={`p-4 rounded-xl border flex items-center justify-between text-xs ${
-                  isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-                }`}
+              <input
+                id="client-document-file"
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                onChange={(e) => setDocumentFile(e.target.files?.[0] || null)}
+                className="w-full text-xs text-[var(--portal-text-secondary)] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[var(--portal-border)] file:bg-[var(--portal-surface-subtle)] file:text-xs file:font-medium file:text-[var(--portal-text)] cursor-pointer"
+              />
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleUploadDocument}
+                isLoading={isUploadingDocument}
+                disabled={!documentFile}
+                leftIcon={<Upload className="w-3.5 h-3.5" />}
+                className="shrink-0"
               >
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-lg bg-neutral-500/10">
-                    <FileText className="w-4 h-4 opacity-70" />
-                  </div>
-                  <div>
-                    <h4 className="font-semibold">{doc.title}</h4>
-                    <p className="text-[10px] font-mono opacity-60">
-                      {doc.type} &bull; {doc.fileFormat} &bull; {doc.fileSize}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="font-mono text-[10px] opacity-60">{doc.uploadDate}</span>
-                  {doc.downloadUrl && <a href={doc.downloadUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-inherit font-semibold hover:bg-neutral-500/10"><Download className="w-3 h-3" />Download</a>}
-                </div>
-              </div>
-            ))
-          )}
-          </div>
-        </div>
-      )}
+                {isUploadingDocument ? 'Uploading…' : 'Upload document'}
+              </Button>
+            </div>
+            {documentFeedback && (
+              <NoticeBanner
+                tone="info"
+                message={documentFeedback}
+                onDismiss={() => setDocumentFeedback(null)}
+              />
+            )}
+          </Card>
 
-      {/* ==================================================== */}
-      {/* TAB 7: ACTIVITY & AUDIT */}
-      {/* ==================================================== */}
-      {activeTab === 'activity' && (
-        <div
-          className={`p-5 rounded-2xl border flex flex-col gap-4 ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-          }`}
-        >
-          <h3 className="text-sm font-bold">Chronological Activity Ledger</h3>
-          <div className="flex flex-col gap-3 divide-y divide-inherit">
-            {activities.length === 0 ? (
-              <p className="py-4 text-center opacity-60 text-xs">No activity logged yet.</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {documents.length === 0 ? (
+              <Card padding="none" className="md:col-span-2">
+                <EmptyState
+                  icon={<FileText className="w-5 h-5" />}
+                  title="No documents uploaded"
+                  description="No contracts or legal documents uploaded for this client."
+                />
+              </Card>
             ) : (
-              activities.map((act) => (
-                <div key={act.id} className="pt-3 first:pt-0 flex items-start justify-between gap-4 text-xs">
-                  <div>
-                    <span className="font-semibold">{act.action}</span>
-                    <p className="opacity-70 mt-0.5">{act.description}</p>
+              documents.map((doc) => (
+                <Card
+                  key={doc.id}
+                  padding="sm"
+                  className="flex items-center justify-between gap-3 text-xs"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2.5 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] text-[var(--portal-text-muted)] shrink-0">
+                      <FileText className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <h4 className="font-semibold text-[var(--portal-text)] truncate">{doc.title}</h4>
+                      <p className="text-[11px] font-mono text-[var(--portal-text-muted)] truncate">
+                        {doc.type} · {doc.fileFormat} · {doc.fileSize}
+                      </p>
+                    </div>
                   </div>
-                  <span className="font-mono text-[10px] opacity-50 shrink-0">
-                    {new Date(act.timestamp).toLocaleString('en-ZA')}
-                  </span>
-                </div>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span className="font-mono text-[10px] text-[var(--portal-text-muted)] hidden sm:inline">
+                      {doc.uploadDate}
+                    </span>
+                    {doc.downloadUrl && (
+                      <a
+                        href={doc.downloadUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] font-medium hover:bg-[var(--portal-surface-hover)] transition-colors"
+                      >
+                        <Download className="w-3 h-3" />
+                        Download
+                      </a>
+                    )}
+                  </div>
+                </Card>
               ))
             )}
           </div>
         </div>
       )}
 
-      {/* ==================================================== */}
+      {/* TAB 2: ACTIVITY & AUDIT */}
+      {normalizedActiveTab === 'activity' && (
+        <Card padding="md" className="flex flex-col gap-4">
+          <CardTitle>Chronological Activity Ledger</CardTitle>
+          {activities.length === 0 ? (
+            <EmptyState
+              icon={<Clock className="w-5 h-5" />}
+              title="No activity logged"
+              description="Account events and audit activity will appear here."
+            />
+          ) : (
+            <div className="divide-y divide-[var(--portal-border)]">
+              {activities.map((act) => (
+                <div
+                  key={act.id}
+                  className="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-4 text-xs"
+                >
+                  <div>
+                    <span className="font-semibold text-[var(--portal-text)]">{act.action}</span>
+                    <p className="text-[var(--portal-text-secondary)] mt-0.5">{act.description}</p>
+                  </div>
+                  <span className="font-mono text-[11px] text-[var(--portal-text-muted)] shrink-0">
+                    {new Date(act.timestamp).toLocaleString('en-ZA')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
       {/* TAB 7: AFFILIATE PARTNER ATTRIBUTION */}
-      {/* ==================================================== */}
-      {activeTab === 'affiliate' && (
-        <div
-          className={`p-6 rounded-2xl border flex flex-col gap-6 ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold flex items-center gap-2">
-              <Share2 className="w-4 h-4 text-purple-500" />
-              <span>Affiliate Partner Attribution & Commissions</span>
-            </h3>
-            <span className="text-[10px] font-mono opacity-50">Authoritative Ledger</span>
+      {normalizedActiveTab === 'affiliate' && (
+        <Card padding="md" className="flex flex-col gap-5">
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2">
+              <Share2 className="w-4 h-4 text-[var(--portal-text-muted)]" />
+              <span>Affiliate Partner Attribution &amp; Commissions</span>
+            </CardTitle>
+            <Badge tone="neutral">Authoritative Ledger</Badge>
           </div>
 
           {data.affiliate ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div
-                className={`p-5 rounded-xl border flex flex-col gap-3 ${
-                  isDark ? 'bg-[#14141A] border-white/5' : 'bg-[#F8FAFC] border-[#E2E8F0]'
-                }`}
-              >
-                <span className="text-xs font-mono uppercase tracking-wider text-purple-500 font-bold">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Card padding="sm" surface="subtle" className="flex flex-col gap-2.5 text-xs">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
                   Attributed Partner Profile
                 </span>
-                <div className="flex flex-col gap-2 text-xs">
-                  <div>
-                    <span className="opacity-50 block text-[10px] font-mono">Partner Name</span>
-                    <span className="font-bold text-sm">{data.affiliate.full_name || data.affiliate.fullName}</span>
-                  </div>
-                  <div>
-                    <span className="opacity-50 block text-[10px] font-mono">Referral Code</span>
-                    <span className="font-mono font-bold text-purple-600 dark:text-purple-400">
-                      {data.affiliate.referral_code || data.affiliate.referralCode || 'Partner Link'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="opacity-50 block text-[10px] font-mono">Partner Email</span>
-                    <span className="font-mono">{data.affiliate.email}</span>
-                  </div>
-                  <div>
-                    <span className="opacity-50 block text-[10px] font-mono">Affiliate ID</span>
-                    <span className="font-mono text-[11px] opacity-70">{data.affiliate.id}</span>
-                  </div>
+                <div>
+                  <span className="text-[var(--portal-text-muted)] block text-[11px]">
+                    Partner Name
+                  </span>
+                  <span className="font-semibold text-sm text-[var(--portal-text)]">
+                    {data.affiliate.full_name || data.affiliate.fullName}
+                  </span>
                 </div>
-              </div>
+                <div>
+                  <span className="text-[var(--portal-text-muted)] block text-[11px]">
+                    Referral Code
+                  </span>
+                  <span className="font-mono font-semibold text-[var(--portal-accent-text)]">
+                    {data.affiliate.referral_code || data.affiliate.referralCode || 'Partner Link'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[var(--portal-text-muted)] block text-[11px]">
+                    Partner Email
+                  </span>
+                  <span className="font-mono text-[var(--portal-text)]">
+                    {data.affiliate.email}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[var(--portal-text-muted)] block text-[11px]">
+                    Affiliate ID
+                  </span>
+                  <span className="font-mono text-[11px] text-[var(--portal-text-secondary)]">
+                    {data.affiliate.id}
+                  </span>
+                </div>
+              </Card>
 
-              <div
-                className={`p-5 rounded-xl border flex flex-col gap-3 ${
-                  isDark ? 'bg-[#14141A] border-white/5' : 'bg-[#F8FAFC] border-[#E2E8F0]'
-                }`}
-              >
-                <span className="text-xs font-mono uppercase tracking-wider text-emerald-500 font-bold">
-                  Commission History & Status
+              <Card padding="sm" surface="subtle" className="flex flex-col gap-2.5 text-xs">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                  Commission History &amp; Status
                 </span>
-                <div className="flex flex-col gap-2 text-xs">
-                  <div>
-                    <span className="opacity-50 block text-[10px] font-mono">Commission Rate</span>
-                    <span className="font-bold">
-                      {data.affiliate.commission_rate_percent || data.affiliate.commissionRatePercent || 10}% Recurring
-                    </span>
-                  </div>
-                  <div>
-                    <span className="opacity-50 block text-[10px] font-mono">Settlement Status</span>
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                      Active (Accrues on verified invoice settlements)
-                    </span>
-                  </div>
-                  <div>
-                    <span className="opacity-50 block text-[10px] font-mono">Lifetime Commissionable Invoices</span>
-                    <span className="font-mono">
-                      {invoices.filter((i) => i.status === 'Paid').length} Paid Invoices
-                    </span>
-                  </div>
+                <div>
+                  <span className="text-[var(--portal-text-muted)] block text-[11px]">
+                    Commission Rate
+                  </span>
+                  <span className="font-semibold text-[var(--portal-text)]">
+                    {data.affiliate.commission_rate_percent ||
+                      data.affiliate.commissionRatePercent ||
+                      10}
+                    % Recurring
+                  </span>
                 </div>
-              </div>
+                <div>
+                  <span className="text-[var(--portal-text-muted)] block text-[11px]">
+                    Settlement Status
+                  </span>
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    Active (Accrues on verified invoice settlements)
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[var(--portal-text-muted)] block text-[11px]">
+                    Lifetime Commissionable Invoices
+                  </span>
+                  <span className="font-mono text-[var(--portal-text)]">
+                    {invoices.filter((i) => i.status === 'Paid').length} Paid Invoices
+                  </span>
+                </div>
+              </Card>
             </div>
           ) : (
-            <div className="p-8 rounded-xl border border-dashed border-inherit text-center flex flex-col items-center gap-2">
-              <span className="text-xs font-bold">Direct Customer — No Affiliate Referral</span>
-              <p className="text-xs opacity-50 max-w-sm">
-                This customer account was registered directly without an associated affiliate referral code.
-              </p>
-            </div>
+            <EmptyState
+              icon={<Share2 className="w-5 h-5" />}
+              title="Direct Customer — No Affiliate Referral"
+              description="This customer account was registered directly without an associated affiliate referral code."
+            />
           )}
-        </div>
+        </Card>
       )}
 
-      {/* ==================================================== */}
       {/* TAB 8: CLIENT FOLLOW-UPS & REMINDERS */}
-      {/* ==================================================== */}
-      {activeTab === 'followups' && (
+      {normalizedActiveTab === 'followups' && (
         <RecordFollowupsPanel
           recordType="client"
           recordId={client.id}
@@ -1097,7 +1213,7 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
         <ClientFormModal
           initialClient={client}
           onClose={() => setShowEditClient(false)}
-          onSuccess={(updated) => {
+          onSuccess={() => {
             setShowEditClient(false);
             loadClientDetail();
           }}
@@ -1109,7 +1225,7 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
           preselectedClientId={client.id}
           clients={[client]}
           onClose={() => setShowCreateInvoice(false)}
-          onSuccess={(newInv) => {
+          onSuccess={() => {
             setShowCreateInvoice(false);
             loadClientDetail();
           }}
@@ -1120,7 +1236,7 @@ export function ClientDetailView({ clientId, onBack }: ClientDetailViewProps) {
         <RecordEftModal
           invoice={reconcilingInvoice}
           onClose={() => setReconcilingInvoice(null)}
-          onSuccess={(payment, updatedInv) => {
+          onSuccess={(payment) => {
             setReconcilingInvoice(null);
             setViewingReceipt(payment);
             loadClientDetail();

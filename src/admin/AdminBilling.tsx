@@ -1,39 +1,47 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../context/PortalAuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { useRouter } from '../router/RouterContext';
 import { ClientInvoice, PaymentRecord, ClientRecord } from '../portal/types';
 import {
   Receipt,
   Plus,
-  Loader2,
-  CheckCircle2,
   Clock,
-  AlertCircle,
   FileText,
   CreditCard,
-  Printer,
-  ShieldCheck,
-  Search,
-  Filter,
-  DollarSign,
-  ArrowUpRight,
   Sparkles,
   CalendarClock,
   RotateCcw,
   ShieldAlert,
   RefreshCw,
-  X,
 } from 'lucide-react';
 import { InvoiceBuilderModal } from './components/InvoiceBuilderModal';
 import { RecordEftModal } from './components/RecordEftModal';
 import { PrintableInvoiceModal } from './components/PrintableInvoiceModal';
 import { PrintableReceiptModal } from './components/PrintableReceiptModal';
 import { RecordFollowupsPanel } from './components/RecordFollowupsPanel';
+import {
+  Card,
+  CardTitle,
+  CardDescription,
+  MetricCard,
+  Badge,
+  Button,
+  Tabs,
+  Field,
+  Input,
+  Select,
+  Textarea,
+  SearchInput,
+  Modal,
+  NoticeBanner,
+  ErrorBanner,
+  EmptyState,
+  SkeletonCard,
+  SkeletonTable,
+} from '../components/portal-ui';
 
 export function AdminBilling() {
   const { token } = usePortalAuth();
-  const { isDark } = useTheme();
   const { getSearchParam } = useRouter();
 
   const [invoices, setInvoices] = useState<ClientInvoice[]>([]);
@@ -42,7 +50,9 @@ export function AdminBilling() {
   const [isLoading, setIsLoading] = useState(true);
 
   // Tab & Filters
-  const [activeTab, setActiveTab] = useState<'invoices' | 'payments' | 'gateway_simulator'>('invoices');
+  const [activeTab, setActiveTab] = useState<'invoices' | 'payments' | 'gateway_simulator'>(
+    'invoices'
+  );
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -50,15 +60,21 @@ export function AdminBilling() {
   const [showBuilderModal, setShowBuilderModal] = useState(false);
   const [selectedInvoiceForEft, setSelectedInvoiceForEft] = useState<ClientInvoice | null>(null);
   const [selectedInvoiceForView, setSelectedInvoiceForView] = useState<ClientInvoice | null>(null);
-  const [selectedPaymentForReceipt, setSelectedPaymentForReceipt] = useState<PaymentRecord | null>(null);
-  const [selectedInvoiceForFollowups, setSelectedInvoiceForFollowups] = useState<ClientInvoice | null>(null);
+  const [selectedPaymentForReceipt, setSelectedPaymentForReceipt] =
+    useState<PaymentRecord | null>(null);
+  const [selectedInvoiceForFollowups, setSelectedInvoiceForFollowups] =
+    useState<ClientInvoice | null>(null);
 
   // Simulator state
   const [simInvoiceId, setSimInvoiceId] = useState<string>('');
   const [simAmountRands, setSimAmountRands] = useState<string>('');
-  const [simGatewayRef, setSimGatewayRef] = useState<string>(`PAY-${Date.now().toString().slice(-6)}`);
+  const [simGatewayRef, setSimGatewayRef] = useState<string>(
+    `PAY-${Date.now().toString().slice(-6)}`
+  );
   const [isSimulating, setIsSimulating] = useState(false);
-  const [simMessage, setSimMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [simMessage, setSimMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(
+    null
+  );
 
   // Payment reversal (Refund / Dispute) & Replacement Invoice Reissue modal states
   const [reversalTarget, setReversalTarget] = useState<{
@@ -76,7 +92,13 @@ export function AdminBilling() {
   const [isSubmittingReissue, setIsSubmittingReissue] = useState(false);
   const [reissueError, setReissueError] = useState<string | null>(null);
 
-  const [billingNotice, setBillingNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [billingNotice, setBillingNotice] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const [isRunningRenewals, setIsRunningRenewals] = useState(false);
+  const [renewalNotice, setRenewalNotice] = useState<string | null>(null);
 
   const fetchData = async () => {
     if (!token) return;
@@ -156,7 +178,6 @@ export function AdminBilling() {
     0
   );
 
-  // Filtered invoices
   const filteredInvoices = invoices.filter((inv) => {
     const matchesStatus =
       statusFilter === 'all'
@@ -175,7 +196,6 @@ export function AdminBilling() {
     return matchesStatus && matchesQuery;
   });
 
-  // Filtered payments
   const filteredPayments = payments.filter((p) => {
     const query = searchQuery.toLowerCase();
     return (
@@ -187,19 +207,16 @@ export function AdminBilling() {
     );
   });
 
-  // Handler after EFT payment recorded
   const handleEftSuccess = (_newPayment: PaymentRecord, _updatedInvoice: ClientInvoice) => {
     setSelectedInvoiceForEft(null);
     fetchData();
   };
 
-  // Handler after new invoice created
   const handleInvoiceCreated = (_newInvoice: ClientInvoice) => {
     setShowBuilderModal(false);
     fetchData();
   };
 
-  // Run Gateway Webhook Simulation
   const handleRunSimulation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!simInvoiceId) {
@@ -210,7 +227,8 @@ export function AdminBilling() {
     const matchedInvoice = invoices.find((i) => i.id === simInvoiceId);
     if (!matchedInvoice) return;
 
-    const remainingRands = (matchedInvoice.remainingBalanceCents ?? Math.round(matchedInvoice.totalAmount * 100)) / 100;
+    const remainingRands =
+      (matchedInvoice.remainingBalanceCents ?? Math.round(matchedInvoice.totalAmount * 100)) / 100;
     const simAmount = parseFloat(simAmountRands) || remainingRands;
     const simCents = Math.round(simAmount * 100);
 
@@ -250,9 +268,6 @@ export function AdminBilling() {
       setIsSimulating(false);
     }
   };
-
-  const [isRunningRenewals, setIsRunningRenewals] = useState(false);
-  const [renewalNotice, setRenewalNotice] = useState<string | null>(null);
 
   const handleProcessRenewals = async () => {
     if (!token || isRunningRenewals) return;
@@ -358,7 +373,8 @@ export function AdminBilling() {
         throw new Error(json.error || 'Failed to reissue replacement invoice.');
       }
 
-      const nextNum = json.replacementInvoice?.invoiceNumber || json.invoice?.invoiceNumber || 'new invoice';
+      const nextNum =
+        json.replacementInvoice?.invoiceNumber || json.invoice?.invoiceNumber || 'new invoice';
       setBillingNotice({
         type: 'success',
         text: `Issued replacement invoice ${nextNum} (superseding ${reissueTargetInvoice.invoiceNumber}) under current central tax policy.`,
@@ -374,602 +390,720 @@ export function AdminBilling() {
     }
   };
 
+  const invoiceTone = (status: string) => {
+    if (status === 'Paid') return 'success' as const;
+    if (status === 'Partially Paid') return 'info' as const;
+    if (status === 'Overdue') return 'danger' as const;
+    if (status === 'Refunded') return 'accent' as const;
+    if (status === 'Sent') return 'warning' as const;
+    return 'neutral' as const;
+  };
+
+  const paymentTone = (status: string) => {
+    if (status === 'Refunded') return 'accent' as const;
+    if (status === 'Disputed') return 'danger' as const;
+    return 'success' as const;
+  };
+
   if (isLoading) {
     return (
-      <div className="py-24 flex flex-col items-center justify-center gap-3 opacity-60">
-        <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
-        <span className="text-xs font-mono uppercase tracking-wider">Loading financial ledgers...</span>
+      <div className="flex flex-col gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <SkeletonCard rows={2} />
+          <SkeletonCard rows={2} />
+          <SkeletonCard rows={2} />
+          <SkeletonCard rows={2} />
+        </div>
+        <SkeletonTable rows={6} columns={6} />
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Renewal Execution Notice */}
       {renewalNotice && (
-        <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-600 dark:text-blue-400 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 shrink-0" />
-            <span>{renewalNotice}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setRenewalNotice(null)}
-            className="text-[11px] font-mono hover:underline cursor-pointer"
-          >
-            Dismiss
-          </button>
-        </div>
+        <NoticeBanner
+          tone={renewalNotice.startsWith('Error:') ? 'danger' : 'info'}
+          message={renewalNotice}
+          onDismiss={() => setRenewalNotice(null)}
+        />
       )}
 
       {billingNotice && (
-        <div
-          className={`p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3 ${
-            billingNotice.type === 'success'
-              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
-              : 'bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {billingNotice.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 shrink-0" />
-            )}
-            <span>{billingNotice.text}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setBillingNotice(null)}
-            className="text-[11px] font-mono hover:underline cursor-pointer"
-          >
-            Dismiss
-          </button>
-        </div>
+        <NoticeBanner
+          tone={billingNotice.type === 'success' ? 'success' : 'danger'}
+          message={billingNotice.text}
+          onDismiss={() => setBillingNotice(null)}
+        />
       )}
 
       {/* Financial Metrics Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div
-          className={`p-4 rounded-2xl border flex flex-col gap-1 transition-all ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-          }`}
-        >
-          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-            Total Invoiced
-          </span>
-          <span className="text-xl sm:text-2xl font-bold font-mono">
-            R {totalInvoicedRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </span>
-          <span className="text-[10px] opacity-60 mt-0.5 font-mono">{invoices.length} Tax Invoices Issued</span>
-        </div>
-
-        <div
-          className={`p-4 rounded-2xl border flex flex-col gap-1 transition-all ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-          }`}
-        >
-          <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-            Total Reconciled
-          </span>
-          <span className="text-xl sm:text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
-            R {totalCollectedRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </span>
-          <span className="text-[10px] opacity-60 mt-0.5 font-mono">{payments.length} Reconciled Receipts</span>
-        </div>
-
-        <div
-          className={`p-4 rounded-2xl border flex flex-col gap-1 transition-all ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-          }`}
-        >
-          <span className="text-[10px] font-mono uppercase tracking-wider text-amber-600 dark:text-amber-400">
-            Total Outstanding
-          </span>
-          <span className="text-xl sm:text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
-            R {totalOutstandingRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </span>
-          <span className="text-[10px] opacity-60 mt-0.5 font-mono">Pending Client Settlement</span>
-        </div>
-
-        <div
-          className={`p-4 rounded-2xl border flex flex-col gap-1 transition-all ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-          }`}
-        >
-          <span className="text-[10px] font-mono uppercase tracking-wider text-red-600 dark:text-red-400">
-            Overdue Balance
-          </span>
-          <span className="text-xl sm:text-2xl font-bold font-mono text-red-600 dark:text-red-400">
-            R {totalOverdueRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </span>
-          <span className="text-[10px] opacity-60 mt-0.5 font-mono">Past Due Terms</span>
-        </div>
+        <MetricCard
+          label="Total Invoiced"
+          value={`R ${totalInvoicedRands.toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}`}
+          hint={`${invoices.length} Tax Invoices Issued`}
+        />
+        <MetricCard
+          label="Total Reconciled"
+          value={`R ${totalCollectedRands.toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}`}
+          tone="success"
+          hint={`${payments.length} Reconciled Receipts`}
+        />
+        <MetricCard
+          label="Total Outstanding"
+          value={`R ${totalOutstandingRands.toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}`}
+          tone="warning"
+          hint="Pending Client Settlement"
+        />
+        <MetricCard
+          label="Overdue Balance"
+          value={`R ${totalOverdueRands.toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}`}
+          tone="danger"
+          hint="Past Due Terms"
+        />
       </div>
 
-      {/* Main Bar: Tabs, Search & Action Buttons */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-inherit">
-        <div className="flex items-center gap-2 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setActiveTab('invoices')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
-              activeTab === 'invoices'
-                ? isDark
-                  ? 'bg-[#27272A] text-white'
-                  : 'bg-[#F4F4F5] text-black'
-                : 'opacity-70 hover:opacity-100'
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Tax Invoices ({invoices.length})</span>
-          </button>
+      {/* Main Bar: Tabs & Action Buttons */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <Tabs
+          variant="underline"
+          ariaLabel="Billing sections"
+          value={activeTab}
+          onChange={setActiveTab}
+          className="flex-1"
+          items={[
+            {
+              id: 'invoices',
+              label: 'Tax Invoices',
+              count: invoices.length,
+              icon: <FileText className="w-3.5 h-3.5" />,
+            },
+            {
+              id: 'payments',
+              label: 'Reconciliation Log',
+              count: payments.length,
+              icon: <Receipt className="w-3.5 h-3.5" />,
+            },
+            {
+              id: 'gateway_simulator',
+              label: 'Gateway Sandbox Simulator',
+              icon: <Sparkles className="w-3.5 h-3.5" />,
+            },
+          ]}
+        />
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('payments')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
-              activeTab === 'payments'
-                ? isDark
-                  ? 'bg-[#27272A] text-white'
-                  : 'bg-[#F4F4F5] text-black'
-                : 'opacity-70 hover:opacity-100'
-            }`}
-          >
-            <Receipt className="w-3.5 h-3.5" />
-            <span>Reconciliation Log ({payments.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('gateway_simulator')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
-              activeTab === 'gateway_simulator'
-                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
-                : 'opacity-70 hover:opacity-100'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Gateway Sandbox Simulator</span>
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <Button
+            variant="secondary"
+            size="md"
             onClick={handleProcessRenewals}
-            disabled={isRunningRenewals}
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+            isLoading={isRunningRenewals}
+            leftIcon={<Clock className="w-3.5 h-3.5" />}
           >
-            {isRunningRenewals ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Clock className="w-3.5 h-3.5" />
-            )}
-            <span>Process Monthly Renewals</span>
-          </button>
-
-          <button
-            type="button"
+            Process Monthly Renewals
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
             onClick={() => setShowBuilderModal(true)}
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-2 transition-colors shadow-sm cursor-pointer"
+            leftIcon={<Plus className="w-4 h-4" />}
           >
-            <Plus className="w-4 h-4" />
-            <span>New Tax Invoice</span>
-          </button>
+            New Tax Invoice
+          </Button>
         </div>
       </div>
 
       {/* TAB 1: INVOICES LIST */}
       {activeTab === 'invoices' && (
         <div className="flex flex-col gap-4">
-          {/* Status Filters & Search */}
-          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-              {[
-                'all',
-                'Draft',
-                'Sent',
-                'Outstanding',
-                'Partially Paid',
-                'Paid',
-                'Overdue',
-                'Refunded',
-                'Superseded',
-                'Void',
-              ].map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setStatusFilter(st)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-mono capitalize transition-colors ${
-                    statusFilter === st
-                      ? isDark
-                        ? 'bg-[#27272A] text-white font-bold'
-                        : 'bg-[#E4E4E7] text-black font-bold'
-                      : 'opacity-60 hover:opacity-100'
-                  }`}
-                >
-                  {st}
-                </button>
-              ))}
+          <Card padding="sm" className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Select
+                aria-label="Filter invoices by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="w-full sm:w-52"
+              >
+                {[
+                  { value: 'all', label: 'All Invoice Statuses' },
+                  { value: 'Draft', label: 'Draft' },
+                  { value: 'Sent', label: 'Sent' },
+                  { value: 'Outstanding', label: 'Outstanding' },
+                  { value: 'Partially Paid', label: 'Partially Paid' },
+                  { value: 'Paid', label: 'Paid' },
+                  { value: 'Overdue', label: 'Overdue' },
+                  { value: 'Refunded', label: 'Refunded' },
+                  { value: 'Superseded', label: 'Superseded' },
+                  { value: 'Void', label: 'Void' },
+                ].map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </Select>
             </div>
 
-            <div className="relative w-full sm:w-64">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
-              <input
-                type="text"
-                placeholder="Search invoices..."
+            <div className="w-full lg:w-72">
+              <SearchInput
+                placeholder="Search invoices, client, email..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-full pl-8 pr-3 py-1.5 rounded-xl border text-xs focus:outline-hidden ${
-                  isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-white border-[#E4E4E7]'
-                }`}
+                onChange={setSearchQuery}
               />
             </div>
-          </div>
+          </Card>
 
-          {/* Invoices Table */}
-          <div
-            className={`rounded-2xl border overflow-hidden ${
-              isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-            }`}
-          >
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-inherit font-mono text-[10px] uppercase opacity-70 bg-neutral-500/5">
-                    <th className="py-3 px-4">Invoice #</th>
-                    <th className="py-3 px-4">Client Business</th>
-                    <th className="py-3 px-4">Issue Date</th>
-                    <th className="py-3 px-4">Due Date</th>
-                    <th className="py-3 px-4 text-right">Total Amount</th>
-                    <th className="py-3 px-4 text-right">Remaining</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-inherit">
-                  {filteredInvoices.length > 0 ? (
-                    filteredInvoices.map((inv) => {
-                      const totalRands = (inv.totalAmountCents ? inv.totalAmountCents / 100 : inv.totalAmount || 0);
-                      const remainingRands = (inv.remainingBalanceCents ? inv.remainingBalanceCents / 100 : totalRands);
+          <Card padding="none" className="overflow-hidden">
+            {filteredInvoices.length === 0 ? (
+              <EmptyState
+                icon={<FileText className="w-5 h-5" />}
+                title="No invoices found matching criteria"
+                description="Adjust your status filter or search query, or create a new Tax Invoice."
+              />
+            ) : (
+              <>
+                <div className="hidden lg:block overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                        <th className="py-3 px-5">Invoice #</th>
+                        <th className="py-3 px-4">Client Business</th>
+                        <th className="py-3 px-4">Issue Date</th>
+                        <th className="py-3 px-4">Due Date</th>
+                        <th className="py-3 px-4 text-right">Total Amount</th>
+                        <th className="py-3 px-4 text-right">Remaining</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--portal-border)]">
+                      {filteredInvoices.map((inv) => {
+                        const totalRands = inv.totalAmountCents
+                          ? inv.totalAmountCents / 100
+                          : inv.totalAmount || 0;
+                        const remainingRands = inv.remainingBalanceCents
+                          ? inv.remainingBalanceCents / 100
+                          : totalRands;
 
-                      return (
-                        <tr
-                          key={inv.id}
-                          className={`transition-colors ${
-                            isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
-                          }`}
-                        >
-                          <td className="py-3.5 px-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                            <div>{inv.invoiceNumber}</div>
-                            {inv.supersedesInvoiceId && (
-                              <span className="inline-block mt-0.5 text-[10px] font-normal px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-                                Replacement
-                              </span>
-                            )}
-                            {inv.supersededByInvoiceId && (
-                              <span className="inline-block mt-0.5 text-[10px] font-normal px-1.5 py-0.5 rounded bg-neutral-500/15 text-neutral-500">
-                                Superseded
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <div className="font-bold">{inv.clientBusiness}</div>
-                            <div className="text-[10px] opacity-60 font-mono">{inv.recipientEmail}</div>
-                          </td>
-                          <td className="py-3.5 px-4 font-mono opacity-80">{inv.issueDate}</td>
-                          <td className="py-3.5 px-4 font-mono opacity-80">{inv.dueDate}</td>
-                          <td className="py-3.5 px-4 text-right font-mono font-semibold">
-                            R {totalRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </td>
-                          <td className="py-3.5 px-4 text-right font-mono font-bold">
-                            <span className={remainingRands > 0 ? 'text-amber-500' : 'text-emerald-500'}>
-                              R {remainingRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase font-semibold ${
-                                inv.status === 'Paid'
-                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                                  : inv.status === 'Partially Paid'
-                                  ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
-                                  : inv.status === 'Overdue'
-                                  ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-                                  : inv.status === 'Refunded'
-                                  ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400'
-                                  : inv.status === 'Superseded'
-                                  ? 'bg-neutral-500/15 text-neutral-500 dark:text-neutral-400'
-                                  : inv.status === 'Sent'
-                                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                                  : 'bg-neutral-500/15 text-neutral-600 dark:text-neutral-400'
-                              }`}
-                            >
-                              {inv.status}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedInvoiceForFollowups(inv)}
-                                className="px-2.5 py-1 rounded text-xs font-semibold border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 inline-flex items-center gap-1 cursor-pointer"
-                              >
-                                <CalendarClock className="w-3 h-3" />
-                                <span>Follow-ups</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => setSelectedInvoiceForView(inv)}
-                                className={`px-2.5 py-1 rounded text-xs font-semibold border ${
-                                  isDark
-                                    ? 'bg-[#1F1F23] border-[#2E2E33] hover:text-[#FFFFFF]'
-                                    : 'bg-[#F4F4F5] border-[#E4E4E7] hover:text-[#18181B]'
-                                }`}
-                              >
-                                View / Print
-                              </button>
-
-                              {remainingRands > 0 &&
-                                !['Void', 'Refunded', 'Superseded'].includes(inv.status) &&
-                                !inv.supersededByInvoiceId && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setSelectedInvoiceForEft(inv)}
-                                    className="px-2.5 py-1 rounded text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer"
-                                  >
-                                    Record EFT
-                                  </button>
+                        return (
+                          <tr
+                            key={inv.id}
+                            className="hover:bg-[var(--portal-surface-hover)]/45 transition-colors"
+                          >
+                            <td className="py-3.5 px-5 font-mono font-semibold tabular-nums text-[var(--portal-text)]">
+                              <div>{inv.invoiceNumber}</div>
+                              <div className="flex items-center gap-1 mt-1 flex-wrap">
+                                {inv.supersedesInvoiceId && (
+                                  <Badge tone="info" size="sm">
+                                    Replacement
+                                  </Badge>
                                 )}
-
-                              {['Refunded', 'Void'].includes(inv.status) && !inv.supersededByInvoiceId && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const fallbackDue = new Date(Date.now() + 7 * 86400000)
-                                      .toISOString()
-                                      .slice(0, 10);
-                                    setReissueTargetInvoice(inv);
-                                    setReissueDueDate(fallbackDue);
-                                    setReissueReason('');
-                                    setReissueError(null);
-                                  }}
-                                  className="px-2.5 py-1 rounded text-xs font-semibold border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 inline-flex items-center gap-1 cursor-pointer"
+                                {inv.supersededByInvoiceId && (
+                                  <Badge tone="neutral" size="sm">
+                                    Superseded
+                                  </Badge>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <div className="font-semibold text-[var(--portal-text)]">
+                                {inv.clientBusiness}
+                              </div>
+                              <div className="text-[11px] font-mono text-[var(--portal-text-muted)]">
+                                {inv.recipientEmail}
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4 font-mono tabular-nums text-[var(--portal-text-secondary)]">
+                              {inv.issueDate}
+                            </td>
+                            <td className="py-3.5 px-4 font-mono tabular-nums text-[var(--portal-text-secondary)]">
+                              {inv.dueDate}
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-mono tabular-nums font-medium text-[var(--portal-text)]">
+                              R{' '}
+                              {totalRands.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold">
+                              <span
+                                className={
+                                  remainingRands > 0
+                                    ? 'text-amber-600 dark:text-amber-400'
+                                    : 'text-emerald-600 dark:text-emerald-400'
+                                }
+                              >
+                                R{' '}
+                                {remainingRands.toLocaleString(undefined, {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
+                                })}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <Badge tone={invoiceTone(inv.status)} size="sm">
+                                {inv.status}
+                              </Badge>
+                            </td>
+                            <td className="py-3.5 px-5 text-right">
+                              <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  leftIcon={<CalendarClock className="w-3 h-3" />}
+                                  onClick={() => setSelectedInvoiceForFollowups(inv)}
                                 >
-                                  <RefreshCw className="w-3 h-3" />
-                                  <span>Reissue</span>
-                                </button>
+                                  Follow-ups
+                                </Button>
+
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => setSelectedInvoiceForView(inv)}
+                                >
+                                  View / Print
+                                </Button>
+
+                                {remainingRands > 0 &&
+                                  !['Void', 'Refunded', 'Superseded'].includes(inv.status) &&
+                                  !inv.supersededByInvoiceId && (
+                                    <Button
+                                      variant="primary"
+                                      size="sm"
+                                      onClick={() => setSelectedInvoiceForEft(inv)}
+                                    >
+                                      Record EFT
+                                    </Button>
+                                  )}
+
+                                {['Refunded', 'Void'].includes(inv.status) &&
+                                  !inv.supersededByInvoiceId && (
+                                    <Button
+                                      variant="secondary"
+                                      size="sm"
+                                      leftIcon={<RefreshCw className="w-3 h-3" />}
+                                      onClick={() => {
+                                        const fallbackDue = new Date(Date.now() + 7 * 86400000)
+                                          .toISOString()
+                                          .slice(0, 10);
+                                        setReissueTargetInvoice(inv);
+                                        setReissueDueDate(fallbackDue);
+                                        setReissueReason('');
+                                        setReissueError(null);
+                                      }}
+                                    >
+                                      Reissue
+                                    </Button>
+                                  )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Stacked Cards */}
+                <div className="lg:hidden divide-y divide-[var(--portal-border)]">
+                  {filteredInvoices.map((inv) => {
+                    const totalRands = inv.totalAmountCents
+                      ? inv.totalAmountCents / 100
+                      : inv.totalAmount || 0;
+                    const remainingRands = inv.remainingBalanceCents
+                      ? inv.remainingBalanceCents / 100
+                      : totalRands;
+
+                    return (
+                      <div key={inv.id} className="p-4 flex flex-col gap-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-mono font-semibold text-xs text-[var(--portal-text)] flex items-center gap-1.5 flex-wrap">
+                              <span>{inv.invoiceNumber}</span>
+                              {inv.supersedesInvoiceId && (
+                                <Badge tone="info" size="sm">
+                                  Replacement
+                                </Badge>
+                              )}
+                              {inv.supersededByInvoiceId && (
+                                <Badge tone="neutral" size="sm">
+                                  Superseded
+                                </Badge>
                               )}
                             </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  ) : (
-                    <tr>
-                      <td colSpan={8} className="py-8 text-center opacity-60">
-                        No invoices found matching criteria.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                            <div className="text-sm font-semibold text-[var(--portal-text)] truncate mt-0.5">
+                              {inv.clientBusiness}
+                            </div>
+                          </div>
+                          <Badge tone={invoiceTone(inv.status)} size="sm">
+                            {inv.status}
+                          </Badge>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div>
+                            <span className="text-[11px] text-[var(--portal-text-muted)] block">
+                              Total / Due {inv.dueDate}
+                            </span>
+                            <span className="font-mono tabular-nums text-[var(--portal-text)]">
+                              R{' '}
+                              {totalRands.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}
+                            </span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-[11px] text-[var(--portal-text-muted)] block">
+                              Remaining
+                            </span>
+                            <span
+                              className={`font-mono font-semibold tabular-nums ${
+                                remainingRands > 0
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : 'text-emerald-600 dark:text-emerald-400'
+                              }`}
+                            >
+                              R{' '}
+                              {remainingRands.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<CalendarClock className="w-3 h-3" />}
+                            onClick={() => setSelectedInvoiceForFollowups(inv)}
+                          >
+                            Follow-ups
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setSelectedInvoiceForView(inv)}
+                          >
+                            View / Print
+                          </Button>
+                          {remainingRands > 0 &&
+                            !['Void', 'Refunded', 'Superseded'].includes(inv.status) &&
+                            !inv.supersededByInvoiceId && (
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                onClick={() => setSelectedInvoiceForEft(inv)}
+                              >
+                                Record EFT
+                              </Button>
+                            )}
+                          {['Refunded', 'Void'].includes(inv.status) &&
+                            !inv.supersededByInvoiceId && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                leftIcon={<RefreshCw className="w-3 h-3" />}
+                                onClick={() => {
+                                  const fallbackDue = new Date(Date.now() + 7 * 86400000)
+                                    .toISOString()
+                                    .slice(0, 10);
+                                  setReissueTargetInvoice(inv);
+                                  setReissueDueDate(fallbackDue);
+                                  setReissueReason('');
+                                  setReissueError(null);
+                                }}
+                              >
+                                Reissue
+                              </Button>
+                            )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </Card>
         </div>
       )}
 
       {/* TAB 2: PAYMENTS & RECONCILIATION LOG */}
       {activeTab === 'payments' && (
         <div className="flex flex-col gap-4">
-          <div className="flex justify-between items-center">
-            <h3 className="text-xs font-mono uppercase tracking-wider opacity-70 font-bold">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h3 className="text-xs font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
               Reconciled Bank Statements & Online Gateway Transactions
             </h3>
-            <div className="relative w-full sm:w-64">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
-              <input
-                type="text"
+            <div className="w-full sm:w-72">
+              <SearchInput
                 placeholder="Search receipts or references..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-full pl-8 pr-3 py-1.5 rounded-xl border text-xs focus:outline-hidden ${
-                  isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-white border-[#E4E4E7]'
-                }`}
+                onChange={setSearchQuery}
               />
             </div>
           </div>
 
-          <div
-            className={`rounded-2xl border overflow-hidden ${
-              isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-            }`}
-          >
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-inherit font-mono text-[10px] uppercase opacity-70 bg-neutral-500/5">
-                    <th className="py-3 px-4">Receipt #</th>
-                    <th className="py-3 px-4">Client</th>
-                    <th className="py-3 px-4">Invoice #</th>
-                    <th className="py-3 px-4">Method</th>
-                    <th className="py-3 px-4">Reference / TxID</th>
-                    <th className="py-3 px-4 text-right">Amount Paid</th>
-                    <th className="py-3 px-4 text-right">VAT Included</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Recorded Date</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-inherit">
-                  {filteredPayments.length > 0 ? (
-                    filteredPayments.map((p) => {
-                      const amountRands = p.amountCents / 100;
-                      const vatCents = p.allocatedVatCents;
-                      const pStatus = p.status || 'Completed';
-                      return (
-                        <tr
-                          key={p.id}
-                          className={`transition-colors ${
-                            isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
-                          }`}
-                        >
-                          <td className="py-3.5 px-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                            {p.receiptNumber}
-                          </td>
-                          <td className="py-3.5 px-4 font-bold">{p.clientBusiness}</td>
-                          <td className="py-3.5 px-4 font-mono opacity-80">{p.invoiceNumber}</td>
-                          <td className="py-3.5 px-4 font-mono text-[11px]">
-                            <span className="px-2 py-0.5 rounded bg-neutral-500/10">{p.paymentMethod}</span>
-                          </td>
-                          <td className="py-3.5 px-4 font-mono opacity-80">
-                            {p.bankReference || p.gatewayTransactionId || '-'}
-                          </td>
-                          <td className="py-3.5 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                            R {amountRands.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </td>
-                          <td className="py-3.5 px-4 text-right font-mono opacity-80">
-                            {typeof vatCents === 'number'
-                              ? `R ${(vatCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                              : '—'}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono uppercase font-semibold ${
-                                pStatus === 'Refunded'
-                                  ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400'
-                                  : pStatus === 'Disputed'
-                                  ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-                                  : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                              }`}
-                            >
-                              {pStatus}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4 font-mono opacity-70 text-[11px]">
-                            {new Date(p.recordedAt).toLocaleDateString('en-ZA', {
-                              year: 'numeric',
-                              month: 'short',
-                              day: 'numeric',
-                            })}
-                          </td>
-                          <td className="py-3.5 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedPaymentForReceipt(p)}
-                                className={`px-2.5 py-1 rounded text-xs font-semibold border ${
-                                  isDark
-                                    ? 'bg-[#1F1F23] border-[#2E2E33] hover:text-[#FFFFFF]'
-                                    : 'bg-[#F4F4F5] border-[#E4E4E7] hover:text-[#18181B]'
-                                }`}
-                              >
-                                Official Receipt
-                              </button>
-                              {pStatus === 'Completed' && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setReversalTarget({ payment: p, action: 'refund' });
-                                      setReversalReason('');
-                                      setReversalReopenInvoice(false);
-                                      setReversalError(null);
-                                    }}
-                                    className="px-2 py-1 rounded text-xs font-semibold border border-purple-500/30 bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20 inline-flex items-center gap-1 cursor-pointer"
-                                  >
-                                    <RotateCcw className="w-3 h-3" />
-                                    <span>Refund</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setReversalTarget({ payment: p, action: 'dispute' });
-                                      setReversalReason('');
-                                      setReversalReopenInvoice(false);
-                                      setReversalError(null);
-                                    }}
-                                    className="px-2 py-1 rounded text-xs font-semibold border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 inline-flex items-center gap-1 cursor-pointer"
-                                  >
-                                    <ShieldAlert className="w-3 h-3" />
-                                    <span>Dispute</span>
-                                  </button>
-                                </>
-                              )}
+          <Card padding="none" className="overflow-hidden">
+            {filteredPayments.length === 0 ? (
+              <EmptyState
+                icon={<Receipt className="w-5 h-5" />}
+                title="No payment reconciliation logs found"
+                description="Verified Paystack settlements and recorded manual EFT payments will appear here."
+              />
+            ) : (
+              <>
+                <div className="hidden lg:block overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                        <th className="py-3 px-5">Receipt #</th>
+                        <th className="py-3 px-4">Client</th>
+                        <th className="py-3 px-4">Invoice #</th>
+                        <th className="py-3 px-4">Method</th>
+                        <th className="py-3 px-4">Reference / TxID</th>
+                        <th className="py-3 px-4 text-right">Amount Paid</th>
+                        <th className="py-3 px-4 text-right">VAT Included</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4">Recorded Date</th>
+                        <th className="py-3 px-5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--portal-border)]">
+                      {filteredPayments.map((p) => {
+                        const amountRands = p.amountCents / 100;
+                        const vatCents = p.allocatedVatCents;
+                        const pStatus = p.status || 'Completed';
+                        return (
+                          <tr
+                            key={p.id}
+                            className="hover:bg-[var(--portal-surface-hover)]/45 transition-colors"
+                          >
+                            <td className="py-3.5 px-5 font-mono font-semibold tabular-nums text-[var(--portal-text)]">
+                              {p.receiptNumber}
+                            </td>
+                            <td className="py-3.5 px-4 font-semibold text-[var(--portal-text)]">
+                              {p.clientBusiness}
+                            </td>
+                            <td className="py-3.5 px-4 font-mono text-[var(--portal-text-secondary)]">
+                              {p.invoiceNumber}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <Badge tone="neutral" size="sm" className="font-mono">
+                                {p.paymentMethod}
+                              </Badge>
+                            </td>
+                            <td className="py-3.5 px-4 font-mono text-[var(--portal-text-secondary)]">
+                              {p.bankReference || p.gatewayTransactionId || '-'}
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
+                              R{' '}
+                              {amountRands.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[var(--portal-text-secondary)]">
+                              {typeof vatCents === 'number'
+                                ? `R ${(vatCents / 100).toLocaleString(undefined, {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                  })}`
+                                : '—'}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <Badge tone={paymentTone(pStatus)} size="sm">
+                                {pStatus}
+                              </Badge>
+                            </td>
+                            <td className="py-3.5 px-4 font-mono tabular-nums text-[11px] text-[var(--portal-text-muted)]">
+                              {new Date(p.recordedAt).toLocaleDateString('en-ZA', {
+                                year: 'numeric',
+                                month: 'short',
+                                day: 'numeric',
+                              })}
+                            </td>
+                            <td className="py-3.5 px-5 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => setSelectedPaymentForReceipt(p)}
+                                >
+                                  Official Receipt
+                                </Button>
+                                {pStatus === 'Completed' && (
+                                  <>
+                                    <Button
+                                      variant="secondary"
+                                      size="sm"
+                                      leftIcon={<RotateCcw className="w-3 h-3" />}
+                                      onClick={() => {
+                                        setReversalTarget({ payment: p, action: 'refund' });
+                                        setReversalReason('');
+                                        setReversalReopenInvoice(false);
+                                        setReversalError(null);
+                                      }}
+                                    >
+                                      Refund
+                                    </Button>
+                                    <Button
+                                      variant="danger"
+                                      size="sm"
+                                      leftIcon={<ShieldAlert className="w-3 h-3" />}
+                                      onClick={() => {
+                                        setReversalTarget({ payment: p, action: 'dispute' });
+                                        setReversalReason('');
+                                        setReversalReopenInvoice(false);
+                                        setReversalError(null);
+                                      }}
+                                    >
+                                      Dispute
+                                    </Button>
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Stacked Cards */}
+                <div className="lg:hidden divide-y divide-[var(--portal-border)]">
+                  {filteredPayments.map((p) => {
+                    const amountRands = p.amountCents / 100;
+                    const pStatus = p.status || 'Completed';
+                    return (
+                      <div key={p.id} className="p-4 flex flex-col gap-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-mono font-semibold text-xs text-[var(--portal-text)]">
+                              {p.receiptNumber} · {p.invoiceNumber}
                             </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  ) : (
-                    <tr>
-                      <td colSpan={10} className="py-8 text-center opacity-60">
-                        No payment reconciliation logs found.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                            <div className="text-sm font-semibold text-[var(--portal-text)]">
+                              {p.clientBusiness}
+                            </div>
+                          </div>
+                          <Badge tone={paymentTone(pStatus)} size="sm">
+                            {pStatus}
+                          </Badge>
+                        </div>
+
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-mono text-[var(--portal-text-muted)]">
+                            {p.paymentMethod} · {p.bankReference || p.gatewayTransactionId || '-'}
+                          </span>
+                          <span className="font-mono font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                            R{' '}
+                            {amountRands.toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setSelectedPaymentForReceipt(p)}
+                          >
+                            Official Receipt
+                          </Button>
+                          {pStatus === 'Completed' && (
+                            <>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                leftIcon={<RotateCcw className="w-3 h-3" />}
+                                onClick={() => {
+                                  setReversalTarget({ payment: p, action: 'refund' });
+                                  setReversalReason('');
+                                  setReversalReopenInvoice(false);
+                                  setReversalError(null);
+                                }}
+                              >
+                                Refund
+                              </Button>
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                leftIcon={<ShieldAlert className="w-3 h-3" />}
+                                onClick={() => {
+                                  setReversalTarget({ payment: p, action: 'dispute' });
+                                  setReversalReason('');
+                                  setReversalReopenInvoice(false);
+                                  setReversalError(null);
+                                }}
+                              >
+                                Dispute
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </Card>
         </div>
       )}
 
       {/* TAB 3: PAYSTACK PAYMENT GATEWAY SANDBOX SIMULATOR */}
       {activeTab === 'gateway_simulator' && (
-        <div
-          className={`p-6 sm:p-8 rounded-2xl border flex flex-col gap-6 ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-          }`}
-        >
+        <Card padding="lg" className="flex flex-col gap-6">
           <div>
             <div className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-emerald-500" />
-              <h3 className="text-base font-bold">Paystack Webhook Sandbox Simulator</h3>
+              <Sparkles className="w-4 h-4 text-[var(--portal-text-muted)]" />
+              <CardTitle>Paystack Webhook Sandbox Simulator</CardTitle>
             </div>
-            <p className="text-xs opacity-70 mt-1 max-w-2xl leading-relaxed">
-              Test automated Paystack online card payment reconciliation via signed <code>charge.success</code> webhook callbacks. Simulates real-time status transitions, balance recalculation, idempotency checks, and official receipt generation.
-            </p>
+            <CardDescription className="mt-1 max-w-2xl">
+              Test automated Paystack online card payment reconciliation via signed{' '}
+              <code>charge.success</code> webhook callbacks. Simulates real-time status transitions, balance recalculation, idempotency checks, and official receipt generation.
+            </CardDescription>
           </div>
 
           {simMessage && (
-            <div
-              className={`p-4 rounded-xl border flex items-center gap-3 text-xs ${
-                simMessage.type === 'success'
-                  ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
-                  : 'bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400'
-              }`}
-            >
-              {simMessage.type === 'success' ? (
-                <CheckCircle2 className="w-5 h-5 shrink-0" />
-              ) : (
-                <AlertCircle className="w-5 h-5 shrink-0" />
-              )}
-              <span>{simMessage.text}</span>
-            </div>
+            <NoticeBanner
+              tone={simMessage.type === 'success' ? 'success' : 'danger'}
+              message={simMessage.text}
+            />
           )}
 
-          <form onSubmit={handleRunSimulation} className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-            <div className="flex flex-col gap-1.5">
-              <label className="font-semibold text-[11px] opacity-80 uppercase tracking-wider font-mono">
-                Select Target Invoice
-              </label>
-              <select
+          <form onSubmit={handleRunSimulation} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Field label="Select Target Invoice">
+              <Select
                 value={simInvoiceId}
                 onChange={(e) => {
                   setSimInvoiceId(e.target.value);
                   const matched = invoices.find((i) => i.id === e.target.value);
                   if (matched) {
-                    const rem = (matched.remainingBalanceCents ?? Math.round(matched.totalAmount * 100)) / 100;
+                    const rem =
+                      (matched.remainingBalanceCents ?? Math.round(matched.totalAmount * 100)) /
+                      100;
                     setSimAmountRands(rem.toString());
                   }
                 }}
-                className={`w-full px-3 py-2.5 rounded-xl border text-xs focus:outline-hidden ${
-                  isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                }`}
               >
                 <option value="">-- Choose open invoice --</option>
                 {invoices
@@ -979,70 +1113,51 @@ export function AdminBilling() {
                       !i.supersededByInvoiceId
                   )
                   .map((inv) => {
-                    const rem = (inv.remainingBalanceCents ?? Math.round(inv.totalAmount * 100)) / 100;
+                    const rem =
+                      (inv.remainingBalanceCents ?? Math.round(inv.totalAmount * 100)) / 100;
                     return (
                       <option key={inv.id} value={inv.id}>
                         {inv.invoiceNumber} - {inv.clientBusiness} (Bal: R {rem.toFixed(2)})
                       </option>
                     );
                   })}
-              </select>
-            </div>
+              </Select>
+            </Field>
 
-            <div className="flex flex-col gap-1.5">
-              <label className="font-semibold text-[11px] opacity-80 uppercase tracking-wider font-mono">
-                Simulated Payment Amount (ZAR)
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 opacity-60 font-mono">R</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={simAmountRands}
-                  onChange={(e) => setSimAmountRands(e.target.value)}
-                  placeholder="0.00"
-                  className={`w-full pl-8 pr-3 py-2.5 rounded-xl border font-mono text-xs focus:outline-hidden ${
-                    isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                  }`}
-                />
-              </div>
-            </div>
+            <Field label="Simulated Payment Amount (ZAR)">
+              <Input
+                type="number"
+                step="0.01"
+                value={simAmountRands}
+                onChange={(e) => setSimAmountRands(e.target.value)}
+                placeholder="0.00"
+                leftIcon={<span className="text-xs font-mono">R</span>}
+                className="font-mono tabular-nums"
+              />
+            </Field>
 
-            <div className="flex flex-col gap-1.5">
-              <label className="font-semibold text-[11px] opacity-80 uppercase tracking-wider font-mono">
-                Gateway Reference ID
-              </label>
-              <input
+            <Field label="Gateway Reference ID">
+              <Input
                 type="text"
                 value={simGatewayRef}
                 onChange={(e) => setSimGatewayRef(e.target.value)}
-                className={`w-full px-3 py-2.5 rounded-xl border font-mono text-xs focus:outline-hidden ${
-                  isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                }`}
+                className="font-mono"
               />
-            </div>
+            </Field>
 
             <div className="sm:col-span-3 flex justify-end pt-2">
-              <button
+              <Button
                 type="submit"
-                disabled={isSimulating}
-                className="px-6 py-2.5 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-2 transition-colors disabled:opacity-50"
+                variant="primary"
+                size="lg"
+                isLoading={isSimulating}
+                leftIcon={<CreditCard className="w-4 h-4" />}
               >
-                {isSimulating ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Processing Webhook...</span>
-                  </>
-                ) : (
-                  <>
-                    <CreditCard className="w-4 h-4" />
-                    <span>Simulate Paystack Webhook Event</span>
-                  </>
-                )}
-              </button>
+                {isSimulating ? 'Processing Webhook...' : 'Simulate Paystack Webhook Event'}
+              </Button>
             </div>
           </form>
-        </div>
+        </Card>
       )}
 
       {/* MODALS */}
@@ -1079,232 +1194,186 @@ export function AdminBilling() {
         />
       )}
 
-      {selectedInvoiceForFollowups && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
-          <div
-            className={`w-full max-w-3xl max-h-[90vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden ${
-              isDark ? 'bg-[#14141A] border-[#27272A] text-[#F1F4F8]' : 'bg-white border-[#E4E4E7] text-[#18181B]'
-            }`}
-          >
-            <div className="px-6 py-4 border-b border-inherit flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-mono uppercase tracking-wider opacity-60 block">
-                  Invoice Follow-ups
-                </span>
-                <h3 className="text-base font-bold">
-                  {selectedInvoiceForFollowups.invoiceNumber} — {selectedInvoiceForFollowups.clientBusiness}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedInvoiceForFollowups(null)}
-                className="p-1.5 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
-                aria-label="Close modal"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-6 overflow-y-auto">
-              <RecordFollowupsPanel
-                recordType="invoice"
-                recordId={selectedInvoiceForFollowups.id}
-                recordLabel={`${selectedInvoiceForFollowups.invoiceNumber} (${selectedInvoiceForFollowups.clientBusiness})`}
-                defaultCategory="client"
-                title="Invoice & Payment Follow-ups"
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        open={Boolean(selectedInvoiceForFollowups)}
+        onClose={() => setSelectedInvoiceForFollowups(null)}
+        size="lg"
+        title={
+          selectedInvoiceForFollowups
+            ? `${selectedInvoiceForFollowups.invoiceNumber} — ${selectedInvoiceForFollowups.clientBusiness}`
+            : ''
+        }
+        description="Invoice & Payment Follow-ups"
+      >
+        {selectedInvoiceForFollowups && (
+          <RecordFollowupsPanel
+            recordType="invoice"
+            recordId={selectedInvoiceForFollowups.id}
+            recordLabel={`${selectedInvoiceForFollowups.invoiceNumber} (${selectedInvoiceForFollowups.clientBusiness})`}
+            defaultCategory="client"
+            title="Invoice & Payment Follow-ups"
+          />
+        )}
+      </Modal>
 
-      {reversalTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
-          <div
-            className={`w-full max-w-md rounded-2xl border shadow-2xl p-6 space-y-4 ${
-              isDark ? 'bg-[#14141A] border-[#27272A] text-[#F1F4F8]' : 'bg-white border-[#E4E4E7] text-[#18181B]'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold flex items-center gap-2">
-                {reversalTarget.action === 'refund' ? (
-                  <RotateCcw className="w-4 h-4 text-purple-500" />
-                ) : (
-                  <ShieldAlert className="w-4 h-4 text-red-500" />
-                )}
-                <span>
-                  {reversalTarget.action === 'refund' ? 'Record Payment Refund' : 'Mark Payment Disputed'}
-                </span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => setReversalTarget(null)}
-                className="p-1 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
-                aria-label="Close reversal dialog"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="text-xs opacity-80 space-y-1">
+      {/* Reversal Modal */}
+      <Modal
+        open={Boolean(reversalTarget)}
+        onClose={() => {
+          if (!isSubmittingReversal) setReversalTarget(null);
+        }}
+        preventClose={isSubmittingReversal}
+        size="sm"
+        title={
+          reversalTarget?.action === 'refund'
+            ? 'Record Payment Refund'
+            : 'Mark Payment Disputed'
+        }
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setReversalTarget(null)}
+              disabled={isSubmittingReversal}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="payment-reversal-form"
+              variant={reversalTarget?.action === 'dispute' ? 'danger' : 'primary'}
+              isLoading={isSubmittingReversal}
+            >
+              {reversalTarget?.action === 'refund' ? 'Confirm Refund' : 'Confirm Dispute'}
+            </Button>
+          </>
+        }
+      >
+        {reversalTarget && (
+          <div className="flex flex-col gap-4">
+            <div className="text-xs text-[var(--portal-text-secondary)] space-y-1 leading-relaxed">
               <p>
-                Receipt <strong className="font-mono">{reversalTarget.payment.receiptNumber}</strong> for{' '}
-                <strong>{reversalTarget.payment.clientBusiness}</strong> (R{' '}
-                {(reversalTarget.payment.amountCents / 100).toFixed(2)}).
+                Receipt{' '}
+                <strong className="font-mono text-[var(--portal-text)]">
+                  {reversalTarget.payment.receiptNumber}
+                </strong>{' '}
+                for{' '}
+                <strong className="text-[var(--portal-text)]">
+                  {reversalTarget.payment.clientBusiness}
+                </strong>{' '}
+                (R {(reversalTarget.payment.amountCents / 100).toFixed(2)}).
               </p>
-              <p className="text-[11px] opacity-75">
+              <p className="text-[11px] text-[var(--portal-text-muted)]">
                 Historical receipt & allocated VAT remain preserved in the ledger. Qualifying affiliate commissions are reversed/clawed back automatically.
               </p>
             </div>
 
-            {reversalError && (
-              <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400">
-                {reversalError}
-              </div>
-            )}
+            {reversalError && <ErrorBanner message={reversalError} />}
 
-            <form onSubmit={handleConfirmReversal} className="space-y-3 text-xs">
-              <div>
-                <label className="block font-semibold mb-1">Audit Reason *</label>
-                <textarea
+            <form
+              id="payment-reversal-form"
+              onSubmit={handleConfirmReversal}
+              className="space-y-3"
+            >
+              <Field label="Audit Reason" required>
+                <Textarea
                   rows={3}
                   required
                   value={reversalReason}
                   onChange={(e) => setReversalReason(e.target.value)}
                   placeholder="Document exact reason for refund or dispute..."
-                  className={`w-full p-2.5 rounded-xl border text-xs resize-none focus:outline-hidden ${
-                    isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                  }`}
+                  className="resize-none"
                 />
-              </div>
+              </Field>
 
-              <label className="flex items-start gap-2 cursor-pointer select-none">
+              <label className="flex items-start gap-2 cursor-pointer select-none text-xs text-[var(--portal-text-secondary)]">
                 <input
                   type="checkbox"
                   checked={reversalReopenInvoice}
                   onChange={(e) => setReversalReopenInvoice(e.target.checked)}
-                  className="mt-0.5"
+                  className="mt-0.5 accent-[#FF5A1F]"
                 />
-                <span className="text-[11px] opacity-80">
+                <span className="text-[11px] leading-relaxed">
                   Reopen invoice balance for a replacement payment instead of closing invoice as Refunded (recommended: leave unchecked and use Reissue Replacement Invoice for a clean audit trail).
                 </span>
               </label>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setReversalTarget(null)}
-                  disabled={isSubmittingReversal}
-                  className={`px-3.5 py-2 rounded-xl border text-xs font-medium cursor-pointer ${
-                    isDark ? 'border-[#27272A]' : 'border-[#E4E4E7]'
-                  }`}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingReversal}
-                  className={`px-4 py-2 rounded-xl text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
-                    reversalTarget.action === 'refund'
-                      ? 'bg-purple-600 hover:bg-purple-500'
-                      : 'bg-red-600 hover:bg-red-500'
-                  }`}
-                >
-                  {isSubmittingReversal && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>
-                    {reversalTarget.action === 'refund' ? 'Confirm Refund' : 'Confirm Dispute'}
-                  </span>
-                </button>
-              </div>
             </form>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
-      {reissueTargetInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
-          <div
-            className={`w-full max-w-md rounded-2xl border shadow-2xl p-6 space-y-4 ${
-              isDark ? 'bg-[#14141A] border-[#27272A] text-[#F1F4F8]' : 'bg-white border-[#E4E4E7] text-[#18181B]'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold flex items-center gap-2">
-                <RefreshCw className="w-4 h-4 text-indigo-500" />
-                <span>Reissue Replacement Invoice</span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => setReissueTargetInvoice(null)}
-                className="p-1 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
-                aria-label="Close reissue dialog"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-xs opacity-80 leading-relaxed">
-              Supersede <strong className="font-mono">{reissueTargetInvoice.invoiceNumber}</strong> for{' '}
-              <strong>{reissueTargetInvoice.clientBusiness}</strong> with a fresh replacement Tax Invoice calculated under the active central VAT policy while preserving historical lineage.
+      {/* Reissue Modal */}
+      <Modal
+        open={Boolean(reissueTargetInvoice)}
+        onClose={() => {
+          if (!isSubmittingReissue) setReissueTargetInvoice(null);
+        }}
+        preventClose={isSubmittingReissue}
+        size="sm"
+        title="Reissue Replacement Invoice"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setReissueTargetInvoice(null)}
+              disabled={isSubmittingReissue}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="reissue-invoice-form"
+              variant="primary"
+              isLoading={isSubmittingReissue}
+            >
+              Issue Replacement Invoice
+            </Button>
+          </>
+        }
+      >
+        {reissueTargetInvoice && (
+          <div className="flex flex-col gap-4">
+            <p className="text-xs text-[var(--portal-text-secondary)] leading-relaxed">
+              Supersede{' '}
+              <strong className="font-mono text-[var(--portal-text)]">
+                {reissueTargetInvoice.invoiceNumber}
+              </strong>{' '}
+              for{' '}
+              <strong className="text-[var(--portal-text)]">
+                {reissueTargetInvoice.clientBusiness}
+              </strong>{' '}
+              with a fresh replacement Tax Invoice calculated under the active central VAT policy while preserving historical lineage.
             </p>
 
-            {reissueError && (
-              <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400">
-                {reissueError}
-              </div>
-            )}
+            {reissueError && <ErrorBanner message={reissueError} />}
 
-            <form onSubmit={handleConfirmReissue} className="space-y-3 text-xs">
-              <div>
-                <label className="block font-semibold mb-1">New Due Date *</label>
-                <input
+            <form
+              id="reissue-invoice-form"
+              onSubmit={handleConfirmReissue}
+              className="space-y-3"
+            >
+              <Field label="New Due Date" required>
+                <Input
                   type="date"
                   required
                   value={reissueDueDate}
                   onChange={(e) => setReissueDueDate(e.target.value)}
-                  className={`w-full px-3 py-2 rounded-xl border font-mono text-xs focus:outline-hidden ${
-                    isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                  }`}
+                  className="font-mono"
                 />
-              </div>
+              </Field>
 
-              <div>
-                <label className="block font-semibold mb-1">Reissue Reason / Note</label>
-                <input
+              <Field label="Reissue Reason / Note">
+                <Input
                   type="text"
                   value={reissueReason}
                   onChange={(e) => setReissueReason(e.target.value)}
                   placeholder="e.g. Replacement invoice issued after refund"
-                  className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-hidden ${
-                    isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'
-                  }`}
                 />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setReissueTargetInvoice(null)}
-                  disabled={isSubmittingReissue}
-                  className={`px-3.5 py-2 rounded-xl border text-xs font-medium cursor-pointer ${
-                    isDark ? 'border-[#27272A]' : 'border-[#E4E4E7]'
-                  }`}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingReissue}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  {isSubmittingReissue && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Issue Replacement Invoice</span>
-                </button>
-              </div>
+              </Field>
             </form>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 }
-

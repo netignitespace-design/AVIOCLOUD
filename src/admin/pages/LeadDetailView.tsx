@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
-import { useTheme } from '../../context/ThemeContext';
 import { useRouter } from '../../router/RouterContext';
 import type {
   AssignableAdminOption,
@@ -25,9 +24,6 @@ import {
   Phone,
   Globe,
   Clock,
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
   Calendar,
   Share2,
   FileText,
@@ -37,7 +33,6 @@ import {
   UserCheck,
   Ban,
   Check,
-  X,
   User,
   ArrowRight,
   ExternalLink,
@@ -45,7 +40,26 @@ import {
   Copy,
   RefreshCw,
   MessageSquarePlus,
+  AlertCircle,
 } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  ErrorBanner,
+  Field,
+  Input,
+  NoticeBanner,
+  Select,
+  Skeleton,
+  SkeletonCard,
+  Tabs,
+  Textarea,
+  cn,
+} from '../../components/portal-ui';
 import { InvoiceBuilderModal } from '../components/InvoiceBuilderModal';
 import { RecordFollowupsPanel } from '../components/RecordFollowupsPanel';
 import { FollowupFormModal } from '../components/FollowupFormModal';
@@ -120,7 +134,6 @@ function formatShortDate(iso: string | null | undefined): string {
 
 export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
   const { token, user } = usePortalAuth();
-  const { isDark } = useTheme();
   const { navigate } = useRouter();
 
   const cleanLeadId = typeof leadId === 'string' ? leadId.trim() : '';
@@ -297,7 +310,6 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
   const invitation: ClientInvitation | null = leadData?.invitation ?? null;
   const leadUpdatedAtFallback = lead?.updatedAt || lead?.createdAt || '';
 
-  // Coherent chronological multi-source timeline (must be declared unconditionally above early returns)
   const mergedTimeline: TimelineItem[] = useMemo(() => {
     if (!leadData?.lead) return [];
     const items: TimelineItem[] = [];
@@ -508,7 +520,6 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
     const prevLead = leadData.lead;
     const matchedAdmin = admins.find((a) => a.id === nextAdminId) || null;
 
-    // Optimistic update
     setLeadData((prev: any) =>
       prev
         ? {
@@ -557,7 +568,6 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
       });
       await loadLead();
     } catch (err: any) {
-      // Rollback on failure
       setLeadData((prev: any) => (prev ? { ...prev, lead: prevLead } : prev));
       setActionNotice({
         type: 'error',
@@ -692,43 +702,35 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
     }
   };
 
-  // Design tokens (AVIO CLOUD Navy Mirage dual-theme)
-  const cardCls = isDark
-    ? 'bg-[#172438] border-[#526984]/40 text-[#F1F4F8]'
-    : 'bg-white border-[#DCE3EB] text-[#172438]';
-  const subSurfaceCls = isDark
-    ? 'bg-[#101827] border-[#526984]/30'
-    : 'bg-[#F9FAFC] border-[#DCE3EB]';
-  const mutedTextCls = isDark ? 'text-[#AAB7C7]' : 'text-[#526984]';
-  const subtleTextCls = isDark ? 'text-[#7F91A8]' : 'text-[#7F8DA0]';
-  const inputCls = `w-full px-3 py-2 rounded-lg border text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/40 focus:border-[#FF5A1F] ${
-    isDark
-      ? 'bg-[#101827] border-[#526984]/50 text-[#F1F4F8] placeholder:text-[#7F91A8]'
-      : 'bg-[#F9FAFC] border-[#DCE3EB] text-[#172438] placeholder:text-[#7F8DA0]'
-  }`;
-
   if (isLoading && !leadData) {
     return (
       <div className="flex flex-col gap-5 max-w-7xl mx-auto pb-12">
         <div className="flex items-center justify-between">
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={onBack}
-            className={`inline-flex items-center gap-2 text-xs font-semibold hover:opacity-100 transition-opacity cursor-pointer ${mutedTextCls}`}
+            leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to Sales Pipeline</span>
-          </button>
-          <span className={`text-xs font-mono ${subtleTextCls}`}>Loading lead profile...</span>
+            Back to Sales Pipeline
+          </Button>
+          <span className="text-xs font-mono text-[var(--portal-text-muted)]">
+            Loading lead profile...
+          </span>
         </div>
-        <div className={`p-6 rounded-xl border space-y-4 ${cardCls}`}>
-          <div className="h-8 w-72 max-w-full rounded bg-slate-500/15 animate-pulse" />
-          <div className="h-4 w-96 max-w-full rounded bg-slate-500/10 animate-pulse" />
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 pt-3 border-t border-inherit">
+        <Card padding="lg" className="space-y-4">
+          <Skeleton className="h-7 w-72 max-w-full" />
+          <Skeleton className="h-4 w-96 max-w-full" />
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 pt-3 border-t border-[var(--portal-border)]">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="h-10 rounded bg-slate-500/10 animate-pulse" />
+              <Skeleton key={i} className="h-10 w-full" />
             ))}
           </div>
+        </Card>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <SkeletonCard rows={4} />
+          <SkeletonCard rows={4} />
+          <SkeletonCard rows={4} />
         </div>
       </div>
     );
@@ -737,35 +739,27 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
   if (error || !lead) {
     const isNotFound = !cleanLeadId || errorStatus === 404 || !error;
     return (
-      <div className={`p-10 rounded-xl border text-center flex flex-col items-center gap-3 max-w-xl mx-auto mt-6 ${cardCls}`}>
-        <AlertCircle className="w-9 h-9 text-rose-500" />
-        <h2 className="text-base font-bold">
+      <Card padding="lg" className="max-w-xl mx-auto mt-6 text-center flex flex-col items-center gap-3">
+        <div className="w-10 h-10 rounded-xl border border-rose-500/25 bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+          <AlertCircle className="w-5 h-5" />
+        </div>
+        <h2 className="text-base font-semibold text-[var(--portal-text)]">
           {isNotFound ? 'Lead profile not found' : 'Failed to load lead profile'}
         </h2>
-        <p className={`text-xs max-w-md ${mutedTextCls}`}>
+        <p className="text-xs text-[var(--portal-text-secondary)] max-w-md">
           {error || 'The requested lead could not be found.'}
         </p>
         <div className="flex items-center gap-2 pt-2">
           {Boolean(cleanLeadId) && (
-            <button
-              type="button"
-              onClick={loadLead}
-              className={`px-3.5 py-2 rounded-lg border text-xs font-semibold cursor-pointer ${
-                isDark ? 'border-[#526984]/50 hover:bg-white/5' : 'border-[#DCE3EB] hover:bg-[#F4F6F9]'
-              }`}
-            >
+            <Button variant="secondary" size="sm" onClick={loadLead}>
               Retry
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            onClick={onBack}
-            className="px-4 py-2 rounded-lg bg-[#FF5A1F] text-[#101827] text-xs font-bold cursor-pointer"
-          >
+          <Button variant="primary" size="sm" onClick={onBack}>
             Return to Pipeline
-          </button>
+          </Button>
         </div>
-      </div>
+      </Card>
     );
   }
 
@@ -813,114 +807,92 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
     <div className="flex flex-col gap-5 max-w-7xl mx-auto pb-12">
       {/* Top Navigation Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={onBack}
-          className={`inline-flex items-center gap-2 text-xs font-semibold hover:opacity-100 transition-opacity cursor-pointer ${mutedTextCls}`}
+          leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
         >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Sales Pipeline</span>
-        </button>
+          Back to Sales Pipeline
+        </Button>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={loadLead}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
-              isDark
-                ? 'border-[#526984]/45 text-[#AAB7C7] hover:bg-white/5'
-                : 'border-[#DCE3EB] text-[#526984] hover:bg-[#F4F6F9]'
-            }`}
+            leftIcon={<RefreshCw className={cn('w-3.5 h-3.5', isLoading && 'animate-spin')} />}
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </button>
+            Refresh
+          </Button>
 
           {connectedClientId && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => navigate(`/admin/crm/clients/${connectedClientId}`)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20 cursor-pointer"
+              rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
             >
-              <span>View Connected Client Profile</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+              View Connected Client Profile
+            </Button>
           )}
         </div>
       </div>
 
       {/* Action Feedback Banner */}
       {actionNotice && (
-        <div
-          className={`p-3.5 rounded-xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-            actionNotice.type === 'success'
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-              : 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {actionNotice.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 shrink-0" />
-            )}
-            <span>{actionNotice.message}</span>
-          </div>
-          <div className="flex items-center gap-2 self-end sm:self-auto">
-            {lastInviteLink && actionNotice.type === 'success' && (
-              <button
-                type="button"
+        <NoticeBanner
+          tone={actionNotice.type === 'success' ? 'success' : 'danger'}
+          message={actionNotice.message}
+          action={
+            lastInviteLink && actionNotice.type === 'success' ? (
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={handleCopyInviteLink}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-current/25 font-mono text-[11px] font-semibold hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                leftIcon={<Copy className="w-3 h-3" />}
               >
-                <Copy className="w-3 h-3" />
-                <span>{copiedInvite ? 'Copied Link' : 'Copy Invite Link'}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setActionNotice(null)}
-              className="p-1 opacity-70 hover:opacity-100 cursor-pointer"
-              aria-label="Dismiss notice"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+                {copiedInvite ? 'Copied Link' : 'Copy Invite Link'}
+              </Button>
+            ) : undefined
+          }
+          onDismiss={() => setActionNotice(null)}
+        />
       )}
 
       {/* LEAD HEADER CARD */}
-      <div className={`p-5 sm:p-6 rounded-xl border flex flex-col gap-5 ${cardCls}`}>
+      <Card padding="lg" className="flex flex-col gap-5">
         <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
           {/* Identity & Contact Summary */}
           <div className="min-w-0 space-y-2">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--portal-text)]">
                 {leadDisplayName}
               </h1>
               <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${currentStageMeta.badgeClass}`}
+                className={cn(
+                  'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold border',
+                  currentStageMeta.badgeClass
+                )}
               >
-                <span className={`w-1.5 h-1.5 rounded-full ${currentStageMeta.dotClass}`} />
+                <span className={cn('w-1.5 h-1.5 rounded-xs', currentStageMeta.dotClass)} />
                 <span>{currentStageMeta.label}</span>
               </span>
               {(lead.source === 'affiliate' || lead.leadSource === 'affiliate') && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/25">
-                  Affiliate: {lead.referralCode || 'Referred'}
-                </span>
+                <Badge tone="info">Affiliate: {lead.referralCode || 'Referred'}</Badge>
               )}
             </div>
 
-            <div className={`flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs ${mutedTextCls}`}>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[var(--portal-text-secondary)]">
               <div className="flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 opacity-75" />
-                <span className="font-semibold text-current">
+                <User className="w-3.5 h-3.5 opacity-70" />
+                <span className="font-medium text-[var(--portal-text)]">
                   {lead.contactName || lead.fullName || 'Contact'}
                 </span>
               </div>
               {lead.email && (
                 <div className="flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5 opacity-75" />
+                  <Mail className="w-3.5 h-3.5 opacity-70" />
                   <a href={`mailto:${lead.email}`} className="hover:underline">
                     {lead.email}
                   </a>
@@ -928,7 +900,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
               )}
               {lead.phone && (
                 <div className="flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 opacity-75" />
+                  <Phone className="w-3.5 h-3.5 opacity-70" />
                   <a href={`tel:${lead.phone}`} className="font-mono hover:underline">
                     {lead.phone}
                   </a>
@@ -936,7 +908,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
               )}
               {websiteHref && (
                 <div className="flex items-center gap-1.5">
-                  <Globe className="w-3.5 h-3.5 opacity-75" />
+                  <Globe className="w-3.5 h-3.5 opacity-70" />
                   <a
                     href={websiteHref}
                     target="_blank"
@@ -952,171 +924,147 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
 
           {/* Action Bar */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => setShowEditModal(true)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
-                isDark
-                  ? 'border-[#526984]/50 text-[#F1F4F8] hover:bg-white/5'
-                  : 'border-[#DCE3EB] text-[#172438] hover:bg-[#F4F6F9]'
-              }`}
+              leftIcon={<Pencil className="w-3.5 h-3.5" />}
             >
-              <Pencil className="w-3.5 h-3.5" />
-              <span>Edit Lead</span>
-            </button>
+              Edit Lead
+            </Button>
 
-            <select
+            <Select
               aria-label="Change lead pipeline stage"
               disabled={isUpdatingStatus}
               value={currentStage}
               onChange={(e) => handleStageRequest(e.target.value as CanonicalPipelineStage)}
-              className={`text-xs font-semibold px-3 py-2 rounded-lg border cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/40 ${
-                isDark
-                  ? 'bg-[#101827] border-[#526984]/50 text-[#F1F4F8]'
-                  : 'bg-[#F9FAFC] border-[#DCE3EB] text-[#172438]'
-              }`}
+              className="w-auto min-h-[34px] py-1.5 text-xs font-medium"
             >
               {CANONICAL_PIPELINE_STAGES.map((st) => (
                 <option key={st.value} value={st.value}>
                   Stage: {st.label}
                 </option>
               ))}
-            </select>
+            </Select>
 
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 setActiveTab('activity');
                 setShowActivityComposer(true);
               }}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
-                isDark
-                  ? 'border-[#526984]/50 text-[#F1F4F8] hover:bg-white/5'
-                  : 'border-[#DCE3EB] text-[#172438] hover:bg-[#F4F6F9]'
-              }`}
+              leftIcon={<MessageSquarePlus className="w-3.5 h-3.5" />}
             >
-              <MessageSquarePlus className="w-3.5 h-3.5" />
-              <span>Record Activity</span>
-            </button>
+              Record Activity
+            </Button>
 
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => setShowScheduleFollowupModal(true)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
-                isDark
-                  ? 'border-[#526984]/50 text-[#F1F4F8] hover:bg-white/5'
-                  : 'border-[#DCE3EB] text-[#172438] hover:bg-[#F4F6F9]'
-              }`}
+              leftIcon={<Calendar className="w-3.5 h-3.5" />}
             >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Schedule Follow-up</span>
-            </button>
+              Schedule Follow-up
+            </Button>
 
             {currentStage !== 'lost' && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={handleInviteClient}
-                disabled={isInvitingClient}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 ${
-                  isDark
-                    ? 'border-[#526984]/50 text-[#F1F4F8] hover:bg-white/5'
-                    : 'border-[#DCE3EB] text-[#172438] hover:bg-[#F4F6F9]'
-                }`}
+                isLoading={isInvitingClient}
+                leftIcon={<Send className="w-3.5 h-3.5" />}
               >
-                {isInvitingClient ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Send className="w-3.5 h-3.5" />
-                )}
-                <span>{invitation ? 'Resend Invite' : 'Invite Client'}</span>
-              </button>
+                {invitation ? 'Resend Invite' : 'Invite Client'}
+              </Button>
             )}
 
             {!isConverted && (
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={() => {
                   setConvertError(null);
                   setShowConvertModal(true);
                 }}
                 disabled={isUpdatingStatus}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer disabled:opacity-50"
+                leftIcon={<UserCheck className="w-3.5 h-3.5" />}
               >
-                <UserCheck className="w-3.5 h-3.5" />
-                <span>Convert Lead</span>
-              </button>
+                Convert Lead
+              </Button>
             )}
 
             {currentStage !== 'lost' && (
-              <button
-                type="button"
+              <Button
+                variant="danger"
+                size="sm"
                 onClick={() => setShowLostModal(true)}
                 disabled={isUpdatingStatus}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-rose-500/35 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50"
+                leftIcon={<Ban className="w-3.5 h-3.5" />}
               >
-                <Ban className="w-3.5 h-3.5" />
-                <span>Mark as Lost</span>
-              </button>
+                Mark as Lost
+              </Button>
             )}
           </div>
         </div>
 
         {/* Commercial Key Specs Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 pt-4 border-t border-inherit">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 pt-4 border-t border-[var(--portal-border)]">
           <div>
-            <span className={`text-[11px] font-medium block ${subtleTextCls}`}>
+            <span className="text-[11px] font-medium text-[var(--portal-text-muted)] block">
               Deal Value
             </span>
-            <span className="text-sm font-bold font-mono tabular-nums mt-0.5 block">
+            <span className="text-sm font-semibold font-mono tabular-nums mt-0.5 block text-[var(--portal-text)]">
               {formatZarFromCents(dealValueCents)}
             </span>
           </div>
           <div>
-            <span className={`text-[11px] font-medium block ${subtleTextCls}`}>
+            <span className="text-[11px] font-medium text-[var(--portal-text-muted)] block">
               Win Probability
             </span>
-            <span className="text-sm font-bold font-mono tabular-nums mt-0.5 block">
+            <span className="text-sm font-semibold font-mono tabular-nums mt-0.5 block text-[var(--portal-text)]">
               {probabilityPercent}%
             </span>
           </div>
           <div>
-            <span className={`text-[11px] font-medium block ${subtleTextCls}`}>
+            <span className="text-[11px] font-medium text-[var(--portal-text-muted)] block">
               Weighted Value
             </span>
-            <span className="text-sm font-bold font-mono tabular-nums mt-0.5 block text-emerald-600 dark:text-emerald-400">
+            <span className="text-sm font-semibold font-mono tabular-nums mt-0.5 block text-emerald-600 dark:text-emerald-400">
               {formatZarFromCents(weightedDealCents)}
             </span>
           </div>
           <div>
-            <span className={`text-[11px] font-medium block ${subtleTextCls}`}>
+            <span className="text-[11px] font-medium text-[var(--portal-text-muted)] block">
               Requested Service
             </span>
-            <span className="text-xs font-semibold mt-1 block truncate">
+            <span className="text-xs font-semibold mt-1 block truncate text-[var(--portal-text)]">
               {lead.serviceInterested || lead.requestedService || 'Managed Hosting'}
             </span>
           </div>
           <div>
-            <span className={`text-[11px] font-medium block ${subtleTextCls}`}>
+            <span className="text-[11px] font-medium text-[var(--portal-text-muted)] block">
               Assigned Owner
             </span>
-            <span className="text-xs font-semibold mt-1 block truncate">
+            <span className="text-xs font-semibold mt-1 block truncate text-[var(--portal-text)]">
               {assignedAdminLabel}
             </span>
           </div>
           <div>
-            <span className={`text-[11px] font-medium block ${subtleTextCls}`}>
+            <span className="text-[11px] font-medium text-[var(--portal-text-muted)] block">
               Created
             </span>
-            <span className="text-xs font-mono tabular-nums mt-1 block">
+            <span className="text-xs font-mono tabular-nums mt-1 block text-[var(--portal-text-secondary)]">
               {formatShortDate(lead.createdAt)}
             </span>
           </div>
         </div>
 
         {/* Interactive 7-Stage Canonical Pipeline Stepper */}
-        <div className="pt-4 border-t border-inherit">
+        <div className="pt-4 border-t border-[var(--portal-border)]">
           <div className="flex items-center justify-between gap-2 mb-2.5">
-            <span className={`text-[11px] font-semibold uppercase tracking-wider ${subtleTextCls}`}>
+            <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
               Canonical Pipeline Progression
             </span>
             {currentStage === 'lost' && (
@@ -1140,165 +1088,109 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
                   type="button"
                   disabled={isUpdatingStatus}
                   onClick={() => handleStageRequest(stage.value)}
-                  className={`px-3 py-2 rounded-lg border text-left transition-all cursor-pointer disabled:opacity-60 ${
+                  className={cn(
+                    'px-3 py-2 rounded-lg border text-left transition-colors cursor-pointer disabled:opacity-60',
+                    'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF5A1F]',
                     isActive
-                      ? isDark
-                        ? 'bg-[#101827] border-[#FF5A1F] text-[#F1F4F8]'
-                        : 'bg-[#FFF5F1] border-[#FF5A1F] text-[#172438]'
+                      ? 'bg-[var(--portal-accent-soft)] border-[#FF5A1F] text-[var(--portal-text)]'
                       : isCompleted
-                      ? isDark
-                        ? 'bg-emerald-500/8 border-emerald-500/30 text-emerald-300'
-                        : 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                      : isDark
-                      ? 'bg-[#101827]/50 border-[#526984]/30 text-[#AAB7C7] hover:border-[#526984]'
-                      : 'bg-[#F9FAFC] border-[#DCE3EB] text-[#526984] hover:border-[#AAB7C7]'
-                  }`}
+                      ? 'bg-emerald-500/8 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-[var(--portal-surface-subtle)] border-[var(--portal-border)] text-[var(--portal-text-secondary)] hover:border-[var(--portal-border-strong)]'
+                  )}
                 >
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="text-[10px] font-mono tabular-nums opacity-70">
-                      0{stage.order}
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] font-mono uppercase tracking-wider opacity-75">
+                      Step {idx + 1}
                     </span>
-                    {isCompleted ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    ) : (
-                      <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${
-                          isActive ? stage.dotClass : 'bg-slate-400/40'
-                        }`}
-                      />
+                    {isCompleted && <Check className="w-3 h-3 shrink-0" />}
+                    {isActive && (
+                      <span className="w-1.5 h-1.5 rounded-xs bg-[#FF5A1F] shrink-0" />
                     )}
                   </div>
-                  <div className="text-xs font-bold mt-1 truncate">{stage.label}</div>
+                  <div className="text-xs font-semibold mt-0.5 truncate">{stage.label}</div>
                 </button>
               );
             })}
-
-            {/* Canonical Stage 7: Lost */}
-            <button
-              type="button"
-              disabled={isUpdatingStatus}
-              onClick={() => handleStageRequest('lost')}
-              className={`px-3 py-2 rounded-lg border text-left transition-all cursor-pointer disabled:opacity-60 ${
-                currentStage === 'lost'
-                  ? 'bg-rose-500/12 border-rose-500 text-rose-700 dark:text-rose-300'
-                  : isDark
-                  ? 'bg-[#101827]/50 border-[#526984]/30 text-[#AAB7C7] hover:border-rose-500/50'
-                  : 'bg-[#F9FAFC] border-[#DCE3EB] text-[#526984] hover:border-rose-400'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-1.5">
-                <span className="text-[10px] font-mono tabular-nums opacity-70">07</span>
-                <Ban
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    currentStage === 'lost' ? 'text-rose-500' : 'opacity-45'
-                  }`}
-                />
-              </div>
-              <div className="text-xs font-bold mt-1 truncate">Lost</div>
-            </button>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* TABS NAVIGATION */}
-      <div className="flex border-b border-inherit gap-1 overflow-x-auto">
-        {[
-          { key: 'overview', label: 'Overview' },
-          { key: 'activity', label: `Activity (${mergedTimeline.length})` },
-          { key: 'followups', label: `Follow-ups (${openFollowupsCount})` },
-          { key: 'quotes', label: `Quotes & Invoices (${invoices.length})` },
-          { key: 'affiliate', label: 'Affiliate Attribution' },
-        ].map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={() => setActiveTab(tab.key as any)}
-            className={`px-4 py-2.5 text-xs font-bold transition-all border-b-2 whitespace-nowrap cursor-pointer ${
-              activeTab === tab.key
-                ? 'border-[#FF5A1F] text-current opacity-100'
-                : `border-transparent ${mutedTextCls} hover:opacity-90`
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        variant="underline"
+        ariaLabel="Lead profile sections"
+        value={activeTab}
+        onChange={(val) => setActiveTab(val)}
+        items={[
+          { id: 'overview', label: 'Overview' },
+          { id: 'activity', label: 'Activity', count: mergedTimeline.length },
+          { id: 'followups', label: 'Follow-ups', count: openFollowupsCount },
+          { id: 'quotes', label: 'Quotes & Invoices', count: invoices.length },
+          { id: 'affiliate', label: 'Affiliate Attribution' },
+        ]}
+      />
 
       {/* TAB 1: OVERVIEW */}
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Primary Column */}
           <div className="lg:col-span-8 flex flex-col gap-5">
-            {/* Lost Reason Banner (when lost or lostReason exists) */}
             {(currentStage === 'lost' || lead.lostReason) && (
-              <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300 flex items-start gap-3">
-                <Ban className="w-4 h-4 shrink-0 mt-0.5" />
-                <div className="text-xs space-y-1">
-                  <div className="font-bold">Closed / Lost Reason</div>
-                  <p className="leading-relaxed">
-                    {lead.lostReason || 'Marked as Lost without a specified reason.'}
-                  </p>
-                </div>
-              </div>
+              <NoticeBanner
+                tone="danger"
+                title="Closed / Lost Reason"
+                message={lead.lostReason || 'Marked as Lost without a specified reason.'}
+              />
             )}
 
             {/* Opportunity & Ownership Panel */}
-            <div className={`p-5 rounded-xl border space-y-4 ${cardCls}`}>
+            <Card padding="md" className="space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold tracking-tight">
-                  Opportunity & Commercial Summary
-                </h3>
-                <button
-                  type="button"
+                <CardTitle>Opportunity &amp; Commercial Summary</CardTitle>
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setShowEditModal(true)}
-                  className={`text-xs font-semibold inline-flex items-center gap-1 hover:underline cursor-pointer ${mutedTextCls}`}
+                  leftIcon={<Pencil className="w-3 h-3" />}
                 >
-                  <Pencil className="w-3 h-3" />
-                  <span>Edit Fields</span>
-                </button>
+                  Edit Fields
+                </Button>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className={`p-3.5 rounded-lg border ${subSurfaceCls}`}>
-                  <span className={`text-[11px] font-medium block ${subtleTextCls}`}>
+                <Card padding="sm" surface="subtle">
+                  <span className="text-[11px] font-medium text-[var(--portal-text-muted)] block">
                     Deal Value (ZAR)
                   </span>
-                  <span className="text-base font-bold font-mono tabular-nums mt-1 block">
+                  <span className="text-base font-semibold font-mono tabular-nums mt-1 block text-[var(--portal-text)]">
                     {formatZarFromCents(dealValueCents)}
                   </span>
-                </div>
-                <div className={`p-3.5 rounded-lg border ${subSurfaceCls}`}>
-                  <span className={`text-[11px] font-medium block ${subtleTextCls}`}>
+                </Card>
+                <Card padding="sm" surface="subtle">
+                  <span className="text-[11px] font-medium text-[var(--portal-text-muted)] block">
                     Win Probability
                   </span>
-                  <span className="text-base font-bold font-mono tabular-nums mt-1 block">
+                  <span className="text-base font-semibold font-mono tabular-nums mt-1 block text-[var(--portal-text)]">
                     {probabilityPercent}%
                   </span>
-                </div>
-                <div className={`p-3.5 rounded-lg border ${subSurfaceCls}`}>
-                  <span className={`text-[11px] font-medium block ${subtleTextCls}`}>
+                </Card>
+                <Card padding="sm" surface="subtle">
+                  <span className="text-[11px] font-medium text-[var(--portal-text-muted)] block">
                     Weighted Value
                   </span>
-                  <span className="text-base font-bold font-mono tabular-nums mt-1 block text-emerald-600 dark:text-emerald-400">
+                  <span className="text-base font-semibold font-mono tabular-nums mt-1 block text-emerald-600 dark:text-emerald-400">
                     {formatZarFromCents(weightedDealCents)}
                   </span>
-                </div>
+                </Card>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 text-xs">
-                <div>
-                  <label
-                    htmlFor="detail-assigned-admin"
-                    className={`block text-[11px] font-semibold mb-1.5 ${mutedTextCls}`}
-                  >
-                    Assigned Administrator
-                  </label>
-                  <select
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                <Field label="Assigned Administrator" htmlFor="detail-assigned-admin">
+                  <Select
                     id="detail-assigned-admin"
                     disabled={isAssigningAdmin}
                     value={assignedId}
                     onChange={(e) => handleAssignAdminChange(e.target.value)}
-                    className={inputCls}
                   >
                     <option value="">Unassigned</option>
                     {admins.map((adm) => (
@@ -1306,160 +1198,174 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
                         {adm.fullName} ({adm.role})
                       </option>
                     ))}
-                  </select>
-                </div>
+                  </Select>
+                </Field>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <span className={`block text-[11px] font-semibold mb-1.5 ${mutedTextCls}`}>
-                      Budget Range
-                    </span>
-                    <div className={`px-3 py-2 rounded-lg border text-xs ${subSurfaceCls}`}>
+                  <Field label="Budget Range">
+                    <div className="min-h-[38px] px-3 py-2 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] text-xs text-[var(--portal-text)] flex items-center">
                       {lead.budgetRange || 'Not specified'}
                     </div>
-                  </div>
-                  <div>
-                    <span className={`block text-[11px] font-semibold mb-1.5 ${mutedTextCls}`}>
-                      Portal Invitation
-                    </span>
-                    <div className={`px-3 py-2 rounded-lg border text-xs font-medium ${subSurfaceCls}`}>
+                  </Field>
+                  <Field label="Portal Invitation">
+                    <div className="min-h-[38px] px-3 py-2 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] text-xs font-medium text-[var(--portal-text)] flex items-center">
                       {invitation
                         ? `${invitation.status} (${formatShortDate(invitation.createdAt)})`
                         : lead.invitationSentAt
                         ? `Sent ${formatShortDate(lead.invitationSentAt)}`
                         : 'Not sent'}
                     </div>
-                  </div>
+                  </Field>
                 </div>
               </div>
-            </div>
+            </Card>
 
             {/* Client Requirements */}
-            <div className={`p-5 rounded-xl border space-y-3 ${cardCls}`}>
-              <h3 className="text-sm font-bold flex items-center gap-2">
-                <FileText className="w-4 h-4 text-[#FF5A1F]" />
-                <span>Client Requirements & Submission Scope</span>
-              </h3>
-              <div className={`p-4 rounded-lg border text-xs leading-relaxed whitespace-pre-wrap ${subSurfaceCls}`}>
+            <Card padding="md" className="space-y-3">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-[var(--portal-text-muted)]" />
+                <CardTitle>Client Requirements &amp; Submission Scope</CardTitle>
+              </div>
+              <div className="p-4 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] text-xs text-[var(--portal-text-secondary)] leading-relaxed whitespace-pre-wrap">
                 {lead.requirements || 'No specific requirements submitted with this enquiry.'}
               </div>
-            </div>
+            </Card>
 
             {/* Internal Staff Notes */}
-            <div className={`p-5 rounded-xl border space-y-4 ${cardCls}`}>
+            <Card padding="md" className="space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold">Internal Notes</h3>
-                <span className={`text-[11px] ${subtleTextCls}`}>Admin Only</span>
+                <CardTitle>Internal Notes</CardTitle>
+                <Badge tone="neutral">Admin Only</Badge>
               </div>
 
               <form onSubmit={handleAddNote} className="flex flex-col gap-2.5">
-                <textarea
+                <Textarea
                   rows={3}
                   value={newNote}
                   onChange={(e) => setNewNote(e.target.value)}
                   placeholder="Append a timestamped internal note, discovery finding, or call summary..."
-                  className={inputCls}
                 />
                 <div className="flex justify-end">
-                  <button
+                  <Button
                     type="submit"
-                    disabled={isAddingNote || !newNote.trim()}
-                    className="px-4 py-2 rounded-lg text-xs font-bold bg-[#FF5A1F] hover:bg-[#E94B16] text-[#101827] disabled:opacity-50 cursor-pointer transition-colors"
+                    variant="primary"
+                    size="sm"
+                    isLoading={isAddingNote}
+                    disabled={!newNote.trim()}
                   >
-                    {isAddingNote ? 'Saving...' : 'Post Internal Note'}
-                  </button>
+                    Post Internal Note
+                  </Button>
                 </div>
               </form>
 
               {lead.internalNotes || lead.notes ? (
-                <div className={`p-4 rounded-lg border text-xs leading-relaxed whitespace-pre-wrap ${subSurfaceCls}`}>
+                <div className="p-4 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] text-xs text-[var(--portal-text-secondary)] leading-relaxed whitespace-pre-wrap">
                   {lead.internalNotes || lead.notes}
                 </div>
               ) : (
-                <p className={`text-xs italic ${subtleTextCls}`}>No internal notes recorded yet.</p>
+                <p className="text-xs italic text-[var(--portal-text-muted)]">
+                  No internal notes recorded yet.
+                </p>
               )}
-            </div>
+            </Card>
           </div>
 
           {/* Right Sidebar: Business, Contact & Metadata */}
           <div className="lg:col-span-4 flex flex-col gap-5">
-            <div className={`p-5 rounded-xl border space-y-4 ${cardCls}`}>
-              <h3 className={`text-xs font-semibold uppercase tracking-wider ${subtleTextCls}`}>
-                Business & Contact Details
+            <Card padding="md" className="space-y-3">
+              <h3 className="text-xs font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                Business &amp; Contact Details
               </h3>
 
-              <div className="space-y-3 text-xs">
-                <div>
-                  <span className={`block text-[11px] ${subtleTextCls}`}>Full Contact Name</span>
-                  <span className="font-semibold">
+              <div className="divide-y divide-[var(--portal-border)] text-xs">
+                <div className="py-2.5 first:pt-0 flex flex-col gap-0.5">
+                  <span className="text-[11px] text-[var(--portal-text-muted)]">Full Contact Name</span>
+                  <span className="font-semibold text-[var(--portal-text)]">
                     {lead.contactName || lead.fullName || 'Not provided'}
                   </span>
                 </div>
-                <div>
-                  <span className={`block text-[11px] ${subtleTextCls}`}>Business Name</span>
-                  <span className="font-semibold">{lead.businessName || 'Individual / Not provided'}</span>
+                <div className="py-2.5 flex flex-col gap-0.5">
+                  <span className="text-[11px] text-[var(--portal-text-muted)]">Business Name</span>
+                  <span className="font-semibold text-[var(--portal-text)]">
+                    {lead.businessName || 'Individual / Not provided'}
+                  </span>
                 </div>
-                <div>
-                  <span className={`block text-[11px] ${subtleTextCls}`}>Primary Email</span>
+                <div className="py-2.5 flex flex-col gap-0.5">
+                  <span className="text-[11px] text-[var(--portal-text-muted)]">Primary Email</span>
                   {lead.email ? (
-                    <a href={`mailto:${lead.email}`} className="font-mono text-[#FF5A1F] hover:underline break-all">
+                    <a
+                      href={`mailto:${lead.email}`}
+                      className="font-mono text-[var(--portal-accent-text)] hover:underline break-all"
+                    >
                       {lead.email}
                     </a>
                   ) : (
-                    <span className={subtleTextCls}>Not provided</span>
+                    <span className="text-[var(--portal-text-muted)]">Not provided</span>
                   )}
                 </div>
-                <div>
-                  <span className={`block text-[11px] ${subtleTextCls}`}>Contact Phone</span>
-                  <span className="font-mono">{lead.phone || 'Not provided'}</span>
+                <div className="py-2.5 flex flex-col gap-0.5">
+                  <span className="text-[11px] text-[var(--portal-text-muted)]">Contact Phone</span>
+                  <span className="font-mono text-[var(--portal-text)]">
+                    {lead.phone || 'Not provided'}
+                  </span>
                 </div>
-                <div>
-                  <span className={`block text-[11px] ${subtleTextCls}`}>Preferred Contact Method</span>
-                  <span className="font-medium">{lead.preferredContactMethod || 'Email'}</span>
+                <div className="py-2.5 flex flex-col gap-0.5">
+                  <span className="text-[11px] text-[var(--portal-text-muted)]">
+                    Preferred Contact Method
+                  </span>
+                  <span className="font-medium text-[var(--portal-text)]">
+                    {lead.preferredContactMethod || 'Email'}
+                  </span>
                 </div>
                 {websiteHref && (
-                  <div>
-                    <span className={`block text-[11px] ${subtleTextCls}`}>Target Domain / Website</span>
+                  <div className="py-2.5 flex flex-col gap-0.5">
+                    <span className="text-[11px] text-[var(--portal-text-muted)]">
+                      Target Domain / Website
+                    </span>
                     <a
                       href={websiteHref}
                       target="_blank"
                       rel="noreferrer"
-                      className="font-mono text-[#FF5A1F] hover:underline inline-flex items-center gap-1 break-all"
+                      className="font-mono text-[var(--portal-accent-text)] hover:underline inline-flex items-center gap-1 break-all"
                     >
                       <span>{lead.websiteUrl}</span>
                       <ExternalLink className="w-3 h-3 shrink-0" />
                     </a>
                   </div>
                 )}
-                <div>
-                  <span className={`block text-[11px] ${subtleTextCls}`}>Lead Source</span>
-                  <span className="font-medium capitalize">
+                <div className="py-2.5 flex flex-col gap-0.5">
+                  <span className="text-[11px] text-[var(--portal-text-muted)]">Lead Source</span>
+                  <span className="font-medium capitalize text-[var(--portal-text)]">
                     {lead.leadSource || lead.source || 'website'}
                   </span>
                 </div>
-                <div>
-                  <span className={`block text-[11px] ${subtleTextCls}`}>Origin Page</span>
-                  <span className="font-mono">{lead.sourcePage || '/'}</span>
+                <div className="py-2.5 flex flex-col gap-0.5">
+                  <span className="text-[11px] text-[var(--portal-text-muted)]">Origin Page</span>
+                  <span className="font-mono text-[var(--portal-text)]">
+                    {lead.sourcePage || '/'}
+                  </span>
                 </div>
-                <div className="pt-2 border-t border-inherit grid grid-cols-1 gap-2">
-                  <div>
-                    <span className={`block text-[11px] ${subtleTextCls}`}>Created On</span>
-                    <span className="font-mono tabular-nums">{formatDateTime(lead.createdAt)}</span>
-                  </div>
-                  <div>
-                    <span className={`block text-[11px] ${subtleTextCls}`}>Last Updated</span>
-                    <span className="font-mono tabular-nums">{formatDateTime(lead.updatedAt)}</span>
-                  </div>
+                <div className="py-2.5 flex flex-col gap-0.5">
+                  <span className="text-[11px] text-[var(--portal-text-muted)]">Created On</span>
+                  <span className="font-mono tabular-nums text-[var(--portal-text-secondary)]">
+                    {formatDateTime(lead.createdAt)}
+                  </span>
+                </div>
+                <div className="py-2.5 last:pb-0 flex flex-col gap-0.5">
+                  <span className="text-[11px] text-[var(--portal-text-muted)]">Last Updated</span>
+                  <span className="font-mono tabular-nums text-[var(--portal-text-secondary)]">
+                    {formatDateTime(lead.updatedAt)}
+                  </span>
                 </div>
               </div>
-            </div>
+            </Card>
 
             {displayMetadataEntries.length > 0 && (
-              <div className={`p-5 rounded-xl border space-y-3 ${cardCls}`}>
-                <h3 className={`text-xs font-semibold uppercase tracking-wider ${subtleTextCls}`}>
+              <Card padding="md" className="space-y-3">
+                <h3 className="text-xs font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
                   Structured Metadata
                 </h3>
-                <div className="space-y-2 text-xs">
+                <div className="divide-y divide-[var(--portal-border)] text-xs">
                   {displayMetadataEntries.map(([key, val]) => {
                     let formattedVal = '';
                     try {
@@ -1468,14 +1374,18 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
                       formattedVal = String(val);
                     }
                     return (
-                      <div key={key} className="flex items-start justify-between gap-3">
-                        <span className={`font-mono text-[11px] ${subtleTextCls}`}>{key}</span>
-                        <span className="font-medium text-right break-all">{formattedVal}</span>
+                      <div key={key} className="py-2 first:pt-0 last:pb-0 flex items-start justify-between gap-3">
+                        <span className="font-mono text-[11px] text-[var(--portal-text-muted)]">
+                          {key}
+                        </span>
+                        <span className="font-medium text-right break-all text-[var(--portal-text)]">
+                          {formattedVal}
+                        </span>
                       </div>
                     );
                   })}
                 </div>
-              </div>
+              </Card>
             )}
           </div>
         </div>
@@ -1483,177 +1393,151 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
 
       {/* TAB 2: ACTIVITY TIMELINE & MANUAL ACTIVITY COMPOSER */}
       {activeTab === 'activity' && (
-        <div className="flex flex-col gap-5">
-          <div className={`p-5 rounded-xl border space-y-4 ${cardCls}`}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-bold flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-[#FF5A1F]" />
-                  <span>CRM Activity & Stage Timeline</span>
-                </h3>
-                <p className={`text-xs mt-0.5 ${mutedTextCls}`}>
-                  Combined audit trail of stage transitions, logged activities, and CRM follow-ups.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowActivityComposer((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#FF5A1F] hover:bg-[#E94B16] text-[#101827] text-xs font-bold cursor-pointer transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{showActivityComposer ? 'Close Form' : 'Record Activity'}</span>
-              </button>
+        <Card padding="md" className="space-y-4">
+          <CardHeader className="mb-0 pb-4">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[var(--portal-text-muted)]" />
+                <span>CRM Activity &amp; Stage Timeline</span>
+              </CardTitle>
+              <p className="text-xs text-[var(--portal-text-secondary)] mt-0.5">
+                Combined audit trail of stage transitions, logged activities, and CRM follow-ups.
+              </p>
             </div>
 
-            {showActivityComposer && (
-              <form
-                onSubmit={handleRecordActivity}
-                className={`p-4 rounded-xl border space-y-3 ${subSurfaceCls}`}
-              >
+            <Button
+              variant={showActivityComposer ? 'secondary' : 'primary'}
+              size="sm"
+              onClick={() => setShowActivityComposer((v) => !v)}
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+            >
+              {showActivityComposer ? 'Close Form' : 'Record Activity'}
+            </Button>
+          </CardHeader>
+
+          {showActivityComposer && (
+            <form onSubmit={handleRecordActivity}>
+              <Card padding="sm" surface="subtle" className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label
-                      htmlFor="lead-activity-action"
-                      className={`block text-[11px] font-semibold mb-1 ${mutedTextCls}`}
-                    >
-                      Activity Type
-                    </label>
-                    <select
+                  <Field label="Activity Type" htmlFor="lead-activity-action">
+                    <Select
                       id="lead-activity-action"
                       value={activityAction}
                       onChange={(e) => setActivityAction(e.target.value)}
-                      className={inputCls}
                     >
                       {ACTIVITY_ACTION_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
                           {opt.label}
                         </option>
                       ))}
-                    </select>
-                  </div>
+                    </Select>
+                  </Field>
                   <div className="sm:col-span-2">
-                    <label
-                      htmlFor="lead-activity-description"
-                      className={`block text-[11px] font-semibold mb-1 ${mutedTextCls}`}
-                    >
-                      Activity Summary *
-                    </label>
-                    <input
-                      id="lead-activity-description"
-                      type="text"
-                      required
-                      value={activityDescription}
-                      onChange={(e) => setActivityDescription(e.target.value)}
-                      placeholder="e.g. Held 20-min discovery call covering hosting migration & SLA"
-                      className={inputCls}
-                    />
+                    <Field label="Activity Summary" htmlFor="lead-activity-description" required>
+                      <Input
+                        id="lead-activity-description"
+                        type="text"
+                        required
+                        value={activityDescription}
+                        onChange={(e) => setActivityDescription(e.target.value)}
+                        placeholder="e.g. Held 20-min discovery call covering hosting migration & SLA"
+                      />
+                    </Field>
                   </div>
                 </div>
                 <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => setShowActivityComposer(false)}
-                    className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
-                      isDark ? 'border-[#526984]/45' : 'border-[#DCE3EB]'
-                    }`}
                   >
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
-                    disabled={isSavingActivity || !activityDescription.trim()}
-                    className="px-4 py-1.5 rounded-lg bg-[#FF5A1F] hover:bg-[#E94B16] text-[#101827] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    variant="primary"
+                    size="sm"
+                    isLoading={isSavingActivity}
+                    disabled={!activityDescription.trim()}
                   >
-                    {isSavingActivity && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    <span>Save Activity</span>
-                  </button>
+                    Save Activity
+                  </Button>
                 </div>
-              </form>
-            )}
+              </Card>
+            </form>
+          )}
 
-            {/* Source Filter Bar */}
-            <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              {[
-                { key: 'all', label: `All (${mergedTimeline.length})` },
-                { key: 'stage_history', label: `Stage History (${stageHistory.length})` },
-                { key: 'activity', label: `Activities (${activities.length})` },
-                { key: 'followup', label: `Follow-ups (${followups.length})` },
-              ].map((f) => (
-                <button
-                  key={f.key}
-                  type="button"
-                  onClick={() => setTimelineFilter(f.key as any)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
-                    timelineFilter === f.key
-                      ? 'bg-[#FF5A1F] border-[#FF5A1F] text-[#101827] font-bold'
-                      : isDark
-                      ? 'border-[#526984]/35 text-[#AAB7C7] hover:bg-white/5'
-                      : 'border-[#DCE3EB] text-[#526984] hover:bg-[#F4F6F9]'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
+          {/* Source Filter Bar */}
+          <Tabs
+            variant="segmented"
+            ariaLabel="Filter timeline source"
+            value={timelineFilter}
+            onChange={(val) => setTimelineFilter(val)}
+            items={[
+              { id: 'all', label: 'All', count: mergedTimeline.length },
+              { id: 'stage_history', label: 'Stage History', count: stageHistory.length },
+              { id: 'activity', label: 'Activities', count: activities.length },
+              { id: 'followup', label: 'Follow-ups', count: followups.length },
+            ]}
+          />
 
-            {filteredTimeline.length === 0 ? (
-              <div className={`p-8 rounded-lg border border-dashed text-center text-xs ${mutedTextCls}`}>
-                No entries recorded for this filter yet. Lead created on {formatDateTime(lead.createdAt)}.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {filteredTimeline.map((item) => {
-                  const sourceLabel =
-                    item.source === 'stage_history'
-                      ? 'Stage Transition'
-                      : item.source === 'activity'
-                      ? 'Activity Log'
-                      : 'Follow-up';
-                  const sourceBadgeCls =
-                    item.source === 'stage_history'
-                      ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25'
-                      : item.source === 'activity'
-                      ? 'bg-[#FF5A1F]/10 text-[#C83B0B] dark:text-[#FF8559] border-[#FF5A1F]/30'
-                      : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25';
+          {filteredTimeline.length === 0 ? (
+            <EmptyState
+              icon={<Clock className="w-5 h-5" />}
+              title="No entries for this filter"
+              description={`No timeline entries recorded for this filter yet. Lead created on ${formatDateTime(lead.createdAt)}.`}
+            />
+          ) : (
+            <div className="divide-y divide-[var(--portal-border)] border border-[var(--portal-border)] rounded-lg">
+              {filteredTimeline.map((item) => {
+                const sourceLabel =
+                  item.source === 'stage_history'
+                    ? 'Stage Transition'
+                    : item.source === 'activity'
+                    ? 'Activity Log'
+                    : 'Follow-up';
+                const sourceTone =
+                  item.source === 'stage_history'
+                    ? 'info'
+                    : item.source === 'activity'
+                    ? 'accent'
+                    : 'success';
 
-                  return (
-                    <div
-                      key={item.id}
-                      className={`p-3.5 rounded-lg border flex flex-col gap-1.5 ${subSurfaceCls}`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${sourceBadgeCls}`}
-                          >
-                            {sourceLabel}
-                          </span>
-                          <span className="text-xs font-bold">{item.title}</span>
-                        </div>
-                        <span className={`text-[11px] font-mono tabular-nums ${subtleTextCls}`}>
-                          {formatDateTime(item.timestamp)}
+                return (
+                  <div key={item.id} className="p-3.5 flex flex-col gap-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge tone={sourceTone}>{sourceLabel}</Badge>
+                        <span className="text-xs font-semibold text-[var(--portal-text)]">
+                          {item.title}
                         </span>
                       </div>
-
-                      {item.subtitle && (
-                        <p className={`text-[11px] font-medium ${mutedTextCls}`}>{item.subtitle}</p>
-                      )}
-                      {item.detail && (
-                        <p className={`text-xs leading-relaxed ${mutedTextCls}`}>{item.detail}</p>
-                      )}
-                      {item.actor && (
-                        <span className={`text-[11px] ${subtleTextCls}`}>
-                          By {item.actor}
-                        </span>
-                      )}
+                      <span className="text-[11px] font-mono tabular-nums text-[var(--portal-text-muted)]">
+                        {formatDateTime(item.timestamp)}
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
+
+                    {item.subtitle && (
+                      <p className="text-[11px] font-medium text-[var(--portal-text-secondary)]">
+                        {item.subtitle}
+                      </p>
+                    )}
+                    {item.detail && (
+                      <p className="text-xs leading-relaxed text-[var(--portal-text-secondary)]">
+                        {item.detail}
+                      </p>
+                    )}
+                    {item.actor && (
+                      <span className="text-[11px] text-[var(--portal-text-muted)]">
+                        By {item.actor}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
       )}
 
       {/* TAB 3: FOLLOW-UPS */}
@@ -1670,152 +1554,163 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
 
       {/* TAB 4: QUOTES & INVOICES */}
       {activeTab === 'quotes' && (
-        <div className="flex flex-col gap-4">
+        <Card padding="md" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-sm font-bold flex items-center gap-2">
-              <DollarSign className="w-4 h-4 text-emerald-500" />
-              <span>Issued Quotes & Billing Invoices ({invoices.length})</span>
-            </h3>
+            <CardTitle className="flex items-center gap-2">
+              <DollarSign className="w-4 h-4 text-[var(--portal-text-muted)]" />
+              <span>Issued Quotes &amp; Billing Invoices ({invoices.length})</span>
+            </CardTitle>
 
             {client?.id ? (
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={() => setShowInvoiceBuilder(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#FF5A1F] hover:bg-[#E94B16] text-[#101827] cursor-pointer"
+                leftIcon={<Plus className="w-3.5 h-3.5" />}
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Create Invoice / Quote</span>
-              </button>
+                Create Invoice / Quote
+              </Button>
             ) : (
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={() => {
                   setConvertError(null);
                   setShowConvertModal(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                leftIcon={<UserCheck className="w-3.5 h-3.5" />}
               >
-                <UserCheck className="w-3.5 h-3.5" />
-                <span>Convert Lead to Link Client & Issue Invoices</span>
-              </button>
+                Convert Lead to Link Client &amp; Issue Invoices
+              </Button>
             )}
           </div>
 
-          <div className="flex flex-col gap-2.5">
-            {invoices.length === 0 ? (
-              <div className={`p-8 rounded-xl border text-center text-xs ${mutedTextCls} ${cardCls}`}>
-                No invoices or quotes currently issued for this lead or connected client account.
-              </div>
-            ) : (
-              invoices.map((inv: any, idx: number) => {
+          {invoices.length === 0 ? (
+            <EmptyState
+              icon={<FileText className="w-5 h-5" />}
+              title="No invoices or quotes issued"
+              description="No invoices or quotes are currently issued for this lead or connected client account."
+            />
+          ) : (
+            <div className="divide-y divide-[var(--portal-border)] border border-[var(--portal-border)] rounded-lg">
+              {invoices.map((inv: any, idx: number) => {
                 if (!inv) return null;
                 const invNumber = inv.invoiceNumber || inv.invoice_number || 'Draft Invoice';
                 const invDue = inv.dueDate || inv.due_date || null;
                 const invStatus = inv.status || 'Pending';
+                const isPaid = invStatus === 'Paid' || invStatus === 'paid';
+
                 return (
                   <div
                     key={inv.id || idx}
-                    className={`p-4 rounded-xl border flex items-center justify-between gap-4 ${cardCls}`}
+                    className="p-4 flex items-center justify-between gap-4"
                   >
                     <div className="flex flex-col gap-0.5">
-                      <span className="text-xs font-bold font-mono">{invNumber}</span>
-                      <span className={`text-[11px] ${mutedTextCls}`}>
+                      <span className="text-xs font-semibold font-mono text-[var(--portal-text)]">
+                        {invNumber}
+                      </span>
+                      <span className="text-[11px] text-[var(--portal-text-secondary)]">
                         Due: {formatShortDate(invDue)}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-3">
-                      <span className="text-xs font-bold font-mono tabular-nums">
+                      <span className="text-xs font-semibold font-mono tabular-nums text-[var(--portal-text)]">
                         {formatZarFromCents(inv.totalAmountCents ?? inv.total_cents ?? 0, {
                           includeDecimals: true,
                         })}
                       </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase border ${
-                          invStatus === 'Paid' || invStatus === 'paid'
-                            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
-                            : 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
-                        }`}
-                      >
-                        {invStatus}
-                      </span>
+                      <Badge tone={isPaid ? 'success' : 'warning'}>{invStatus}</Badge>
                     </div>
                   </div>
                 );
-              })
-            )}
-          </div>
-        </div>
+              })}
+            </div>
+          )}
+        </Card>
       )}
 
       {/* TAB 5: AFFILIATE ATTRIBUTION */}
       {activeTab === 'affiliate' && (
-        <div className={`p-5 rounded-xl border flex flex-col gap-5 ${cardCls}`}>
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold flex items-center gap-2">
-              <Share2 className="w-4 h-4 text-violet-500" />
+        <Card padding="md" className="space-y-5">
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2">
+              <Share2 className="w-4 h-4 text-[var(--portal-text-muted)]" />
               <span>Affiliate Partner Attribution</span>
-            </h3>
-            <span className={`text-[11px] ${subtleTextCls}`}>Authoritative CRM Record</span>
+            </CardTitle>
+            <Badge tone="neutral">Authoritative CRM Record</Badge>
           </div>
 
           {lead.source === 'affiliate' || lead.leadSource === 'affiliate' || lead.affiliateId ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className={`p-4 rounded-xl border space-y-2.5 text-xs ${subSurfaceCls}`}>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-violet-600 dark:text-violet-400 block">
+              <Card padding="sm" surface="subtle" className="space-y-2.5 text-xs">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)] block">
                   Attributed Partner
                 </span>
                 <div>
-                  <span className={`block text-[11px] ${subtleTextCls}`}>Affiliate Name</span>
-                  <span className="font-bold text-sm">
+                  <span className="block text-[11px] text-[var(--portal-text-muted)]">
+                    Affiliate Name
+                  </span>
+                  <span className="font-semibold text-sm text-[var(--portal-text)]">
                     {affiliate?.full_name || affiliate?.fullName || lead.affiliateName || 'Registered Partner'}
                   </span>
                 </div>
                 <div>
-                  <span className={`block text-[11px] ${subtleTextCls}`}>Referral Code</span>
-                  <span className="font-mono font-bold text-violet-600 dark:text-violet-400">
+                  <span className="block text-[11px] text-[var(--portal-text-muted)]">
+                    Referral Code
+                  </span>
+                  <span className="font-mono font-semibold text-[var(--portal-accent-text)]">
                     {lead.referralCode || 'Standard Link'}
                   </span>
                 </div>
                 <div>
-                  <span className={`block text-[11px] ${subtleTextCls}`}>Partner Email</span>
-                  <span className="font-mono">{affiliate?.email || 'N/A'}</span>
+                  <span className="block text-[11px] text-[var(--portal-text-muted)]">
+                    Partner Email
+                  </span>
+                  <span className="font-mono text-[var(--portal-text)]">
+                    {affiliate?.email || 'N/A'}
+                  </span>
                 </div>
-              </div>
+              </Card>
 
-              <div className={`p-4 rounded-xl border space-y-2.5 text-xs ${subSurfaceCls}`}>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">
+              <Card padding="sm" surface="subtle" className="space-y-2.5 text-xs">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)] block">
                   Commission Terms
                 </span>
                 <div>
-                  <span className={`block text-[11px] ${subtleTextCls}`}>Commission Rate</span>
-                  <span className="font-bold font-mono tabular-nums">
+                  <span className="block text-[11px] text-[var(--portal-text-muted)]">
+                    Commission Rate
+                  </span>
+                  <span className="font-semibold font-mono tabular-nums text-[var(--portal-text)]">
                     {affiliate?.commission_rate_percent ?? affiliate?.commissionRatePercent ?? 10}% Recurring
                   </span>
                 </div>
                 <div>
-                  <span className={`block text-[11px] ${subtleTextCls}`}>Commission Status</span>
+                  <span className="block text-[11px] text-[var(--portal-text-muted)]">
+                    Commission Status
+                  </span>
                   <span className="font-medium text-amber-600 dark:text-amber-400">
                     Eligible upon paid invoice settlement
                   </span>
                 </div>
                 <div>
-                  <span className={`block text-[11px] ${subtleTextCls}`}>Attribution Lock</span>
+                  <span className="block text-[11px] text-[var(--portal-text-muted)]">
+                    Attribution Lock
+                  </span>
                   <span className="font-medium text-emerald-600 dark:text-emerald-400">
                     Immutable (bound at enquiry submission)
                   </span>
                 </div>
-              </div>
+              </Card>
             </div>
           ) : (
-            <div className={`p-8 rounded-xl border border-dashed text-center flex flex-col items-center gap-1.5 ${subSurfaceCls}`}>
-              <span className="text-xs font-bold">Direct Enquiry — No Affiliate Attribution</span>
-              <p className={`text-xs max-w-sm ${mutedTextCls}`}>
-                This opportunity originated directly without an active affiliate referral link or code.
-              </p>
-            </div>
+            <EmptyState
+              icon={<Share2 className="w-5 h-5" />}
+              title="Direct Enquiry — No Affiliate Attribution"
+              description="This opportunity originated directly without an active affiliate referral link or code."
+            />
           )}
-        </div>
+        </Card>
       )}
 
       {/* EDIT LEAD MODAL */}

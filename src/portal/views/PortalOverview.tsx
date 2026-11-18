@@ -1,27 +1,34 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from '../../router/RouterContext';
 import { usePortalAuth } from '../../context/PortalAuthContext';
-import { useTheme } from '../../context/ThemeContext';
 import { OverviewDashboardData, ClientProject, ClientManagementService } from '../types';
 import { ProjectPipeline } from '../../components/ProjectPipeline';
 import { fetchSessionDashboard, clearSessionDashboardCache } from '../../lib/sessionDashboardCache';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  MetricCard,
+  Badge,
+  Button,
+  NoticeBanner,
+  ErrorBanner,
+  EmptyState,
+  SkeletonCard,
+} from '../../components/portal-ui';
 import {
   Globe,
   LifeBuoy,
   Receipt,
   ArrowRight,
-  ShieldCheck,
-  AlertCircle,
-  Loader2,
-  Calendar,
+  FolderGit2,
   Clock,
   Server,
-  CheckCircle2
 } from 'lucide-react';
 
 export function PortalOverview() {
-  const { user, token } = usePortalAuth();
-  const { isDark } = useTheme();
+  const { token } = usePortalAuth();
   const { navigate } = useRouter();
 
   const [data, setData] = useState<OverviewDashboardData | null>(null);
@@ -29,230 +36,230 @@ export function PortalOverview() {
   const [managementServices, setManagementServices] = useState<ClientManagementService[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const loadDashboard = useCallback(async () => {
+    if (!token) return;
+    try {
+      setIsLoading(true);
+      setError(null);
+      const payload = await fetchSessionDashboard('client-dashboard-bootstrap', token || '', async () => {
+        const response = await fetch('/api/portal/dashboard/bootstrap', {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        const json = await response.json();
+        if (!response.ok || !json.success) {
+          throw new Error(json.error || 'Failed to load dashboard data');
+        }
+        return json;
+      });
+
+      if (payload.data) setData(payload.data);
+      if (Array.isArray(payload.projects) && payload.projects.length > 0) {
+        const active =
+          payload.projects.find((project: ClientProject) => project.stage !== 'Completed') ||
+          payload.projects[0];
+        setActiveProject(active);
+      } else {
+        setActiveProject(null);
+      }
+      setManagementServices(Array.isArray(payload.services) ? payload.services : []);
+    } catch (err: any) {
+      setError(err.message || 'Unable to load workspace overview');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [token]);
 
   useEffect(() => {
-    if (!token) return;
+    loadDashboard();
+  }, [loadDashboard, reloadKey]);
 
-    async function fetchOverviewAndProjects() {
-      try {
-        setIsLoading(true);
-        setError(null);
-        const payload = await fetchSessionDashboard('client-dashboard-bootstrap', token || '', async () => {
-          const response = await fetch('/api/portal/dashboard/bootstrap', {
-            headers: { Authorization: `Bearer ${token}` },
-            cache: 'no-store',
-          });
-          const json = await response.json();
-          if (!response.ok || !json.success) throw new Error(json.error || 'Failed to load dashboard data');
-          return json;
-        });
-
-        if (payload.data) setData(payload.data);
-        if (Array.isArray(payload.projects) && payload.projects.length > 0) {
-          const active = payload.projects.find((project: ClientProject) => project.stage !== 'Completed') || payload.projects[0];
-          setActiveProject(active);
-        } else {
-          setActiveProject(null);
-        }
-        setManagementServices(Array.isArray(payload.services) ? payload.services : []);
-      } catch (err: any) {
-        setError(err.message || 'Error loading dashboard');
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    fetchOverviewAndProjects();
-  }, [token]);
+  const handleRetry = () => {
+    clearSessionDashboardCache(token || undefined, 'client-dashboard-bootstrap');
+    setReloadKey((k) => k + 1);
+  };
 
   if (isLoading) {
     return (
-      <div className="py-24 flex flex-col items-center justify-center gap-3 opacity-60">
-        <Loader2 className="w-6 h-6 animate-spin" />
-        <span className="text-xs font-mono uppercase tracking-wider">Loading dashboard...</span>
+      <div className="flex flex-col gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <SkeletonCard rows={3} />
+          <SkeletonCard rows={3} />
+          <SkeletonCard rows={3} />
+          <SkeletonCard rows={3} />
+        </div>
+        <SkeletonCard rows={4} />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-7">
+            <SkeletonCard rows={4} />
+          </div>
+          <div className="lg:col-span-5">
+            <SkeletonCard rows={4} />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (error || !data) {
     return (
-      <div
-        className={`p-6 rounded-2xl border text-center max-w-md mx-auto ${
-          isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-        }`}
-      >
-        <AlertCircle className="w-6 h-6 text-[#EF4444] mx-auto mb-2" />
-        <h3 className="text-sm font-bold mb-1">Unable to load dashboard</h3>
-        <p className={`text-xs mb-4 ${isDark ? 'text-[#A1A1AA]' : 'text-[#71717A]'}`}>{error}</p>
-        <button
-          onClick={() => { clearSessionDashboardCache(token || undefined, 'client-dashboard-bootstrap'); window.location.reload(); }}
-          className="px-3.5 py-1.5 rounded-lg bg-inherit border text-xs font-semibold"
-        >
-          Retry
-        </button>
-      </div>
+      <ErrorBanner
+        title="Unable to load dashboard"
+        message={error || 'Could not retrieve your workspace overview right now.'}
+        onRetry={handleRetry}
+      />
     );
   }
 
-  const metrics = data?.metrics || ({} as any);
-  const pendingDeliverables = data?.pendingDeliverables || [];
-  const recentActivity = data?.recentActivity || [];
+  const metrics = data.metrics || ({} as OverviewDashboardData['metrics']);
+  const pendingDeliverables = data.pendingDeliverables || [];
+  const recentActivity = data.recentActivity || [];
+  const hasOutstandingBalance = (metrics.outstandingInvoiceTotal || 0) > 0;
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* 1. Pending Action Alert (if any require client action) */}
-      {pendingDeliverables.length > 0 && (
-        <div
-          className={`p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
-            isDark
-              ? 'bg-[#1F1B13] border-[#382E18]'
-              : 'bg-[#FFFBEB] border-[#FDE68A]'
-          }`}
-        >
-          <div className="flex items-start gap-3">
-            <AlertCircle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs font-bold text-[#F59E0B] uppercase tracking-wider font-mono">
-                Action required
-              </span>
-              <p
-                className={`text-xs font-semibold ${
-                  isDark ? 'text-[#F4F4F5]' : 'text-[#18181B]'
-                }`}
-              >
-                {pendingDeliverables[0].deliverableTitle} is waiting for your review.
-              </p>
-            </div>
-          </div>
+    <div className="flex flex-col gap-7">
+      {/* 1. Actionable Notices (Only shown when client action or payment is needed) */}
+      {(pendingDeliverables.length > 0 || hasOutstandingBalance) && (
+        <div className="flex flex-col gap-3">
+          {pendingDeliverables.length > 0 && (
+            <NoticeBanner
+              tone="warning"
+              title="Deliverable waiting for your review"
+              message={
+                <span>
+                  <strong className="font-semibold text-[var(--portal-text)]">
+                    {pendingDeliverables[0].deliverableTitle}
+                  </strong>
+                  {pendingDeliverables[0].projectTitle
+                    ? ` (${pendingDeliverables[0].projectTitle})`
+                    : ''}
+                  {pendingDeliverables.length > 1
+                    ? ` and ${pendingDeliverables.length - 1} more deliverable${pendingDeliverables.length - 1 === 1 ? '' : 's'} require sign-off.`
+                    : ' is ready for your approval or feedback.'}
+                </span>
+              }
+              action={
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => navigate('/portal/projects')}
+                  rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                >
+                  Review & approve
+                </Button>
+              }
+            />
+          )}
 
-          <button
-            type="button"
-            onClick={() => navigate('/portal/projects')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors shrink-0 shadow-xs ${
-              isDark
-                ? 'bg-[#FFFFFF] hover:bg-[#E4E4E7] text-[#0A0A0A]'
-                : 'bg-[#18181B] hover:bg-[#27272A] text-[#FFFFFF]'
-            }`}
-          >
-            <span>Review & approve</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          {hasOutstandingBalance && (
+            <NoticeBanner
+              tone="info"
+              title="Outstanding invoice balance"
+              message={
+                <span className="tabular-nums">
+                  You have{' '}
+                  <strong className="font-semibold text-[var(--portal-text)]">
+                    R {metrics.outstandingInvoiceTotal.toLocaleString('en-ZA')}
+                  </strong>{' '}
+                  due across {metrics.outstandingInvoiceCount || 1} open invoice
+                  {metrics.outstandingInvoiceCount === 1 ? '' : 's'}.
+                </span>
+              }
+              action={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => navigate('/portal/billing')}
+                  rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                >
+                  View billing
+                </Button>
+              }
+            />
+          )}
         </div>
       )}
 
-      {/* 2. Focused Status Bar (Website status, Open tickets, Invoices) */}
-      <div
-        className={`p-4 sm:p-5 rounded-2xl border grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 items-center transition-colors shadow-xs ${
-          isDark
-            ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]'
-            : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
-        }`}
-      >
-        {/* Website Status */}
-        <div className="flex items-center justify-between sm:justify-start gap-3">
-          <div
-            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-              isDark ? 'bg-[#1F1F23]' : 'bg-[#F4F4F5]'
-            }`}
+      {/* 2. Key Workspace Summary Cards */}
+      <section aria-label="Workspace summary" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <MetricCard
+          label="Active Projects"
+          value={metrics.activeProjectCount ?? 0}
+          hint={
+            activeProject
+              ? `Current stage: ${activeProject.stage}`
+              : 'No active builds in progress'
+          }
+          icon={<FolderGit2 className="w-4 h-4" />}
+          onClick={() => navigate('/portal/projects')}
+        />
+
+        <MetricCard
+          label="Support Requests"
+          value={
+            metrics.openTicketCount === 0
+              ? 'All resolved'
+              : `${metrics.openTicketCount} open`
+          }
+          hint="Direct AVIO CLOUD engineering desk"
+          tone={metrics.openTicketCount > 0 ? 'warning' : 'success'}
+          icon={<LifeBuoy className="w-4 h-4" />}
+          onClick={() => navigate('/portal/support')}
+        />
+
+        <MetricCard
+          label="Web Environment"
+          value={metrics.primaryDomain || metrics.websiteStatus || 'Configured'}
+          hint={
+            metrics.sslStatus
+              ? `SSL: ${metrics.sslStatus}`
+              : metrics.nextRenewalDate
+              ? `Renewal: ${metrics.nextRenewalDate}`
+              : 'Hosting & SLA status'
+          }
+          icon={<Globe className="w-4 h-4" />}
+          onClick={() => navigate('/portal/website')}
+        />
+
+        <MetricCard
+          label="Billing Balance"
+          value={
+            hasOutstandingBalance
+              ? `R ${metrics.outstandingInvoiceTotal.toLocaleString('en-ZA')}`
+              : 'Up to date'
+          }
+          hint={
+            hasOutstandingBalance
+              ? `${metrics.outstandingInvoiceCount || 1} invoice${metrics.outstandingInvoiceCount === 1 ? '' : 's'} pending payment`
+              : metrics.nextRenewalDate
+              ? `Next renewal: ${metrics.nextRenewalDate}`
+              : 'No unpaid invoices'
+          }
+          tone={hasOutstandingBalance ? 'warning' : 'success'}
+          icon={<Receipt className="w-4 h-4" />}
+          onClick={() => navigate('/portal/billing')}
+        />
+      </section>
+
+      {/* 3. Active Project Delivery Pipeline */}
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-[var(--portal-text)]">
+            Active Project Delivery
+          </h2>
+          <button
+            type="button"
+            onClick={() => navigate('/portal/projects')}
+            className="text-xs font-medium text-[var(--portal-text-secondary)] hover:text-[var(--portal-text)] inline-flex items-center gap-1 transition-colors cursor-pointer"
           >
-            <Globe className="w-4 h-4 text-[#10B981]" />
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span
-              className={`text-[11px] font-mono uppercase tracking-wider ${
-                isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'
-              }`}
-            >
-              Website
-            </span>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold truncate">
-                {metrics.primaryDomain || 'Active Environment'}
-              </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>
-            </div>
-          </div>
+            <span>All projects ({metrics.activeProjectCount ?? 0})</span>
+            <ArrowRight className="w-3 h-3" aria-hidden="true" />
+          </button>
         </div>
 
-        {/* Support Requests */}
-        <div className="flex items-center justify-between sm:justify-start gap-3 sm:border-l sm:border-inherit sm:pl-6">
-          <div
-            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-              isDark ? 'bg-[#1F1F23]' : 'bg-[#F4F4F5]'
-            }`}
-          >
-            <LifeBuoy className="w-4 h-4" />
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span
-              className={`text-[11px] font-mono uppercase tracking-wider ${
-                isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'
-              }`}
-            >
-              Support
-            </span>
-            <span className="text-xs font-semibold">
-              {metrics.openTicketCount === 0
-                ? 'All requests resolved'
-                : `${metrics.openTicketCount} request${
-                    metrics.openTicketCount === 1 ? '' : 's'
-                  } open`}
-            </span>
-          </div>
-        </div>
-
-        {/* Upcoming Renewals / Billing */}
-        <div className="flex items-center justify-between sm:justify-start gap-3 sm:border-l sm:border-inherit sm:pl-6">
-          <div
-            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-              isDark ? 'bg-[#1F1F23]' : 'bg-[#F4F4F5]'
-            }`}
-          >
-            {metrics.outstandingInvoiceTotal > 0 ? (
-              <Receipt className="w-4 h-4 text-[#F59E0B]" />
-            ) : (
-              <Calendar className="w-4 h-4" />
-            )}
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span
-              className={`text-[11px] font-mono uppercase tracking-wider ${
-                isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'
-              }`}
-            >
-              {metrics.outstandingInvoiceTotal > 0 ? 'Invoice due' : 'Service renewal'}
-            </span>
-            <span className="text-xs font-semibold truncate">
-              {metrics.outstandingInvoiceTotal > 0
-                ? `R ${metrics.outstandingInvoiceTotal.toLocaleString()} pending`
-                : metrics.nextRenewalDate || 'Managed Hosting active'}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Active Project Visual Pipeline & Active Management Services */}
-      {activeProject && (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between px-1">
-            <span
-              className={`text-xs font-mono uppercase tracking-wider font-semibold ${
-                isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'
-              }`}
-            >
-              Active Project Pipeline
-            </span>
-            <button
-              type="button"
-              onClick={() => navigate('/portal/projects')}
-              className={`text-xs font-medium hover:underline ${
-                isDark ? 'text-[#A1A1AA] hover:text-[#FFFFFF]' : 'text-[#71717A] hover:text-[#18181B]'
-              }`}
-            >
-              All projects ({metrics.activeProjectCount})
-            </button>
-          </div>
-
+        {activeProject ? (
           <ProjectPipeline
             currentStage={activeProject.stage}
             projectName={activeProject.title}
@@ -260,156 +267,145 @@ export function PortalOverview() {
             estimatedCompletion={activeProject.estimatedCompletion}
             onViewProject={() => navigate('/portal/projects')}
           />
-        </div>
-      )}
+        ) : (
+          <Card padding="none">
+            <EmptyState
+              icon={<FolderGit2 className="w-4 h-4" />}
+              title="No active development project"
+              description="Active project milestones and deliverables will appear here once an engagement begins."
+              action={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => navigate('/portal/services')}
+                >
+                  Explore services
+                </Button>
+              }
+            />
+          </Card>
+        )}
+      </section>
 
-      {/* Active Management Services Card */}
-      {managementServices.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between px-1">
-            <span
-              className={`text-xs font-mono uppercase tracking-wider font-semibold ${
-                isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'
-              }`}
-            >
-              Active Management & Systems Contracts
-            </span>
-            <button
-              type="button"
+      {/* 4. Services & Recent Activity Split */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Active Management & Systems Contracts */}
+        <Card padding="none" className="lg:col-span-7 overflow-hidden">
+          <CardHeader className="px-5 pt-5 pb-4 mb-0">
+            <div>
+              <CardTitle>Active Services & Contracts</CardTitle>
+              <CardDescription>
+                Ongoing hosting, maintenance, and systems retainers
+              </CardDescription>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => navigate('/portal/website')}
-              className={`text-xs font-medium hover:underline flex items-center gap-1 ${
-                isDark ? 'text-[#A1A1AA] hover:text-[#FFFFFF]' : 'text-[#71717A] hover:text-[#18181B]'
-              }`}
+              rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
             >
-              <span>View infrastructure</span>
-              <ArrowRight className="w-3 h-3" />
-            </button>
-          </div>
+              Manage
+            </Button>
+          </CardHeader>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {managementServices.map((svc) => (
-              <div
-                key={svc.id}
-                className={`p-5 rounded-2xl border flex flex-col justify-between gap-4 transition-colors ${
-                  isDark
-                    ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]'
-                    : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                      <h4 className="text-sm font-bold">{svc.serviceType}</h4>
+          {managementServices.length === 0 ? (
+            <EmptyState
+              icon={<Server className="w-4 h-4" />}
+              title="No active recurring services"
+              description="Managed hosting and retainer agreements linked to your account will appear here."
+              action={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => navigate('/portal/services')}
+                >
+                  Browse services
+                </Button>
+              }
+            />
+          ) : (
+            <div className="divide-y divide-[var(--portal-border)]">
+              {managementServices.map((svc) => (
+                <div
+                  key={svc.id}
+                  className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 flex flex-col gap-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs sm:text-sm font-semibold text-[var(--portal-text)]">
+                        {svc.serviceType}
+                      </span>
+                      <Badge
+                        tone={svc.serviceStatus === 'active' ? 'success' : 'warning'}
+                        size="sm"
+                      >
+                        {svc.serviceStatus.replace('_', ' ')}
+                      </Badge>
                     </div>
-                    {svc.domain && (
-                      <p className={`text-xs font-mono ${isDark ? 'text-[#A1A1AA]' : 'text-[#71717A]'}`}>
-                        {svc.domain}
-                      </p>
-                    )}
+                    <div className="flex items-center gap-2 text-xs text-[var(--portal-text-secondary)] flex-wrap">
+                      {svc.domain && <span className="font-mono">{svc.domain}</span>}
+                      {svc.domain && <span aria-hidden="true">·</span>}
+                      <span className="font-mono tabular-nums font-medium text-[var(--portal-text)]">
+                        R {(svc.agreedPriceCents / 100).toLocaleString('en-ZA')} /{svc.billingInterval}
+                      </span>
+                    </div>
                   </div>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 font-semibold uppercase">
-                    {svc.serviceStatus}
-                  </span>
-                </div>
 
-                <div className="pt-3 border-t border-inherit flex items-center justify-between">
-                  <span className="text-xs font-extrabold">
-                    R{(svc.agreedPriceCents / 100).toLocaleString()}{' '}
-                    <span className={`text-[10px] font-normal ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-                      /{svc.billingInterval}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => navigate('/portal/support')}
-                    className="text-[11px] font-semibold hover:underline"
+                    className="shrink-0 self-start sm:self-auto"
                   >
                     Request update
-                  </button>
+                  </Button>
                 </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+              ))}
+            </div>
+          )}
+        </Card>
 
-      {!activeProject && managementServices.length === 0 && (
-        <div
-          className={`p-6 rounded-2xl border text-center ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-          }`}
-        >
-          <p className="text-xs opacity-70">No active development project or management contract in progress.</p>
-        </div>
-      )}
+        {/* Recent Activity Log */}
+        <Card padding="none" className="lg:col-span-5 overflow-hidden">
+          <CardHeader className="px-5 pt-5 pb-4 mb-0">
+            <div>
+              <CardTitle>Recent Activity</CardTitle>
+              <CardDescription>Latest account, invoice, and ticket updates</CardDescription>
+            </div>
+          </CardHeader>
 
-      {/* 4. Recent Activity (Clean lightweight list, no oversized cards) */}
-      <div
-        className={`rounded-2xl border overflow-hidden transition-colors shadow-xs ${
-          isDark
-            ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]'
-            : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]'
-        }`}
-      >
-        <div className="p-4 sm:p-5 border-b border-inherit flex items-center justify-between">
-          <h3 className="text-sm font-bold tracking-tight">Recent activity</h3>
-          <span
-            className={`text-[11px] font-mono ${
-              isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'
-            }`}
-          >
-            Account log
-          </span>
-        </div>
-
-        {recentActivity.length === 0 ? (
-          <div className="p-6 text-center text-xs opacity-60">
-            No activity recorded yet.
-          </div>
-        ) : (
-          <div className="divide-y divide-inherit">
-            {recentActivity.slice(0, 5).map((act) => (
-              <div
-                key={act.id}
-                className={`p-3.5 sm:px-5 flex items-center justify-between gap-3 text-xs transition-colors ${
-                  isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
-                }`}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${
-                      isDark ? 'bg-[#27272A]' : 'bg-[#F4F4F5]'
-                    }`}
-                  >
-                    <Clock className="w-3.5 h-3.5 opacity-60" />
-                  </div>
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-semibold truncate">{act.action}</span>
-                    <span
-                      className={`text-[11px] truncate ${
-                        isDark ? 'text-[#A1A1AA]' : 'text-[#71717A]'
-                      }`}
-                    >
+          {recentActivity.length === 0 ? (
+            <EmptyState
+              icon={<Clock className="w-4 h-4" />}
+              title="No activity recorded yet"
+              description="Project updates, support replies, and billing events will appear here."
+            />
+          ) : (
+            <div className="divide-y divide-[var(--portal-border)]">
+              {recentActivity.slice(0, 6).map((act) => (
+                <div
+                  key={act.id}
+                  className="px-5 py-3.5 flex items-start justify-between gap-3"
+                >
+                  <div className="flex flex-col gap-0.5 min-w-0">
+                    <span className="text-xs font-semibold text-[var(--portal-text)] truncate">
+                      {act.action}
+                    </span>
+                    <span className="text-xs text-[var(--portal-text-secondary)] line-clamp-2 leading-snug">
                       {act.description}
                     </span>
                   </div>
+                  <span className="text-[11px] font-mono tabular-nums text-[var(--portal-text-muted)] shrink-0 whitespace-nowrap pt-0.5">
+                    {new Date(act.timestamp).toLocaleDateString('en-ZA', {
+                      month: 'short',
+                      day: 'numeric',
+                    })}
+                  </span>
                 </div>
-
-                <span
-                  className={`text-[11px] font-mono shrink-0 whitespace-nowrap ${
-                    isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'
-                  }`}
-                >
-                  {new Date(act.timestamp).toLocaleDateString('en-ZA', {
-                    month: 'short',
-                    day: 'numeric',
-                  })}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </Card>
       </div>
     </div>
   );

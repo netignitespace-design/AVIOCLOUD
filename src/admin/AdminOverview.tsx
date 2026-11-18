@@ -1,17 +1,32 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from '../router/RouterContext';
 import { usePortalAuth } from '../context/PortalAuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { fetchSessionDashboard, clearSessionDashboardCache } from '../lib/sessionDashboardCache';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorBanner,
+  MetricCard,
+  NoticeBanner,
+  SkeletonCard,
+  cn,
+} from '../components/portal-ui';
 import {
   Clock,
   Calendar,
   ArrowRight,
-  Loader2,
   AlertCircle,
   Bell,
   Share2,
   TrendingUp,
+  Users,
+  FolderGit2,
+  Globe,
+  LifeBuoy,
+  Receipt,
+  Sparkles,
 } from 'lucide-react';
 
 interface WidgetState<T = any> {
@@ -22,14 +37,18 @@ interface WidgetState<T = any> {
 
 function formatRandFromCents(cents: number | null | undefined): string {
   const val = Math.round((Number(cents) || 0) / 100);
-  return `R ${val.toLocaleString()}`;
+  return `R ${val.toLocaleString('en-ZA')}`;
 }
 
 function formatDateLabel(dateStr: string | null | undefined, fallback = 'Not scheduled'): string {
   if (!dateStr) return fallback;
   const parsed = new Date(dateStr);
   if (Number.isNaN(parsed.getTime())) return String(dateStr);
-  return parsed.toLocaleDateString();
+  return parsed.toLocaleDateString('en-ZA', {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+  });
 }
 
 function formatStatusLabel(value: string | null | undefined): string {
@@ -37,39 +56,19 @@ function formatStatusLabel(value: string | null | undefined): string {
   return String(value).replace(/_/g, ' ');
 }
 
-function WidgetErrorBanner({
-  message,
-  isDark,
-}: {
-  message?: string | null;
-  isDark: boolean;
-}) {
-  return (
-    <div
-      className={`p-4 m-3 rounded-xl border flex items-start gap-2.5 text-xs ${
-        isDark
-          ? 'bg-red-500/10 border-red-500/20 text-red-400'
-          : 'bg-red-50 border-red-200 text-red-700'
-      }`}
-      role="alert"
-    >
-      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-      <div className="min-w-0">
-        <p className="font-semibold">Unable to load this section</p>
-        {message && <p className="text-[11px] opacity-80 break-words mt-0.5">{message}</p>}
-      </div>
-    </div>
-  );
-}
-
 export function AdminOverview() {
   const { token, isLoading: authLoading } = usePortalAuth();
-  const { isDark } = useTheme();
   const { navigate } = useRouter();
 
   const [overviewData, setOverviewData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+
+  const handleRetry = useCallback(() => {
+    clearSessionDashboardCache('admin-dashboard-overview');
+    setReloadNonce((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     if (authLoading) return;
@@ -101,10 +100,14 @@ export function AdminOverview() {
           }
 
           if (!res.ok) {
-            throw new Error(payload?.error || `Failed to load administrative overview (HTTP ${res.status})`);
+            throw new Error(
+              payload?.error || `Failed to load administrative overview (HTTP ${res.status})`
+            );
           }
           if (!payload?.success || !payload?.data) {
-            throw new Error(payload?.error || 'Unexpected response format from administrative overview endpoint.');
+            throw new Error(
+              payload?.error || 'Unexpected response format from administrative overview endpoint.'
+            );
           }
           return payload;
         });
@@ -128,28 +131,35 @@ export function AdminOverview() {
     return () => {
       cancelled = true;
     };
-  }, [token, authLoading]);
+  }, [token, authLoading, reloadNonce]);
 
   if (isLoading) {
     return (
-      <div className="py-24 flex flex-col items-center justify-center gap-3 opacity-60">
-        <Loader2 className="w-6 h-6 animate-spin" />
-        <span className="text-xs font-mono uppercase tracking-wider">Loading operations...</span>
+      <div className="flex flex-col gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <SkeletonCard key={idx} rows={2} />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <SkeletonCard rows={5} />
+          <SkeletonCard rows={5} />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <SkeletonCard rows={5} />
+          <SkeletonCard rows={5} />
+        </div>
       </div>
     );
   }
 
   if (error || !overviewData) {
     return (
-      <div
-        className={`p-6 rounded-2xl border text-center max-w-md mx-auto ${
-          isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-        }`}
-        role="alert"
-      >
-        <AlertCircle className="w-6 h-6 text-[#EF4444] mx-auto mb-2" />
-        <p className="text-xs">{error || 'Failed to load administrative data.'}</p>
-      </div>
+      <ErrorBanner
+        title="Unable to load administrative overview"
+        message={error || 'Failed to load administrative data.'}
+        onRetry={handleRetry}
+      />
     );
   }
 
@@ -178,16 +188,10 @@ export function AdminOverview() {
   const adminNotifications = notificationsW?.data?.notifications || [];
   const auditActivity = notificationsW?.data?.auditActivity || [];
 
-  const cardSurface = isDark
-    ? 'bg-gradient-to-br from-[#14141A] to-[#0E0E13] border-white/[0.08]'
-    : 'bg-gradient-to-br from-[#FFFFFF] to-[#F8FAFC] border-[#E2E8F0]';
-
-  const panelSurface = `rounded-2xl border overflow-hidden shadow-xs transition-colors ${cardSurface}`;
-
   const renderMetricUnavailable = (w?: WidgetState) => (
     <span
       title={w?.error || 'Metric unavailable'}
-      className="text-xs font-mono text-red-500 flex items-center gap-1 mt-0.5"
+      className="text-xs font-mono text-rose-600 dark:text-rose-400 inline-flex items-center gap-1"
     >
       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
       <span>Unavailable</span>
@@ -196,331 +200,343 @@ export function AdminOverview() {
 
   const stageOrder = ['new', 'contacted', 'discovery', 'proposal', 'negotiation', 'won', 'lost'];
 
+  const criticalTicketsCount = Number(ticketsW?.data?.criticalTicketsCount ?? 0);
+  const newLeadsCount = Number(leadsW?.data?.newLeadsCount ?? 0);
+  const outstandingCents = Number(invoicesW?.data?.outstandingInvoiceTotalCents ?? 0);
+  const pendingFollowupsCount = followupsList.length;
+
+  const attentionItems: string[] = [];
+  if (criticalTicketsCount > 0) {
+    attentionItems.push(`${criticalTicketsCount} critical support ${criticalTicketsCount === 1 ? 'request' : 'requests'}`);
+  }
+  if (newLeadsCount > 0) {
+    attentionItems.push(`${newLeadsCount} new ${newLeadsCount === 1 ? 'lead' : 'leads'} awaiting outreach`);
+  }
+  if (pendingFollowupsCount > 0) {
+    attentionItems.push(`${pendingFollowupsCount} scheduled CRM ${pendingFollowupsCount === 1 ? 'follow-up' : 'follow-ups'}`);
+  }
+  if (outstandingCents > 0) {
+    attentionItems.push(`${formatRandFromCents(outstandingCents)} outstanding receivables`);
+  }
+
   return (
     <div className="flex flex-col gap-6">
-      {/* 1. Compact Summary Metrics */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-        {/* Clients (Active / Total) */}
-        <div className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 shadow-xs transition-colors ${cardSurface}`}>
-          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-            Active Clients
-          </span>
-          {clientsW?.status === 'error' ? (
-            renderMetricUnavailable(clientsW)
-          ) : (
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-xl font-bold">{clientsW?.data?.activeClientsCount ?? 0}</span>
-              <span className={`text-[11px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-                / {clientsW?.data?.totalClientsCount ?? 0} total
-              </span>
-            </div>
-          )}
-        </div>
-
-        {/* New Leads */}
-        <div className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 shadow-xs transition-colors ${cardSurface}`}>
-          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-            New Leads
-          </span>
-          {leadsW?.status === 'error' ? (
-            renderMetricUnavailable(leadsW)
-          ) : (
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-xl font-bold">{leadsW?.data?.newLeadsCount ?? 0}</span>
-              <span className={`text-[11px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-                / {leadsW?.data?.totalLeadsCount ?? 0} total
-              </span>
-            </div>
-          )}
-        </div>
-
-        {/* Active Projects */}
-        <div className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 shadow-xs transition-colors ${cardSurface}`}>
-          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-            Active Projects
-          </span>
-          {projectsW?.status === 'error' ? (
-            renderMetricUnavailable(projectsW)
-          ) : (
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-xl font-bold">{projectsW?.data?.activeProjectsCount ?? 0}</span>
-              <span className={`text-[11px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-                / {projectsW?.data?.totalProjectsCount ?? 0} total
-              </span>
-            </div>
-          )}
-        </div>
-
-        {/* Active Subscriptions (managedWebsitesCount) */}
-        <div className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 shadow-xs transition-colors ${cardSurface}`}>
-          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-            Subscriptions
-          </span>
-          {subscriptionsW?.status === 'error' ? (
-            renderMetricUnavailable(subscriptionsW)
-          ) : (
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-xl font-bold">{subscriptionsW?.data?.activeSubscriptionsCount ?? 0}</span>
-              <span className={`text-[11px] font-mono ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-                active
-              </span>
-            </div>
-          )}
-        </div>
-
-        {/* Support Requests */}
-        <div className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 shadow-xs transition-colors ${cardSurface}`}>
-          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-            Support Requests
-          </span>
-          {ticketsW?.status === 'error' ? (
-            renderMetricUnavailable(ticketsW)
-          ) : (
-            <div className="flex items-center gap-1.5">
-              <span className="text-xl font-bold">{ticketsW?.data?.pendingTicketsCount ?? 0}</span>
-              {(ticketsW?.data?.criticalTicketsCount ?? 0) > 0 && (
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-red-500/20 text-red-500 font-bold">
-                  {ticketsW.data.criticalTicketsCount} critical
-                </span>
+      {/* Priority Operational Summary Strip */}
+      {attentionItems.length > 0 && (
+        <NoticeBanner
+          tone={criticalTicketsCount > 0 ? 'warning' : 'info'}
+          title="Operational Priorities"
+          message={attentionItems.join(' · ')}
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              {criticalTicketsCount > 0 && (
+                <Button variant="secondary" size="sm" onClick={() => navigate('/admin/support')}>
+                  Review Support
+                </Button>
               )}
+              <Button variant="primary" size="sm" onClick={() => navigate('/admin/crm')}>
+                Open Pipeline
+              </Button>
             </div>
-          )}
-        </div>
+          }
+        />
+      )}
 
-        {/* Outstanding Invoices & Collected Payments */}
-        <div className={`p-3.5 sm:p-4 rounded-xl border flex flex-col gap-1 shadow-xs transition-colors ${cardSurface}`}>
-          <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-            Outstanding
-          </span>
-          {invoicesW?.status === 'error' ? (
-            renderMetricUnavailable(invoicesW)
-          ) : (
-            <span className="text-lg sm:text-xl font-bold truncate">
-              {formatRandFromCents(invoicesW?.data?.outstandingInvoiceTotalCents)}
-            </span>
-          )}
-          {paymentsW?.status === 'error' ? (
-            <span className="text-[10px] font-mono text-red-500">Collected: unavailable</span>
-          ) : (
-            <span className={`text-[10px] font-mono truncate ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-              Collected: {formatRandFromCents(paymentsW?.data?.collectedPaymentsTotalCents)}
-            </span>
-          )}
-        </div>
+      {/* 1. Clickable Executive KPI Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+        <MetricCard
+          label="Active Clients"
+          icon={<Users className="w-4 h-4" />}
+          value={
+            clientsW?.status === 'error'
+              ? renderMetricUnavailable(clientsW)
+              : clientsW?.data?.activeClientsCount ?? 0
+          }
+          hint={
+            clientsW?.status === 'error'
+              ? undefined
+              : `${clientsW?.data?.totalClientsCount ?? 0} total accounts`
+          }
+          onClick={() => navigate('/admin/clients')}
+        />
+
+        <MetricCard
+          label="New Leads"
+          icon={<Sparkles className="w-4 h-4" />}
+          tone={newLeadsCount > 0 ? 'accent' : 'neutral'}
+          value={
+            leadsW?.status === 'error'
+              ? renderMetricUnavailable(leadsW)
+              : leadsW?.data?.newLeadsCount ?? 0
+          }
+          hint={
+            leadsW?.status === 'error'
+              ? undefined
+              : `${leadsW?.data?.totalLeadsCount ?? 0} in pipeline`
+          }
+          onClick={() => navigate('/admin/crm')}
+        />
+
+        <MetricCard
+          label="Active Projects"
+          icon={<FolderGit2 className="w-4 h-4" />}
+          value={
+            projectsW?.status === 'error'
+              ? renderMetricUnavailable(projectsW)
+              : projectsW?.data?.activeProjectsCount ?? 0
+          }
+          hint={
+            projectsW?.status === 'error'
+              ? undefined
+              : `${projectsW?.data?.totalProjectsCount ?? 0} total projects`
+          }
+          onClick={() => navigate('/admin/projects')}
+        />
+
+        <MetricCard
+          label="Subscriptions"
+          icon={<Globe className="w-4 h-4" />}
+          value={
+            subscriptionsW?.status === 'error'
+              ? renderMetricUnavailable(subscriptionsW)
+              : subscriptionsW?.data?.activeSubscriptionsCount ?? 0
+          }
+          hint="Active services"
+          onClick={() => navigate('/admin/services')}
+        />
+
+        <MetricCard
+          label="Support Queue"
+          icon={<LifeBuoy className="w-4 h-4" />}
+          tone={criticalTicketsCount > 0 ? 'danger' : 'neutral'}
+          value={
+            ticketsW?.status === 'error'
+              ? renderMetricUnavailable(ticketsW)
+              : ticketsW?.data?.pendingTicketsCount ?? 0
+          }
+          hint={
+            criticalTicketsCount > 0 ? `${criticalTicketsCount} critical priority` : 'Open tickets'
+          }
+          onClick={() => navigate('/admin/support')}
+        />
+
+        <MetricCard
+          label="Outstanding"
+          icon={<Receipt className="w-4 h-4" />}
+          tone={outstandingCents > 0 ? 'warning' : 'success'}
+          value={
+            invoicesW?.status === 'error'
+              ? renderMetricUnavailable(invoicesW)
+              : formatRandFromCents(invoicesW?.data?.outstandingInvoiceTotalCents)
+          }
+          hint={
+            paymentsW?.status === 'error'
+              ? 'Collected: unavailable'
+              : `Collected: ${formatRandFromCents(paymentsW?.data?.collectedPaymentsTotalCents)}`
+          }
+          onClick={() => navigate('/admin/finance')}
+        />
       </div>
 
-      {/* 2. CRM Pipeline Breakdown & Affiliate Programme Summary */}
+      {/* 2. CRM Pipeline Breakdown & Affiliate Performance */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* CRM Pipeline Breakdown */}
-        <div className={panelSurface}>
-          <div className="p-4 sm:p-5 border-b border-inherit flex items-center justify-between">
+        <Card padding="none" className="overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-[var(--portal-border)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 opacity-60" />
-              <h3 className="text-sm font-bold tracking-tight">CRM Pipeline Breakdown</h3>
+              <TrendingUp className="w-4 h-4 text-[var(--portal-text-muted)]" />
+              <h2 className="text-sm font-semibold tracking-tight text-[var(--portal-text)]">
+                CRM Pipeline Breakdown
+              </h2>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate('/admin/crm')}
-              className={`text-xs hover:underline cursor-pointer ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}
-            >
+            <Button variant="ghost" size="sm" onClick={() => navigate('/admin/crm')}>
               Open pipeline
-            </button>
+            </Button>
           </div>
+
           {leadsW?.status === 'error' ? (
-            <WidgetErrorBanner message={leadsW.error} isDark={isDark} />
+            <div className="p-4">
+              <ErrorBanner message={leadsW.error || 'Failed to load pipeline widget.'} />
+            </div>
           ) : (leadsW?.data?.totalLeadsCount ?? 0) === 0 ? (
-            <div className="p-6 text-center text-xs opacity-60">No CRM leads recorded yet.</div>
+            <EmptyState
+              title="No CRM leads recorded yet"
+              description="Inbound enquiries and manually created opportunities will summarize here."
+            />
           ) : (
-            <div className="p-4 sm:p-5 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="p-5 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {stageOrder.map((stage) => (
-                <div
+                <button
                   key={stage}
-                  className={`p-2.5 rounded-xl border text-xs flex flex-col gap-0.5 ${
-                    isDark ? 'bg-[#181820] border-white/[0.06]' : 'bg-[#F8FAFC] border-[#E2E8F0]'
-                  }`}
+                  type="button"
+                  onClick={() => navigate('/admin/crm')}
+                  className="p-3 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)]/70 hover:border-[var(--portal-border-strong)] text-left flex flex-col gap-0.5 transition-colors cursor-pointer"
                 >
-                  <span className={`text-[10px] font-mono uppercase ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--portal-text-muted)]">
                     {stage}
                   </span>
-                  <span className="text-base font-bold">{pipelineBreakdown[stage] ?? 0}</span>
-                </div>
+                  <span className="text-base font-bold tabular-nums text-[var(--portal-text)]">
+                    {pipelineBreakdown[stage] ?? 0}
+                  </span>
+                </button>
               ))}
             </div>
           )}
-        </div>
+        </Card>
 
         {/* Affiliate Performance */}
-        <div className={panelSurface}>
-          <div className="p-4 sm:p-5 border-b border-inherit flex items-center justify-between">
+        <Card padding="none" className="overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-[var(--portal-border)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Share2 className="w-4 h-4 opacity-60" />
-              <h3 className="text-sm font-bold tracking-tight">Affiliate Performance</h3>
+              <Share2 className="w-4 h-4 text-[var(--portal-text-muted)]" />
+              <h2 className="text-sm font-semibold tracking-tight text-[var(--portal-text)]">
+                Affiliate Performance
+              </h2>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate('/admin/affiliates')}
-              className={`text-xs hover:underline cursor-pointer ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}
-            >
+            <Button variant="ghost" size="sm" onClick={() => navigate('/admin/affiliates')}>
               Manage partners
-            </button>
+            </Button>
           </div>
+
           {affiliatesW?.status === 'error' ? (
-            <WidgetErrorBanner message={affiliatesW.error} isDark={isDark} />
+            <div className="p-4">
+              <ErrorBanner message={affiliatesW.error || 'Failed to load affiliate metrics.'} />
+            </div>
           ) : (affiliatesW?.data?.totalAffiliatesCount ?? 0) === 0 &&
             (affiliatesW?.data?.totalReferralsCount ?? 0) === 0 ? (
-            <div className="p-6 text-center text-xs opacity-60">No affiliate partners or referrals recorded yet.</div>
+            <EmptyState
+              title="No affiliate activity recorded"
+              description="Approved partners, attributed referrals, and commission payouts will appear here."
+            />
           ) : (
-            <div className="p-4 sm:p-5 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <div
-                className={`p-2.5 rounded-xl border text-xs flex flex-col gap-0.5 ${
-                  isDark ? 'bg-[#181820] border-white/[0.06]' : 'bg-[#F8FAFC] border-[#E2E8F0]'
-                }`}
-              >
-                <span className={`text-[10px] font-mono uppercase ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
+            <div className="p-5 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="p-3 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)]/70 flex flex-col gap-0.5">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--portal-text-muted)]">
                   Approved
                 </span>
-                <span className="text-base font-bold">
+                <span className="text-base font-bold tabular-nums text-[var(--portal-text)]">
                   {affiliatesW?.data?.approvedAffiliatesCount ?? 0}
-                  <span className="text-[10px] font-mono font-normal opacity-60">
+                  <span className="text-[11px] font-mono font-normal text-[var(--portal-text-muted)]">
                     {' '}
                     / {affiliatesW?.data?.totalAffiliatesCount ?? 0}
                   </span>
                 </span>
               </div>
-              <div
-                className={`p-2.5 rounded-xl border text-xs flex flex-col gap-0.5 ${
-                  isDark ? 'bg-[#181820] border-white/[0.06]' : 'bg-[#F8FAFC] border-[#E2E8F0]'
-                }`}
-              >
-                <span className={`text-[10px] font-mono uppercase ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
+
+              <div className="p-3 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)]/70 flex flex-col gap-0.5">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--portal-text-muted)]">
                   Referrals
                 </span>
-                <span className="text-base font-bold">
+                <span className="text-base font-bold tabular-nums text-[var(--portal-text)]">
                   {affiliatesW?.data?.totalReferralsCount ?? 0}
-                  <span className="text-[10px] font-mono font-normal opacity-60">
+                  <span className="text-[11px] font-mono font-normal text-[var(--portal-text-muted)]">
                     {' '}
                     ({affiliatesW?.data?.activeClientReferralsCount ?? 0} won)
                   </span>
                 </span>
               </div>
-              <div
-                className={`p-2.5 rounded-xl border text-xs flex flex-col gap-0.5 ${
-                  isDark ? 'bg-[#181820] border-white/[0.06]' : 'bg-[#F8FAFC] border-[#E2E8F0]'
-                }`}
-              >
-                <span className={`text-[10px] font-mono uppercase ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
+
+              <div className="p-3 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)]/70 flex flex-col gap-0.5">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--portal-text-muted)]">
                   Comm. Due
                 </span>
-                <span className="text-sm font-bold truncate">
+                <span className="text-sm font-bold tabular-nums text-[var(--portal-text)] truncate">
                   {formatRandFromCents(
                     (affiliatesW?.data?.pendingCommissionsCents ?? 0) +
                       (affiliatesW?.data?.approvedCommissionsCents ?? 0)
                   )}
                 </span>
               </div>
-              <div
-                className={`p-2.5 rounded-xl border text-xs flex flex-col gap-0.5 ${
-                  isDark ? 'bg-[#181820] border-white/[0.06]' : 'bg-[#F8FAFC] border-[#E2E8F0]'
-                }`}
-              >
-                <span className={`text-[10px] font-mono uppercase ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
+
+              <div className="p-3 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)]/70 flex flex-col gap-0.5">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--portal-text-muted)]">
                   Paid Out
                 </span>
-                <span className="text-sm font-bold truncate">
+                <span className="text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400 truncate">
                   {formatRandFromCents(affiliatesW?.data?.paidCommissionsCents)}
                 </span>
               </div>
             </div>
           )}
-        </div>
+        </Card>
       </div>
 
       {/* 3. Active Projects & Support Requests */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Table: Active Projects */}
-        <div className={panelSurface}>
-          <div className="p-4 sm:p-5 border-b border-inherit flex items-center justify-between">
-            <h3 className="text-sm font-bold tracking-tight">Active Projects</h3>
-            <button
-              type="button"
-              onClick={() => navigate('/admin/projects')}
-              className={`text-xs hover:underline cursor-pointer ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}
-            >
+        {/* Active Projects */}
+        <Card padding="none" className="overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-[var(--portal-border)] flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold tracking-tight text-[var(--portal-text)]">
+              Active Projects
+            </h2>
+            <Button variant="ghost" size="sm" onClick={() => navigate('/admin/projects')}>
               View all
-            </button>
+            </Button>
           </div>
 
           {projectsW?.status === 'error' ? (
-            <WidgetErrorBanner message={projectsW.error} isDark={isDark} />
+            <div className="p-4">
+              <ErrorBanner message={projectsW.error || 'Failed to load projects.'} />
+            </div>
           ) : recentProjects.length === 0 ? (
-            <div className="p-6 text-center text-xs opacity-60">No active client projects yet.</div>
+            <EmptyState title="No active client projects yet" />
           ) : (
             <>
-              <div className="divide-y divide-inherit">
+              <div className="divide-y divide-[var(--portal-border)]">
                 {recentProjects.map((p: any) => (
                   <div
                     key={p.id}
-                    className={`p-3.5 sm:px-5 flex items-center justify-between gap-3 text-xs transition-colors ${
-                      isDark ? 'hover:bg-white/[0.04]' : 'hover:bg-white/80'
-                    }`}
+                    onClick={() => navigate('/admin/projects')}
+                    className="px-5 py-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[var(--portal-surface-subtle)]/60 transition-colors cursor-pointer"
                   >
                     <div className="flex flex-col min-w-0">
-                      <span className="font-semibold truncate">{p.title}</span>
-                      <span className={`text-[11px] ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
+                      <span className="font-semibold text-[var(--portal-text)] truncate">
+                        {p.title}
+                      </span>
+                      <span className="text-[11px] text-[var(--portal-text-secondary)] truncate">
                         {p.clientBusiness} · Target: {formatDateLabel(p.targetDeliveryDate, 'TBD')}
                       </span>
                     </div>
-                    <span
-                      className={`text-[10px] font-mono px-2 py-0.5 rounded shrink-0 ${
-                        p.stage === 'Completed'
-                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                          : isDark
-                          ? 'bg-white/10 text-[#D4D4D8]'
-                          : 'bg-[#F1F5F9] text-[#475569]'
-                      }`}
-                    >
+                    <Badge tone={p.stage === 'Completed' ? 'success' : 'neutral'} size="sm">
                       {p.stage}
-                    </span>
+                    </Badge>
                   </div>
                 ))}
               </div>
-              <div className="px-4 sm:px-5 py-2.5 border-t border-inherit flex flex-wrap gap-2">
-                {Object.entries(projectStageBreakdown)
-                  .filter(([, count]) => Number(count) > 0)
-                  .map(([stage, count]) => (
-                    <span
-                      key={stage}
-                      className={`text-[10px] font-mono px-2 py-0.5 rounded ${
-                        isDark ? 'bg-white/[0.06] text-[#A1A1AA]' : 'bg-[#F1F5F9] text-[#475569]'
-                      }`}
-                    >
-                      {stage}: {count}
-                    </span>
-                  ))}
-              </div>
+              {Object.entries(projectStageBreakdown).some(([, count]) => Number(count) > 0) && (
+                <div className="px-5 py-3 border-t border-[var(--portal-border)] bg-[var(--portal-surface-subtle)]/40 flex flex-wrap gap-2">
+                  {Object.entries(projectStageBreakdown)
+                    .filter(([, count]) => Number(count) > 0)
+                    .map(([stage, count]) => (
+                      <Badge key={stage} tone="neutral" size="sm">
+                        {stage}: {count}
+                      </Badge>
+                    ))}
+                </div>
+              )}
             </>
           )}
-        </div>
+        </Card>
 
-        {/* Table: Latest Support Requests */}
-        <div className={panelSurface}>
-          <div className="p-4 sm:p-5 border-b border-inherit flex items-center justify-between">
-            <h3 className="text-sm font-bold tracking-tight">Support Requests Needing Attention</h3>
-            <button
-              type="button"
-              onClick={() => navigate('/admin/support')}
-              className={`text-xs hover:underline cursor-pointer ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}
-            >
+        {/* Support Requests Needing Attention */}
+        <Card padding="none" className="overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-[var(--portal-border)] flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold tracking-tight text-[var(--portal-text)]">
+              Support Requests Needing Attention
+            </h2>
+            <Button variant="ghost" size="sm" onClick={() => navigate('/admin/support')}>
               View all
-            </button>
+            </Button>
           </div>
 
           {ticketsW?.status === 'error' ? (
-            <WidgetErrorBanner message={ticketsW.error} isDark={isDark} />
+            <div className="p-4">
+              <ErrorBanner message={ticketsW.error || 'Failed to load support queue.'} />
+            </div>
           ) : latestTickets.length === 0 ? (
-            <div className="p-6 text-center text-xs opacity-60">No open support tickets needing attention.</div>
+            <EmptyState title="No open support tickets needing attention" />
           ) : (
-            <div className="divide-y divide-inherit">
+            <div className="divide-y divide-[var(--portal-border)]">
               {latestTickets.map((t: any) => {
                 const prio = String(t.priority || '').toLowerCase();
                 const st = String(t.status || '').toLowerCase();
@@ -528,261 +544,274 @@ export function AdminOverview() {
                   <div
                     key={t.id}
                     onClick={() => navigate('/admin/support')}
-                    className={`p-3.5 sm:px-5 flex items-center justify-between gap-3 text-xs cursor-pointer transition-colors ${
-                      isDark ? 'hover:bg-[#1E1E22]' : 'hover:bg-[#F8F9FA]'
-                    }`}
+                    className="px-5 py-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[var(--portal-surface-subtle)]/60 transition-colors cursor-pointer"
                   >
                     <div className="flex flex-col min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-[10px] opacity-70">#{t.shortRef}</span>
-                        <span className="font-semibold truncate">{t.subject}</span>
+                        <span className="font-mono text-[11px] text-[var(--portal-text-muted)]">
+                          #{t.shortRef}
+                        </span>
+                        <span className="font-semibold text-[var(--portal-text)] truncate">
+                          {t.subject}
+                        </span>
                       </div>
-                      <span className={`text-[11px] ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
+                      <span className="text-[11px] text-[var(--portal-text-secondary)] truncate">
                         {t.clientBusiness} · {t.category}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`text-[9px] font-mono uppercase px-1.5 py-0.2 rounded font-semibold ${
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Badge
+                        tone={
                           prio === 'critical'
-                            ? 'bg-red-500/20 text-red-500'
+                            ? 'danger'
                             : prio === 'high'
-                            ? 'bg-amber-500/20 text-amber-500'
-                            : 'opacity-60'
-                        }`}
+                            ? 'warning'
+                            : 'neutral'
+                        }
+                        size="sm"
                       >
                         {t.priority}
-                      </span>
-                      <span
-                        className={`text-[9px] font-mono uppercase px-1.5 py-0.2 rounded ${
-                          st === 'resolved' || st === 'closed'
-                            ? 'bg-emerald-500/15 text-emerald-500'
-                            : 'bg-blue-500/15 text-blue-500'
-                        }`}
+                      </Badge>
+                      <Badge
+                        tone={st === 'resolved' || st === 'closed' ? 'success' : 'info'}
+                        size="sm"
                       >
                         {formatStatusLabel(t.status)}
-                      </span>
+                      </Badge>
                     </div>
                   </div>
                 );
               })}
             </div>
           )}
-        </div>
+        </Card>
       </div>
 
-      {/* 4. Real Inquiries & Lead Inbound Activity */}
-      <div className={panelSurface}>
-        <div className="p-4 sm:p-5 border-b border-inherit flex items-center justify-between">
+      {/* 4. Recent Inquiries & Inbound Leads */}
+      <Card padding="none" className="overflow-hidden">
+        <div className="px-5 py-4 border-b border-[var(--portal-border)] flex items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold tracking-tight">Recent Inquiries & Inbound Leads</h3>
-            <p className={`text-[11px] ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-              Latest submissions received in management_leads
+            <h2 className="text-sm font-semibold tracking-tight text-[var(--portal-text)]">
+              Recent Inquiries & Inbound Leads
+            </h2>
+            <p className="text-xs text-[var(--portal-text-secondary)] mt-0.5">
+              Latest submissions received across the commercial pipeline
             </p>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
+            rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
             onClick={() => navigate('/admin/crm')}
-            className={`text-xs hover:underline flex items-center gap-1 font-medium cursor-pointer ${
-              isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'
-            }`}
           >
-            Manage leads <ArrowRight className="w-3 h-3" />
-          </button>
+            Manage leads
+          </Button>
         </div>
 
         {leadsW?.status === 'error' ? (
-          <WidgetErrorBanner message={leadsW.error} isDark={isDark} />
+          <div className="p-4">
+            <ErrorBanner message={leadsW.error || 'Failed to load recent inquiries.'} />
+          </div>
         ) : recentLeads.length === 0 ? (
-          <div className="p-6 text-center text-xs opacity-60">No recent inquiries recorded yet.</div>
+          <EmptyState title="No recent inquiries recorded yet" />
         ) : (
-          <div className="divide-y divide-inherit">
+          <div className="divide-y divide-[var(--portal-border)]">
             {recentLeads.map((act: any) => (
               <div
                 key={act.id}
                 onClick={() => navigate('/admin/crm')}
-                className={`p-3.5 sm:px-5 flex items-center justify-between gap-3 text-xs cursor-pointer transition-colors ${
-                  isDark ? 'hover:bg-white/[0.04]' : 'hover:bg-white/80'
-                }`}
+                className="px-5 py-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[var(--portal-surface-subtle)]/60 transition-colors cursor-pointer"
               >
-                <div className="flex flex-col min-w-0">
-                  <span className="font-semibold truncate">{act.description}</span>
-                  <span className={`text-[11px] ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
-                    {act.actorName} ({act.email}) · Source: {act.leadSource} · Stage: {act.pipelineStage}
+                <div className="flex flex-col min-w-0 gap-0.5">
+                  <span className="font-semibold text-[var(--portal-text)] truncate">
+                    {act.description}
+                  </span>
+                  <span className="text-[11px] text-[var(--portal-text-secondary)] truncate">
+                    {act.actorName} ({act.email}) · Source: {act.leadSource} · Stage:{' '}
+                    {act.pipelineStage}
                   </span>
                 </div>
-                <span className="text-[10px] font-mono shrink-0 opacity-70">
+                <span className="text-[11px] font-mono tabular-nums text-[var(--portal-text-muted)] shrink-0">
                   {formatDateLabel(act.timestamp, 'Recent')}
                 </span>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </Card>
 
       {/* 5. Project Deliverables & Upcoming CRM Follow-ups */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Deliverables Due Soon */}
-        <div
-          className={`rounded-2xl border p-5 flex flex-col gap-3 shadow-xs transition-colors ${cardSurface}`}
-        >
-          <div className="flex items-center justify-between pb-2 border-b border-inherit">
-            <h3 className="text-sm font-bold tracking-tight">Project Deliverables Due</h3>
-            <Clock className="w-4 h-4 opacity-50" />
+        <Card padding="none" className="overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-[var(--portal-border)] flex items-center justify-between">
+            <h2 className="text-sm font-semibold tracking-tight text-[var(--portal-text)]">
+              Project Deliverables Due
+            </h2>
+            <Clock className="w-4 h-4 text-[var(--portal-text-muted)]" />
           </div>
 
           {deliverablesW?.status === 'error' ? (
-            <WidgetErrorBanner message={deliverablesW.error} isDark={isDark} />
+            <div className="p-4">
+              <ErrorBanner message={deliverablesW.error || 'Failed to load deliverables.'} />
+            </div>
           ) : deliverablesList.length === 0 ? (
-            <p className="text-xs opacity-60 py-4 text-center">No pending project deliverables.</p>
+            <EmptyState title="No pending project deliverables" />
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-[var(--portal-border)]">
               {deliverablesList.map((task: any) => (
                 <div
                   key={task.id}
-                  className={`p-3 rounded-xl border flex items-center justify-between text-xs transition-colors ${
-                    isDark ? 'bg-[#181820] border-white/[0.06]' : 'bg-[#F1F5F9] border-[#E2E8F0]'
-                  }`}
+                  onClick={() => navigate('/admin/projects')}
+                  className="px-5 py-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[var(--portal-surface-subtle)]/60 transition-colors cursor-pointer"
                 >
                   <div className="flex flex-col min-w-0">
-                    <span className="font-semibold truncate">{task.milestoneTitle}</span>
-                    <span className={`text-[11px] truncate ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
+                    <span className="font-semibold text-[var(--portal-text)] truncate">
+                      {task.milestoneTitle}
+                    </span>
+                    <span className="text-[11px] text-[var(--portal-text-secondary)] truncate">
                       {task.projectTitle} · {formatStatusLabel(task.status)}
                     </span>
                   </div>
-                  <span className="text-[11px] font-mono shrink-0 pl-2 opacity-80">
+                  <span className="text-[11px] font-mono tabular-nums text-[var(--portal-text-muted)] shrink-0">
                     {formatDateLabel(task.dueDate, 'No due date')}
                   </span>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </Card>
 
         {/* Upcoming CRM Follow-ups */}
-        <div
-          className={`rounded-2xl border p-5 flex flex-col gap-3 shadow-xs transition-colors ${cardSurface}`}
-        >
-          <div className="flex items-center justify-between pb-2 border-b border-inherit">
-            <h3 className="text-sm font-bold tracking-tight">Upcoming CRM Follow-ups</h3>
-            <button
-              type="button"
-              onClick={() => navigate('/admin/followups')}
-              className={`text-xs hover:underline cursor-pointer ${isDark ? 'text-[#A1A1AA]' : 'text-[#64748B]'}`}
-            >
+        <Card padding="none" className="overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-[var(--portal-border)] flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold tracking-tight text-[var(--portal-text)]">
+              Upcoming CRM Follow-ups
+            </h2>
+            <Button variant="ghost" size="sm" onClick={() => navigate('/admin/followups')}>
               View all
-            </button>
+            </Button>
           </div>
 
           {followupsW?.status === 'error' ? (
-            <WidgetErrorBanner message={followupsW.error} isDark={isDark} />
+            <div className="p-4">
+              <ErrorBanner message={followupsW.error || 'Failed to load CRM follow-ups.'} />
+            </div>
           ) : followupsList.length === 0 ? (
-            <p className="text-xs opacity-60 py-4 text-center">No pending CRM follow-ups scheduled.</p>
+            <EmptyState title="No pending CRM follow-ups scheduled" />
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-[var(--portal-border)]">
               {followupsList.map((item: any) => (
                 <div
                   key={item.id}
-                  onClick={() => navigate(`/admin/followups?followupId=${encodeURIComponent(item.id)}`)}
-                  className={`p-3 rounded-xl border flex items-center justify-between text-xs transition-colors cursor-pointer ${
-                    isDark ? 'bg-[#181820] border-white/[0.06] hover:border-blue-500/40' : 'bg-[#F1F5F9] border-[#E2E8F0] hover:border-blue-500/40'
-                  }`}
+                  onClick={() =>
+                    navigate(`/admin/followups?followupId=${encodeURIComponent(item.id)}`)
+                  }
+                  className="px-5 py-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[var(--portal-surface-subtle)]/60 transition-colors cursor-pointer"
                 >
                   <div className="flex flex-col min-w-0">
-                    <span className="font-semibold truncate">
+                    <span className="font-semibold text-[var(--portal-text)] truncate">
                       {item.leadName} ({item.followupType})
                     </span>
-                    <span className={`text-[11px] truncate ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
+                    <span className="text-[11px] text-[var(--portal-text-secondary)] truncate">
                       {item.notes || 'Scheduled follow-up'}
                     </span>
                   </div>
-                  <span className="text-[11px] font-mono shrink-0 pl-2 opacity-80">
+                  <span className="text-[11px] font-mono tabular-nums text-[var(--portal-text-muted)] shrink-0">
                     {formatDateLabel(item.scheduledAt)}
                   </span>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </Card>
       </div>
 
       {/* 6. Hosting Renewals & Admin Notifications / Audit Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Upcoming Renewals */}
-        <div
-          className={`rounded-2xl border p-5 flex flex-col gap-3 shadow-xs transition-colors ${cardSurface}`}
-        >
-          <div className="flex items-center justify-between pb-2 border-b border-inherit">
-            <h3 className="text-sm font-bold tracking-tight">Hosting & Subscription Renewals</h3>
-            <Calendar className="w-4 h-4 opacity-50" />
+        <Card padding="none" className="overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-[var(--portal-border)] flex items-center justify-between">
+            <h2 className="text-sm font-semibold tracking-tight text-[var(--portal-text)]">
+              Hosting & Subscription Renewals
+            </h2>
+            <Calendar className="w-4 h-4 text-[var(--portal-text-muted)]" />
           </div>
 
           {subscriptionsW?.status === 'error' ? (
-            <WidgetErrorBanner message={subscriptionsW.error} isDark={isDark} />
+            <div className="p-4">
+              <ErrorBanner message={subscriptionsW.error || 'Failed to load renewals.'} />
+            </div>
           ) : upcomingRenewals.length === 0 ? (
-            <p className="text-xs opacity-60 py-4 text-center">No active subscriptions or upcoming renewals.</p>
+            <EmptyState title="No active subscriptions or upcoming renewals" />
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-[var(--portal-border)]">
               {upcomingRenewals.map((item: any) => (
                 <div
                   key={item.id}
-                  className={`p-3 rounded-xl border flex items-center justify-between text-xs transition-colors ${
-                    isDark ? 'bg-[#181820] border-white/[0.06]' : 'bg-[#F1F5F9] border-[#E2E8F0]'
-                  }`}
+                  onClick={() => navigate('/admin/services')}
+                  className="px-5 py-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[var(--portal-surface-subtle)]/60 transition-colors cursor-pointer"
                 >
                   <div className="flex flex-col min-w-0">
-                    <span className="font-semibold truncate">{item.domain || item.serviceType}</span>
-                    <span className={`text-[11px] truncate ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
+                    <span className="font-semibold text-[var(--portal-text)] truncate">
+                      {item.domain || item.serviceType}
+                    </span>
+                    <span className="text-[11px] text-[var(--portal-text-secondary)] truncate">
                       {item.clientName} · {item.serviceType} ({item.billingInterval})
                     </span>
                   </div>
-                  <span className="text-[11px] font-mono shrink-0 pl-2 opacity-80">
+                  <span className="text-[11px] font-mono tabular-nums text-[var(--portal-text-muted)] shrink-0">
                     {formatDateLabel(item.renewalDate, 'Active')}
                   </span>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </Card>
 
         {/* Notifications & Audit Activity */}
-        <div
-          className={`rounded-2xl border p-5 flex flex-col gap-3 shadow-xs transition-colors ${cardSurface}`}
-        >
-          <div className="flex items-center justify-between pb-2 border-b border-inherit">
+        <Card padding="none" className="overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-[var(--portal-border)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold tracking-tight">Notifications & Activity</h3>
+              <h2 className="text-sm font-semibold tracking-tight text-[var(--portal-text)]">
+                Notifications & Activity
+              </h2>
               {notificationsW?.status === 'ok' &&
                 (notificationsW?.data?.unreadNotificationsCount ?? 0) > 0 && (
-                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-blue-500/15 text-blue-500 font-bold">
+                  <Badge tone="accent" size="sm">
                     {notificationsW.data.unreadNotificationsCount} unread
-                  </span>
+                  </Badge>
                 )}
             </div>
-            <Bell className="w-4 h-4 opacity-50" />
+            <Bell className="w-4 h-4 text-[var(--portal-text-muted)]" />
           </div>
 
           {notificationsW?.status === 'error' ? (
-            <WidgetErrorBanner message={notificationsW.error} isDark={isDark} />
+            <div className="p-4">
+              <ErrorBanner message={notificationsW.error || 'Failed to load activity feed.'} />
+            </div>
           ) : adminNotifications.length === 0 && auditActivity.length === 0 ? (
-            <p className="text-xs opacity-60 py-4 text-center">No recent notifications or audit activity.</p>
+            <EmptyState title="No recent notifications or audit activity" />
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-[var(--portal-border)]">
               {adminNotifications.slice(0, 3).map((n: any) => (
                 <div
                   key={`notif-${n.id}`}
-                  className={`p-3 rounded-xl border flex items-center justify-between text-xs transition-colors ${
-                    isDark ? 'bg-[#181820] border-white/[0.06]' : 'bg-[#F1F5F9] border-[#E2E8F0]'
-                  }`}
+                  className={cn(
+                    'px-5 py-3.5 flex items-center justify-between gap-3 text-xs',
+                    !n.read && !n.is_read && 'bg-[var(--portal-surface-subtle)]/40'
+                  )}
                 >
                   <div className="flex flex-col min-w-0">
-                    <span className="font-semibold truncate">{n.title}</span>
-                    <span className={`text-[11px] truncate ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
+                    <span className="font-semibold text-[var(--portal-text)] truncate">
+                      {n.title}
+                    </span>
+                    <span className="text-[11px] text-[var(--portal-text-secondary)] truncate">
                       {n.message}
                     </span>
                   </div>
-                  <span className="text-[11px] font-mono shrink-0 pl-2 opacity-80">
+                  <span className="text-[11px] font-mono tabular-nums text-[var(--portal-text-muted)] shrink-0">
                     {formatDateLabel(n.created_at)}
                   </span>
                 </div>
@@ -790,24 +819,24 @@ export function AdminOverview() {
               {auditActivity.slice(0, 3).map((log: any) => (
                 <div
                   key={`audit-${log.id}`}
-                  className={`p-3 rounded-xl border flex items-center justify-between text-xs transition-colors ${
-                    isDark ? 'bg-[#181820] border-white/[0.06]' : 'bg-[#F1F5F9] border-[#E2E8F0]'
-                  }`}
+                  className="px-5 py-3.5 flex items-center justify-between gap-3 text-xs"
                 >
                   <div className="flex flex-col min-w-0">
-                    <span className="font-semibold truncate">{log.action}</span>
-                    <span className={`text-[11px] truncate ${isDark ? 'text-[#71717A]' : 'text-[#64748B]'}`}>
+                    <span className="font-semibold text-[var(--portal-text)] truncate">
+                      {log.action}
+                    </span>
+                    <span className="text-[11px] text-[var(--portal-text-secondary)] truncate">
                       {log.actor_name} · {log.description}
                     </span>
                   </div>
-                  <span className="text-[11px] font-mono shrink-0 pl-2 opacity-80">
+                  <span className="text-[11px] font-mono tabular-nums text-[var(--portal-text-muted)] shrink-0">
                     {formatDateLabel(log.created_at)}
                   </span>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </Card>
       </div>
     </div>
   );

@@ -1,388 +1,397 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from '../../router/RouterContext';
 import { usePortalAuth } from '../../context/PortalAuthContext';
-import { useTheme } from '../../context/ThemeContext';
 import { ClientWebsite, ClientManagementService } from '../types';
 import {
-  Globe,
-  ShieldCheck,
-  Server,
-  Calendar,
-  ExternalLink,
-  LifeBuoy,
-  Database,
-  Loader2,
-  Info,
-  CheckCircle2,
-  Clock,
-  Cpu,
-  Layers,
-  ArrowRight
-} from 'lucide-react';
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  Badge,
+  Button,
+  Select,
+  Field,
+  NoticeBanner,
+  ErrorBanner,
+  EmptyState,
+  SkeletonCard,
+} from '../../components/portal-ui';
+import { Server, ExternalLink, LifeBuoy } from 'lucide-react';
 
 export function PortalWebsite() {
   const { token } = usePortalAuth();
-  const { isDark } = useTheme();
   const { navigate } = useRouter();
 
   const [websites, setWebsites] = useState<ClientWebsite[]>([]);
   const [services, setServices] = useState<ClientManagementService[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const loadData = useCallback(async () => {
+    if (!token) return;
+    try {
+      setIsLoading(true);
+      setError(null);
+      const [websitesRes, servicesRes] = await Promise.all([
+        fetch('/api/portal/websites', { headers: { Authorization: `Bearer ${token}` } }),
+        fetch('/api/portal/services', { headers: { Authorization: `Bearer ${token}` } }),
+      ]);
+
+      if (!websitesRes.ok && !servicesRes.ok) {
+        throw new Error('Failed to load infrastructure and management services.');
+      }
+
+      if (websitesRes.ok) {
+        const wJson = await websitesRes.json();
+        if (wJson.success && Array.isArray(wJson.websites)) {
+          setWebsites(wJson.websites);
+        }
+      }
+
+      if (servicesRes.ok) {
+        const sJson = await servicesRes.json();
+        if (sJson.success && Array.isArray(sJson.services)) {
+          setServices(sJson.services);
+        }
+      }
+    } catch (err: any) {
+      setError(err.message || 'Error loading infrastructure & management data');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [token]);
 
   useEffect(() => {
-    if (!token) return;
-
-    async function loadData() {
-      try {
-        setIsLoading(true);
-        const [websitesRes, servicesRes] = await Promise.all([
-          fetch('/api/portal/websites', { headers: { Authorization: `Bearer ${token}` } }),
-          fetch('/api/portal/services', { headers: { Authorization: `Bearer ${token}` } }),
-        ]);
-
-        if (websitesRes.ok) {
-          const wJson = await websitesRes.json();
-          if (wJson.success && Array.isArray(wJson.websites)) {
-            setWebsites(wJson.websites);
-          }
-        }
-
-        if (servicesRes.ok) {
-          const sJson = await servicesRes.json();
-          if (sJson.success && Array.isArray(sJson.services)) {
-            setServices(sJson.services);
-          }
-        }
-      } catch (err: any) {
-        setError(err.message || 'Error loading infrastructure & management data');
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
     loadData();
-  }, [token]);
+  }, [loadData, reloadKey]);
 
   if (isLoading) {
     return (
-      <div className="py-24 flex flex-col items-center justify-center gap-3 opacity-60">
-        <Loader2 className="w-6 h-6 animate-spin text-[#171717] dark:text-[#F5F5F5]" />
-        <span className="text-xs font-mono uppercase tracking-wider text-[#666666] dark:text-[#A3A3A3]">
-          Loading management services...
-        </span>
+      <div className="flex flex-col gap-6">
+        <SkeletonCard rows={3} />
+        <SkeletonCard rows={5} />
+        <SkeletonCard rows={5} />
       </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <ErrorBanner
+        title="Unable to load website & management data"
+        message={error}
+        onRetry={() => setReloadKey((k) => k + 1)}
+      />
     );
   }
 
   const hasAnyData = websites.length > 0 || services.length > 0;
 
-  if (error || !hasAnyData) {
+  if (!hasAnyData) {
     return (
-      <div
-        className={`p-10 rounded-3xl border text-center max-w-lg mx-auto ${
-          isDark ? 'bg-[#141414] border-[#303030]' : 'bg-[#FFFFFF] border-[#E2E2E2]'
-        }`}
-      >
-        <Server className="w-10 h-10 mx-auto mb-4 text-[#858585] dark:text-[#737373]" />
-        <h3 className="text-base font-bold text-[#171717] dark:text-[#F5F5F5] mb-1.5">
-          No active management services yet
-        </h3>
-        <p className={`text-xs mb-6 max-w-sm mx-auto leading-relaxed ${isDark ? 'text-[#A3A3A3]' : 'text-[#666666]'}`}>
-          When your website or custom systems management contract is activated, monitoring, security updates, and SLAs will appear here.
-        </p>
-        <div className="flex flex-col gap-3">
-          <ServiceRequestPanel />
-          <button
-            type="button"
-            onClick={() => navigate('/portal/support')}
-            className="w-full px-5 py-2.5 rounded-xl border border-[#E2E2E2] dark:border-[#303030] hover:bg-[#FAFAFA] dark:hover:bg-[#202020] text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] transition-colors cursor-pointer"
-          >
-            Contact Engineering
-          </button>
-        </div>
+      <div className="flex flex-col gap-6">
+        <Card padding="none">
+          <EmptyState
+            icon={<Server className="w-5 h-5" />}
+            title="No active management services yet"
+            description="When your website or custom systems management contract is activated, monitoring, security updates, and SLAs will appear here."
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => navigate('/portal/support')}
+              >
+                Contact Engineering
+              </Button>
+            }
+          />
+        </Card>
+        <ServiceRequestPanel />
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      {/* Verified Notice */}
-      <div
-        className={`p-4 rounded-2xl border text-xs flex items-center justify-between gap-4 ${
-          isDark
-            ? 'bg-[#141414] border-[#303030] text-[#A3A3A3]'
-            : 'bg-[#FFFFFF] border-[#E2E2E2] text-[#666666]'
-        }`}
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
-          <span>Active SLAs & infrastructure monitored continuously by AVIO CLOUD engineering.</span>
-        </div>
-        <button
-          onClick={() => navigate('/portal/support')}
-          className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F5F5F5] hover:underline shrink-0"
-        >
-          Request Update
-        </button>
-      </div>
+    <div className="flex flex-col gap-7">
+      {/* Operational Overview Notice */}
+      <NoticeBanner
+        tone="info"
+        message="Active SLAs and managed environments are overseen by AVIO CLOUD engineering."
+        action={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => navigate('/portal/support')}
+          >
+            Request Update
+          </Button>
+        }
+      />
 
-      <ServiceRequestPanel />
-
-      {/* ACTIVE MANAGEMENT CONTRACTS / RETAINERS */}
-      {services.length > 0 && (
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
+      {/* Managed Web Environments */}
+      {websites.length > 0 && (
+        <section className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
-              <h2 className="text-base font-bold text-[#171717] dark:text-[#F5F5F5]">
+              <h2 className="text-sm sm:text-base font-semibold text-[var(--portal-text)]">
+                Managed Web Environments
+              </h2>
+              <p className="text-xs text-[var(--portal-text-secondary)]">
+                Production domains, SSL verification, backups, and runtime specifications
+              </p>
+            </div>
+            <Badge tone="neutral" size="sm">
+              {websites.length} domain{websites.length === 1 ? '' : 's'}
+            </Badge>
+          </div>
+
+          <div className="flex flex-col gap-4">
+            {websites.map((site) => (
+              <Card key={site.id} padding="none" className="overflow-hidden">
+                {/* Header */}
+                <div className="p-5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--portal-border)]">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <h3 className="text-base font-semibold text-[var(--portal-text)] truncate">
+                        {site.domain}
+                      </h3>
+                      <Badge
+                        tone={
+                          site.status === 'Active'
+                            ? 'success'
+                            : site.status === 'Under Maintenance'
+                            ? 'warning'
+                            : 'info'
+                        }
+                        size="sm"
+                      >
+                        {site.status}
+                      </Badge>
+                    </div>
+                    <span className="text-xs text-[var(--portal-text-secondary)]">
+                      {site.websiteName}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    <a
+                      href={site.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] hover:bg-[var(--portal-surface-hover)] hover:border-[var(--portal-border-strong)] transition-colors whitespace-nowrap"
+                    >
+                      <span>Visit site</span>
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      leftIcon={<LifeBuoy className="w-3.5 h-3.5" />}
+                      onClick={() => navigate('/portal/support')}
+                    >
+                      Request update
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Hairline-divided Specification Strip */}
+                <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--portal-border)] border-b border-[var(--portal-border)]">
+                  <div className="px-5 py-3.5 flex flex-col gap-1">
+                    <dt className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                      Hosting Plan
+                    </dt>
+                    <dd className="text-xs font-semibold text-[var(--portal-text)]">
+                      {site.hostingPlan}
+                    </dd>
+                  </div>
+
+                  <div className="px-5 py-3.5 flex flex-col gap-1">
+                    <dt className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                      SSL Encryption
+                    </dt>
+                    <dd
+                      className={`text-xs font-semibold ${
+                        site.sslStatus === 'Active & Verified'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : site.sslStatus === 'Expiring Soon'
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-[var(--portal-text)]'
+                      }`}
+                    >
+                      {site.sslStatus}
+                    </dd>
+                  </div>
+
+                  <div className="px-5 py-3.5 flex flex-col gap-1">
+                    <dt className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                      Backups
+                    </dt>
+                    <dd className="text-xs font-semibold text-[var(--portal-text)]">
+                      {site.backupFrequency}
+                    </dd>
+                  </div>
+
+                  <div className="px-5 py-3.5 flex flex-col gap-1">
+                    <dt className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
+                      Next Renewal
+                    </dt>
+                    <dd className="text-xs font-semibold font-mono tabular-nums text-[var(--portal-text)]">
+                      {site.nextRenewalDate}
+                    </dd>
+                  </div>
+                </dl>
+
+                {/* Maintenance Notes Footer */}
+                <div className="px-5 sm:px-6 py-4 bg-[var(--portal-surface-subtle)]/50 flex flex-col gap-1 text-xs">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="font-semibold text-[var(--portal-text)]">
+                      Maintenance status
+                    </span>
+                    <span className="font-mono text-[11px] text-[var(--portal-text-muted)]">
+                      Runtime: {site.phpOrRuntimeVersion}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--portal-text-secondary)] leading-relaxed">
+                    {site.maintenanceNotes}
+                  </p>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Active Management & Systems Contracts */}
+      {services.length > 0 && (
+        <section className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <h2 className="text-sm sm:text-base font-semibold text-[var(--portal-text)]">
                 Active Management & Systems Contracts
               </h2>
-              <p className="text-xs text-[#666666] dark:text-[#A3A3A3]">
+              <p className="text-xs text-[var(--portal-text-secondary)]">
                 Retainer subscriptions and technical stewardship agreements
               </p>
             </div>
-            <span className="text-xs font-mono px-2.5 py-1 rounded-lg bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-[#666666] dark:text-[#A3A3A3]">
+            <Badge tone="neutral" size="sm">
               {services.length} active service{services.length === 1 ? '' : 's'}
-            </span>
+            </Badge>
           </div>
 
-          <div className="grid grid-cols-1 gap-5">
+          <div className="flex flex-col gap-4">
             {services.map((service) => (
-              <div
-                key={service.id}
-                className={`p-6 sm:p-7 rounded-3xl border transition-all ${
-                  isDark ? 'bg-[#141414] border-[#303030]' : 'bg-[#FFFFFF] border-[#E2E2E2]'
-                }`}
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#E2E2E2] dark:border-[#303030]">
-                  <div className="space-y-1">
+              <Card key={service.id} padding="none" className="overflow-hidden">
+                <div className="p-5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--portal-border)]">
+                  <div className="flex flex-col gap-1 min-w-0">
                     <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                      <h3 className="text-lg font-bold text-[#171717] dark:text-[#F5F5F5]">
+                      <h3 className="text-base font-semibold text-[var(--portal-text)]">
                         {service.serviceType}
                       </h3>
-                      <span
-                        className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full font-semibold uppercase tracking-wider ${
-                          service.serviceStatus === 'active'
-                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                            : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
-                        }`}
+                      <Badge
+                        tone={service.serviceStatus === 'active' ? 'success' : 'warning'}
+                        size="sm"
                       >
                         {service.serviceStatus.replace('_', ' ')}
-                      </span>
+                      </Badge>
                     </div>
                     {service.domain && (
-                      <p className="text-xs font-mono text-[#666666] dark:text-[#A3A3A3]">
-                        Target domain: <span className="font-semibold text-[#171717] dark:text-[#F5F5F5]">{service.domain}</span>
-                      </p>
+                      <span className="text-xs text-[var(--portal-text-secondary)]">
+                        Target domain:{' '}
+                        <span className="font-mono font-medium text-[var(--portal-text)]">
+                          {service.domain}
+                        </span>
+                      </span>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3 shrink-0">
-                    <div className="text-right">
-                      <span className="text-[10px] font-mono uppercase tracking-wider block text-[#858585] dark:text-[#737373]">
+                  <div className="flex items-center gap-4 shrink-0 flex-wrap">
+                    <div className="sm:text-right">
+                      <span className="text-[11px] uppercase tracking-wider text-[var(--portal-text-muted)] block">
                         Agreed Rate
                       </span>
-                      <span className="text-base font-extrabold text-[#171717] dark:text-[#F5F5F5]">
-                        R{(service.agreedPriceCents / 100).toLocaleString()}{' '}
-                        <span className="text-xs font-normal text-[#858585] dark:text-[#737373]">
+                      <span className="text-sm sm:text-base font-semibold font-mono tabular-nums text-[var(--portal-text)]">
+                        R {(service.agreedPriceCents / 100).toLocaleString('en-ZA')}{' '}
+                        <span className="text-xs font-sans font-normal text-[var(--portal-text-muted)]">
                           /{service.billingInterval}
                         </span>
                       </span>
                     </div>
 
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => navigate('/portal/support')}
-                      className="px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-black hover:opacity-90 transition-opacity"
                     >
                       Request Support
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
-                {/* Specs row */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-5">
-                  <div className="p-3.5 rounded-2xl bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030]">
-                    <span className="text-[10px] font-mono uppercase tracking-wider block text-[#858585] dark:text-[#737373]">
+                <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--portal-border)]">
+                  <div className="px-5 py-3.5 flex flex-col gap-1">
+                    <dt className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
                       Billing Cycle
-                    </span>
-                    <span className="text-xs font-semibold capitalize text-[#171717] dark:text-[#F5F5F5]">
+                    </dt>
+                    <dd className="text-xs font-semibold capitalize text-[var(--portal-text)]">
                       {service.billingInterval}
-                    </span>
+                    </dd>
                   </div>
 
-                  <div className="p-3.5 rounded-2xl bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030]">
-                    <span className="text-[10px] font-mono uppercase tracking-wider block text-[#858585] dark:text-[#737373]">
+                  <div className="px-5 py-3.5 flex flex-col gap-1">
+                    <dt className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
                       Start Date
-                    </span>
-                    <span className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                      {service.startDate ? new Date(service.startDate).toLocaleDateString() : 'Active'}
-                    </span>
+                    </dt>
+                    <dd className="text-xs font-semibold font-mono tabular-nums text-[var(--portal-text)]">
+                      {service.startDate
+                        ? new Date(service.startDate).toLocaleDateString('en-ZA')
+                        : 'Active'}
+                    </dd>
                   </div>
 
-                  <div className="p-3.5 rounded-2xl bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030]">
-                    <span className="text-[10px] font-mono uppercase tracking-wider block text-[#858585] dark:text-[#737373]">
+                  <div className="px-5 py-3.5 flex flex-col gap-1">
+                    <dt className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
                       Coverage SLA
-                    </span>
-                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                    </dt>
+                    <dd className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                       Standard AVIO SLA
-                    </span>
+                    </dd>
                   </div>
 
-                  <div className="p-3.5 rounded-2xl bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030]">
-                    <span className="text-[10px] font-mono uppercase tracking-wider block text-[#858585] dark:text-[#737373]">
+                  <div className="px-5 py-3.5 flex flex-col gap-1">
+                    <dt className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-text-muted)]">
                       Engineering Tier
-                    </span>
-                    <span className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                    </dt>
+                    <dd className="text-xs font-semibold text-[var(--portal-text)]">
                       Dedicated
-                    </span>
+                    </dd>
                   </div>
-                </div>
+                </dl>
 
                 {service.scopeNotes && (
-                  <div className="mt-4 p-4 rounded-2xl bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-xs">
-                    <span className="font-semibold block text-[#171717] dark:text-[#F5F5F5] mb-1">
-                      Agreed Service Scope:
+                  <div className="px-5 sm:px-6 py-4 border-t border-[var(--portal-border)] bg-[var(--portal-surface-subtle)]/50 text-xs">
+                    <span className="font-semibold text-[var(--portal-text)] block mb-1">
+                      Agreed Service Scope
                     </span>
-                    <p className="text-[#666666] dark:text-[#A3A3A3] leading-relaxed">
+                    <p className="text-[var(--portal-text-secondary)] leading-relaxed">
                       {service.scopeNotes}
                     </p>
                   </div>
                 )}
-              </div>
+              </Card>
             ))}
           </div>
         </section>
       )}
 
-      {/* MANAGED WEBSITES LIST (if any exist) */}
-      {websites.length > 0 && (
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-bold text-[#171717] dark:text-[#F5F5F5]">
-                Managed Web Environments
-              </h2>
-              <p className="text-xs text-[#666666] dark:text-[#A3A3A3]">
-                Production domains, DNS routing, and runtime instances
-              </p>
-            </div>
-            <span className="text-xs font-mono px-2.5 py-1 rounded-lg bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] text-[#666666] dark:text-[#A3A3A3]">
-              {websites.length} domain{websites.length === 1 ? '' : 's'}
-            </span>
-          </div>
-
-          <div className="space-y-6">
-            {websites.map((site) => (
-              <div
-                key={site.id}
-                className={`p-6 sm:p-7 rounded-3xl border flex flex-col gap-6 transition-colors ${
-                  isDark ? 'bg-[#141414] border-[#303030]' : 'bg-[#FFFFFF] border-[#E2E2E2]'
-                }`}
-              >
-                {/* Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#E2E2E2] dark:border-[#303030]">
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                      <h3 className="text-lg font-bold text-[#171717] dark:text-[#F5F5F5]">
-                        {site.domain}
-                      </h3>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold uppercase tracking-wider">
-                        {site.status}
-                      </span>
-                    </div>
-                    <span className={`text-xs ${isDark ? 'text-[#A3A3A3]' : 'text-[#666666]'}`}>
-                      {site.websiteName}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <a
-                      href={site.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold border border-[#E2E2E2] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#202020] text-[#171717] dark:text-[#F5F5F5] hover:opacity-80 transition-opacity"
-                    >
-                      <span>Visit site</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-
-                    <button
-                      type="button"
-                      onClick={() => navigate('/portal/support')}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-black hover:opacity-90 transition-opacity"
-                    >
-                      <LifeBuoy className="w-3 h-3" />
-                      <span>Request update</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Technical Specifications Row */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="p-3.5 rounded-2xl bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] flex flex-col gap-1">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#858585] dark:text-[#737373]">
-                      Hosting Plan
-                    </span>
-                    <span className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                      {site.hostingPlan}
-                    </span>
-                  </div>
-
-                  <div className="p-3.5 rounded-2xl bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] flex flex-col gap-1">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#858585] dark:text-[#737373]">
-                      SSL Encryption
-                    </span>
-                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                      {site.sslStatus}
-                    </span>
-                  </div>
-
-                  <div className="p-3.5 rounded-2xl bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] flex flex-col gap-1">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#858585] dark:text-[#737373]">
-                      Backups
-                    </span>
-                    <span className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                      {site.backupFrequency}
-                    </span>
-                  </div>
-
-                  <div className="p-3.5 rounded-2xl bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] flex flex-col gap-1">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#858585] dark:text-[#737373]">
-                      Renewal
-                    </span>
-                    <span className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                      {site.nextRenewalDate}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Maintenance Notes */}
-                <div className="p-4 rounded-2xl bg-[#FAFAFA] dark:bg-[#202020] border border-[#E2E2E2] dark:border-[#303030] flex flex-col gap-1.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-[#171717] dark:text-[#F5F5F5]">Maintenance status</span>
-                    <span className="font-mono text-[10px] text-[#858585] dark:text-[#737373]">
-                      Runtime: {site.phpOrRuntimeVersion}
-                    </span>
-                  </div>
-                  <p className="text-[11px] leading-relaxed text-[#666666] dark:text-[#A3A3A3]">
-                    {site.maintenanceNotes}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {/* Request Another Service */}
+      <ServiceRequestPanel />
     </div>
   );
 }
 
-
 function ServiceRequestPanel() {
-  const { isDark } = useTheme();
   const { navigate } = useRouter();
   const [service, setService] = useState('Website Design');
   const options = [
@@ -395,31 +404,42 @@ function ServiceRequestPanel() {
   ];
 
   return (
-    <section className={`p-5 sm:p-6 rounded-2xl border flex flex-col sm:flex-row sm:items-end gap-4 justify-between ${
-      isDark ? 'bg-[#172438] border-[#526984]/40' : 'bg-white border-[#E2E8F0]'
-    }`}>
-      <div className="min-w-0 flex-1">
-        <h2 className="text-sm font-bold text-[#171717] dark:text-[#F1F4F8]">Need another service?</h2>
-        <p className="text-xs mt-1 text-[#666666] dark:text-[#AAB7C7]">Choose what you need. You can submit the request without leaving your client portal.</p>
-        <label className="block text-[11px] font-semibold mt-4 mb-1.5 text-[#52525B] dark:text-[#AAB7C7]" htmlFor="portal-service-request">Select a service</label>
-        <select
-          id="portal-service-request"
-          value={service}
-          onChange={(event) => setService(event.target.value)}
-          className={`w-full sm:max-w-md px-3 py-2.5 rounded-xl border text-xs outline-none focus:ring-2 focus:ring-[#35577D]/30 ${
-            isDark ? 'bg-[#0C1421] border-[#526984]/50 text-[#F1F4F8]' : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#18181B]'
-          }`}
+    <Card surface="subtle" padding="md">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="min-w-0 flex-1 flex flex-col gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--portal-text)]">
+              Need another service?
+            </h2>
+            <p className="text-xs text-[var(--portal-text-secondary)] mt-0.5">
+              Choose what you need and open a prefilled request inside your client portal.
+            </p>
+          </div>
+
+          <Field label="Select a service" htmlFor="portal-service-request" className="sm:max-w-md">
+            <Select
+              id="portal-service-request"
+              value={service}
+              onChange={(event) => setService(event.target.value)}
+            >
+              {options.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+
+        <Button
+          variant="primary"
+          size="md"
+          onClick={() => navigate(`/portal/support?service=${encodeURIComponent(service)}`)}
+          className="w-full sm:w-auto shrink-0"
         >
-          {options.map((option) => <option key={option} value={option}>{option}</option>)}
-        </select>
+          Request this service
+        </Button>
       </div>
-      <button
-        type="button"
-        onClick={() => navigate(`/portal/support?service=${encodeURIComponent(service)}`)}
-        className="w-full sm:w-auto shrink-0 px-5 py-3 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-[#090909] text-xs font-bold uppercase tracking-wider hover:opacity-90 transition-opacity"
-      >
-        Request this service
-      </button>
-    </section>
+    </Card>
   );
 }

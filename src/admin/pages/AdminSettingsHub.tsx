@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
-import { useTheme } from '../../context/ThemeContext';
 import { useRouter } from '../../router/RouterContext';
 import { AdminPaymentSettings } from './AdminPaymentSettings';
 import {
@@ -9,23 +8,37 @@ import {
   Shield,
   Bell,
   Save,
-  Loader2,
-  CheckCircle2,
-  AlertCircle,
   Globe,
   Tags,
   ArrowRight,
   Receipt,
-  ShieldAlert,
 } from 'lucide-react';
 import type { EffectiveTaxPolicy } from '../../portal/types';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  Badge,
+  Button,
+  Tabs,
+  Field,
+  Input,
+  Select,
+  Textarea,
+  NoticeBanner,
+  ErrorBanner,
+  SkeletonCard,
+  cn,
+} from '../../components/portal-ui';
 
 export function AdminSettingsHub() {
   const { token } = usePortalAuth();
-  const { isDark } = useTheme();
   const { navigate } = useRouter();
 
-  const [activeTab, setActiveTab] = useState<'company' | 'payments' | 'notifications' | 'security' | 'integrations'>('company');
+  const [activeTab, setActiveTab] = useState<
+    'company' | 'payments' | 'notifications' | 'security' | 'integrations'
+  >('company');
   const [isLoadingSettings, setIsLoadingSettings] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -66,7 +79,6 @@ export function AdminSettingsHub() {
   const [notifyInvoices, setNotifyInvoices] = useState(true);
   const [notifyTickets, setNotifyTickets] = useState(true);
   const [notifyAffiliates, setNotifyAffiliates] = useState(true);
-  const [emailDigest, setEmailDigest] = useState<'instant' | 'daily'>('instant');
 
   // Security Settings
   const [twoFactorRequired, setTwoFactorRequired] = useState(false);
@@ -144,7 +156,9 @@ export function AdminSettingsHub() {
 
     if (vatEnabled && (!vatRegistrationNumber.trim() || !vatEffectiveDate.trim())) {
       setIsSaving(false);
-      setErrorMessage('VAT registration number and VAT effective date are both required before enabling VAT.');
+      setErrorMessage(
+        'VAT registration number and VAT effective date are both required before enabling VAT.'
+      );
       return;
     }
 
@@ -222,179 +236,128 @@ export function AdminSettingsHub() {
 
   return (
     <div className="flex flex-col gap-6 max-w-5xl">
-      {/* Settings Navigation Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto border-b border-inherit pb-px">
-        <button
-          type="button"
-          onClick={() => setActiveTab('company')}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'company'
-              ? isDark
-                ? 'bg-white/10 text-white border border-white/10'
-                : 'bg-[#171717] text-white shadow-xs'
-              : 'opacity-70 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/5'
-          }`}
-        >
-          <Building2 className="w-3.5 h-3.5" />
-          <span>Company, VAT & Banking</span>
-        </button>
+      <Tabs
+        variant="underline"
+        ariaLabel="Settings sections"
+        value={activeTab}
+        onChange={setActiveTab}
+        items={[
+          {
+            id: 'company',
+            label: 'Company, VAT & Banking',
+            icon: <Building2 className="w-3.5 h-3.5" />,
+          },
+          {
+            id: 'payments',
+            label: 'Payment Gateway (Paystack)',
+            icon: <CreditCard className="w-3.5 h-3.5" />,
+          },
+          {
+            id: 'notifications',
+            label: 'Alerts & Notifications',
+            icon: <Bell className="w-3.5 h-3.5" />,
+          },
+          {
+            id: 'security',
+            label: 'Security & Access',
+            icon: <Shield className="w-3.5 h-3.5" />,
+          },
+          {
+            id: 'integrations',
+            label: 'Integrations & API',
+            icon: <Globe className="w-3.5 h-3.5" />,
+          },
+        ]}
+      />
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('payments')}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'payments'
-              ? isDark
-                ? 'bg-white/10 text-white border border-white/10'
-                : 'bg-[#171717] text-white shadow-xs'
-              : 'opacity-70 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/5'
-          }`}
-        >
-          <CreditCard className="w-3.5 h-3.5" />
-          <span>Payment Gateway (Paystack)</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('notifications')}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'notifications'
-              ? isDark
-                ? 'bg-white/10 text-white border border-white/10'
-                : 'bg-[#171717] text-white shadow-xs'
-              : 'opacity-70 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/5'
-          }`}
-        >
-          <Bell className="w-3.5 h-3.5" />
-          <span>Alerts & Notifications</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('security')}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'security'
-              ? isDark
-                ? 'bg-white/10 text-white border border-white/10'
-                : 'bg-[#171717] text-white shadow-xs'
-              : 'opacity-70 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/5'
-          }`}
-        >
-          <Shield className="w-3.5 h-3.5" />
-          <span>Security & Access</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('integrations')}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'integrations'
-              ? isDark
-                ? 'bg-white/10 text-white border border-white/10'
-                : 'bg-[#171717] text-white shadow-xs'
-              : 'opacity-70 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/5'
-          }`}
-        >
-          <Globe className="w-3.5 h-3.5" />
-          <span>Integrations & API</span>
-        </button>
-      </div>
-
-      {/* Global Feedback Banner */}
       {successMessage && (
-        <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{successMessage}</span>
-          </div>
-          <button type="button" onClick={() => setSuccessMessage(null)} className="text-[10px] uppercase font-bold opacity-70 hover:opacity-100">
-            Dismiss
-          </button>
-        </div>
+        <NoticeBanner
+          tone="success"
+          message={successMessage}
+          onDismiss={() => setSuccessMessage(null)}
+        />
       )}
 
       {errorMessage && (
-        <div className="p-4 rounded-xl border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 text-xs flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{errorMessage}</span>
-          </div>
-          <button type="button" onClick={() => setErrorMessage(null)} className="text-[10px] uppercase font-bold opacity-70 hover:opacity-100">
-            Dismiss
-          </button>
-        </div>
+        <ErrorBanner message={errorMessage} />
       )}
 
       {/* TAB 1: COMPANY, VAT & BANKING PROFILE */}
       {activeTab === 'company' && (
         <div className="flex flex-col gap-6">
-          <div className={`p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
+          <Card padding="md" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isDark ? 'bg-white/10 text-white' : 'bg-[#F4F4F5] text-[#171717]'}`}>
+              <div className="w-9 h-9 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] text-[var(--portal-text)] flex items-center justify-center shrink-0">
                 <Tags className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold">Service & Package Pricing Manager</h3>
-                <p className="text-xs opacity-65 mt-0.5">
+                <h3 className="text-sm font-semibold text-[var(--portal-text)]">
+                  Service & Package Pricing Manager
+                </h3>
+                <p className="text-xs text-[var(--portal-text-secondary)] mt-0.5">
                   Configure authoritative package pricing, billing intervals, and public checkout availability in Supabase.
                 </p>
               </div>
             </div>
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="md"
+              rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
               onClick={() => navigate('/admin/pricing')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 shrink-0 cursor-pointer transition-colors ${isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-[#171717] text-white hover:bg-neutral-800'}`}
+              className="shrink-0 self-start sm:self-auto"
             >
-              <span>Manage Packages</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
+              Manage Packages
+            </Button>
+          </Card>
 
           {isLoadingSettings ? (
-            <div className="p-8 rounded-2xl border border-inherit flex items-center justify-center gap-2 text-xs opacity-70">
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Loading central company and VAT settings...</span>
-            </div>
+            <SkeletonCard rows={5} />
           ) : (
             <form onSubmit={handleSaveCompanyProfile} className="flex flex-col gap-6">
               {/* Central VAT Engine Card */}
-              <div className={`p-6 rounded-2xl border flex flex-col gap-5 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
-                <div className="flex flex-wrap items-start justify-between gap-3">
+              <Card padding="lg" className="flex flex-col gap-5">
+                <CardHeader className="mb-0">
                   <div className="flex items-start gap-3">
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${taxPolicy?.vatActive ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`}>
+                    <div
+                      className={cn(
+                        'w-9 h-9 rounded-lg border flex items-center justify-center shrink-0',
+                        taxPolicy?.vatActive
+                          ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-amber-500/10 border-amber-500/25 text-amber-600 dark:text-amber-400'
+                      )}
+                    >
                       <Receipt className="w-4 h-4" />
                     </div>
                     <div>
-                      <h3 className="text-base font-bold">Central VAT & Tax Engine</h3>
-                      <p className="text-xs opacity-65 mt-0.5">
+                      <CardTitle>Central VAT & Tax Engine</CardTitle>
+                      <CardDescription className="mt-0.5">
                         VAT stays disabled across invoices, checkout, and renewals until registered VAT credentials and the effective date are active.
-                      </p>
+                      </CardDescription>
                     </div>
                   </div>
-                  <span
-                    className={`px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold uppercase tracking-wider ${
-                      taxPolicy?.vatActive
-                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                        : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                    }`}
-                  >
+                  <Badge tone={taxPolicy?.vatActive ? 'success' : 'warning'} size="md" dot>
                     {vatPolicyBadgeText}
-                  </span>
-                </div>
+                  </Badge>
+                </CardHeader>
 
                 {!taxPolicy?.vatActive && (
-                  <div className="p-3.5 rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs flex items-start gap-2.5">
-                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                    <div>
-                      VAT is currently inactive. Invoices, service packages, onboarding checkouts, and monthly renewals charge <strong>0% VAT</strong> until VAT is enabled with a verified VAT number and effective registration date.
-                    </div>
-                  </div>
+                  <NoticeBanner
+                    tone="warning"
+                    message={
+                      <>
+                        VAT is currently inactive. Invoices, service packages, onboarding checkouts, and monthly renewals charge{' '}
+                        <strong>0% VAT</strong> until VAT is enabled with a verified VAT number and effective registration date.
+                      </>
+                    }
+                  />
                 )}
 
-                <label className="flex items-center justify-between p-3.5 rounded-xl border border-inherit bg-neutral-500/5 cursor-pointer text-xs">
+                <label className="flex items-center justify-between gap-4 p-3.5 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] cursor-pointer text-xs">
                   <div className="flex flex-col">
-                    <span className="font-bold">Enable South African VAT Collection</span>
-                    <span className="opacity-65 text-[11px]">
+                    <span className="font-semibold text-[var(--portal-text)]">
+                      Enable South African VAT Collection
+                    </span>
+                    <span className="text-[11px] text-[var(--portal-text-secondary)]">
                       Requires both a SARS VAT registration number and an effective VAT registration date.
                     </span>
                   </div>
@@ -402,274 +365,237 @@ export function AdminSettingsHub() {
                     type="checkbox"
                     checked={vatEnabled}
                     onChange={(e) => setVatEnabled(e.target.checked)}
-                    className="w-4 h-4 cursor-pointer"
+                    className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
                   />
                 </label>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">
-                      VAT Registration Number {vatEnabled && <span className="text-red-500">*</span>}
-                    </label>
-                    <input
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <Field label="VAT Registration Number" required={vatEnabled}>
+                    <Input
                       type="text"
                       value={vatRegistrationNumber}
                       onChange={(e) => setVatRegistrationNumber(e.target.value)}
                       placeholder="Leave blank until VAT registered"
-                      className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                      className="font-mono"
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">
-                      VAT Effective Date {vatEnabled && <span className="text-red-500">*</span>}
-                    </label>
-                    <input
+                  <Field label="VAT Effective Date" required={vatEnabled}>
+                    <Input
                       type="date"
                       value={vatEffectiveDate}
                       onChange={(e) => setVatEffectiveDate(e.target.value)}
-                      className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                      className="font-mono"
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">
-                      Standard VAT Rate (%)
-                    </label>
-                    <input
+                  <Field label="Standard VAT Rate (%)">
+                    <Input
                       type="number"
                       step="0.01"
                       min="0"
                       max="100"
                       value={defaultVatRatePercent}
                       onChange={(e) => setDefaultVatRatePercent(e.target.value)}
-                      className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                      className="font-mono tabular-nums"
                     />
-                  </div>
+                  </Field>
                 </div>
-              </div>
+              </Card>
 
               {/* Company Profile & Contact Details */}
-              <div className={`p-6 rounded-2xl border flex flex-col gap-5 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
+              <Card padding="lg" className="flex flex-col gap-5">
                 <div>
-                  <h3 className="text-base font-bold">Company Identity & Verified Contact Channels</h3>
-                  <p className="text-xs opacity-60 mt-0.5">
+                  <CardTitle>Company Identity & Verified Contact Channels</CardTitle>
+                  <CardDescription className="mt-0.5">
                     Populated across generated invoices, receipts, and portal communications. Unverified corporate fields remain blank until configured.
-                  </p>
+                  </CardDescription>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Trading / Display Name</label>
-                    <input
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Field label="Trading / Display Name" required>
+                    <Input
                       type="text"
                       required
                       value={companyName}
                       onChange={(e) => setCompanyName(e.target.value)}
-                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Legal Entity Name (Optional)</label>
-                    <input
+                  <Field label="Legal Entity Name (Optional)">
+                    <Input
                       type="text"
                       value={legalEntityName}
                       onChange={(e) => setLegalEntityName(e.target.value)}
                       placeholder="Leave blank if unverified"
-                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">CIPC Registration Number (Optional)</label>
-                    <input
+                  <Field label="CIPC Registration Number (Optional)">
+                    <Input
                       type="text"
                       value={companyRegistration}
                       onChange={(e) => setCompanyRegistration(e.target.value)}
                       placeholder="Leave blank if unverified"
-                      className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                      className="font-mono"
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Official Website URL (Optional)</label>
-                    <input
+                  <Field label="Official Website URL (Optional)">
+                    <Input
                       type="url"
                       value={websiteUrl}
                       onChange={(e) => setWebsiteUrl(e.target.value)}
                       placeholder="https://aviocloud.space"
-                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Support Email Address</label>
-                    <input
+                  <Field label="Support Email Address" required>
+                    <Input
                       type="email"
                       required
                       value={supportEmail}
                       onChange={(e) => setSupportEmail(e.target.value)}
-                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Billing Email Address (Optional)</label>
-                    <input
+                  <Field label="Billing Email Address (Optional)">
+                    <Input
                       type="email"
                       value={billingEmail}
                       onChange={(e) => setBillingEmail(e.target.value)}
                       placeholder="Defaults to support email on invoices"
-                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">WhatsApp / Contact Phone</label>
-                    <input
+                  <Field label="WhatsApp / Contact Phone" required>
+                    <Input
                       type="text"
                       required
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                      className="font-mono"
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Physical Address (Optional)</label>
-                    <input
+                  <Field label="Physical Address (Optional)">
+                    <Input
                       type="text"
                       value={physicalAddress}
                       onChange={(e) => setPhysicalAddress(e.target.value)}
                       placeholder="Leave blank if unverified"
-                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5 sm:col-span-2">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Postal Address (Optional)</label>
-                    <input
+                  <Field label="Postal Address (Optional)" className="sm:col-span-2">
+                    <Input
                       type="text"
                       value={postalAddress}
                       onChange={(e) => setPostalAddress(e.target.value)}
                       placeholder="Leave blank if unverified"
-                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
                     />
-                  </div>
+                  </Field>
                 </div>
-              </div>
+              </Card>
 
               {/* Invoice Defaults & Optional EFT Banking */}
-              <div className={`p-6 rounded-2xl border flex flex-col gap-5 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
+              <Card padding="lg" className="flex flex-col gap-5">
                 <div>
-                  <h3 className="text-base font-bold">Invoice Defaults & EFT Banking Details (Optional)</h3>
-                  <p className="text-xs opacity-60 mt-0.5">
+                  <CardTitle>Invoice Defaults & EFT Banking Details (Optional)</CardTitle>
+                  <CardDescription className="mt-0.5">
                     Leave banking fields blank until verified. Invoices only display EFT account details when explicitly configured here.
-                  </p>
+                  </CardDescription>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Invoice Number Prefix</label>
-                    <input
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <Field label="Invoice Number Prefix" required>
+                    <Input
                       type="text"
                       required
                       value={invoicePrefix}
                       onChange={(e) => setInvoicePrefix(e.target.value)}
-                      className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                      className="font-mono"
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5 sm:col-span-2">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Default Payment Terms</label>
-                    <input
+                  <Field label="Default Payment Terms" className="sm:col-span-2">
+                    <Input
                       type="text"
                       value={defaultPaymentTerms}
                       onChange={(e) => setDefaultPaymentTerms(e.target.value)}
-                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
                     />
-                  </div>
+                  </Field>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Bank Name</label>
-                    <input
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Field label="Bank Name">
+                    <Input
                       type="text"
                       value={bankName}
                       onChange={(e) => setBankName(e.target.value)}
                       placeholder="Unconfigured"
-                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Account Holder Name</label>
-                    <input
+                  <Field label="Account Holder Name">
+                    <Input
                       type="text"
                       value={bankAccountHolder}
                       onChange={(e) => setBankAccountHolder(e.target.value)}
                       placeholder="Unconfigured"
-                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Account Number</label>
-                    <input
+                  <Field label="Account Number">
+                    <Input
                       type="text"
                       value={bankAccountNumber}
                       onChange={(e) => setBankAccountNumber(e.target.value)}
                       placeholder="Unconfigured"
-                      className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                      className="font-mono"
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Branch Code</label>
-                    <input
+                  <Field label="Branch Code">
+                    <Input
                       type="text"
                       value={bankBranchCode}
                       onChange={(e) => setBankBranchCode(e.target.value)}
                       placeholder="Unconfigured"
-                      className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                      className="font-mono"
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Account Type</label>
-                    <input
+                  <Field label="Account Type">
+                    <Input
                       type="text"
                       value={bankAccountType}
                       onChange={(e) => setBankAccountType(e.target.value)}
                       placeholder="e.g. Business Cheque Account"
-                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Default Client Notes</label>
-                    <input
+                  <Field label="Default Client Notes">
+                    <Input
                       type="text"
                       value={defaultInvoiceNotes}
                       onChange={(e) => setDefaultInvoiceNotes(e.target.value)}
                       placeholder="Optional footer payment instructions"
-                      className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
                     />
-                  </div>
+                  </Field>
                 </div>
-              </div>
+              </Card>
 
               <div className="flex justify-end">
-                <button
+                <Button
                   type="submit"
-                  disabled={isSaving}
-                  className="px-6 py-3 rounded-xl font-bold bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-black text-xs uppercase tracking-wider flex items-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+                  variant="primary"
+                  size="lg"
+                  isLoading={isSaving}
+                  leftIcon={<Save className="w-4 h-4" />}
                 >
-                  {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                  <span>Save Company & Tax Settings</span>
-                </button>
+                  Save Company & Tax Settings
+                </Button>
               </div>
             </form>
           )}
@@ -682,58 +608,91 @@ export function AdminSettingsHub() {
       {/* TAB 3: NOTIFICATIONS */}
       {activeTab === 'notifications' && (
         <form onSubmit={handleSaveNotifications} className="flex flex-col gap-6">
-          <div className={`p-6 rounded-2xl border flex flex-col gap-5 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
+          <Card padding="lg" className="flex flex-col gap-5">
             <div>
-              <h3 className="text-base font-bold">Admin Notification Preferences</h3>
-              <p className="text-xs opacity-60 mt-0.5">
+              <CardTitle>Admin Notification Preferences</CardTitle>
+              <CardDescription className="mt-0.5">
                 Configure when and how administrators receive alerts regarding inbound leads, invoices, and support requests.
-              </p>
+              </CardDescription>
             </div>
 
-            <div className="space-y-4 text-xs">
-              <label className="flex items-center justify-between p-3.5 rounded-xl border border-inherit bg-neutral-500/5 cursor-pointer">
+            <div className="space-y-3 text-xs">
+              <label className="flex items-center justify-between gap-4 p-3.5 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] cursor-pointer">
                 <div className="flex flex-col">
-                  <span className="font-bold">New Lead Inquiries</span>
-                  <span className="opacity-60 text-[11px]">Receive immediate notification when a prospective client submits a project inquiry.</span>
+                  <span className="font-semibold text-[var(--portal-text)]">New Lead Inquiries</span>
+                  <span className="text-[11px] text-[var(--portal-text-secondary)]">
+                    Receive immediate notification when a prospective client submits a project inquiry.
+                  </span>
                 </div>
-                <input type="checkbox" checked={notifyNewLeads} onChange={(e) => setNotifyNewLeads(e.target.checked)} className="w-4 h-4 cursor-pointer" />
+                <input
+                  type="checkbox"
+                  checked={notifyNewLeads}
+                  onChange={(e) => setNotifyNewLeads(e.target.checked)}
+                  className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
+                />
               </label>
 
-              <label className="flex items-center justify-between p-3.5 rounded-xl border border-inherit bg-neutral-500/5 cursor-pointer">
+              <label className="flex items-center justify-between gap-4 p-3.5 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] cursor-pointer">
                 <div className="flex flex-col">
-                  <span className="font-bold">Invoice Payments & Settlements</span>
-                  <span className="opacity-60 text-[11px]">Get alerted when a Paystack online card payment or manual EFT is confirmed.</span>
+                  <span className="font-semibold text-[var(--portal-text)]">
+                    Invoice Payments & Settlements
+                  </span>
+                  <span className="text-[11px] text-[var(--portal-text-secondary)]">
+                    Get alerted when a Paystack online card payment or manual EFT is confirmed.
+                  </span>
                 </div>
-                <input type="checkbox" checked={notifyInvoices} onChange={(e) => setNotifyInvoices(e.target.checked)} className="w-4 h-4 cursor-pointer" />
+                <input
+                  type="checkbox"
+                  checked={notifyInvoices}
+                  onChange={(e) => setNotifyInvoices(e.target.checked)}
+                  className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
+                />
               </label>
 
-              <label className="flex items-center justify-between p-3.5 rounded-xl border border-inherit bg-neutral-500/5 cursor-pointer">
+              <label className="flex items-center justify-between gap-4 p-3.5 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] cursor-pointer">
                 <div className="flex flex-col">
-                  <span className="font-bold">Support Desk Tickets</span>
-                  <span className="opacity-60 text-[11px]">Alert admin team when a client submits a new support ticket or replies.</span>
+                  <span className="font-semibold text-[var(--portal-text)]">Support Desk Tickets</span>
+                  <span className="text-[11px] text-[var(--portal-text-secondary)]">
+                    Alert admin team when a client submits a new support ticket or replies.
+                  </span>
                 </div>
-                <input type="checkbox" checked={notifyTickets} onChange={(e) => setNotifyTickets(e.target.checked)} className="w-4 h-4 cursor-pointer" />
+                <input
+                  type="checkbox"
+                  checked={notifyTickets}
+                  onChange={(e) => setNotifyTickets(e.target.checked)}
+                  className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
+                />
               </label>
 
-              <label className="flex items-center justify-between p-3.5 rounded-xl border border-inherit bg-neutral-500/5 cursor-pointer">
+              <label className="flex items-center justify-between gap-4 p-3.5 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] cursor-pointer">
                 <div className="flex flex-col">
-                  <span className="font-bold">Affiliate Partner Signups</span>
-                  <span className="opacity-60 text-[11px]">Notify operations when a new partner application is submitted for review.</span>
+                  <span className="font-semibold text-[var(--portal-text)]">
+                    Affiliate Partner Signups
+                  </span>
+                  <span className="text-[11px] text-[var(--portal-text-secondary)]">
+                    Notify operations when a new partner application is submitted for review.
+                  </span>
                 </div>
-                <input type="checkbox" checked={notifyAffiliates} onChange={(e) => setNotifyAffiliates(e.target.checked)} className="w-4 h-4 cursor-pointer" />
+                <input
+                  type="checkbox"
+                  checked={notifyAffiliates}
+                  onChange={(e) => setNotifyAffiliates(e.target.checked)}
+                  className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
+                />
               </label>
             </div>
-          </div>
+          </Card>
 
           <div className="flex justify-end">
-            <button
+            <Button
               type="submit"
-              disabled={isSaving}
-              className="px-6 py-3 rounded-xl font-bold bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-black text-xs uppercase tracking-wider flex items-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+              variant="primary"
+              size="lg"
+              isLoading={isSaving}
+              leftIcon={<Save className="w-4 h-4" />}
             >
-              {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              <span>Save Notification Preferences</span>
-            </button>
+              Save Notification Preferences
+            </Button>
           </div>
         </form>
       )}
@@ -741,115 +700,137 @@ export function AdminSettingsHub() {
       {/* TAB 4: SECURITY & ACCESS */}
       {activeTab === 'security' && (
         <form onSubmit={handleSaveSecurity} className="flex flex-col gap-6">
-          <div className={`p-6 rounded-2xl border flex flex-col gap-5 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
+          <Card padding="lg" className="flex flex-col gap-5">
             <div>
-              <h3 className="text-base font-bold">Admin Security & Session Policy</h3>
-              <p className="text-xs opacity-60 mt-0.5">
+              <CardTitle>Admin Security & Session Policy</CardTitle>
+              <CardDescription className="mt-0.5">
                 Enforce stringent operational security across administrator logins and session timeouts.
-              </p>
+              </CardDescription>
             </div>
 
             <div className="space-y-4 text-xs">
-              <div className="flex flex-col gap-1.5">
-                <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Admin Session Timeout (Minutes)</label>
-                <select
+              <Field label="Admin Session Timeout (Minutes)">
+                <Select
                   value={sessionTimeoutMinutes}
                   onChange={(e) => setSessionTimeoutMinutes(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border text-xs focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
                 >
                   <option value="30">30 Minutes of Inactivity</option>
                   <option value="60">1 Hour</option>
                   <option value="240">4 Hours</option>
                   <option value="1440">24 Hours</option>
-                </select>
-              </div>
+                </Select>
+              </Field>
 
-              <label className="flex items-center justify-between p-3.5 rounded-xl border border-inherit bg-neutral-500/5 cursor-pointer">
+              <label className="flex items-center justify-between gap-4 p-3.5 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] cursor-pointer">
                 <div className="flex flex-col">
-                  <span className="font-bold">Require Two-Factor Authentication (2FA)</span>
-                  <span className="opacity-60 text-[11px]">Force administrators to verify identity via authenticator app on login.</span>
+                  <span className="font-semibold text-[var(--portal-text)]">
+                    Require Two-Factor Authentication (2FA)
+                  </span>
+                  <span className="text-[11px] text-[var(--portal-text-secondary)]">
+                    Force administrators to verify identity via authenticator app on login.
+                  </span>
                 </div>
-                <input type="checkbox" checked={twoFactorRequired} onChange={(e) => setTwoFactorRequired(e.target.checked)} className="w-4 h-4 cursor-pointer" />
+                <input
+                  type="checkbox"
+                  checked={twoFactorRequired}
+                  onChange={(e) => setTwoFactorRequired(e.target.checked)}
+                  className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
+                />
               </label>
 
-              <label className="flex items-center justify-between p-3.5 rounded-xl border border-inherit bg-neutral-500/5 cursor-pointer">
+              <label className="flex items-center justify-between gap-4 p-3.5 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] cursor-pointer">
                 <div className="flex flex-col">
-                  <span className="font-bold">IP Address Restriction</span>
-                  <span className="opacity-60 text-[11px]">Restrict admin console access to approved corporate IP ranges only.</span>
+                  <span className="font-semibold text-[var(--portal-text)]">IP Address Restriction</span>
+                  <span className="text-[11px] text-[var(--portal-text-secondary)]">
+                    Restrict admin console access to approved corporate IP ranges only.
+                  </span>
                 </div>
-                <input type="checkbox" checked={ipRestrictionEnabled} onChange={(e) => setIpRestrictionEnabled(e.target.checked)} className="w-4 h-4 cursor-pointer" />
+                <input
+                  type="checkbox"
+                  checked={ipRestrictionEnabled}
+                  onChange={(e) => setIpRestrictionEnabled(e.target.checked)}
+                  className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
+                />
               </label>
 
               {ipRestrictionEnabled && (
-                <div className="flex flex-col gap-1.5 pt-2">
-                  <label className="font-semibold uppercase text-[11px] font-mono tracking-wider">Allowed IP Addresses (CIDR Notation)</label>
-                  <textarea
+                <Field label="Allowed IP Addresses (CIDR Notation)">
+                  <Textarea
                     rows={2}
                     value={allowedIps}
                     onChange={(e) => setAllowedIps(e.target.value)}
                     placeholder="e.g. 192.168.1.0/24, 41.0.0.0/8"
-                    className={`w-full p-2.5 rounded-xl border text-xs font-mono focus:outline-hidden ${isDark ? 'bg-[#141416] border-[#27272A]' : 'bg-[#F8F9FA] border-[#E4E4E7]'}`}
+                    className="font-mono"
                   />
-                </div>
+                </Field>
               )}
             </div>
-          </div>
+          </Card>
 
           <div className="flex justify-end">
-            <button
+            <Button
               type="submit"
-              disabled={isSaving}
-              className="px-6 py-3 rounded-xl font-bold bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-black text-xs uppercase tracking-wider flex items-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+              variant="primary"
+              size="lg"
+              isLoading={isSaving}
+              leftIcon={<Save className="w-4 h-4" />}
             >
-              {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              <span>Save Security Policy</span>
-            </button>
+              Save Security Policy
+            </Button>
           </div>
         </form>
       )}
 
       {/* TAB 5: INTEGRATIONS & API */}
       {activeTab === 'integrations' && (
-        <div className={`p-6 rounded-2xl border flex flex-col gap-5 ${isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'}`}>
+        <Card padding="lg" className="flex flex-col gap-5">
           <div>
-            <h3 className="text-base font-bold">API Access & External Integrations</h3>
-            <p className="text-xs opacity-60 mt-0.5">
+            <CardTitle>API Access & External Integrations</CardTitle>
+            <CardDescription className="mt-0.5">
               Manage webhook dispatchers, REST API keys, and third-party operational tools.
-            </p>
+            </CardDescription>
           </div>
 
-          <div className="space-y-4 text-xs">
-            <div className="p-4 rounded-xl border border-inherit bg-neutral-500/5 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center font-bold">
+          <div className="space-y-3 text-xs">
+            <div className="p-4 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] flex items-center justify-center font-mono text-xs font-bold shrink-0">
                   API
                 </div>
-                <div className="flex flex-col">
-                  <span className="font-bold">AVIO CLOUD Operations REST API</span>
-                  <span className="opacity-60 text-[11px]">Server-side access key for automated lead ingestion and project dispatch.</span>
+                <div className="flex flex-col min-w-0">
+                  <span className="font-semibold text-[var(--portal-text)]">
+                    AVIO CLOUD Operations REST API
+                  </span>
+                  <span className="text-[11px] text-[var(--portal-text-secondary)]">
+                    Server-side access key for automated lead ingestion and project dispatch.
+                  </span>
                 </div>
               </div>
-              <span className="px-2.5 py-1 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono text-[10px] uppercase font-bold">
+              <Badge tone="success" size="sm" dot>
                 Active
-              </span>
+              </Badge>
             </div>
 
-            <div className="p-4 rounded-xl border border-inherit bg-neutral-500/5 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-500 flex items-center justify-center font-bold">
+            <div className="p-4 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] flex items-center justify-center font-mono text-xs font-bold shrink-0">
                   WH
                 </div>
-                <div className="flex flex-col">
-                  <span className="font-bold">Global Outbound Webhook Dispatcher</span>
-                  <span className="opacity-60 text-[11px]">Dispatch lead conversion and invoice settlement events to external endpoints.</span>
+                <div className="flex flex-col min-w-0">
+                  <span className="font-semibold text-[var(--portal-text)]">
+                    Global Outbound Webhook Dispatcher
+                  </span>
+                  <span className="text-[11px] text-[var(--portal-text-secondary)]">
+                    Dispatch lead conversion and invoice settlement events to external endpoints.
+                  </span>
                 </div>
               </div>
-              <span className="px-2.5 py-1 rounded bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 font-mono text-[10px] uppercase font-bold">
+              <Badge tone="neutral" size="sm">
                 Configured
-              </span>
+              </Badge>
             </div>
           </div>
-        </div>
+        </Card>
       )}
     </div>
   );

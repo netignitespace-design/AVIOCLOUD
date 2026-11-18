@@ -1,18 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import { usePortalAuth } from '../context/PortalAuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { useRouter } from '../router/RouterContext';
 import { ProjectPipeline } from '../components/ProjectPipeline';
 import { RecordFollowupsPanel } from './components/RecordFollowupsPanel';
-import { FolderGit2, Loader2, CalendarClock, ChevronDown, ChevronUp } from 'lucide-react';
+import {
+  Card,
+  Badge,
+  Button,
+  EmptyState,
+  ErrorBanner,
+  SkeletonCard,
+  cn,
+} from '../components/portal-ui';
+import { FolderGit2, CalendarClock, ChevronDown, ChevronUp } from 'lucide-react';
 
 export function AdminProjects() {
   const { token } = usePortalAuth();
-  const { isDark } = useTheme();
   const { getSearchParam } = useRouter();
 
   const [projects, setProjects] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [expandedProjectId, setExpandedProjectId] = useState<string | null>(null);
 
   const deepLinkedProjectId = getSearchParam('projectId');
@@ -29,6 +38,7 @@ export function AdminProjects() {
     async function loadProjects() {
       try {
         setIsLoading(true);
+        setLoadError(null);
         const res = await fetch('/api/portal/admin/projects', {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -37,93 +47,115 @@ export function AdminProjects() {
         if (json.success && Array.isArray(json.projects)) {
           setProjects(json.projects);
         }
-      } catch (err) {
+      } catch (err: any) {
         console.warn('Notice loading projects data:', err);
+        setLoadError(err?.message || 'Unable to load client projects.');
       } finally {
         setIsLoading(false);
       }
     }
 
     loadProjects();
-  }, [token]);
+  }, [token, reloadKey]);
 
   if (isLoading) {
     return (
-      <div className="py-24 flex flex-col items-center justify-center gap-3 opacity-60">
-        <Loader2 className="w-6 h-6 animate-spin" />
-        <span className="text-xs font-mono uppercase tracking-wider">Loading projects...</span>
+      <div className="flex flex-col gap-4">
+        <SkeletonCard rows={3} />
+        <SkeletonCard rows={3} />
+        <SkeletonCard rows={3} />
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <span className={`text-xs font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-        Active Client Projects ({projects.length})
-      </span>
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-sm font-semibold text-[var(--portal-text)]">
+            Active Client Projects
+          </h2>
+          <Badge tone="neutral" size="sm">
+            {projects.length}
+          </Badge>
+        </div>
+      </div>
+
+      {loadError && (
+        <ErrorBanner
+          title="Unable to load projects"
+          message={loadError}
+          onRetry={() => setReloadKey((k) => k + 1)}
+        />
+      )}
 
       {projects.length === 0 ? (
-        <div
-          className={`p-12 rounded-2xl border text-center flex flex-col items-center justify-center gap-3 ${
-            isDark ? 'bg-[#18181B] border-[#27272A]' : 'bg-[#FFFFFF] border-[#E4E4E7]'
-          }`}
-        >
-          <FolderGit2 className="w-8 h-8 opacity-40" />
-          <p className="text-sm font-medium">No projects have been created yet.</p>
-          <p className={`text-xs max-w-sm ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-            When genuine client engagements are approved and launched, their pipelines and milestones will appear here.
-          </p>
-        </div>
+        <Card padding="none">
+          <EmptyState
+            icon={<FolderGit2 className="w-5 h-5" />}
+            title="No projects have been created yet"
+            description="When genuine client engagements are approved and launched, their pipelines and milestones will appear here."
+          />
+        </Card>
       ) : (
         <div className="space-y-4">
           {projects.map((proj) => {
             const isExpanded = expandedProjectId === proj.id;
+            const isHighlighted = deepLinkedProjectId === proj.id;
             return (
-              <div
+              <Card
                 key={proj.id}
-                className={`p-5 rounded-2xl border flex flex-col gap-4 transition-colors ${
-                  deepLinkedProjectId === proj.id
-                    ? 'border-blue-500/60 ring-1 ring-blue-500/30 ' +
-                      (isDark ? 'bg-[#18181B]' : 'bg-[#FFFFFF]')
-                    : isDark
-                    ? 'bg-[#18181B] border-[#27272A]'
-                    : 'bg-[#FFFFFF] border-[#E4E4E7]'
-                }`}
+                padding="md"
+                className={cn(
+                  'flex flex-col gap-4',
+                  isHighlighted && 'border-[#FF5A1F]/60 ring-1 ring-[#FF5A1F]/25'
+                )}
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-inherit">
-                  <div>
-                    <span className={`text-[10px] font-mono uppercase tracking-wider ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-                      {proj.clientBusiness} · {proj.category}
-                    </span>
-                    <h3 className="text-base font-bold">{proj.title}</h3>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-[var(--portal-border)]">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap text-[11px] font-mono uppercase tracking-wider text-[var(--portal-text-muted)]">
+                      <span>{proj.clientBusiness}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{proj.category}</span>
+                    </div>
+                    <h3 className="text-sm sm:text-base font-semibold tracking-tight text-[var(--portal-text)] mt-0.5 truncate">
+                      {proj.title}
+                    </h3>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-mono opacity-80">
-                      Target: {proj.estimatedCompletion}
-                    </span>
-                    <button
-                      type="button"
+
+                  <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    {proj.stage && (
+                      <Badge tone="neutral" size="sm">
+                        Stage: {proj.stage}
+                      </Badge>
+                    )}
+                    {proj.estimatedCompletion && (
+                      <Badge tone="info" size="sm">
+                        Target: {proj.estimatedCompletion}
+                      </Badge>
+                    )}
+                    <Button
+                      variant={isExpanded ? 'primary' : 'secondary'}
+                      size="sm"
+                      leftIcon={<CalendarClock className="w-3.5 h-3.5" />}
+                      rightIcon={
+                        isExpanded ? (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        )
+                      }
                       onClick={() => setExpandedProjectId(isExpanded ? null : proj.id)}
-                      className={`px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                        isExpanded
-                          ? 'bg-blue-500/15 border-blue-500/40 text-blue-600 dark:text-blue-400'
-                          : 'border-inherit hover:bg-zinc-500/10'
-                      }`}
                     >
-                      <CalendarClock className="w-3.5 h-3.5" />
-                      <span>Follow-ups</span>
-                      {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                    </button>
+                      Follow-ups
+                    </Button>
                   </div>
                 </div>
 
-                <ProjectPipeline
-                  currentStage={proj.stage}
-                  compact
-                />
+                <ProjectPipeline currentStage={proj.stage} compact />
 
                 {isExpanded && (
-                  <div className="pt-4 border-t border-inherit">
+                  <div className="pt-4 border-t border-[var(--portal-border)]">
                     <RecordFollowupsPanel
                       recordType="project"
                       recordId={proj.id}
@@ -133,7 +165,7 @@ export function AdminProjects() {
                     />
                   </div>
                 )}
-              </div>
+              </Card>
             );
           })}
         </div>

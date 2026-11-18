@@ -1,14 +1,25 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { usePortalAuth } from '../../context/PortalAuthContext';
 import {
+  Badge,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  ErrorBanner,
+  Field,
+  Input,
+  NoticeBanner,
+  Select,
+  SkeletonCard,
+  cn,
+} from '../../components/portal-ui';
+import {
   Building2,
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
   Lock,
   Save,
   ShieldCheck,
-  CreditCard,
 } from 'lucide-react';
 
 const SA_BANKS = [
@@ -31,6 +42,12 @@ const ACCOUNT_TYPES = [
   'Transmission',
 ];
 
+function formatMaskedTail(rawOrMasked: string): string {
+  const clean = String(rawOrMasked || '').trim();
+  if (!clean) return '••••';
+  return `••••${clean.slice(-4)}`;
+}
+
 export function AffiliateBankingView() {
   const { token } = usePortalAuth();
 
@@ -47,14 +64,21 @@ export function AffiliateBankingView() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    accountHolder?: string;
+    accountNumber?: string;
+    branchCode?: string;
+  }>({});
 
-  const fetchProfile = async () => {
+  const fetchProfile = useCallback(async () => {
+    if (!token) return;
     try {
       setIsLoading(true);
       setErrorMessage(null);
 
       const res = await fetch('/api/portal/affiliates/me', {
         headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
       });
 
       const data = await res.json();
@@ -69,31 +93,59 @@ export function AffiliateBankingView() {
         setAccountHolder(aff.payoutAccountHolder || '');
         setBranchCode(aff.payoutBranchCode || '');
         setAccountType(aff.payoutAccountType || 'Cheque / Current');
-        setSavedMaskedAccount(`••••••••${aff.payoutAccountNumber.slice(-4)}`);
+        setSavedMaskedAccount(formatMaskedTail(aff.payoutAccountNumber));
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'Error loading banking information.');
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [token]);
 
   useEffect(() => {
     fetchProfile();
-  }, []);
+  }, [fetchProfile]);
+
+  const validateForm = () => {
+    const errors: {
+      accountHolder?: string;
+      accountNumber?: string;
+      branchCode?: string;
+    } = {};
+
+    if (!accountHolder.trim()) {
+      errors.accountHolder = 'Account holder full name is required.';
+    }
+    const cleanAcct = accountNumber.trim();
+    if (!cleanAcct) {
+      errors.accountNumber = 'Enter your full South African bank account number to save.';
+    } else if (cleanAcct.length < 6) {
+      errors.accountNumber = 'Account number must contain at least 6 digits.';
+    }
+    const cleanBranch = branchCode.trim();
+    if (!cleanBranch) {
+      errors.branchCode = 'Branch code is required.';
+    } else if (cleanBranch.length < 4) {
+      errors.branchCode = 'Branch code must contain at least 4 digits.';
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSaving) return;
 
-    if (!accountHolder.trim() || !accountNumber.trim() || !branchCode.trim()) {
-      setErrorMessage('Account holder, account number, and branch code are required.');
+    setErrorMessage(null);
+    setSaveSuccess(false);
+
+    if (!validateForm()) {
+      setErrorMessage('Please review the highlighted banking fields before saving.');
       return;
     }
 
     setIsSaving(true);
-    setErrorMessage(null);
-    setSaveSuccess(false);
 
     try {
       const res = await fetch('/api/portal/affiliates/payout-details', {
@@ -118,9 +170,10 @@ export function AffiliateBankingView() {
 
       setSaveSuccess(true);
       setHasExistingDetails(true);
-      setSavedMaskedAccount(`••••••••${accountNumber.trim().slice(-4)}`);
-      setAccountNumber(''); // clear sensitive raw number from input
-      setTimeout(() => setSaveSuccess(false), 4000);
+      setSavedMaskedAccount(formatMaskedTail(accountNumber.trim()));
+      setAccountNumber(''); // clear sensitive raw number from input immediately
+      setFieldErrors({});
+      setTimeout(() => setSaveSuccess(false), 5000);
     } catch (err: any) {
       setErrorMessage(err.message || 'Error updating banking details.');
     } finally {
@@ -130,174 +183,232 @@ export function AffiliateBankingView() {
 
   if (isLoading) {
     return (
-      <div className="p-16 text-center flex flex-col items-center justify-center gap-2 text-[#858585]">
-        <Loader2 className="w-6 h-6 animate-spin" />
-        <span className="text-xs font-mono uppercase tracking-wider">Loading Banking Profile...</span>
+      <div className="max-w-2xl space-y-6">
+        <SkeletonCard rows={2} />
+        <SkeletonCard rows={6} />
       </div>
     );
   }
 
   return (
     <div className="max-w-2xl space-y-6">
-      {/* Information Banner */}
-      <div className="p-4 rounded-2xl bg-[#FFFFFF] dark:bg-[#14141A] border border-[#E2E2E2] dark:border-white/[0.08] shadow-xs flex items-center gap-3 text-xs text-[#858585] dark:text-[#737373]">
-        <Lock className="w-4 h-4 text-emerald-500 shrink-0" />
-        <span>
-          <strong>Encrypted & Role-Protected:</strong> Your banking details are strictly utilized by authorized AVIO CLOUD operations to process manual EFT commission payouts. They are never exposed publicly or to third parties.
-        </span>
-      </div>
+      {/* Security Notice */}
+      <NoticeBanner
+        tone="info"
+        title="Encrypted & Role-Protected"
+        message="Your banking details are encrypted at rest and used strictly by authorized AVIO CLOUD operations to process manual EFT commission payouts. Account numbers are masked on display and never exposed publicly."
+      />
 
-      {/* Existing Details Card */}
+      {/* Existing Active EFT Account Card */}
       {hasExistingDetails && (
-        <div className="p-5 rounded-2xl bg-[#FAFAFA] dark:bg-[#14141A] border border-[#E2E2E2] dark:border-white/[0.08] shadow-xs flex items-center justify-between text-xs">
-          <div>
-            <div className="text-[10px] font-mono uppercase text-[#858585] dark:text-[#737373] font-bold">
-              Current Active EFT Account
+        <Card padding="md" surface="subtle" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[var(--portal-text-muted)] font-semibold">
+              <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Current Active EFT Account</span>
             </div>
-            <div className="text-sm font-bold text-[#171717] dark:text-[#F5F5F5] mt-0.5">
+            <div className="text-sm font-semibold text-[var(--portal-text)] font-mono">
               {bankName} · {savedMaskedAccount}
             </div>
-            <div className="text-[11px] text-[#858585] dark:text-[#737373] mt-0.5">
+            <div className="text-xs text-[var(--portal-text-secondary)]">
               Holder: {accountHolder} · Type: {accountType}
+              {branchCode ? ` · Branch: ${branchCode}` : ''}
             </div>
           </div>
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            Verified
-          </span>
-        </div>
+
+          <Badge tone="success" size="md" dot className="self-start sm:self-center">
+            On File
+          </Badge>
+        </Card>
       )}
 
-      {/* Main Form Card */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-[#FFFFFF] dark:bg-[#14141A] border border-[#E2E2E2] dark:border-white/[0.08] shadow-xs">
-        <div className="mb-6">
-          <h3 className="text-lg font-bold text-[#171717] dark:text-[#F5F5F5]">
-            {hasExistingDetails ? 'Update EFT Banking Details' : 'Configure EFT Banking Details'}
-          </h3>
-          <p className="text-xs text-[#858585] dark:text-[#737373] mt-1">
-            Provide a valid South African bank account in your name to receive monthly commission settlements.
-          </p>
-        </div>
+      {/* Banking Details Form Card */}
+      <Card padding="lg">
+        <CardHeader>
+          <div className="space-y-1">
+            <CardTitle>
+              {hasExistingDetails ? 'Update EFT Banking Details' : 'Configure EFT Banking Details'}
+            </CardTitle>
+            <CardDescription>
+              Provide a valid South African bank account in your name or business name to receive manual EFT commission settlements.
+            </CardDescription>
+          </div>
+          <Badge tone="neutral" size="sm">
+            <Lock className="w-3 h-3" aria-hidden="true" />
+            <span>SA EFT</span>
+          </Badge>
+        </CardHeader>
 
         {saveSuccess && (
-          <div className="mb-6 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2.5">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>Your EFT banking details have been updated successfully.</span>
-          </div>
+          <NoticeBanner
+            tone="success"
+            title="Banking details saved"
+            message="Your nominated EFT banking details have been encrypted and updated."
+            className="mb-5"
+          />
         )}
 
         {errorMessage && (
-          <div className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs flex items-center gap-2.5">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{errorMessage}</span>
-          </div>
+          <ErrorBanner
+            message={errorMessage}
+            onRetry={!hasExistingDetails && !accountHolder ? fetchProfile : undefined}
+            className="mb-5"
+          />
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-[#171717] dark:text-[#F5F5F5] mb-1.5">
-              Bank Name <span className="text-red-500">*</span>
-            </label>
-            <select
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <Field label="South African Bank" htmlFor="affiliate-bank-name" required>
+            <Select
+              id="affiliate-bank-name"
               value={bankName}
+              disabled={isSaving}
               onChange={(e) => setBankName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1E1E24] border border-[#E2E2E2] dark:border-white/10 text-xs text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
             >
               {SA_BANKS.map((b) => (
                 <option key={b} value={b}>
                   {b}
                 </option>
               ))}
-            </select>
-          </div>
+            </Select>
+          </Field>
 
-          <div>
-            <label className="block text-xs font-medium text-[#171717] dark:text-[#F5F5F5] mb-1.5">
-              Account Holder Full Name <span className="text-red-500">*</span>
-            </label>
-            <input
+          <Field
+            label="Account Holder Full Name"
+            htmlFor="affiliate-account-holder"
+            required
+            error={fieldErrors.accountHolder}
+          >
+            <Input
+              id="affiliate-account-holder"
               type="text"
+              autoComplete="off"
+              disabled={isSaving}
               required
               value={accountHolder}
-              onChange={(e) => setAccountHolder(e.target.value)}
+              onChange={(e) => {
+                setAccountHolder(e.target.value);
+                if (fieldErrors.accountHolder) {
+                  setFieldErrors((prev) => ({ ...prev, accountHolder: undefined }));
+                }
+              }}
               placeholder="e.g. S. Mabaso or Business Name"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1E1E24] border border-[#E2E2E2] dark:border-white/10 text-xs text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
+              hasError={Boolean(fieldErrors.accountHolder)}
             />
-          </div>
+          </Field>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-[#171717] dark:text-[#F5F5F5] mb-1.5">
-                Account Number <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                value={accountNumber}
-                onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))}
-                placeholder={hasExistingDetails ? 'Enter new number to update' : 'e.g. 10123456789'}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1E1E24] border border-[#E2E2E2] dark:border-white/10 text-xs text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#171717] dark:text-[#F5F5F5] mb-1.5">
-                Branch Code <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                value={branchCode}
-                onChange={(e) => setBranchCode(e.target.value.replace(/\D/g, ''))}
-                placeholder="e.g. 051001 or universal code"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAFAFA] dark:bg-[#1E1E24] border border-[#E2E2E2] dark:border-white/10 text-xs text-[#171717] dark:text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#F5F5F5]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-[#171717] dark:text-[#F5F5F5] mb-1.5">
-              Account Type
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {ACCOUNT_TYPES.map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  onClick={() => setAccountType(type)}
-                  className={`py-2 px-3 rounded-xl border text-xs font-medium transition-all ${
-                    accountType === type
-                      ? 'bg-[#171717] text-white dark:bg-[#F5F5F5] dark:text-[#090909] border-[#171717] dark:border-[#F5F5F5]'
-                      : 'bg-[#FAFAFA] dark:bg-[#1E1E24] border-[#E2E2E2] dark:border-white/10 text-[#858585] hover:text-[#171717] dark:hover:text-[#F5F5F5]'
-                  }`}
-                >
-                  {type}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="pt-4">
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#171717] dark:bg-[#F5F5F5] hover:bg-[#303030] dark:hover:bg-[#E2E2E2] text-[#FFFFFF] dark:text-[#090909] text-xs font-bold uppercase tracking-wider transition-all shadow-sm cursor-pointer disabled:opacity-50"
+            <Field
+              label="Account Number"
+              htmlFor="affiliate-account-number"
+              required
+              hint={
+                hasExistingDetails
+                  ? `Masked on file (${savedMaskedAccount}). Re-enter full number to update.`
+                  : 'Digits only (6–16 characters).'
+              }
+              error={fieldErrors.accountNumber}
             >
-              {isSaving ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Saving Banking Details...</span>
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4" />
-                  <span>Save Banking Details</span>
-                </>
-              )}
-            </button>
+              <Input
+                id="affiliate-account-number"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                disabled={isSaving}
+                required
+                maxLength={20}
+                value={accountNumber}
+                onChange={(e) => {
+                  setAccountNumber(e.target.value.replace(/\D/g, ''));
+                  if (fieldErrors.accountNumber) {
+                    setFieldErrors((prev) => ({ ...prev, accountNumber: undefined }));
+                  }
+                }}
+                placeholder={hasExistingDetails ? 'Enter full number to update' : 'e.g. 10123456789'}
+                hasError={Boolean(fieldErrors.accountNumber)}
+                className="font-mono tabular-nums"
+              />
+            </Field>
+
+            <Field
+              label="Branch Code"
+              htmlFor="affiliate-branch-code"
+              required
+              hint="6-digit universal or specific branch code."
+              error={fieldErrors.branchCode}
+            >
+              <Input
+                id="affiliate-branch-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                disabled={isSaving}
+                required
+                maxLength={10}
+                value={branchCode}
+                onChange={(e) => {
+                  setBranchCode(e.target.value.replace(/\D/g, ''));
+                  if (fieldErrors.branchCode) {
+                    setFieldErrors((prev) => ({ ...prev, branchCode: undefined }));
+                  }
+                }}
+                placeholder="e.g. 051001"
+                hasError={Boolean(fieldErrors.branchCode)}
+                className="font-mono tabular-nums"
+              />
+            </Field>
+          </div>
+
+          <Field label="Account Type" htmlFor="affiliate-account-type">
+            <div
+              id="affiliate-account-type"
+              role="radiogroup"
+              aria-label="Bank account type"
+              className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+            >
+              {ACCOUNT_TYPES.map((type) => {
+                const selected = accountType === type;
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={isSaving}
+                    onClick={() => setAccountType(type)}
+                    className={cn(
+                      'min-h-[40px] py-2 px-3 rounded-lg border text-xs font-medium transition-colors cursor-pointer',
+                      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]',
+                      'disabled:opacity-55 disabled:cursor-not-allowed',
+                      selected
+                        ? 'bg-[var(--portal-btn-primary-bg)] text-[var(--portal-btn-primary-text)] border-[var(--portal-btn-primary-bg)] font-semibold'
+                        : 'bg-[var(--portal-surface-subtle)] border-[var(--portal-border)] text-[var(--portal-text-secondary)] hover:text-[var(--portal-text)] hover:border-[var(--portal-border-strong)]'
+                    )}
+                  >
+                    {type}
+                  </button>
+                );
+              })}
+            </div>
+          </Field>
+
+          <div className="pt-3 border-t border-[var(--portal-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--portal-text-muted)]">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+              <span>Encrypted transmission & masked storage</span>
+            </span>
+
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              isLoading={isSaving}
+              leftIcon={!isSaving ? <Save className="w-3.5 h-3.5" /> : undefined}
+            >
+              {isSaving ? 'Saving Banking Details...' : 'Save Banking Details'}
+            </Button>
           </div>
         </form>
-      </div>
+      </Card>
     </div>
   );
 }
