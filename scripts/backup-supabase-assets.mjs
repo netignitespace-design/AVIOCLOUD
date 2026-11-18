@@ -24,7 +24,7 @@ const bucketManifest = [];
 const objectManifest = [];
 
 function safeOutputPath(bucket, objectKey) {
-  const normalized = path.posix.normalize(objectKey).replace(/^\\/+/, '');
+  const normalized = path.posix.normalize(objectKey).split('/').filter(Boolean).join('/');
   if (!normalized || normalized === '.' || normalized.startsWith('../') || normalized.includes('/../')) {
     throw new Error('Storage returned an unsafe object path; backup aborted.');
   }
