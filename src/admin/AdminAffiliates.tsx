@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { usePortalAuth } from '../context/PortalAuthContext';
 import { useRouter } from '../router/RouterContext';
 import { supabase, isClientSupabaseConfigured } from '../lib/supabase';
@@ -239,115 +239,118 @@ export function AdminAffiliates() {
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
 
-  const fetchOverview = async () => {
+  const fetchOverview = useCallback(async () => {
+    if (!token) return;
     try {
       const res = await fetch('/api/portal/admin/affiliates/overview', {
         headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
       });
       const data = await res.json();
-      if (res.ok && data.success && data.overview) {
-        setOverview(data.overview);
-      }
+      if (res.ok && data.success && data.overview) setOverview(data.overview);
     } catch (err) {
       console.warn('Error fetching affiliate overview:', err);
     }
-  };
+  }, [token]);
 
-  const fetchAffiliates = async () => {
+  const fetchAffiliates = useCallback(async (signal?: AbortSignal) => {
+    if (!token) return;
     try {
       setIsLoadingPartners(true);
       setErrorNotice(null);
-
       const params = new URLSearchParams();
       if (searchQuery.trim()) params.append('search', searchQuery.trim());
       if (statusFilter !== 'All') params.append('status', statusFilter);
-
       const res = await fetch(`/api/portal/admin/affiliates?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        signal,
       });
-
       const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to fetch affiliate applications.');
-      }
-
+      if (!res.ok || !data.success) throw new Error(data.error || 'Failed to fetch affiliate applications.');
       setAffiliates(data.affiliates || []);
       if (data.overview) setOverview(data.overview);
     } catch (err: any) {
-      setErrorNotice(err.message || 'Error loading affiliates.');
+      if (err?.name !== 'AbortError') setErrorNotice(err.message || 'Error loading affiliates.');
     } finally {
-      setIsLoadingPartners(false);
+      if (!signal?.aborted) setIsLoadingPartners(false);
     }
-  };
+  }, [token, searchQuery, statusFilter]);
 
-  const fetchCommissions = async () => {
+  const fetchCommissions = useCallback(async () => {
+    if (!token) return;
     try {
       setIsLoadingCommissions(true);
       setErrorNotice(null);
-
       const params = new URLSearchParams();
       if (commissionStatusFilter !== 'All') params.append('status', commissionStatusFilter);
-
       const res = await fetch(`/api/portal/admin/affiliates/commissions/all?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
       });
-
       const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to fetch commissions.');
-      }
-
+      if (!res.ok || !data.success) throw new Error(data.error || 'Failed to fetch commissions.');
       setCommissions(data.commissions || []);
     } catch (err: any) {
       setErrorNotice(err.message || 'Error loading commissions ledger.');
     } finally {
       setIsLoadingCommissions(false);
     }
-  };
+  }, [token, commissionStatusFilter]);
 
-  const fetchSettings = async () => {
+  const fetchSettings = useCallback(async () => {
+    if (!token) return;
     try {
       setIsLoadingSettings(true);
       const res = await fetch('/api/portal/admin/affiliates/settings', {
         headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
       });
       const data = await res.json();
-      if (res.ok && data.success && data.settings) {
-        setSettings(data.settings);
-      }
+      if (res.ok && data.success && data.settings) setSettings(data.settings);
     } catch (err) {
       console.warn('Error fetching settings:', err);
     } finally {
       setIsLoadingSettings(false);
     }
-  };
+  }, [token]);
 
   useEffect(() => {
-    fetchOverview();
-    fetchAffiliates();
-  }, [statusFilter]);
+    if (!token) return;
+    void fetchOverview();
+  }, [token, fetchOverview]);
+
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => {
+      void fetchAffiliates(controller.signal);
+    }, 250);
+    return () => {
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [token, fetchAffiliates]);
 
   const deepLinkedAffiliateId = getSearchParam('affiliateId');
   useEffect(() => {
     if (deepLinkedAffiliateId && affiliates.length > 0 && !selectedAffiliate) {
       const matched = affiliates.find((a) => a.id === deepLinkedAffiliateId);
-      if (matched) {
-        openAffiliateDetail(matched, 'followups');
-      }
+      if (matched) openAffiliateDetail(matched, 'followups');
     }
   }, [deepLinkedAffiliateId, affiliates]);
 
   useEffect(() => {
+    if (!token) return;
     if (activeTab === 'commissions') {
-      fetchCommissions();
+      void fetchCommissions();
     } else if (activeTab === 'payouts') {
-      fetchCommissions();
-      fetchAffiliates();
+      void fetchCommissions();
+      void fetchAffiliates();
     } else if (activeTab === 'settings') {
-      fetchSettings();
+      void fetchSettings();
     }
-  }, [activeTab, commissionStatusFilter]);
-
+  }, [token, activeTab, fetchCommissions, fetchAffiliates, fetchSettings]);
   // Realtime updates subscription for live dashboard
   useEffect(() => {
     if (!isClientSupabaseConfigured || !supabase) return;
@@ -384,7 +387,7 @@ export function AdminAffiliates() {
     return () => {
       sb.removeChannel(channel);
     };
-  }, [token]);
+  }, [token, fetchOverview, fetchAffiliates, fetchCommissions]);
 
   // Bulk Delete state & actions
   const [bulkDeleteModalOpen, setBulkDeleteModalOpen] = useState(false);
@@ -521,19 +524,40 @@ export function AdminAffiliates() {
     }
   };
 
-  const handleExportData = () => {
+  const handleExportData = async () => {
+    if (!token) {
+      setErrorNotice('Your administrator session has expired. Sign in again before exporting.');
+      return;
+    }
     const params = new URLSearchParams();
     if (searchQuery.trim()) params.append('search', searchQuery.trim());
     if (statusFilter !== 'All') params.append('status', statusFilter);
-
-    const url = `/api/portal/admin/affiliates/export?${params.toString()}`;
-    const link = document.createElement('a');
-    link.href = url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    try {
+      setErrorNotice(null);
+      const response = await fetch(`/api/portal/admin/affiliates/export?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => null);
+        throw new Error(errorData?.error || `Affiliate export failed (HTTP ${response.status}).`);
+      }
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.toLowerCase().includes('text/csv')) {
+        throw new Error('The server did not return a CSV file. Please retry or contact support.');
+      }
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = 'avio-affiliates.csv';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (err: any) {
+      setErrorNotice(err.message || 'Unable to export affiliate data.');
+    }
   };
 
   const openAffiliateDetail = async (
@@ -1135,7 +1159,7 @@ export function AdminAffiliates() {
               <Button
                 variant="secondary"
                 size="icon"
-                onClick={fetchAffiliates}
+                onClick={() => void fetchAffiliates()}
                 title="Refresh List"
                 aria-label="Refresh List"
               >

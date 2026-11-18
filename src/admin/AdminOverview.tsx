@@ -66,9 +66,9 @@ export function AdminOverview() {
   const [reloadNonce, setReloadNonce] = useState(0);
 
   const handleRetry = useCallback(() => {
-    clearSessionDashboardCache('admin-dashboard-overview');
+    clearSessionDashboardCache(token || undefined, 'admin-dashboard-overview');
     setReloadNonce((n) => n + 1);
-  }, []);
+  }, [token]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -487,6 +487,9 @@ export function AdminOverview() {
                   <div
                     key={p.id}
                     onClick={() => navigate('/admin/projects')}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); navigate('/admin/projects'); } }}
                     className="px-5 py-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[var(--portal-surface-subtle)]/60 transition-colors cursor-pointer"
                   >
                     <div className="flex flex-col min-w-0">
@@ -544,6 +547,9 @@ export function AdminOverview() {
                   <div
                     key={t.id}
                     onClick={() => navigate('/admin/support')}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); navigate('/admin/support'); } }}
                     className="px-5 py-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[var(--portal-surface-subtle)]/60 transition-colors cursor-pointer"
                   >
                     <div className="flex flex-col min-w-0">
@@ -621,6 +627,9 @@ export function AdminOverview() {
               <div
                 key={act.id}
                 onClick={() => navigate('/admin/crm')}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); navigate('/admin/crm'); } }}
                 className="px-5 py-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[var(--portal-surface-subtle)]/60 transition-colors cursor-pointer"
               >
                 <div className="flex flex-col min-w-0 gap-0.5">
@@ -664,6 +673,9 @@ export function AdminOverview() {
                 <div
                   key={task.id}
                   onClick={() => navigate('/admin/projects')}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); navigate('/admin/projects'); } }}
                   className="px-5 py-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[var(--portal-surface-subtle)]/60 transition-colors cursor-pointer"
                 >
                   <div className="flex flex-col min-w-0">
@@ -708,6 +720,14 @@ export function AdminOverview() {
                   onClick={() =>
                     navigate(`/admin/followups?followupId=${encodeURIComponent(item.id)}`)
                   }
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      navigate(`/admin/followups?followupId=${encodeURIComponent(item.id)}`);
+                    }
+                  }}
                   className="px-5 py-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[var(--portal-surface-subtle)]/60 transition-colors cursor-pointer"
                 >
                   <div className="flex flex-col min-w-0">
@@ -751,6 +771,9 @@ export function AdminOverview() {
                 <div
                   key={item.id}
                   onClick={() => navigate('/admin/services')}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); navigate('/admin/services'); } }}
                   className="px-5 py-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[var(--portal-surface-subtle)]/60 transition-colors cursor-pointer"
                 >
                   <div className="flex flex-col min-w-0">

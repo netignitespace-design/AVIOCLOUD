@@ -27,7 +27,7 @@ export function PasswordInput({ className = '', disabled, ...inputProps }: Passw
         aria-label={isVisible ? 'Hide password' : 'Show password'}
         aria-pressed={isVisible}
         title={isVisible ? 'Hide password' : 'Show password'}
-        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#858585] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#35577D] rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#858585] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A1F] rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {isVisible ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
       </button>

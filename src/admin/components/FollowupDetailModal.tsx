@@ -703,7 +703,7 @@ export function FollowupDetailModal({
                       onClose();
                       navigate(followup.navigationPath);
                     }}
-                    className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#FF5A1F] hover:underline cursor-pointer"
+                    className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#B9380E] dark:text-[#FF9A72] hover:underline cursor-pointer"
                   >
                     <span>Open Linked Record</span>
                     <ExternalLink className="w-3 h-3" />

@@ -482,12 +482,13 @@ export function PortalBilling() {
                       const totalRands = inv.totalAmountCents
                         ? inv.totalAmountCents / 100
                         : inv.totalAmount || 0;
-                      const remainingRands = inv.remainingBalanceCents
-                        ? inv.remainingBalanceCents / 100
-                        : totalRands;
+                      const remainingRands =
+                        inv.status === 'Paid'
+                          ? 0
+                          : (inv.remainingBalanceCents ?? inv.totalAmountCents ?? Math.round((inv.totalAmount || 0) * 100)) / 100;
                       const canPayOnline =
                         remainingRands > 0 &&
-                        !['Void', 'Refunded', 'Superseded'].includes(inv.status) &&
+                        !['Paid', 'Void', 'Refunded', 'Superseded'].includes(inv.status) &&
                         !inv.supersededByInvoiceId;
 
                       return (
@@ -568,12 +569,13 @@ export function PortalBilling() {
                   const totalRands = inv.totalAmountCents
                     ? inv.totalAmountCents / 100
                     : inv.totalAmount || 0;
-                  const remainingRands = inv.remainingBalanceCents
-                    ? inv.remainingBalanceCents / 100
-                    : totalRands;
+                  const remainingRands =
+                        inv.status === 'Paid'
+                          ? 0
+                          : (inv.remainingBalanceCents ?? inv.totalAmountCents ?? Math.round((inv.totalAmount || 0) * 100)) / 100;
                   const canPayOnline =
                     remainingRands > 0 &&
-                    !['Void', 'Refunded', 'Superseded'].includes(inv.status) &&
+                    !['Paid', 'Void', 'Refunded', 'Superseded'].includes(inv.status) &&
                     !inv.supersededByInvoiceId;
 
                   return (
@@ -886,6 +888,7 @@ export function PortalBilling() {
         title="Complete your payment"
         description="Review your invoice, then continue using Paystack’s secure payment window."
         size="sm"
+        preventClose={isVerifyingCheckout}
       >
         {activeCheckout && (
           <div className="flex flex-col gap-4">

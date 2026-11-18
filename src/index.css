@@ -696,3 +696,113 @@ select:focus-visible {
   color: var(--portal-text);
 }
 
+
+/* =========================================================================
+   AVIO CLOUD — Authentication surfaces
+   Scoped to portal authentication routes; public marketing styles are untouched.
+   ========================================================================= */
+.auth-page {
+  --auth-bg: #FAFAFA;
+  --auth-card: rgba(255, 255, 255, 0.94);
+  --auth-border: #E4E4E7;
+  --auth-text: #18181B;
+  --auth-muted: #52525B;
+  --auth-input: #FFFFFF;
+  min-height: 75vh;
+  background:
+    radial-gradient(ellipse at 50% 12%, rgba(255, 90, 31, 0.055), transparent 42%),
+    linear-gradient(180deg, #F4F4F5 0%, #FAFAFA 48%, #FFFFFF 100%) !important;
+  color: var(--auth-text) !important;
+}
+.dark .auth-page {
+  --auth-bg: #0B0C0E;
+  --auth-card: rgba(20, 22, 26, 0.96);
+  --auth-border: #262A33;
+  --auth-text: #F4F4F5;
+  --auth-muted: #A1A1AA;
+  --auth-input: #0F1115;
+  background:
+    radial-gradient(ellipse at 50% 12%, rgba(255, 90, 31, 0.075), transparent 42%),
+    linear-gradient(180deg, #0F1115 0%, #0B0C0E 55%, #090A0C 100%) !important;
+}
+.auth-page > div.absolute {
+  background-color: rgba(255, 90, 31, 0.09) !important;
+  opacity: 0.55;
+}
+.auth-page .auth-card {
+  background: var(--auth-card) !important;
+  border: 1px solid var(--auth-border) !important;
+  border-radius: 1rem !important;
+  box-shadow: 0 18px 55px -30px rgba(24, 24, 27, 0.24) !important;
+  color: var(--auth-text) !important;
+  backdrop-filter: blur(18px);
+}
+.dark .auth-page .auth-card {
+  box-shadow: 0 24px 70px -32px rgba(0, 0, 0, 0.8) !important;
+}
+.auth-page .auth-card.auth-card-danger {
+  border-color: rgba(239, 68, 68, 0.24) !important;
+}
+.auth-page .auth-card h1,
+.auth-page .auth-card h2,
+.auth-page .auth-card h3 {
+  color: var(--auth-text);
+  letter-spacing: -0.025em;
+}
+.auth-page .auth-card label {
+  color: var(--auth-muted);
+}
+.auth-page .auth-card p:not([class*="text-red"]):not([class*="text-emerald"]) {
+  color: var(--auth-muted);
+}
+.auth-page .auth-card input:not([type="checkbox"]) {
+  background: var(--auth-input) !important;
+  border: 1px solid var(--auth-border) !important;
+  border-radius: 0.625rem !important;
+  color: var(--auth-text) !important;
+  box-shadow: none !important;
+}
+.auth-page .auth-card input:not([type="checkbox"]):focus {
+  border-color: #FF5A1F !important;
+  outline: 2px solid rgba(255, 90, 31, 0.16);
+  outline-offset: 1px;
+}
+.auth-page .auth-card .btn-mirage-primary {
+  background: #18181B !important;
+  border: 1px solid #18181B !important;
+  border-radius: 0.625rem !important;
+  box-shadow: none !important;
+  color: #FFFFFF !important;
+}
+.auth-page .auth-card .btn-mirage-primary:hover {
+  background: #27272A !important;
+  border-color: #27272A !important;
+  color: #FFFFFF !important;
+  transform: translateY(-1px);
+}
+.dark .auth-page .auth-card .btn-mirage-primary {
+  background: #F4F4F5 !important;
+  border-color: #F4F4F5 !important;
+  color: #09090B !important;
+}
+.dark .auth-page .auth-card .btn-mirage-primary:hover {
+  background: #E4E4E7 !important;
+  border-color: #E4E4E7 !important;
+  color: #09090B !important;
+}
+.auth-page .auth-card .btn-mirage-secondary {
+  background: transparent !important;
+  border: 1px solid var(--auth-border) !important;
+  border-radius: 0.625rem !important;
+  box-shadow: none !important;
+  color: var(--auth-text) !important;
+}
+.auth-page .auth-card .btn-mirage-secondary:hover {
+  background: rgba(255, 90, 31, 0.07) !important;
+  border-color: rgba(255, 90, 31, 0.45) !important;
+  color: var(--auth-text) !important;
+  transform: none;
+}
+.auth-page .auth-card span[class*="rounded-full"] {
+  border-radius: 0.375rem !important;
+}

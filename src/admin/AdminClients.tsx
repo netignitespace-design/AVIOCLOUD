@@ -343,8 +343,7 @@ export function AdminClients() {
                   return (
                     <tr
                       key={client.id}
-                      onClick={() => navigate(`/admin/clients?id=${client.id}`)}
-                      className="cursor-pointer transition-colors hover:bg-[var(--portal-surface-hover)]/45"
+                      className="transition-colors hover:bg-[var(--portal-surface-hover)]/45"
                     >
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
@@ -449,8 +448,7 @@ export function AdminClients() {
               return (
                 <div
                   key={client.id}
-                  onClick={() => navigate(`/admin/clients?id=${client.id}`)}
-                  className="p-4 flex flex-col gap-3 cursor-pointer hover:bg-[var(--portal-surface-hover)]/40 transition-colors"
+                  className="p-4 flex flex-col gap-3 hover:bg-[var(--portal-surface-hover)]/40 transition-colors"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">

@@ -23,7 +23,9 @@ export function PrintableInvoiceModal({
   const isRefundedOrSuperseded =
     invoice.status === 'Refunded' || invoice.status === 'Superseded';
   const remainingRands =
-    (invoice.remainingBalanceCents ?? Math.round(invoice.totalAmount * 100)) / 100;
+    invoice.status === 'Paid'
+      ? 0
+      : (invoice.remainingBalanceCents ?? invoice.totalAmountCents ?? Math.round(invoice.totalAmount * 100)) / 100;
   const paidRands =
     (invoice.amountPaidCents ?? (isPaid ? Math.round(invoice.totalAmount * 100) : 0)) / 100;
   const totalRands = (invoice.totalAmountCents ?? Math.round(invoice.totalAmount * 100)) / 100;
@@ -83,6 +85,7 @@ export function PrintableInvoiceModal({
           <div className="flex items-center gap-2">
             {onRecordPayment &&
               remainingRands > 0 &&
+              invoice.status !== 'Paid' &&
               invoice.status !== 'Void' &&
               invoice.status !== 'Refunded' &&
               invoice.status !== 'Superseded' &&

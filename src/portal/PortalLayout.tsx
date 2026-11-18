@@ -109,17 +109,22 @@ export function PortalLayout({
 
   const handleMarkRead = async (id: string, link?: string) => {
     if (token) {
+      const wasUnread = notifications.some((notification) => notification.id === id && !notification.read);
       try {
-        await fetch(`/api/portal/notifications/${id}/read`, {
+        const response = await fetch(`/api/portal/notifications/${id}/read`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
         });
-        setNotifications((prev) =>
-          prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-        );
-        setUnreadCount((prev) => Math.max(0, prev - 1));
-      } catch {
-        // ignore
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data?.success) {
+          throw new Error(data?.error || 'Notification could not be marked as read.');
+        }
+        setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+        if (wasUnread) setUnreadCount((prev) => Math.max(0, prev - 1));
+      } catch (error) {
+        console.warn('Unable to mark notification as read:', error);
+        void loadNotifications();
       }
     }
     if (link) {
