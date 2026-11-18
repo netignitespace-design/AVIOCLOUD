@@ -168,13 +168,15 @@ jobs:
           set +a
           docker run --rm --network host -e DB_URL="$DB_URL" postgres:17-alpine sh -lc '
             set -e
-            public_tables=$(psql "$DB_URL" -Atqc "select count(*) from information_schema.tables where table_schema = '''public''' and table_type = '''BASE TABLE'''")
+            public_tables=$(psql "$DB_URL" -Atqc "select count(*) from information_schema.tables where table_schema = chr(112)||chr(117)||chr(98)||chr(108)||chr(105)||chr(99) and table_type = chr(66)||chr(65)||chr(83)||chr(69)||chr(32)||chr(84)||chr(65)||chr(66)||chr(76)||chr(69)")
             auth_users=$(psql "$DB_URL" -Atqc "select count(*) from auth.users")
             storage_buckets=$(psql "$DB_URL" -Atqc "select count(*) from storage.buckets")
+            storage_objects=$(psql "$DB_URL" -Atqc "select count(*) from storage.objects")
             test "$public_tables" -gt 0
-            test "$auth_users" -ge 0
-            test "$storage_buckets" -ge 0
-            printf "Restore verified: public_tables=%s auth_users=%s storage_buckets=%s\n" "$public_tables" "$auth_users" "$storage_buckets"
+            test "$auth_users" -gt 0
+            test "$storage_buckets" -gt 0
+            test "$storage_objects" -ge 0
+            printf "Isolated restore passed: public_tables=%s auth_users=%s storage_buckets=%s storage_objects=%s\\n" "$public_tables" "$auth_users" "$storage_buckets" "$storage_objects"
           '
 
       - name: Stop isolated local Supabase stack
@@ -185,7 +187,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: avio-db-backup-${{ github.run_id }}
-          name: AVIO CLOUD encrypted database backup #${{ github.run_number }}
+          name: "AVIO CLOUD encrypted database backup #${{ github.run_number }}"
           body: |
             Encrypted production backup. The release contains no plaintext database data.
             Decryption requires the separately stored age identity.
