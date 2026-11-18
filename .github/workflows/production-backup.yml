@@ -147,6 +147,28 @@ jobs:
               psql "$DB_URL" -v ON_ERROR_STOP=1 -f /restore/data.sql
             '
 
+      - name: Test pending public settings hardening in isolated restore
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -a
+          source "$RUNNER_TEMP/local-supabase.env"
+          set +a
+          docker run --rm --network host -e DB_URL="$DB_URL" -v "$GITHUB_WORKSPACE:/repo:ro" postgres:17-alpine psql "$DB_URL" -v ON_ERROR_STOP=1 -f /repo/docs/sql/pm-08-public-settings-least-privilege.sql
+          tax_rows=$(docker run --rm --network host -e DB_URL="$DB_URL" postgres:17-alpine psql "$DB_URL" -Atqc "set role anon; select count(*) from public.public_tax_settings")
+          affiliate_rows=$(docker run --rm --network host -e DB_URL="$DB_URL" postgres:17-alpine psql "$DB_URL" -Atqc "set role anon; select count(*) from public.public_affiliate_settings")
+          test "$tax_rows" -gt 0
+          test "$affiliate_rows" -gt 0
+          if docker run --rm --network host -e DB_URL="$DB_URL" postgres:17-alpine psql "$DB_URL" -v ON_ERROR_STOP=1 -c "set role anon; select bank_account_number from public.company_settings" >/dev/null 2>&1; then
+            echo "::error::Anonymous role unexpectedly read private banking fields."
+            exit 1
+          fi
+          if docker run --rm --network host -e DB_URL="$DB_URL" postgres:17-alpine psql "$DB_URL" -v ON_ERROR_STOP=1 -c "set role anon; select * from public.get_effective_tax_policy(current_date)" >/dev/null 2>&1; then
+            echo "::error::Anonymous role unexpectedly executed the privileged tax RPC."
+            exit 1
+          fi
+          printf "Public settings security checks passed: tax_rows=%s affiliate_rows=%s; private columns and tax RPC denied.\\n" "$tax_rows" "$affiliate_rows"
+
       - name: Restore Storage objects into isolated local Supabase
         shell: bash
         run: |
