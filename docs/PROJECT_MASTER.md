@@ -1083,14 +1083,85 @@ The inspected 0016 `is_active_client()` function has a pinned search path. The t
 
 **PM-02 audit conclusion:** the live schema is substantially consistent with the later migration effects inspected, but migration-history metadata and repository file versions are not synchronized. This is a migration-governance blocker, not evidence that the live schema is missing those objects.
 
-### 15.5 Change log
+### 15.5 PM-02 — Proposed migration-history reconciliation plan (NOT EXECUTED)
+
+**Objective:** make the Git migration directory and Supabase migration ledger agree with the existing production schema, without replaying already-applied SQL.
+
+#### Phase A — Freeze and capture evidence
+
+1. Freeze migration edits while reconciliation is in progress. No developer or agent may push migrations to production.
+2. Record exact GitHub `main` SHA, migration file tree, each migration file blob SHA, and the complete remote migration ledger immediately before work.
+3. Obtain a verified logical database backup/export using an approved secure path. Confirm the backup is readable and includes schema, data, functions, triggers, grants, RLS policies and storage metadata where applicable. Do not place database credentials or dumps in GitHub.
+4. Record the current schema/catalog snapshot for all public tables, columns, constraints, indexes, sequences, functions, triggers, views, policies, grants and extensions. Capture row counts and key financial invariants for affected tables.
+5. Verify the backup/restore route and available restore point. If a reliable backup cannot be obtained and validated, stop before any migration-history mutation.
+
+#### Phase B — Build a migration manifest
+
+1. Enumerate every SQL file in both `supabase/migrations/` and `supabase/production-rollout/`, preserving its Git blob SHA and full Git history.
+2. For each migration, extract every schema operation and data operation. Mark destructive, backfill, financial, security, and non-transactional operations explicitly.
+3. Map the 0014–0019 files to their exact remote ledger versions:
+   - 0014 → `20261116232736`
+   - 0015 → `20261116234004`
+   - 0016 → `20261117005848`
+   - 0017 → `20261117010353`
+   - 0018 → `20261117010400`
+   - 0019 → `20261117011143`
+4. Map 0020–0024 to the exact remote ledger versions:
+   - 0020 → `20261117230754`
+   - 0021 → `20261117234022`
+   - 0022 → `20261117234029`
+   - 0023 → `20261118000630`
+   - 0024 → `20261118001014`
+5. Compare each SQL file's semantics with live catalog state and, where possible, the exact original merge commit/PR diff. Do not assume matching names or object existence proves identical SQL. Record evidence and unresolved differences per migration.
+6. Do not alter SQL content simply to make it appear applied. File moves/renames must preserve the exact SQL bytes unless a separately reviewed correction is required.
+
+#### Phase C — Resolve the 0001–0013 baseline
+
+1. Review all thirteen migrations in order and identify their full effects, including any inserts, updates, data backfills, triggers, financial calculations, policies, grants and external assumptions.
+2. Compare those effects with the production catalog and relevant data invariants. Object existence alone is insufficient for data migrations.
+3. Identify how production was originally bootstrapped (historical Supabase CLI logs, deployment records, operator notes, Git history or provider audit evidence).
+4. If all effects are proven present and the exact intended historical baseline is established, propose recording versions 0001–0013 as already applied using the Supabase CLI migration-repair mechanism. This changes migration metadata only; it must not execute their SQL. This is a proposed operation requiring a separate approval.
+5. If any effect cannot be proven, do not mark the migration applied. Prepare a narrowly scoped reconciliation migration or documented baseline strategy after assessing data safety. Never replay the entire 0001–0013 sequence against production.
+
+#### Phase D — Non-production validation
+
+1. Use an isolated local PostgreSQL/Supabase environment or an approved disposable Supabase development branch. Do not create a hosted branch until its cost and plan eligibility are known and explicitly approved.
+2. Validate that the canonical migration directory lists exactly the intended versions and that the CLI reports the expected applied/pending state.
+3. Test a clean database bootstrap from the canonical migration sequence, then compare its schema/catalog with the captured production snapshot.
+4. Test migration repair in a disposable copy first. Confirm that repair changes only migration ledger rows and does not execute migration SQL.
+5. Run application regression tests, financial invariants, RLS role-isolation tests, and relevant integration tests against the validated schema.
+6. If local clean bootstrap cannot reproduce production schema, stop and resolve the difference before production metadata repair.
+
+#### Phase E — Production metadata reconciliation (separate approval required)
+
+1. Confirm backup integrity, exact target project ref, current remote ledger and reviewed migration manifest.
+2. Merge the repository-only migration file relocations/renames through a dedicated PR; no application code or SQL behaviour changes in that PR.
+3. Run the CLI migration list and confirm that 0014–0024 resolve to the existing remote versions with no pending SQL for those already-applied migrations.
+4. Only after the 0001–0013 evidence gate passes, execute the specifically approved `migration repair --status applied` for those historical versions. Do not run `db push`.
+5. Re-run migration list and catalog/data invariants. Capture before/after ledger rows and prove that no application SQL ran.
+6. Stop immediately if any unexpected pending migration, version collision, checksum/semantic discrepancy, missing object, unexpected data change or CLI ambiguity appears.
+
+#### Explicitly prohibited during PM-02
+
+- `supabase db push`, `migration up`, `db reset`, `db pull` against production, or any schema apply operation.
+- Any `migration repair` against production before a separate explicit approval.
+- Deleting, squashing or rewriting historical migration files to conceal drift.
+- Replaying VAT, financial allocation, affiliate, invoice, payment or other data migrations.
+- Creating a paid Supabase branch or changing project plan without cost disclosure and approval.
+- Treating a successful migration-list output as proof of schema equivalence.
+
+#### Exit criteria
+
+PM-02 is complete only when (a) every local migration has a documented remote disposition, (b) historical baseline effects are evidenced, (c) clean bootstrap and production schema comparison pass, (d) the migration ledger matches the canonical file versions, (e) backup/restore readiness is evidenced, and (f) no unexplained schema/data drift remains. Production metadata repair and any later SQL migration remain separately authorised actions.
+
+### 15.6 Change log
 
 
 
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 18 Nov 2026 | Initial read-only project takeover, PRD, architecture map, live infrastructure audit, risk register, roadmap and release checklist. |
-| 1.1 | 18 Nov 2026 | Completed PM-01 branch/PR comparison, recorded unmerged dispositions, and added Vercel Hobby commercial-use caution. |\n| 1.2 | 18 Nov 2026 | Completed PM-02 read-only migration reconciliation audit; documented repository/remote version drift and migration-operation block. |
+| 1.1 | 18 Nov 2026 | Completed PM-01 branch/PR comparison, recorded unmerged dispositions, and added Vercel Hobby commercial-use caution. |\n| 1.2 | 18 Nov 2026 | Completed PM-02 read-only migration reconciliation audit; documented repository/remote version drift and migration-operation block. |\n| 1.3 | 18 Nov 2026 | Added a gated, non-production-first migration-history reconciliation plan; no database or application changes authorised or executed. |
 
 ---
 
@@ -1115,4 +1186,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v1.2.*
+*End of AVIO CLOUD Project Master v1.3.*
