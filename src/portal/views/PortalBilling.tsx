@@ -483,7 +483,9 @@ export function PortalBilling() {
                         ? inv.totalAmountCents / 100
                         : inv.totalAmount || 0;
                       const remainingRands =
-                        (inv.remainingBalanceCents ?? inv.totalAmountCents ?? Math.round((inv.totalAmount || 0) * 100)) / 100;
+                        inv.status === 'Paid'
+                          ? 0
+                          : (inv.remainingBalanceCents ?? inv.totalAmountCents ?? Math.round((inv.totalAmount || 0) * 100)) / 100;
                       const canPayOnline =
                         remainingRands > 0 &&
                         !['Paid', 'Void', 'Refunded', 'Superseded'].includes(inv.status) &&
@@ -568,7 +570,9 @@ export function PortalBilling() {
                     ? inv.totalAmountCents / 100
                     : inv.totalAmount || 0;
                   const remainingRands =
-                        (inv.remainingBalanceCents ?? inv.totalAmountCents ?? Math.round((inv.totalAmount || 0) * 100)) / 100;
+                        inv.status === 'Paid'
+                          ? 0
+                          : (inv.remainingBalanceCents ?? inv.totalAmountCents ?? Math.round((inv.totalAmount || 0) * 100)) / 100;
                   const canPayOnline =
                     remainingRands > 0 &&
                     !['Paid', 'Void', 'Refunded', 'Superseded'].includes(inv.status) &&
