@@ -5,7 +5,7 @@
 **Audit snapshot:** 18 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
-**Current main HEAD:** `fe612be30d683cbf50ff1d1591cdf09e2f5471df`  
+**Application code baseline at PM-05 audit:** `fe612be30d683cbf50ff1d1591cdf09e2f5471df`  
 **Supabase project:** `pplamrgldcnslslmhdoo` (Avio Cloud, eu-north-1)  
 **Vercel project:** `aviocloud` (Hobby plan)  
 **Status:** Current source and provider state rechecked after application security fixes. PRs #39 and #40 are merged and CI-verified; no production database, provider configuration, secrets or deployment were changed in this update.
@@ -699,7 +699,7 @@ Some PR documentation refers to a Cloudflare edge rate-limit rule complementing 
 ### 8.1 Current GitHub baseline
 
 - Private repository, default branch `main`.
-- Current HEAD `fe612be30d683cbf50ff1d1591cdf09e2f5471df`.
+- Application code baseline before documentation-only PR #41: `fe612be30d683cbf50ff1d1591cdf09e2f5471df`.
 - 34 non-main branch names were returned in the inventory at the audit snapshot.
 - Full PR list returned no open PRs.
 
@@ -1287,7 +1287,7 @@ Reviewed the current main implementations for the Express API entrypoint, Supaba
 
 #### Current provider/deployment state rechecked at approximately 03:03 UTC
 
-- GitHub main is fe612be30d683cbf50ff1d1591cdf09e2f5471df; PRs #39 and #40 are merged; no open PRs were returned at the check.
+- At the PM-05 code audit, GitHub main was fe612be30d683cbf50ff1d1591cdf09e2f5471df; PRs #39 and #40 were merged and no other open PRs were returned. PR #41 is a documentation-only update based on that code state.
 - vercel.json still has git.deploymentEnabled=false. No deployment was created by these merges.
 - The latest READY Vercel production deployment remains on SHA 814c98ef4e2aac07d60555de057e3c20695ecd88. A newer production-target attempt on SHA 1d97c18f5a9cb4bb6060939189081ad5dd9064de is CANCELED. The current main commits are not deployed.
 - Both aviocloud.space and www.aviocloud.space are verified on the Vercel project; the apex redirects to www.aviocloud.space with HTTP 308.
