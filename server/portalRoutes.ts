@@ -934,6 +934,9 @@ portalRouter.post('/auth/profile', requirePortalAuth, requireActiveClientAuth, a
 
     const updates = { fullName, businessName, phone, notificationsEnabled };
     const supabase = getSupabaseAdmin();
+    if (!supabase && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'Profile service is temporarily unavailable. No local fallback was used.' });
+    }
     if (supabase) {
       const clientId = getTargetClientId(req.clientUser!);
       const updatedProfile = await updateClientProfileInSupabase(supabase, clientId, updates);
@@ -1361,11 +1364,21 @@ portalRouter.get('/tickets', requirePortalAuth, requireActiveClientAuth, async (
 portalRouter.post('/tickets', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { category, priority, subject, description } = req.body || {};
-    if (!category || !priority || !subject || !description) {
-      return res.status(400).json({ success: false, error: 'All fields are required.' });
+    const allowedCategories = new Set(['general', 'technical', 'billing', 'domain', 'urgent']);
+    const allowedPriorities = new Set(['low', 'medium', 'high', 'critical']);
+    if (
+      typeof category !== 'string' || !allowedCategories.has(category) ||
+      typeof priority !== 'string' || !allowedPriorities.has(priority) ||
+      typeof subject !== 'string' || !subject.trim() || subject.trim().length > 180 ||
+      typeof description !== 'string' || description.trim().length < 5 || description.trim().length > 10000
+    ) {
+      return res.status(400).json({ success: false, error: 'Enter a valid category, priority, subject and description.' });
     }
 
-    const supabase = getSupabaseAdmin() || getSupabaseClient();
+    const supabase = getSupabaseAdmin() || (process.env.NODE_ENV !== 'production' ? getSupabaseClient() : null);
+    if (!supabase && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'Support service is temporarily unavailable. No local fallback was used.' });
+    }
     if (supabase) {
       const ticket = await createTicketInSupabase(
         supabase,
