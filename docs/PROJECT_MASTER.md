@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 2.3 — PM-08/09 applied; backup paused  
+**Version:** 2.4 — PM-08/09 merged; backup paused  
 **Audit snapshot:** 18 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -11,7 +11,7 @@
 **Repository HEAD after PR #45:** `15665796b8782ae07385c9328e58e678a504ee73` (documentation-only)  
 **Application baseline before PR #44:** `90a7ab734c701bd17b5c6340667b6c0d8e2da99e`  
 **PR #44 head:** `10a182a3a3f4fb34b285473a4e54e340bd51e507` (merged; exact-head CI passed)  
-**Current main after PR #46:** `9d2f86aee7a6f3c49a183138a09baf086f416fbf`  
+**Current main after PR #47:** `7588c17fefad20c0b66b7e347c3ac3daa0145320`  
 **Supabase project:** `pplamrgldcnslslmhdoo` (Avio Cloud, eu-north-1)  
 **Vercel project:** `aviocloud` (Hobby plan)  
 **Status:** PR #44/#45/#46 are merged. PM-08 public-settings least-privilege and PM-09 client-document FK-index migrations were applied directly to production on 18 Nov 2026 and verified. The backup workflow is paused at the owner's request; no GitHub backup secrets were added. Secret keys remain in Vercel only. No Vercel deployment, payment, or customer email was initiated.
@@ -1459,8 +1459,9 @@ Applied migration version `20261118034952`, name `pm_09_client_documents_uploade
 
 - Remote ledger now has 14 records, through PM-09.
 - The legacy `0001`–`0013` SQL files are non-timestamped; `0014`–`0019` are in `supabase/production-rollout`; local timestamp prefixes for `0020`–`0024` differ from remote ledger versions.
-- The live schema contains the expected objects from the applied migrations, but the `0013` ledger state still needs explicit reconciliation. Do not run bulk `db push`, `migration up`, `migration repair`, or reset until source files and remote history are mapped precisely.
-- PM-08 and PM-09 source migration files have been added using the exact production ledger versions; pending CI/PR merge.
+- The live schema contains the major objects from legacy migration 0013: both tables, all 14 named functions, all 8 named indexes, and all 4 named triggers were found. This is strong evidence 0013 was applied, but its migration-ledger entry is absent. Do not replay 0013. A formal history-only repair is still required; the connected Supabase tools do not expose `migration repair`, so do not simulate it with direct writes to `supabase_migrations.schema_migrations`.
+- The 0014–0019 files remain in `supabase/production-rollout`, and local timestamps for 0020–0024 differ from remote ledger versions. The exact source-to-ledger mapping still needs a controlled CLI reconciliation. Do not run bulk `db push`, `migration up`, reset, or manual history-table writes.
+- PM-08 and PM-09 source migration files are now on `main` with the exact production ledger versions. PR #47 merged after TypeScript validation, regression tests, production build and backup-workflow validation all passed.
 
 #### Owner constraints
 
@@ -1489,6 +1490,7 @@ Applied migration version `20261118034952`, name `pm_09_client_documents_uploade
 | 2.1 | 18 Nov 2026 | Merged PR #44 after exact-head CI passed TypeScript validation, regression tests, production build and backup workflow validation. Clarified that the production backup/restore job was skipped on PR and awaits required repository secrets. No deployment or production SQL change. |
 | 2.2 | 18 Nov 2026 | Corrected PM-08 evidence: PR validation covered JavaScript syntax and workflow YAML only; the isolated database restore and pending SQL patches had not run. |
 | 2.3 | 18 Nov 2026 | Recorded owner-approved PM-08 and PM-09 production migrations and verification, corrected migration-history drift status, and paused backup work at owner request. |
+| 2.4 | 18 Nov 2026 | Merged PR #47 after CI passed; added exact-version PM-08/09 migration files, removed the scheduled backup trigger, updated agent rules, and confirmed the key 0013 schema objects exist although its ledger entry is missing. |
 
 ---
 
@@ -1496,7 +1498,7 @@ Applied migration version `20261118034952`, name `pm_09_client_documents_uploade
 
 **You are working on AVIO CLOUD, not a greenfield application.** Read this master before touching code. Preserve existing architecture and UI. Verify current state rather than trusting old claims. Use the current GitHub `main` SHA as the code baseline and live Supabase/Vercel/Resend state as the runtime baseline.
 
-**Current owner direction (18 Nov 2026):** the owner has explicitly deferred backups and all plan upgrades; secret keys remain in Vercel only. The owner authorised the prepared PM-08 and PM-09 migrations to proceed without a backup. Both were applied to production and verified: public settings views now use invoker security and anon-only least-privilege access; the tax-policy RPC is denied to PUBLIC/anon/authenticated; and the missing client-document FK index exists. Remote migration history/source filenames still require reconciliation, especially the untracked 0013 baseline and mismatched local timestamps. Do not run bulk migration push/up/repair/reset until that mapping is complete. The backup workflow's scheduled trigger is paused and no GitHub secrets were configured. Actual Paystack key mode remains unknown; no secret values or transactions were inspected. No Vercel deployment is authorised; auto-deployment remains disabled. PR #1/#2 remain stale open drafts; PR #3 is closed duplicate. Continue with non-destructive migration-history reconciliation, code audits and browser tests; no deployment until owner approval.
+**Current owner direction (18 Nov 2026):** the owner has explicitly deferred backups and all plan upgrades; secret keys remain in Vercel only. The owner authorised the prepared PM-08 and PM-09 migrations to proceed without a backup. Both were applied to production and verified: public settings views now use invoker security and anon-only least-privilege access; the tax-policy RPC is denied to PUBLIC/anon/authenticated; and the missing client-document FK index exists. PR #47 is merged at `7588c17fefad20c0b66b7e347c3ac3daa0145320` after CI passed. The scheduled backup trigger is removed; manual backup remains deferred and no GitHub backup secrets were configured. The major 0013 schema objects are present, but the ledger entry is absent; 0014–0024 source timestamps/paths also need reconciliation. Do not run bulk migration push/up/repair/reset or write directly to the migration history table. Actual Paystack key mode remains unknown; no secret values or transactions were inspected. No Vercel deployment is authorised; auto-deployment remains disabled. PR #1/#2 remain stale open drafts; PR #3 is closed duplicate. Continue with controlled migration-history reconciliation, code audits and browser tests; no deployment until owner approval.
 
 For each task:
 1. Identify the requirement/risk IDs from this document.
@@ -1513,4 +1515,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v2.3.*
+*End of AVIO CLOUD Project Master v2.4.*
