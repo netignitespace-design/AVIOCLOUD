@@ -1,19 +1,39 @@
 name: AVIO CLOUD Encrypted Production Database Backup
 
 on:
+  pull_request:
+    branches:
+      - main
   schedule:
     - cron: "23 2 * * *"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: avio-cloud-production-backup
   cancel-in-progress: false
 
 jobs:
+  validate-backup-workflow:
+    if: github.event_name == 'pull_request'
+    name: Validate backup scripts and workflow syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Check JavaScript backup helpers
+        run: |
+          node --check scripts/backup-supabase-assets.mjs
+          node --check scripts/restore-supabase-assets.mjs
+      - name: Parse GitHub Actions workflow YAML
+        run: ruby -e "require 'yaml'; YAML.load_file('.github/workflows/production-backup.yml')"
+
   backup-and-restore-drill:
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: write
     name: Encrypted backup and isolated restore drill
     runs-on: ubuntu-latest
     timeout-minutes: 45
