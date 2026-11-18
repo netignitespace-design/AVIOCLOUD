@@ -1022,6 +1022,7 @@ async function runTests() {
       appSource.includes("checkout-order/:orderId', checkoutResumeLimiter") &&
       appSource.includes("Cache-Control', 'private, no-store") &&
       appSource.includes("if (!isValidUuid(cleanOrderId))") &&
+      appSource.includes("Public tax settings service is temporarily unavailable.") &&
       appSource.includes(".select('id, package_id, package_name, package_price_cents") &&
       !appSource.includes("o.orderNumber === cleanOrderId"),
       '13. Public checkout resume rejects enumerable order references, limits responses to required fields, and disables caching'
