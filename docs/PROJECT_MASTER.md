@@ -1660,7 +1660,9 @@ The following audit findings have targeted source changes in PR #52:
 2. Merge PR #52 without changing production database/provider configuration.
 3. Create exactly one Vercel preview deployment from the merged main SHA; do not assign production aliases or promote.
 4. Give the preview URL to the owner for visual review at mobile, tablet and desktop widths in both themes.
-5. Keep production deployment blocked pending the separate release checklist and explicit production approval.
+5. Preview environment inventory (decryption disabled) showed the configured application variables target production only; no preview-target variables were present. The preview is therefore for visual review only and may not authenticate or connect to Supabase/Paystack/Resend. Do not copy production secrets into Preview.
+6. Vercel SSO protection is enabled for non-custom domains; the preview URL may require the owner's Vercel/team sign-in.
+7. Keep production deployment blocked pending the separate release checklist and explicit production approval.
 
 ---
 
