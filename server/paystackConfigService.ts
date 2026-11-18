@@ -125,6 +125,9 @@ class PaystackConfigService {
   }
 
   public updateCredentials(newConfig: Partial<PaystackConfig>): PaystackConfig {
+    if (process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL)) {
+      throw new Error('Hosted Paystack credentials are managed through deployment environment variables and cannot be saved from this portal.');
+    }
     this.config = {
       ...this.config,
       ...newConfig,
@@ -153,6 +156,7 @@ class PaystackConfigService {
       hasWebhookSecret: Boolean(creds.webhookSecret),
       webhookUrl: creds.webhookUrl,
       updatedAt: creds.updatedAt || new Date().toISOString(),
+      managedExternally: process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL),
     };
   }
 }
