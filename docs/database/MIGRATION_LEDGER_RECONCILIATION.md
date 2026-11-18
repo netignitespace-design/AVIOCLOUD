@@ -51,15 +51,22 @@ A catalog inventory generated from those 13 SQL files found:
 
 For migration 0013 specifically, the expected two tables, eight indexes, 14 functions, four triggers and two policies were all found. This is strong evidence that the baseline SQL has been applied, but catalog name presence alone does not prove every function body, constraint, grant, policy expression or column definition is identical.
 
-The 0013 source file's Git history shows commits at 2026-11-15 23:03:27 UTC and 2026-11-16 17:17:35 UTC. These are source commit times, not proof of the actual production application time. Do not use either as a guessed migration version.
+The 0013 source file's Git history shows commits at 2026-11-15 23:03:27 UTC and 2026-11-16 17:17:35 UTC. More importantly, production Postgres logs contain two executions of the exact `Schema Migration 0013: Phase 3.6...` SQL statement at `2026-11-16T22:13:54.412Z` and `2026-11-16T22:15:16.085Z`. Both records have severity `LOG` and SQLSTATE `00000`; the source file ends with `COMMIT;` followed by a PostgREST schema reload notification. The earliest successful execution is therefore evidenced at 22:13:54 UTC. The migration's own preflight checks the 0001–0012 baseline (27 canonical tables with RLS, exact core column types/nullability, and required function signatures) before applying 0013. Combined with the catalog inventory above, this is sufficient evidence to reconcile the legacy filename prefixes without replaying SQL.
 
 ### Required final reconciliation
 
-1. Determine whether 0001–0013 were applied manually or through a prior migration workflow, using authoritative deployment logs or an owner-confirmed historical record.
-2. Obtain the actual applied version identifier for the baseline. If it cannot be established, prepare a controlled baseline adoption plan and review its impact on CLI ordering.
-3. Only then use the official Supabase CLI migration-repair workflow to mark the exact baseline version(s) applied. Never edit the migration history table directly.
-4. Run a read-only status/dry-run check and verify the CLI proposes no replay of 0001–0024 or PM-08/09.
-5. Keep any production migration execution separate and explicitly approved.
+1. Use the exact legacy local migration versions `0001` through `0013`; do not invent 14-digit timestamps for those files.
+2. From a trusted local environment already linked to the intended Supabase project, run the official history-only repair command below. It inserts migration history records; it does not execute SQL.
+3. Run `supabase migration list` and verify that local and remote versions align for 0001–0013, 0014–0024 and PM-08/09, with no pending legacy SQL.
+4. Do not run `db push`, `migration up`, or reset as part of this repair. Keep any future schema migration separate and explicitly approved.
+5. Never edit `supabase_migrations.schema_migrations` directly.
+
+```bash
+supabase migration repair 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 --status applied
+supabase migration list
+```
+
+Run the command from the repository root after verifying `supabase status`/project link points to AVIO CLOUD production. Do not paste database passwords, access tokens or service-role keys into chat or GitHub. The connected Supabase tools do not expose the CLI repair operation, so this exact local command remains an owner-side step.
 
 ## Verification completed for timestamped migrations
 
