@@ -165,7 +165,7 @@ export function AdminBilling() {
   const totalOutstandingRands = invoices.reduce(
     (sum, inv) =>
       !['Void', 'Paid', 'Refunded', 'Superseded'].includes(inv.status) && !inv.supersededByInvoiceId
-        ? sum + (inv.remainingBalanceCents ? inv.remainingBalanceCents / 100 : inv.totalAmount || 0)
+        ? sum + ((inv.remainingBalanceCents ?? inv.totalAmountCents ?? Math.round((inv.totalAmount || 0) * 100)) / 100)
         : sum,
     0
   );
@@ -173,7 +173,7 @@ export function AdminBilling() {
   const totalOverdueRands = invoices.reduce(
     (sum, inv) =>
       inv.status === 'Overdue'
-        ? sum + (inv.remainingBalanceCents ? inv.remainingBalanceCents / 100 : inv.totalAmount || 0)
+        ? sum + ((inv.remainingBalanceCents ?? inv.totalAmountCents ?? Math.round((inv.totalAmount || 0) * 100)) / 100)
         : sum,
     0
   );
@@ -593,9 +593,8 @@ export function AdminBilling() {
                         const totalRands = inv.totalAmountCents
                           ? inv.totalAmountCents / 100
                           : inv.totalAmount || 0;
-                        const remainingRands = inv.remainingBalanceCents
-                          ? inv.remainingBalanceCents / 100
-                          : totalRands;
+                        const remainingRands =
+                          (inv.remainingBalanceCents ?? inv.totalAmountCents ?? Math.round((inv.totalAmount || 0) * 100)) / 100;
 
                         return (
                           <tr
@@ -678,7 +677,7 @@ export function AdminBilling() {
                                 </Button>
 
                                 {remainingRands > 0 &&
-                                  !['Void', 'Refunded', 'Superseded'].includes(inv.status) &&
+                                  !['Paid', 'Void', 'Refunded', 'Superseded'].includes(inv.status) &&
                                   !inv.supersededByInvoiceId && (
                                     <Button
                                       variant="primary"
@@ -723,9 +722,8 @@ export function AdminBilling() {
                     const totalRands = inv.totalAmountCents
                       ? inv.totalAmountCents / 100
                       : inv.totalAmount || 0;
-                    const remainingRands = inv.remainingBalanceCents
-                      ? inv.remainingBalanceCents / 100
-                      : totalRands;
+                    const remainingRands =
+                          (inv.remainingBalanceCents ?? inv.totalAmountCents ?? Math.round((inv.totalAmount || 0) * 100)) / 100;
 
                     return (
                       <div key={inv.id} className="p-4 flex flex-col gap-3">
@@ -803,7 +801,7 @@ export function AdminBilling() {
                             View / Print
                           </Button>
                           {remainingRands > 0 &&
-                            !['Void', 'Refunded', 'Superseded'].includes(inv.status) &&
+                            !['Paid', 'Void', 'Refunded', 'Superseded'].includes(inv.status) &&
                             !inv.supersededByInvoiceId && (
                               <Button
                                 variant="primary"
