@@ -15,6 +15,12 @@ const portalApp = read('src/portal/PortalApp.tsx');
 const passwordInput = read('src/components/PasswordInput.tsx');
 const followupPanel = read('src/admin/components/RecordFollowupsPanel.tsx');
 const portalRoutes = read('server/portalRoutes.ts');
+const loginPage = read('src/pages/LoginPage.tsx');
+const resetPasswordPage = read('src/pages/ResetPasswordPage.tsx');
+const affiliateActivationPage = read('src/pages/AffiliateActivationPage.tsx');
+const pendingActivationPage = read('src/pages/PendingActivationPage.tsx');
+const accessDeniedPage = read('src/pages/AccessDeniedPage.tsx');
+const authStyles = read('src/index.css');
 
 assert.match(portalBilling, /remainingBalanceCents\s*\?\?/);
 assert.match(portalBilling, /inv\.status === 'Paid'\s*\?\s*0/);
@@ -56,5 +62,14 @@ assert.match(adminLayout, /void loadNotifications\(\)/);
 assert.match(portalApp, /breadcrumb="Explore Services"/);
 assert.match(passwordInput, /focus-visible:ring-\[#FF5A1F\]/);
 assert.doesNotMatch(followupPanel, /key=\{fol\.id \|\| idx\}\s*onClick=/);
+
+assert.match(authStyles, /\.auth-page\s*\{/);
+assert.match(authStyles, /\.dark \.auth-page/);
+assert.match(authStyles, /\.auth-page \.auth-card \.btn-mirage-primary/);
+assert.match(authStyles, /public marketing pages are untouched/);
+for (const page of [loginPage, resetPasswordPage, affiliateActivationPage, pendingActivationPage, accessDeniedPage]) {
+  assert.match(page, /className="auth-page/);
+  assert.match(page, /className="auth-card/);
+}
 
 console.log('Portal remediation regression checks passed.');
