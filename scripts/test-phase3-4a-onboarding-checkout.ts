@@ -1014,6 +1014,26 @@ async function runTests() {
     );
   }
 
+  // 10. Public abandoned-checkout resume is UUID-only, rate-limited, no-store and selects a bounded field set.
+  {
+    const appSource = fs.readFileSync(path.join(process.cwd(), 'server', 'app.ts'), 'utf-8');
+    const limiterSource = fs.readFileSync(path.join(process.cwd(), 'server', 'rateLimiter.ts'), 'utf-8');
+    check(
+      appSource.includes("checkout-order/:orderId', checkoutResumeLimiter") &&
+      appSource.includes("Cache-Control', 'private, no-store") &&
+      appSource.includes("if (!isValidUuid(cleanOrderId))") &&
+      appSource.includes("Public tax settings service is temporarily unavailable.") &&
+      appSource.includes(".select('id, package_id, package_name, package_price_cents") &&
+      !appSource.includes("o.orderNumber === cleanOrderId"),
+      '13. Public checkout resume rejects enumerable order references, limits responses to required fields, and disables caching'
+    );
+    check(
+      limiterSource.includes("name: 'checkout-resume'") &&
+      limiterSource.includes("RATE_LIMIT_CHECKOUT_RESUME_MAX"),
+      '14. Checkout resume uses a dedicated configurable shared rate limit'
+    );
+  }
+
   console.log(`\n============================================================`);
   console.log(`PHASE 3.4A ONBOARDING TESTS COMPLETE: ${passed} passed, ${failed} failed`);
   console.log(`============================================================\n`);
