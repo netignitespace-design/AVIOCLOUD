@@ -5665,7 +5665,8 @@ export async function trackAffiliateClickInSupabase(
     });
 
   if (clkErr) {
-    console.warn('Notice saving affiliate click to Supabase:', clkErr.message);
+    console.error('[AffiliateClickTracking] Supabase insert failed:', clkErr.message);
+    throw clkErr;
   }
 
   return { success: true, affiliateId: affiliate.id };
