@@ -39,6 +39,7 @@ assert.match(portalRoutes, /portalRouter\.get\('\/admin\/affiliates\/export', re
 assert.match(adminOverview, /clearSessionDashboardCache\(token \|\| undefined, 'admin-dashboard-overview'\)/);
 assert.match(adminOverview, /role="button"/);
 assert.match(adminOverview, /onKeyDown=\{\(event\)/);
+assert.match(adminOverview, /followupId=.*encodeURIComponent\(item\.id\)/);
 
 assert.match(selector, /role="button"/);
 assert.match(selector, /event\.key === 'Enter' \|\| event\.key === ' '/);
