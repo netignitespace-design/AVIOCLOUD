@@ -1154,7 +1154,54 @@ The inspected 0016 `is_active_client()` function has a pinned search path. The t
 
 PM-02 is complete only when (a) every local migration has a documented remote disposition, (b) historical baseline effects are evidenced, (c) clean bootstrap and production schema comparison pass, (d) the migration ledger matches the canonical file versions, (e) backup/restore readiness is evidenced, and (f) no unexplained schema/data drift remains. Production metadata repair and any later SQL migration remain separately authorised actions.
 
-### 15.6 Change log
+### 15.6 PM-02 Phase A — Backup and recovery readiness audit (18 Nov 2026)
+
+**Status: BLOCKED — no verified production restore point. No database or provider changes were made.**
+
+#### Verified facts
+
+1. Supabase production project `pplamrgldcnslslmhdoo` is `ACTIVE_HEALTHY`, PostgreSQL 17.11.0.003, region `eu-north-1`.
+2. The project is on the Supabase Free plan per the current project operating constraint. Supabase's current Free-plan guidance says automatic daily backups and PITR are not included; Free projects must arrange manual logical exports.
+3. Repository workflow `.github/workflows/production-backup.yml` is configured for daily execution at 02:23 UTC and manual dispatch.
+4. The workflow requires repository secrets `SUPABASE_DB_URL` and `BACKUP_AGE_RECIPIENT`. It skips the export and emits a warning if either secret is missing.
+5. When enabled, the workflow exports database roles, the default application schema and application data, encrypts the three SQL files with age, creates checksums, and uploads an artifact with seven-day retention.
+6. The workflow's `supabase db dump` commands exclude Supabase-managed schemas, including `auth` and `storage`. The workflow does not export Storage object bytes. Therefore it is not a complete recovery package for AVIO CLOUD authentication identities, Storage metadata/customizations, and uploaded contract/document/ticket files.
+
+#### Evidence gaps
+
+- The GitHub connector available during this audit did not expose the workflow-run history or repository-secret presence metadata. Secret values must never be read or disclosed. Consequently, secret configuration, successful scheduled runs, artifact existence, and backup freshness remain **unverified**.
+- No encrypted artifact was downloaded, decrypted, integrity-checked, or restored into an isolated environment.
+- No independent backup of Storage object bytes or Auth users/customizations was verified.
+- No restore drill or recovery-time measurement was completed.
+
+#### Phase A decision and stop condition
+
+The current workflow is a useful starting point, but it does not satisfy PM-02's backup/restore gate. Do not run production migration repair, migration push, migration up, reset, or any schema-changing action until all of the following are evidenced:
+
+1. A successful recent encrypted database backup artifact exists and its age/checksum are verified.
+2. A controlled restore test succeeds in an isolated disposable PostgreSQL/Supabase environment, including the application schema, data, roles, functions, triggers, grants and RLS policies.
+3. Auth users/customizations and Storage bucket/object recovery are covered by separate documented exports or another approved recovery route.
+4. The backup and restore procedure, secret ownership, retention, and access controls are documented without placing credentials or dumps in Git.
+
+The next safe action is to inspect GitHub Actions run history and repository secret **names/presence only** in an authorized GitHub view, then design the missing Auth/Storage backup coverage. Do not assume the scheduled workflow succeeded merely because the YAML file exists.
+
+#### Sources
+
+- Supabase Free-plan backup policy: https://supabase.com/kb/faqs/platform/free-plan-backups
+- Supabase database backup scope and restore guidance: https://supabase.com/docs/guides/platform/backups
+- Supabase CLI dump exclusions for managed schemas: https://supabase.com/docs/reference/cli/supabase-db-dump
+
+### 15.7 PM-03 — Embedded Paystack checkout (implementation in draft PR)
+
+**Owner decision:** customers should remain on the AVIO CLOUD website during online invoice payment, and the checkout surface should follow the AVIO CLOUD UI.
+
+- Confirmed official Paystack InlineJS v2 supports `resumeTransaction(accessCode)` to complete a backend-initialized transaction without leaving the site.
+- Existing AVIO CLOUD backend already initializes Paystack server-side and persists the returned access code. The previous redirect was initiated in `src/portal/views/PortalBilling.tsx` by assigning `window.location.href` to the hosted checkout URL.
+- Draft implementation is in PR #37: https://github.com/netignitespace-design/AVIOCLOUD/pull/37. It adds Paystack InlineJS v2, an AVIO CLOUD-branded invoice checkout modal, and a manual server-side verification action. The existing webhook and authoritative verification/atomic settlement path remain the source of truth; the browser never marks an invoice paid by itself.
+- PR #37 is draft and unmerged. CI and browser/payment-flow validation are not yet confirmed. No live payment was initiated and no deployment occurred.
+- Before merge, verify: typecheck/build/regression CI; popup open/cancel/success behaviour on desktop and mobile; manual verify behaviour for pending/success/declined transactions; callback and webhook idempotency; old active sessions without access codes; and the test-mode fallback.
+
+### 15.8 Change log
 
 
 
@@ -1169,7 +1216,7 @@ PM-02 is complete only when (a) every local migration has a documented remote di
 
 **You are working on AVIO CLOUD, not a greenfield application.** Read this master before touching code. Preserve existing architecture and UI. Verify current state rather than trusting old claims. Use the current GitHub `main` SHA as the code baseline and live Supabase/Vercel/Resend state as the runtime baseline.
 
-**Current next task:** resolve the PM-02 migration-history discrepancy through a reviewed, non-production-first reconciliation plan. The read-only audit is complete, but migration history is NOT reconciled and no migration operation is authorized. PM-01 branch/PR inventory is complete for the 18 Nov 2026 branch snapshot. Do not implement migration-dependent fixes until the repository migration versions, live migration history and live objects are formally reconciled. Then process security blockers in priority order. The first implementation PR should be narrow, tested and reviewable; do not combine unrelated database, UI and payment changes in one commit.
+**Current next task:** close the PM-02 Phase A backup/recovery gate. Supabase Free has no automatic daily backup/PITR entitlement, the repository backup workflow has not been verified to run, and its current dump excludes Auth/Storage managed schemas and Storage object bytes. Do not run production migration repair or schema-changing operations until a complete encrypted backup and isolated restore drill are evidenced. PR #37 is a separate draft UI change for embedded Paystack checkout; it is not merged or deployed. The first implementation PR should be narrow, tested and reviewable; do not combine unrelated database, UI and payment changes in one commit.
 
 For each task:
 1. Identify the requirement/risk IDs from this document.
@@ -1186,4 +1233,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v1.3.*
+*End of AVIO CLOUD Project Master v1.4.*
