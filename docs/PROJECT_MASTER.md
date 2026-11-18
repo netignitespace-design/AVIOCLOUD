@@ -1,14 +1,14 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 1.0 — Initial read-only takeover baseline  
+**Version:** 1.7 — Application security audit and release-readiness update  
 **Audit snapshot:** 18 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
-**Current main HEAD:** `aee6b5ed60051ddcd06f80671eed59d0062f7c3f`  
+**Current main HEAD:** `fe612be30d683cbf50ff1d1591cdf09e2f5471df`  
 **Supabase project:** `pplamrgldcnslslmhdoo` (Avio Cloud, eu-north-1)  
 **Vercel project:** `aviocloud` (Hobby plan)  
-**Status:** Baseline audit completed from connected read-only sources. No code, database, GitHub, Resend or Vercel changes were made during this audit.
+**Status:** Current source and provider state rechecked after application security fixes. PRs #39 and #40 are merged and CI-verified; no production database, provider configuration, secrets or deployment were changed in this update.
 
 > **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
 
@@ -66,7 +66,7 @@ AVIO CLOUD is a South African digital services business and operating platform. 
 
 | ID | Finding | Severity | Evidence / implication |
 |---|---|---|---|
-| AUD-001 | GitHub `main` is newer than the latest READY Vercel production deployment observed | BLOCKER | Main is `aee6b5e`; latest READY production deployment found is `814c98e` from 17 Nov 2026. Merged PR #33/#34 work is not yet confirmed live. |
+| AUD-001 | GitHub `main` is newer than the latest READY Vercel production deployment observed | BLOCKER | Main is `fe612be`; latest READY production deployment is `814c98e`. A later production-target attempt for `1d97c18` is CANCELED. PRs #37–#40 are not deployed. |
 | AUD-002 | Supabase migration history is not aligned obviously with the repository migration layout | BLOCKER | Live migration ledger shows 12 records from 0014 through 0024, while repo contains 0001–0013 plus non-standard production-rollout 0014–0019 files. Do not run migration push/pull/apply until mapped. |
 | AUD-003 | Supabase security advisor reports two public SECURITY DEFINER views | HIGH | `public_affiliate_settings` and `public_tax_settings` are publicly selectable and have no `security_invoker=true` option. Their intended public fields must be preserved while correcting semantics. |
 | AUD-004 | Supabase exposes `get_effective_tax_policy(date)` as SECURITY DEFINER to `anon` and `authenticated` | HIGH | RPC returns tax configuration including VAT registration number when active. Public exposure may be intentional but needs explicit least-privilege design. |
@@ -76,6 +76,9 @@ AVIO CLOUD is a South African digital services business and operating platform. 
 | AUD-008 | Backup workflow's activation and restore readiness are unknown | HIGH | Workflow requires `SUPABASE_DB_URL` and `BACKUP_AGE_RECIPIENT`; run history/secrets cannot be confirmed through this audit. |
 | AUD-009 | Branch inventory contains many branches, but not every orphan branch was diffed against current main | MEDIUM | Branches and PRs were enumerated; bulk comparison exceeded connector limits. No branch was deleted or merged. |
 | AUD-010 | 66 unused indexes and 23 multiple-permissive-policy findings surfaced in performance advisor | MEDIUM / OBSERVE | Low record counts/recent schema mean these must be reviewed with workload evidence, not removed blindly. |
+| AUD-011 | Public abandoned-checkout resume accepted human-readable order references and returned customer PII | HIGH — FIXED IN SOURCE | PR #39 removes the human-reference lookup, requires a UUID, adds a dedicated shared rate limit, limits selected fields and sets private/no-store caching. UUID remains a bearer capability. |
+| AUD-012 | Public tax settings endpoint could fall back to local JSON-backed settings in production | HIGH — FIXED IN SOURCE | PR #39 now returns 503 when Supabase is unavailable in production; local fallback remains development-only. |
+| AUD-013 | Standalone server swallowed uncaught exceptions and unhandled rejections | MEDIUM — FIXED IN SOURCE | PR #40 logs and exits on fatal runtime errors so the process can be restarted cleanly. |
 
 ### 1.4 Release recommendation
 
@@ -696,7 +699,7 @@ Some PR documentation refers to a Cloudflare edge rate-limit rule complementing 
 ### 8.1 Current GitHub baseline
 
 - Private repository, default branch `main`.
-- Current HEAD `aee6b5ed60051ddcd06f80671eed59d0062f7c3f`.
+- Current HEAD `fe612be30d683cbf50ff1d1591cdf09e2f5471df`.
 - 34 non-main branch names were returned in the inventory at the audit snapshot.
 - Full PR list returned no open PRs.
 
@@ -704,6 +707,10 @@ Some PR documentation refers to a Cloudflare edge rate-limit rule complementing 
 
 | PR | Topic | State | Project note |
 |---:|---|---|---|
+| #40 | Terminate standalone server after uncaught runtime failures | Merged 18 Nov | Fatal errors are logged and the process exits rather than continuing in a potentially inconsistent state; CI passed. |
+| #39 | Harden public checkout resume and production tax fallback | Merged 18 Nov | UUID-only order resume, dedicated rate limit, bounded fields, no-store response and fail-closed production tax settings; CI passed. |
+| #38 | Live Supabase security/performance and provider audit documentation | Merged 18 Nov | Records PM-04 read-only advisor, grants and environment findings. |
+| #37 | Embedded AVIO CLOUD-branded Paystack checkout | Merged 18 Nov | Checkout remains on-site with Paystack-controlled card entry; browser and test-mode payment verification remain outstanding. |
 | #34 | Production readiness: client portal, support, affiliate and security hardening | Merged 18 Nov | Current main includes the consolidated set; contains fixes and release gates. |
 | #33 | Affiliate portal production source-of-truth and financial integrity | Merged 18 Nov | Source-of-truth, encrypted bank fields, archive state, attribution uniqueness and commission arithmetic work. |
 | #32 | Client portal support workflow and in-portal service requests | Merged 17 Nov | Support, service requests, payment history and earlier document storage branch work. |
@@ -1249,7 +1256,56 @@ A current, non-decrypted production environment inventory was checked. Values we
 - The actionable provider-side security item is leaked-password protection. The stale smoke-test token is cleanup after revocation verification.
 - The unindexed FK is a future migration item. Unused-index and multiple-policy findings are observation/optimization work, not immediate changes.
 
-### 15.9 Change log
+
+### 15.9 PM-05 — Application/API security review and release-state recheck (18 Nov 2026)
+
+**Status: CODE-LEVEL REMEDIATIONS MERGED; EXACT-SHA CI PASSED. No production database, provider settings, secrets, customer emails, payments or deployments were changed.**
+
+#### Source-level areas reviewed
+
+Reviewed the current main implementations for the Express API entrypoint, Supabase client boundaries, portal authentication/profile resolution, shared rate limiting, Paystack initialization/verification/webhook processing, Resend outbox/webhook handling, public onboarding and order-resume flows, and the standalone server entrypoint.
+
+#### Remediations merged
+
+1. **Public abandoned-checkout resume — PR #39, merge commit 48f72646876fee397b7d00c32bbf82b34726d1b7.**
+   - Previously, GET /api/services/checkout-order/:orderId accepted both a database UUID and a human-readable order reference. The human-reference path could be enumerated and the endpoint returned customer name, email, phone, business and website details without authentication.
+   - The route now accepts UUIDs only, returns the same not-found response for non-UUID values, applies a dedicated shared PostgreSQL-backed rate limit (default 5 attempts per 15 minutes in production), selects only the fields required by the resume UI, and sets Cache-Control: private, no-store.
+   - The existing UI continues to use the order UUID returned by order creation.
+   - Residual security model: the UUID is still a bearer capability for resuming an order. Treat it as confidential; do not expose it in analytics, public links or application logs. A short-lived signed resume token would provide stronger separation but requires a further design.
+2. **Production tax settings fail-closed — PR #39.**
+   - GET /api/public/tax-settings previously fell back to the local dbManager data store when neither Supabase client was configured, including in production.
+   - It now returns HTTP 503 in production when Supabase is unavailable. The local fallback remains available only for development/test.
+3. **Fatal standalone server errors — PR #40, merge commit fe612be30d683cbf50ff1d1591cdf09e2f5471df.**
+   - The standalone server.ts previously logged uncaught exceptions/unhandled rejections and continued serving requests.
+   - It now logs the fatal error and exits with status 1 so the runtime can restart a clean process rather than continue in an unknown state.
+
+#### CI evidence
+
+- PR #39 head 90b69950bbf7fd77f07e43a14df36274ef0b0cb4: TypeScript validation, regression tests and production build all passed.
+- PR #40 head ca890345eca84e28f8ba5866a5e7727ef995bfcd: TypeScript validation, regression tests and production build all passed.
+- These are exact PR-head CI results. No desktop/mobile browser verification, checkout resume browser test, Paystack test transaction, or production smoke test was performed.
+
+#### Current provider/deployment state rechecked at approximately 03:03 UTC
+
+- GitHub main is fe612be30d683cbf50ff1d1591cdf09e2f5471df; PRs #39 and #40 are merged; no open PRs were returned at the check.
+- vercel.json still has git.deploymentEnabled=false. No deployment was created by these merges.
+- The latest READY Vercel production deployment remains on SHA 814c98ef4e2aac07d60555de057e3c20695ecd88. A newer production-target attempt on SHA 1d97c18f5a9cb4bb6060939189081ad5dd9064de is CANCELED. The current main commits are not deployed.
+- Both aviocloud.space and www.aviocloud.space are verified on the Vercel project; the apex redirects to www.aviocloud.space with HTTP 308.
+- Supabase security advisor findings remain: five server-only tables with RLS and no policies (INFO; anon/authenticated have no SELECT grants), two public SECURITY DEFINER projection views, one public SECURITY DEFINER tax-policy RPC, four authenticated helper functions, and leaked-password protection disabled. No database remediation was performed.
+- The production environment inventory still includes EMAIL_SMOKE_TEST_TOKEN. It was not removed because independent revocation confirmation and an authorised environment cleanup were not available. Secret values were not read.
+- Paystack test/live mode remains unverified because secret key values/prefixes were not inspected. No test or live payment was initiated.
+
+#### PM-05 disposition and remaining gates
+
+- Code-level fixes above are merged and CI-verified, but not deployed or browser-verified.
+- Backup work remains deferred at the owner's request. PM-02 production migration reconciliation and every schema-changing production operation remain blocked.
+- Leaked-password protection still requires a manual Supabase Auth dashboard change and follow-up password UX tests.
+- Public SECURITY DEFINER views/RPC remain under explicit least-privilege review; do not remove access blindly because the public site uses these projections.
+- Confirm stale smoke-token revocation before removing the Vercel environment entry.
+- Complete desktop/mobile browser tests and a Paystack test-mode lifecycle before requesting release approval.
+- Do not deploy without explicit owner authorisation.
+
+### 15.10 Change log
 
 
 | Version | Date | Change |
@@ -1261,6 +1317,7 @@ A current, non-decrypted production environment inventory was checked. Values we
 | 1.4 | 18 Nov 2026 | Added Phase A backup/recovery gate findings and recorded the embedded Paystack checkout work in draft PR #37. |
 | 1.5 | 18 Nov 2026 | Recorded owner deferral of backup work, successful merge of embedded Paystack checkout PR #37, CI evidence, and the remaining browser/release checks. |
 | 1.6 | 18 Nov 2026 | Rechecked live Supabase security/performance advisors, server-only grants, public view/RPC definitions, production environment-variable names, Paystack configuration fallback logic and Vercel deployment state. |
+| 1.7 | 18 Nov 2026 | Recorded PM-05 source-level security review, merged checkout-resume and production tax fail-closed fixes (PR #39), fatal server error handling fix (PR #40), exact-SHA CI evidence and refreshed Vercel/Supabase state. |
 
 ---
 
@@ -1268,7 +1325,7 @@ A current, non-decrypted production environment inventory was checked. Values we
 
 **You are working on AVIO CLOUD, not a greenfield application.** Read this master before touching code. Preserve existing architecture and UI. Verify current state rather than trusting old claims. Use the current GitHub `main` SHA as the code baseline and live Supabase/Vercel/Resend state as the runtime baseline.
 
-**Current owner direction (18 Nov 2026):** backup work is deferred. Continue application work that does not require production migration/schema changes. PM-02 production migration repair, migration push/up/reset, and any schema-changing operation remain prohibited until a complete encrypted backup and isolated restore drill are evidenced and separately approved. Embedded Paystack checkout PR #37 is merged to `main` at `3b72d6954b373b23efb5fb965c4f8e2f473651ba`; CI passed typecheck, regression tests and build, but desktop/mobile browser and end-to-end payment testing remain outstanding. No Vercel deployment is authorised. PM-04 read-only audit confirms five no-policy tables are server-only by grants; public SECURITY DEFINER views/RPC are narrow public projections but need explicit review; leaked-password protection remains disabled; one FK index is missing; and 66 unused indexes/23 multiple-permissive-policy findings require workload-aware treatment. Paystack mode is inferred from key prefixes, but actual values were not inspected. Prioritise non-destructive code audit, Auth security setting review, stale-token cleanup after revocation confirmation, integration verification and release preparation without changing production data or secrets.
+**Current owner direction (18 Nov 2026):** backup work is deferred. Continue only work that does not require production migration/schema changes. PM-02 production migration repair, migration push/up/reset, and any schema-changing operation remain prohibited until a complete encrypted backup and isolated restore drill are evidenced and separately approved. Embedded Paystack checkout PR #37, public checkout-resume/tax fail-closed security PR #39, and fatal server error handling PR #40 are merged; exact-head CI passed TypeScript validation, regression tests and production build. None of these changes is deployed or browser-verified. No Vercel deployment is authorised; auto-deployment remains disabled. PM-04 Supabase advisor findings remain open, leaked-password protection remains disabled, Paystack mode is unverified, and the stale smoke-test environment entry remains pending revocation confirmation. Complete Auth dashboard review, browser/payment test-mode verification, storage/support/affiliate end-to-end tests and remaining security review without changing production data or secrets.
 
 For each task:
 1. Identify the requirement/risk IDs from this document.
@@ -1285,4 +1342,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v1.6.*
+*End of AVIO CLOUD Project Master v1.7.*
