@@ -13,20 +13,21 @@ function includes(source: string, expected: string, description: string) {
   assert.ok(source.includes(expected), description);
 }
 
-// Database constraints use canonical lower-case values; the portal displays friendly labels.
+// Database and API responses use canonical lower-case values; the portal maps them to labels.
 for (const [dbValue, uiValue] of [
   ['general', 'General Question'], ['technical', 'Technical Issue'], ['billing', 'Billing / Plan'], ['domain', 'Email / DNS'],
-  ['medium', 'Normal'], ['critical', 'Urgent'], ['open', 'Submitted'], ['in_progress', 'In Progress'],
-  ['waiting_on_client', 'Waiting for Client'], ['resolved', 'Completed'],
+  ['medium', 'Normal'], ['critical', 'Urgent'], ['open', 'Open'], ['in_progress', 'In Progress'],
+  ['waiting_on_client', 'Waiting for Client'], ['resolved', 'Resolved'], ['closed', 'Closed'],
 ]) {
-  includes(service, dbValue, `Support adapter contains canonical value: ${dbValue}`);
-  includes(service, uiValue, `Support adapter contains display label: ${uiValue}`);
+  includes(service, dbValue, `Support service contains canonical value: ${dbValue}`);
+  includes(supportUi, uiValue, `Support portal contains display label: ${uiValue}`);
 }
 includes(service, "status: 'open'", 'New tickets use the database-supported open status');
 includes(service, 'senderAuthUserId: string = clientId', 'Ticket creation accepts the authenticated auth.users ID');
 includes(service, 'sender_id: senderAuthUserId', 'Opening message sender references auth.users');
-includes(service, 'sender_role: databaseSenderRole', 'Admin replies use the database-supported admin sender role');
-includes(service, "senderRole === 'support' ? 'admin' : 'client'", 'Portal support role is translated to the canonical admin role');
+includes(service, "sender_role: 'client'", 'Opening message is recorded as a client message');
+includes(service, 'sender_role: senderRole', 'Replies persist the authenticated sender role');
+includes(routes, "'admin',", 'Admin replies use the database-supported admin sender role');
 includes(service, 'status: nextStatus', 'Ticket replies update the canonical ticket status');
 includes(service, "['resolved', 'closed', 'completed'].includes(String(t.status", 'Resolved canonical ticket statuses are excluded from the open-ticket count');
 includes(service, ".delete().eq('id', ticketRow.id)", 'Failed opening-message insertion compensates by deleting the orphan ticket');
@@ -42,8 +43,9 @@ includes(billingUi, 'setSelectedReceipt(payment)', 'Clients can open and print t
 assert.ok(!websiteUi.includes("navigate('/management')"), 'Client portal no longer links to the nonexistent public management route');
 includes(websiteUi, 'Request this service', 'Client portal exposes an in-portal service request action');
 includes(websiteUi, 'portal/support?service=', 'Service requests stay inside the authenticated portal');
-includes(supportUi, "getSearchParam('service')", 'Support form reads the selected service from the portal route');
+includes(supportUi, "new URLSearchParams(window.location.search).get('service')", 'Support form reads the selected service from the portal route');
 includes(supportUi, 'Service enquiry:', 'Support request is prefilled with the selected service');
+includes(supportUi, "new URLSearchParams(window.location.search).get('service')", 'Support request form reads the service query parameter');
 includes(supportUi, 'aria-pressed={isSelected}', 'Ticket selection is accessible to keyboard and assistive-technology users');
 
 includes(billingUi, '/api/portal/payments/paystack/verify', 'Billing return flow calls the authenticated Paystack verification endpoint');

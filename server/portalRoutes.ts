@@ -43,6 +43,8 @@ import {
   getClientTicketFromSupabase,
   createTicketInSupabase,
   addTicketReplyInSupabase,
+  updateSupportTicketStatusInSupabase,
+  updateClientProfileInSupabase,
   getClientWebsitesFromSupabase,
   getClientManagementServicesFromSupabase,
   getClientInvoicesFromSupabase,
@@ -911,20 +913,50 @@ portalRouter.post('/auth/change-password', requirePortalAuth, async (req: Authen
   return handleChangePasswordRequest(req, res);
 });
 
-portalRouter.post('/auth/profile', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/auth/profile', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { fullName, businessName, phone, notificationsEnabled } = req.body || {};
-    const updatedUser = dbManager.updateProfile(req.clientUser!.id, {
-      fullName,
-      businessName,
-      phone,
-      notificationsEnabled,
-    });
+    if (fullName !== undefined && (typeof fullName !== 'string' || !fullName.trim() || fullName.trim().length > 120)) {
+      return res.status(400).json({ success: false, error: 'Enter a valid full name (maximum 120 characters).' });
+    }
+    if (businessName !== undefined && (typeof businessName !== 'string' || businessName.trim().length > 180)) {
+      return res.status(400).json({ success: false, error: 'Business name must be 180 characters or fewer.' });
+    }
+    if (phone !== undefined && (typeof phone !== 'string' || phone.trim().length > 40)) {
+      return res.status(400).json({ success: false, error: 'Phone number must be 40 characters or fewer.' });
+    }
+    if (notificationsEnabled !== undefined) {
+      const keys = ['projectMilestones', 'supportReplies', 'invoices', 'maintenanceNotices'];
+      if (!notificationsEnabled || keys.some((key) => typeof notificationsEnabled[key] !== 'boolean')) {
+        return res.status(400).json({ success: false, error: 'Notification preferences are invalid.' });
+      }
+    }
 
+    const updates = { fullName, businessName, phone, notificationsEnabled };
+    const supabase = getSupabaseAdmin();
+    if (!supabase && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'Profile service is temporarily unavailable. No local fallback was used.' });
+    }
+    if (supabase) {
+      const clientId = getTargetClientId(req.clientUser!);
+      const updatedProfile = await updateClientProfileInSupabase(supabase, clientId, updates);
+      if (!updatedProfile) {
+        return res.status(404).json({ success: false, error: 'Client profile not found.' });
+      }
+      const updatedUser = {
+        ...req.clientUser!,
+        fullName: updatedProfile.contact_name || req.clientUser!.fullName,
+        businessName: updatedProfile.business_name || req.clientUser!.businessName,
+        phone: updatedProfile.phone || '',
+        notificationsEnabled: updatedProfile.metadata?.notificationsEnabled || req.clientUser!.notificationsEnabled,
+      };
+      return res.status(200).json({ success: true, user: updatedUser });
+    }
+
+    const updatedUser = dbManager.updateProfile(req.clientUser!.id, updates);
     if (!updatedUser) {
       return res.status(404).json({ success: false, error: 'User profile not found.' });
     }
-
     return res.status(200).json({ success: true, user: updatedUser });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error updating profile.' });
@@ -1122,7 +1154,7 @@ portalRouter.get('/dashboard/bootstrap', requirePortalAuth, requireActiveClientA
       const notifications = dbManager.getNotifications(clientId);
       const activities = dbManager.getActivities(clientId);
       const activeProjects = clientProjects.filter((p) => p.stage !== 'Completed');
-      const openTickets = tickets.filter((t) => t.status !== 'Completed');
+      const openTickets = tickets.filter((t) => t.status !== 'resolved' && t.status !== 'closed');
       const outstandingInvoices = invoices.filter((i) => (i.remainingBalanceCents || 0) > 0);
       const outstandingTotalCents = outstandingInvoices.reduce((sum, inv) => sum + (inv.remainingBalanceCents || 0), 0);
       const pendingDeliverables: Array<{ projectId: string; projectTitle: string; deliverableId: string; deliverableTitle: string; submittedAt: string }> = [];
@@ -1179,7 +1211,7 @@ portalRouter.get('/overview', requirePortalAuth, requireActiveClientAuth, async 
     const activities = dbManager.getActivities(clientId);
 
     const activeProjects = projects.filter((p) => p.stage !== 'Completed');
-    const openTickets = tickets.filter((t) => t.status !== 'Completed');
+    const openTickets = tickets.filter((t) => t.status !== 'resolved' && t.status !== 'closed');
     const outstandingInvoices = invoices.filter((i) => (i.remainingBalanceCents || 0) > 0);
     const outstandingTotalCents = outstandingInvoices.reduce((sum, inv) => sum + (inv.remainingBalanceCents || 0), 0);
 
@@ -1332,11 +1364,21 @@ portalRouter.get('/tickets', requirePortalAuth, requireActiveClientAuth, async (
 portalRouter.post('/tickets', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { category, priority, subject, description } = req.body || {};
-    if (!category || !priority || !subject || !description) {
-      return res.status(400).json({ success: false, error: 'All fields are required.' });
+    const allowedCategories = new Set(['general', 'technical', 'billing', 'domain', 'urgent']);
+    const allowedPriorities = new Set(['low', 'medium', 'high', 'critical']);
+    if (
+      typeof category !== 'string' || !allowedCategories.has(category) ||
+      typeof priority !== 'string' || !allowedPriorities.has(priority) ||
+      typeof subject !== 'string' || !subject.trim() || subject.trim().length > 180 ||
+      typeof description !== 'string' || description.trim().length < 5 || description.trim().length > 10000
+    ) {
+      return res.status(400).json({ success: false, error: 'Enter a valid category, priority, subject and description.' });
     }
 
-    const supabase = getSupabaseAdmin() || getSupabaseClient();
+    const supabase = getSupabaseAdmin() || (process.env.NODE_ENV !== 'production' ? getSupabaseClient() : null);
+    if (!supabase && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'Support service is temporarily unavailable. No local fallback was used.' });
+    }
     if (supabase) {
       const ticket = await createTicketInSupabase(
         supabase,
@@ -1349,8 +1391,8 @@ portalRouter.post('/tickets', requirePortalAuth, requireActiveClientAuth, async 
     }
 
     const newTicket = dbManager.createTicket(req.clientUser!.id, req.clientUser!.fullName, {
-      category,
-      priority,
+      category: category as 'general' | 'technical' | 'billing' | 'domain' | 'urgent',
+      priority: priority as 'low' | 'medium' | 'high' | 'critical',
       subject,
       description,
     });
@@ -1390,7 +1432,10 @@ portalRouter.post('/tickets/:id/reply', requirePortalAuth, requireActiveClientAu
 
     // Never trust client-supplied clientId/senderId; bind strictly to authenticated client
     const authenticatedClientId = getTargetClientId(req.clientUser!);
-    const supabase = getSupabaseAdmin() || getSupabaseClient();
+    const supabase = getSupabaseAdmin() || (process.env.NODE_ENV !== 'production' ? getSupabaseClient() : null);
+    if (!supabase && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'Support service is unavailable. No local fallback was used.' });
+    }
     if (supabase) {
       const ticket = await addTicketReplyInSupabase(
         supabase,
@@ -3526,6 +3571,9 @@ portalRouter.get('/admin/projects', requirePortalAuth, requireAdminAuth, async (
 portalRouter.get('/admin/tickets', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
   try {
     const supabase = getSupabaseAdmin();
+    if (!supabase && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'Support administration is unavailable. No local fallback was used.' });
+    }
     if (supabase) {
       const tickets = await getAllTicketsFromSupabase(supabase);
       return res.status(200).json({ success: true, tickets });
@@ -3545,13 +3593,16 @@ portalRouter.post('/admin/tickets/:id/reply', requirePortalAuth, requireAdminAut
     }
 
     const supabase = getSupabaseAdmin();
+    if (!supabase && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'Support administration is unavailable. No local fallback was used.' });
+    }
     if (supabase) {
       const ticket = await addTicketReplyInSupabase(
         supabase,
         req.params.id,
         req.clientUser!.authUserId || req.clientUser!.id,
         req.clientUser!.fullName,
-        'support',
+        'admin',
         message
       );
       return res.status(200).json({ success: true, ticket });
@@ -3565,6 +3616,38 @@ portalRouter.post('/admin/tickets/:id/reply', requirePortalAuth, requireAdminAut
   } catch (err: any) {
     const status = typeof err?.statusCode === 'number' ? err.statusCode : 500;
     return res.status(status).json({ success: false, error: err.message || 'Error replying to ticket.' });
+  }
+});
+
+portalRouter.patch('/admin/tickets/:id/status', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const allowedStatuses = new Set(['open', 'in_progress', 'waiting_on_client', 'resolved', 'closed']);
+    const status = String(req.body?.status || '').trim().toLowerCase();
+    if (!allowedStatuses.has(status)) {
+      return res.status(400).json({ success: false, error: 'Choose a valid support ticket status.' });
+    }
+
+    const supabase = getSupabaseAdmin();
+    if (!supabase && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'Support administration is unavailable. No local fallback was used.' });
+    }
+    if (supabase) {
+      const ticket = await updateSupportTicketStatusInSupabase(
+        supabase,
+        req.params.id,
+        status as 'open' | 'in_progress' | 'waiting_on_client' | 'resolved' | 'closed'
+      );
+      return res.status(200).json({ success: true, ticket });
+    }
+
+    const result = dbManager.updateTicketStatus(
+      req.params.id,
+      status as 'open' | 'in_progress' | 'waiting_on_client' | 'resolved' | 'closed'
+    );
+    if (!result.success) return res.status(404).json({ success: false, error: result.error });
+    return res.status(200).json({ success: true, ticket: result.ticket });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error updating support ticket status.');
   }
 });
 
@@ -3621,8 +3704,18 @@ portalRouter.get('/admin/settings/paystack', requirePortalAuth, requireAdminAuth
   try {
     const origin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
     const masked = paystackConfigService.getMaskedAdminConfig(origin);
-    const payments = dbManager.getAllPayments();
-    const lastPayment = payments.length > 0 ? payments[payments.length - 1] : null;
+    const supabase = getSupabaseAdmin();
+    let lastPayment: any = null;
+
+    if (supabase) {
+      const payments = await getAllPaymentsFromSupabase(supabase);
+      lastPayment = payments[0] || null;
+    } else if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+      return res.status(503).json({ success: false, error: 'Payment activity is unavailable because the authoritative database connection is missing.' });
+    } else {
+      const payments = dbManager.getAllPayments();
+      lastPayment = payments[payments.length - 1] || null;
+    }
 
     return res.status(200).json({
       success: true,
@@ -3633,19 +3726,26 @@ portalRouter.get('/admin/settings/paystack', requirePortalAuth, requireAdminAuth
               timestamp: lastPayment.recordedAt,
               amountCents: lastPayment.amountCents,
               invoiceNumber: lastPayment.invoiceNumber,
-              status: 'success',
+              status: String(lastPayment.status || 'success').toLowerCase(),
             }
           : null,
       },
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error loading Paystack settings.' });
+    console.error('[PaystackSettings] Failed to load authoritative payment activity:', err?.message || 'Unknown error.');
+    return res.status(500).json({ success: false, error: 'Unable to load Paystack settings and payment activity.' });
   }
 });
 
 // POST /api/portal/admin/settings/paystack: Update Paystack configuration
 portalRouter.post('/admin/settings/paystack', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+      return res.status(409).json({
+        success: false,
+        error: 'Hosted Paystack credentials are managed through Vercel environment variables. Update the project environment there; portal edits cannot be persisted.',
+      });
+    }
     const { environment, enabled, secretKey, publicKey, webhookSecret } = req.body || {};
     const updates: any = {};
     if (typeof enabled === 'boolean') updates.enabled = enabled;
@@ -3684,6 +3784,12 @@ portalRouter.post('/admin/settings/paystack/test', requirePortalAuth, requireAdm
 // POST /api/portal/admin/settings/paystack/disconnect: Disconnect Paystack gateway
 portalRouter.post('/admin/settings/paystack/disconnect', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+      return res.status(409).json({
+        success: false,
+        error: 'Hosted Paystack configuration is managed through Vercel environment variables. Change the production gateway setting there.',
+      });
+    }
     paystackConfigService.updateCredentials({ enabled: false });
     const origin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
     const masked = paystackConfigService.getMaskedAdminConfig(origin);

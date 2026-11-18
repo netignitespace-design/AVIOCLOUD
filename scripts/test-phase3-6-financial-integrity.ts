@@ -984,9 +984,9 @@ async function runTestSuite() {
         'paystackPaymentGateway.verifyTransaction fails closed in production when secret key is unconfigured'
       );
 
-      // Encryption key guard in production
+      // Encryption key guard in production: service-role credentials must never be used as an encryption-key fallback.
       delete process.env.ENCRYPTION_SECRET;
-      delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      process.env.SUPABASE_SERVICE_ROLE_KEY = 'service_role_key_for_encryption_fallback_regression';
       delete process.env.SUPABASE_URL;
       delete process.env.VITE_SUPABASE_URL;
       let encThrew = false;
@@ -997,7 +997,7 @@ async function runTestSuite() {
       }
       check(
         encThrew,
-        'encryptBankAccountNumber throws in production if neither ENCRYPTION_SECRET nor SUPABASE_SERVICE_ROLE_KEY is set'
+        'encryptBankAccountNumber requires a dedicated ENCRYPTION_SECRET even when SUPABASE_SERVICE_ROLE_KEY is present'
       );
 
       // Cron auth in production: missing CRON_SECRET => 503; spoofed User-Agent / default secret => 401; real CRON_SECRET => 200

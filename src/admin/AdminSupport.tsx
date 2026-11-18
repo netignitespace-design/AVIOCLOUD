@@ -13,6 +13,9 @@ export function AdminSupport() {
   const [isLoading, setIsLoading] = useState(true);
   const [isReplying, setIsReplying] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -26,21 +29,47 @@ export function AdminSupport() {
         });
         if (!res.ok) throw new Error('Failed to load tickets');
         const json = await res.json();
-        if (!json.success || !Array.isArray(json.tickets)) throw new Error(json.error || 'Unable to load support tickets.');
+        if (!json.success || !Array.isArray(json.tickets)) throw new Error(json.error || 'The support queue could not be loaded.');
         setTickets(json.tickets);
-        setSelectedTicket(json.tickets[0] || null);
+        setSelectedTicket((current: any) =>
+          current && json.tickets.some((ticket: any) => ticket.id === current.id)
+            ? json.tickets.find((ticket: any) => ticket.id === current.id) || null
+            : json.tickets[0] || null
+        );
       } catch (err: any) {
-        setLoadError(err.message || 'Unable to load support tickets.');
-        console.warn('Notice loading support tickets:', err);
+        setLoadError(err.message || 'Error loading support tickets.');
       } finally {
         setIsLoading(false);
       }
     }
 
     loadTickets();
-  }, [token]);
+  }, [token, reloadKey]);
 
   const [replyError, setReplyError] = useState<string | null>(null);
+
+  const handleUpdateTicketStatus = async () => {
+    if (!selectedTicket || !token || isUpdatingStatus) return;
+    const nextStatus = ['resolved', 'closed'].includes(selectedTicket.status) ? 'open' : 'resolved';
+    try {
+      setIsUpdatingStatus(true);
+      setStatusError(null);
+      const response = await fetch(`/api/portal/admin/tickets/${selectedTicket.id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || !json.success) throw new Error(json.error || 'Ticket status could not be updated.');
+      const updatedStatus = json.ticket?.status || nextStatus;
+      setSelectedTicket((current: any) => current?.id === selectedTicket.id ? { ...current, status: updatedStatus } : current);
+      setTickets((previous) => previous.map((ticket: any) => ticket.id === selectedTicket.id ? { ...ticket, status: updatedStatus } : ticket));
+    } catch (error: any) {
+      setStatusError(error.message || 'Ticket status update failed.');
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
 
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,7 +90,6 @@ export function AdminSupport() {
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Failed to send reply');
 
-      if (!json.ticket) throw new Error('The reply was sent but the updated conversation could not be loaded. Refresh the ticket to confirm.');
       setSelectedTicket(json.ticket);
       setTickets((prev) => prev.map((t) => (t.id === json.ticket.id ? json.ticket : t)));
       setReplyText('');
@@ -84,9 +112,9 @@ export function AdminSupport() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {loadError && (
-        <div role="alert" className="lg:col-span-12 p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-xs text-red-600 dark:text-red-400 flex items-center justify-between gap-3">
+        <div className="lg:col-span-12 p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 text-xs flex items-center justify-between gap-3">
           <span>{loadError}</span>
-          <button type="button" onClick={() => window.location.reload()} className="font-bold underline shrink-0">Retry</button>
+          <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="font-semibold underline underline-offset-2">Try again</button>
         </div>
       )}
       {/* Left: All Tickets List */}
@@ -106,12 +134,10 @@ export function AdminSupport() {
             tickets.map((t) => {
               const isSelected = selectedTicket?.id === t.id;
               return (
-                <button
-                  type="button"
+                <div
                   key={t.id}
                   onClick={() => setSelectedTicket(t)}
-                  aria-pressed={isSelected}
-                  className={`w-full text-left p-3 rounded-xl border text-xs cursor-pointer transition-colors flex flex-col gap-1 ${
+                  className={`p-3 rounded-xl border text-xs cursor-pointer transition-colors flex flex-col gap-1 ${
                     isSelected
                       ? isDark
                         ? 'bg-[#27272A] border-[#3F3F46]'
@@ -125,19 +151,19 @@ export function AdminSupport() {
                     <span className="font-mono text-[10px] opacity-70">{t.ticketNumber}</span>
                     <span
                       className={`text-[9px] font-mono px-1.5 py-0.2 rounded font-semibold ${
-                        t.priority === 'Urgent'
+                        t.priority === 'critical'
                           ? 'bg-red-500/20 text-red-500'
                           : 'opacity-70'
                       }`}
                     >
-                      {t.priority}
+                      {t.priority === 'critical' ? 'Urgent' : t.priority === 'medium' ? 'Normal' : t.priority.charAt(0).toUpperCase() + t.priority.slice(1)}
                     </span>
                   </div>
                   <span className="font-semibold truncate">{t.subject}</span>
                   <span className={`text-[10px] ${isDark ? 'text-[#71717A]' : 'text-[#A1A1AA]'}`}>
-                    {t.clientBusiness} · {t.status}
+                    {t.clientBusiness} · {({ open: 'Open', in_progress: 'In Progress', waiting_on_client: 'Waiting for Client', resolved: 'Resolved', closed: 'Closed' } as Record<string, string>)[t.status] || t.status}
                   </span>
-                </button>
+                </div>
               );
             })
           )}
@@ -153,19 +179,25 @@ export function AdminSupport() {
         {selectedTicket ? (
           <>
             <div className="flex flex-col gap-1 pb-4 border-b border-inherit">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span className="font-mono text-xs font-bold">{selectedTicket.ticketNumber}</span>
-                <span className="text-xs font-mono opacity-80">{selectedTicket.status}</span>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-mono opacity-80">{({ open: 'Open', in_progress: 'In Progress', waiting_on_client: 'Waiting for Client', resolved: 'Resolved', closed: 'Closed' } as Record<string, string>)[selectedTicket.status] || selectedTicket.status}</span>
+                  <button type="button" onClick={handleUpdateTicketStatus} disabled={isUpdatingStatus} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-semibold border disabled:opacity-50 ${isDark ? 'border-[#3F3F46] hover:bg-white/5' : 'border-[#D4D4D8] hover:bg-black/5'}`}>
+                    {isUpdatingStatus ? 'Updating...' : ['resolved', 'closed'].includes(selectedTicket.status) ? 'Reopen ticket' : 'Mark resolved'}
+                  </button>
+                </div>
               </div>
+              {statusError && <p className="text-[11px] text-red-500">{statusError}</p>}
               <h3 className="text-base font-bold">{selectedTicket.subject}</h3>
               <span className={`text-xs ${isDark ? 'text-[#A1A1AA]' : 'text-[#71717A]'}`}>
-                Client: {selectedTicket.clientBusiness || 'Client'} · Category: {selectedTicket.category}
+                Client: {selectedTicket.clientBusiness || 'Client'} · Category: {({ general: 'General Question', technical: 'Technical Issue', billing: 'Billing / Plan', domain: 'Email / DNS', urgent: 'Urgent' } as Record<string, string>)[selectedTicket.category] || selectedTicket.category}
               </span>
             </div>
 
             <div className="flex flex-col gap-3 max-h-[360px] overflow-y-auto pr-1">
               {selectedTicket.messages.map((msg: any) => {
-                const isAdmin = msg.senderRole === 'support';
+                const isAdmin = msg.senderRole === 'admin';
                 return (
                   <div
                     key={msg.id}

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getSupabaseAdmin } from '../server/supabase.js';
 import { queueAndAttemptTransactionalEmail, escapeEmailHtml } from '../server/emailService.js';
+import { contactLimiter } from '../server/rateLimiter.js';
 
 // Vercel Serverless Function: POST /api/contact
 export default async function handler(req: any, res: any) {
@@ -8,6 +9,10 @@ export default async function handler(req: any, res: any) {
     res.setHeader('Allow', ['POST']);
     return res.status(405).json({ success: false, error: `Method ${req.method} Not Allowed` });
   }
+
+  let rateLimitPassed = false;
+  await contactLimiter(req, res, () => { rateLimitPassed = true; });
+  if (!rateLimitPassed) return;
 
   try {
     const {

@@ -1,4 +1,6 @@
 import { Request, Response, NextFunction, RequestHandler } from 'express';
+import { createHash } from 'node:crypto';
+import { getSupabaseAdmin } from './supabase.js';
 
 export interface RateLimitInfo {
   totalHits: number;
@@ -98,8 +100,45 @@ export interface RateLimiterOptions {
   store?: RateLimitStore;
 }
 
-// Global default in-memory store
+/**
+ * Shared Postgres rate-limit store for production serverless instances.
+ * Raw IP/email-derived keys are SHA-256 hashed before storage.
+ */
+export class SupabaseRateLimitStore implements RateLimitStore {
+  async increment(key: string, windowMs: number): Promise<RateLimitInfo> {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) throw new Error('Shared rate-limit database is not configured.');
+
+    const keyHash = createHash('sha256').update(key, 'utf8').digest('hex');
+    const { data, error } = await supabase.rpc('increment_api_rate_limit', {
+      p_key_hash: keyHash,
+      p_window_ms: Math.floor(windowMs),
+    });
+    if (error) throw error;
+
+    const row = Array.isArray(data) ? data[0] : data;
+    const totalHits = Number(row?.total_hits);
+    const resetTime = Date.parse(String(row?.reset_time || ''));
+    if (!Number.isSafeInteger(totalHits) || totalHits < 1 || !Number.isFinite(resetTime)) {
+      throw new Error('Shared rate-limit database returned an invalid response.');
+    }
+    return { totalHits, resetTime };
+  }
+
+  async decrement(_key: string): Promise<void> {
+    // No current route decrements a hit. Do not weaken the atomic counter with a read-modify-write.
+  }
+
+  async resetKey(_key: string): Promise<void> {
+    // Reset is intentionally unsupported so callers cannot clear another request budget.
+  }
+}
+
 const defaultMemoryStore = new MemoryRateLimitStore();
+const isStrictProduction = process.env.NODE_ENV === 'production' && process.env.VERCEL_ENV !== 'preview';
+const defaultRateLimitStore: RateLimitStore = isStrictProduction
+  ? new SupabaseRateLimitStore()
+  : defaultMemoryStore;
 
 /**
  * Creates a rate limiting middleware with standard RFC rate limit headers
@@ -112,7 +151,7 @@ export function createRateLimiter(options: RateLimiterOptions): RequestHandler {
     name = 'rate-limiter',
     keyGenerator = (req: Request) => `${name}:${getClientIp(req)}`,
     skip = () => false,
-    store = defaultMemoryStore,
+    store = defaultRateLimitStore,
   } = options;
 
   return async (req: Request, res: Response, next: NextFunction) => {
@@ -144,8 +183,16 @@ export function createRateLimiter(options: RateLimiterOptions): RequestHandler {
 
       next();
     } catch (err) {
-      // Fail-open on internal store error to prevent complete service disruption
-      console.error(`[RateLimiter:${name}] Internal store error:`, err);
+      console.error(`[RateLimiter:${name}] Store error:`, err instanceof Error ? err.message : 'Unknown error');
+      if (isStrictProduction) {
+        res.setHeader('Retry-After', 30);
+        return res.status(503).json({
+          success: false,
+          error: 'Request protection is temporarily unavailable. Please try again shortly.',
+          code: 'RATE_LIMIT_STORE_UNAVAILABLE',
+          retryAfterSeconds: 30,
+        });
+      }
       next();
     }
   };
@@ -233,4 +280,12 @@ export const invitationLimiter = createRateLimiter({
   max: Number(process.env.RATE_LIMIT_INVITATION_MAX) || (isProduction ? 5 : 20),
   name: 'auth-invitation',
   message: 'Too many invitation attempts. Please wait before trying again.',
+});
+
+// Public affiliate click tracking: bounded to discourage artificial click inflation.
+export const affiliateTrackingLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: Number(process.env.RATE_LIMIT_AFFILIATE_TRACK_MAX) || (isProduction ? 60 : 120),
+  name: 'affiliate-tracking',
+  message: 'Too many referral tracking requests. Please try again shortly.',
 });
