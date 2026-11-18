@@ -736,6 +736,19 @@ export function PortalBilling() {
                 </div>
               </div>
 
+              {checkoutNotice && (
+                <div
+                  role="status"
+                  className={`rounded-xl border px-3 py-2.5 text-xs leading-relaxed ${
+                    checkoutNotice.type === 'success'
+                      ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                      : 'border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-300'
+                  }`}
+                >
+                  {checkoutNotice.message}
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={openEmbeddedPaystackCheckout}
