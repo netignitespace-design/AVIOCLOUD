@@ -723,6 +723,14 @@ export function AdminOverview() {
                   onClick={() =>
                     navigate(`/admin/followups?followupId=${encodeURIComponent(item.id)}`)
                   }
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      navigate(`/admin/followups?followupId=${encodeURIComponent(item.id)}`);
+                    }
+                  }}
                   className="px-5 py-3.5 flex items-center justify-between gap-3 text-xs hover:bg-[var(--portal-surface-subtle)]/60 transition-colors cursor-pointer"
                 >
                   <div className="flex flex-col min-w-0">
