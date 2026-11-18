@@ -6,7 +6,7 @@ import { dbManager } from './db.js';
 import { getSupabaseAdmin, getSupabaseClient, isSupabaseConfigured, isSupabasePrivilegedConfigured } from './supabase.js';
 import { listPublicServicePackagesFromSupabase } from './packagesService.js';
 import { getPublicTaxSettingsFromSupabase } from './companySettingsService.js';
-import { contactLimiter, designLimiter, managementLimiter } from './rateLimiter.js';
+import { contactLimiter, designLimiter, managementLimiter, affiliateTrackingLimiter } from './rateLimiter.js';
 import {
   recordAffiliateReferralInSupabase,
   trackAffiliateClickInSupabase,
@@ -1244,129 +1244,170 @@ export function createExpressApp() {
   app.post('/api/affiliates/apply', contactLimiter, async (req, res) => {
     try {
       const {
-        fullName,
-        email,
-        whatsapp,
-        country,
-        businessName,
-        promotionalPlatform,
-        promotionalUrl,
-        audienceSize,
-        audienceDescription,
-        promotionStrategy,
-        preferredContactMethod,
-        termsAccepted,
-        honeypot,
+        fullName, email, whatsapp, country, businessName, promotionalPlatform,
+        promotionalUrl, audienceSize, audienceDescription, promotionStrategy,
+        preferredContactMethod, termsAccepted, honeypot,
       } = req.body || {};
 
-      if (honeypot && typeof honeypot === 'string' && honeypot.trim().length > 0) {
+      if (typeof honeypot === 'string' && honeypot.trim()) {
         return res.status(400).json({ success: false, error: 'Spam submission detected.' });
       }
 
-      const result = dbManager.createAffiliateApplication({
-        fullName,
-        email,
-        whatsapp,
-        country,
-        businessName,
-        promotionalPlatform,
-        promotionalUrl,
-        audienceSize,
-        audienceDescription,
-        promotionStrategy,
-        preferredContactMethod,
-        termsAccepted,
-      });
-
-      if (!result.success) {
-        return res.status(400).json({ success: false, error: result.error });
+      const cleanName = typeof fullName === 'string' ? fullName.trim() : '';
+      const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+      const cleanWhatsapp = typeof whatsapp === 'string' ? whatsapp.trim() : '';
+      const cleanPlatform = typeof promotionalPlatform === 'string' ? promotionalPlatform.trim() : '';
+      if (!cleanName || cleanName.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) ||
+          cleanEmail.length > 254 || !cleanWhatsapp || cleanWhatsapp.length > 40 ||
+          !cleanPlatform || cleanPlatform.length > 120) {
+        return res.status(400).json({
+          success: false,
+          error: 'Enter a valid name, email address, WhatsApp number and primary promotional platform.',
+        });
+      }
+      if (termsAccepted === false) {
+        return res.status(400).json({ success: false, error: 'You must accept the affiliate programme terms and conditions.' });
       }
 
-      // If Supabase is configured with privileged service-role key, sync affiliate to Supabase authoritatively
-      if (isSupabasePrivilegedConfigured()) {
-        try {
-          const supabase = getSupabaseAdmin();
-          if (supabase && result.affiliate) {
-            // Check if email already exists in Supabase
-            const { data: existing } = await supabase
-              .from('affiliates')
-              .select('id')
-              .ilike('email', result.affiliate.normalizedEmail)
-              .maybeSingle();
+      const cleanOptional = (value: unknown, max: number) =>
+        typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null;
+      const supabase = getSupabaseAdmin();
+      let affiliate: any = null;
 
-            if (existing) {
-              return res.status(400).json({
-                success: false,
-                error: 'An affiliate application or account with this email address already exists. Please sign in or contact operations.',
-              });
-            }
-
-            // Insert into affiliates table using canonical 0005 columns
-            const { data: sbInserted, error: sbError } = await supabase.from('affiliates').insert({
-              full_name: result.affiliate.fullName,
-              email: result.affiliate.normalizedEmail || result.affiliate.email,
-              phone: result.affiliate.whatsapp || null,
-              referral_code: result.affiliate.referralCode,
-              status: 'Pending',
-              banking_details: {
-                country: result.affiliate.country || 'South Africa',
-                promotionalPlatform: result.affiliate.promotionalPlatform || null,
-                promotionalUrl: result.affiliate.promotionalUrl || null,
-                audienceSize: result.affiliate.audienceSize || null,
-                audienceDescription: result.affiliate.audienceDescription || null,
-                promotionStrategy: result.affiliate.promotionStrategy || null,
-              },
-            }).select('id').single();
-
-            // Best-effort record in affiliate_applications table for application audit trail
-            try {
-              await supabase.from('affiliate_applications').insert({
-                full_name: result.affiliate.fullName,
-                email: result.affiliate.normalizedEmail || result.affiliate.email,
-                phone: result.affiliate.whatsapp || null,
-                promotional_strategy: result.affiliate.promotionStrategy || result.affiliate.promotionalPlatform || null,
-                status: 'Pending',
-              });
-            } catch {
-              // Non-blocking audit record
-            }
-
-            if (sbError) {
-              console.error('Supabase affiliate application insert error:', sbError.message);
-              return res.status(500).json({
-                success: false,
-                error: `Unable to save affiliate application to database: ${sbError.message}`,
-              });
-            }
-
-            if (sbInserted?.id) {
-              result.affiliate.id = sbInserted.id;
-            }
-          }
-        } catch (sbErr: any) {
-          console.error('Supabase affiliate sync error:', sbErr.message);
-          return res.status(500).json({
+      if (supabase) {
+        const { data: existing, error: existingError } = await supabase
+          .from('affiliates')
+          .select('id')
+          .ilike('email', cleanEmail)
+          .maybeSingle();
+        if (existingError) throw existingError;
+        if (existing) {
+          return res.status(409).json({
             success: false,
-            error: sbErr.message || 'Error saving affiliate application to database.',
+            error: 'An affiliate application or account with this email address already exists. Please sign in or contact operations.',
           });
         }
+
+        let referralCode = '';
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const candidate = `AVIO-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+          const { data: codeMatch, error: codeError } = await supabase
+            .from('affiliates')
+            .select('id')
+            .eq('referral_code', candidate)
+            .maybeSingle();
+          if (codeError) throw codeError;
+          if (!codeMatch) { referralCode = candidate; break; }
+        }
+        if (!referralCode) throw new Error('Unable to allocate a unique affiliate referral code. Please try again.');
+
+        const bankingDetails = {
+          country: cleanOptional(country, 80) || 'South Africa',
+          businessName: cleanOptional(businessName, 160),
+          promotionalPlatform: cleanPlatform,
+          promotionalUrl: cleanOptional(promotionalUrl, 500),
+          audienceSize: cleanOptional(audienceSize, 80),
+          audienceDescription: cleanOptional(audienceDescription, 1000),
+          promotionStrategy: cleanOptional(promotionStrategy, 2000),
+          preferredContactMethod: cleanOptional(preferredContactMethod, 40) || 'Email',
+          termsAccepted: termsAccepted !== false,
+          termsAcceptedAt: new Date().toISOString(),
+        };
+        const { data: inserted, error: insertError } = await supabase
+          .from('affiliates')
+          .insert({
+            full_name: cleanName,
+            email: cleanEmail,
+            phone: cleanWhatsapp,
+            referral_code: referralCode,
+            status: 'Pending',
+            banking_details: bankingDetails,
+          })
+          .select('id, full_name, email, phone, referral_code, status, created_at')
+          .single();
+
+        if (insertError) {
+          if (insertError.code === '23505') {
+            return res.status(409).json({
+              success: false,
+              error: 'An affiliate application or account with this email address already exists.',
+            });
+          }
+          throw insertError;
+        }
+        affiliate = {
+          id: inserted.id,
+          fullName: inserted.full_name,
+          email: inserted.email,
+          normalizedEmail: inserted.email,
+          whatsapp: inserted.phone || '',
+          country: bankingDetails.country,
+          businessName: bankingDetails.businessName || undefined,
+          promotionalPlatform: bankingDetails.promotionalPlatform,
+          promotionalUrl: bankingDetails.promotionalUrl || undefined,
+          audienceSize: bankingDetails.audienceSize || undefined,
+          audienceDescription: bankingDetails.audienceDescription || undefined,
+          promotionStrategy: bankingDetails.promotionStrategy || undefined,
+          preferredContactMethod: bankingDetails.preferredContactMethod,
+          termsAccepted: true,
+          referralCode: inserted.referral_code,
+          status: inserted.status,
+          createdAt: inserted.created_at,
+        };
+
+        // Keep the separate review queue in sync; the affiliates row remains authoritative.
+        const { error: applicationError } = await supabase.from('affiliate_applications').insert({
+          full_name: cleanName,
+          email: cleanEmail,
+          phone: cleanWhatsapp,
+          promotional_strategy: bankingDetails.promotionStrategy || bankingDetails.promotionalPlatform,
+          status: 'Pending',
+        });
+        if (applicationError) {
+          console.warn('[AffiliateApplication] Could not create secondary review-queue row:', applicationError.message);
+        }
+      } else {
+        if (process.env.NODE_ENV === 'production') {
+          return res.status(503).json({
+            success: false,
+            error: 'Affiliate application service is unavailable. No local fallback was used.',
+          });
+        }
+        const localResult = dbManager.createAffiliateApplication({
+          fullName: cleanName,
+          email: cleanEmail,
+          whatsapp: cleanWhatsapp,
+          country,
+          businessName,
+          promotionalPlatform: cleanPlatform,
+          promotionalUrl,
+          audienceSize,
+          audienceDescription,
+          promotionStrategy,
+          preferredContactMethod,
+          termsAccepted,
+        });
+        if (!localResult.success || !localResult.affiliate) {
+          return res.status(400).json({ success: false, error: localResult.error || 'Unable to submit application.' });
+        }
+        affiliate = localResult.affiliate;
       }
 
-      const affiliateEmailSupabase = getSupabaseAdmin();
-      if (affiliateEmailSupabase && result.affiliate) {
+      const emailSupabase = getSupabaseAdmin();
+      if (emailSupabase && affiliate) {
         try {
-          const applicantName = String(result.affiliate.fullName || 'there');
-          const applicantEmail = String(result.affiliate.normalizedEmail || result.affiliate.email || '').trim().toLowerCase();
+          const applicantName = String(affiliate.fullName || 'there');
+          const applicantEmail = String(affiliate.normalizedEmail || affiliate.email || '').trim().toLowerCase();
           if (applicantEmail) {
-            await queueAndAttemptTransactionalEmail(affiliateEmailSupabase, {
-              idempotencyKey: `affiliate-application-received:${result.affiliate.id || applicantEmail}`,
+            await queueAndAttemptTransactionalEmail(emailSupabase, {
+              idempotencyKey: `affiliate-application-received:${affiliate.id || applicantEmail}`,
               to: applicantEmail,
               toName: applicantName,
               subject: 'We received your AVIO CLOUD affiliate application',
               type: 'affiliate_application_received',
               text: `Hello ${applicantName}, we have received your AVIO CLOUD affiliate application. Our team will review it and contact you by email once a decision has been made. No account is activated until approval.`,
-              html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>Application received</h2><p>Hello ${applicantName.replace(/[&<>"]/g, (ch: string) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch] as string))},</p><p>We have received your AVIO CLOUD affiliate application.</p><p>Our team will review your application and contact you by email once a decision has been made.</p><p>Your affiliate account is not active until approval.</p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
-              metadata: { affiliateId: result.affiliate.id || null },
+              html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171717"><h2>Application received</h2><p>Hello ${applicantName.replace(/[&<>"']/g, (ch: string) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string))},</p><p>We have received your AVIO CLOUD affiliate application.</p><p>Our team will review your application and contact you by email once a decision has been made.</p><p>Your affiliate account is not active until approval.</p><p>AVIO CLOUD<br/>hello@aviocloud.space</p></div>`,
+              metadata: { affiliateId: affiliate.id || null },
             });
           }
         } catch (mailErr: any) {
@@ -1376,42 +1417,42 @@ export function createExpressApp() {
 
       return res.status(200).json({
         success: true,
-        message: 'Your affiliate application has been submitted successfully. Our operations team will review your application and contact you via email.',
-        affiliate: result.affiliate,
+        message: 'Your affiliate application has been submitted successfully. Our operations team will review it and contact you via email.',
+        affiliate,
       });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message || 'Error processing application.' });
+      console.error('[AffiliateApplication] Could not submit application:', err?.message || 'Unknown error.');
+      return res.status(500).json({ success: false, error: 'Unable to submit your affiliate application right now.' });
     }
   });
 
   // POST /api/affiliates/track-click: Attribution Click Tracking
-  app.post('/api/affiliates/track-click', async (req, res) => {
+  app.post('/api/affiliates/track-click', affiliateTrackingLimiter, async (req, res) => {
     try {
       const { referralCode, landingPage, sessionRef } = req.body || {};
-      const clientIp = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress;
+      const cleanCode = typeof referralCode === 'string' ? referralCode.trim().toUpperCase() : '';
+      if (!cleanCode || cleanCode.length > 40) {
+        return res.status(400).json({ success: false, error: 'A valid referral code is required.' });
+      }
+      const cleanLandingPage = typeof landingPage === 'string' && landingPage.startsWith('/')
+        ? landingPage.slice(0, 500)
+        : '/';
+      const clientIp = req.ip || req.socket?.remoteAddress || undefined;
+      const supabase = getSupabaseAdmin();
 
-      const result = dbManager.trackAffiliateClick(
-        referralCode,
-        landingPage || '/',
-        sessionRef,
-        clientIp
-      );
-
-      // Authoritative Supabase click tracking when service role is configured
-      if (isSupabasePrivilegedConfigured() && referralCode) {
-        try {
-          const supabase = getSupabaseAdmin();
-          if (supabase) {
-            await trackAffiliateClickInSupabase(supabase, referralCode, landingPage || '/', sessionRef, clientIp);
-          }
-        } catch (sbClickErr) {
-          console.warn('Notice tracking click in Supabase:', sbClickErr);
-        }
+      if (supabase) {
+        const result = await trackAffiliateClickInSupabase(supabase, cleanCode, cleanLandingPage, sessionRef, clientIp);
+        if (!result.success) return res.status(400).json({ success: false, error: result.error || 'Invalid referral code.' });
+        return res.status(200).json(result);
       }
 
-      return res.status(200).json(result);
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({ success: false, error: 'Affiliate tracking is unavailable. No local fallback was used.' });
+      }
+      return res.status(200).json(dbManager.trackAffiliateClick(cleanCode, cleanLandingPage, sessionRef, clientIp));
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message || 'Error tracking referral click.' });
+      console.error('[AffiliateClickTracking] Failed:', err?.message || 'Unknown error.');
+      return res.status(503).json({ success: false, error: 'Affiliate tracking is temporarily unavailable.' });
     }
   });
 
