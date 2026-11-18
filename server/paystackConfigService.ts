@@ -29,6 +29,20 @@ export function isUsablePaystackPublicKey(key: string | undefined | null): boole
   return trimmed.startsWith('pk_test_') || trimmed.startsWith('pk_live_');
 }
 
+export function isPaystackKeyPairConsistent(
+  publicKey: string | undefined | null,
+  secretKey: string | undefined | null,
+  declaredEnvironment?: string | null,
+): boolean {
+  if (!isUsablePaystackPublicKey(publicKey) || !isUsablePaystackSecretKey(secretKey)) return false;
+
+  const publicMode = publicKey!.trim().startsWith('pk_live_') ? 'live' : 'test';
+  const secretMode = secretKey!.trim().startsWith('sk_live_') ? 'live' : 'test';
+  const declaredMode = String(declaredEnvironment || '').trim().toLowerCase();
+
+  return publicMode === secretMode && (!declaredMode || declaredMode === publicMode);
+}
+
 class PaystackConfigService {
   private config: PaystackConfig = {
     enabled: true,
@@ -93,24 +107,22 @@ class PaystackConfigService {
     const secretKey = isProd && !isUsablePaystackSecretKey(rawSecretKey) ? '' : rawSecretKey;
 
     const inferredEnv: PaystackEnvironment | undefined =
-      publicKey.startsWith('pk_live_') || secretKey.startsWith('sk_live_')
+      publicKey.startsWith('pk_live_') && secretKey.startsWith('sk_live_')
         ? 'live'
-        : publicKey.startsWith('pk_test_') || secretKey.startsWith('sk_test_')
+        : publicKey.startsWith('pk_test_') && secretKey.startsWith('sk_test_')
           ? 'test'
           : undefined;
 
-    const environment: PaystackEnvironment =
-      envMode === 'live' || envMode === 'test'
-        ? envMode
-        : inferredEnv || this.config.environment;
+    const environment: PaystackEnvironment = inferredEnv || this.config.environment;
+    const keyPairConsistent = isPaystackKeyPairConsistent(publicKey, secretKey, envMode);
 
     const enabled =
       envEnabled === 'false'
         ? false
         : envEnabled === 'true'
-          ? true
+          ? isProd ? Boolean(this.config.enabled && keyPairConsistent) : true
           : isProd
-            ? Boolean(this.config.enabled && isUsablePaystackPublicKey(publicKey) && isUsablePaystackSecretKey(secretKey))
+            ? Boolean(this.config.enabled && keyPairConsistent)
             : this.config.enabled;
 
     return {
@@ -148,6 +160,11 @@ class PaystackConfigService {
     return {
       enabled: creds.enabled,
       environment: creds.environment,
+      keyPairConsistent: isPaystackKeyPairConsistent(
+        creds.publicKey,
+        creds.secretKey,
+        process.env.PAYSTACK_ENV,
+      ),
       publicKeyMasked: creds.publicKey ? `${creds.publicKey.substring(0, 10)}••••••••` : '',
       secretKeyMasked: mask(creds.secretKey, 7),
       webhookSecretMasked: mask(creds.webhookSecret, 6),

@@ -1,16 +1,18 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 1.9 — Complete branch audit and release-state update  
+**Version:** 2.0 — Recovery workflow, Paystack guard and outstanding-risk remediation  
 **Audit snapshot:** 18 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
 **Application code baseline at PM-05 audit:** `fe612be30d683cbf50ff1d1591cdf09e2f5471df`  
 **Repository HEAD at PM-06 audit:** `a81f52d2f33234e2eb01db486948abf6b5fcd7b6` (documentation-only commit after the application code baseline)  
 **Repository HEAD at PM-07 audit:** `c18759aab2eba43567c41b40bf065759c02e1fde` (documentation-only PM-06 merge)  
+**Application baseline before PR #44:** `90a7ab734c701bd17b5c6340667b6c0d8e2da99e`  
+**PR #44 head at PM-08 audit:** `4f1215a358ae4ef4f0eb586fd8c1c9153278fe41` (pending CI/merge)  
 **Supabase project:** `pplamrgldcnslslmhdoo` (Avio Cloud, eu-north-1)  
 **Vercel project:** `aviocloud` (Hobby plan)  
-**Status:** PM-05 application security fixes are merged and CI-verified. PM-06 reviewed draft PRs; PM-07 compared all 42 non-main branches with main and reconciled PR states. No production database, provider configuration, secrets or deployment were changed in this update.
+**Status:** PM-05 application fixes are merged and CI-verified. PR #44 prepares recovery workflow hardening, isolated-only database security/index tests and Paystack key-pair validation. The revoked smoke-test token has been blanked in Vercel. PR #44 is not yet CI-verified or merged. No production database changes, payments, customer emails or deployments were performed.
 
 > **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
 
@@ -70,18 +72,20 @@ AVIO CLOUD is a South African digital services business and operating platform. 
 |---|---|---|---|
 | AUD-001 | GitHub `main` is newer than the latest READY Vercel production deployment observed | BLOCKER | Application code baseline is `fe612be` (main's PM-05 source state); latest main commit at PM-06 audit is documentation-only `a81f52d`. Latest READY production deployment is `814c98e`; later production attempt `1d97c18` is CANCELED. PRs #37, #39 and #40 are not deployed. |
 | AUD-002 | Supabase migration history is not aligned obviously with the repository migration layout | BLOCKER | Live migration ledger shows 12 records from 0014 through 0024, while repo contains 0001–0013 plus non-standard production-rollout 0014–0019 files. Do not run migration push/pull/apply until mapped. |
-| AUD-003 | Supabase security advisor reports two public SECURITY DEFINER views | HIGH | `public_affiliate_settings` and `public_tax_settings` are publicly selectable and have no `security_invoker=true` option. Their intended public fields must be preserved while correcting semantics. |
-| AUD-004 | Supabase exposes `get_effective_tax_policy(date)` as SECURITY DEFINER to `anon` and `authenticated` | HIGH | RPC returns tax configuration including VAT registration number when active. Public exposure may be intentional but needs explicit least-privilege design. |
-| AUD-005 | Supabase Auth leaked-password protection is disabled | HIGH | Live security advisor warning. Enable and test before wider client onboarding. |
-| AUD-006 | Paystack production environment key inventory does not show `PAYSTACK_WEBHOOK_SECRET` or `PAYSTACK_ENV` | HIGH / VERIFY | Visible production env key names include public and secret Paystack keys, but not these two names. Confirm code naming and any alternate configured secret before test transactions. |
+| AUD-003 | Supabase security advisor reports two public SECURITY DEFINER views | HIGH — REMEDIATION PREPARED | PR #44 adds an isolated-test SQL patch that switches both views to `security_invoker`, grants anon only the projected columns, and adds id=1 public RLS policies. Not applied to production; backup and migration-history gates remain. |
+| AUD-004 | Supabase exposes `get_effective_tax_policy(date)` as SECURITY DEFINER to `anon` and `authenticated` | HIGH — REMEDIATION PREPARED | PR #44 revokes anon/authenticated EXECUTE in the isolated-test SQL patch. Source review found the application serves public tax settings through its server-side settings endpoint; the RPC is not referenced by current application source. Not applied to production. |
+| AUD-005 | Supabase Auth leaked-password protection is disabled | HIGH — PLAN BLOCKED | Current Supabase documentation states leaked-password protection is available on Pro and above. The project is on Free; no in-app toggle is exposed by the connected controls. Enabling it requires a plan upgrade and Auth dashboard configuration. |
+| AUD-006 | Paystack live/test mode and key-pair consistency are not independently verified | HIGH / VERIFY | PR #44 adds a fail-closed code guard for public/secret prefix mismatch and a `PAYSTACK_ENV` conflict, plus a sanitized admin health flag. Actual key values/prefixes remain unread; no test/live transaction performed. PR pending CI/merge/deployment. |
 | AUD-007 | Full browser smoke tests and real provider lifecycle tests remain unverified | HIGH | PR #34 lists them as outstanding. This audit did not operate test accounts or initiate transactions/emails. |
-| AUD-008 | Backup workflow's activation and restore readiness are unknown | HIGH | Workflow requires `SUPABASE_DB_URL` and `BACKUP_AGE_RECIPIENT`; run history/secrets cannot be confirmed through this audit. |
+| AUD-008 | Backup workflow activation and restore readiness are not yet evidenced | HIGH — WORKFLOW HARDENED, RUN PENDING | PR #44 requires five GitHub repository secrets, exports app schema/data, Auth user/identity/MFA records and Storage bucket/object bytes, encrypts with age, verifies decryption, restores into an isolated local Supabase stack and publishes an encrypted private GitHub release asset. Secret presence and first successful run remain unverified. |
 | AUD-009 | Branch inventory was incomplete at initial takeover; all 42 non-main branches have now been compared with main | LOW — REVIEW COMPLETE | All 42 comparisons returned. Forty-one branches map to PRs; the only unlinked branch is Stage-env (0 ahead, 133 behind). No branch was deleted. |
-| AUD-010 | 66 unused indexes and 23 multiple-permissive-policy findings surfaced in performance advisor | MEDIUM / OBSERVE | Low record counts/recent schema mean these must be reviewed with workload evidence, not removed blindly. |
+| AUD-010 | 66 unused indexes and 23 multiple-permissive-policy findings surfaced in performance advisor; one FK index missing | MEDIUM / OBSERVE | PR #44 prepares the missing `client_documents(uploaded_by)` index and tests it only in the isolated restore. Unused indexes and overlapping admin/owner policies are not dropped or consolidated without workload and authorization proof. |
 | AUD-011 | Public abandoned-checkout resume accepted human-readable order references and returned customer PII | HIGH — FIXED IN SOURCE | PR #39 removes the human-reference lookup, requires a UUID, adds a dedicated shared rate limit, limits selected fields and sets private/no-store caching. UUID remains a bearer capability. |
 | AUD-012 | Public tax settings endpoint could fall back to local JSON-backed settings in production | HIGH — FIXED IN SOURCE | PR #39 now returns 503 when Supabase is unavailable in production; local fallback remains development-only. |
 | AUD-013 | Standalone server swallowed uncaught exceptions and unhandled rejections | MEDIUM — FIXED IN SOURCE | PR #40 logs and exits on fatal runtime errors so the process can be restarted cleanly. |
 | AUD-014 | Vercel Analytics/Speed Insights drafts are stale and include duplicate Analytics work | MEDIUM — DEFERRED | PR #1 and #2 are 158 commits behind main; PR #3 duplicated PR #1 and was closed. Rebase/review only after Vercel Hobby commercial-use eligibility is resolved. |
+| AUD-015 | Revoked one-time email smoke-test token remained in Vercel production environment | LOW — INERT | PR #44 work blanked the value and updated its comment. The environment-variable record remains because the connected Vercel controls expose edit but not delete; no usable token remains in the setting. |
+| AUD-016 | Backup workflow could report a skipped backup when required secrets were missing | HIGH — FIX PREPARED | PR #44 changes this to a hard failure and requires DB URL, Supabase URL, service-role key, age recipient and age identity. It has not yet completed a real backup/restore run. |
 
 ### 1.4 Release recommendation
 
@@ -1366,7 +1370,65 @@ Reviewed the current main implementations for the Express API entrypoint, Supaba
 
 The full PR-to-branch mapping is available from GitHub's PR list. No additional source-control mutation was needed beyond closing PR #3 as a duplicate in PM-06.
 
-### 15.12 Change log
+
+### 15.12 PM-08 — Recovery and outstanding-risk remediation (18 Nov 2026)
+
+**Status: PR #44 OPEN; CODE AND WORKFLOW PREPARED; NO PRODUCTION DEPLOYMENT OR SQL CHANGE.**
+
+#### Backup and restore workflow
+
+PR #44 replaces the earlier silent-skip workflow with a required-secret, fail-closed backup pipeline. It requires these GitHub repository secrets:
+
+1. `SUPABASE_DB_URL` — direct database connection URL
+2. `SUPABASE_URL` — project API URL
+3. `SUPABASE_SERVICE_ROLE_KEY` — server-side Storage export credential
+4. `BACKUP_AGE_RECIPIENT` — public age recipient
+5. `BACKUP_AGE_IDENTITY` — private age identity used by the workflow to verify/decrypt
+
+The private age identity must also be stored outside GitHub in the owner's password manager/offline recovery store. Never commit it or include it in the release.
+
+The bundle includes Supabase CLI role, application schema and application data exports; Auth users, identities and MFA factor data from managed Auth tables; Storage bucket configuration and downloaded object bytes; an encrypted archive, SHA-256 checksum and backup metadata.
+
+Auth sessions and refresh tokens are deliberately excluded; users must authenticate again after recovery. Storage object metadata is recreated by uploading the backed-up bytes into the isolated local Storage API.
+
+Before publishing the encrypted private GitHub release asset, the workflow decrypts and checks the archive, starts a disposable local Supabase stack, restores roles/schema/Auth/application data, restores Storage buckets and files, and verifies restored tables/users/buckets/objects. It also tests the pending PM-08 public-settings and PM-09 FK-index SQL patches only inside that isolated restore.
+
+**Not yet verified:** GitHub secret presence, first successful scheduled/manual run, artifact/release creation, restore drill result and owner's offline copy of the age identity. The workflow now fails loudly if any required secret is missing. Do not claim backup readiness until the run is green and the owner confirms the age identity is stored independently.
+
+#### Database security/performance patches prepared, not applied
+
+- `docs/sql/pm-08-public-settings-least-privilege.sql` converts both public projection views to `security_invoker`, grants anon only the columns used by the views, adds public row-id=1 RLS policies, and revokes anon/authenticated EXECUTE on `get_effective_tax_policy(date)`.
+- Current source review found that the public tax endpoint reads company settings through the server-side Supabase service, not the public RPC. No application source reference to the RPC was found.
+- `docs/sql/pm-09-client-documents-uploaded-by-index.sql` adds the missing `client_documents(uploaded_by)` FK index.
+- These SQL files are tested against the isolated restored database by the PR workflow. They are not production migrations and have not been applied to production.
+- Do not remove the 66 advisor-reported unused indexes or consolidate the 23 multiple-permissive policies blindly. Several policies intentionally combine admin management with owner-specific client/affiliate access.
+
+#### Paystack key-pair hardening
+
+- PR #44 makes production Paystack configuration fail closed if the public key and secret key prefixes indicate different environments, or if optional `PAYSTACK_ENV` conflicts with the pair.
+- The admin-safe config response includes a boolean `keyPairConsistent` field and never returns key material.
+- Regression coverage checks test/test, live/live, mixed pairs, explicit environment mismatch and placeholder values.
+- Actual production key mode remains unverified because secret values were not read. No Paystack transaction was initiated. The change is not live until CI passes, PR merges and a separately authorised deployment occurs.
+
+#### Stale smoke-test token
+
+The Vercel production `EMAIL_SMOKE_TEST_TOKEN` record was edited to an empty value and its comment now states it is disabled/revoked. The environment-variable record could not be deleted because the connected Vercel controls expose no delete operation. It is inert while blank. No deployment was triggered.
+
+#### Free-plan limitation: leaked-password protection
+
+Current Supabase documentation states leaked-password protection is available on Pro and above. The production project remains on Free. This cannot be enabled through the connected controls on the current plan. Do not silently upgrade the project or introduce an unreviewed custom password service. Owner must approve a Supabase plan upgrade before enabling the native control in Auth settings. Until then, this advisor finding remains open.
+
+#### Remaining release gates
+
+- Configure the five GitHub backup secrets and run the manual backup workflow; require a green restore drill and store the age identity independently.
+- Complete PM-02 migration-ledger reconciliation before any production migration.
+- After the recovery gate, convert the two SQL patches into properly versioned migrations, test again and obtain separate production-change approval.
+- Decide whether to upgrade Supabase to Pro to enable native leaked-password protection.
+- Confirm Paystack key mode in Vercel without exposing secret values; test only with an approved test key pair.
+- Browser-test embedded Paystack checkout and all portal/storage/support/affiliate flows using a preview or local test environment. No Vercel deployment is authorised by this PR.
+- Production remains on the older READY deployment; merged source fixes are not live until the owner separately authorises deployment.
+
+### 15.13 Change log
 
 
 | Version | Date | Change |
@@ -1381,6 +1443,7 @@ The full PR-to-branch mapping is available from GitHub's PR list. No additional 
 | 1.7 | 18 Nov 2026 | Recorded PM-05 source-level security review, merged checkout-resume and production tax fail-closed fixes (PR #39), fatal server error handling fix (PR #40), exact-SHA CI evidence and refreshed Vercel/Supabase state. |
 | 1.8 | 18 Nov 2026 | Rechecked Vercel Analytics/Speed Insights draft PRs, confirmed #1/#3 duplicate implementation, closed #3 without deleting its branch, retained #1/#2 as unmerged drafts, and updated the agent handoff. |
 | 1.9 | 18 Nov 2026 | Compared all 42 non-main branches with main, mapped every PR-linked branch to its PR disposition, identified Stage-env as the only orphan branch (133 commits behind), and completed PM-07 without deleting branches. |
+| 2.0 | 18 Nov 2026 | Prepared fail-closed encrypted backup/isolated restore workflow, Auth and Storage export/restore helpers, Paystack key-pair consistency guard, public settings least-privilege SQL test, missing FK index test, and blanked the revoked Vercel smoke token. Recorded Free-plan leaked-password protection limitation and all unverified gates. |
 
 ---
 
@@ -1388,7 +1451,7 @@ The full PR-to-branch mapping is available from GitHub's PR list. No additional 
 
 **You are working on AVIO CLOUD, not a greenfield application.** Read this master before touching code. Preserve existing architecture and UI. Verify current state rather than trusting old claims. Use the current GitHub `main` SHA as the code baseline and live Supabase/Vercel/Resend state as the runtime baseline.
 
-**Current owner direction (18 Nov 2026):** backup work is deferred. Continue only work that does not require production migration/schema changes. PM-02 production migration repair, migration push/up/reset, and any schema-changing operation remain prohibited until a complete encrypted backup and isolated restore drill are evidenced and separately approved. Embedded Paystack checkout PR #37, public checkout-resume/tax fail-closed security PR #39, and fatal server error handling PR #40 are merged; exact-head CI passed TypeScript validation, regression tests and production build. None of these changes is deployed or browser-verified. No Vercel deployment is authorised; auto-deployment remains disabled. PM-04 Supabase advisor findings remain open, leaked-password protection remains disabled, Paystack mode is unverified, and the stale smoke-test environment entry remains pending revocation confirmation. PR #1 (Analytics) and PR #2 (Speed Insights) remain open drafts 158 commits behind main; PR #3 was closed as a duplicate of #1 and its branch was preserved. Do not merge #1/#2 until they are rebased/retested and Vercel Hobby commercial-use eligibility is resolved. Complete Auth dashboard review, browser/payment test-mode verification, storage/support/affiliate end-to-end tests and remaining security review without changing production data or secrets.
+**Current owner direction (18 Nov 2026):** the owner has now requested remediation of the outstanding list, including resuming backup work. PR #44 prepares a required-secret encrypted database/Auth/Storage backup workflow, isolated local restore drill, public-settings security and missing-FK-index SQL tests, Paystack key-pair fail-closed validation, and disables the revoked Vercel smoke token by blanking its value. PR #44 remains pending CI/merge. The five GitHub backup secrets are not yet verified; no backup/restore run is evidenced. Production migration reconciliation and all production schema changes remain blocked until the backup workflow passes and the migration ledger is reconciled. Supabase leaked-password protection is Pro+ only according to current documentation; the project is Free, so this requires owner-approved plan upgrade. Actual Paystack key mode remains unknown; no secret values or transactions were inspected. No Vercel deployment is authorised; auto-deployment remains disabled. Public-settings and FK-index SQL patches are tested only in the isolated restore workflow, not production. PR #1/#2 remain stale open drafts; PR #3 is closed duplicate. Complete the recovery run, Auth plan decision, Paystack test-mode confirmation, browser tests and remaining storage/support/affiliate end-to-end checks before release.
 
 For each task:
 1. Identify the requirement/risk IDs from this document.
@@ -1405,4 +1468,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v1.9.*
+*End of AVIO CLOUD Project Master v2.0.*

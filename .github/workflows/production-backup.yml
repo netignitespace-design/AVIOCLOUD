@@ -1,6 +1,9 @@
 name: AVIO CLOUD Encrypted Production Database Backup
 
 on:
+  pull_request:
+    branches:
+      - main
   schedule:
     - cron: "23 2 * * *"
   workflow_dispatch:
@@ -13,45 +16,68 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  backup:
-    name: Export and encrypt production database
+  validate-backup-workflow:
+    if: github.event_name == 'pull_request'
+    name: Validate backup scripts and workflow syntax
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Check JavaScript backup helpers
+        run: |
+          node --check scripts/backup-supabase-assets.mjs
+          node --check scripts/restore-supabase-assets.mjs
+      - name: Parse GitHub Actions workflow YAML
+        run: ruby -e "require 'yaml'; YAML.load_file('.github/workflows/production-backup.yml')"
+
+  backup-and-restore-drill:
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: write
+    name: Encrypted backup and isolated restore drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+      BACKUP_AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
 
     steps:
-      - name: Check backup configuration
-        id: config
+      - name: Require complete backup configuration
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "$SUPABASE_DB_URL" || -z "$BACKUP_AGE_RECIPIENT" ]]; then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Encrypted backup skipped. Configure SUPABASE_DB_URL and BACKUP_AGE_RECIPIENT repository secrets to activate it."
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+          missing=()
+          for key in SUPABASE_DB_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY BACKUP_AGE_RECIPIENT BACKUP_AGE_IDENTITY; do
+            if [[ -z "${!key:-}" ]]; then missing+=("$key"); fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            printf '::error::Missing required repository secrets: %s\n' "${missing[*]}"
+            exit 1
           fi
 
-      - name: Install repository
-        if: steps.config.outputs.ready == 'true'
+      - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
       - name: Install Supabase CLI
-        if: steps.config.outputs.ready == 'true'
         uses: supabase/setup-cli@v1
         with:
           version: latest
 
       - name: Install age encryption
-        if: steps.config.outputs.ready == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install --yes age
 
-      - name: Export roles, schema and application data
-        if: steps.config.outputs.ready == 'true'
+      - name: Export production database and managed Auth data
         shell: bash
         run: |
           set -euo pipefail
@@ -61,27 +87,168 @@ jobs:
             -x "storage.buckets_vectors" \
             -x "storage.vector_indexes"
 
-      - name: Encrypt backup files before artifact upload
-        if: steps.config.outputs.ready == 'true'
+          # Supabase CLI intentionally excludes managed schemas. Capture the Auth
+          # account/identity/MFA records separately; sessions and refresh tokens are
+          # deliberately excluded so all users must authenticate again after recovery.
+          docker run --rm --network host \
+            -e SUPABASE_DB_URL="$SUPABASE_DB_URL" \
+            postgres:17-alpine sh -lc \
+            'pg_dump "$SUPABASE_DB_URL" --data-only --no-owner --no-acl \
+              --table=auth.users --table=auth.identities --table=auth.mfa_factors \
+              --file=/dev/stdout' > managed-auth.sql
+
+          for file in roles.sql schema.sql data.sql managed-auth.sql; do
+            test -s "$file"
+          done
+
+      - name: Export Storage bucket configuration and object bytes
+        run: bun scripts/backup-supabase-assets.mjs
+
+      - name: Create and encrypt complete backup bundle
         shell: bash
         run: |
           set -euo pipefail
-          for file in roles.sql schema.sql data.sql; do
-            test -s "$file"
-            age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$file.age" "$file"
-            rm -f "$file"
-          done
-          sha256sum roles.sql.age schema.sql.age data.sql.age > SHA256SUMS.txt
+          mkdir -p backup-bundle
+          cp roles.sql schema.sql data.sql managed-auth.sql backup-bundle/
+          cp -R backup-assets backup-bundle/
+          printf 'repository=%s\ncommit=%s\nrun_id=%s\ncreated_at=%s\n' \
+            "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$(date -u +%FT%TZ)" \
+            > backup-bundle/backup-metadata.txt
+          tar -czf backup.tar.gz -C backup-bundle .
+          age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output backup.tar.gz.age backup.tar.gz
+          rm -rf backup-bundle backup-assets roles.sql schema.sql data.sql managed-auth.sql backup.tar.gz
+          test -s backup.tar.gz.age
+          sha256sum backup.tar.gz.age > SHA256SUMS.txt
 
-      - name: Upload encrypted backup
-        if: steps.config.outputs.ready == 'true'
+      - name: Verify decryption and archive integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$BACKUP_AGE_IDENTITY" > "$RUNNER_TEMP/backup-age-identity.txt"
+          chmod 600 "$RUNNER_TEMP/backup-age-identity.txt"
+          sha256sum --check SHA256SUMS.txt
+          age --decrypt --identity "$RUNNER_TEMP/backup-age-identity.txt" \
+            --output "$RUNNER_TEMP/backup.tar.gz" backup.tar.gz.age
+          tar -tzf "$RUNNER_TEMP/backup.tar.gz" >/dev/null
+          mkdir -p "$RUNNER_TEMP/restore"
+          tar -xzf "$RUNNER_TEMP/backup.tar.gz" -C "$RUNNER_TEMP/restore"
+          for file in roles.sql schema.sql data.sql managed-auth.sql backup-metadata.txt; do
+            test -s "$RUNNER_TEMP/restore/$file"
+          done
+          test -s "$RUNNER_TEMP/restore/backup-assets/storage-buckets.json"
+          test -s "$RUNNER_TEMP/restore/backup-assets/storage-objects.json"
+
+      - name: Start isolated local Supabase stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/supabase-restore"
+          supabase init --workdir "$RUNNER_TEMP/supabase-restore"
+          supabase start --workdir "$RUNNER_TEMP/supabase-restore" \
+            -x studio,logflare,vector,edge-runtime,imgproxy
+          supabase status --workdir "$RUNNER_TEMP/supabase-restore" -o env > "$RUNNER_TEMP/local-supabase.env"
+          chmod 600 "$RUNNER_TEMP/local-supabase.env"
+
+      - name: Restore SQL into isolated local database
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -a
+          source "$RUNNER_TEMP/local-supabase.env"
+          set +a
+          docker run --rm --network host \
+            -e DB_URL="$DB_URL" \
+            -v "$RUNNER_TEMP/restore:/restore:ro" \
+            postgres:17-alpine sh -lc '
+              set -e
+              psql "$DB_URL" -v ON_ERROR_STOP=1 -f /restore/roles.sql
+              psql "$DB_URL" -v ON_ERROR_STOP=1 -f /restore/schema.sql
+              psql "$DB_URL" -v ON_ERROR_STOP=1 -f /restore/managed-auth.sql
+              psql "$DB_URL" -v ON_ERROR_STOP=1 -f /restore/data.sql
+            '
+
+      - name: Test pending public settings hardening in isolated restore
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -a
+          source "$RUNNER_TEMP/local-supabase.env"
+          set +a
+          docker run --rm --network host -e DB_URL="$DB_URL" -v "$GITHUB_WORKSPACE:/repo:ro" postgres:17-alpine psql "$DB_URL" -v ON_ERROR_STOP=1 -f /repo/docs/sql/pm-08-public-settings-least-privilege.sql
+          docker run --rm --network host -e DB_URL="$DB_URL" -v "$GITHUB_WORKSPACE:/repo:ro" postgres:17-alpine psql "$DB_URL" -v ON_ERROR_STOP=1 -f /repo/docs/sql/pm-09-client-documents-uploaded-by-index.sql
+          tax_rows=$(docker run --rm --network host -e DB_URL="$DB_URL" postgres:17-alpine psql "$DB_URL" -Atqc "set role anon; select count(*) from public.public_tax_settings")
+          fk_index=$(docker run --rm --network host -e DB_URL="$DB_URL" postgres:17-alpine psql "$DB_URL" -Atqc "select count(*) from pg_indexes where schemaname = 'public' and tablename = 'client_documents' and indexname = 'idx_client_documents_uploaded_by'")
+          test "$fk_index" = "1"
+          affiliate_rows=$(docker run --rm --network host -e DB_URL="$DB_URL" postgres:17-alpine psql "$DB_URL" -Atqc "set role anon; select count(*) from public.public_affiliate_settings")
+          test "$tax_rows" -gt 0
+          test "$affiliate_rows" -gt 0
+          if docker run --rm --network host -e DB_URL="$DB_URL" postgres:17-alpine psql "$DB_URL" -v ON_ERROR_STOP=1 -c "set role anon; select bank_account_number from public.company_settings" >/dev/null 2>&1; then
+            echo "::error::Anonymous role unexpectedly read private banking fields."
+            exit 1
+          fi
+          if docker run --rm --network host -e DB_URL="$DB_URL" postgres:17-alpine psql "$DB_URL" -v ON_ERROR_STOP=1 -c "set role anon; select * from public.get_effective_tax_policy(current_date)" >/dev/null 2>&1; then
+            echo "::error::Anonymous role unexpectedly executed the privileged tax RPC."
+            exit 1
+          fi
+          printf "Public settings security checks passed: tax_rows=%s affiliate_rows=%s; private columns and tax RPC denied.\\n" "$tax_rows" "$affiliate_rows"
+
+      - name: Restore Storage objects into isolated local Supabase
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -a
+          source "$RUNNER_TEMP/local-supabase.env"
+          set +a
+          SUPABASE_URL="$API_URL" \
+          SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+          BACKUP_ASSET_DIR="$RUNNER_TEMP/restore/backup-assets" \
+          bun scripts/restore-supabase-assets.mjs
+
+      - name: Verify restored database and Storage
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -a
+          source "$RUNNER_TEMP/local-supabase.env"
+          set +a
+          docker run --rm --network host -e DB_URL="$DB_URL" postgres:17-alpine sh -lc '
+            set -e
+            public_tables=$(psql "$DB_URL" -Atqc "select count(*) from information_schema.tables where table_schema = chr(112)||chr(117)||chr(98)||chr(108)||chr(105)||chr(99) and table_type = chr(66)||chr(65)||chr(83)||chr(69)||chr(32)||chr(84)||chr(65)||chr(66)||chr(76)||chr(69)")
+            auth_users=$(psql "$DB_URL" -Atqc "select count(*) from auth.users")
+            storage_buckets=$(psql "$DB_URL" -Atqc "select count(*) from storage.buckets")
+            storage_objects=$(psql "$DB_URL" -Atqc "select count(*) from storage.objects")
+            test "$public_tables" -gt 0
+            test "$auth_users" -gt 0
+            test "$storage_buckets" -gt 0
+            test "$storage_objects" -ge 0
+            printf "Isolated restore passed: public_tables=%s auth_users=%s storage_buckets=%s storage_objects=%s\\n" "$public_tables" "$auth_users" "$storage_buckets" "$storage_objects"
+          '
+
+      - name: Stop isolated local Supabase stack
+        if: always()
+        run: supabase stop --workdir "$RUNNER_TEMP/supabase-restore" --no-backup || true
+
+      - name: Publish encrypted backup release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: avio-db-backup-${{ github.run_id }}
+          name: "AVIO CLOUD encrypted database backup #${{ github.run_number }}"
+          body: |
+            Encrypted production backup. The release contains no plaintext database data.
+            Decryption requires the separately stored age identity.
+            This backup completed its isolated local Supabase restore drill.
+          prerelease: true
+          make_latest: false
+          files: |
+            backup.tar.gz.age
+            SHA256SUMS.txt
+
+      - name: Upload short-lived recovery artifact
         uses: actions/upload-artifact@v4
         with:
-          name: avio-cloud-production-db-${{ github.run_id }}
+          name: avio-cloud-encrypted-backup-${{ github.run_id }}
           path: |
-            roles.sql.age
-            schema.sql.age
-            data.sql.age
+            backup.tar.gz.age
             SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
