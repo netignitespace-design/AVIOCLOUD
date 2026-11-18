@@ -1504,7 +1504,7 @@ export function createExpressApp() {
 
         const { data } = await supabaseAdmin
           .from('direct_orders')
-          .select('id, package_id, package_name, package_price_cents, total_amount_cents, total_cents, contact_name, contact_email, contact_phone, business_name, website_url, status, invoice_id')
+          .select('id, package_id, package_name, package_price_cents, contact_name, contact_email, contact_phone, business_name, website_url, status, invoice_id')
           .eq('id', cleanOrderId)
           .maybeSingle();
         if (data) sbOrder = data;
