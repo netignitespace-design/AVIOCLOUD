@@ -554,12 +554,20 @@ interface DatabaseSchema {
 
 // --- Server-Side AES-256-GCM Banking Encryption Helpers ---
 function getEncryptionKey(): Buffer {
-  const configuredSecret = process.env.ENCRYPTION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!configuredSecret && process.env.NODE_ENV === 'production') {
-    throw new Error('ENCRYPTION_SECRET (or SUPABASE_SERVICE_ROLE_KEY) must be configured in production.');
+  // Banking encryption must use a dedicated, stable key. Never derive it from the
+  // Supabase service-role key: rotating database credentials must not destroy access
+  // to already-encrypted payout details.
+  const isProduction = process.env.NODE_ENV === 'production';
+  const configuredSecret = typeof process.env.ENCRYPTION_SECRET === 'string'
+    ? process.env.ENCRYPTION_SECRET.trim()
+    : '';
+
+  if (isProduction && configuredSecret.length < 32) {
+    throw new Error('A dedicated ENCRYPTION_SECRET of at least 32 characters must be configured before banking details can be encrypted.');
   }
+
   const secret = configuredSecret || 'avio_cloud_secure_banking_vault_2026_key_32bytes!';
-  return crypto.createHash('sha256').update(secret).digest();
+  return crypto.createHash('sha256').update(secret, 'utf8').digest();
 }
 
 export function encryptBankAccountNumber(accountNumber: string): string {
