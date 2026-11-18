@@ -1203,12 +1203,13 @@ The next safe action is to inspect GitHub Actions run history and repository sec
 
 ### 15.8 Change log
 
-
-
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 18 Nov 2026 | Initial read-only project takeover, PRD, architecture map, live infrastructure audit, risk register, roadmap and release checklist. |
-| 1.1 | 18 Nov 2026 | Completed PM-01 branch/PR comparison, recorded unmerged dispositions, and added Vercel Hobby commercial-use caution. |\n| 1.2 | 18 Nov 2026 | Completed PM-02 read-only migration reconciliation audit; documented repository/remote version drift and migration-operation block. |\n| 1.3 | 18 Nov 2026 | Added a gated, non-production-first migration-history reconciliation plan; no database or application changes authorised or executed. |
+| 1.1 | 18 Nov 2026 | Completed PM-01 branch/PR comparison, recorded unmerged dispositions, and added Vercel Hobby commercial-use caution. |
+| 1.2 | 18 Nov 2026 | Completed PM-02 read-only migration reconciliation audit; documented repository/remote version drift and migration-operation block. |
+| 1.3 | 18 Nov 2026 | Added a gated, non-production-first migration-history reconciliation plan; no database or application changes authorised or executed. |
+| 1.4 | 18 Nov 2026 | Added Phase A backup/recovery gate findings and recorded the embedded Paystack checkout work in draft PR #37. |
 
 ---
 
