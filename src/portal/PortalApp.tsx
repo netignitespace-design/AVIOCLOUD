@@ -123,6 +123,7 @@ function PortalAppContent() {
         activeTab="services"
         pageTitle="Explore Services"
         pageSubtitle="Choose additional services without leaving your client workspace."
+        breadcrumb="Explore Services"
       >
         <PortalServices />
       </PortalLayout>
