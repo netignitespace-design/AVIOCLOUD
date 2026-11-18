@@ -3692,8 +3692,18 @@ portalRouter.get('/admin/settings/paystack', requirePortalAuth, requireAdminAuth
   try {
     const origin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
     const masked = paystackConfigService.getMaskedAdminConfig(origin);
-    const payments = dbManager.getAllPayments();
-    const lastPayment = payments.length > 0 ? payments[payments.length - 1] : null;
+    const supabase = getSupabaseAdmin();
+    let lastPayment: any = null;
+
+    if (supabase) {
+      const payments = await getAllPaymentsFromSupabase(supabase);
+      lastPayment = payments[0] || null;
+    } else if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+      return res.status(503).json({ success: false, error: 'Payment activity is unavailable because the authoritative database connection is missing.' });
+    } else {
+      const payments = dbManager.getAllPayments();
+      lastPayment = payments[payments.length - 1] || null;
+    }
 
     return res.status(200).json({
       success: true,
@@ -3704,13 +3714,14 @@ portalRouter.get('/admin/settings/paystack', requirePortalAuth, requireAdminAuth
               timestamp: lastPayment.recordedAt,
               amountCents: lastPayment.amountCents,
               invoiceNumber: lastPayment.invoiceNumber,
-              status: 'success',
+              status: String(lastPayment.status || 'success').toLowerCase(),
             }
           : null,
       },
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error loading Paystack settings.' });
+    console.error('[PaystackSettings] Failed to load authoritative payment activity:', err?.message || 'Unknown error.');
+    return res.status(500).json({ success: false, error: 'Unable to load Paystack settings and payment activity.' });
   }
 });
 
