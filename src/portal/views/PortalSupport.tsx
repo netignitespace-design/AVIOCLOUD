@@ -21,6 +21,16 @@ export function PortalSupport() {
   const [newDescription, setNewDescription] = useState('');
   const [isCreating, setIsCreating] = useState(false);
 
+  // Pre-fill a support request when the client arrives from the website-management service card.
+  useEffect(() => {
+    const requestedService = new URLSearchParams(window.location.search).get('service');
+    const cleanService = requestedService?.trim().slice(0, 120);
+    if (!cleanService) return;
+    setNewSubject(`Service enquiry: ${cleanService}`);
+    setNewDescription(`I would like to discuss ${cleanService}. Please contact me with the next steps.`);
+    setCreateModalOpen(true);
+  }, []);
+
   // Reply state
   const [replyText, setReplyText] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -181,7 +191,16 @@ export function PortalSupport() {
                 return (
                   <div
                     key={t.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={isSelected}
                     onClick={() => setSelectedTicket(t)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setSelectedTicket(t);
+                      }
+                    }}
                     className={`p-3 rounded-xl border text-xs cursor-pointer transition-colors flex flex-col gap-1 ${
                       isSelected
                         ? isDark
