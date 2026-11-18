@@ -378,7 +378,7 @@ export function AdminAffiliates() {
     return () => {
       sb.removeChannel(channel);
     };
-  }, [token]);
+  }, [token, fetchOverview, fetchAffiliates, fetchCommissions]);
 
   // Bulk Delete state & actions
   const [bulkDeleteModalOpen, setBulkDeleteModalOpen] = useState(false);
