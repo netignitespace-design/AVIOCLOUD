@@ -1159,7 +1159,7 @@ export function AdminAffiliates() {
               <Button
                 variant="secondary"
                 size="icon"
-                onClick={fetchAffiliates}
+                onClick={() => void fetchAffiliates()}
                 title="Refresh List"
                 aria-label="Refresh List"
               >
