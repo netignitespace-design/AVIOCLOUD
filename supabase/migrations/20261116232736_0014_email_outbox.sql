@@ -1,6 +1,7 @@
+-- Reconciled source filename for existing production migration 20261116232736 (0014_email_outbox).
+-- This file records an already-applied migration; do not replay it against production.
 -- AVIO CLOUD — Migration 0014: transactional email outbox
 -- Additive only. Does not modify existing client, affiliate, invoice, or payment tables.
--- Apply manually to the intended Supabase project after reviewing the target project.
 
 create table if not exists public.email_outbox (
   id uuid primary key default gen_random_uuid(),

@@ -1,3 +1,5 @@
+-- Reconciled source filename for existing production migration 20261116234004 (0015_email_delivery_tracking).
+-- This file records an already-applied migration; do not replay it against production.
 -- AVIO CLOUD — Migration 0015: Resend delivery event tracking
 -- Additive only. Retains existing outbox statuses and adds provider delivery lifecycle metadata.
 

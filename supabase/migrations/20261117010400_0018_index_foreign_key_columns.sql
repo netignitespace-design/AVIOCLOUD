@@ -1,3 +1,5 @@
+-- Reconciled source filename for existing production migration 20261117010400 (0018_index_foreign_key_columns).
+-- This file records an already-applied migration; do not replay it against production.
 -- AVIO CLOUD — Migration 0018: index foreign-key columns used for joins and parent-row maintenance.
 -- Supabase performance advisor identified these referencing columns as lacking
 -- a covering index. CREATE INDEX IF NOT EXISTS makes this safe to re-run.

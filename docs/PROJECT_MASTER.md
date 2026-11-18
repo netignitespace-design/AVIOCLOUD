@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 2.5 — post-migration advisor recheck  
+**Version:** 2.6 — migration filenames reconciled; legacy baseline gap isolated  
 **Audit snapshot:** 18 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -1491,7 +1491,15 @@ Performance advisor snapshot:
 
 No further production SQL was executed during this advisor recheck.
 
-### 15.15 Change log
+### 15.15 Migration source reconciliation (18 Nov 2026)
+
+**Status: REMOTE TIMESTAMPED MIGRATIONS 0014–0024 AND PM-08/09 NOW ALIGN WITH REPOSITORY FILENAMES. BASELINE 0001–0013 LEDGER GAP REMAINS OPEN.**
+
+A repository-only reconciliation branch now contains exact-version filenames for all 14 remote ledger entries. The 0014–0019 files were moved from `supabase/production-rollout/` into `supabase/migrations/`; the 0020–0024 local timestamps were corrected to the remote ledger versions. The SQL statements were preserved. No database migration was executed in this phase.
+
+A live catalog inventory of legacy files 0001–0013 found all expected object names: 29 tables, 105 indexes, 21 functions, 21 triggers and three views, with no missing names. This supports that the legacy baseline was applied, but does not prove exact definition equivalence. The actual applied version/time is unknown; source commit times are not a safe substitute. Do not replay these migrations or guess a migration version. The official CLI history-repair step remains pending authoritative historical evidence and a no-replay dry run. See `docs/database/MIGRATION_LEDGER_RECONCILIATION.md`.
+
+### 15.16 Change log
 
 
 | Version | Date | Change |
@@ -1512,6 +1520,7 @@ No further production SQL was executed during this advisor recheck.
 | 2.3 | 18 Nov 2026 | Recorded owner-approved PM-08 and PM-09 production migrations and verification, corrected migration-history drift status, and paused backup work at owner request. |
 | 2.4 | 18 Nov 2026 | Merged PR #47 after CI passed; added exact-version PM-08/09 migration files, removed the scheduled backup trigger, updated agent rules, and confirmed the key 0013 schema objects exist although its ledger entry is missing. |
 | 2.5 | 18 Nov 2026 | Re-ran Supabase security and performance advisors after PM-08/09; documented remaining server-only RLS tables, authenticated SECURITY DEFINER helpers, Free-plan leaked-password limitation, 67 unused indexes and 23 multiple-permissive policies. |
+| 2.6 | 18 Nov 2026 | Reconciled repository filenames for all 14 remote timestamped migration records; inventoried legacy 0001–0013 objects (no missing names); documented the unresolved historical baseline ledger entry and safe CLI-only repair requirement. |
 
 ---
 
@@ -1519,7 +1528,7 @@ No further production SQL was executed during this advisor recheck.
 
 **You are working on AVIO CLOUD, not a greenfield application.** Read this master before touching code. Preserve existing architecture and UI. Verify current state rather than trusting old claims. Use the current GitHub `main` SHA as the code baseline and live Supabase/Vercel/Resend state as the runtime baseline.
 
-**Current owner direction (18 Nov 2026):** the owner has explicitly deferred backups and all plan upgrades; secret keys remain in Vercel only. The owner authorised the prepared PM-08 and PM-09 migrations to proceed without a backup. Both were applied to production and verified: public settings views now use invoker security and anon-only least-privilege access; the tax-policy RPC is denied to PUBLIC/anon/authenticated; and the missing client-document FK index exists. PR #47 is merged at `7588c17fefad20c0b66b7e347c3ac3daa0145320` after CI passed. The scheduled backup trigger is removed; manual backup remains deferred and no GitHub backup secrets were configured. The major 0013 schema objects are present, but the ledger entry is absent; 0014–0024 source timestamps/paths also need reconciliation. Do not run bulk migration push/up/repair/reset or write directly to the migration history table. Actual Paystack key mode remains unknown; no secret values or transactions were inspected. No Vercel deployment is authorised; auto-deployment remains disabled. PR #1/#2 remain stale open drafts; PR #3 is closed duplicate. Continue with controlled migration-history reconciliation, code audits and browser tests; no deployment until owner approval.
+**Current owner direction (18 Nov 2026):** the owner has explicitly deferred backups and all plan upgrades; secret keys remain in Vercel only. The owner authorised the prepared PM-08 and PM-09 migrations to proceed without a backup. Both were applied to production and verified: public settings views now use invoker security and anon-only least-privilege access; the tax-policy RPC is denied to PUBLIC/anon/authenticated; and the missing client-document FK index exists. PR #47 is merged at `7588c17fefad20c0b66b7e347c3ac3daa0145320` after CI passed. The scheduled backup trigger is removed; manual backup remains deferred and no GitHub backup secrets were configured. The legacy 0001–0013 object inventory has no missing names (29 tables, 105 indexes, 21 functions, 21 triggers, three views), but its ledger records are absent and actual applied version/time is unknown. All 0014–0024 and PM-08/09 source filenames now match the remote ledger. Do not guess a baseline version or replay old SQL; complete the official CLI repair only after authoritative evidence and a no-replay dry run. Do not run bulk migration push/up/repair/reset or write directly to the migration history table. Actual Paystack key mode remains unknown; no secret values or transactions were inspected. No Vercel deployment is authorised; auto-deployment remains disabled. PR #1/#2 remain stale open drafts; PR #3 is closed duplicate. Continue with controlled migration-history reconciliation, code audits and browser tests; no deployment until owner approval.
 
 For each task:
 1. Identify the requirement/risk IDs from this document.
@@ -1536,4 +1545,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v2.5.*
+*End of AVIO CLOUD Project Master v2.6.*

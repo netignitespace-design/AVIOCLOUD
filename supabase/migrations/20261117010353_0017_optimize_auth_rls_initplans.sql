@@ -1,3 +1,5 @@
+-- Reconciled source filename for existing production migration 20261117010353 (0017_optimize_auth_rls_initplans).
+-- This file records an already-applied migration; do not replay it against production.
 -- AVIO CLOUD — Migration 0017: cache auth.uid() per statement in RLS policies.
 -- Supabase performance advisor identified ten policies that evaluate auth.uid()
 -- once per candidate row. Wrapping it in a scalar SELECT allows PostgreSQL to
