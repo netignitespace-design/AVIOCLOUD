@@ -1432,7 +1432,10 @@ portalRouter.post('/tickets/:id/reply', requirePortalAuth, requireActiveClientAu
 
     // Never trust client-supplied clientId/senderId; bind strictly to authenticated client
     const authenticatedClientId = getTargetClientId(req.clientUser!);
-    const supabase = getSupabaseAdmin() || getSupabaseClient();
+    const supabase = getSupabaseAdmin() || (process.env.NODE_ENV !== 'production' ? getSupabaseClient() : null);
+    if (!supabase && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'Support service is unavailable. No local fallback was used.' });
+    }
     if (supabase) {
       const ticket = await addTicketReplyInSupabase(
         supabase,
@@ -3568,6 +3571,9 @@ portalRouter.get('/admin/projects', requirePortalAuth, requireAdminAuth, async (
 portalRouter.get('/admin/tickets', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
   try {
     const supabase = getSupabaseAdmin();
+    if (!supabase && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'Support administration is unavailable. No local fallback was used.' });
+    }
     if (supabase) {
       const tickets = await getAllTicketsFromSupabase(supabase);
       return res.status(200).json({ success: true, tickets });
@@ -3587,6 +3593,9 @@ portalRouter.post('/admin/tickets/:id/reply', requirePortalAuth, requireAdminAut
     }
 
     const supabase = getSupabaseAdmin();
+    if (!supabase && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'Support administration is unavailable. No local fallback was used.' });
+    }
     if (supabase) {
       const ticket = await addTicketReplyInSupabase(
         supabase,
@@ -3619,6 +3628,9 @@ portalRouter.patch('/admin/tickets/:id/status', requirePortalAuth, requireAdminA
     }
 
     const supabase = getSupabaseAdmin();
+    if (!supabase && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'Support administration is unavailable. No local fallback was used.' });
+    }
     if (supabase) {
       const ticket = await updateSupportTicketStatusInSupabase(
         supabase,
