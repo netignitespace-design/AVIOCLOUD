@@ -1341,7 +1341,8 @@ Reviewed the current main implementations for the Express API entrypoint, Supaba
 | 1.4 | 18 Nov 2026 | Added Phase A backup/recovery gate findings and recorded the embedded Paystack checkout work in draft PR #37. |
 | 1.5 | 18 Nov 2026 | Recorded owner deferral of backup work, successful merge of embedded Paystack checkout PR #37, CI evidence, and the remaining browser/release checks. |
 | 1.6 | 18 Nov 2026 | Rechecked live Supabase security/performance advisors, server-only grants, public view/RPC definitions, production environment-variable names, Paystack configuration fallback logic and Vercel deployment state. |
-| 1.7 | 18 Nov 2026 | Recorded PM-05 source-level security review, merged checkout-resume and production tax fail-closed fixes (PR #39), fatal server error handling fix (PR #40), exact-SHA CI evidence and refreshed Vercel/Supabase state. |\n| 1.8 | 18 Nov 2026 | Rechecked Vercel Analytics/Speed Insights draft PRs, confirmed #1/#3 duplicate implementation, closed #3 without deleting its branch, retained #1/#2 as unmerged drafts, and updated the agent handoff. |
+| 1.7 | 18 Nov 2026 | Recorded PM-05 source-level security review, merged checkout-resume and production tax fail-closed fixes (PR #39), fatal server error handling fix (PR #40), exact-SHA CI evidence and refreshed Vercel/Supabase state. |
+| 1.8 | 18 Nov 2026 | Rechecked Vercel Analytics/Speed Insights draft PRs, confirmed #1/#3 duplicate implementation, closed #3 without deleting its branch, retained #1/#2 as unmerged drafts, and updated the agent handoff. |
 
 ---
 
