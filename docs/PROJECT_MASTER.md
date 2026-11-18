@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 2.4 — PM-08/09 merged; backup paused  
+**Version:** 2.5 — post-migration advisor recheck  
 **Audit snapshot:** 18 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -81,7 +81,7 @@ AVIO CLOUD is a South African digital services business and operating platform. 
 | AUD-007 | Full browser smoke tests and real provider lifecycle tests remain unverified | HIGH | PR #34 lists them as outstanding. This audit did not operate test accounts or initiate transactions/emails. |
 | AUD-008 | Backup/restore readiness is not established | DEFERRED BY OWNER | Owner explicitly paused backup work. No GitHub backup secrets were added; secret keys remain in Vercel only. Scheduled backup trigger is removed; do not resume until owner asks. No backup or restore claim is made. |
 | AUD-009 | Branch inventory was incomplete at initial takeover; all 42 non-main branches have now been compared with main | LOW — REVIEW COMPLETE | All 42 comparisons returned. Forty-one branches map to PRs; the only unlinked branch is Stage-env (0 ahead, 133 behind). No branch was deleted. |
-| AUD-010 | 66 unused indexes and 23 multiple-permissive-policy findings surfaced in performance advisor; one FK index was missing | MEDIUM / PARTIALLY RESOLVED | PM-09 added and verified `idx_client_documents_uploaded_by`. Unused indexes and overlapping admin/owner policies remain observe-only; do not drop/consolidate without workload and authorization proof. |
+| AUD-010 | 67 unused indexes and 23 multiple-permissive-policy findings surfaced after PM-09 | MEDIUM / OBSERVE | PM-09 added and verified `idx_client_documents_uploaded_by`; the advisor now reports it unused, expected on a low-traffic database. Do not remove it or other indexes without workload evidence. Preserve overlapping admin/owner policy semantics. |
 | AUD-011 | Public abandoned-checkout resume accepted human-readable order references and returned customer PII | HIGH — FIXED IN SOURCE | PR #39 removes the human-reference lookup, requires a UUID, adds a dedicated shared rate limit, limits selected fields and sets private/no-store caching. UUID remains a bearer capability. |
 | AUD-012 | Public tax settings endpoint could fall back to local JSON-backed settings in production | HIGH — FIXED IN SOURCE | PR #39 now returns 503 when Supabase is unavailable in production; local fallback remains development-only. |
 | AUD-013 | Standalone server swallowed uncaught exceptions and unhandled rejections | MEDIUM — FIXED IN SOURCE | PR #40 logs and exits on fatal runtime errors so the process can be restarted cleanly. |
@@ -1471,7 +1471,27 @@ Applied migration version `20261118034952`, name `pm_09_client_documents_uploade
 - No Vercel deployment, production payment, or customer email was initiated.
 - Further production migrations may proceed only after exact SQL review, targeted preflight, and post-migration verification. No destructive or broad replay operations.
 
-### 15.14 Change log
+### 15.14 PM-10 — Post-migration Supabase advisor recheck (18 Nov 2026)
+
+**Status: PM-08/09 REMEDIATIONS VERIFIED. REMAINING ADVISOR FINDINGS REVIEWED; NO ADDITIONAL SQL CHANGES MADE.**
+
+Security advisor snapshot at 2026-11-18 03:54 UTC:
+
+- No remaining public SECURITY DEFINER view finding was returned for the two public settings views.
+- No anon execution finding was returned for `get_effective_tax_policy(date)`.
+- Five RLS-enabled tables have no policies: `api_rate_limits`, `email_delivery_events`, `email_outbox`, `portal_invitations`, and `service_agreements`. These are server-only tables; earlier grant review found anon/authenticated have no table SELECT grants. Keep them server-only; do not add client policies merely to silence the advisor.
+- Four authenticated-executable SECURITY DEFINER helpers remain flagged: `commission_payment_is_settled(uuid)`, `get_current_affiliate_id()`, `get_current_client_id()`, and `is_admin()`. These are used by authenticated RLS/application authorization paths. Preserve until each caller, identity check, grants and regression tests are reviewed; do not blanket-revoke.
+- Leaked-password protection remains disabled and is a Supabase Pro+ feature; owner declined upgrade, so this remains an accepted plan limitation for now.
+
+Performance advisor snapshot:
+
+- 67 unused indexes and 23 multiple-permissive-policy warnings.
+- The new `idx_client_documents_uploaded_by` is included in the unused-index count because the project has little workload history. Do not drop it based on this snapshot.
+- The multiple-permissive policies mostly combine admin management with client/affiliate owner access. Their OR semantics are intentional until proven otherwise. Do not consolidate them without role-based regression tests and query-plan evidence.
+
+No further production SQL was executed during this advisor recheck.
+
+### 15.15 Change log
 
 
 | Version | Date | Change |
@@ -1491,6 +1511,7 @@ Applied migration version `20261118034952`, name `pm_09_client_documents_uploade
 | 2.2 | 18 Nov 2026 | Corrected PM-08 evidence: PR validation covered JavaScript syntax and workflow YAML only; the isolated database restore and pending SQL patches had not run. |
 | 2.3 | 18 Nov 2026 | Recorded owner-approved PM-08 and PM-09 production migrations and verification, corrected migration-history drift status, and paused backup work at owner request. |
 | 2.4 | 18 Nov 2026 | Merged PR #47 after CI passed; added exact-version PM-08/09 migration files, removed the scheduled backup trigger, updated agent rules, and confirmed the key 0013 schema objects exist although its ledger entry is missing. |
+| 2.5 | 18 Nov 2026 | Re-ran Supabase security and performance advisors after PM-08/09; documented remaining server-only RLS tables, authenticated SECURITY DEFINER helpers, Free-plan leaked-password limitation, 67 unused indexes and 23 multiple-permissive policies. |
 
 ---
 
@@ -1515,4 +1536,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v2.4.*
+*End of AVIO CLOUD Project Master v2.5.*
