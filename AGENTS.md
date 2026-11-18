@@ -56,10 +56,10 @@
 
 ## Current priority order
 
-1. **PM-01:** complete branch-by-branch comparison and classify unique work as merge candidate, selectively salvage, superseded, test artifact, experiment or archive-only.
-2. **PM-02:** reconcile repository migration files, live migration history and live database objects. This is a hard blocker for any migration operation.
+1. **PM-01 — completed 18 Nov 2026:** branch-by-branch comparison and unmerged PR disposition are recorded in the Project Master. Re-open only if new branches/PRs appear or the branch state changes.
+2. **PM-02 — next:** reconcile repository migration files, live migration history and live database objects. This is a hard blocker for any migration operation.
 3. **SEC-01/02/03:** review public views and privileged functions, grants/RLS and leaked-password protection.
 4. **PAY-01/02 and OPS-01:** verify Paystack environment contract, test-mode lifecycle, backup/restore and encryption-key recovery.
 5. Complete client, affiliate, support, storage and email end-to-end verification before any release decision.
 
-Do not skip ahead to feature implementation while PM-02 is unresolved. The Project Master is the detailed source of requirements and progress; this file is the operating policy for agents.
+Do not skip ahead to migration-dependent feature implementation while PM-02 is unresolved. The Vercel Analytics/Speed Insights PRs (#1–#3) are not approved for merge: two Analytics PRs duplicate one another, Speed Insights is a separate change, and the commercial-use eligibility of the current Hobby plan must be resolved first. The Project Master is the detailed source of requirements and progress; this file is the operating policy for agents.
