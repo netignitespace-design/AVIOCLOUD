@@ -3836,6 +3836,52 @@ export async function updateSupportTicketStatusInSupabase(
   return data;
 }
 
+function mapProjectDeliverableRow(row: any, fallbackCreatedAt = '') {
+  return {
+    id: row.id,
+    title: row.title,
+    type: String(row.deliverable_type || 'deliverable').replace(/_/g, ' '),
+    previewUrl: row.preview_url || undefined,
+    status: row.status === 'pending' || row.status === 'in_review' ? 'pending_review' : row.status,
+    submittedAt: row.created_at || fallbackCreatedAt,
+    approvedAt: row.approved_at || undefined,
+    feedback: row.feedback || undefined,
+  };
+}
+
+function mapSupabaseProjectRow(row: any) {
+  const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
+  const relationalDeliverables = Array.isArray(row.project_deliverables) ? row.project_deliverables : [];
+  const legacyDeliverables = Array.isArray(metadata.deliverables) ? metadata.deliverables : [];
+  const stage = String(row.stage || 'Planning');
+  const progressByStage: Record<string, number> = {
+    Planning: 10, Design: 25, Development: 50, 'Client Review': 70,
+    Revisions: 75, Testing: 85, Launch: 95, Completed: 100, 'On Hold': 0,
+  };
+  const metadataProgress = Number(metadata.progressPercent);
+  return {
+    id: row.id,
+    clientId: row.client_id,
+    title: row.title,
+    category: metadata.category || metadata.projectCategory || 'Custom Project',
+    description: row.description || '',
+    stage,
+    progressPercent: Number.isFinite(metadataProgress)
+      ? Math.max(0, Math.min(100, metadataProgress))
+      : (progressByStage[stage] ?? 0),
+    startDate: row.start_date || '',
+    estimatedCompletion: row.target_delivery_date || metadata.estimatedCompletion || '',
+    milestones: Array.isArray(metadata.milestones) ? metadata.milestones : [],
+    deliverables: relationalDeliverables.length
+      ? relationalDeliverables.map((item: any) => mapProjectDeliverableRow(item, row.created_at))
+      : legacyDeliverables,
+    updates: Array.isArray(metadata.updates) ? metadata.updates : [],
+    createdAt: row.created_at,
+    ...(row.client_profiles?.business_name ? { clientBusiness: row.client_profiles.business_name } : {}),
+    ...(row.client_profiles?.email ? { clientEmail: row.client_profiles.email } : {}),
+  };
+}
+
 export async function getClientProjectsFromSupabase(supabase: SupabaseClient, clientId: string) {
   const { data, error } = await supabase
     .from('projects')
