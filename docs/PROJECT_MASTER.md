@@ -1467,7 +1467,7 @@ Applied migration version `20261118034952`, name `pm_09_client_documents_uploade
 
 - Supabase Free remains in use; no upgrade.
 - Backup work is paused until further notice. No GitHub backup secrets are to be configured. Secret keys remain in Vercel only.
-- The scheduled backup trigger has been removed; manual backup is also deferred until the owner asks.
+- The backup workflow is PR-validation-only: both schedule and manual dispatch triggers are removed. The production backup/restore job cannot run until the owner explicitly asks to restore a trigger.
 - No Vercel deployment, production payment, or customer email was initiated.
 - Further production migrations may proceed only after exact SQL review, targeted preflight, and post-migration verification. No destructive or broad replay operations.
 
