@@ -3717,6 +3717,12 @@ portalRouter.get('/admin/settings/paystack', requirePortalAuth, requireAdminAuth
 // POST /api/portal/admin/settings/paystack: Update Paystack configuration
 portalRouter.post('/admin/settings/paystack', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+      return res.status(409).json({
+        success: false,
+        error: 'Hosted Paystack credentials are managed through Vercel environment variables. Update the project environment there; portal edits cannot be persisted.',
+      });
+    }
     const { environment, enabled, secretKey, publicKey, webhookSecret } = req.body || {};
     const updates: any = {};
     if (typeof enabled === 'boolean') updates.enabled = enabled;
@@ -3755,6 +3761,12 @@ portalRouter.post('/admin/settings/paystack/test', requirePortalAuth, requireAdm
 // POST /api/portal/admin/settings/paystack/disconnect: Disconnect Paystack gateway
 portalRouter.post('/admin/settings/paystack/disconnect', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+      return res.status(409).json({
+        success: false,
+        error: 'Hosted Paystack configuration is managed through Vercel environment variables. Change the production gateway setting there.',
+      });
+    }
     paystackConfigService.updateCredentials({ enabled: false });
     const origin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
     const masked = paystackConfigService.getMaskedAdminConfig(origin);
