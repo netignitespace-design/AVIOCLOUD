@@ -7,6 +7,7 @@
 
 import { SupabaseClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
+import { maskBankAccountNumber } from './db.js';
 import { isUsablePaystackSecretKey, paystackConfigService } from './paystackConfigService.js';
 import {
   createAutomatedFollowupInSupabase,
@@ -4751,19 +4752,19 @@ export async function getAdminAffiliatesOverviewFromSupabase(supabase: SupabaseC
     { data: payouts, error: payoutsErr },
     { data: reversals, error: revErr },
   ] = await Promise.all([
-    supabase.from('affiliates').select('*', { count: 'exact', head: true }),
-    supabase.from('affiliates').select('*', { count: 'exact', head: true }).eq('status', 'Approved'),
-    supabase.from('affiliates').select('*', { count: 'exact', head: true }).eq('status', 'Pending'),
-    supabase.from('affiliates').select('*', { count: 'exact', head: true }).eq('status', 'Suspended'),
+    supabase.from('affiliates').select('*', { count: 'exact', head: true }).is('archived_at', null),
+    supabase.from('affiliates').select('*', { count: 'exact', head: true }).eq('status', 'Approved').is('archived_at', null),
+    supabase.from('affiliates').select('*', { count: 'exact', head: true }).eq('status', 'Pending').is('archived_at', null),
+    supabase.from('affiliates').select('*', { count: 'exact', head: true }).eq('status', 'Suspended').is('archived_at', null),
     supabase.from('affiliate_referrals').select('*', { count: 'exact', head: true }),
     supabase.from('affiliate_referrals').select('*', { count: 'exact', head: true }).or('status.eq.Active Client,converted_at.not.is.null'),
-    supabase.from('affiliate_commissions').select('status, qualifying_amount_cents, net_amount_cents, commission_amount_cents'),
+    supabase.from('affiliate_commissions').select('id, status, qualifying_amount_cents, net_amount_cents, commission_amount_cents'),
     supabase.from('affiliate_payouts').select('total_amount_cents, status'),
-    supabase.from('affiliate_commission_reversals').select('reversed_amount_cents, applied_to_payout_id'),
+    supabase.from('affiliate_commission_reversals').select('commission_id, reversed_amount_cents, applied_to_payout_id'),
   ]);
 
-  if (totalErr || commsErr || payoutsErr || revErr) {
-    const firstErr = totalErr || commsErr || payoutsErr || revErr || activeErr || pendingErr || suspendedErr || refErr || convErr;
+  if (totalErr || activeErr || pendingErr || suspendedErr || refErr || convErr || commsErr || payoutsErr || revErr) {
+    const firstErr = totalErr || activeErr || pendingErr || suspendedErr || refErr || convErr || commsErr || payoutsErr || revErr;
     throw new Error(firstErr?.message || 'Database error querying affiliate overview metrics');
   }
 
@@ -4772,8 +4773,9 @@ export async function getAdminAffiliatesOverviewFromSupabase(supabase: SupabaseC
   const rawApprovedCents = commList
     .filter((c: any) => c.status === 'Approved')
     .reduce((sum: number, c: any) => sum + (Number(c.commission_amount_cents) || 0), 0);
+  const commissionStatusById = new Map(commList.map((commission: any) => [String(commission.id), commission.status]));
   const pendingClawbackCents = revList
-    .filter((r: any) => !r.applied_to_payout_id)
+    .filter((r: any) => !r.applied_to_payout_id && commissionStatusById.get(String(r.commission_id)) === 'Paid')
     .reduce((sum: number, r: any) => sum + (Number(r.reversed_amount_cents) || 0), 0);
 
   return {
@@ -4812,22 +4814,13 @@ export async function getAdminAffiliatesListFromSupabase(
   const page = Math.max(1, query?.page || 1);
   const limit = Math.max(1, query?.limit || 20);
 
-  // Live schema (0005) does not have is_archived column or Archived status
-  if (query?.status && query.status.toLowerCase() === 'archived') {
-    const overview = await getAdminAffiliatesOverviewFromSupabase(supabase);
-    return {
-      affiliates: [],
-      totalCount: 0,
-      page,
-      totalPages: 0,
-      overview,
-    };
-  }
-
   let queryBuilder = supabase.from('affiliates').select('*', { count: 'exact' });
 
-  if (query?.status && query.status !== 'All') {
-    queryBuilder = queryBuilder.eq('status', query.status);
+  if (query?.status && query.status.toLowerCase() === 'archived') {
+    queryBuilder = queryBuilder.not('archived_at', 'is', null);
+  } else {
+    queryBuilder = queryBuilder.is('archived_at', null);
+    if (query?.status && query.status !== 'All') queryBuilder = queryBuilder.eq('status', query.status);
   }
 
   if (query?.search && query.search.trim()) {
@@ -4853,10 +4846,12 @@ export async function getAdminAffiliatesListFromSupabase(
   const [clicksRes, refsRes, commsRes, revRes] = await Promise.all([
     affIds.length ? supabase.from('affiliate_clicks').select('affiliate_id').in('affiliate_id', affIds) : { data: [] },
     affIds.length ? supabase.from('affiliate_referrals').select('affiliate_id, status, converted_at').in('affiliate_id', affIds) : { data: [] },
-    affIds.length ? supabase.from('affiliate_commissions').select('affiliate_id, status, commission_amount_cents').in('affiliate_id', affIds) : { data: [] },
-    affIds.length ? supabase.from('affiliate_commission_reversals').select('affiliate_id, reversed_amount_cents, applied_to_payout_id').in('affiliate_id', affIds).is('applied_to_payout_id', null) : { data: [] },
+    affIds.length ? supabase.from('affiliate_commissions').select('id, affiliate_id, status, commission_amount_cents').in('affiliate_id', affIds) : { data: [] },
+    affIds.length ? supabase.from('affiliate_commission_reversals').select('commission_id, affiliate_id, reversed_amount_cents, applied_to_payout_id').in('affiliate_id', affIds).is('applied_to_payout_id', null) : { data: [] },
   ]);
 
+  const readErrors = [clicksRes, refsRes, commsRes, revRes].filter((result: any) => result?.error);
+  if (readErrors.length) throw new Error('Affiliate list metrics could not be loaded safely.');
   const clicks = (clicksRes as any).data || [];
   const referrals = (refsRes as any).data || [];
   const commissions = (commsRes as any).data || [];
@@ -4866,8 +4861,9 @@ export async function getAdminAffiliatesListFromSupabase(
     const aClicks = clicks.filter((c: any) => c.affiliate_id === aff.id).length;
     const aRefs = referrals.filter((r: any) => r.affiliate_id === aff.id);
     const aComms = commissions.filter((c: any) => c.affiliate_id === aff.id);
+    const paidCommissionIds = new Set(aComms.filter((commission: any) => commission.status === 'Paid').map((commission: any) => String(commission.id)));
     const aPendingClawbackCents = unappliedReversals
-      .filter((r: any) => r.affiliate_id === aff.id && !r.applied_to_payout_id)
+      .filter((r: any) => r.affiliate_id === aff.id && !r.applied_to_payout_id && paidCommissionIds.has(String(r.commission_id)))
       .reduce((sum: number, r: any) => sum + (Number(r.reversed_amount_cents) || 0), 0);
 
     const rawApprovedUnpaidCents = aComms
@@ -4883,7 +4879,7 @@ export async function getAdminAffiliatesListFromSupabase(
     const bankName = bd.bankName || bd.bank_name || '';
     const accountHolder = bd.accountHolder || bd.account_holder || aff.full_name || '';
     const rawAcc = String(bd.accountNumber || bd.account_number || '');
-    const maskedAcc = rawAcc.length >= 4 ? `${'•'.repeat(Math.max(4, rawAcc.length - 4))}${rawAcc.slice(-4)}` : rawAcc ? '••••' : '';
+    const maskedAcc = maskBankAccountNumber(rawAcc);
     const branchCode = bd.branchCode || bd.branch_code || '';
     const accountType = bd.accountType || bd.account_type || 'Cheque';
 
@@ -4903,9 +4899,9 @@ export async function getAdminAffiliatesListFromSupabase(
       preferredContactMethod: bd.preferredContactMethod || 'Email',
       termsAccepted: true,
       referralCode: aff.referral_code,
-      status: aff.status,
-      archived: false,
-      archivedAt: undefined,
+      status: aff.archived_at ? 'Archived' : aff.status,
+      archived: Boolean(aff.archived_at),
+      archivedAt: aff.archived_at || undefined,
       reviewNotes: bd.reviewNotes || undefined,
       clicksCount: aClicks,
       referralsCount: aRefs.length,
@@ -5503,8 +5499,20 @@ export async function recordAffiliateReferralInSupabase(
     return { success: true, referral: existingRef, locked: true };
   }
 
+  const { data: settingsRow, error: settingsErr } = await supabase
+    .from('affiliate_settings')
+    .select('cookie_duration_days')
+    .maybeSingle();
+  if (settingsErr) {
+    console.error('Unable to read affiliate attribution settings:', settingsErr.message);
+    return { success: false, error: 'Affiliate attribution settings are temporarily unavailable.' };
+  }
+  const configuredDays = Number(settingsRow?.cookie_duration_days ?? 30);
+  const attributionDays = Number.isFinite(configuredDays)
+    ? Math.min(365, Math.max(1, Math.floor(configuredDays)))
+    : 30;
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  const expiresAt = new Date(now.getTime() + attributionDays * 24 * 60 * 60 * 1000).toISOString();
   const { data: newRef, error: refErr } = await supabase
     .from('affiliate_referrals')
     .insert({
@@ -5520,6 +5528,25 @@ export async function recordAffiliateReferralInSupabase(
     .single();
 
   if (refErr) {
+    // Unique indexes are the final race-condition guard. If another request
+    // won the attribution lock, return that original owner rather than creating
+    // a second referral or changing attribution.
+    if (refErr.code === '23505') {
+      let existing: any = null;
+      if (targetLeadId) {
+        const { data } = await supabase.from('affiliate_referrals').select('*').eq('lead_id', targetLeadId).maybeSingle();
+        existing = data;
+      }
+      if (!existing && targetClientId) {
+        const { data } = await supabase.from('affiliate_referrals').select('*').eq('client_id', targetClientId).maybeSingle();
+        existing = data;
+      }
+      if (!existing && cleanEmail) {
+        const { data } = await supabase.from('affiliate_referrals').select('*').ilike('referred_email', cleanEmail).maybeSingle();
+        existing = data;
+      }
+      if (existing) return { success: true, referral: existing, locked: true };
+    }
     console.error('Error recording affiliate referral in Supabase:', {
       code: refErr.code,
       message: refErr.message,
@@ -5577,9 +5604,9 @@ export async function getAffiliateOverviewFromSupabase(
 ) {
   const [
     { data: affiliate, error: affErr },
-    { count: clicksCount },
-    { data: referrals },
-    { data: commissions },
+    { count: clicksCount, error: clicksErr },
+    { data: referrals, error: referralsErr },
+    { data: commissions, error: commissionsErr },
     reversalsRes,
   ] = await Promise.all([
     supabase.from('affiliates').select('*').eq('id', affiliateId).single(),
@@ -5590,10 +5617,13 @@ export async function getAffiliateOverviewFromSupabase(
   ]);
 
   if (affErr || !affiliate) throw new Error('Affiliate record not found.');
+  if (clicksErr || referralsErr || commissionsErr || reversalsRes?.error) {
+    throw new Error('Affiliate financial or referral metrics could not be loaded safely.');
+  }
 
   const refList = referrals || [];
   const comList = commissions || [];
-  const revList = reversalsRes?.error ? [] : (reversalsRes?.data || []);
+  const revList = reversalsRes?.data || [];
 
   const totalReferrals = refList.length;
   const convertedCount = refList.filter((r) => r.status === 'Active Client' || r.status === 'Completed').length;
@@ -5602,10 +5632,19 @@ export async function getAffiliateOverviewFromSupabase(
   const pendingCents = comList.filter((c) => c.status === 'Pending').reduce((s, c) => s + (Number(c.commission_amount_cents) || 0), 0);
   const rawApprovedCents = comList.filter((c) => c.status === 'Approved').reduce((s, c) => s + (Number(c.commission_amount_cents) || 0), 0);
   const paidCents = comList.filter((c) => c.status === 'Paid').reduce((s, c) => s + (Number(c.commission_amount_cents) || 0), 0);
+  const commissionStatusById = new Map(comList.map((commission: any) => [String(commission.id), commission.status]));
+  // Only clawbacks against already-paid commissions reduce the affiliate's
+  // available balance. An unpaid commission is already removed from Approved
+  // when its status becomes Reversed, so subtracting its reversal again
+  // double-counts the same amount.
   const pendingClawbackCents = revList
-    .filter((r: any) => !r.applied_to_payout_id)
+    .filter((r: any) => !r.applied_to_payout_id && commissionStatusById.get(String(r.commission_id)) === 'Paid')
     .reduce((s: number, r: any) => s + (Number(r.reversed_amount_cents) || 0), 0);
-  const totalClawbackCents = revList.reduce((s: number, r: any) => s + (Number(r.reversed_amount_cents) || 0), 0);
+  // Reversals on unpaid commissions already correspond to commissions moved
+  // out of Approved; only paid commissions require a separate clawback offset.
+  const totalClawbackCents = revList
+    .filter((r: any) => commissionStatusById.get(String(r.commission_id)) === 'Paid')
+    .reduce((s: number, r: any) => s + (Number(r.reversed_amount_cents) || 0), 0);
   const availableBalanceCents = Math.max(0, rawApprovedCents - pendingClawbackCents);
   const totalEarnedCents = rawApprovedCents + paidCents - totalClawbackCents;
 
@@ -5895,6 +5934,38 @@ export async function processAffiliatePayoutEftInSupabase(
   const totalPayoutCents = Number(rpcRes.total_amount_cents ?? 0);
 
   if (!rpcRes.duplicate) {
+    // The SQL payout function intentionally stores only a masked bank snapshot.
+    // Account numbers are encrypted at rest by the application, so correct the
+    // snapshot using the shared decrypt-and-mask helper (never persist plaintext).
+    try {
+      const { data: affiliateRow, error: affiliateReadError } = await supabase
+        .from('affiliates')
+        .select('banking_details, full_name')
+        .eq('id', affiliateId)
+        .maybeSingle();
+      if (affiliateReadError) throw affiliateReadError;
+      const bank = affiliateRow?.banking_details && typeof affiliateRow.banking_details === 'object'
+        ? affiliateRow.banking_details : {};
+      const rawAccount = String(bank.accountNumber || bank.account_number || '');
+      const snapshot = {
+        bankName: bank.bankName || bank.bank_name || 'South African EFT',
+        accountHolder: bank.accountHolder || bank.account_holder || affiliateRow?.full_name || '',
+        accountNumberMasked: maskBankAccountNumber(rawAccount),
+        branchCode: bank.branchCode || bank.branch_code || '',
+        accountType: bank.accountType || bank.account_type || '',
+      };
+      const { data: payoutRow, error: payoutReadError } = await supabase
+        .from('affiliate_payouts').select('banking_snapshot').eq('id', rpcRes.payout_id).maybeSingle();
+      if (payoutReadError) throw payoutReadError;
+      const existingSnapshot = payoutRow?.banking_snapshot && typeof payoutRow.banking_snapshot === 'object'
+        ? payoutRow.banking_snapshot : {};
+      const { error: snapshotError } = await supabase.from('affiliate_payouts')
+        .update({ banking_snapshot: { ...existingSnapshot, ...snapshot } })
+        .eq('id', rpcRes.payout_id);
+      if (snapshotError) throw snapshotError;
+    } catch (snapshotError: any) {
+      console.error('Affiliate payout completed, but masked bank snapshot enrichment failed:', snapshotError?.message || snapshotError);
+    }
     try {
       await createNotificationInSupabase(supabase, {
         affiliateId,

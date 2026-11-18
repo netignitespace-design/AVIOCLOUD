@@ -1,6 +1,6 @@
 import { raw, Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
-import { dbManager, UserProfile, decryptBankAccountNumber, maskBankAccountNumber } from './db.js';
+import { dbManager, UserProfile, decryptBankAccountNumber, encryptBankAccountNumber, maskBankAccountNumber } from './db.js';
 import { getSupabaseAdmin, getSupabaseClient, getSupabaseUserClient, getSupabaseAuthClient, isSupabasePrivilegedConfigured } from './supabase.js';
 import { authLoginLimiter, passwordResetLimiter, invitationLimiter, clientPortalLimiter, adminPortalLimiter } from './rateLimiter.js';
 import {
@@ -135,21 +135,10 @@ export function getTargetClientId(clientUser: UserProfile): string {
 }
 
 export function getTargetAffiliateId(clientUser: UserProfile): string {
+  // Affiliate identity must be resolved from the authenticated Supabase profile.
+  // Never infer it from local JSON or fall back to the auth user UUID.
   if (clientUser.affiliateId) return clientUser.affiliateId;
-  const affByUid =
-    dbManager.getAffiliateByUserId(clientUser.id) ||
-    (clientUser.authUserId ? dbManager.getAffiliateByUserId(clientUser.authUserId) : undefined);
-  if (affByUid) return affByUid.id;
-
-  const cleanEmail = normalizeEmail(clientUser.email);
-  const affByEmail = cleanEmail ? dbManager.getAffiliateByEmail(cleanEmail) : undefined;
-  if (
-    affByEmail &&
-    (!affByEmail.userId || affByEmail.userId === clientUser.id || affByEmail.userId === clientUser.authUserId)
-  ) {
-    return affByEmail.id;
-  }
-  return clientUser.id;
+  throw new Error('Approved affiliate profile is missing its authoritative affiliate ID.');
 }
 
 /**
@@ -354,8 +343,10 @@ export async function resolvePortalUserProfile(
       }
 
       if (affRecord && affRecord.user_id === userId) {
-        const affStatus = affRecord.status;
-        if (affStatus === 'Approved' || affStatus === 'approved') {
+        const affStatus = String(affRecord.status || '').toLowerCase();
+        // Archived affiliates must lose portal access even if their underlying
+        // programme status remains Approved for later restoration.
+        if (!affRecord.archived_at && affStatus === 'approved') {
           isApprovedAffiliate = true;
         }
       }
@@ -364,14 +355,18 @@ export async function resolvePortalUserProfile(
     }
   }
 
-  // Memory/Fallback DB Check (for dev environment fallback; never bypass conflicting user_id)
-  let affLocal = dbManager.getAffiliateByUserId(userId);
-  if (!affLocal && !affEmailConflict && cleanEmail) {
-    const candidateLocal = dbManager.getAffiliateByEmail(cleanEmail);
-    if (candidateLocal && (!candidateLocal.userId || candidateLocal.userId === userId)) {
-      affLocal = candidateLocal;
-    } else if (candidateLocal && candidateLocal.userId && candidateLocal.userId !== userId) {
-      affEmailConflict = true;
+  // Local JSON is development/test compatibility only. Production authorization
+  // must be based exclusively on the Supabase affiliate row.
+  let affLocal: ReturnType<typeof dbManager.getAffiliateByUserId> = undefined;
+  if (process.env.NODE_ENV !== 'production') {
+    affLocal = dbManager.getAffiliateByUserId(userId);
+    if (!affLocal && !affEmailConflict && cleanEmail) {
+      const candidateLocal = dbManager.getAffiliateByEmail(cleanEmail);
+      if (candidateLocal && (!candidateLocal.userId || candidateLocal.userId === userId)) {
+        affLocal = candidateLocal;
+      } else if (candidateLocal && candidateLocal.userId && candidateLocal.userId !== userId) {
+        affEmailConflict = true;
+      }
     }
   }
   if (!affRecord && !affEmailConflict && affLocal) {
@@ -413,7 +408,14 @@ export async function resolvePortalUserProfile(
     affLocal?.whatsapp ||
     '';
 
-  const affiliateStatus = (affRecord?.status || affLocal?.status) as any;
+  const rawAffiliateStatus = String(affRecord?.archived_at ? 'Archived' : affRecord?.status || affLocal?.status || '').toLowerCase();
+  const affiliateStatus: UserProfile['affiliateStatus'] =
+    rawAffiliateStatus === 'approved' ? 'Approved'
+      : rawAffiliateStatus === 'pending' ? 'Pending'
+        : rawAffiliateStatus === 'rejected' ? 'Rejected'
+          : rawAffiliateStatus === 'suspended' ? 'Suspended'
+            : rawAffiliateStatus === 'archived' ? 'Archived'
+              : undefined;
   const affiliateId = affRecord?.id || affLocal?.id;
   const affiliateCode = affRecord?.referral_code || affLocal?.referralCode;
 
@@ -701,29 +703,16 @@ export function requireAffiliateAuth(req: AuthenticatedRequest, res: Response, n
     return res.status(401).json({ success: false, error: 'Unauthorized: Authentication required.' });
   }
 
-  if (req.clientUser.isAffiliate && req.clientUser.affiliateStatus && req.clientUser.affiliateStatus !== 'Approved') {
-    const status = req.clientUser.affiliateStatus;
-    return res.status(403).json({
-      success: false,
-      error: `Access restricted: Affiliate application is currently ${status}.`,
-      affiliateStatus: status,
-    });
-  }
-
   const hasAffiliateRole = req.clientUser.role === 'affiliate' || Boolean(req.clientUser.availableRoles?.includes('affiliate'));
-  if (!hasAffiliateRole) {
+  // Fail closed: a missing status is not proof of approval. The profile resolver
+  // must supply the canonical Supabase status for every authorized affiliate.
+  if (!hasAffiliateRole || req.clientUser.affiliateStatus !== 'Approved' || !req.clientUser.affiliateId) {
+    const status = req.clientUser.affiliateStatus || 'Unverified';
     return res.status(403).json({
       success: false,
-      error: 'Access restricted: Approved affiliate account required. You do not currently hold an affiliate partner account.',
-    });
-  }
-
-  const isApproved = req.clientUser.affiliateStatus === 'Approved' || !req.clientUser.affiliateStatus;
-  if (!isApproved) {
-    const status = req.clientUser.affiliateStatus;
-    return res.status(403).json({
-      success: false,
-      error: `Access restricted: Affiliate application is currently ${status}.`,
+      error: status === 'Unverified'
+        ? 'Access restricted: Affiliate approval could not be verified. Please sign in again or contact operations.'
+        : `Access restricted: Affiliate application is currently ${status}.`,
       affiliateStatus: status,
     });
   }
@@ -3716,11 +3705,37 @@ portalRouter.post('/admin/settings/paystack/disconnect', requirePortalAuth, requ
 portalRouter.get('/affiliates/me', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const affiliateId = getTargetAffiliateId(req.clientUser!);
-    const affiliate = dbManager.getAffiliateById(affiliateId) || dbManager.getAffiliateByUserId(req.clientUser!.id);
-    if (!affiliate) {
-      return res.status(404).json({ success: false, error: 'Affiliate profile not found.' });
-    }
-    return res.status(200).json({ success: true, affiliate });
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
+    const { data: affiliate, error } = await supabase
+      .from('affiliates')
+      .select('id, user_id, full_name, email, phone, referral_code, status, archived_at, archived_from_status, banking_details, created_at, updated_at')
+      .eq('id', affiliateId)
+      .eq('user_id', req.clientUser!.authUserId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!affiliate) return res.status(404).json({ success: false, error: 'Affiliate profile not found.' });
+    const details = affiliate.banking_details && typeof affiliate.banking_details === 'object' ? affiliate.banking_details : {};
+    const accountNumber = String(details.accountNumber || details.account_number || '');
+    return res.status(200).json({
+      success: true,
+      affiliate: {
+        id: affiliate.id,
+        userId: affiliate.user_id,
+        fullName: affiliate.full_name,
+        email: affiliate.email,
+        whatsapp: affiliate.phone || '',
+        referralCode: affiliate.referral_code,
+        status: affiliate.status,
+        payoutBankName: details.bankName || details.bank_name || '',
+        payoutAccountHolder: details.accountHolder || details.account_holder || '',
+        payoutAccountNumber: maskBankAccountNumber(accountNumber),
+        payoutBranchCode: details.branchCode || details.branch_code || '',
+        payoutAccountType: details.accountType || details.account_type || '',
+        createdAt: affiliate.created_at,
+        updatedAt: affiliate.updated_at,
+      },
+    });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error fetching affiliate profile.' });
   }
@@ -3742,9 +3757,11 @@ portalRouter.get('/affiliates/dashboard/bootstrap', requirePortalAuth, requireAf
         if (overview) return res.status(200).json({ success: true, ...overview, referrals, commissions });
       } catch (sbErr: any) {
         console.warn('Notice querying Supabase affiliate dashboard bootstrap:', sbErr.message);
+        if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
 
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
     const overview = dbManager.getAffiliatePortalOverview(affiliateId);
     if (!overview) return res.status(404).json({ success: false, error: 'Affiliate not found.' });
     const [referrals, commissions] = await Promise.all([
@@ -3769,8 +3786,10 @@ portalRouter.get('/affiliates/overview', requirePortalAuth, requireAffiliateAuth
         }
       } catch (sbErr: any) {
         console.warn('Notice querying Supabase affiliate overview:', sbErr.message);
+        if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
     const overview = dbManager.getAffiliatePortalOverview(affiliateId);
     if (!overview) {
       return res.status(404).json({ success: false, error: 'Affiliate not found.' });
@@ -3792,8 +3811,10 @@ portalRouter.get('/affiliates/referrals', requirePortalAuth, requireAffiliateAut
         return res.status(200).json({ success: true, referrals });
       } catch (sbErr: any) {
         console.warn('Notice querying Supabase affiliate referrals:', sbErr.message);
+        if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
     const referrals = dbManager.getAffiliateReferralsList(affiliateId);
     return res.status(200).json({ success: true, referrals });
   } catch (err: any) {
@@ -3812,8 +3833,10 @@ portalRouter.get('/affiliates/commissions', requirePortalAuth, requireAffiliateA
         return res.status(200).json({ success: true, commissions });
       } catch (sbErr: any) {
         console.warn('Notice querying Supabase affiliate commissions:', sbErr.message);
+        if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
     const commissions = dbManager.getAffiliateCommissionsList(affiliateId);
     return res.status(200).json({ success: true, commissions });
   } catch (err: any) {
@@ -3832,8 +3855,10 @@ portalRouter.get('/affiliates/payouts', requirePortalAuth, requireAffiliateAuth,
         return res.status(200).json({ success: true, payouts });
       } catch (sbErr: any) {
         console.warn('Notice querying Supabase affiliate payouts:', sbErr.message);
+        if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
     const payouts = dbManager.getAffiliatePayoutsList(affiliateId);
     return res.status(200).json({ success: true, payouts });
   } catch (err: any) {
@@ -3845,22 +3870,27 @@ portalRouter.get('/affiliates/payouts', requirePortalAuth, requireAffiliateAuth,
 portalRouter.get('/affiliates/payout-details', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const affiliateId = getTargetAffiliateId(req.clientUser!);
-    const affiliate = dbManager.getAffiliateById(affiliateId) || dbManager.getAffiliateByUserId(req.clientUser!.id);
-    if (!affiliate) {
-      return res.status(404).json({ success: false, error: 'Affiliate not found.' });
-    }
-    const rawAcc = affiliate.payoutAccountNumber || '';
-    const maskedAcc = maskBankAccountNumber(rawAcc);
-    const payoutDetails = affiliate.payoutBankName
-      ? {
-          bankName: affiliate.payoutBankName,
-          accountHolder: affiliate.payoutAccountHolder,
-          accountNumber: maskedAcc,
-          accountNumberMasked: maskedAcc,
-          branchCode: affiliate.payoutBranchCode,
-          accountType: affiliate.payoutAccountType,
-        }
-      : null;
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
+    const { data: affiliate, error } = await supabase.from('affiliates')
+      .select('id, user_id, banking_details')
+      .eq('id', affiliateId)
+      .eq('user_id', req.clientUser!.authUserId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!affiliate) return res.status(404).json({ success: false, error: 'Affiliate not found.' });
+    const details = affiliate.banking_details && typeof affiliate.banking_details === 'object' ? affiliate.banking_details : {};
+    const rawAccount = String(details.accountNumber || details.account_number || '');
+    const masked = maskBankAccountNumber(rawAccount);
+    const bankName = details.bankName || details.bank_name || '';
+    const payoutDetails = bankName ? {
+      bankName,
+      accountHolder: details.accountHolder || details.account_holder || '',
+      accountNumber: masked,
+      accountNumberMasked: masked,
+      branchCode: details.branchCode || details.branch_code || '',
+      accountType: details.accountType || details.account_type || '',
+    } : null;
     return res.status(200).json({ success: true, payoutDetails });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error loading payout details.' });
@@ -3871,18 +3901,37 @@ portalRouter.get('/affiliates/payout-details', requirePortalAuth, requireAffilia
 const handleUpdatePayoutDetails = async (req: AuthenticatedRequest, res: Response) => {
   try {
     const affiliateId = getTargetAffiliateId(req.clientUser!);
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
     const { bankName, accountHolder, accountNumber, branchCode, accountType } = req.body || {};
-    const result = dbManager.updateAffiliatePayoutDetails(affiliateId, {
-      bankName,
-      accountHolder,
-      accountNumber,
-      branchCode,
-      accountType,
-    });
-    if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
+    if (![bankName, accountHolder, accountNumber, branchCode].every((value) => typeof value === 'string' && value.trim())) {
+      return res.status(400).json({ success: false, error: 'Bank name, account holder, account number, and branch code are required.' });
     }
-    return res.status(200).json({ success: true, affiliate: result.affiliate, message: 'Banking details updated successfully.' });
+    if (String(accountNumber).trim().length > 40 || String(branchCode).trim().length > 20) {
+      return res.status(400).json({ success: false, error: 'Bank account details exceed the allowed length.' });
+    }
+    const { data: existing, error: fetchError } = await supabase.from('affiliates')
+      .select('id, user_id, banking_details')
+      .eq('id', affiliateId)
+      .eq('user_id', req.clientUser!.authUserId)
+      .maybeSingle();
+    if (fetchError) throw fetchError;
+    if (!existing) return res.status(404).json({ success: false, error: 'Affiliate profile not found.' });
+    const prior = existing.banking_details && typeof existing.banking_details === 'object' ? existing.banking_details : {};
+    const bankingDetails = {
+      ...prior,
+      bankName: String(bankName).trim(),
+      accountHolder: String(accountHolder).trim(),
+      accountNumber: encryptBankAccountNumber(String(accountNumber).trim()),
+      branchCode: String(branchCode).trim(),
+      accountType: typeof accountType === 'string' ? accountType.trim() : 'Cheque',
+    };
+    const { error: updateError } = await supabase.from('affiliates')
+      .update({ banking_details: bankingDetails, updated_at: new Date().toISOString() })
+      .eq('id', affiliateId)
+      .eq('user_id', req.clientUser!.authUserId);
+    if (updateError) throw updateError;
+    return res.status(200).json({ success: true, message: 'Banking details updated successfully.' });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error updating payout details.' });
   }
@@ -3904,9 +3953,11 @@ portalRouter.get('/admin/affiliates/settings', requirePortalAuth, requireAdminAu
         const settings = await getAffiliateSettingsFromSupabase(supabase);
         return res.status(200).json({ success: true, settings });
       } catch (sbErr: any) {
-        console.warn('Notice querying Supabase affiliate settings:', sbErr.message);
+        console.error('Affiliate settings query failed:', sbErr.message);
+        return res.status(503).json({ success: false, error: 'Affiliate settings are unavailable from the authoritative database.' });
       }
     }
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
     const settings = dbManager.getAffiliateSettings();
     return res.status(200).json({ success: true, settings });
   } catch (err: any) {
@@ -3922,12 +3973,13 @@ portalRouter.post('/admin/affiliates/settings', requirePortalAuth, requireAdminA
     if (supabase) {
       try {
         const result = await updateAffiliateSettingsInSupabase(supabase, req.body || {}, adminUser);
-        try { dbManager.updateAffiliateSettings(req.body || {}, adminUser); } catch (e) {}
         return res.status(200).json({ success: true, settings: result.settings, message: 'Programme settings updated.' });
       } catch (sbErr: any) {
-        console.warn('Notice updating Supabase affiliate settings:', sbErr.message);
+        console.error('Affiliate settings update failed:', sbErr.message);
+        return res.status(503).json({ success: false, error: 'Affiliate settings could not be saved to the authoritative database.' });
       }
     }
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
     const result = dbManager.updateAffiliateSettings(req.body || {}, adminUser);
     if (!result.success) {
       return res.status(400).json({ success: false, error: result.error });
@@ -3947,9 +3999,11 @@ portalRouter.get('/admin/affiliates/overview', requirePortalAuth, requireAdminAu
         const overview = await getAdminAffiliatesOverviewFromSupabase(supabase);
         return res.status(200).json({ success: true, overview });
       } catch (sbErr: any) {
-        console.warn('[Supabase Sync Warning] Affiliates query failed (schema migration pending in Supabase). Falling back to operational database:', sbErr.message);
+        console.error('[Affiliate data unavailable] Supabase overview query failed:', sbErr.message);
+        return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
     const overview = dbManager.getAdminAffiliatesOverview();
     return res.status(200).json({ success: true, overview });
   } catch (err: any) {
@@ -4180,17 +4234,48 @@ portalRouter.post('/admin/affiliates/bulk-status', requirePortalAuth, requireAdm
     if (!status || !['Approved', 'Rejected', 'Suspended', 'Pending', 'Archived'].includes(status)) {
       return res.status(400).json({ success: false, error: 'Valid status (Approved, Rejected, Suspended, Pending, Archived) is required.' });
     }
-
-    const result = dbManager.bulkUpdateAffiliateStatus(affiliateIds, status, reviewNotes, adminUser);
-    if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
+    let updatedRows: any[] = [];
+    if (status === 'Archived') {
+      const { data: currentRows, error: readError } = await supabase.from('affiliates')
+        .select('id, status')
+        .in('id', affiliateIds)
+        .is('archived_at', null);
+      if (readError) throw readError;
+      for (const row of currentRows || []) {
+        const now = new Date().toISOString();
+        const { data: archivedRow, error: archiveError } = await supabase.from('affiliates')
+          .update({ status: 'Suspended', archived_at: now, archived_from_status: row.status, updated_at: now })
+          .eq('id', row.id)
+          .is('archived_at', null)
+          .select('id, full_name, email, referral_code, status')
+          .maybeSingle();
+        if (archiveError) throw archiveError;
+        if (archivedRow) updatedRows.push({ ...archivedRow, status: 'Archived', archived: true });
+      }
+    } else {
+      const { data, error } = await supabase.from('affiliates')
+        .update({ status, updated_at: new Date().toISOString() })
+        .in('id', affiliateIds)
+        .is('archived_at', null)
+        .select('id, full_name, email, referral_code, status');
+      if (error) throw error;
+      updatedRows = data || [];
     }
-
+    const updatedCount = updatedRows.length;
+    if (reviewNotes && updatedRows?.length) {
+      await Promise.all(updatedRows.map(async (row: any) => {
+        const { data: current } = await supabase.from('affiliates').select('banking_details').eq('id', row.id).maybeSingle();
+        const details = current?.banking_details && typeof current.banking_details === 'object' ? current.banking_details : {};
+        await supabase.from('affiliates').update({ banking_details: { ...details, reviewNotes: String(reviewNotes).slice(0, 4000) } }).eq('id', row.id);
+      }));
+    }
     return res.status(200).json({
       success: true,
-      updatedCount: result.updatedCount,
-      affiliates: result.affiliates,
-      message: `Successfully updated ${result.updatedCount} partner(s) to ${status}.`,
+      updatedCount,
+      affiliates: updatedRows || [],
+      message: `Successfully updated ${updatedCount} partner(s) to ${status}.`,
     });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error executing bulk status update.' });
@@ -4200,15 +4285,32 @@ portalRouter.post('/admin/affiliates/bulk-status', requirePortalAuth, requireAdm
 // GET /api/portal/admin/affiliates/export: Clean CSV export of affiliate partner database
 portalRouter.get('/admin/affiliates/export', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
     const { search, status } = req.query;
-    const result = dbManager.exportAffiliatesData({
-      search: search ? String(search) : undefined,
-      status: status ? String(status) : undefined,
-    });
-
+    let query = supabase.from('affiliates')
+      .select('id, full_name, email, phone, referral_code, status, created_at, updated_at, archived_at')
+      .order('created_at', { ascending: false });
+    if (status && String(status).toLowerCase() === 'archived') query = query.not('archived_at', 'is', null);
+    else {
+      query = query.is('archived_at', null);
+      if (status && String(status) !== 'All') query = query.eq('status', String(status));
+    }
+    if (search && String(search).trim()) {
+      const term = String(search).trim().replace(/[,%()]/g, '');
+      if (term) query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%,referral_code.ilike.%${term}%`);
+    }
+    const { data: rows, error } = await query;
+    if (error) throw error;
+    const columns = ['id', 'full_name', 'email', 'phone', 'referral_code', 'status', 'created_at', 'updated_at', 'archived_at'];
+    const csvCell = (value: unknown) => {
+      const raw = value === null || value === undefined ? '' : String(value);
+      return '"' + raw.replace(/"/g, '""') + '"';
+    };
+    const csv = [columns.join(','), ...(rows || []).map((row: any) => columns.map((key) => csvCell(key === 'status' && row.archived_at ? 'Archived' : row[key])).join(','))].join('\r\n');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
-    return res.status(200).send(result.csv);
+    res.setHeader('Content-Disposition', 'attachment; filename="avio-affiliates.csv"');
+    return res.status(200).send(csv);
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error exporting affiliate data.' });
   }
@@ -4224,8 +4326,10 @@ portalRouter.get('/admin/affiliates', requirePortalAuth, requireAdminAuth, async
         return res.status(200).json({ success: true, ...result });
       } catch (sbErr: any) {
         console.warn('[Supabase Sync Warning] Affiliates list query failed (schema migration pending in Supabase). Falling back to operational database:', sbErr.message);
+        if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
       }
     }
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate data service is unavailable. No local fallback was used.' });
     const { search, status, page, limit } = req.query;
     const result = dbManager.getAdminAffiliatesList({
       search: search ? String(search) : undefined,
@@ -4255,20 +4359,28 @@ portalRouter.post('/admin/affiliates/check-deletion', requirePortalAuth, require
       if (supabase) {
         try {
           check = await canDeleteAffiliateInSupabase(supabase, id);
-        } catch {
-          check = dbManager.canDeleteAffiliate(id);
+        } catch (error: any) {
+          console.error('Affiliate deletion preflight failed:', error?.message || error);
+          return res.status(503).json({ success: false, error: 'Affiliate deletion eligibility could not be verified from the authoritative database.' });
         }
       } else {
+        if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
         check = dbManager.canDeleteAffiliate(id);
       }
 
-      const aff = dbManager.getAffiliateById(id);
-      evaluations.push({
-        id,
-        name: aff?.fullName || id,
-        email: aff?.email || '',
-        ...check,
-      });
+      let name = id;
+      let email = '';
+      if (supabase) {
+        const { data: aff, error: affError } = await supabase.from('affiliates').select('full_name, email').eq('id', id).maybeSingle();
+        if (affError) throw affError;
+        name = aff?.full_name || id;
+        email = aff?.email || '';
+      } else {
+        const aff = dbManager.getAffiliateById(id);
+        name = aff?.fullName || id;
+        email = aff?.email || '';
+      }
+      evaluations.push({ id, name, email, ...check });
     }
 
     const eligibleCount = evaluations.filter((e) => e.canDelete).length;
@@ -4308,6 +4420,7 @@ portalRouter.post('/admin/affiliates/bulk-delete', requirePortalAuth, requireAdm
       }
     }
 
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
     // Isolated offline development fallback when Supabase is not provisioned
     const result = dbManager.bulkDeleteAffiliates(affiliateIds, adminUser);
     return res.status(200).json(result);
@@ -4319,22 +4432,42 @@ portalRouter.post('/admin/affiliates/bulk-delete', requirePortalAuth, requireAdm
 // GET /api/portal/admin/affiliates/:id: Single affiliate detail
 portalRouter.get('/admin/affiliates/:id', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const affiliate = dbManager.getAffiliateById(req.params.id);
-    if (!affiliate) {
-      return res.status(404).json({ success: false, error: 'Affiliate not found.' });
-    }
-    const overview = dbManager.getAffiliatePortalOverview(affiliate.id);
-    const referrals = dbManager.getAffiliateReferralsList(affiliate.id);
-    const commissions = dbManager.getAffiliateCommissionsList(affiliate.id);
-    const payouts = dbManager.getAffiliatePayoutsList(affiliate.id);
-    return res.status(200).json({
-      success: true,
-      affiliate,
-      overview,
-      referrals,
-      commissions,
-      payouts,
-    });
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
+    const { data: row, error } = await supabase.from('affiliates')
+      .select('id, user_id, full_name, email, phone, referral_code, status, archived_at, archived_from_status, banking_details, created_at, updated_at')
+      .eq('id', req.params.id)
+      .maybeSingle();
+    if (error) throw error;
+    if (!row) return res.status(404).json({ success: false, error: 'Affiliate not found.' });
+    const details = row.banking_details && typeof row.banking_details === 'object' ? row.banking_details : {};
+    const rawAccount = String(details.accountNumber || details.account_number || '');
+    const affiliate = {
+      id: row.id,
+      userId: row.user_id,
+      fullName: row.full_name,
+      email: row.email,
+      whatsapp: row.phone || '',
+      referralCode: row.referral_code,
+      status: row.archived_at ? 'Archived' : row.status,
+      archived: Boolean(row.archived_at),
+      archivedAt: row.archived_at || undefined,
+      payoutBankName: details.bankName || details.bank_name || '',
+      payoutAccountHolder: details.accountHolder || details.account_holder || '',
+      payoutAccountNumber: maskBankAccountNumber(rawAccount),
+      payoutBranchCode: details.branchCode || details.branch_code || '',
+      payoutAccountType: details.accountType || details.account_type || '',
+      reviewNotes: details.reviewNotes || '',
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+    const [overview, referrals, commissions, payouts] = await Promise.all([
+      getAffiliateOverviewFromSupabase(supabase, row.id),
+      getAffiliateReferralsFromSupabase(supabase, row.id),
+      getAffiliateCommissionsFromSupabase(supabase, row.id),
+      getAffiliatePayoutsFromSupabase(supabase, row.id),
+    ]);
+    return res.status(200).json({ success: true, affiliate, overview, referrals, commissions, payouts });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error fetching affiliate details.' });
   }
@@ -4353,26 +4486,26 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
     const supabase = getSupabaseAdmin();
     if (supabase) {
       try {
-        const affLocal = dbManager.getAffiliateById(req.params.id);
-        const matchEmail = affLocal?.normalizedEmail || affLocal?.email?.toLowerCase().trim();
-        let updateBuilder = supabase.from('affiliates').update({
-          status,
-          updated_at: new Date().toISOString(),
-        }).select('id, email, full_name, status, user_id');
-
-        let sbRes: any;
         const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-        if (uuidRegex.test(req.params.id)) {
-          sbRes = await updateBuilder.eq('id', req.params.id);
-        } else if (matchEmail) {
-          sbRes = await updateBuilder.ilike('email', matchEmail);
-        } else {
-          sbRes = await updateBuilder.eq('referral_code', req.params.id.toUpperCase());
-        }
-
-        if (sbRes?.error) throw sbRes.error;
-        const affiliateRow = Array.isArray(sbRes?.data) ? sbRes.data[0] : sbRes?.data;
-        if (!affiliateRow) throw new Error('Affiliate record was not found in the authoritative database.');
+        let lookup = supabase.from('affiliates').select('id, email, full_name, status, archived_at, user_id, banking_details');
+        lookup = uuidRegex.test(req.params.id)
+          ? lookup.eq('id', req.params.id)
+          : lookup.eq('referral_code', req.params.id.toUpperCase());
+        const { data: currentAffiliate, error: lookupError } = await lookup.maybeSingle();
+        if (lookupError) throw lookupError;
+        if (!currentAffiliate) throw new Error('Affiliate record was not found in the authoritative database.');
+        if (currentAffiliate.archived_at) return res.status(409).json({ success: false, error: 'Restore this affiliate before changing its programme status.' });
+        const existingDetails = currentAffiliate.banking_details && typeof currentAffiliate.banking_details === 'object'
+          ? currentAffiliate.banking_details : {};
+        const nextDetails = reviewNotes !== undefined
+          ? { ...existingDetails, reviewNotes: String(reviewNotes).slice(0, 4000) }
+          : existingDetails;
+        const { data: affiliateRow, error: updateError } = await supabase.from('affiliates').update({
+          status,
+          banking_details: nextDetails,
+          updated_at: new Date().toISOString(),
+        }).eq('id', currentAffiliate.id).select('id, email, full_name, status, user_id').single();
+        if (updateError) throw updateError;
 
         if (status === 'Approved') {
           const appUrl = (process.env.APP_URL || 'https://aviocloud.space').replace(/\/$/, '');
@@ -4453,28 +4586,50 @@ portalRouter.post('/admin/affiliates/:id/status', requirePortalAuth, requireAdmi
 // POST /api/portal/admin/affiliates/:id/archive: Archive an affiliate partner
 portalRouter.post('/admin/affiliates/:id/archive', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = getAdminActorFromReq(req);
-    const result = dbManager.archiveAffiliate(req.params.id, adminUser);
-    if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
-    }
-    return res.status(200).json({ success: true, affiliate: result.affiliate, message: 'Partner account archived successfully.' });
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
+    const { data: affiliate, error: fetchError } = await supabase.from('affiliates')
+      .select('id, status, archived_at')
+      .eq('id', req.params.id)
+      .maybeSingle();
+    if (fetchError) throw fetchError;
+    if (!affiliate) return res.status(404).json({ success: false, error: 'Affiliate not found.' });
+    if (affiliate.archived_at) return res.status(200).json({ success: true, message: 'Affiliate is already archived.' });
+    const { error: updateError } = await supabase.from('affiliates')
+      .update({ status: 'Suspended', archived_at: new Date().toISOString(), archived_from_status: affiliate.status, updated_at: new Date().toISOString() })
+      .eq('id', affiliate.id)
+      .is('archived_at', null);
+    if (updateError) throw updateError;
+    return res.status(200).json({ success: true, message: 'Affiliate archived. Financial and referral history has been retained.' });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error archiving partner.' });
+    return res.status(500).json({ success: false, error: err.message || 'Affiliate archive action failed.' });
   }
 });
 
 // POST /api/portal/admin/affiliates/:id/restore: Restore an archived affiliate partner
 portalRouter.post('/admin/affiliates/:id/restore', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const adminUser = getAdminActorFromReq(req);
-    const result = dbManager.restoreAffiliate(req.params.id, adminUser);
-    if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
-    }
-    return res.status(200).json({ success: true, affiliate: result.affiliate, message: 'Archived partner account restored successfully.' });
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
+    const { data: affiliate, error: fetchError } = await supabase.from('affiliates')
+      .select('id, archived_at, archived_from_status')
+      .eq('id', req.params.id)
+      .maybeSingle();
+    if (fetchError) throw fetchError;
+    if (!affiliate) return res.status(404).json({ success: false, error: 'Affiliate not found.' });
+    if (!affiliate.archived_at) return res.status(200).json({ success: true, message: 'Affiliate is not archived.' });
+    const previousStatus = String(affiliate.archived_from_status || '').toLowerCase();
+    const restoreStatus = previousStatus === 'approved' ? 'Approved'
+      : previousStatus === 'rejected' ? 'Rejected'
+        : previousStatus === 'suspended' ? 'Suspended'
+          : 'Pending';
+    const { error: updateError } = await supabase.from('affiliates')
+      .update({ archived_at: null, archived_from_status: null, status: restoreStatus, updated_at: new Date().toISOString() })
+      .eq('id', affiliate.id);
+    if (updateError) throw updateError;
+    return res.status(200).json({ success: true, message: 'Affiliate restored successfully.', affiliate: { id: affiliate.id, status: restoreStatus, archived: false } });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'Error restoring partner.' });
+    return res.status(500).json({ success: false, error: err.message || 'Affiliate restore action failed.' });
   }
 });
 
@@ -4498,6 +4653,7 @@ portalRouter.delete('/admin/affiliates/:id', requirePortalAuth, requireAdminAuth
       }
     }
 
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
     // Isolated offline development fallback when Supabase is not provisioned
     const result = dbManager.deleteAffiliateSafely(req.params.id, adminUser);
     if (!result.success) {
@@ -4515,11 +4671,20 @@ portalRouter.post('/admin/affiliates/:id/notes', requirePortalAuth, requireAdmin
     const adminUser = getAdminActorFromReq(req);
     const { notes } = req.body || {};
 
-    const result = dbManager.updateAffiliateNotes(req.params.id, String(notes || ''), adminUser);
-    if (!result.success) {
-      return res.status(400).json({ success: false, error: result.error });
-    }
-    return res.status(200).json({ success: true, affiliate: result.affiliate });
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate database service unavailable.' });
+    const { data: current, error: fetchError } = await supabase.from('affiliates')
+      .select('id, banking_details')
+      .eq('id', req.params.id)
+      .maybeSingle();
+    if (fetchError) throw fetchError;
+    if (!current) return res.status(404).json({ success: false, error: 'Affiliate not found.' });
+    const details = current.banking_details && typeof current.banking_details === 'object' ? current.banking_details : {};
+    const { error: updateError } = await supabase.from('affiliates')
+      .update({ banking_details: { ...details, reviewNotes: String(notes || '').slice(0, 4000) }, updated_at: new Date().toISOString() })
+      .eq('id', req.params.id);
+    if (updateError) throw updateError;
+    return res.status(200).json({ success: true, message: 'Affiliate review notes updated.' });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error updating affiliate notes.' });
   }

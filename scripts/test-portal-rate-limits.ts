@@ -61,9 +61,35 @@ async function run() {
   await verifyLimit(
     'Affiliate portal',
     requireAffiliateAuth,
-    { id: 'rate-test-affiliate', role: 'affiliate', availableRoles: ['affiliate'], isAffiliate: true, affiliateStatus: 'Approved' },
+    { id: 'rate-test-affiliate', authUserId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', affiliateId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', role: 'affiliate', availableRoles: ['affiliate'], isAffiliate: true, affiliateStatus: 'Approved' },
     120,
   );
+
+  // Missing approval metadata must fail closed instead of receiving the affiliate request budget.
+  const unverifiedResponse = makeResponse();
+  let unverifiedNextCalled = false;
+  requireAffiliateAuth(
+    { clientUser: { id: 'unverified-affiliate', role: 'affiliate', availableRoles: ['affiliate'], isAffiliate: true } } as any,
+    unverifiedResponse as any,
+    () => { unverifiedNextCalled = true; },
+  );
+  assert.equal(unverifiedResponse.statusCode, 403, 'Affiliate portal rejects a missing approval status');
+  assert.equal(unverifiedNextCalled, false, 'Unverified affiliate request never reaches the rate-limited route');
+
+  for (const [label, clientUser] of [
+    ['archived', { id: 'archived-affiliate', affiliateId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', role: 'affiliate', availableRoles: ['affiliate'], affiliateStatus: 'Archived' }],
+    ['missing affiliate ID', { id: 'missing-affiliate-id', role: 'affiliate', availableRoles: ['affiliate'], affiliateStatus: 'Approved' }],
+  ] as const) {
+    const response = makeResponse();
+    let nextCalled = false;
+    requireAffiliateAuth(
+      { clientUser } as any,
+      response as any,
+      () => { nextCalled = true; },
+    );
+    assert.equal(response.statusCode, 403, `Affiliate portal rejects ${label} account metadata`);
+    assert.equal(nextCalled, false, `Rejected ${label} affiliate never reaches the protected route`);
+  }
 
   await verifyLimit(
     'Admin portal',
