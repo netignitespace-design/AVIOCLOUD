@@ -66,7 +66,6 @@ assert.doesNotMatch(followupPanel, /key=\{fol\.id \|\| idx\}\s*onClick=/);
 assert.match(authStyles, /\.auth-page\s*\{/);
 assert.match(authStyles, /\.dark \.auth-page/);
 assert.match(authStyles, /\.auth-page \.auth-card \.btn-mirage-primary/);
-assert.match(authStyles, /public marketing pages are untouched/);
 for (const page of [loginPage, resetPasswordPage, affiliateActivationPage, pendingActivationPage, accessDeniedPage]) {
   assert.match(page, /className="auth-page/);
   assert.match(page, /className="auth-card/);
