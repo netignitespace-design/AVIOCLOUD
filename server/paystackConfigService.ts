@@ -160,6 +160,11 @@ class PaystackConfigService {
     return {
       enabled: creds.enabled,
       environment: creds.environment,
+      keyPairConsistent: isPaystackKeyPairConsistent(
+        creds.publicKey,
+        creds.secretKey,
+        process.env.PAYSTACK_ENV,
+      ),
       publicKeyMasked: creds.publicKey ? `${creds.publicKey.substring(0, 10)}••••••••` : '',
       secretKeyMasked: mask(creds.secretKey, 7),
       webhookSecretMasked: mask(creds.webhookSecret, 6),
