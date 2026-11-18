@@ -40,11 +40,11 @@ export function AccessDeniedPage() {
         path="/access-denied"
       />
 
-      <section className="min-h-[80vh] py-16 sm:py-24 bg-gradient-to-b from-[#FAFAFA] to-[#FFFFFF] dark:from-[#101827] dark:via-[#141E30] dark:to-[#0C1421] text-[#171717] dark:text-[#F1F4F8] flex items-center justify-center px-4 transition-colors duration-200 relative overflow-hidden">
+      <section className="auth-page min-h-[80vh] py-16 sm:py-24 bg-gradient-to-b from-[#FAFAFA] to-[#FFFFFF] dark:from-[#101827] dark:via-[#141E30] dark:to-[#0C1421] text-[#171717] dark:text-[#F1F4F8] flex items-center justify-center px-4 transition-colors duration-200 relative overflow-hidden">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[350px] bg-red-500/10 rounded-full blur-[100px] pointer-events-none -z-0" />
 
         <div className="w-full max-w-lg mx-auto relative z-10">
-          <div className="p-8 sm:p-10 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/90 backdrop-blur-xl border border-red-500/20 dark:border-red-500/30 shadow-2xl dark:shadow-[#0C1421]/80 flex flex-col gap-6 text-center">
+          <div className="auth-card auth-card-danger p-8 sm:p-10 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/90 backdrop-blur-xl border border-red-500/20 dark:border-red-500/30 shadow-2xl dark:shadow-[#0C1421]/80 flex flex-col gap-6 text-center">
             <div className="w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-500 flex items-center justify-center mx-auto">
               <ShieldAlert className="w-7 h-7" />
             </div>
