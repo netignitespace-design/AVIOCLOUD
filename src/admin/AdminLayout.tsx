@@ -136,17 +136,25 @@ export function AdminLayout({
   const handleNotificationClick = async (notif: any) => {
     setNotificationsOpen(false);
     if (token && notif?.id && !notif.is_read && !notif.read) {
-      setNotifications((prev) =>
-        prev.map((item) => (item.id === notif.id ? { ...item, is_read: true, read: true } : item))
-      );
-      fetch(`/api/portal/notifications/${notif.id}/read`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      }).catch(() => {});
+      try {
+        const response = await fetch(`/api/portal/notifications/${notif.id}/read`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data?.success) {
+          throw new Error(data?.error || 'Notification could not be marked as read.');
+        }
+        setNotifications((prev) =>
+          prev.map((item) => (item.id === notif.id ? { ...item, is_read: true, read: true } : item))
+        );
+      } catch (error) {
+        console.warn('Unable to mark admin notification as read:', error);
+        void loadNotifications();
+      }
     }
-    if (notif?.link) {
-      navigate(notif.link);
-    }
+    if (notif?.link) navigate(notif.link);
   };
 
   const navSections: Array<{ title: string; items: AdminNavItem[] }> = [
