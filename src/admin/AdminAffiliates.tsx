@@ -253,7 +253,7 @@ export function AdminAffiliates() {
     }
   }, [token]);
 
-  const fetchAffiliates = useCallback(async () => {
+  const fetchAffiliates = useCallback(async (signal?: AbortSignal) => {
     if (!token) return;
     try {
       setIsLoadingPartners(true);
@@ -264,15 +264,16 @@ export function AdminAffiliates() {
       const res = await fetch(`/api/portal/admin/affiliates?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
+        signal,
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to fetch affiliate applications.');
       setAffiliates(data.affiliates || []);
       if (data.overview) setOverview(data.overview);
     } catch (err: any) {
-      setErrorNotice(err.message || 'Error loading affiliates.');
+      if (err?.name !== 'AbortError') setErrorNotice(err.message || 'Error loading affiliates.');
     } finally {
-      setIsLoadingPartners(false);
+      if (!signal?.aborted) setIsLoadingPartners(false);
     }
   }, [token, searchQuery, statusFilter]);
 
@@ -316,12 +317,20 @@ export function AdminAffiliates() {
 
   useEffect(() => {
     if (!token) return;
+    void fetchOverview();
+  }, [token, fetchOverview]);
+
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
     const timeoutId = window.setTimeout(() => {
-      void fetchOverview();
-      void fetchAffiliates();
+      void fetchAffiliates(controller.signal);
     }, 250);
-    return () => window.clearTimeout(timeoutId);
-  }, [token, fetchOverview, fetchAffiliates]);
+    return () => {
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [token, fetchAffiliates]);
 
   const deepLinkedAffiliateId = getSearchParam('affiliateId');
   useEffect(() => {
