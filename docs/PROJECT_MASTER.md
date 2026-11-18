@@ -1,14 +1,15 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 1.7 — Application security audit and release-readiness update  
+**Version:** 1.8 — Draft PR disposition and branch inventory refresh  
 **Audit snapshot:** 18 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
 **Application code baseline at PM-05 audit:** `fe612be30d683cbf50ff1d1591cdf09e2f5471df`  
+**Repository HEAD at PM-06 audit:** `a81f52d2f33234e2eb01db486948abf6b5fcd7b6` (documentation-only commit after the application code baseline)  
 **Supabase project:** `pplamrgldcnslslmhdoo` (Avio Cloud, eu-north-1)  
 **Vercel project:** `aviocloud` (Hobby plan)  
-**Status:** Current source and provider state rechecked after application security fixes. PRs #39 and #40 are merged and CI-verified; no production database, provider configuration, secrets or deployment were changed in this update.
+**Status:** PM-05 application security fixes are merged and CI-verified. PM-06 rechecked the outstanding draft PRs and branch disposition. No production database, provider configuration, secrets or deployment were changed in this update.
 
 > **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
 
@@ -66,7 +67,7 @@ AVIO CLOUD is a South African digital services business and operating platform. 
 
 | ID | Finding | Severity | Evidence / implication |
 |---|---|---|---|
-| AUD-001 | GitHub `main` is newer than the latest READY Vercel production deployment observed | BLOCKER | Main is `fe612be`; latest READY production deployment is `814c98e`. A later production-target attempt for `1d97c18` is CANCELED. PRs #37–#40 are not deployed. |
+| AUD-001 | GitHub `main` is newer than the latest READY Vercel production deployment observed | BLOCKER | Application code baseline is `fe612be` (main's PM-05 source state); latest main commit at PM-06 audit is documentation-only `a81f52d`. Latest READY production deployment is `814c98e`; later production attempt `1d97c18` is CANCELED. PRs #37, #39 and #40 are not deployed. |
 | AUD-002 | Supabase migration history is not aligned obviously with the repository migration layout | BLOCKER | Live migration ledger shows 12 records from 0014 through 0024, while repo contains 0001–0013 plus non-standard production-rollout 0014–0019 files. Do not run migration push/pull/apply until mapped. |
 | AUD-003 | Supabase security advisor reports two public SECURITY DEFINER views | HIGH | `public_affiliate_settings` and `public_tax_settings` are publicly selectable and have no `security_invoker=true` option. Their intended public fields must be preserved while correcting semantics. |
 | AUD-004 | Supabase exposes `get_effective_tax_policy(date)` as SECURITY DEFINER to `anon` and `authenticated` | HIGH | RPC returns tax configuration including VAT registration number when active. Public exposure may be intentional but needs explicit least-privilege design. |
@@ -79,6 +80,7 @@ AVIO CLOUD is a South African digital services business and operating platform. 
 | AUD-011 | Public abandoned-checkout resume accepted human-readable order references and returned customer PII | HIGH — FIXED IN SOURCE | PR #39 removes the human-reference lookup, requires a UUID, adds a dedicated shared rate limit, limits selected fields and sets private/no-store caching. UUID remains a bearer capability. |
 | AUD-012 | Public tax settings endpoint could fall back to local JSON-backed settings in production | HIGH — FIXED IN SOURCE | PR #39 now returns 503 when Supabase is unavailable in production; local fallback remains development-only. |
 | AUD-013 | Standalone server swallowed uncaught exceptions and unhandled rejections | MEDIUM — FIXED IN SOURCE | PR #40 logs and exits on fatal runtime errors so the process can be restarted cleanly. |
+| AUD-014 | Vercel Analytics/Speed Insights drafts are stale and include duplicate Analytics work | MEDIUM — DEFERRED | PR #1 and #2 are 158 commits behind main; PR #3 duplicated PR #1 and was closed. Rebase/review only after Vercel Hobby commercial-use eligibility is resolved. |
 
 ### 1.4 Release recommendation
 
@@ -700,13 +702,14 @@ Some PR documentation refers to a Cloudflare edge rate-limit rule complementing 
 
 - Private repository, default branch `main`.
 - Application code baseline before documentation-only PR #41: `fe612be30d683cbf50ff1d1591cdf09e2f5471df`.
-- 34 non-main branch names were returned in the inventory at the audit snapshot.
-- Full PR list returned no open PRs.
+- Repository HEAD at PM-06 audit: `a81f52d2f33234e2eb01db486948abf6b5fcd7b6` (docs-only update).
+- At PM-06 recheck, PR #1 and #2 remained open drafts; PR #3 was closed after confirming it duplicated PR #1. PRs #39, #40 and #41 are merged; no other open PRs were returned.
 
 ### 8.2 Relevant merged PRs
 
 | PR | Topic | State | Project note |
 |---:|---|---|---|
+| #41 | Project Master v1.7 and agent handoff refresh | Merged 18 Nov | Corrected the project version/header and recorded PM-05 fixes and provider state. Documentation only. |
 | #40 | Terminate standalone server after uncaught runtime failures | Merged 18 Nov | Fatal errors are logged and the process exits rather than continuing in a potentially inconsistent state; CI passed. |
 | #39 | Harden public checkout resume and production tax fallback | Merged 18 Nov | UUID-only order resume, dedicated rate limit, bounded fields, no-store response and fail-closed production tax settings; CI passed. |
 | #38 | Live Supabase security/performance and provider audit documentation | Merged 18 Nov | Records PM-04 read-only advisor, grants and environment findings. |
@@ -740,9 +743,11 @@ Some PR documentation refers to a Cloudflare edge rate-limit rule complementing 
 
 - PR #30 “Auth UI privacy and portal performance improvements”: **closed, unmerged, draft**, described as superseded by #32 and #34.
 - PR #31 “Client portal functional audit and repairs”: **closed, unmerged, draft**, described as superseded by #34. Its alternate duplicate document-storage design was intentionally excluded because production already had the private `contracts-and-documents` bucket and `client_documents` schema.
-- No open PRs were returned by the repository PR listing.
-- The closed draft PRs are not active release candidates. Do not merge either branch wholesale.
-- Safe/needed changes were selectively consolidated in later PRs according to PR descriptions. Verify commit-level provenance before ever reusing any excluded code.
+- PR #1 “Install Vercel Web Analytics”: **open, draft**, one commit ahead and 158 commits behind main at PM-06 audit. It adds @vercel/analytics, changes src/App.tsx, and adds a 3,954-line package-lock.json while the current project uses Bun's bun.lock. Do not merge as-is; rebase and review the lockfile/package choice first.
+- PR #2 “Install Vercel Speed Insights”: **open, draft**, one commit ahead and 158 commits behind main. It adds @vercel/speed-insights and changes src/main.tsx and bun.lock. It is separate from Analytics but still needs rebase and current-main review.
+- PR #3 “Install Vercel Web Analytics”: **closed, unmerged, draft** after its diff was confirmed to duplicate PR #1. The branch remains in GitHub; it was not deleted.
+- PR #1 and #2 are not approved for merge. Revisit only after the Vercel Hobby commercial-use eligibility issue is resolved and the branches are rebased/retested. No analytics or Speed Insights integration has been merged or activated by this work.
+- PR #30/#31 are closed, not active release candidates. Do not merge either branch wholesale.
 
 ### 8.4 Remaining branch inventory requiring disposition
 
@@ -1305,7 +1310,26 @@ Reviewed the current main implementations for the Express API entrypoint, Supaba
 - Complete desktop/mobile browser tests and a Paystack test-mode lifecycle before requesting release approval.
 - Do not deploy without explicit owner authorisation.
 
-### 15.10 Change log
+
+### 15.10 PM-06 — Draft PR and branch disposition refresh (18 Nov 2026)
+
+**Status: REVIEW COMPLETE. PR #3 CLOSED AS A DUPLICATE; PR #1 AND #2 LEFT OPEN AS DRAFTS. No feature code was merged from these branches.**
+
+#### PR comparison evidence
+
+- **PR #1 — Vercel Web Analytics:** open draft, head SHA 283917eb719649d5f749f8c0cd448003855d6cf5, based on old main SHA 6420a40211537362b2df5113c1501db03b64c5ff. GitHub comparison against current main reported 1 commit ahead and 158 behind. It changes package.json and src/App.tsx and adds package-lock.json (3,954 lines). The project currently uses Bun's bun.lock; do not add a second package lockfile without an explicit package-manager decision.
+- **PR #3 — Vercel Web Analytics:** same Analytics implementation and same changed-file set as PR #1. A direct branch comparison confirmed the changes duplicate each other. PR #3 was closed on 18 Nov as redundant; its branch was preserved and not deleted.
+- **PR #2 — Vercel Speed Insights:** open draft, head SHA 5520802d14ea1dfb4388e7665d0db43b38109e60, based on the same old main SHA 6420a40211537362b2df5113c1501db03b64c5ff. GitHub comparison against current main reported 1 commit ahead and 158 behind. It is a separate feature, changing package.json, bun.lock and src/main.tsx.
+
+#### Disposition
+
+- Do not merge PR #1 or #2 as-is. Both require rebase/review against the current main code baseline and a fresh CI run.
+- Keep PR #1 as the single Analytics candidate; PR #3 is closed as its duplicate.
+- Keep PR #2 as the separate Speed Insights candidate.
+- The existing Vercel Hobby commercial-use eligibility concern remains unresolved. Do not enable Analytics/Speed Insights or deploy these changes until plan eligibility and the user's commercial deployment plan are settled.
+- No branches were deleted. No feature code, dependency changes or analytics tracking was added to main.
+
+### 15.11 Change log
 
 
 | Version | Date | Change |
@@ -1318,6 +1342,7 @@ Reviewed the current main implementations for the Express API entrypoint, Supaba
 | 1.5 | 18 Nov 2026 | Recorded owner deferral of backup work, successful merge of embedded Paystack checkout PR #37, CI evidence, and the remaining browser/release checks. |
 | 1.6 | 18 Nov 2026 | Rechecked live Supabase security/performance advisors, server-only grants, public view/RPC definitions, production environment-variable names, Paystack configuration fallback logic and Vercel deployment state. |
 | 1.7 | 18 Nov 2026 | Recorded PM-05 source-level security review, merged checkout-resume and production tax fail-closed fixes (PR #39), fatal server error handling fix (PR #40), exact-SHA CI evidence and refreshed Vercel/Supabase state. |
+| 1.8 | 18 Nov 2026 | Rechecked Vercel Analytics/Speed Insights draft PRs, confirmed #1/#3 duplicate implementation, closed #3 without deleting its branch, retained #1/#2 as unmerged drafts, and updated the agent handoff. |
 
 ---
 
@@ -1325,7 +1350,7 @@ Reviewed the current main implementations for the Express API entrypoint, Supaba
 
 **You are working on AVIO CLOUD, not a greenfield application.** Read this master before touching code. Preserve existing architecture and UI. Verify current state rather than trusting old claims. Use the current GitHub `main` SHA as the code baseline and live Supabase/Vercel/Resend state as the runtime baseline.
 
-**Current owner direction (18 Nov 2026):** backup work is deferred. Continue only work that does not require production migration/schema changes. PM-02 production migration repair, migration push/up/reset, and any schema-changing operation remain prohibited until a complete encrypted backup and isolated restore drill are evidenced and separately approved. Embedded Paystack checkout PR #37, public checkout-resume/tax fail-closed security PR #39, and fatal server error handling PR #40 are merged; exact-head CI passed TypeScript validation, regression tests and production build. None of these changes is deployed or browser-verified. No Vercel deployment is authorised; auto-deployment remains disabled. PM-04 Supabase advisor findings remain open, leaked-password protection remains disabled, Paystack mode is unverified, and the stale smoke-test environment entry remains pending revocation confirmation. Complete Auth dashboard review, browser/payment test-mode verification, storage/support/affiliate end-to-end tests and remaining security review without changing production data or secrets.
+**Current owner direction (18 Nov 2026):** backup work is deferred. Continue only work that does not require production migration/schema changes. PM-02 production migration repair, migration push/up/reset, and any schema-changing operation remain prohibited until a complete encrypted backup and isolated restore drill are evidenced and separately approved. Embedded Paystack checkout PR #37, public checkout-resume/tax fail-closed security PR #39, and fatal server error handling PR #40 are merged; exact-head CI passed TypeScript validation, regression tests and production build. None of these changes is deployed or browser-verified. No Vercel deployment is authorised; auto-deployment remains disabled. PM-04 Supabase advisor findings remain open, leaked-password protection remains disabled, Paystack mode is unverified, and the stale smoke-test environment entry remains pending revocation confirmation. PR #1 (Analytics) and PR #2 (Speed Insights) remain open drafts 158 commits behind main; PR #3 was closed as a duplicate of #1 and its branch was preserved. Do not merge #1/#2 until they are rebased/retested and Vercel Hobby commercial-use eligibility is resolved. Complete Auth dashboard review, browser/payment test-mode verification, storage/support/affiliate end-to-end tests and remaining security review without changing production data or secrets.
 
 For each task:
 1. Identify the requirement/risk IDs from this document.
@@ -1342,4 +1367,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v1.7.*
+*End of AVIO CLOUD Project Master v1.8.*
