@@ -18,12 +18,13 @@ import {
   ChevronDown,
   CheckCircle2,
   Clock,
-  AlertCircle
+  AlertCircle,
+  Package
 } from 'lucide-react';
 
 interface PortalLayoutProps {
   children: ReactNode;
-  activeTab: 'overview' | 'projects' | 'support' | 'website' | 'billing' | 'settings';
+  activeTab: 'overview' | 'projects' | 'support' | 'services' | 'website' | 'billing' | 'settings';
   pageTitle: string;
   pageSubtitle?: string;
   breadcrumb?: string;
@@ -107,6 +108,12 @@ export function PortalLayout({
       label: 'Support',
       path: '/portal/support',
       icon: LifeBuoy,
+    },
+    {
+      id: 'services',
+      label: 'Services',
+      path: '/portal/services',
+      icon: Package,
     },
     {
       id: 'website',
