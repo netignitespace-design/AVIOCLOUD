@@ -80,7 +80,15 @@ export function SelectPortalPage() {
             {/* Admin Portal Card */}
             {roles.includes('admin') && (
               <div
+                role="button"
+                tabIndex={0}
                 onClick={() => handleSelect('admin')}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    handleSelect('admin');
+                  }
+                }}
                 className="group p-6 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/90 backdrop-blur-xl border border-[#E2E2E2] dark:border-[#526984]/40 hover:border-[#171717] dark:hover:border-[#7F91A8] shadow-lg hover:shadow-2xl transition-all cursor-pointer flex flex-col justify-between gap-6"
               >
                 <div className="flex flex-col gap-3">
@@ -108,7 +116,15 @@ export function SelectPortalPage() {
             {/* Client Portal Card */}
             {roles.includes('client') && (
               <div
+                role="button"
+                tabIndex={0}
                 onClick={() => handleSelect('client')}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    handleSelect('client');
+                  }
+                }}
                 className="group p-6 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/90 backdrop-blur-xl border border-[#E2E2E2] dark:border-[#526984]/40 hover:border-[#171717] dark:hover:border-[#7F91A8] shadow-lg hover:shadow-2xl transition-all cursor-pointer flex flex-col justify-between gap-6"
               >
                 <div className="flex flex-col gap-3">
@@ -136,7 +152,15 @@ export function SelectPortalPage() {
             {/* Affiliate Portal Card */}
             {roles.includes('affiliate') && (
               <div
+                role="button"
+                tabIndex={0}
                 onClick={() => handleSelect('affiliate')}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    handleSelect('affiliate');
+                  }
+                }}
                 className="group p-6 rounded-3xl bg-[#FFFFFF] dark:bg-[#172438]/90 backdrop-blur-xl border border-[#E2E2E2] dark:border-[#526984]/40 hover:border-[#171717] dark:hover:border-[#7F91A8] shadow-lg hover:shadow-2xl transition-all cursor-pointer flex flex-col justify-between gap-6"
               >
                 <div className="flex flex-col gap-3">
@@ -170,7 +194,7 @@ export function SelectPortalPage() {
               className="inline-flex items-center gap-2 text-xs text-[#858585] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] transition-colors cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Sign Out ({user.email})</span>
+              <span>Sign Out</span>
             </button>
           </div>
         </div>
