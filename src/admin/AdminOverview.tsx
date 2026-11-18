@@ -370,9 +370,6 @@ export function AdminOverview() {
                   key={stage}
                   type="button"
                   onClick={() => navigate('/admin/crm')}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); navigate('/admin/crm'); } }}
                   className="p-3 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)]/70 hover:border-[var(--portal-border-strong)] text-left flex flex-col gap-0.5 transition-colors cursor-pointer"
                 >
                   <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--portal-text-muted)]">
