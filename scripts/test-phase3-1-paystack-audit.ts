@@ -708,7 +708,19 @@ async function runPhase31Tests() {
   );
   check(
     portalBillingContent.includes('/api/portal/payments/paystack/verify'),
-    'PortalBilling calls /api/portal/payments/paystack/verify on return redirect'
+    'PortalBilling calls /api/portal/payments/paystack/verify for server-side payment confirmation'
+  );
+  check(
+    portalBillingContent.includes('resumeTransaction(activeCheckout.accessCode)'),
+    'PortalBilling resumes the server-initialized Paystack transaction in an embedded checkout'
+  );
+  check(
+    !portalBillingContent.includes('window.location.href = checkoutUrl'),
+    'PortalBilling does not redirect customers to an external Paystack checkout URL'
+  );
+  check(
+    portalBillingContent.includes('I've completed payment — check status'),
+    'PortalBilling provides a manual server-side payment status confirmation action'
   );
   check(
     portalBillingContent.includes('/api/portal/payments/paystack/initialize'),
