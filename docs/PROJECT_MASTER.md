@@ -1644,7 +1644,8 @@ The following audit findings have targeted source changes in PR #52:
 ### Validation and release status
 
 - A new `scripts/test-portal-remediation.ts` regression check was added to the existing `bun run test` chain.
-- The connected GitHub API returned no workflow runs or check runs for the PR head at the time of this handoff. Therefore typecheck, regression suite and production build are **not yet independently verified** for this branch.
+- Exact-head GitHub Actions CI run [#220](https://github.com/netignitespace-design/AVIOCLOUD/actions/runs/44419947447) for SHA `33b99c20e2a2a0751e31b488107976bc581227c5` completed successfully: dependency installation, TypeScript validation, the full regression suite (including the new remediation checks) and the production Vite build all passed.
+- Backup workflow run [#20](https://github.com/netignitespace-design/AVIOCLOUD/actions/runs/44419947414) completed its validation job; the encrypted backup/restore job was **skipped**. No backup was performed.
 - No browser/Playwright visual verification was performed.
 - No Supabase schema, data, RLS, grants, Auth settings or Storage changes were made.
 - No migrations, backups, secret reads, provider setting changes, customer emails, invitations, payments, refunds or payouts were performed.
