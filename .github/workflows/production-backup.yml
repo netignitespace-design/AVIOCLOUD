@@ -155,7 +155,10 @@ jobs:
           source "$RUNNER_TEMP/local-supabase.env"
           set +a
           docker run --rm --network host -e DB_URL="$DB_URL" -v "$GITHUB_WORKSPACE:/repo:ro" postgres:17-alpine psql "$DB_URL" -v ON_ERROR_STOP=1 -f /repo/docs/sql/pm-08-public-settings-least-privilege.sql
+          docker run --rm --network host -e DB_URL="$DB_URL" -v "$GITHUB_WORKSPACE:/repo:ro" postgres:17-alpine psql "$DB_URL" -v ON_ERROR_STOP=1 -f /repo/docs/sql/pm-09-client-documents-uploaded-by-index.sql
           tax_rows=$(docker run --rm --network host -e DB_URL="$DB_URL" postgres:17-alpine psql "$DB_URL" -Atqc "set role anon; select count(*) from public.public_tax_settings")
+          fk_index=$(docker run --rm --network host -e DB_URL="$DB_URL" postgres:17-alpine psql "$DB_URL" -Atqc "select count(*) from pg_indexes where schemaname = 'public' and tablename = 'client_documents' and indexname = 'idx_client_documents_uploaded_by'")
+          test "$fk_index" = "1"
           affiliate_rows=$(docker run --rm --network host -e DB_URL="$DB_URL" postgres:17-alpine psql "$DB_URL" -Atqc "set role anon; select count(*) from public.public_affiliate_settings")
           test "$tax_rows" -gt 0
           test "$affiliate_rows" -gt 0
