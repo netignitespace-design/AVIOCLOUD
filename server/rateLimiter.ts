@@ -281,3 +281,11 @@ export const invitationLimiter = createRateLimiter({
   name: 'auth-invitation',
   message: 'Too many invitation attempts. Please wait before trying again.',
 });
+
+// Public affiliate click tracking: bounded to discourage artificial click inflation.
+export const affiliateTrackingLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: Number(process.env.RATE_LIMIT_AFFILIATE_TRACK_MAX) || (isProduction ? 60 : 120),
+  name: 'affiliate-tracking',
+  message: 'Too many referral tracking requests. Please try again shortly.',
+});
