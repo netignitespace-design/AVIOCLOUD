@@ -11,7 +11,7 @@ let failRpc = false;
 const fakeSupabase = {
   rpc: async (name: string, args: Record<string, unknown>) => {
     calls.push({ name, args });
-    if (failRpc) return { data: null, error: { message: 'simulated database outage' } };
+    if (failRpc) return { data: null, error: new Error('simulated database outage') };
     return {
       data: {
         total_hits: 3,
