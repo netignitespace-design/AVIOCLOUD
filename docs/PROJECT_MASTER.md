@@ -1,15 +1,16 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 1.8 — Draft PR disposition and branch inventory refresh  
+**Version:** 1.9 — Complete branch audit and release-state update  
 **Audit snapshot:** 18 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
 **Application code baseline at PM-05 audit:** `fe612be30d683cbf50ff1d1591cdf09e2f5471df`  
 **Repository HEAD at PM-06 audit:** `a81f52d2f33234e2eb01db486948abf6b5fcd7b6` (documentation-only commit after the application code baseline)  
+**Repository HEAD at PM-07 audit:** `c18759aab2eba43567c41b40bf065759c02e1fde` (documentation-only PM-06 merge)  
 **Supabase project:** `pplamrgldcnslslmhdoo` (Avio Cloud, eu-north-1)  
 **Vercel project:** `aviocloud` (Hobby plan)  
-**Status:** PM-05 application security fixes are merged and CI-verified. PM-06 rechecked the outstanding draft PRs and branch disposition. No production database, provider configuration, secrets or deployment were changed in this update.
+**Status:** PM-05 application security fixes are merged and CI-verified. PM-06 reviewed draft PRs; PM-07 compared all 42 non-main branches with main and reconciled PR states. No production database, provider configuration, secrets or deployment were changed in this update.
 
 > **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
 
@@ -75,7 +76,7 @@ AVIO CLOUD is a South African digital services business and operating platform. 
 | AUD-006 | Paystack production environment key inventory does not show `PAYSTACK_WEBHOOK_SECRET` or `PAYSTACK_ENV` | HIGH / VERIFY | Visible production env key names include public and secret Paystack keys, but not these two names. Confirm code naming and any alternate configured secret before test transactions. |
 | AUD-007 | Full browser smoke tests and real provider lifecycle tests remain unverified | HIGH | PR #34 lists them as outstanding. This audit did not operate test accounts or initiate transactions/emails. |
 | AUD-008 | Backup workflow's activation and restore readiness are unknown | HIGH | Workflow requires `SUPABASE_DB_URL` and `BACKUP_AGE_RECIPIENT`; run history/secrets cannot be confirmed through this audit. |
-| AUD-009 | Branch inventory contains many branches, but not every orphan branch was diffed against current main | MEDIUM | Branches and PRs were enumerated; bulk comparison exceeded connector limits. No branch was deleted or merged. |
+| AUD-009 | Branch inventory was incomplete at initial takeover; all 42 non-main branches have now been compared with main | LOW — REVIEW COMPLETE | All 42 comparisons returned. Forty-one branches map to PRs; the only unlinked branch is Stage-env (0 ahead, 133 behind). No branch was deleted. |
 | AUD-010 | 66 unused indexes and 23 multiple-permissive-policy findings surfaced in performance advisor | MEDIUM / OBSERVE | Low record counts/recent schema mean these must be reviewed with workload evidence, not removed blindly. |
 | AUD-011 | Public abandoned-checkout resume accepted human-readable order references and returned customer PII | HIGH — FIXED IN SOURCE | PR #39 removes the human-reference lookup, requires a UUID, adds a dedicated shared rate limit, limits selected fields and sets private/no-store caching. UUID remains a bearer capability. |
 | AUD-012 | Public tax settings endpoint could fall back to local JSON-backed settings in production | HIGH — FIXED IN SOURCE | PR #39 now returns 503 when Supabase is unavailable in production; local fallback remains development-only. |
@@ -703,12 +704,14 @@ Some PR documentation refers to a Cloudflare edge rate-limit rule complementing 
 - Private repository, default branch `main`.
 - Application code baseline before documentation-only PR #41: `fe612be30d683cbf50ff1d1591cdf09e2f5471df`.
 - Repository HEAD at PM-06 audit: `a81f52d2f33234e2eb01db486948abf6b5fcd7b6` (docs-only update).
-- At PM-06 recheck, PR #1 and #2 remained open drafts; PR #3 was closed after confirming it duplicated PR #1. PRs #39, #40 and #41 are merged; no other open PRs were returned.
+- At PM-06 recheck, PR #1 and #2 remained open drafts; PR #3 was closed after confirming it duplicated PR #1. PRs #39, #40 and #41 were merged; no other open PRs were returned at that snapshot.
+- At PM-07 recheck, all 42 non-main branches were compared with main. PR #1/#2 remain open; #3, #30 and #31 are closed unmerged; all other PR-linked branches correspond to merged PRs. Stage-env is the only branch without a PR.
 
 ### 8.2 Relevant merged PRs
 
 | PR | Topic | State | Project note |
 |---:|---|---|---|
+| #42 | Project Master v1.8 and draft PR disposition refresh | Merged 18 Nov | Records duplicate Analytics PR closure and the remaining open draft candidates. Documentation only. |
 | #41 | Project Master v1.7 and agent handoff refresh | Merged 18 Nov | Corrected the project version/header and recorded PM-05 fixes and provider state. Documentation only. |
 | #40 | Terminate standalone server after uncaught runtime failures | Merged 18 Nov | Fatal errors are logged and the process exits rather than continuing in a potentially inconsistent state; CI passed. |
 | #39 | Harden public checkout resume and production tax fallback | Merged 18 Nov | UUID-only order resume, dedicated rate limit, bounded fields, no-store response and fail-closed production tax settings; CI passed. |
@@ -749,11 +752,17 @@ Some PR documentation refers to a Cloudflare edge rate-limit rule complementing 
 - PR #1 and #2 are not approved for merge. Revisit only after the Vercel Hobby commercial-use eligibility issue is resolved and the branches are rebased/retested. No analytics or Speed Insights integration has been merged or activated by this work.
 - PR #30/#31 are closed, not active release candidates. Do not merge either branch wholesale.
 
-### 8.4 Remaining branch inventory requiring disposition
+### 8.4 Complete branch comparison and disposition (PM-07, 18 Nov 2026)
 
-Branches visible included `Stage-env`, `feature/avio-email-onboarding`, `build/auth-ui-privacy-and-password-visibility`, `fix/client-portal-functional-audit`, `test/email-smoke-get-trigger`, `test/application-email-outbox-smoke`, three Vercel analytics install branches, several fix/security branches and `release/production-readiness-2026-11-18`.
+All 42 non-main branches returned by GitHub were compared against main. The branch/PR mapping is complete; no branch was deleted.
 
-**Important limitation:** the audit enumerated branch names and PR history but did not complete a compare/diff for every non-main branch because the connected GitHub tool reached its call limit during a bulk comparison. Therefore no branch is declared safe, obsolete or redundant solely by name. Next source-control task is to compare every branch head with current `main`, inspect commits/files, map PR status and classify as: merge candidate, selectively salvage, superseded, test artifact, experiment, or archive-only. Preserve all branches until then.
+- **Stage-env:** 0 commits ahead and 133 behind main; no unique changes. The owner previously deferred staging. Keep the branch for reference until a staging plan is approved; do not merge or delete it now.
+- **Open draft candidates:** PR #1 (Analytics) and PR #2 (Speed Insights), each 1 commit ahead and 158 commits behind at the PM-06 comparison. See §8.3; neither is safe to merge without rebase and plan review.
+- **Closed unmerged:** PR #3 (duplicate of #1), #30 and #31 (superseded by later consolidated work). Do not merge these branches wholesale.
+- **Merged PR branches:** all remaining PR-linked branches map to merged PRs. Because the repository uses squash merges, their original branch commits can still appear as “ahead” in a graph comparison even though their code is already in main. Use the PR merged state and diff, not ahead/behind counts alone, to decide whether changes are missing.
+- **No-PR orphan branches:** none besides Stage-env were returned. Branches associated with merged/closed PRs were retained; no automatic cleanup was performed.
+
+This completes the branch comparison that was incomplete in PM-01. Future branch review is needed only when a new branch/PR appears or the state changes.
 
 ---
 
@@ -775,8 +784,9 @@ Branches visible included `Stage-env`, `feature/avio-email-onboarding`, `build/a
 - Triggers: pull requests to `main` and manual `workflow_dispatch`.
 - Uses Bun 1.4.4 and frozen `bun.lock` install.
 - Runs TypeScript validation, regression tests and production build.
-- The Actions API query used in this audit returned no workflow runs for `main`; it did not prove the CI is disabled. A current main run/check status must be confirmed directly before release.
-- PR descriptions #28 and #33 report successful CI on their respective PR head SHAs; that historical evidence does not establish that the latest `main` HEAD passed CI.
+- The Actions API query used in the PM-01 audit returned no workflow runs for `main`; it did not prove the CI is disabled.
+- PR #39 exact head `90b69950bbf7fd77f07e43a14df36274ef0b0cb4` and PR #40 exact head `ca890345eca84e28f8ba5866a5e7727ef995bfcd` both passed TypeScript validation, regression tests and production build. PR #41/#42 were documentation-only updates and did not require application CI.
+- The latest application-code commit remains `fe612be30d683cbf50ff1d1591cdf09e2f5471df`; docs-only commits advanced main to the PM-07 repository head. No CI run was created by the documentation-only merges.
 
 ### 9.3 Test coverage limitations
 
@@ -1329,7 +1339,34 @@ Reviewed the current main implementations for the Express API entrypoint, Supaba
 - The existing Vercel Hobby commercial-use eligibility concern remains unresolved. Do not enable Analytics/Speed Insights or deploy these changes until plan eligibility and the user's commercial deployment plan are settled.
 - No branches were deleted. No feature code, dependency changes or analytics tracking was added to main.
 
-### 15.11 Change log
+
+### 15.11 PM-07 — Complete branch/PR reconciliation (18 Nov 2026)
+
+**Status: ALL 42 NON-MAIN BRANCHES COMPARED WITH MAIN. PR/BRANCH DISPOSITION COMPLETE; NO BRANCHES DELETED.**
+
+#### Comparison method and result
+
+- GitHub returned 43 branches including main, so 42 non-main branch heads were compared with main.
+- All 42 comparisons returned successfully. The PR list was then fetched directly and matched against the branch names because the generic open-PR search did not return the open Analytics/Speed Insights drafts reliably.
+- One branch has no PR: Stage-env, 0 commits ahead and 133 behind main.
+- PR #1 and #2 remain open drafts. PR #3 was closed after its change set was confirmed to duplicate #1. PR #30 and #31 remain closed/unmerged and are superseded by later merged work.
+- All other PR-linked branches correspond to merged PRs. Their source branches may still appear ahead/diverged because merges were squashed; this is not evidence that the merged code is missing.
+- No branch was deleted, renamed, or force-updated.
+
+#### Final branch disposition
+
+| Group | Branch/PR status | Action |
+|---|---|---|
+| Current source | main | Keep as source of truth |
+| Staging | Stage-env; 0 ahead / 133 behind | Retain; owner deferred staging |
+| Analytics | PR #1 open draft; PR #3 closed duplicate | Keep #1 as candidate only; do not merge before rebase and plan review |
+| Speed Insights | PR #2 open draft | Keep as separate candidate only; do not merge before rebase and plan review |
+| Superseded UI work | PR #30/#31 closed unmerged | Do not merge wholesale |
+| Merged feature/security work | All remaining PR-linked branches | Treat as merged; do not cherry-pick merely because original branch commits remain ahead in graph comparisons |
+
+The full PR-to-branch mapping is available from GitHub's PR list. No additional source-control mutation was needed beyond closing PR #3 as a duplicate in PM-06.
+
+### 15.12 Change log
 
 
 | Version | Date | Change |
@@ -1343,6 +1380,7 @@ Reviewed the current main implementations for the Express API entrypoint, Supaba
 | 1.6 | 18 Nov 2026 | Rechecked live Supabase security/performance advisors, server-only grants, public view/RPC definitions, production environment-variable names, Paystack configuration fallback logic and Vercel deployment state. |
 | 1.7 | 18 Nov 2026 | Recorded PM-05 source-level security review, merged checkout-resume and production tax fail-closed fixes (PR #39), fatal server error handling fix (PR #40), exact-SHA CI evidence and refreshed Vercel/Supabase state. |
 | 1.8 | 18 Nov 2026 | Rechecked Vercel Analytics/Speed Insights draft PRs, confirmed #1/#3 duplicate implementation, closed #3 without deleting its branch, retained #1/#2 as unmerged drafts, and updated the agent handoff. |
+| 1.9 | 18 Nov 2026 | Compared all 42 non-main branches with main, mapped every PR-linked branch to its PR disposition, identified Stage-env as the only orphan branch (133 commits behind), and completed PM-07 without deleting branches. |
 
 ---
 
@@ -1367,4 +1405,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v1.8.*
+*End of AVIO CLOUD Project Master v1.9.*
