@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 2.0 — Recovery workflow, Paystack guard and outstanding-risk remediation  
+**Version:** 2.1 — PR #44 merged and CI-verified; recovery run pending  
 **Audit snapshot:** 18 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -9,10 +9,11 @@
 **Repository HEAD at PM-06 audit:** `a81f52d2f33234e2eb01db486948abf6b5fcd7b6` (documentation-only commit after the application code baseline)  
 **Repository HEAD at PM-07 audit:** `c18759aab2eba43567c41b40bf065759c02e1fde` (documentation-only PM-06 merge)  
 **Application baseline before PR #44:** `90a7ab734c701bd17b5c6340667b6c0d8e2da99e`  
-**PR #44 head at PM-08 audit:** `4f1215a358ae4ef4f0eb586fd8c1c9153278fe41` (pending CI/merge)  
+**PR #44 head:** `10a182a3a3f4fb34b285473a4e54e340bd51e507` (merged; exact-head CI passed)  
+**Current main after PR #44:** `fe6fd2caf4327e2ef38d0da463fd884aa4a28e53`  
 **Supabase project:** `pplamrgldcnslslmhdoo` (Avio Cloud, eu-north-1)  
 **Vercel project:** `aviocloud` (Hobby plan)  
-**Status:** PM-05 application fixes are merged and CI-verified. PR #44 prepares recovery workflow hardening, isolated-only database security/index tests and Paystack key-pair validation. The revoked smoke-test token has been blanked in Vercel. PR #44 is not yet CI-verified or merged. No production database changes, payments, customer emails or deployments were performed.
+**Status:** PR #44 is merged. Exact-head CI passed TypeScript validation, regression tests, production build, backup helper syntax and workflow YAML validation. The actual backup/restore job was correctly skipped on pull requests and still awaits the five GitHub secrets. The revoked smoke-test token is blank in Vercel. No production database changes, payments, customer emails or deployments were performed.
 
 > **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
 
@@ -717,6 +718,7 @@ Some PR documentation refers to a Cloudflare edge rate-limit rule complementing 
 |---:|---|---|---|
 | #42 | Project Master v1.8 and draft PR disposition refresh | Merged 18 Nov | Records duplicate Analytics PR closure and the remaining open draft candidates. Documentation only. |
 | #41 | Project Master v1.7 and agent handoff refresh | Merged 18 Nov | Corrected the project version/header and recorded PM-05 fixes and provider state. Documentation only. |
+| #44 | Recovery workflow, Paystack key guard and isolated SQL checks | Merged 18 Nov | Exact-head CI passed. Backup job skipped on PR by design; manual/scheduled recovery run still pending required secrets. |
 | #40 | Terminate standalone server after uncaught runtime failures | Merged 18 Nov | Fatal errors are logged and the process exits rather than continuing in a potentially inconsistent state; CI passed. |
 | #39 | Harden public checkout resume and production tax fallback | Merged 18 Nov | UUID-only order resume, dedicated rate limit, bounded fields, no-store response and fail-closed production tax settings; CI passed. |
 | #38 | Live Supabase security/performance and provider audit documentation | Merged 18 Nov | Records PM-04 read-only advisor, grants and environment findings. |
@@ -1373,7 +1375,7 @@ The full PR-to-branch mapping is available from GitHub's PR list. No additional 
 
 ### 15.12 PM-08 — Recovery and outstanding-risk remediation (18 Nov 2026)
 
-**Status: PR #44 OPEN; CODE AND WORKFLOW PREPARED; NO PRODUCTION DEPLOYMENT OR SQL CHANGE.**
+**Status: PR #44 MERGED; EXACT-HEAD CI PASSED; FIRST BACKUP/RESTORE RUN PENDING. NO PRODUCTION SQL CHANGE OR DEPLOYMENT.**
 
 #### Backup and restore workflow
 
@@ -1405,7 +1407,7 @@ Before publishing the encrypted private GitHub release asset, the workflow decry
 
 #### Paystack key-pair hardening
 
-- PR #44 makes production Paystack configuration fail closed if the public key and secret key prefixes indicate different environments, or if optional `PAYSTACK_ENV` conflicts with the pair.
+- Merged PR #44 makes production Paystack configuration fail closed if the public key and secret key prefixes indicate different environments, or if optional `PAYSTACK_ENV` conflicts with the pair.
 - The admin-safe config response includes a boolean `keyPairConsistent` field and never returns key material.
 - Regression coverage checks test/test, live/live, mixed pairs, explicit environment mismatch and placeholder values.
 - Actual production key mode remains unverified because secret values were not read. No Paystack transaction was initiated. The change is not live until CI passes, PR merges and a separately authorised deployment occurs.
@@ -1444,6 +1446,7 @@ Current Supabase documentation states leaked-password protection is available on
 | 1.8 | 18 Nov 2026 | Rechecked Vercel Analytics/Speed Insights draft PRs, confirmed #1/#3 duplicate implementation, closed #3 without deleting its branch, retained #1/#2 as unmerged drafts, and updated the agent handoff. |
 | 1.9 | 18 Nov 2026 | Compared all 42 non-main branches with main, mapped every PR-linked branch to its PR disposition, identified Stage-env as the only orphan branch (133 commits behind), and completed PM-07 without deleting branches. |
 | 2.0 | 18 Nov 2026 | Prepared fail-closed encrypted backup/isolated restore workflow, Auth and Storage export/restore helpers, Paystack key-pair consistency guard, public settings least-privilege SQL test, missing FK index test, and blanked the revoked Vercel smoke token. Recorded Free-plan leaked-password protection limitation and all unverified gates. |
+| 2.1 | 18 Nov 2026 | Merged PR #44 after exact-head CI passed TypeScript validation, regression tests, production build and backup workflow validation. Clarified that the production backup/restore job was skipped on PR and awaits required repository secrets. No deployment or production SQL change. |
 
 ---
 
@@ -1451,7 +1454,7 @@ Current Supabase documentation states leaked-password protection is available on
 
 **You are working on AVIO CLOUD, not a greenfield application.** Read this master before touching code. Preserve existing architecture and UI. Verify current state rather than trusting old claims. Use the current GitHub `main` SHA as the code baseline and live Supabase/Vercel/Resend state as the runtime baseline.
 
-**Current owner direction (18 Nov 2026):** the owner has now requested remediation of the outstanding list, including resuming backup work. PR #44 prepares a required-secret encrypted database/Auth/Storage backup workflow, isolated local restore drill, public-settings security and missing-FK-index SQL tests, Paystack key-pair fail-closed validation, and disables the revoked Vercel smoke token by blanking its value. PR #44 remains pending CI/merge. The five GitHub backup secrets are not yet verified; no backup/restore run is evidenced. Production migration reconciliation and all production schema changes remain blocked until the backup workflow passes and the migration ledger is reconciled. Supabase leaked-password protection is Pro+ only according to current documentation; the project is Free, so this requires owner-approved plan upgrade. Actual Paystack key mode remains unknown; no secret values or transactions were inspected. No Vercel deployment is authorised; auto-deployment remains disabled. Public-settings and FK-index SQL patches are tested only in the isolated restore workflow, not production. PR #1/#2 remain stale open drafts; PR #3 is closed duplicate. Complete the recovery run, Auth plan decision, Paystack test-mode confirmation, browser tests and remaining storage/support/affiliate end-to-end checks before release.
+**Current owner direction (18 Nov 2026):** the owner has now requested remediation of the outstanding list, including resuming backup work. PR #44 is merged at `fe6fd2caf4327e2ef38d0da463fd884aa4a28e53`; exact-head CI passed TypeScript validation, regression tests, production build, backup script syntax and workflow YAML validation. The actual production backup/restore job was skipped on PR by design. The revoked Vercel smoke token is blank. PR #44 is merged at `fe6fd2caf4327e2ef38d0da463fd884aa4a28e53`; exact-head CI passed. The backup/restore job was skipped on PR by design and must be run manually after secrets are configured. The five GitHub backup secrets are not yet verified; no backup/restore run is evidenced. Production migration reconciliation and all production schema changes remain blocked until the backup workflow passes and the migration ledger is reconciled. Supabase leaked-password protection is Pro+ only according to current documentation; the project is Free, so this requires owner-approved plan upgrade. Actual Paystack key mode remains unknown; no secret values or transactions were inspected. No Vercel deployment is authorised; auto-deployment remains disabled. Public-settings and FK-index SQL patches are tested only in the isolated restore workflow, not production. PR #1/#2 remain stale open drafts; PR #3 is closed duplicate. Complete the recovery run, Auth plan decision, Paystack test-mode confirmation, browser tests and remaining storage/support/affiliate end-to-end checks before release.
 
 For each task:
 1. Identify the requirement/risk IDs from this document.
@@ -1468,4 +1471,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v2.0.*
+*End of AVIO CLOUD Project Master v2.1.*
