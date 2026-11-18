@@ -33,7 +33,7 @@ export function PortalBilling() {
   const [isLoading, setIsLoading] = useState(true);
   const [isCheckingOut, setIsCheckingOut] = useState<string | null>(null);
   const [checkoutNotice, setCheckoutNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-  const [activeCheckout, setActiveCheckout] = useState<{ invoice: ClientInvoice; reference: string; accessCode: string } | null>(null);
+  const [activeCheckout, setActiveCheckout] = useState<{ invoice: ClientInvoice; reference: string; accessCode: string; amountCents: number } | null>(null);
   const [isVerifyingCheckout, setIsVerifyingCheckout] = useState(false);
   const [activeTab, setActiveTab] = useState<'invoices' | 'receipts' | 'documents'>('invoices');
 
@@ -189,7 +189,11 @@ export function PortalBilling() {
       const ref = json.reference || json.session?.reference || json.session?.sessionId;
 
       if (accessCode && ref) {
-        setActiveCheckout({ invoice, reference: ref, accessCode });
+        const amountCents = Number(json.session?.amountCents);
+        if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
+          throw new Error('Paystack returned an invalid invoice amount. Please refresh your billing page and try again.');
+        }
+        setActiveCheckout({ invoice, reference: ref, accessCode, amountCents });
         setCheckoutNotice({
           type: 'success',
           message: 'Your secure checkout is ready. Complete payment in the Paystack window without leaving AVIO CLOUD.',
@@ -689,7 +693,7 @@ export function PortalBilling() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="avio-checkout-title"
-            className={`w-full max-w-lg overflow-hidden rounded-3xl border shadow-2xl ${
+            className={`w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl border shadow-2xl ${
               isDark ? 'bg-[#151518] border-[#303036] text-white' : 'bg-white border-[#E4E4E7] text-[#18181B]'
             }`}
           >
@@ -721,7 +725,7 @@ export function PortalBilling() {
                   <div>
                     <div className="text-[10px] font-mono uppercase tracking-wider opacity-50">Amount due</div>
                     <div className="mt-1 text-2xl font-bold tabular-nums">
-                      R {(Number(activeCheckout.invoice.remainingBalanceCents || 0) / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      R {(activeCheckout.amountCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
                   </div>
                   <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">ZAR · Secure</span>
