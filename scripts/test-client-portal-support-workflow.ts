@@ -43,8 +43,9 @@ includes(billingUi, 'setSelectedReceipt(payment)', 'Clients can open and print t
 assert.ok(!websiteUi.includes("navigate('/management')"), 'Client portal no longer links to the nonexistent public management route');
 includes(websiteUi, 'Request this service', 'Client portal exposes an in-portal service request action');
 includes(websiteUi, 'portal/support?service=', 'Service requests stay inside the authenticated portal');
-includes(supportUi, "getSearchParam('service')", 'Support form reads the selected service from the portal route');
+includes(supportUi, "new URLSearchParams(window.location.search).get('service')", 'Support form reads the selected service from the portal route');
 includes(supportUi, 'Service enquiry:', 'Support request is prefilled with the selected service');
+includes(supportUi, "new URLSearchParams(window.location.search).get('service')", 'Support request form reads the service query parameter');
 includes(supportUi, 'aria-pressed={isSelected}', 'Ticket selection is accessible to keyboard and assistive-technology users');
 
 includes(billingUi, '/api/portal/payments/paystack/verify', 'Billing return flow calls the authenticated Paystack verification endpoint');
