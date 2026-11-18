@@ -594,7 +594,9 @@ export function AdminBilling() {
                           ? inv.totalAmountCents / 100
                           : inv.totalAmount || 0;
                         const remainingRands =
-                          (inv.remainingBalanceCents ?? inv.totalAmountCents ?? Math.round((inv.totalAmount || 0) * 100)) / 100;
+                          inv.status === 'Paid'
+                            ? 0
+                            : (inv.remainingBalanceCents ?? inv.totalAmountCents ?? Math.round((inv.totalAmount || 0) * 100)) / 100;
 
                         return (
                           <tr
@@ -723,7 +725,9 @@ export function AdminBilling() {
                       ? inv.totalAmountCents / 100
                       : inv.totalAmount || 0;
                     const remainingRands =
-                          (inv.remainingBalanceCents ?? inv.totalAmountCents ?? Math.round((inv.totalAmount || 0) * 100)) / 100;
+                          inv.status === 'Paid'
+                            ? 0
+                            : (inv.remainingBalanceCents ?? inv.totalAmountCents ?? Math.round((inv.totalAmount || 0) * 100)) / 100;
 
                     return (
                       <div key={inv.id} className="p-4 flex flex-col gap-3">
