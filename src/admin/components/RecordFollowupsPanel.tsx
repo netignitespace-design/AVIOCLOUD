@@ -195,13 +195,8 @@ export function RecordFollowupsPanel({
             return (
               <div
                 key={fol.id || idx}
-                onClick={() => {
-                  if (!fol.id) return;
-                  setSelectedInitialAction('view');
-                  setSelectedDetailId(fol.id);
-                }}
                 className={cn(
-                  'p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer transition-colors',
+                  'p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors',
                   fol.isOverdue
                     ? 'border-rose-500/35 bg-rose-500/5 hover:bg-rose-500/10'
                     : isClosed
