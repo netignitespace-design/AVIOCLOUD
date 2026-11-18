@@ -6,7 +6,7 @@ import { dbManager } from './db.js';
 import { getSupabaseAdmin, getSupabaseClient, isSupabaseConfigured, isSupabasePrivilegedConfigured } from './supabase.js';
 import { listPublicServicePackagesFromSupabase } from './packagesService.js';
 import { getPublicTaxSettingsFromSupabase } from './companySettingsService.js';
-import { contactLimiter, designLimiter, managementLimiter, affiliateTrackingLimiter } from './rateLimiter.js';
+import { contactLimiter, designLimiter, managementLimiter, affiliateTrackingLimiter, checkoutResumeLimiter } from './rateLimiter.js';
 import {
   recordAffiliateReferralInSupabase,
   trackAffiliateClickInSupabase,
@@ -1483,7 +1483,8 @@ export function createExpressApp() {
   });
 
   // GET /api/services/checkout-order/:orderId: Resume abandoned checkout by order ID
-  app.get('/api/services/checkout-order/:orderId', async (req, res) => {
+  app.get('/api/services/checkout-order/:orderId', checkoutResumeLimiter, async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
     try {
       const { orderId } = req.params;
       if (!orderId) {
@@ -1497,28 +1498,16 @@ export function createExpressApp() {
         let sbOrder: any = null;
         let sbInvoice: any = null;
 
-        if (isValidUuid(cleanOrderId)) {
-          const { data } = await supabaseAdmin
-            .from('direct_orders')
-            .select('*')
-            .eq('id', cleanOrderId)
-            .maybeSingle();
-          if (data) sbOrder = data;
-        } else {
-          const { data: invByMeta } = await supabaseAdmin
-            .from('invoices')
-            .select('id, order_id')
-            .contains('metadata', { orderNumber: cleanOrderId })
-            .maybeSingle();
-          if (invByMeta?.order_id) {
-            const { data } = await supabaseAdmin
-              .from('direct_orders')
-              .select('*')
-              .eq('id', invByMeta.order_id)
-              .maybeSingle();
-            if (data) sbOrder = data;
-          }
+        if (!isValidUuid(cleanOrderId)) {
+          return res.status(404).json({ success: false, error: 'Order not found.' });
         }
+
+        const { data } = await supabaseAdmin
+          .from('direct_orders')
+          .select('id, package_id, package_name, package_price_cents, total_amount_cents, total_cents, contact_name, contact_email, contact_phone, business_name, website_url, status, invoice_id')
+          .eq('id', cleanOrderId)
+          .maybeSingle();
+        if (data) sbOrder = data;
 
         if (!sbOrder) {
           return res.status(404).json({ success: false, error: 'Order not found.' });
@@ -1568,7 +1557,7 @@ export function createExpressApp() {
         });
       }
 
-      const dbOrder = dbManager.getDirectOrders().find((o) => o.id === cleanOrderId || o.orderNumber === cleanOrderId);
+      const dbOrder = dbManager.getDirectOrders().find((o) => o.id === cleanOrderId);
       const invoice = dbOrder
         ? dbManager.getAllInvoices().find((i: any) => i.id === dbOrder.invoiceId) || null
         : null;
