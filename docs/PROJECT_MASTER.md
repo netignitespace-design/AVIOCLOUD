@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 2.9 — portal remediation branch and validation status recorded  
+**Version:** 3.0 — portal remediation complete in source; CI passed; merge and preview deployment authorised  
 **Audit snapshot:** 19 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -11,10 +11,11 @@
 **Repository HEAD after PR #45:** `15665796b8782ae07385c9328e58e678a504ee73` (documentation-only)  
 **Application baseline before PR #44:** `90a7ab734c701bd17b5c6340667b6c0d8e2da99e`  
 **PR #44 head:** `10a182a3a3f4fb34b285473a4e54e340bd51e507` (merged; exact-head CI passed)  
-**Current main after PR #50:** `511dba7b033f014e173cebfaf330f1e3427a4126` (documentation-only handoff refresh)  
+**Main baseline before PR #52:** `8f6030abc533d70ab24500036c1384d3db362b0e` (PR #52 base)  
+**PR #52 final head before merge:** `17ca26804a1f3c1b8447a508fe79a0f0f94a8cb8` (CI run #226 passed; merge authorised)  
 **Supabase project:** `pplamrgldcnslslmhdoo` (Avio Cloud, eu-north-1)  
 **Vercel project:** `aviocloud` (Hobby plan)  
-**Status:** PR #44–#50 are merged. PR #48 aligned repository source filenames for all remote versions 0014–0024 and PM-08/09; PR #49 recorded production log evidence for legacy migration 0013; PR #50 refreshed the handoff. The live 0001–0013 history repair is now explicitly deferred by the owner and must not be attempted until re-authorised. PM-08/09 remain applied and verified. Backup work remains paused; no GitHub backup secrets were added. Secret values were not read or decrypted in this audit. No production SQL, payment, customer email or Vercel deployment was initiated.
+**Status:** PRs #44–#50 are merged. PR #52 contains the portal remediation and authentication-page design consolidation; exact-head CI #226 passed on `17ca26804a1f3c1b8447a508fe79a0f0f94a8cb8`. Owner has authorised merge and exactly one Vercel preview deployment for visual review; this is not production release approval. `vercel.json` Git deployment automation remains disabled. The live 0001–0013 history repair remains deferred and must not be attempted until re-authorised. PM-08/09 remain applied and verified. Backup work remains paused; the encrypted backup/restore job is skipped and no backup was performed. Secret values were not read or decrypted. No production SQL, payment, customer email or invitation was initiated.
 
 > **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
 
@@ -66,7 +67,7 @@ AVIO CLOUD is a South African digital services business and operating platform. 
 
 ### 1.2 Current overall assessment
 
-**Assessment: substantial product implementation exists, but production release readiness is not yet established.** The current repository main is `511dba7` (documentation-only after PR #50); the latest READY Vercel production deployment remains `814c98e`, so current source changes are not live. The live Supabase project is healthy and current advisor checks returned no health lints. The remaining security warnings have been reviewed: five no-policy tables are server-only by grants, and the four authenticated `SECURITY DEFINER` helpers are caller-bound role helpers with pinned search paths and no `anon` execution. Leaked-password protection remains disabled under the user's no-upgrade decision. Payment, client-isolation, affiliate, storage and email workflows still need controlled end-to-end verification. Migration repair, backup work and deployment are explicitly deferred.
+**Assessment: substantial product implementation exists, but production release readiness is not yet established.** PR #52 has passed exact-head CI and is authorised for merge. One preview deployment is authorised after merge for owner visual review. The latest READY Vercel production deployment observed before this release remains `814c98e`; production release remains gated by the broader checklist. The live Supabase project is healthy and current advisor checks returned no health lints. The remaining security warnings have been reviewed: five no-policy tables are server-only by grants, and the four authenticated `SECURITY DEFINER` helpers are caller-bound role helpers with pinned search paths and no `anon` execution. Leaked-password protection remains disabled under the user's no-upgrade decision. Payment, client-isolation, affiliate, storage and email workflows still need controlled end-to-end verification. Migration repair, backup work and deployment are explicitly deferred.
 
 ### 1.3 Highest-impact findings
 
@@ -91,7 +92,7 @@ AVIO CLOUD is a South African digital services business and operating platform. 
 
 ### 1.4 Release recommendation
 
-Do not deploy the current `main` to Vercel yet. Do not push or apply database migrations yet. First complete the P0/P1 work in the roadmap: reconcile migration history; resolve or formally accept the security exposure model; verify the Paystack environment contract; verify backup and encryption-key recoverability; then execute controlled end-to-end smoke tests against a safe test configuration. Deployment remains owner-authorised only.
+Do not deploy to production yet. The owner has authorised one preview deployment of the merged portal remediation for visual review only. Do not apply database migrations or run migration-history repair. Production remains gated by the migration-history decision, Paystack environment verification, backup/encryption-key recoverability decision, controlled end-to-end smoke tests and formal Go/No-Go.
 
 ---
 
@@ -868,11 +869,12 @@ Status at baseline: **NOT STARTED** unless explicitly marked otherwise. “In so
 | DOC-01 | Verify private documents and ticket attachment access | P1 | QA + Security | OPEN | Cross-client object access tests |
 | OPS-01 | Verify Vercel Cron and backup workflow | P0/P1 | Operations Lead | OPEN | Recent cron/backup run and restore drill |
 | OPS-02 | Verify Cloudflare edge protection | P1 | Security Lead | UNKNOWN | Rule inventory and rate-limit test matrix |
-| QA-01 | Run full CI suite at exact approved main SHA | P0 | Developer | OPEN | CI pass on exact SHA |
-| QA-02 | Browser smoke test: public, admin, client and affiliate | P0 | QA | OPEN | Screenshot/video/checklist and error log |
+| QA-01 | Run full CI suite at exact approved source SHA | P0 | Developer | PASSED for PR #52 head | GitHub Actions #226 exact-head CI passed TypeScript, regression tests and production build; rerun after merge only if main changes |
+| QA-02 | Browser smoke test: public, admin, client and affiliate | P0 | QA | PARTIAL / OWNER REVIEW PENDING | Preview deployment to be inspected by owner; automated browser tooling unavailable in this work session |
 | REL-01 | Build release checklist and rollback plan | P0 | Project Lead + Operations | OPEN | Signed release checklist |
-| REL-02 | Deploy approved release to Vercel | P0 | Owner authorisation required | NOT AUTHORISED | Explicit approval + READY production deployment |
-| REL-03 | Post-deploy smoke test and sign-off | P0 | QA + Owner | BLOCKED until REL-02 | Production smoke test report |
+| REL-02 | Deploy approved release to Vercel production | P0 | Owner authorisation required | NOT AUTHORISED | Separate production approval + READY production deployment |
+| REL-03 | Post-deploy production smoke test and sign-off | P0 | QA + Owner | BLOCKED until REL-02 | Production smoke test report |
+| REL-04 | Create one preview deployment after PR #52 merge for owner visual review | P1 | Project Lead | AUTHORISED | Exactly one READY preview deployment from merged main SHA; no production aliases or promotion |
 
 ### 11.1 Phase gates
 
@@ -959,6 +961,7 @@ Status at baseline: **NOT STARTED** unless explicitly marked otherwise. “In so
 | DEC-009 | No Vercel deployment yet | Active | Deployment only after explicit owner authorisation |
 | DEC-010 | Skip staging for current release preparation | Active, risk acknowledged | Revisit only if a meaningful safety gap requires staging |
 | DEC-011 | Do not blindly merge draft branches | Active | Inspect commit/file diffs; salvage selectively |
+| DEC-012 | Owner authorises PR #52 merge and one Vercel preview deployment for visual review; no production release | Active, scoped to PR #52 | Do not promote, alias to production or deploy any further build without new approval |
 
 ---
 
@@ -1623,7 +1626,7 @@ No application-code or production SQL fix was justified by the reviewed evidence
 **Baseline:** GitHub `main` at `8f6030abc533d70ab24500036c1384d3db362b0e`.  
 **Working branch:** `fix/portal-remediation-2026-11-19`.  
 **Review:** [Draft PR #52](https://github.com/netignitespace-design/AVIOCLOUD/pull/52).  
-**State:** source changes committed on the isolated branch; not merged, not deployed, not browser verified.
+**State:** source changes complete on isolated branch; exact-head CI passed; owner authorised merge and one preview deployment. Browser visual verification remains pending.
 
 ### Source remediation
 
@@ -1639,25 +1642,25 @@ The following audit findings have targeted source changes in PR #52:
 - **DEF-09 — keyboard interaction:** dashboard navigation rows support keyboard activation. Client rows and follow-up cards no longer rely on clickable non-semantic containers; explicit Profile/Manage actions remain available.
 - **DEF-10 — small UI corrections:** services breadcrumb added, linked-record text contrast improved, and the embedded Paystack modal prevents dismissal while verification is running.
 
-**DEF-05 — auth-page design fragmentation is PARTIALLY ADDRESSED.** The shared password visibility control now uses the AVIO accent focus indicator. The broader visual migration of Login, Reset Password, Affiliate Activation, Pending Activation and Access Denied pages remains deferred until browser visual QA can be performed safely. Do not treat the auth-page design system as fully consolidated.
+**DEF-05 — auth-page design fragmentation is ADDRESSED IN SOURCE.** Login, Reset Password, Affiliate Activation, Pending Activation and Access Denied now use a shared, scoped monochrome authentication surface with light/dark variants, neutral controls and restrained AVIO orange focus accents. The PasswordInput visibility control uses the AVIO accent. CSS is scoped to `.auth-page` and `.auth-card`; public marketing pages are not targeted. Visual correctness still needs browser review.
 
 ### Validation and release status
 
 - A new `scripts/test-portal-remediation.ts` regression check was added to the existing `bun run test` chain.
-- Exact-head GitHub Actions CI run [#220](https://github.com/netignitespace-design/AVIOCLOUD/actions/runs/44419947447) for SHA `33b99c20e2a2a0751e31b488107976bc581227c5` completed successfully: dependency installation, TypeScript validation, the full regression suite (including the new remediation checks) and the production Vite build all passed.
-- Backup workflow run [#20](https://github.com/netignitespace-design/AVIOCLOUD/actions/runs/44419947414) completed its validation job; the encrypted backup/restore job was **skipped**. No backup was performed.
+- Exact-head GitHub Actions CI run [#226](https://github.com/netignitespace-design/AVIOCLOUD/actions/runs/44422029024) for SHA `17ca26804a1f3c1b8447a508fe79a0f0f94a8cb8` completed successfully: dependency installation, TypeScript validation, full regression suite (including financial, auth, accessibility, and scoped auth-design checks) and production Vite build all passed.
+- Latest backup workflow run [#26](https://github.com/netignitespace-design/AVIOCLOUD/actions/runs/44422029025) completed validation; encrypted backup/restore was **skipped**. No backup was performed.
 - No browser/Playwright visual verification was performed.
 - No Supabase schema, data, RLS, grants, Auth settings or Storage changes were made.
 - No migrations, backups, secret reads, provider setting changes, customer emails, invitations, payments, refunds or payouts were performed.
-- No Vercel deployment, promotion, rollback or configuration change was performed. The PR remains draft and unmerged.
+- `vercel.json` confirms Git deployment automation remains disabled. No deployment, promotion, rollback or Vercel configuration change has yet been performed. Owner has authorised exactly one preview deployment after merge; production remains unauthorised.
 
 ### Next required steps
 
-1. Obtain an exact-head CI run for PR #52 and fix any failures.
-2. Review the final diff for financial and auth regressions.
-3. Perform browser QA at mobile, tablet and desktop widths in both themes.
-4. Complete the auth-page visual consolidation only after the browser review establishes the desired safe scope.
-5. Keep deployment blocked until the owner explicitly authorises release.
+1. Recheck PR #52 head, base SHA and exact-head CI #226 before merge.
+2. Merge PR #52 without changing production database/provider configuration.
+3. Create exactly one Vercel preview deployment from the merged main SHA; do not assign production aliases or promote.
+4. Give the preview URL to the owner for visual review at mobile, tablet and desktop widths in both themes.
+5. Keep production deployment blocked pending the separate release checklist and explicit production approval.
 
 ---
 
@@ -1665,7 +1668,7 @@ The following audit findings have targeted source changes in PR #52:
 
 **You are working on AVIO CLOUD, not a greenfield application.** Read this master before touching code. Preserve existing architecture and UI. Verify current state rather than trusting old claims. Use the current GitHub `main` SHA as the code baseline and live Supabase/Vercel/Resend state as the runtime baseline.
 
-**Current owner direction (18 Nov 2026):** no plan upgrades; backups remain paused; keys remain in Vercel only; no Vercel deployment without explicit approval. PM-08/09 were owner-authorised, applied and verified. PRs #48–#50 are merged; current main at the 19 Nov 2026 remediation baseline is `8f6030abc533d70ab24500036c1384d3db362b0e`. Draft PR #52 contains code-only portal remediation and remains unmerged/unverified; see Section 15.12. Legacy 0001–0013 objects and the successful 0013 production log executions are evidenced, but the owner has explicitly deferred the history-only CLI repair. Do not run `supabase migration repair`, `db push`, `migration up`, reset, replay legacy SQL or write directly to migration history until the owner re-authorises. All 0014–0024 and PM-08/09 source filenames align with the live ledger. PM-11 reviewed the four authenticated SECURITY DEFINER helpers: their caller checks, pinned search paths and anon-denied grants are intentional; do not blanket-revoke. Five RLS/no-policy tables are confirmed server-only by grants. Client document policies are private and ownership-scoped; the private ticket-attachments bucket is not yet used by the application. The Paystack, outbox and auth source paths contain key controls but still require controlled end-to-end tests. No secret values were read. A Vercel metadata comment about an ENCRYPTION_SECRET copy in Supabase Vault is unverified and conflicts with the owner direction; do not inspect or modify either secret store without clarification. PR #1/#2 remain stale drafts; #3 is closed duplicate. Continue safe source audits and local fixes; never deploy without approval.
+**Current owner direction (19 Nov 2026):** no plan upgrades; backups remain paused; keys remain in Vercel only. PRs #48–#50 are merged. PR #52 contains complete source remediation including auth-page design consolidation; exact-head CI #226 passed. The owner authorised merge and exactly one Vercel preview deployment for visual review; this does not authorise production promotion/deployment. `vercel.json` Git auto-deploy remains disabled. Legacy 0001–0013 objects and the successful 0013 production log executions are evidenced, but the owner has explicitly deferred the history-only CLI repair. Do not run `supabase migration repair`, `db push`, `migration up`, reset, replay legacy SQL or write directly to migration history until the owner re-authorises. All 0014–0024 and PM-08/09 source filenames align with the live ledger. PM-11 reviewed the four authenticated SECURITY DEFINER helpers: their caller checks, pinned search paths and anon-denied grants are intentional; do not blanket-revoke. Five RLS/no-policy tables are confirmed server-only by grants. Client document policies are private and ownership-scoped; the private ticket-attachments bucket is not yet used by the application. The Paystack, outbox and auth source paths contain key controls but still require controlled end-to-end tests. No secret values were read. A Vercel metadata comment about an ENCRYPTION_SECRET copy in Supabase Vault is unverified and conflicts with the owner direction; do not inspect or modify either secret store without clarification. PR #1/#2 remain stale drafts; #3 is closed duplicate. Continue safe source audits and local fixes; never deploy beyond the single owner-authorised preview without new approval.
 
 For each task:
 1. Identify the requirement/risk IDs from this document.
@@ -1682,4 +1685,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v2.9.*
+*End of AVIO CLOUD Project Master v3.0.*
