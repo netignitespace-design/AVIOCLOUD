@@ -43,6 +43,8 @@ import {
   getClientTicketFromSupabase,
   createTicketInSupabase,
   addTicketReplyInSupabase,
+  updateSupportTicketStatusInSupabase,
+  updateClientProfileInSupabase,
   getClientWebsitesFromSupabase,
   getClientManagementServicesFromSupabase,
   getClientInvoicesFromSupabase,
@@ -911,20 +913,47 @@ portalRouter.post('/auth/change-password', requirePortalAuth, async (req: Authen
   return handleChangePasswordRequest(req, res);
 });
 
-portalRouter.post('/auth/profile', requirePortalAuth, (req: AuthenticatedRequest, res: Response) => {
+portalRouter.post('/auth/profile', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { fullName, businessName, phone, notificationsEnabled } = req.body || {};
-    const updatedUser = dbManager.updateProfile(req.clientUser!.id, {
-      fullName,
-      businessName,
-      phone,
-      notificationsEnabled,
-    });
+    if (fullName !== undefined && (typeof fullName !== 'string' || !fullName.trim() || fullName.trim().length > 120)) {
+      return res.status(400).json({ success: false, error: 'Enter a valid full name (maximum 120 characters).' });
+    }
+    if (businessName !== undefined && (typeof businessName !== 'string' || businessName.trim().length > 180)) {
+      return res.status(400).json({ success: false, error: 'Business name must be 180 characters or fewer.' });
+    }
+    if (phone !== undefined && (typeof phone !== 'string' || phone.trim().length > 40)) {
+      return res.status(400).json({ success: false, error: 'Phone number must be 40 characters or fewer.' });
+    }
+    if (notificationsEnabled !== undefined) {
+      const keys = ['projectMilestones', 'supportReplies', 'invoices', 'maintenanceNotices'];
+      if (!notificationsEnabled || keys.some((key) => typeof notificationsEnabled[key] !== 'boolean')) {
+        return res.status(400).json({ success: false, error: 'Notification preferences are invalid.' });
+      }
+    }
 
+    const updates = { fullName, businessName, phone, notificationsEnabled };
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const clientId = getTargetClientId(req.clientUser!);
+      const updatedProfile = await updateClientProfileInSupabase(supabase, clientId, updates);
+      if (!updatedProfile) {
+        return res.status(404).json({ success: false, error: 'Client profile not found.' });
+      }
+      const updatedUser = {
+        ...req.clientUser!,
+        fullName: updatedProfile.contact_name || req.clientUser!.fullName,
+        businessName: updatedProfile.business_name || req.clientUser!.businessName,
+        phone: updatedProfile.phone || '',
+        notificationsEnabled: updatedProfile.metadata?.notificationsEnabled || req.clientUser!.notificationsEnabled,
+      };
+      return res.status(200).json({ success: true, user: updatedUser });
+    }
+
+    const updatedUser = dbManager.updateProfile(req.clientUser!.id, updates);
     if (!updatedUser) {
       return res.status(404).json({ success: false, error: 'User profile not found.' });
     }
-
     return res.status(200).json({ success: true, user: updatedUser });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error updating profile.' });
@@ -3565,6 +3594,35 @@ portalRouter.post('/admin/tickets/:id/reply', requirePortalAuth, requireAdminAut
   } catch (err: any) {
     const status = typeof err?.statusCode === 'number' ? err.statusCode : 500;
     return res.status(status).json({ success: false, error: err.message || 'Error replying to ticket.' });
+  }
+});
+
+portalRouter.patch('/admin/tickets/:id/status', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const allowedStatuses = new Set(['open', 'in_progress', 'waiting_on_client', 'resolved', 'closed']);
+    const status = String(req.body?.status || '').trim().toLowerCase();
+    if (!allowedStatuses.has(status)) {
+      return res.status(400).json({ success: false, error: 'Choose a valid support ticket status.' });
+    }
+
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const ticket = await updateSupportTicketStatusInSupabase(
+        supabase,
+        req.params.id,
+        status as 'open' | 'in_progress' | 'waiting_on_client' | 'resolved' | 'closed'
+      );
+      return res.status(200).json({ success: true, ticket });
+    }
+
+    const result = dbManager.updateTicketStatus(
+      req.params.id,
+      status as 'open' | 'in_progress' | 'waiting_on_client' | 'resolved' | 'closed'
+    );
+    if (!result.success) return res.status(404).json({ success: false, error: result.error });
+    return res.status(200).json({ success: true, ticket: result.ticket });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error updating support ticket status.');
   }
 });
 
