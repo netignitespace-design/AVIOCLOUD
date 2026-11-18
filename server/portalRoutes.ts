@@ -1154,7 +1154,7 @@ portalRouter.get('/dashboard/bootstrap', requirePortalAuth, requireActiveClientA
       const notifications = dbManager.getNotifications(clientId);
       const activities = dbManager.getActivities(clientId);
       const activeProjects = clientProjects.filter((p) => p.stage !== 'Completed');
-      const openTickets = tickets.filter((t) => t.status !== 'Completed');
+      const openTickets = tickets.filter((t) => t.status !== 'resolved' && t.status !== 'closed');
       const outstandingInvoices = invoices.filter((i) => (i.remainingBalanceCents || 0) > 0);
       const outstandingTotalCents = outstandingInvoices.reduce((sum, inv) => sum + (inv.remainingBalanceCents || 0), 0);
       const pendingDeliverables: Array<{ projectId: string; projectTitle: string; deliverableId: string; deliverableTitle: string; submittedAt: string }> = [];
@@ -1391,8 +1391,8 @@ portalRouter.post('/tickets', requirePortalAuth, requireActiveClientAuth, async 
     }
 
     const newTicket = dbManager.createTicket(req.clientUser!.id, req.clientUser!.fullName, {
-      category,
-      priority,
+      category: category as 'general' | 'technical' | 'billing' | 'domain' | 'urgent',
+      priority: priority as 'low' | 'medium' | 'high' | 'critical',
       subject,
       description,
     });
