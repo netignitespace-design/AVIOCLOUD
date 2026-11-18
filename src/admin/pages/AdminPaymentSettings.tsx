@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 
 interface PaystackAdminConfig {
+  managedExternally?: boolean;
   environment: 'test' | 'live';
   enabled: boolean;
   status?: 'connected' | 'not_configured' | 'error' | 'disconnected';
@@ -104,6 +105,10 @@ export function AdminPaymentSettings() {
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token) return;
+    if (config?.managedExternally) {
+      setFeedback({ type: 'error', message: 'Hosted Paystack settings are managed through Vercel environment variables.' });
+      return;
+    }
 
     try {
       setIsSaving(true);
@@ -183,7 +188,7 @@ export function AdminPaymentSettings() {
   };
 
   const handleDisconnect = async () => {
-    if (!token) return;
+    if (!token || config?.managedExternally) return;
     try {
       setIsDisconnecting(true);
       const res = await fetch('/api/portal/admin/settings/paystack/disconnect', {
@@ -260,6 +265,13 @@ export function AdminPaymentSettings() {
         </div>
       )}
 
+      {config?.managedExternally && (
+        <div className="p-4 rounded-xl border border-sky-500/25 bg-sky-500/5 text-xs leading-relaxed">
+          <div className="font-semibold mb-1">Production configuration is managed externally</div>
+          Paystack keys and gateway enablement are read from deployment environment variables. This portal is read-only on hosted deployments because filesystem changes do not persist. Update PAYSTACK_PUBLIC_KEY, PAYSTACK_SECRET_KEY, PAYSTACK_WEBHOOK_SECRET, PAYSTACK_ENV and PAYSTACK_ENABLED in Vercel instead.
+        </div>
+      )}
+
       {/* Gateway Overview Card */}
       <div
         className={`p-6 rounded-2xl border flex flex-col gap-5 ${
@@ -304,7 +316,7 @@ export function AdminPaymentSettings() {
               <span>Test API</span>
             </button>
 
-            {isConnected && (
+            {isConnected && !config?.managedExternally && (
               <button
                 type="button"
                 onClick={() => setShowDisconnectModal(true)}
@@ -363,6 +375,7 @@ export function AdminPaymentSettings() {
 
       {/* Configuration Form */}
       <form onSubmit={handleSaveSettings} className="flex flex-col gap-6">
+        <fieldset disabled={Boolean(config?.managedExternally)} className="contents">
         {/* Credential Inputs */}
         <div
           className={`p-6 rounded-2xl border flex flex-col gap-5 ${
@@ -536,7 +549,7 @@ export function AdminPaymentSettings() {
         <div className="flex items-center justify-end gap-3 pt-2">
           <button
             type="submit"
-            disabled={isSaving}
+            disabled={isSaving || Boolean(config?.managedExternally)}
             className="px-6 py-2.5 rounded-xl font-semibold bg-[#171717] dark:bg-[#F5F5F5] text-white dark:text-black text-xs uppercase tracking-wider flex items-center gap-2 transition-colors disabled:opacity-50 shadow-xs cursor-pointer"
           >
             {isSaving ? (
@@ -552,6 +565,7 @@ export function AdminPaymentSettings() {
             )}
           </button>
         </div>
+        </fieldset>
       </form>
 
       {/* Disconnect Confirmation Modal */}
