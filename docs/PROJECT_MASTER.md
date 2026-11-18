@@ -67,13 +67,13 @@ AVIO CLOUD is a South African digital services business and operating platform. 
 
 ### 1.2 Current overall assessment
 
-**Assessment: the PR #52 portal remediation is now deployed to production; full production readiness remains unverified.** PR #52 has passed exact-head CI and is authorised for merge. One preview deployment is authorised after merge for owner visual review. The latest READY Vercel production deployment is `dpl_73wjgfqyq7BVBFUomhHPaW2e7asD` from commit `b56b976`; production functionality and integrations still require controlled verification. The live Supabase project is healthy and current advisor checks returned no health lints. The remaining security warnings have been reviewed: five no-policy tables are server-only by grants, and the four authenticated `SECURITY DEFINER` helpers are caller-bound role helpers with pinned search paths and no `anon` execution. Leaked-password protection remains disabled under the user's no-upgrade decision. Payment, client-isolation, affiliate, storage and email workflows still need controlled end-to-end verification. Migration repair, backup work and deployment are explicitly deferred.
+**Assessment: the PR #52 portal remediation is now deployed to production; full production readiness remains unverified.** PR #52 has passed exact-head CI and is authorised for merge. One preview deployment is authorised after merge for owner visual review. The latest READY Vercel production deployment is `dpl_73wjgfqyq7BVBFUomhHPaW2e7asD` from commit `b56b976`; production functionality and integrations still require controlled verification. The live Supabase project is healthy and current advisor checks returned no health lints. The remaining security warnings have been reviewed: five no-policy tables are server-only by grants, and the four authenticated `SECURITY DEFINER` helpers are caller-bound role helpers with pinned search paths and no `anon` execution. Leaked-password protection remains disabled under the user's no-upgrade decision. Payment, client-isolation, affiliate, storage and email workflows still need controlled end-to-end verification. Legacy migration-history repair and backup work remain deferred; the portal remediation production deployment is complete.
 
 ### 1.3 Highest-impact findings
 
 | ID | Finding | Severity | Evidence / implication |
 |---|---|---|---|
-| AUD-001 | GitHub `main` is newer than the latest READY Vercel production deployment observed | BLOCKER | Current `main` is `511dba7` after documentation-only PR #50; latest READY production deployment remains `814c98e`. A later production-target attempt for `1d97c18` is CANCELED. The current source is not release-verified or deployed. |
+| AUD-001 | GitHub `main` and production deployment are not identical due to docs-only updates after the app release SHA | INFO | Portal remediation app commit `b56b976` is deployed and READY as `dpl_73wjgfqyq7BVBFUomhHPaW2e7asD`; documentation-only commits followed on `main`. Git auto-deploy remains intentionally disabled. |
 | AUD-002 | Legacy Supabase migration history 0001–0013 is not recorded in the remote ledger | DEFERRED BY OWNER | The repository filenames for all 14 remote records (0014–0024 and PM-08/09) now match the live ledger. Legacy 0001–0013 objects and 0013 execution logs are evidenced, but their remote history rows are absent. Owner explicitly deferred the history-only CLI repair; do not attempt it until the owner re-authorises. Never replay the legacy SQL. |
 | AUD-003 | Two public settings views previously ran with owner privileges | RESOLVED IN DATABASE | PM-08 applied: both views now use `security_invoker`, anon receives only the projected base-table columns and id=1 row policies, and authenticated view access is revoked. Verified both views remain readable as anon. |
 | AUD-004 | `get_effective_tax_policy(date)` was executable by `PUBLIC`, `anon` and `authenticated` | RESOLVED IN DATABASE | PM-08 revokes execution from PUBLIC, anon and authenticated, retaining service_role only. Verified anon/authenticated cannot execute and service_role can. |
@@ -874,7 +874,7 @@ Status at baseline: **NOT STARTED** unless explicitly marked otherwise. “In so
 | REL-01 | Build release checklist and rollback plan | P0 | Project Lead + Operations | OPEN | Signed release checklist |
 | REL-02 | Deploy approved release to Vercel production | P0 | Owner authorisation required | NOT AUTHORISED | Separate production approval + READY production deployment |
 | REL-03 | Post-deploy production smoke test and sign-off | P0 | QA + Owner | BLOCKED until REL-02 | Production smoke test report |
-| REL-04 | Create one preview deployment after PR #52 merge for owner visual review | P1 | Project Lead | BLOCKED — VERCEL IGNORED BUILD STEP | First attempt cancelled before build because Ignored Build Step returned exit 0; obtain approval for a temporary one-deployment override and restore it immediately afterward |
+| REL-04 | Create one preview deployment after PR #52 merge for owner visual review | P1 | Project Lead | COMPLETE | Preview `dpl_8apHgRLfA1kTFjzX2dJTWsBEpw8W` reached READY; initial SSO protection applies to non-custom domains |
 
 ### 11.1 Phase gates
 
@@ -958,10 +958,10 @@ Status at baseline: **NOT STARTED** unless explicitly marked otherwise. “In so
 | DEC-006 | Paystack is gateway for hosted checkout | Active | No live payment test during development audit |
 | DEC-007 | Existing UI/UX should be preserved | Active | Targeted functional fixes preferred over redesign |
 | DEC-008 | Respect Vercel Hobby/Supabase Free constraints | Active | No paid upgrade or new recurring service without approval |
-| DEC-009 | No Vercel deployment yet | Active | Deployment only after explicit owner authorisation |
+| DEC-009 | No Vercel deployment without owner authorisation | Active | Production deployment requires a new explicit owner instruction for each release |
 | DEC-010 | Skip staging for current release preparation | Active, risk acknowledged | Revisit only if a meaningful safety gap requires staging |
 | DEC-011 | Do not blindly merge draft branches | Active | Inspect commit/file diffs; salvage selectively |
-| DEC-012 | Owner authorised PR #52 merge and one Vercel preview deployment for visual review; no production release | Merge complete; preview attempt cancelled by Ignored Build Step | Temporary project-setting override to enable one preview and immediate restoration requires explicit approval; no production promotion/deployment |
+| DEC-012 | Owner authorised PR #52 merge, one preview and production deployment | PR #52 merged; preview and production deployments READY | Production deployment `dpl_73wjgfqyq7BVBFUomhHPaW2e7asD` serves the verified custom domains; no further deployment without new explicit approval |
 
 ---
 
@@ -1654,17 +1654,17 @@ The following audit findings have targeted source changes in PR #52:
 - Initial Vercel runtime scan (15-minute window, errors/fatal/warnings) returned no log records. This is not proof of zero client-side errors or successful user journeys.
 - No browser/Playwright visual verification or authenticated end-to-end workflow verification was performed.
 - No Supabase schema, data, RLS, grants, Auth settings or Storage changes were made.
-- No migrations, backups, secret reads, provider setting changes, customer emails, invitations, payments, refunds or payouts were performed.
-- `vercel.json` confirms Git deployment automation remains disabled. Initial preview `dpl_F3ZPiWgSmvWeFG6VtDXQLEPy7nSK` was cancelled before build. With explicit owner approval, the Ignored Build Step was temporarily changed to `exit 1`, exactly one replacement preview `dpl_8apHgRLfA1kTFjzX2dJTWsBEpw8W` was built and reached `READY`, and the original `exit 0` setting was restored. No production alias or promotion was assigned. Production remains unauthorised.
+- No migrations, backups, secret reads, customer emails, invitations, payments, refunds or payouts were performed. The Vercel Ignored Build Step setting was temporarily overridden for the production build and restored immediately.
+- `vercel.json` confirms Git deployment automation remains disabled. Initial preview `dpl_F3ZPiWgSmvWeFG6VtDXQLEPy7nSK` was cancelled before build. Preview `dpl_8apHgRLfA1kTFjzX2dJTWsBEpw8W` and production deployment `dpl_73wjgfqyq7BVBFUomhHPaW2e7asD` both reached `READY`; production aliases were assigned to `www.aviocloud.space`, `aviocloud.space` and `aviocloud.vercel.app`. The original Ignored Build Step `exit 0` setting was restored after deployment creation. No further production deployment is authorised without a new instruction.
 
 ### Next required steps
 
-1. Recheck PR #52 head, base SHA and exact-head CI #226 before merge.
-2. Merge PR #52 without changing production database/provider configuration.
-3. Owner to visually review the READY preview at mobile, tablet and desktop widths in both themes.
-4. Preview environment inventory (decryption disabled) showed the configured application variables target production only; no preview-target variables were present. The preview is therefore for visual review only and may not authenticate or connect to Supabase/Paystack/Resend. Do not copy production secrets into Preview.
-5. Vercel SSO protection is enabled for non-custom domains; the preview URL may require the owner's Vercel/team sign-in.
-6. Do not perform further production deployments without a new explicit instruction. Continue controlled production smoke tests and monitor runtime logs; do not run real charges, customer emails or invitations.
+1. Owner to verify the live custom production domain and report any portal access errors.
+2. Run controlled smoke tests for public enquiry, admin login, client invitation/login, affiliate access, billing display and navigation.
+3. Keep migration-history repair and backups deferred until separately authorised; do not run production SQL or schema changes as part of portal smoke testing.
+4. Preview environment inventory (decryption disabled) showed no preview-target application variables; preview remains visual-only. Do not copy production secrets into Preview.
+5. Initial runtime scan returned no error/fatal/warning log records; continue monitoring after real user traffic. No browser or authenticated end-to-end test has yet been completed.
+6. Do not perform another production deployment, promotion or rollback without a new explicit instruction.
 
 ---
 
@@ -1672,7 +1672,7 @@ The following audit findings have targeted source changes in PR #52:
 
 **You are working on AVIO CLOUD, not a greenfield application.** Read this master before touching code. Preserve existing architecture and UI. Verify current state rather than trusting old claims. Use the current GitHub `main` SHA as the code baseline and live Supabase/Vercel/Resend state as the runtime baseline.
 
-**Current owner direction (19 Nov 2026):** no plan upgrades; backups remain paused; keys remain in Vercel only. PRs #48–#50 are merged. PR #52 contains complete source remediation including auth-page design consolidation; exact-head CI #226 passed. The owner authorised merge and exactly one Vercel preview deployment for visual review; this does not authorise production promotion/deployment. `vercel.json` Git auto-deploy remains disabled. Legacy 0001–0013 objects and the successful 0013 production log executions are evidenced, but the owner has explicitly deferred the history-only CLI repair. Do not run `supabase migration repair`, `db push`, `migration up`, reset, replay legacy SQL or write directly to migration history until the owner re-authorises. All 0014–0024 and PM-08/09 source filenames align with the live ledger. PM-11 reviewed the four authenticated SECURITY DEFINER helpers: their caller checks, pinned search paths and anon-denied grants are intentional; do not blanket-revoke. Five RLS/no-policy tables are confirmed server-only by grants. Client document policies are private and ownership-scoped; the private ticket-attachments bucket is not yet used by the application. The Paystack, outbox and auth source paths contain key controls but still require controlled end-to-end tests. No secret values were read. A Vercel metadata comment about an ENCRYPTION_SECRET copy in Supabase Vault is unverified and conflicts with the owner direction; do not inspect or modify either secret store without clarification. PR #1/#2 remain stale drafts; #3 is closed duplicate. Continue safe source audits and local fixes; never deploy beyond the single owner-authorised preview without new approval.
+**Current owner direction (19 Nov 2026):** no plan upgrades; backups remain paused; keys remain in Vercel only. PRs #48–#50 are merged. PR #52 portal remediation is merged and deployed to production as READY deployment `dpl_73wjgfqyq7BVBFUomhHPaW2e7asD` from app commit `b56b976`; the production custom domains are assigned. No further production deploy without a new explicit owner instruction. `vercel.json` Git auto-deploy remains disabled. Legacy 0001–0013 objects and the successful 0013 production log executions are evidenced, but the owner has explicitly deferred the history-only CLI repair. Do not run `supabase migration repair`, `db push`, `migration up`, reset, replay legacy SQL or write directly to migration history until the owner re-authorises. All 0014–0024 and PM-08/09 source filenames align with the live ledger. PM-11 reviewed the four authenticated SECURITY DEFINER helpers: their caller checks, pinned search paths and anon-denied grants are intentional; do not blanket-revoke. Five RLS/no-policy tables are confirmed server-only by grants. Client document policies are private and ownership-scoped; the private ticket-attachments bucket is not yet used by the application. The Paystack, outbox and auth source paths contain key controls but still require controlled end-to-end tests. No secret values were read. A Vercel metadata comment about an ENCRYPTION_SECRET copy in Supabase Vault is unverified and conflicts with the owner direction; do not inspect or modify either secret store without clarification. PR #1/#2 remain stale drafts; #3 is closed duplicate. Continue safe source audits and local fixes; never deploy beyond the single owner-authorised preview without new approval.
 
 For each task:
 1. Identify the requirement/risk IDs from this document.
