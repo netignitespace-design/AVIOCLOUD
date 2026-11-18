@@ -227,6 +227,14 @@ export const managementLimiter = createRateLimiter({
   message: 'Too many management onboarding requests from this network. Please wait a few minutes before submitting again.',
 });
 
+// Public abandoned-checkout resume: limit order-ID probing independently from new enquiries.
+export const checkoutResumeLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: Number(process.env.RATE_LIMIT_CHECKOUT_RESUME_MAX) || (isProduction ? 5 : 20),
+  name: 'checkout-resume',
+  message: 'Too many order resume attempts. Please wait before trying again.',
+});
+
 // Authentication Login Limiter: 5 attempts per 15 minutes (scoped to IP + email combination)
 const loginMax = Number(process.env.RATE_LIMIT_LOGIN_MAX) || (isProduction ? 5 : 20);
 export const authLoginLimiter = createRateLimiter({
