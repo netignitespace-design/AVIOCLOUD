@@ -3593,7 +3593,7 @@ portalRouter.post('/admin/tickets/:id/reply', requirePortalAuth, requireAdminAut
         req.params.id,
         req.clientUser!.authUserId || req.clientUser!.id,
         req.clientUser!.fullName,
-        'support',
+        'admin',
         message
       );
       return res.status(200).json({ success: true, ticket });
