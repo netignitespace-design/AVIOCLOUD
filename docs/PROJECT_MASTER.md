@@ -1,0 +1,1239 @@
+# AVIO CLOUD — Project Master, Product Requirements & Technical Audit
+
+**Document ID:** AVIO-PM-001  
+**Version:** 1.0 — Initial read-only takeover baseline  
+**Audit snapshot:** 18 November 2026 (South Africa, Africa/Johannesburg)  
+**Repository:** `netignitespace-design/AVIOCLOUD` (private)  
+**Default branch:** `main`  
+**Current main HEAD:** `aee6b5ed60051ddcd06f80671eed59d0062f7c3f`  
+**Supabase project:** `pplamrgldcnslslmhdoo` (Avio Cloud, eu-north-1)  
+**Vercel project:** `aviocloud` (Hobby plan)  
+**Status:** Baseline audit completed from connected read-only sources. No code, database, GitHub, Resend or Vercel changes were made during this audit.
+
+> **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
+
+---
+
+## 0. How to use this document
+
+### 0.1 Authority and precedence
+
+This document is the project-management baseline, not a substitute for code, live database state, provider dashboards or customer approval. Use this precedence when facts conflict:
+
+1. **Live provider state** for what is currently deployed/configured in Supabase, Vercel, Resend and GitHub.
+2. **Current `main` source code** for what the application is designed to do.
+3. **Applied migration ledger and database introspection** for live database schema and privileges.
+4. **Merged PR descriptions and CI records** as historical evidence of intended work and past validation.
+5. **Older runbooks, drafts and conversation notes** as context only; they may be stale.
+
+A future agent must not claim a feature is live just because it exists in `main`, a merged PR or an old report.
+
+### 0.2 Evidence labels
+
+- **VERIFIED** — directly observed in the repository, provider, live database or returned tool result on the audit date.
+- **REPORTED** — described in a PR, project document or prior project discussion but not independently revalidated in this audit.
+- **PARTIAL** — some relevant evidence was inspected, but full behaviour or configuration remains untested.
+- **UNKNOWN** — not inspected, unavailable or not safely observable.
+- **BLOCKED** — must be resolved before the related release or implementation step.
+
+### 0.3 Operating rules for every agent
+
+- Read this whole master document before proposing or making changes.
+- Start each work session by checking current GitHub `main` SHA, open PRs, relevant branches, live Supabase migration ledger, Vercel production deployment and provider configuration.
+- Do not rely on stale SHAs or assume the current environment is unchanged.
+- Do not change production data, schema, secrets, DNS, provider settings, Git refs or deployments without a clearly scoped task and the required approval.
+- No Vercel deployment, promotion, rollback or auto-deploy reconfiguration unless the owner explicitly authorises it.
+- Preserve user-approved design and user experience. Avoid rebuilds or broad refactors where targeted changes are enough.
+- Supabase PostgreSQL is the production source of truth for identity-linked, financial, client, CRM, affiliate and operational records. Do not reintroduce production fallbacks to local JSON.
+- Never expose, print, copy into documentation, or request display of secret values. Record key names and whether their presence was observed, not their contents.
+- Do not merge whole old draft branches because their names look relevant. Inspect each diff against current `main`, understand overlap, and preserve unmerged work until it has been dispositioned.
+- Use additive, reversible changes where practical. Every database migration must have a documented preflight, backup/restore consideration, post-check and application-code compatibility plan.
+- Update the progress tracker, decision log and audit evidence after every meaningful implementation batch.
+
+---
+
+## 1. Executive project status
+
+### 1.1 What AVIO CLOUD is
+
+AVIO CLOUD is a South African digital services business and operating platform. Its business offers website design, custom software/platform development and ongoing website/systems management. The application combines the public marketing website with internal operational software for managing leads, customers, projects, services, billing, payments, support and affiliates.
+
+### 1.2 Current overall assessment
+
+**Assessment: substantial product implementation exists, but production release readiness is not yet established.** The repository has a broad application surface and recent production-hardening work has been merged. The live Supabase database is healthy and has all 36 observed public tables with RLS enabled. Resend domain sending is verified and delivery events are connected. However, the current production Vercel deployment is behind `main`, important live Supabase security advisories remain, migration-history alignment needs careful reconciliation, and key end-to-end business workflows still require controlled live verification.
+
+### 1.3 Highest-impact findings
+
+| ID | Finding | Severity | Evidence / implication |
+|---|---|---|---|
+| AUD-001 | GitHub `main` is newer than the latest READY Vercel production deployment observed | BLOCKER | Main is `aee6b5e`; latest READY production deployment found is `814c98e` from 17 Nov 2026. Merged PR #33/#34 work is not yet confirmed live. |
+| AUD-002 | Supabase migration history is not aligned obviously with the repository migration layout | BLOCKER | Live migration ledger shows 12 records from 0014 through 0024, while repo contains 0001–0013 plus non-standard production-rollout 0014–0019 files. Do not run migration push/pull/apply until mapped. |
+| AUD-003 | Supabase security advisor reports two public SECURITY DEFINER views | HIGH | `public_affiliate_settings` and `public_tax_settings` are publicly selectable and have no `security_invoker=true` option. Their intended public fields must be preserved while correcting semantics. |
+| AUD-004 | Supabase exposes `get_effective_tax_policy(date)` as SECURITY DEFINER to `anon` and `authenticated` | HIGH | RPC returns tax configuration including VAT registration number when active. Public exposure may be intentional but needs explicit least-privilege design. |
+| AUD-005 | Supabase Auth leaked-password protection is disabled | HIGH | Live security advisor warning. Enable and test before wider client onboarding. |
+| AUD-006 | Paystack production environment key inventory does not show `PAYSTACK_WEBHOOK_SECRET` or `PAYSTACK_ENV` | HIGH / VERIFY | Visible production env key names include public and secret Paystack keys, but not these two names. Confirm code naming and any alternate configured secret before test transactions. |
+| AUD-007 | Full browser smoke tests and real provider lifecycle tests remain unverified | HIGH | PR #34 lists them as outstanding. This audit did not operate test accounts or initiate transactions/emails. |
+| AUD-008 | Backup workflow's activation and restore readiness are unknown | HIGH | Workflow requires `SUPABASE_DB_URL` and `BACKUP_AGE_RECIPIENT`; run history/secrets cannot be confirmed through this audit. |
+| AUD-009 | Branch inventory contains many branches, but not every orphan branch was diffed against current main | MEDIUM | Branches and PRs were enumerated; bulk comparison exceeded connector limits. No branch was deleted or merged. |
+| AUD-010 | 66 unused indexes and 23 multiple-permissive-policy findings surfaced in performance advisor | MEDIUM / OBSERVE | Low record counts/recent schema mean these must be reviewed with workload evidence, not removed blindly. |
+
+### 1.4 Release recommendation
+
+Do not deploy the current `main` to Vercel yet. Do not push or apply database migrations yet. First complete the P0/P1 work in the roadmap: reconcile migration history; resolve or formally accept the security exposure model; verify the Paystack environment contract; verify backup and encryption-key recoverability; then execute controlled end-to-end smoke tests against a safe test configuration. Deployment remains owner-authorised only.
+
+---
+
+## 2. Business context and product strategy
+
+### 2.1 Business model
+
+AVIO CLOUD sells and manages digital solutions. The core service categories are:
+
+- **Website design:** public-facing websites and business websites, with a guided enquiry process.
+- **Custom development:** dashboards, internal platforms, business systems and bespoke software.
+- **Management:** ongoing website, dashboard and custom-system management/support.
+- **Affiliate programme:** approved partners introduce leads/customers and earn commissions according to programme settings and financial rules.
+
+The application must support both one-off design/development projects and recurring managed-service relationships without forcing every design enquiry to create a customer portal account.
+
+### 2.2 Business decisions already recorded
+
+These are user-approved product decisions from earlier planning and should be preserved unless the owner changes them:
+
+| Area | Decision |
+|---|---|
+| Brand | AVIO CLOUD; primary website `aviocloud.space`; canonical app URL configured as `https://aviocloud.space` in Vercel, with root domain redirecting to `www`. |
+| Contact | Public enquiries route to `hello@aviocloud.space`; WhatsApp is primary contact channel, number `0692410916`. |
+| Account creation | Portal accounts are for ongoing Management clients. Design/custom build enquiries stay in CRM for manual follow-up and possible upsell. |
+| Managed-client access | Invitation-based account activation; no public self-registration for managed clients. |
+| Affiliate access | Application/approval process; only approved affiliate profiles may use the affiliate portal. |
+| Email provider | Resend for transactional system emails. |
+| Payment provider | Paystack hosted checkout with server-side verification and signed webhook settlement. Manual EFT remains an operational option for certain flows. |
+| Data source of truth | Supabase PostgreSQL, with RLS and server-side privileged access. |
+| Hosting limits | Work within Vercel Hobby and Supabase Free constraints unless the owner explicitly approves an upgrade. |
+| Release control | No Vercel production deployment until explicitly authorised. |
+| Staging | The current user decision was to skip a dedicated staging branch/environment for this release preparation; compensate with strong read-only preflight, backup, controlled tests and explicit production gates. Revisit this decision if risk changes. |
+
+### 2.3 Design and UX guardrails
+
+Preserve the existing AVIO CLOUD product direction:
+
+- Minimal, premium, Apple/Tesla-inspired UI; dark hero/selected dark sections balanced with lighter content areas.
+- Consistent header/navigation and responsive layout; avoid large, unnecessary portal login heroes.
+- Public website navigation and copy decisions already made should not be casually rewritten.
+- Keep portal layouts and sidebars consistent; avoid unnecessary navigation/search/breadcrumb elements.
+- Admin CRM should focus on pipeline, client records and follow-ups; avoid duplicated client lists and redundant tabs.
+- Keep the existing modal-led enquiry flow and service selection patterns unless usability evidence demonstrates a problem.
+- Any functional repair must preserve current information architecture and established UI behaviour unless a specific defect requires change.
+
+---
+
+## 3. Product scope and users
+
+### 3.1 User roles
+
+| Role | Purpose | Main access boundary |
+|---|---|---|
+| Public visitor / prospect | Learn about services, browse work, submit an enquiry or affiliate application | Public marketing pages and explicitly public APIs/data only |
+| Admin / operations user | Manage CRM, customers, projects, services, invoices, payments, support, settings and affiliates | Authenticated admin role; server-side role checks plus database RLS |
+| Super admin | Manage privileged administration/roles and higher-risk operational actions | Explicit super-admin authorisation; least-privilege controls |
+| Managed client | View their own projects, service status, invoices/payment history, documents, notifications and support | Authenticated active client linked by `auth.uid()` to a client profile |
+| Affiliate applicant | Submit an application and await a decision | Public application workflow; no affiliate portal access before approval |
+| Approved affiliate | View own referrals, commissions, payout history, profile and banking information | Authenticated approved affiliate linked by `auth.uid()`; bank details masked and encrypted |
+| Background worker / service role | Execute trusted server-side payment, email, cron and provisioning workflows | Server-only credentials; never exposed to browser clients |
+
+### 3.2 In scope
+
+1. Public marketing and lead capture.
+2. Admin CRM and internal operations.
+3. Managed-client onboarding and client portal.
+4. Affiliate application, approval, tracking, commissions and payouts.
+5. Pricing/packages, invoices, VAT/tax calculation and payment ledger.
+6. Paystack checkout, webhook verification, refunds/disputes and retryable fulfilment.
+7. Transactional email, outbox, delivery tracking and retries through Resend.
+8. Support tickets/messages and private client document storage.
+9. Scheduled renewals, email processing and follow-up reminders.
+10. Security, audit logging, access control, reliability, backups and release operations.
+
+### 3.3 Out of scope unless owner approves
+
+- Replacing the current UI or rebuilding the app from scratch.
+- Switching away from Supabase, Vercel, Paystack or Resend.
+- Introducing a paid service or plan without approval.
+- Enabling self-service client signup for one-off design/custom-build enquiries.
+- Making affiliate bank details visible in plaintext in any UI, log or export.
+- Deploying code to Vercel or applying unreviewed database migrations.
+- Creating a new staging environment while the owner has explicitly chosen to skip staging for this release preparation.
+
+---
+
+## 4. Product Requirements Document (PRD)
+
+Status terms: **Implemented in source** means code appears in current `main`; **Production verified** means the complete live workflow has been tested against the deployed application and live provider/database. A feature may be implemented but not production verified.
+
+### PRD-001 — Public website and lead generation
+
+**Priority:** P0  
+**Status:** PARTIAL — current source contains public pages; live conversion flows not fully smoke-tested.
+
+**User story:** As a prospective customer, I can understand AVIO CLOUD's services, review selected work and send a relevant enquiry without creating an account.
+
+**Requirements:**
+- Public landing/home page with service discovery and primary project enquiry CTA.
+- Website design, managed service, portfolio/work, contact, privacy and terms pages.
+- Contact/lead APIs must validate input, normalize email, apply rate limits and persist enquiries to the authoritative CRM source.
+- Service-specific modal/form paths should capture the selected service and useful customer context.
+- Affiliate code capture should preserve attribution without trusting a user-submitted affiliate identity.
+- Public pages must not expose admin, client or affiliate records.
+
+**Acceptance criteria:**
+- Main public routes load on desktop and mobile.
+- Valid enquiry creates exactly one CRM lead; retries do not silently create duplicates.
+- Invalid/oversized payloads are rejected safely; rate limits behave predictably.
+- Success and failure states are clear and accessible.
+- No public API uses local JSON as production persistence.
+
+### PRD-002 — Authentication, roles and invitations
+
+**Priority:** P0  
+**Status:** Implemented in source with merged security work; live role and invite lifecycle requires final smoke tests.
+
+**User story:** As a managed client, admin or approved affiliate, I can securely sign in to the correct portal and recover access without exposing internal identity information.
+
+**Requirements:**
+- Supabase Auth is the identity provider.
+- Browser login is routed through `/api/portal/auth/login` for application rate limiting and authoritative role resolution.
+- Managed-client access is invitation-based. Invitation tokens must be single-use/expiring/invalidated where appropriate and bound to the invited email/profile.
+- Existing browser sessions must not hijack an invite activation flow.
+- Role routing must handle admin, client, affiliate and multi-role accounts; unauthorised users receive a safe recovery path.
+- Password reset uses the server route and Resend transactional outbox; update password only after valid recovery session.
+- Password change requires current-password verification (merged PR #24).
+- Public endpoints should not disclose whether a user/email exists or whether email confirmation is complete.
+- Enforce server-side identity/role checks. Browser metadata is not an authorization source.
+
+**Acceptance criteria:**
+- Admin, client and affiliate login tests pass independently.
+- Existing-session invitation activation succeeds without redirecting to the wrong portal.
+- Expired, used, stale-email and suspended-client invites fail safely.
+- Password recovery is idempotent and does not enumerate users.
+- Logout clears browser and server-side session state.
+- Leaked-password protection is enabled and verified.
+
+### PRD-003 — Admin workspace and CRM
+
+**Priority:** P0  
+**Status:** Implemented in source; full live workflow needs operator/browser verification.
+
+**User story:** As an operations admin, I can manage leads from initial enquiry through qualification, proposal, payment and conversion, then manage clients and follow-ups from one workspace.
+
+**Requirements:**
+- CRM lead pipeline with canonical stages: New Lead, Contacted, Qualified, Proposal Sent, Awaiting Decision, Awaiting Payment, Won, Lost.
+- Lead details, client conversion, stage-history/audit trail and lead activity.
+- Client list and client detail with linked services, projects, invoices, payments, documents and support context.
+- Follow-up creation, due dates, completion, reminders and automation.
+- Pricing/packages and service management.
+- Billing/payment admin with invoice creation, EFT recording and receipts where applicable.
+- Support desk with canonical status values, role-specific messages and administrative status controls.
+- Affiliate management and payout approval.
+- Settings for supported configurable business values. Hosted Paystack credentials are environment-managed and read-only in hosted deployments.
+
+**Acceptance criteria:**
+- Admin-only operations return denied for non-admin users at server and database layers.
+- CRM transitions are atomic and recorded in history.
+- Client conversion cannot create duplicate client identities.
+- Follow-up automation creates one intended reminder, not duplicates.
+- Financial changes are auditable and never silently claim payment success without settlement evidence.
+
+### PRD-004 — Managed-client portal
+
+**Priority:** P0  
+**Status:** Implemented in source; post-merge live verification outstanding.
+
+**User story:** As an active managed client, I can see the state of my work and service, review deliverables, access approved documents, check billing and ask for help.
+
+**Requirements:**
+- Overview/dashboard for the authenticated client.
+- Project pipeline and related deliverables.
+- Client approval/revision feedback on supported deliverables.
+- Website and management-service information.
+- Service requests should prefill a support request and remain in the client portal; a request must not silently activate a service.
+- Billing: invoices, payment history and receipts from Supabase ledger.
+- Private document download through short-lived signed URLs; only visible documents belonging to the client may be downloaded.
+- Profile and notification preference updates.
+- Support ticket creation, message thread, canonical statuses and loading/error states.
+
+**Acceptance criteria:**
+- Client A cannot read/update client B's profile, project, invoice, payment, support ticket or document metadata/object.
+- Non-visible documents cannot be downloaded via guessed object paths.
+- Deliverable feedback changes only permitted fields/statuses.
+- Support message ownership and sender role are canonical.
+- Billing history agrees with the ledger; no synthetic receipts or client-side settlement.
+
+### PRD-005 — Affiliate programme
+
+**Priority:** P1 (financial controls are P0 before activation/payout)  
+**Status:** Main has production-source-of-truth work; controlled lifecycle testing outstanding.
+
+**User story:** An interested partner can apply; after approval, they can track referrals and commissions, manage masked banking details and view payouts.
+
+**Requirements:**
+- Public affiliate application and referral/click tracking persist through Supabase.
+- Application must be reviewed/approved by admin before portal access.
+- Archived/suspended affiliates cannot access portal, refer leads or receive payouts.
+- Attribute eligible lead/client/email to an affiliate using the configured attribution window and uniqueness constraints.
+- Commission calculations use the configured programme settings and financial base; commission reversals/clawbacks must be auditable and mathematically correct.
+- Bank account details encrypted using AES-256-GCM with stable dedicated `ENCRYPTION_SECRET`; UI displays masked values only.
+- Admin can manage affiliate status, notes, banking review, payout records and export workflows.
+- EFT payout requires an explicit admin action and idempotent DB transaction.
+
+**Known programme decision from earlier product planning:** 30-day lock-on-inquiry attribution and 20% net commission (gross divided by 1.15 excluding VAT) were discussed as intended rules. **Current live configured values must be read from `affiliate_settings` before relying on these values**; do not hardcode them from conversation memory.
+
+**Acceptance criteria:**
+- Only approved affiliates can access affiliate portal.
+- Duplicate attribution is rejected by DB uniqueness rules.
+- Affiliate can see only own referrals, commissions, payouts and profile.
+- Bank details are never returned unmasked to public/browser routes.
+- Reversal and unpaid commission logic cannot double-subtract.
+- A payout cannot exceed eligible approved commissions or be applied twice.
+- Encryption secret recovery is proven from a secure backup process.
+
+### PRD-006 — Billing, invoices, tax and payment ledger
+
+**Priority:** P0  
+**Status:** Financial integrity work merged; provider lifecycle and live reconciliation still require validation.
+
+**User story:** Admin can issue accurate invoices and record payments; customers can pay securely; the system records one authoritative settlement and fulfils only when required financial conditions are met.
+
+**Requirements:**
+- Service packages and prices are stored in Supabase.
+- Invoice calculations store durable subtotal, VAT/tax, total, due date and relevant tax snapshot values.
+- VAT activation depends on configured registration and effective date; current effective policy must be determined by the canonical tax service.
+- Invoice corrections must create replacement/superseding relationships rather than overwrite historical financial evidence.
+- Payment ledger stores provider, amount, currency, references, status and idempotency keys.
+- Paystack hosted checkout amount/currency/owner are derived server-side from the invoice/order, not trusted from browser input.
+- Signed webhook and server-side verification are authoritative. Client redirect is not proof of payment.
+- Duplicate callbacks/webhook replays must not duplicate payments or fulfilment.
+- Direct onboarding fulfillment is atomic and retryable; managed service is activated only after full invoice settlement.
+- Refunds/disputes and affiliate commission reversals must be reflected without mutating immutable financial facts incorrectly.
+- Manual EFT is recorded by an authorised admin and audited.
+
+**Acceptance criteria:**
+- Amount, currency, invoice ownership and payment status validated server-side.
+- Each provider event is idempotent.
+- No partial direct-order provisioning if a transaction fails.
+- Unpaid/partially paid orders remain pending and do not appear active.
+- Invoice total, VAT allocation, payment allocation, refund/reversal and affiliate commission sums reconcile.
+- Test-mode transaction, webhook replay, failure and refund/dispute paths pass before production activation.
+
+### PRD-007 — Transactional email and notification events
+
+**Priority:** P0  
+**Status:** Resend domain and webhook are verified; some messages successfully delivered; complete lifecycle not verified.
+
+**User story:** The system reliably sends invitations, password recovery, payment messages and operational notices, and records provider delivery outcomes.
+
+**Requirements:**
+- Resend sends only from the verified AVIO CLOUD sending domain.
+- Server places transactional messages in `email_outbox`; workers retry eligible failures and do not send duplicates.
+- Signed Resend webhook validates event authenticity and deduplicates by provider event ID.
+- Track delivered, bounced, complained and delayed events.
+- Email templates must be branded, responsive, escaped and avoid exposing secrets or excessive PII.
+- Never put Resend API keys in browser code or DB content tables.
+
+**Acceptance criteria:**
+- Invitation and recovery mail successfully delivered and links resolve to the intended canonical domain.
+- Signed webhook events update delivery state exactly once.
+- Invalid signature is rejected.
+- Retry behaviour is bounded and observable.
+- Bounce/complaint suppressions are respected and logged safely.
+
+### PRD-008 — Support and document storage
+
+**Priority:** P1  
+**Status:** Main includes support workflow and private metadata schema; live portal test and object-level security review remain.
+
+**Requirements:**
+- Canonical support status and message-role vocabulary.
+- Support ticket belongs to one client; messages belong to a ticket; only ticket participants and admins can access.
+- `contracts-and-documents` and `ticket-attachments` must remain private.
+- `branding-assets` is public by current bucket configuration and must contain public assets only.
+- `client_documents` metadata must be linked to the correct client and storage object.
+- Signed download links are short-lived and only issued after ownership/visibility validation.
+
+**Acceptance criteria:**
+- Public user cannot read private bucket objects.
+- Client cannot guess another client's object key and retrieve content.
+- Document metadata and object ownership stay consistent.
+- Ticket creation and opening message are atomic or compensated safely.
+
+### PRD-009 — Scheduled automation and operational reliability
+
+**Priority:** P1  
+**Status:** Cron routes and schedules exist in `vercel.json`; actual Vercel cron execution and backup workflow still need evidence.
+
+**Requirements:**
+- Monthly management renewals processed by one authoritative Supabase-backed worker.
+- Transactional email outbox worker runs daily and can retry pending paid-order fulfillment where specified.
+- CRM follow-up reminders run daily.
+- Cron endpoints require `CRON_SECRET`; invalid requests fail closed.
+- Repeated runs are idempotent.
+- Encrypted database backup runs on GitHub Actions only when credentials and age recipient are configured; missing configuration must be surfaced clearly rather than treated as a successful backup.
+
+**Acceptance criteria:**
+- Schedules and timezone understood; each job has last-run/error visibility.
+- Retry/re-run produces no duplicate renewal, email or order fulfillment.
+- Backup artifact is encrypted, checksum-verified and restorable in a controlled environment.
+- Restore procedure and retention are documented.
+
+### PRD-010 — Security, privacy and auditability
+
+**Priority:** P0  
+**Status:** Controls exist but live advisor findings require remediation/review.
+
+**Requirements:**
+- RLS enabled for exposed-schema tables and policies reflect explicit role/ownership boundaries.
+- `service_role` and provider secrets are server-only.
+- Public views/RPCs have explicit least-privilege exposure.
+- Avoid unnecessary `SECURITY DEFINER`; where required, set a safe search path, restrict EXECUTE, verify `auth.uid()` and document why definer rights are necessary.
+- Password flows are rate-limited and resist enumeration.
+- Sensitive data is encrypted/masked and excluded from logs.
+- Security headers are applied.
+- Financial and administrative state changes are auditable.
+- Enable Supabase leaked-password protection.
+
+**Acceptance criteria:**
+- Security advisor high/error findings are fixed or formally documented as intentional with explicit exposure rationale and tests.
+- Negative access tests prove cross-client/affiliate data isolation.
+- Secret scan and bundle checks show no server secrets in browser artifacts.
+- Admin/super-admin operations are role-gated and audited.
+
+---
+
+## 5. Application architecture — current source baseline
+
+### 5.1 Technology stack
+
+| Layer | Current source / provider |
+|---|---|
+| Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4 |
+| Icons / motion | lucide-react, Motion |
+| API runtime | Express 4 exposed through Vercel serverless entry point |
+| Database | Supabase PostgreSQL 17.11 |
+| Identity | Supabase Auth |
+| Authorization | Supabase RLS + server-side portal-role checks |
+| Object storage | Supabase Storage |
+| Payment gateway | Paystack hosted checkout, provider verification and signed webhooks |
+| Transactional email | Resend, DB outbox and signed webhook events |
+| Hosting / scheduler | Vercel Hobby project and Vercel Cron |
+| CI | GitHub Actions; Bun 1.4.4 install/test/build workflow |
+| Backups | GitHub Actions workflow using Supabase CLI + age encryption (configuration/run status not verified) |
+
+### 5.2 Runtime entry points
+
+- `src/main.tsx` / `src/App.tsx`: browser application bootstrap and routing.
+- `api/index.ts`: Vercel serverless entry; exports `createExpressApp()`.
+- `api/contact.ts`: API contact entry (must be checked against central API routing to avoid duplicate/legacy handlers).
+- `server/app.ts`: Express application and API route composition.
+- `server.ts`: local development server that starts Express and Vite middleware; not the Vercel serverless entry.
+- `server/supabase.ts`: server Supabase clients and configuration checks.
+- `src/lib/supabase.ts`: browser-safe Supabase client using Vite-prefixed URL and public anon/publishable key.
+
+### 5.3 Main source modules
+
+| Folder / file | Responsibility |
+|---|---|
+| `src/pages/` | Public pages, login, recovery, activation, policy and terms pages |
+| `src/components/` | Shared navigation, footer, modals, pipeline, visual components, theme and password input |
+| `src/admin/` | Admin CRM, overview, clients, leads, follow-ups, projects, support, billing, service pricing, affiliates and settings |
+| `src/portal/` | Managed client portal and views for overview, projects, services, billing, settings, support and website management |
+| `src/affiliate/` | Affiliate login, layout and overview/referrals/commissions/payouts/banking views |
+| `src/context/PortalAuthContext.tsx` | Client auth/session/profile and portal login/recovery flow |
+| `src/context/ThemeContext.tsx` | Theme preference |
+| `server/app.ts` | API composition, public onboarding/payments, integrations and routes |
+| `server/portalRoutes.ts` | Portal auth and portal APIs |
+| `server/supabasePortalService.ts` | Supabase-backed workflows, financial and CRM data operations |
+| `server/emailService.ts` | Resend transactional outbox, webhook lifecycle and worker |
+| `server/paystackRoutes.ts` / `paystackPaymentGateway.ts` | Paystack integration and callback/webhook handling |
+| `server/rateLimiter.ts` | Application rate limiting; production shared storage uses Supabase-backed hashed counters |
+| `server/followupsService.ts` | CRM reminder automation |
+| `server/crmAdapter.ts` | Mapping between canonical database lead rows and application objects |
+| `server/db.ts` / `server/data/portal-db.json` | Local/development compatibility; must not be production source of truth |
+| `shared/financialMath.ts` | Shared financial arithmetic helpers |
+| `supabase/migrations/` | Canonical local migration directory for application schema (history currently needs reconciliation) |
+| `supabase/production-rollout/` | Additional production rollout SQL files and read-only preflight/verification packages |
+
+### 5.4 Frontend routes observed in `src/App.tsx`
+
+| Route | Destination |
+|---|---|
+| `/` | Home |
+| `/website-design`, `/design` | Website design services |
+| `/managed-hosting` | Management services |
+| `/work` | Portfolio |
+| `/contact`, `/start-project` | Contact/enquiry |
+| `/affiliates`, `/affiliate` | Affiliate programme information/application |
+| `/login` | Portal login |
+| `/affiliate/login` | Affiliate login |
+| `/select-portal` | Multi-role portal selector |
+| `/access-denied` | Access denied/recovery |
+| `/affiliate-activate` | Affiliate activation |
+| `/reset-password` | Password reset |
+| `/pending-activation` | Pending activation |
+| `/privacy-policy` | Privacy policy |
+| `/terms` | Terms |
+| `/admin/*` | Admin workspace |
+| `/portal/*` | Managed-client portal |
+| `/affiliate/*` | Affiliate portal (except dedicated login route) |
+
+### 5.5 High-level data flow
+
+```text
+Public visitor
+  -> React public site
+  -> Vercel API / Express
+  -> validation + rate limits
+  -> Supabase CRM / affiliate / checkout records
+
+Admin / Client / Affiliate browser
+  -> Supabase Auth session (login mediated by AVIO API)
+  -> browser-safe Supabase public key for permitted RLS access
+  -> AVIO server API for privileged operations
+  -> Supabase PostgreSQL / Storage
+
+Paystack
+  -> hosted checkout
+  -> signed webhook + server-side verification
+  -> idempotent Postgres settlement
+  -> atomic/retryable direct-order fulfilment
+  -> email outbox / portal notifications
+
+AVIO server worker / Vercel Cron
+  -> renewals / email outbox / follow-up reminders
+  -> Supabase authoritative records
+  -> Resend delivery events back to webhook
+```
+
+---
+
+## 6. Database and storage baseline
+
+### 6.1 Live project identity
+
+- Project: **Avio Cloud**
+- Project ref: `pplamrgldcnslslmhdoo`
+- Region: `eu-north-1`
+- Status reported by Supabase: `ACTIVE_HEALTHY`
+- PostgreSQL version: `17.11.0.003`
+- All 36 observed `public` tables had RLS enabled at the time of inspection.
+
+### 6.2 Live table inventory and row counts
+
+Point-in-time counts returned by Supabase on 18 Nov 2026. Counts are operational context only and can change; they are not a target data volume.
+
+| Domain | Tables (reported row counts) |
+|---|---|
+| Identity / access | `admin_users` (1), `client_profiles` (2), `client_invitations` (1), `portal_invitations` (2) |
+| CRM | `management_leads` (1), `crm_stage_history` (7), `crm_followups` (3) |
+| Catalog / services | `service_packages` (4), `management_services` (0), `service_agreements` (0) |
+| Projects | `projects` (0), `project_deliverables` (0) |
+| Direct onboarding / billing | `direct_orders` (4), `invoices` (4), `invoice_items` (4), `payments` (0), `checkout_sessions` (4), `webhook_events` (0) |
+| Support | `support_tickets` (0), `ticket_messages` (0) |
+| Affiliates | `affiliates` (0), `affiliate_applications` (0), `affiliate_clicks` (0), `affiliate_referrals` (0), `affiliate_payouts` (0), `affiliate_commissions` (0), `affiliate_settings` (1), `affiliate_commission_reversals` (0) |
+| Notifications / governance | `notifications` (1), `audit_logs` (26), `company_settings` (1) |
+| Email | `email_outbox` (3), `email_delivery_events` (5) |
+| Documents / rate limiting | `client_documents` (0), `api_rate_limits` (0) |
+
+**Interpretation:** the schema is populated enough for administrative configuration and test records, but many customer-facing workflows have no live records yet. This does not prove that those modules are broken; it means the live business lifecycle has not been demonstrated by existing data counts.
+
+### 6.3 Migration ledger — observed live history
+
+The live Supabase migration list returned these 12 records:
+
+| Live version | Name |
+|---|---|
+| `20261116232736` | `0014_email_outbox` |
+| `20261116234004` | `0015_email_delivery_tracking` |
+| `20261117005848` | `0016_harden_is_active_client_search_path` |
+| `20261117010353` | `0017_optimize_auth_rls_initplans` |
+| `20261117010400` | `0018_index_foreign_key_columns` |
+| `20261117011143` | `0019_remove_unneeded_security_definer` |
+| `20261117054715` | `retryable_direct_order_fulfillment` |
+| `20261117230754` | `0020_client_document_storage` |
+| `20261117234022` | `0021_affiliate_referral_uniqueness` |
+| `20261117234029` | `0022_affiliate_archive_state` |
+| `20261118000630` | `0023_client_support_profile_fields` |
+| `20261118001014` | `0024_shared_api_rate_limits` |
+
+**BLOCKER — migration history reconciliation:** repository `supabase/migrations/` contains 0001–0013 and timestamp-named 0020–0024 files, while SQL for 0014–0019 is in `supabase/production-rollout/`. The live ledger lists 0014–0019 as applied but does not show 0001–0013. This may reflect historical manual application or a baseline/ledger convention, but it is not safe to infer. Before any future `supabase db push`, `db pull`, migration repair or manual SQL, build a version-to-file-to-live-object matrix and verify each migration's exact content and checksum/effect. Do not rename or replay migrations until the map is complete.
+
+### 6.4 RLS and grants — observed design
+
+- All 36 public tables inspected had RLS enabled.
+- `anon` had no direct SELECT or INSERT privileges on private application tables in the tested grant snapshot; active public package SELECT was the intentional exception.
+- `authenticated` access to customer/affiliate/admin tables is mediated by RLS policies.
+- `email_outbox`, `email_delivery_events`, `api_rate_limits`, `portal_invitations` and `service_agreements` showed no direct `anon`/`authenticated` table access in the grant check; service role access exists. The outbox and delivery-events tables had FORCE RLS enabled. The absence of policies on these five tables is likely an intentional server-only design, not automatically a vulnerability.
+- `support_tickets` and `ticket_messages` grant authenticated insert/select access under RLS policies for client/admin workflows.
+- Policies include admin full access and owner-specific read/update rules for clients and affiliates. Cross-role and cross-tenant negative tests are still required.
+
+### 6.5 Supabase advisor findings
+
+**Security advisor:**
+
+| Finding | Count | Current interpretation / action |
+|---|---:|---|
+| RLS enabled, no policies | 5 | Server-only tables were verified to lack anon/authenticated grants. Document as intentional and add tests/permissions assertion. |
+| SECURITY DEFINER views | 2 | High priority. Public settings views are selectable by anon/authenticated and currently lack `security_invoker=true`. Determine supported Postgres 17 design and preserve only intended public fields. |
+| Anon can execute SECURITY DEFINER function | 1 | `get_effective_tax_policy(date)` is executable by anon/authenticated; review exact data exposure and switch to a minimal public projection or restricted RPC where appropriate. |
+| Authenticated can execute SECURITY DEFINER functions | 5 | `commission_payment_is_settled`, `get_current_affiliate_id`, `get_current_client_id`, `get_effective_tax_policy`, `is_admin`. Some support RLS role resolution and may be intentional; validate body, grants and negative cases. |
+| Leaked-password protection disabled | 1 | Enable Supabase Auth protection and test sign-up/password-reset/change behaviours. |
+
+**Performance advisor:**
+
+| Finding | Count | Action |
+|---|---:|---|
+| Unindexed foreign key | 1 | Add/review index for `client_documents_uploaded_by_fkey` after checking existing query/index plan. |
+| Unused indexes | 66 | Observe after real traffic. Do not remove indexes based on a quiet/new database snapshot. |
+| Multiple permissive policies | 23 | Review for unnecessary overlap/performance; preserve combined access semantics and regression test before consolidation. |
+
+Health advisor returned no lints in the snapshot.
+
+### 6.6 Public view and SECURITY DEFINER details
+
+The live database introspection observed:
+
+- `public.public_affiliate_settings` exposes only `programme_enabled`, `commission_rate`, and `cookie_duration_days` from the affiliate settings row. It is selectable by anon/authenticated and has no `security_invoker=true` view option.
+- `public.public_tax_settings` exposes company name, support email/phone, currency, VAT active flag/rate, effective date and conditionally the VAT registration number. It is selectable by anon/authenticated and has no `security_invoker=true` option.
+- `public.affiliate_balance_summary` has `security_invoker=true` and is not anon-selectable.
+- `public.get_effective_tax_policy(date)` is a STABLE SECURITY DEFINER function owned by `postgres`, with pinned search path, and anon/authenticated execute rights. Its body returns VAT policy and, when active, VAT registration number.
+- `is_admin`, `get_current_client_id`, `get_current_affiliate_id` are SECURITY DEFINER helpers called by RLS policies. Their current function bodies resolve identity by `auth.uid()` and role/status. They need explicit grants/test coverage because they are privilege boundaries.
+- `commission_payment_is_settled` checks payment success and caller eligibility before returning a boolean.
+
+Do not simply drop these objects. The correct fix must preserve any required public tax/company/affiliate settings and RLS helper functionality while making the exposure model explicit and least-privileged.
+
+### 6.7 Storage buckets
+
+| Bucket | Public? | Intended use / control |
+|---|---|---|
+| `branding-assets` | Yes | Public brand assets only. No private/customer documents. |
+| `contracts-and-documents` | No | Private client contracts/documents. Existing bucket must be reused, not duplicated. |
+| `ticket-attachments` | No | Private support ticket attachments. |
+
+`client_documents` metadata table exists and RLS is enabled. Live metadata row count was 0. Verify object-level policies, signed URL ownership and visibility flags using controlled test files.
+
+---
+
+## 7. Integrations and deployment baseline
+
+### 7.1 Vercel
+
+- Project name: `aviocloud`.
+- Plan: Hobby.
+- Linked GitHub repository: `netignitespace-design/AVIOCLOUD`.
+- Framework: Vite.
+- Configured Node version: 24.x.
+- Verified project domains: `aviocloud.space`, `www.aviocloud.space`, `aviocloud.vercel.app`.
+- `aviocloud.space` redirects to `www.aviocloud.space` with HTTP 308.
+- SSO protection is enabled for non-custom domains in project metadata; custom domains are excluded from that SSO mode.
+
+**Deployment state:**
+- GitHub current main HEAD: `aee6b5ed60051ddcd06f80671eed59d0062f7c3f` (merge of PR #34, 18 Nov 2026).
+- Latest READY production deployment found in the query: commit `814c98ef4e2aac07d60555de057e3c20695ecd88` on `main` (17 Nov 2026).
+- Recent deployment attempts on newer release/main work were cancelled; the most recent deployment record was cancelled.
+- Therefore current production deployment is behind current GitHub main. New code in PRs #33 and #34 is not considered live until a new READY production deployment and post-deploy smoke evidence exist.
+- Several preview builds were READY and some preview attempts returned ERROR; the live production deployment and preview deployments must not be conflated.
+
+**Deployment rule:** do not trigger or promote a Vercel deployment during audit/documentation work. Release requires explicit owner authorisation after gates below.
+
+### 7.2 Vercel production environment variable inventory
+
+Only key names and targets were inspected; values were not decrypted or read.
+
+| Key | Observed? | Notes |
+|---|---|---|
+| `SUPABASE_URL` | Yes | Production target |
+| `SUPABASE_ANON_KEY` | Yes | Production target |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Production target; server-only |
+| `VITE_SUPABASE_URL` | Yes | Production target; public config |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Yes | Production target; public config |
+| `ENCRYPTION_SECRET` | Yes | Production target; comment says stable AES-256-GCM bank-data key and backed up in Supabase Vault. Actual vault backup/recovery was not inspected. |
+| `RESEND_API_KEY` | Yes | Production target; sending-only key described in comment |
+| `RESEND_WEBHOOK_SECRET` | Yes | Production target |
+| `APP_URL` | Yes | `https://aviocloud.space` |
+| `CRON_SECRET` | Yes | Production target |
+| `PAYSTACK_PUBLIC_KEY` | Yes | Production target |
+| `PAYSTACK_SECRET_KEY` | Yes | Production target |
+| `PAYSTACK_WEBHOOK_SECRET` | Not seen | Confirm if application expects another alias or a Vercel env entry is missing. |
+| `PAYSTACK_ENV` | Not seen | Confirm how gateway test/live mode is selected. |
+| `EMAIL_SMOKE_TEST_TOKEN` | Yes | Stale entry remains; comment says revoked after smoke test and pending deletion. Confirm no route uses it, then remove safely. |
+
+Some other variables appear in `.env.example` but were not in the visible Vercel production inventory: `CONTACT_EMAIL`, `PUBLIC_URL`, `GATEWAY_WEBHOOK_SECRET`, `SCHEDULE_SECRET`, `REDIS_URL` and rate-limit tuning variables. Their necessity depends on actual code paths and environment fallback logic. Audit before release; do not create empty/duplicate keys without knowing the application contract.
+
+### 7.3 Resend
+
+- Domain `aviocloud.space`: VERIFIED; sending enabled; receiving disabled; region `eu-west-1`.
+- Open tracking and click tracking disabled.
+- Enabled webhook endpoint: `https://www.aviocloud.space/api/webhooks/resend`.
+- Subscribed events: `email.delivered`, `email.bounced`, `email.complained`, `email.delivery_delayed`.
+- Key inventory includes a purpose-named AVIO CLOUD production sending key and older/other account keys. No key values were read.
+- Five recent sent transactional emails were listed; all had provider status `delivered`. The sample included test smoke messages, one client invitation and one password-reset email. This supports basic delivery capability but not a complete bounce/retry/complaint test.
+
+### 7.4 Paystack
+
+- Source code and README establish Paystack hosted checkout, server-side verification, signed webhook, idempotent settlement and retryable fulfilment as intended architecture.
+- Production env inventory contains `PAYSTACK_PUBLIC_KEY` and `PAYSTACK_SECRET_KEY` key names.
+- The expected webhook/mode key names were not visible in the inspected env list. Confirm exact names and configuration without reading secret values.
+- No test-mode payment/refund/dispute lifecycle was executed during audit.
+- No real payment should be initiated as part of development verification.
+
+### 7.5 Cloudflare / edge rules
+
+Some PR documentation refers to a Cloudflare edge rate-limit rule complementing application-level portal rate limits. **Current Cloudflare zone/rule configuration was not inspected in this audit.** Treat the presence, coverage and effect of edge rules as UNKNOWN until verified.
+
+---
+
+## 8. Source control, branches and draft-work disposition
+
+### 8.1 Current GitHub baseline
+
+- Private repository, default branch `main`.
+- Current HEAD `aee6b5ed60051ddcd06f80671eed59d0062f7c3f`.
+- 34 non-main branch names were returned in the inventory at the audit snapshot.
+- Full PR list returned no open PRs.
+
+### 8.2 Relevant merged PRs
+
+| PR | Topic | State | Project note |
+|---:|---|---|---|
+| #34 | Production readiness: client portal, support, affiliate and security hardening | Merged 18 Nov | Current main includes the consolidated set; contains fixes and release gates. |
+| #33 | Affiliate portal production source-of-truth and financial integrity | Merged 18 Nov | Source-of-truth, encrypted bank fields, archive state, attribution uniqueness and commission arithmetic work. |
+| #32 | Client portal support workflow and in-portal service requests | Merged 17 Nov | Support, service requests, payment history and earlier document storage branch work. |
+| #29 | Invitation activation with existing portal session | Merged | Corrects invite activation routing and information exposure. |
+| #28 | Atomic/retryable direct-order fulfilment | Merged | DB transaction and retry semantics; migration reported applied. |
+| #26 | Password recovery/invitation endpoint hardening | Merged | Rate limits, bounded inputs and generic responses. |
+| #25 | Protected portal login | Merged | Login routed via server rate-limited endpoint. |
+| #24 | Current password required for password changes | Merged | Adds current-password validation. |
+| #23 | Portal rate limits and password-recovery idempotency | Merged | Security hardening. |
+| #22 | Paystack webhooks and transactional email routing | Merged | Provider integration hardening. |
+| #21 | Restrict invitations for suspended/archived clients | Merged | Prevents ineligible access. |
+| #20 | Real browser session after invitation activation | Merged | Correct browser session establishment. |
+| #19 | Affiliate auth integration tests in CI | Merged | CI coverage improvement. |
+| #18 | Invalidate stale client invitations after email changes | Merged | Invitation email binding. |
+| #17 | Remove unnecessary SECURITY DEFINER helpers | Merged | Some helpers adjusted; current advisors still show remaining definer functions/views. |
+| #16 | Active legacy client onboarding | Merged | Supports active clients missing Auth link. |
+| #15 | RLS init-plan optimisation and FK indexes | Merged | Performance changes. |
+| #14 | CRM follow-ups and renewal source isolation | Merged | Scheduled reminder work. |
+| #13 | Renewal source of truth and database search path | Merged | Production hardening. |
+| #12 | Resend delivery lifecycle tests | Merged | Test coverage. |
+| #11 | Direct-order payment confirmation emails | Merged | Email on settlement. |
+| #10 | Fail closed for affiliate approval without Supabase | Merged | Security fallback handling. |
+| #9 | Client invitations with transactional outbox | Merged | Invitation/email consistency. |
+| #8 | Remove temporary email smoke endpoint | Merged | Removes temporary route; stale Vercel env entry still exists. |
+
+### 8.3 Draft PRs and old work
+
+- PR #30 “Auth UI privacy and portal performance improvements”: **closed, unmerged, draft**, described as superseded by #32 and #34.
+- PR #31 “Client portal functional audit and repairs”: **closed, unmerged, draft**, described as superseded by #34. Its alternate duplicate document-storage design was intentionally excluded because production already had the private `contracts-and-documents` bucket and `client_documents` schema.
+- No open PRs were returned by the repository PR listing.
+- The closed draft PRs are not active release candidates. Do not merge either branch wholesale.
+- Safe/needed changes were selectively consolidated in later PRs according to PR descriptions. Verify commit-level provenance before ever reusing any excluded code.
+
+### 8.4 Remaining branch inventory requiring disposition
+
+Branches visible included `Stage-env`, `feature/avio-email-onboarding`, `build/auth-ui-privacy-and-password-visibility`, `fix/client-portal-functional-audit`, `test/email-smoke-get-trigger`, `test/application-email-outbox-smoke`, three Vercel analytics install branches, several fix/security branches and `release/production-readiness-2026-11-18`.
+
+**Important limitation:** the audit enumerated branch names and PR history but did not complete a compare/diff for every non-main branch because the connected GitHub tool reached its call limit during a bulk comparison. Therefore no branch is declared safe, obsolete or redundant solely by name. Next source-control task is to compare every branch head with current `main`, inspect commits/files, map PR status and classify as: merge candidate, selectively salvage, superseded, test artifact, experiment, or archive-only. Preserve all branches until then.
+
+---
+
+## 9. Build, CI and quality assurance baseline
+
+### 9.1 Current scripts
+
+`package.json` defines:
+
+- `npm run dev` — `tsx server.ts`
+- `npm run build` — `tsc --noEmit && vite build`
+- `npm run typecheck` — `tsc --noEmit`
+- `npm run lint` — alias of TypeScript validation; not a true ESLint pass
+- `npm test` — sequence of TypeScript regression scripts covering financial integrity, direct-order fulfillment, package pricing, checkout, payment security, CRM, monthly billing, portal auth, rate limits, password recovery, affiliate login/activation/management, admin security, Resend lifecycle, cron schedule, client invitation and support workflow, shared rate limits.
+
+### 9.2 GitHub Actions CI
+
+- Workflow: `.github/workflows/ci.yml`.
+- Triggers: pull requests to `main` and manual `workflow_dispatch`.
+- Uses Bun 1.4.4 and frozen `bun.lock` install.
+- Runs TypeScript validation, regression tests and production build.
+- The Actions API query used in this audit returned no workflow runs for `main`; it did not prove the CI is disabled. A current main run/check status must be confirmed directly before release.
+- PR descriptions #28 and #33 report successful CI on their respective PR head SHAs; that historical evidence does not establish that the latest `main` HEAD passed CI.
+
+### 9.3 Test coverage limitations
+
+- Test scripts exist in source and PR history references successful runs.
+- This read-only project audit did not clone the repository or execute the test suite/build.
+- No authenticated browser smoke test was run.
+- No live Paystack transaction/refund/dispute test was run.
+- No affiliate end-to-end application/approval/commission/EFT test was run.
+- Resend delivered sample emails, but failure/retry/bounce/complaint lifecycle not fully tested.
+- Document object-level authorization and support ticket cross-client isolation not live browser-tested.
+
+**Next verification rule:** after code changes, run `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test`, and `bun run build` in a checked-out workspace or CI. Do not state they passed unless a run result for the exact tested SHA is available.
+
+---
+
+## 10. Risk register and remediation requirements
+
+### P0 — Must resolve before production release
+
+| ID | Risk / question | Required work | Exit evidence |
+|---|---|---|---|
+| R-001 | Production deployment lags current main | Confirm last READY production deployment and plan one controlled deployment only after explicit authorisation | Vercel production READY deployment SHA equals approved release SHA; smoke test report |
+| R-002 | Database migration history/layout may drift | Build a file-to-ledger-to-live-object map for migrations 0001–0024; inspect exact SQL and checksums; no replay until reconciled | Signed-off migration reconciliation table; no duplicate/unknown migration effects |
+| R-003 | Public SECURITY DEFINER views/RPCs may bypass intended RLS | Design minimal public projections; `security_invoker=true` or restricted function/API approach where appropriate; retest access | Updated advisors; anon/authenticated negative tests; public fields approved |
+| R-004 | Authenticated SECURITY DEFINER role helpers are privileged | Review exact grants, body, search_path and caller constraints; document why each definer is necessary | Least-privilege grant matrix and role/isolation tests |
+| R-005 | Leaked-password protection disabled | Enable in Supabase Auth settings and test login/reset/change behaviour | Auth configuration evidence and passing tests |
+| R-006 | Payment secret/mode naming uncertain | Match `PAYSTACK_*` environment names to source implementation; confirm signature verification, test/live mode, callback URL | Redacted env-key checklist; test-mode payment/webhook evidence |
+| R-007 | Financial workflows lack full live lifecycle evidence | Test checkout, payment settlement, duplicate webhook, partial pay, failure, refund/dispute, commission reversal and fulfilment in test mode | Reconciliation report with zero unexplained variance |
+| R-008 | Backup/restore and bank encryption recovery unverified | Verify backup workflow secrets exist (without reading values), recent encrypted artifact and restore procedure; prove encryption key retrieval through approved secure process | Successful encrypted backup + restore drill; encryption secret recovery evidence |
+
+### P1 — Must resolve before or immediately after controlled launch
+
+| ID | Risk / question | Required work | Exit evidence |
+|---|---|---|---|
+| R-009 | Client/affiliate operational journeys mostly have no live records | Use controlled test accounts and validate end-to-end role flows | Signed smoke test matrix |
+| R-010 | Private document and ticket storage not exercised | Test object policies, signed URLs, visibility, client ownership and ticket attachments | Cross-client/private-object negative tests |
+| R-011 | Resend failure lifecycle incomplete | Simulate signed delivered, delayed, bounced, complained, duplicate and invalid-signature events | Event idempotency/retry report |
+| R-012 | Scheduled workers may be unobserved | Inspect Vercel Cron history and each worker's failure/duplicate behaviour | Recent successful cron runs; safe rerun evidence |
+| R-013 | Cloudflare edge controls unknown | Inspect zone and rate-limit/WAF rules and compare to application limiter | Exported rule inventory and endpoint coverage map |
+| R-014 | Old branches not all diffed | Complete branch-by-branch disposition and retain unresolved changes | Branch disposition register with SHA and diff summary |
+| R-015 | Stale `EMAIL_SMOKE_TEST_TOKEN` remains | Confirm endpoint removed and token unused/revoked; remove key if supported | No test endpoint; env key removed or formally accepted as inert |
+| R-016 | Missing FK index | Review and add if appropriate for `client_documents.uploaded_by` relation | Index/EXPLAIN evidence; advisor count reduced |
+
+### P2 — Improve after core release confidence
+
+| ID | Risk / improvement | Required work |
+|---|---|---|
+| R-017 | 66 indexes reported unused | Measure after real traffic; remove only proven unnecessary indexes through reviewed migration |
+| R-018 | 23 multiple permissive RLS policies | Consolidate only where logically equivalent and measurable; preserve owner/admin paths |
+| R-019 | Cron/workflow observability | Add a simple operational runbook and failure alerting compatible with Hobby/Free limits |
+| R-020 | `lint` currently only runs typecheck | Decide whether to add true ESLint or document current quality gate |
+| R-021 | Documentation spread across multiple runbooks | Keep this master as entrypoint and link detailed runbooks with current revision dates |
+
+---
+
+## 11. Delivery roadmap and progress tracker
+
+Status at baseline: **NOT STARTED** unless explicitly marked otherwise. “In source” is not the same as “complete”. Owners are roles, not assigned people.
+
+| Work ID | Phase / task | Priority | Owner | Status | Completion evidence |
+|---|---|---|---|---|---|
+| PM-00 | Adopt this project master as canonical agent entrypoint | P0 | Project Lead | COMMITTED ON DOCUMENTATION BRANCH — DRAFT PR | Owner review and merge of documentation-only PR |
+| PM-01 | Branch/PR inventory and branch-by-branch diff disposition | P1 | Project Lead + Developer | PARTIAL | All branch refs mapped to SHA, diff, merge/salvage/archive decision |
+| PM-02 | Map local migrations to live migration ledger and actual DB objects | P0 | Database Lead | BLOCKED | Full migration reconciliation matrix and safe tooling plan |
+| SEC-01 | Fix/restrict public SECURITY DEFINER views | P0 | Database Lead | OPEN | Approved public field list, migration, advisor + negative tests |
+| SEC-02 | Review SECURITY DEFINER RPC grants and bodies | P0 | Security Lead | OPEN | Function-by-function access matrix and tests |
+| SEC-03 | Enable leaked-password protection | P0 | Supabase Admin | OPEN | Auth dashboard config and password tests |
+| PAY-01 | Verify exact Paystack production env contract | P0 | Integration Lead | OPEN | Source-to-env mapping; key names present; no values disclosed |
+| PAY-02 | Test Paystack checkout/settlement/replay/refund lifecycle | P0 | QA + Finance | OPEN | Test-mode event ledger reconciles |
+| AFF-01 | Verify affiliate approval, attribution, banking encryption and payout | P1 | QA + Finance | OPEN | Controlled end-to-end test, masked/encrypted data checks |
+| MAIL-01 | Verify Resend delivery, retry, bounce and complaint handling | P1 | Integration Lead + QA | PARTIAL | Signed webhook lifecycle test report |
+| DOC-01 | Verify private documents and ticket attachment access | P1 | QA + Security | OPEN | Cross-client object access tests |
+| OPS-01 | Verify Vercel Cron and backup workflow | P0/P1 | Operations Lead | OPEN | Recent cron/backup run and restore drill |
+| OPS-02 | Verify Cloudflare edge protection | P1 | Security Lead | UNKNOWN | Rule inventory and rate-limit test matrix |
+| QA-01 | Run full CI suite at exact approved main SHA | P0 | Developer | OPEN | CI pass on exact SHA |
+| QA-02 | Browser smoke test: public, admin, client and affiliate | P0 | QA | OPEN | Screenshot/video/checklist and error log |
+| REL-01 | Build release checklist and rollback plan | P0 | Project Lead + Operations | OPEN | Signed release checklist |
+| REL-02 | Deploy approved release to Vercel | P0 | Owner authorisation required | NOT AUTHORISED | Explicit approval + READY production deployment |
+| REL-03 | Post-deploy smoke test and sign-off | P0 | QA + Owner | BLOCKED until REL-02 | Production smoke test report |
+
+### 11.1 Phase gates
+
+**Phase 0 — Baseline and control (current):** project master, evidence labels, branch list, environment inventory, risk register and release rules. Exit: owner approves this document as the working baseline.
+
+**Phase 1 — Source control consolidation:** compare all remaining branches, classify draft work and confirm main contains all intended safe changes. Exit: no unknown branch changes; clean PR state.
+
+**Phase 2 — Database reconciliation/security:** map migrations, resolve security advisor findings, enable leaked-password protection and validate RLS. Exit: migration ledger understood; high/error security findings fixed or formally accepted with proof.
+
+**Phase 3 — Integration and operational controls:** verify Paystack env, Resend lifecycle, bank encryption key backup, database backup/restore and cron execution. Exit: integrations operate safely in test mode; recoverability proven.
+
+**Phase 4 — Functional verification:** test public enquiry, admin CRM, invite/auth, client portal, support/documents, billing, affiliate workflows and scheduled jobs. Exit: complete signed smoke test matrix, no critical defect.
+
+**Phase 5 — Release readiness:** exact-SHA CI, migration/preflight package, backup point, deployment plan, rollback/recovery plan and owner sign-off. Exit: formal Go/No-Go.
+
+**Phase 6 — Production deployment:** only after owner authorisation. Deploy approved SHA; verify runtime; no separate unapproved schema/code changes. Exit: production smoke test and release report.
+
+---
+
+## 12. Release checklist — mandatory before any production deployment
+
+### Source and build
+- [ ] Approved release SHA is recorded.
+- [ ] No unresolved PR or unreviewed branch content remains.
+- [ ] TypeScript validation passes on exact SHA.
+- [ ] Full regression suite passes on exact SHA.
+- [ ] Production build succeeds on exact SHA.
+- [ ] Dependency and lockfile state is reviewed.
+- [ ] No server-only secrets appear in client bundle/source maps.
+
+### Database
+- [ ] Supabase project ref confirmed as intended production.
+- [ ] Migration ledger-to-file reconciliation complete.
+- [ ] All intended migrations reviewed and ordered.
+- [ ] Backup/PITR or encrypted backup checkpoint recorded.
+- [ ] RLS/grants/policies/views/functions reviewed.
+- [ ] Security advisor error/high findings addressed or explicitly accepted.
+- [ ] No unreviewed destructive migration or data rewrite.
+- [ ] Post-migration verification SQL prepared and reviewed.
+
+### Integrations
+- [ ] Paystack test/live mode explicitly known and correct.
+- [ ] Webhook signing secret configured under the exact name used by source.
+- [ ] Paystack amount, currency and reference validation confirmed.
+- [ ] Resend domain verified and webhook signature configured.
+- [ ] Email bounce/delay/complaint/retry handling verified.
+- [ ] Encryption key backup/recovery confirmed; no plaintext bank details.
+- [ ] CRON_SECRET configured and each cron endpoint protected.
+- [ ] Backup workflow has proven recent encrypted output and restore.
+
+### Functional smoke tests
+- [ ] Public website / enquiry / CRM lead capture.
+- [ ] Admin login, CRM stage changes, lead conversion and follow-ups.
+- [ ] Client invitation activation, login, reset, logout and role denial.
+- [ ] Client project/deliverable approval and revision feedback.
+- [ ] Client documents and private storage ownership.
+- [ ] Support ticket/message/status workflow.
+- [ ] Invoice generation, EFT recording and receipt history.
+- [ ] Paystack checkout, webhook, duplicate replay and refund/dispute test.
+- [ ] Affiliate application, approval, attribution, commission and payout.
+- [ ] Renewal, email-outbox and follow-up cron jobs.
+
+### Operations and sign-off
+- [ ] Vercel project/domain/production target checked.
+- [ ] Rollback and database recovery plan understood.
+- [ ] No unplanned upgrade or spend required under Hobby/Free assumptions.
+- [ ] Owner has explicitly authorised deployment.
+- [ ] Post-deploy monitoring owner and first-response plan assigned.
+
+---
+
+## 13. Decision log
+
+| Decision ID | Decision | Current state | Change rule |
+|---|---|---|---|
+| DEC-001 | Supabase is production source of truth | Active | Change only with owner approval and data migration plan |
+| DEC-002 | Managed clients receive invite-based accounts | Active | Do not add open signup without owner approval |
+| DEC-003 | Design/custom enquiries remain CRM leads | Active | Do not force portal signup into lead funnel |
+| DEC-004 | Affiliate access requires approval | Active | Fail closed if approval/DB state cannot be verified |
+| DEC-005 | Resend is transactional email provider | Active | No provider switch without owner approval |
+| DEC-006 | Paystack is gateway for hosted checkout | Active | No live payment test during development audit |
+| DEC-007 | Existing UI/UX should be preserved | Active | Targeted functional fixes preferred over redesign |
+| DEC-008 | Respect Vercel Hobby/Supabase Free constraints | Active | No paid upgrade or new recurring service without approval |
+| DEC-009 | No Vercel deployment yet | Active | Deployment only after explicit owner authorisation |
+| DEC-010 | Skip staging for current release preparation | Active, risk acknowledged | Revisit only if a meaningful safety gap requires staging |
+| DEC-011 | Do not blindly merge draft branches | Active | Inspect commit/file diffs; salvage selectively |
+
+---
+
+## 14. Open questions that require evidence, not guesses
+
+1. What is the exact production migration baseline for 0001–0013, and why are they absent from the returned live migration ledger?
+2. Are migration files 0014–0019 intentionally outside `supabase/migrations/`? Which exact checksums match live applied versions?
+3. What does the current code expect for the Paystack webhook signing secret and test/live mode? Are alternate names used?
+4. Is leaked-password protection disabled intentionally for a temporary reason, or simply not enabled yet?
+5. Should the public tax endpoint expose the VAT registration number at all? Which public fields are business-approved?
+6. Are `public_affiliate_settings` and `public_tax_settings` relying on owner bypass intentionally? Can they be converted safely to security-invoker views or restricted APIs?
+7. Are all existing SECURITY DEFINER functions truly required? Which roles should execute each one?
+8. Is the stable encryption key backed up and recoverable from Supabase Vault? Has restore been tested?
+9. Are GitHub backup secrets configured and has a successful encrypted backup artifact been produced and restored?
+10. Are Vercel daily scheduled jobs enabled and executing? What are the last successful run times?
+11. Which Cloudflare WAF/rate-limit rules are enabled for public/auth/payment endpoints?
+12. Which orphan branches contain unique, useful changes not in current `main`?
+13. Does the current release contain any unverified UI regression from the PR #32/#34 consolidation?
+14. Does the live custom domain route to the expected current production build and are runtime errors present?
+15. Should we add a true lint/static-analysis stage, or keep current CI minimal for Hobby/Free constraints?
+
+---
+
+## 15. Audit evidence and scope limitations
+
+### 15.1 Directly inspected during this audit
+
+- GitHub repository metadata, default branch, recursive main tree, branch names, pull request list, recent commit data, current main HEAD and selected source/configuration files.
+- Supabase project identity/status/version, migration ledger, public table inventory and row counts, edge-function inventory, security/performance/health advisors.
+- Read-only SQL introspection for RLS/grants, policies, public views, SECURITY DEFINER function grants/definitions and Storage bucket names/public flags.
+- Vercel team/project metadata, domains, recent deployments, production READY deployment history and production environment-variable names/targets (no secret values).
+- Resend domain status, webhook endpoint/events, API-key names and recent email delivery status (recipient PII intentionally omitted).
+
+### 15.2 Not performed
+
+- No GitHub branch/PR mutation, file edit, commit, merge, branch deletion or issue creation.
+- No Supabase DDL/DML, migration, grant/policy/function/view change or production data modification.
+- No Vercel deployment, promotion, cancellation or environment change.
+- No Resend key/domain/webhook change; no email sent during this audit.
+- No Paystack transaction, refund or payout.
+- No authenticated browser session or end-user workflow execution.
+- No repository checkout/local build/test run during this read-only connector audit.
+- Not every orphan branch was diffed because the connected GitHub action call limit was reached during bulk comparison.
+- No secret value was retrieved or placed in this document.
+
+### 15.3 How future evidence should be recorded
+
+For every audit or fix, record:
+
+- Date/time and operator/agent.
+- Repository + branch + exact SHA.
+- Supabase project ref and migration ledger version if relevant.
+- Deployment ID and target if relevant.
+- Test command or manual test steps.
+- Exact result and relevant log/reference.
+- Risks or known limitations.
+- Whether production changed.
+
+
+
+### 15.5 PM-01 — branch and unmerged-work disposition (18 Nov 2026)
+
+**Comparison baseline:** repository `main` at `aee6b5ed60051ddcd06f80671eed59d0062f7c3f`. All 34 non-main branches returned by the repository branch listing were compared against `main`. Pull-request state and PR descriptions were checked to distinguish merged work from stale branch divergence. Squash-merged PR branches can still appear ahead/diverged in a Git graph; merge status was determined from the PR's authoritative `merged_at` state, not raw ahead counts.
+
+#### Work not merged
+
+| PR | Branch / subject | State | Disposition |
+|---|---|---|---|
+| #35 | `docs/project-master-baseline` — project master, agent instructions and README pointer | Open, draft; 4 commits ahead, 0 behind at audit | Keep as the canonical documentation PR. No application code or provider changes. Review, then merge only when the owner authorises a main-branch change and any deployment consequence is acceptable. |
+| #1 | `vercel/install-vercel-web-analytics-nd0h0n` — Web Analytics | Open, draft | Duplicate/older Analytics implementation. Do not merge as-is; rebuild once against current `main` if retained. |
+| #3 | `vercel/install-vercel-web-analytics-7l248f` — Web Analytics | Open, draft | Duplicate Analytics implementation. Same functional intent as #1; do not merge alongside #1. |
+| #2 | `vercel/install-vercel-speed-insights-ai4was` — Speed Insights | Open, draft | Separate performance telemetry feature. Retain the idea, but refresh against current `main`, verify plan eligibility and test before any merge. |
+| #30 | `build/auth-ui-privacy-and-password-visibility` — auth UI privacy and portal performance | Closed, not merged, draft | Explicitly superseded by merged #32 and #34. Do not merge wholesale. Review individual changes only if a concrete gap is found in current `main`. |
+| #31 | `fix/client-portal-functional-audit` — broad portal repair and document workflow | Closed, not merged, draft | Explicitly superseded by merged #34; safe portal/support changes were selectively incorporated. Its alternative document-storage migration was deliberately excluded in favour of the existing private bucket and `client_documents` implementation. Do not merge wholesale. |
+
+#### Duplicate telemetry branch notes
+
+- #1 and #3 both add `@vercel/analytics` and mount the React `<Analytics />` component in `src/App.tsx`. They are competing attempts at the same feature, not two independent requirements.
+- Both Analytics PRs include an npm `package-lock.json` even though this repository's canonical package manager/lockfile is Bun (`bun.lock`). The PR descriptions and dependency diff also differ in stated package version; treat the branch contents, not the prose summary, as authoritative.
+- #2 adds `@vercel/speed-insights` and calls `injectSpeedInsights()` from `src/main.tsx`, with a Bun lockfile change. It is a distinct feature from Web Analytics.
+- Current `main` did not contain either Vercel Analytics or Speed Insights integration at the time of this check.
+- Do not create/update these feature branches or PRs while the no-deployment hold is in force if the Git integration would automatically generate preview deployments.
+
+#### Branches accounted for
+
+- The other feature/security/portal/payment/email branches map to merged PRs #4–#26 and #28–#29, plus #32–#34. Their work is treated as merged history; do not re-merge those branches merely because their old tips compare as diverged after squash merges and subsequent mainline changes.
+- `release/production-readiness-2026-11-18` has no unique commits ahead of current `main`; it is behind after #34 was merged.
+- `Stage-env` has zero commits ahead and is 125 commits behind current `main`; it contains no outstanding work to merge.
+- No additional unmerged application feature branch without a corresponding PR was identified in the full branch listing.
+
+#### PM-01 conclusion
+
+PM-01 branch inventory and disposition is complete for the branches returned on 18 Nov 2026. The only open merge decisions are #35 (documentation), #2 (Speed Insights) and the duplicate Analytics PRs #1/#3. #30 and #31 are historical closed drafts and should remain closed. No branch was deleted, updated or merged during this audit.
+
+**Vercel plan caution:** official Vercel Hobby documentation describes the plan as intended for personal, non-commercial use. It lists 50,000 included Web Analytics events and 10,000 Speed Insights data points, but those limits do not override the plan's non-commercial restriction. Because AVIO CLOUD is a commercial business application, do not treat these telemetry features as approved for the current Hobby plan; first confirm an eligible commercial plan or another compliant arrangement. Sources checked 18 Nov 2026: [Vercel Hobby plan](https://vercel.com/docs/plans/hobby), [Web Analytics limits and pricing](https://vercel.com/docs/analytics/limits-and-pricing), [Speed Insights limits and pricing](https://vercel.com/docs/speed-insights/limits-and-pricing).
+
+### 15.4 PM-02 — Supabase migration reconciliation audit (read-only, 18 Nov 2026)
+
+**Status: repository/live migration history is not yet reconciled. Migration execution remains blocked.** This audit used the live Supabase migration ledger, repository migration inventory, live PostgreSQL catalog and selected object/policy checks. No SQL DDL, data, migration history, RLS, storage or Auth settings were changed.
+
+#### Live migration ledger
+
+The production project `pplamrgldcnslslmhdoo` reports these 12 applied migration entries:
+
+| Remote version | Remote name |
+|---|---|
+| 20261116232736 | 0014_email_outbox |
+| 20261116234004 | 0015_email_delivery_tracking |
+| 20261117005848 | 0016_harden_is_active_client_search_path |
+| 20261117010353 | 0017_optimize_auth_rls_initplans |
+| 20261117010400 | 0018_index_foreign_key_columns |
+| 20261117011143 | 0019_remove_unneeded_security_definer |
+| 20261117054715 | retryable_direct_order_fulfillment |
+| 20261117230754 | 0020_client_document_storage |
+| 20261117234022 | 0021_affiliate_referral_uniqueness |
+| 20261117234029 | 0022_affiliate_archive_state |
+| 20261118000630 | 0023_client_support_profile_fields |
+| 20261118001014 | 0024_shared_api_rate_limits |
+
+#### Repository migration inventory and drift
+
+- `supabase/migrations/0001` through `0013` exist locally, but none of those versions appears in the live migration ledger. The live database contains the core schema and the principal 0013 objects/functions/indexes, which is evidence that the baseline schema was installed by some route, but not proof that the current files were applied byte-for-byte. Treat these as an **untracked historical baseline**, not as safe pending migrations.
+- `supabase/production-rollout/0014` through `0019` exist, but their four-digit filename prefixes do not match the corresponding 14-digit versions recorded remotely.
+- `20261117054715_retryable_direct_order_fulfillment.sql` matches its remote version exactly.
+- The current repository prefixes for 0020–0024 are `20261118000100`, `20261118000210`, `20261118000220`, `20261118000300`, and `20261118000400`. The remote ledger instead records `20261117230754`, `20261117234022`, `20261117234029`, `20261118000630`, and `20261118001014`. Names are similar, but version prefixes differ. A normal CLI migration diff/list can therefore report false local/remote divergence until this is reconciled.
+- The 0020 migration file comment says it was committed but not executed. That statement is stale relative to current production evidence: the live ledger contains 0020 and `public.client_documents` plus its SELECT policy exist. PR #32 originally stated the migration was not applied at merge time; the later live ledger is the current source of truth.
+- PR #34 states 0023 and 0024 were applied and verified. The live ledger and the corresponding support-ticket fields/sequence, `api_rate_limits` table and `increment_api_rate_limit(text, integer)` function corroborate that status.
+
+#### Live object verification
+
+Read-only PostgreSQL catalog checks confirmed the presence of:
+- 0013-era tax/financial objects, including `company_settings`, `affiliate_commission_reversals`, tax policy and VAT functions, immutable financial helper/trigger functions, and the associated invoice, notification and affiliate idempotency indexes.
+- 0014/0015 email outbox and delivery-event tables, plus delivery lifecycle columns on `email_outbox`.
+- Retryable direct-order fulfilment functions and `direct_orders` retry/fulfilment columns.
+- 0020 `client_documents`, private-document visibility policy and storage-related policy records.
+- 0021 affiliate referral uniqueness indexes.
+- 0022 affiliate archive columns and index.
+- 0023 client profile metadata, support ticket number/description columns, sequence and unique ticket-number index.
+- 0024 hashed rate-limit table, expiry index and server-only increment function.
+
+The inspected 0016 `is_active_client()` function has a pinned search path. The two pure helpers changed by 0019 are SECURITY INVOKER in production. These checks confirm selected effects, not a full SQL checksum comparison or a complete behavioural test of every migration.
+
+#### Required disposition — do not execute yet
+
+1. Preserve the live database as the source of truth; do not replay any existing migration file.
+2. Treat 0001–0013 as a historical baseline requiring a documented migration-history decision. Do not backfill ledger entries until the exact local/remote CLI behaviour and baseline safety are confirmed.
+3. Align the 0014–0019 and 0020–0024 repository migration version prefixes with the actual remote ledger only after reviewing the Git history and confirming each file's intended contents. Renaming a file does not prove its SQL matches what was applied.
+4. Verify the 0013 file against live definitions and data effects, especially its VAT allocation/backfill and financial immutability operations, before any baseline repair.
+5. Run a local/remote migration list comparison in a disposable environment or non-production clone before changing production migration history.
+6. Keep all migration push, repair, reset, pull and apply operations blocked until a reviewed reconciliation plan and backup/restore path are approved.
+
+**PM-02 audit conclusion:** the live schema is substantially consistent with the later migration effects inspected, but migration-history metadata and repository file versions are not synchronized. This is a migration-governance blocker, not evidence that the live schema is missing those objects.
+
+### 15.5 PM-02 — Proposed migration-history reconciliation plan (NOT EXECUTED)
+
+**Objective:** make the Git migration directory and Supabase migration ledger agree with the existing production schema, without replaying already-applied SQL.
+
+#### Phase A — Freeze and capture evidence
+
+1. Freeze migration edits while reconciliation is in progress. No developer or agent may push migrations to production.
+2. Record exact GitHub `main` SHA, migration file tree, each migration file blob SHA, and the complete remote migration ledger immediately before work.
+3. Obtain a verified logical database backup/export using an approved secure path. Confirm the backup is readable and includes schema, data, functions, triggers, grants, RLS policies and storage metadata where applicable. Do not place database credentials or dumps in GitHub.
+4. Record the current schema/catalog snapshot for all public tables, columns, constraints, indexes, sequences, functions, triggers, views, policies, grants and extensions. Capture row counts and key financial invariants for affected tables.
+5. Verify the backup/restore route and available restore point. If a reliable backup cannot be obtained and validated, stop before any migration-history mutation.
+
+#### Phase B — Build a migration manifest
+
+1. Enumerate every SQL file in both `supabase/migrations/` and `supabase/production-rollout/`, preserving its Git blob SHA and full Git history.
+2. For each migration, extract every schema operation and data operation. Mark destructive, backfill, financial, security, and non-transactional operations explicitly.
+3. Map the 0014–0019 files to their exact remote ledger versions:
+   - 0014 → `20261116232736`
+   - 0015 → `20261116234004`
+   - 0016 → `20261117005848`
+   - 0017 → `20261117010353`
+   - 0018 → `20261117010400`
+   - 0019 → `20261117011143`
+4. Map 0020–0024 to the exact remote ledger versions:
+   - 0020 → `20261117230754`
+   - 0021 → `20261117234022`
+   - 0022 → `20261117234029`
+   - 0023 → `20261118000630`
+   - 0024 → `20261118001014`
+5. Compare each SQL file's semantics with live catalog state and, where possible, the exact original merge commit/PR diff. Do not assume matching names or object existence proves identical SQL. Record evidence and unresolved differences per migration.
+6. Do not alter SQL content simply to make it appear applied. File moves/renames must preserve the exact SQL bytes unless a separately reviewed correction is required.
+
+#### Phase C — Resolve the 0001–0013 baseline
+
+1. Review all thirteen migrations in order and identify their full effects, including any inserts, updates, data backfills, triggers, financial calculations, policies, grants and external assumptions.
+2. Compare those effects with the production catalog and relevant data invariants. Object existence alone is insufficient for data migrations.
+3. Identify how production was originally bootstrapped (historical Supabase CLI logs, deployment records, operator notes, Git history or provider audit evidence).
+4. If all effects are proven present and the exact intended historical baseline is established, propose recording versions 0001–0013 as already applied using the Supabase CLI migration-repair mechanism. This changes migration metadata only; it must not execute their SQL. This is a proposed operation requiring a separate approval.
+5. If any effect cannot be proven, do not mark the migration applied. Prepare a narrowly scoped reconciliation migration or documented baseline strategy after assessing data safety. Never replay the entire 0001–0013 sequence against production.
+
+#### Phase D — Non-production validation
+
+1. Use an isolated local PostgreSQL/Supabase environment or an approved disposable Supabase development branch. Do not create a hosted branch until its cost and plan eligibility are known and explicitly approved.
+2. Validate that the canonical migration directory lists exactly the intended versions and that the CLI reports the expected applied/pending state.
+3. Test a clean database bootstrap from the canonical migration sequence, then compare its schema/catalog with the captured production snapshot.
+4. Test migration repair in a disposable copy first. Confirm that repair changes only migration ledger rows and does not execute migration SQL.
+5. Run application regression tests, financial invariants, RLS role-isolation tests, and relevant integration tests against the validated schema.
+6. If local clean bootstrap cannot reproduce production schema, stop and resolve the difference before production metadata repair.
+
+#### Phase E — Production metadata reconciliation (separate approval required)
+
+1. Confirm backup integrity, exact target project ref, current remote ledger and reviewed migration manifest.
+2. Merge the repository-only migration file relocations/renames through a dedicated PR; no application code or SQL behaviour changes in that PR.
+3. Run the CLI migration list and confirm that 0014–0024 resolve to the existing remote versions with no pending SQL for those already-applied migrations.
+4. Only after the 0001–0013 evidence gate passes, execute the specifically approved `migration repair --status applied` for those historical versions. Do not run `db push`.
+5. Re-run migration list and catalog/data invariants. Capture before/after ledger rows and prove that no application SQL ran.
+6. Stop immediately if any unexpected pending migration, version collision, checksum/semantic discrepancy, missing object, unexpected data change or CLI ambiguity appears.
+
+#### Explicitly prohibited during PM-02
+
+- `supabase db push`, `migration up`, `db reset`, `db pull` against production, or any schema apply operation.
+- Any `migration repair` against production before a separate explicit approval.
+- Deleting, squashing or rewriting historical migration files to conceal drift.
+- Replaying VAT, financial allocation, affiliate, invoice, payment or other data migrations.
+- Creating a paid Supabase branch or changing project plan without cost disclosure and approval.
+- Treating a successful migration-list output as proof of schema equivalence.
+
+#### Exit criteria
+
+PM-02 is complete only when (a) every local migration has a documented remote disposition, (b) historical baseline effects are evidenced, (c) clean bootstrap and production schema comparison pass, (d) the migration ledger matches the canonical file versions, (e) backup/restore readiness is evidenced, and (f) no unexplained schema/data drift remains. Production metadata repair and any later SQL migration remain separately authorised actions.
+
+### 15.6 PM-02 Phase A — Backup and recovery readiness audit (18 Nov 2026)
+
+**Status: DEFERRED BY OWNER (18 Nov 2026). No database or provider changes were made.** The evidence gaps below remain unresolved. Owner instruction is to pause backup work and continue only with work that does not require production migration/schema changes. The production migration-history reconciliation gate remains closed until backup and restore readiness is later verified.
+
+#### Verified facts
+
+1. Supabase production project `pplamrgldcnslslmhdoo` is `ACTIVE_HEALTHY`, PostgreSQL 17.11.0.003, region `eu-north-1`.
+2. The project is on the Supabase Free plan per the current project operating constraint. Supabase's current Free-plan guidance says automatic daily backups and PITR are not included; Free projects must arrange manual logical exports.
+3. Repository workflow `.github/workflows/production-backup.yml` is configured for daily execution at 02:23 UTC and manual dispatch.
+4. The workflow requires repository secrets `SUPABASE_DB_URL` and `BACKUP_AGE_RECIPIENT`. It skips the export and emits a warning if either secret is missing.
+5. When enabled, the workflow exports database roles, the default application schema and application data, encrypts the three SQL files with age, creates checksums, and uploads an artifact with seven-day retention.
+6. The workflow's `supabase db dump` commands exclude Supabase-managed schemas, including `auth` and `storage`. The workflow does not export Storage object bytes. Therefore it is not a complete recovery package for AVIO CLOUD authentication identities, Storage metadata/customizations, and uploaded contract/document/ticket files.
+
+#### Evidence gaps
+
+- The GitHub connector available during this audit did not expose the workflow-run history or repository-secret presence metadata. Secret values must never be read or disclosed. Consequently, secret configuration, successful scheduled runs, artifact existence, and backup freshness remain **unverified**.
+- No encrypted artifact was downloaded, decrypted, integrity-checked, or restored into an isolated environment.
+- No independent backup of Storage object bytes or Auth users/customizations was verified.
+- No restore drill or recovery-time measurement was completed.
+
+#### Phase A decision and stop condition
+
+The current workflow is a useful starting point, but it does not satisfy PM-02's backup/restore gate. Do not run production migration repair, migration push, migration up, reset, or any schema-changing action until all of the following are evidenced:
+
+1. A successful recent encrypted database backup artifact exists and its age/checksum are verified.
+2. A controlled restore test succeeds in an isolated disposable PostgreSQL/Supabase environment, including the application schema, data, roles, functions, triggers, grants and RLS policies.
+3. Auth users/customizations and Storage bucket/object recovery are covered by separate documented exports or another approved recovery route.
+4. The backup and restore procedure, secret ownership, retention, and access controls are documented without placing credentials or dumps in Git.
+
+Backup work is paused at the owner's request. When resumed, inspect GitHub Actions run history and repository secret **names/presence only**, then design the missing Auth/Storage backup coverage. Do not assume the scheduled workflow succeeded merely because the YAML file exists.
+
+#### Sources
+
+- Supabase Free-plan backup policy: https://supabase.com/kb/faqs/platform/free-plan-backups
+- Supabase database backup scope and restore guidance: https://supabase.com/docs/guides/platform/backups
+- Supabase CLI dump exclusions for managed schemas: https://supabase.com/docs/reference/cli/supabase-db-dump
+
+### 15.7 PM-03 — Embedded Paystack checkout (merged to main; not deployed)
+
+**Owner decision:** customers should remain on the AVIO CLOUD website during online invoice payment, and the checkout surface should follow the AVIO CLOUD UI.
+
+- Confirmed official Paystack InlineJS v2 supports `resumeTransaction(accessCode)` to complete a backend-initialized transaction without leaving the site.
+- Existing AVIO CLOUD backend already initializes Paystack server-side and persists the returned access code. The previous redirect was initiated in `src/portal/views/PortalBilling.tsx` by assigning `window.location.href` to the hosted checkout URL.
+- Implementation PR #37: https://github.com/netignitespace-design/AVIOCLOUD/pull/37 was merged to `main` at commit `3b72d6954b373b23efb5fb965c4f8e2f473651ba` on 18 Nov 2026. The merge adds Paystack InlineJS v2, an AVIO CLOUD-branded invoice checkout modal, and a manual server-side verification action. The existing webhook and authoritative verification/atomic settlement path remain the source of truth; the browser never marks an invoice paid by itself.
+- Exact-commit CI passed TypeScript validation, regression tests and production build. Backend response shape and current official Paystack InlineJS v2 documentation were checked.
+- Desktop/mobile browser testing and a test-mode end-to-end payment have NOT been performed. No live payment was initiated and no Vercel deployment occurred. Treat the feature as merged and build-validated, not browser-verified or production-verified.
+- Before release, test popup open/cancel/success behaviour on desktop and mobile; manual verification for pending/success/declined transactions; callback/webhook idempotency; old active sessions without access codes; and the test-mode fallback.
+
+### 15.8 Change log
+
+| Version | Date | Change |
+|---|---|---|
+| 1.0 | 18 Nov 2026 | Initial read-only project takeover, PRD, architecture map, live infrastructure audit, risk register, roadmap and release checklist. |
+| 1.1 | 18 Nov 2026 | Completed PM-01 branch/PR comparison, recorded unmerged dispositions, and added Vercel Hobby commercial-use caution. |
+| 1.2 | 18 Nov 2026 | Completed PM-02 read-only migration reconciliation audit; documented repository/remote version drift and migration-operation block. |
+| 1.3 | 18 Nov 2026 | Added a gated, non-production-first migration-history reconciliation plan; no database or application changes authorised or executed. |
+| 1.4 | 18 Nov 2026 | Added Phase A backup/recovery gate findings and recorded the embedded Paystack checkout work in draft PR #37. |
+| 1.5 | 18 Nov 2026 | Recorded owner deferral of backup work, successful merge of embedded Paystack checkout PR #37, CI evidence, and the remaining browser/release checks. |
+
+---
+
+## 16. Agent handoff — mandatory starting instructions
+
+**You are working on AVIO CLOUD, not a greenfield application.** Read this master before touching code. Preserve existing architecture and UI. Verify current state rather than trusting old claims. Use the current GitHub `main` SHA as the code baseline and live Supabase/Vercel/Resend state as the runtime baseline.
+
+**Current owner direction (18 Nov 2026):** backup work is deferred. Continue application work that does not require production migration/schema changes. PM-02 production migration repair, migration push/up/reset, and any schema-changing operation remain prohibited until a complete encrypted backup and isolated restore drill are evidenced and separately approved. Embedded Paystack checkout PR #37 is merged to `main` at `3b72d6954b373b23efb5fb965c4f8e2f473651ba`; CI passed typecheck, regression tests and build, but desktop/mobile browser and end-to-end payment testing remain outstanding. No Vercel deployment is authorised. Prioritise non-destructive security/code audit, integration verification, and release preparation without changing production data or secrets.
+
+For each task:
+1. Identify the requirement/risk IDs from this document.
+2. Read the relevant source modules, migrations and tests.
+3. Recheck the live provider state if the change affects production configuration.
+4. State the intended effect and blast radius before a mutation.
+5. Implement the smallest safe change in an isolated branch/commit.
+6. Run relevant tests and exact-SHA CI.
+7. Compare expected and actual DB/security/provider behaviour.
+8. Update this master, tracker and decision/evidence log.
+9. Do not deploy without explicit owner approval.
+
+**Never describe an item as complete without evidence.** Use “implemented in source”, “merged”, “applied in database”, “deployed”, “browser verified” and “production verified” as separate status states.
+
+---
+
+*End of AVIO CLOUD Project Master v1.5.*

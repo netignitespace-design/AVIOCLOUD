@@ -2,7 +2,7 @@
 
 AVIO CLOUD is a South African digital services platform for website design, custom development, and ongoing website and systems management.
 
-The repository contains the public website, the internal admin workspace, the client portal, the affiliate portal, and the server-side API.
+> **Project / AI agent entrypoint:** Before planning or changing this project, read [AGENTS.md](AGENTS.md) and the complete [AVIO CLOUD Project Master](docs/PROJECT_MASTER.md). The master contains the PRD, product decisions, architecture map, live audit snapshot, security and deployment findings, risks, roadmap, progress tracker and release checklist. Refresh all live state before relying on its dated snapshot.
 
 ## Application architecture
 
