@@ -1,13 +1,14 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 2.1 — PR #44 merged and CI-verified; recovery run pending  
+**Version:** 2.2 — Recovery validation status corrected  
 **Audit snapshot:** 18 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
 **Application code baseline at PM-05 audit:** `fe612be30d683cbf50ff1d1591cdf09e2f5471df`  
 **Repository HEAD at PM-06 audit:** `a81f52d2f33234e2eb01db486948abf6b5fcd7b6` (documentation-only commit after the application code baseline)  
 **Repository HEAD at PM-07 audit:** `c18759aab2eba43567c41b40bf065759c02e1fde` (documentation-only PM-06 merge)  
+**Repository HEAD after PR #45:** `15665796b8782ae07385c9328e58e678a504ee73` (documentation-only)  
 **Application baseline before PR #44:** `90a7ab734c701bd17b5c6340667b6c0d8e2da99e`  
 **PR #44 head:** `10a182a3a3f4fb34b285473a4e54e340bd51e507` (merged; exact-head CI passed)  
 **Current main after PR #44:** `fe6fd2caf4327e2ef38d0da463fd884aa4a28e53`  
@@ -1402,7 +1403,7 @@ Before publishing the encrypted private GitHub release asset, the workflow decry
 - `docs/sql/pm-08-public-settings-least-privilege.sql` converts both public projection views to `security_invoker`, grants anon only the columns used by the views, adds public row-id=1 RLS policies, and revokes anon/authenticated EXECUTE on `get_effective_tax_policy(date)`.
 - Current source review found that the public tax endpoint reads company settings through the server-side Supabase service, not the public RPC. No application source reference to the RPC was found.
 - `docs/sql/pm-09-client-documents-uploaded-by-index.sql` adds the missing `client_documents(uploaded_by)` FK index.
-- These SQL files are tested against the isolated restored database by the PR workflow. They are not production migrations and have not been applied to production.
+- The PR workflow validates the backup helper syntax and workflow YAML only. The actual backup/restore job was skipped on pull requests, so these SQL files have **not yet been executed or tested** against a restored database. The manual backup workflow will apply them only inside the isolated local restore after the five repository secrets are configured. They are not production migrations and have not been applied to production.
 - Do not remove the 66 advisor-reported unused indexes or consolidate the 23 multiple-permissive policies blindly. Several policies intentionally combine admin management with owner-specific client/affiliate access.
 
 #### Paystack key-pair hardening
@@ -1447,6 +1448,7 @@ Current Supabase documentation states leaked-password protection is available on
 | 1.9 | 18 Nov 2026 | Compared all 42 non-main branches with main, mapped every PR-linked branch to its PR disposition, identified Stage-env as the only orphan branch (133 commits behind), and completed PM-07 without deleting branches. |
 | 2.0 | 18 Nov 2026 | Prepared fail-closed encrypted backup/isolated restore workflow, Auth and Storage export/restore helpers, Paystack key-pair consistency guard, public settings least-privilege SQL test, missing FK index test, and blanked the revoked Vercel smoke token. Recorded Free-plan leaked-password protection limitation and all unverified gates. |
 | 2.1 | 18 Nov 2026 | Merged PR #44 after exact-head CI passed TypeScript validation, regression tests, production build and backup workflow validation. Clarified that the production backup/restore job was skipped on PR and awaits required repository secrets. No deployment or production SQL change. |
+| 2.2 | 18 Nov 2026 | Corrected PM-08 evidence: PR validation covered JavaScript syntax and workflow YAML only; the isolated database restore and pending SQL patches have not yet run because the five backup secrets are not configured/verified. |
 
 ---
 
@@ -1471,4 +1473,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v2.1.*
+*End of AVIO CLOUD Project Master v2.2.*
