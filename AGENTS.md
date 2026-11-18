@@ -41,7 +41,7 @@
 - Avoid `SECURITY DEFINER` unless it is necessary. Where it is necessary, pin `search_path`, restrict EXECUTE grants and prove caller authorization.
 - Preserve payment idempotency, invoice ownership checks, amount/currency validation, append-only financial history and atomic fulfilment.
 - Preserve bank-data encryption and masked display. Never invent fallback keys or regenerate an existing encryption key.
-- Database changes require a reviewed migration, preflight, backup/restore assessment, post-migration verification and application compatibility plan.
+- Database changes require a reviewed migration, preflight, documented recovery-risk decision, post-migration verification and application compatibility plan. If the owner explicitly defers backups, record that accepted risk and do not configure backup secrets or silently re-enable backup workflows.
 - Do not trust client redirects as proof of payment. Signed provider webhooks and server-side verification remain authoritative.
 - Do not weaken rate limits or fail-open behaviour to make a test pass.
 
@@ -57,7 +57,7 @@
 ## Current priority order
 
 1. **PM-01 — completed 18 Nov 2026:** branch-by-branch comparison and unmerged PR disposition are recorded in the Project Master. Re-open only if new branches/PRs appear or the branch state changes.
-2. **PM-02 — migration-ledger reconciliation remains open:** the live ledger has 14 entries through PM-09. Legacy 0001–0013 files are non-timestamped; 0014–0019 are in production-rollout; 0020–0024 local prefixes differ from remote timestamps; 0013 needs explicit applied-state verification. No bulk push/up/repair/reset. Targeted PM-08 and PM-09 migrations were owner-authorised, applied and verified without backup. See Project Master §15.13.
+2. **PM-02 — migration-ledger reconciliation remains open:** the live ledger has 14 entries through PM-09. Repository filenames for 0014–0024 and PM-08/09 now match those exact remote versions. Legacy 0001–0013 have no ledger entries; catalog inventory found all expected object names (29 tables, 105 indexes, 21 functions, 21 triggers, three views) but exact definitions and applied timestamp are not established. Do not replay or guess a version. Await authoritative historical evidence, then use official Supabase CLI migration repair only after a no-replay dry run. No bulk push/up/reset or direct history-table writes. PM-08/09 were owner-authorised, applied and verified without backup. See `docs/database/MIGRATION_LEDGER_RECONCILIATION.md`.
 3. **PM-05 — completed 18 Nov 2026:** source-level audit and code-only fixes are merged in PRs #39 and #40; exact-head CI passed. Public checkout resume is UUID-only/rate-limited/no-store, production tax settings fail closed, and the standalone server exits on fatal runtime errors. These changes are not deployed or browser-verified. See Project Master §15.9.
 4. **SEC-01/02/03:** review public views and privileged functions, grants/RLS and leaked-password protection. Leaked-password protection still requires a manual Supabase Auth dashboard change.
 5. **PAY-01/02 and OPS-01:** verify Paystack environment contract and test-mode lifecycle. Backup/restore is paused by owner request; no GitHub backup secrets are to be configured.
