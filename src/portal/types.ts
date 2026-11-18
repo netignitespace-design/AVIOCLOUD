@@ -91,7 +91,7 @@ export interface ClientProject {
   title: string;
   category: string;
   description: string;
-  stage: 'Planning' | 'Design' | 'Development' | 'Client Review' | 'Revisions' | 'Completed' | 'On Hold';
+  stage: 'Planning' | 'Design' | 'Development' | 'Client Review' | 'Revisions' | 'Testing' | 'Launch' | 'Completed' | 'On Hold';
   estimatedCompletion: string;
   startDate: string;
   progressPercent: number;
@@ -106,7 +106,7 @@ export interface TicketMessage {
   id: string;
   senderId: string;
   senderName: string;
-  senderRole: 'client' | 'support';
+  senderRole: 'client' | 'admin' | 'system';
   message: string;
   timestamp: string;
 }
@@ -115,9 +115,9 @@ export interface SupportTicket {
   id: string;
   clientId: string;
   ticketNumber: string;
-  category: 'Website Update' | 'Technical Issue' | 'Email / DNS' | 'Billing / Plan' | 'General Question';
-  priority: 'Low' | 'Normal' | 'High' | 'Urgent';
-  status: 'Submitted' | 'In Progress' | 'Waiting for Client' | 'Completed';
+  category: 'general' | 'technical' | 'billing' | 'domain' | 'urgent';
+  priority: 'low' | 'medium' | 'high' | 'critical';
+  status: 'open' | 'in_progress' | 'waiting_on_client' | 'resolved' | 'closed';
   subject: string;
   description: string;
   createdAt: string;
