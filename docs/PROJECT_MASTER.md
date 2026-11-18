@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 2.6 — migration filenames reconciled; legacy baseline gap isolated  
+**Version:** 2.7 — legacy baseline repair procedure evidenced  
 **Audit snapshot:** 18 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -1521,6 +1521,7 @@ A live catalog inventory of legacy files 0001–0013 found all expected object n
 | 2.4 | 18 Nov 2026 | Merged PR #47 after CI passed; added exact-version PM-08/09 migration files, removed the scheduled backup trigger, updated agent rules, and confirmed the key 0013 schema objects exist although its ledger entry is missing. |
 | 2.5 | 18 Nov 2026 | Re-ran Supabase security and performance advisors after PM-08/09; documented remaining server-only RLS tables, authenticated SECURITY DEFINER helpers, Free-plan leaked-password limitation, 67 unused indexes and 23 multiple-permissive policies. |
 | 2.6 | 18 Nov 2026 | Reconciled repository filenames for all 14 remote timestamped migration records; inventoried legacy 0001–0013 objects (no missing names); documented the unresolved historical baseline ledger entry and safe CLI-only repair requirement. |
+| 2.7 | 18 Nov 2026 | Found production Postgres logs recording two successful executions of migration 0013; documented the exact history-only CLI repair for legacy versions 0001–0013 without replaying SQL. |
 
 ---
 
@@ -1528,7 +1529,7 @@ A live catalog inventory of legacy files 0001–0013 found all expected object n
 
 **You are working on AVIO CLOUD, not a greenfield application.** Read this master before touching code. Preserve existing architecture and UI. Verify current state rather than trusting old claims. Use the current GitHub `main` SHA as the code baseline and live Supabase/Vercel/Resend state as the runtime baseline.
 
-**Current owner direction (18 Nov 2026):** the owner has explicitly deferred backups and all plan upgrades; secret keys remain in Vercel only. The owner authorised the prepared PM-08 and PM-09 migrations to proceed without a backup. Both were applied to production and verified: public settings views now use invoker security and anon-only least-privilege access; the tax-policy RPC is denied to PUBLIC/anon/authenticated; and the missing client-document FK index exists. PR #47 is merged at `7588c17fefad20c0b66b7e347c3ac3daa0145320` after CI passed. The scheduled backup trigger is removed; manual backup remains deferred and no GitHub backup secrets were configured. The legacy 0001–0013 object inventory has no missing names (29 tables, 105 indexes, 21 functions, 21 triggers, three views), but its ledger records are absent and actual applied version/time is unknown. All 0014–0024 and PM-08/09 source filenames now match the remote ledger. Do not guess a baseline version or replay old SQL; complete the official CLI repair only after authoritative evidence and a no-replay dry run. Do not run bulk migration push/up/repair/reset or write directly to the migration history table. Actual Paystack key mode remains unknown; no secret values or transactions were inspected. No Vercel deployment is authorised; auto-deployment remains disabled. PR #1/#2 remain stale open drafts; PR #3 is closed duplicate. Continue with controlled migration-history reconciliation, code audits and browser tests; no deployment until owner approval.
+**Current owner direction (18 Nov 2026):** the owner has explicitly deferred backups and all plan upgrades; secret keys remain in Vercel only. The owner authorised the prepared PM-08 and PM-09 migrations to proceed without a backup. Both were applied to production and verified: public settings views now use invoker security and anon-only least-privilege access; the tax-policy RPC is denied to PUBLIC/anon/authenticated; and the missing client-document FK index exists. PR #47 is merged at `7588c17fefad20c0b66b7e347c3ac3daa0145320` after CI passed. The scheduled backup trigger is removed; manual backup remains deferred and no GitHub backup secrets were configured. The legacy 0001–0013 object inventory has no missing names (29 tables, 105 indexes, 21 functions, 21 triggers, three views). Postgres logs record two successful executions of migration 0013 at 2026-11-16 22:13:54.412Z and 22:15:16.085Z; 0013 preflight checks the 0001–0012 baseline. Run the history-only local CLI repair for versions 0001–0013 and verify with `supabase migration list`; do not run `db push`, `migration up`, reset or replay old SQL. All 0014–0024 and PM-08/09 source filenames now match the remote ledger. Do not run bulk migration push/up/repair/reset or write directly to the migration history table. Actual Paystack key mode remains unknown; no secret values or transactions were inspected. No Vercel deployment is authorised; auto-deployment remains disabled. PR #1/#2 remain stale open drafts; PR #3 is closed duplicate. Continue with controlled migration-history reconciliation, code audits and browser tests; no deployment until owner approval.
 
 For each task:
 1. Identify the requirement/risk IDs from this document.
@@ -1545,4 +1546,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v2.6.*
+*End of AVIO CLOUD Project Master v2.7.*
