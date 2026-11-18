@@ -1026,12 +1026,71 @@ PM-01 branch inventory and disposition is complete for the branches returned on 
 
 **Vercel plan caution:** official Vercel Hobby documentation describes the plan as intended for personal, non-commercial use. It lists 50,000 included Web Analytics events and 10,000 Speed Insights data points, but those limits do not override the plan's non-commercial restriction. Because AVIO CLOUD is a commercial business application, do not treat these telemetry features as approved for the current Hobby plan; first confirm an eligible commercial plan or another compliant arrangement. Sources checked 18 Nov 2026: [Vercel Hobby plan](https://vercel.com/docs/plans/hobby), [Web Analytics limits and pricing](https://vercel.com/docs/analytics/limits-and-pricing), [Speed Insights limits and pricing](https://vercel.com/docs/speed-insights/limits-and-pricing).
 
-### 15.4 Change log
+### 15.4 PM-02 — Supabase migration reconciliation audit (read-only, 18 Nov 2026)
+
+**Status: repository/live migration history is not yet reconciled. Migration execution remains blocked.** This audit used the live Supabase migration ledger, repository migration inventory, live PostgreSQL catalog and selected object/policy checks. No SQL DDL, data, migration history, RLS, storage or Auth settings were changed.
+
+#### Live migration ledger
+
+The production project `pplamrgldcnslslmhdoo` reports these 12 applied migration entries:
+
+| Remote version | Remote name |
+|---|---|
+| 20261116232736 | 0014_email_outbox |
+| 20261116234004 | 0015_email_delivery_tracking |
+| 20261117005848 | 0016_harden_is_active_client_search_path |
+| 20261117010353 | 0017_optimize_auth_rls_initplans |
+| 20261117010400 | 0018_index_foreign_key_columns |
+| 20261117011143 | 0019_remove_unneeded_security_definer |
+| 20261117054715 | retryable_direct_order_fulfillment |
+| 20261117230754 | 0020_client_document_storage |
+| 20261117234022 | 0021_affiliate_referral_uniqueness |
+| 20261117234029 | 0022_affiliate_archive_state |
+| 20261118000630 | 0023_client_support_profile_fields |
+| 20261118001014 | 0024_shared_api_rate_limits |
+
+#### Repository migration inventory and drift
+
+- `supabase/migrations/0001` through `0013` exist locally, but none of those versions appears in the live migration ledger. The live database contains the core schema and the principal 0013 objects/functions/indexes, which is evidence that the baseline schema was installed by some route, but not proof that the current files were applied byte-for-byte. Treat these as an **untracked historical baseline**, not as safe pending migrations.
+- `supabase/production-rollout/0014` through `0019` exist, but their four-digit filename prefixes do not match the corresponding 14-digit versions recorded remotely.
+- `20261117054715_retryable_direct_order_fulfillment.sql` matches its remote version exactly.
+- The current repository prefixes for 0020–0024 are `20261118000100`, `20261118000210`, `20261118000220`, `20261118000300`, and `20261118000400`. The remote ledger instead records `20261117230754`, `20261117234022`, `20261117234029`, `20261118000630`, and `20261118001014`. Names are similar, but version prefixes differ. A normal CLI migration diff/list can therefore report false local/remote divergence until this is reconciled.
+- The 0020 migration file comment says it was committed but not executed. That statement is stale relative to current production evidence: the live ledger contains 0020 and `public.client_documents` plus its SELECT policy exist. PR #32 originally stated the migration was not applied at merge time; the later live ledger is the current source of truth.
+- PR #34 states 0023 and 0024 were applied and verified. The live ledger and the corresponding support-ticket fields/sequence, `api_rate_limits` table and `increment_api_rate_limit(text, integer)` function corroborate that status.
+
+#### Live object verification
+
+Read-only PostgreSQL catalog checks confirmed the presence of:
+- 0013-era tax/financial objects, including `company_settings`, `affiliate_commission_reversals`, tax policy and VAT functions, immutable financial helper/trigger functions, and the associated invoice, notification and affiliate idempotency indexes.
+- 0014/0015 email outbox and delivery-event tables, plus delivery lifecycle columns on `email_outbox`.
+- Retryable direct-order fulfilment functions and `direct_orders` retry/fulfilment columns.
+- 0020 `client_documents`, private-document visibility policy and storage-related policy records.
+- 0021 affiliate referral uniqueness indexes.
+- 0022 affiliate archive columns and index.
+- 0023 client profile metadata, support ticket number/description columns, sequence and unique ticket-number index.
+- 0024 hashed rate-limit table, expiry index and server-only increment function.
+
+The inspected 0016 `is_active_client()` function has a pinned search path. The two pure helpers changed by 0019 are SECURITY INVOKER in production. These checks confirm selected effects, not a full SQL checksum comparison or a complete behavioural test of every migration.
+
+#### Required disposition — do not execute yet
+
+1. Preserve the live database as the source of truth; do not replay any existing migration file.
+2. Treat 0001–0013 as a historical baseline requiring a documented migration-history decision. Do not backfill ledger entries until the exact local/remote CLI behaviour and baseline safety are confirmed.
+3. Align the 0014–0019 and 0020–0024 repository migration version prefixes with the actual remote ledger only after reviewing the Git history and confirming each file's intended contents. Renaming a file does not prove its SQL matches what was applied.
+4. Verify the 0013 file against live definitions and data effects, especially its VAT allocation/backfill and financial immutability operations, before any baseline repair.
+5. Run a local/remote migration list comparison in a disposable environment or non-production clone before changing production migration history.
+6. Keep all migration push, repair, reset, pull and apply operations blocked until a reviewed reconciliation plan and backup/restore path are approved.
+
+**PM-02 audit conclusion:** the live schema is substantially consistent with the later migration effects inspected, but migration-history metadata and repository file versions are not synchronized. This is a migration-governance blocker, not evidence that the live schema is missing those objects.
+
+### 15.5 Change log
+
+
 
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 18 Nov 2026 | Initial read-only project takeover, PRD, architecture map, live infrastructure audit, risk register, roadmap and release checklist. |
-| 1.1 | 18 Nov 2026 | Completed PM-01 branch/PR comparison, recorded unmerged dispositions, and added Vercel Hobby commercial-use caution. |
+| 1.1 | 18 Nov 2026 | Completed PM-01 branch/PR comparison, recorded unmerged dispositions, and added Vercel Hobby commercial-use caution. |\n| 1.2 | 18 Nov 2026 | Completed PM-02 read-only migration reconciliation audit; documented repository/remote version drift and migration-operation block. |
 
 ---
 
@@ -1039,7 +1098,7 @@ PM-01 branch inventory and disposition is complete for the branches returned on 
 
 **You are working on AVIO CLOUD, not a greenfield application.** Read this master before touching code. Preserve existing architecture and UI. Verify current state rather than trusting old claims. Use the current GitHub `main` SHA as the code baseline and live Supabase/Vercel/Resend state as the runtime baseline.
 
-**Current next task:** complete PM-02 migration-ledger reconciliation. PM-01 branch/PR inventory is complete for the 18 Nov 2026 branch snapshot. Do not implement migration-dependent fixes until repository migration files, live migration history and live objects are reconciled. Then process security blockers in priority order. The first implementation PR should be narrow, tested and reviewable; do not combine unrelated database, UI and payment changes in one commit.
+**Current next task:** resolve the PM-02 migration-history discrepancy through a reviewed, non-production-first reconciliation plan. The read-only audit is complete, but migration history is NOT reconciled and no migration operation is authorized. PM-01 branch/PR inventory is complete for the 18 Nov 2026 branch snapshot. Do not implement migration-dependent fixes until the repository migration versions, live migration history and live objects are formally reconciled. Then process security blockers in priority order. The first implementation PR should be narrow, tested and reviewable; do not combine unrelated database, UI and payment changes in one commit.
 
 For each task:
 1. Identify the requirement/risk IDs from this document.
@@ -1056,4 +1115,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v1.1.*
+*End of AVIO CLOUD Project Master v1.2.*
