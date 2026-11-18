@@ -1156,7 +1156,7 @@ PM-02 is complete only when (a) every local migration has a documented remote di
 
 ### 15.6 PM-02 Phase A — Backup and recovery readiness audit (18 Nov 2026)
 
-**Status: BLOCKED — no verified production restore point. No database or provider changes were made.**
+**Status: DEFERRED BY OWNER (18 Nov 2026). No database or provider changes were made.** The evidence gaps below remain unresolved. Owner instruction is to pause backup work and continue only with work that does not require production migration/schema changes. The production migration-history reconciliation gate remains closed until backup and restore readiness is later verified.
 
 #### Verified facts
 
@@ -1183,7 +1183,7 @@ The current workflow is a useful starting point, but it does not satisfy PM-02's
 3. Auth users/customizations and Storage bucket/object recovery are covered by separate documented exports or another approved recovery route.
 4. The backup and restore procedure, secret ownership, retention, and access controls are documented without placing credentials or dumps in Git.
 
-The next safe action is to inspect GitHub Actions run history and repository secret **names/presence only** in an authorized GitHub view, then design the missing Auth/Storage backup coverage. Do not assume the scheduled workflow succeeded merely because the YAML file exists.
+Backup work is paused at the owner's request. When resumed, inspect GitHub Actions run history and repository secret **names/presence only**, then design the missing Auth/Storage backup coverage. Do not assume the scheduled workflow succeeded merely because the YAML file exists.
 
 #### Sources
 
@@ -1191,15 +1191,16 @@ The next safe action is to inspect GitHub Actions run history and repository sec
 - Supabase database backup scope and restore guidance: https://supabase.com/docs/guides/platform/backups
 - Supabase CLI dump exclusions for managed schemas: https://supabase.com/docs/reference/cli/supabase-db-dump
 
-### 15.7 PM-03 — Embedded Paystack checkout (implementation in draft PR)
+### 15.7 PM-03 — Embedded Paystack checkout (merged to main; not deployed)
 
 **Owner decision:** customers should remain on the AVIO CLOUD website during online invoice payment, and the checkout surface should follow the AVIO CLOUD UI.
 
 - Confirmed official Paystack InlineJS v2 supports `resumeTransaction(accessCode)` to complete a backend-initialized transaction without leaving the site.
 - Existing AVIO CLOUD backend already initializes Paystack server-side and persists the returned access code. The previous redirect was initiated in `src/portal/views/PortalBilling.tsx` by assigning `window.location.href` to the hosted checkout URL.
-- Draft implementation is in PR #37: https://github.com/netignitespace-design/AVIOCLOUD/pull/37. It adds Paystack InlineJS v2, an AVIO CLOUD-branded invoice checkout modal, and a manual server-side verification action. The existing webhook and authoritative verification/atomic settlement path remain the source of truth; the browser never marks an invoice paid by itself.
-- PR #37 is draft and unmerged. CI and browser/payment-flow validation are not yet confirmed. No live payment was initiated and no deployment occurred.
-- Before merge, verify: typecheck/build/regression CI; popup open/cancel/success behaviour on desktop and mobile; manual verify behaviour for pending/success/declined transactions; callback and webhook idempotency; old active sessions without access codes; and the test-mode fallback.
+- Implementation PR #37: https://github.com/netignitespace-design/AVIOCLOUD/pull/37 was merged to `main` at commit `3b72d6954b373b23efb5fb965c4f8e2f473651ba` on 18 Nov 2026. The merge adds Paystack InlineJS v2, an AVIO CLOUD-branded invoice checkout modal, and a manual server-side verification action. The existing webhook and authoritative verification/atomic settlement path remain the source of truth; the browser never marks an invoice paid by itself.
+- Exact-commit CI passed TypeScript validation, regression tests and production build. Backend response shape and current official Paystack InlineJS v2 documentation were checked.
+- Desktop/mobile browser testing and a test-mode end-to-end payment have NOT been performed. No live payment was initiated and no Vercel deployment occurred. Treat the feature as merged and build-validated, not browser-verified or production-verified.
+- Before release, test popup open/cancel/success behaviour on desktop and mobile; manual verification for pending/success/declined transactions; callback/webhook idempotency; old active sessions without access codes; and the test-mode fallback.
 
 ### 15.8 Change log
 
@@ -1210,6 +1211,7 @@ The next safe action is to inspect GitHub Actions run history and repository sec
 | 1.2 | 18 Nov 2026 | Completed PM-02 read-only migration reconciliation audit; documented repository/remote version drift and migration-operation block. |
 | 1.3 | 18 Nov 2026 | Added a gated, non-production-first migration-history reconciliation plan; no database or application changes authorised or executed. |
 | 1.4 | 18 Nov 2026 | Added Phase A backup/recovery gate findings and recorded the embedded Paystack checkout work in draft PR #37. |
+| 1.5 | 18 Nov 2026 | Recorded owner deferral of backup work, successful merge of embedded Paystack checkout PR #37, CI evidence, and the remaining browser/release checks. |
 
 ---
 
@@ -1217,7 +1219,7 @@ The next safe action is to inspect GitHub Actions run history and repository sec
 
 **You are working on AVIO CLOUD, not a greenfield application.** Read this master before touching code. Preserve existing architecture and UI. Verify current state rather than trusting old claims. Use the current GitHub `main` SHA as the code baseline and live Supabase/Vercel/Resend state as the runtime baseline.
 
-**Current next task:** close the PM-02 Phase A backup/recovery gate. Supabase Free has no automatic daily backup/PITR entitlement, the repository backup workflow has not been verified to run, and its current dump excludes Auth/Storage managed schemas and Storage object bytes. Do not run production migration repair or schema-changing operations until a complete encrypted backup and isolated restore drill are evidenced. PR #37 is a separate draft UI change for embedded Paystack checkout; it is not merged or deployed. The first implementation PR should be narrow, tested and reviewable; do not combine unrelated database, UI and payment changes in one commit.
+**Current owner direction (18 Nov 2026):** backup work is deferred. Continue application work that does not require production migration/schema changes. PM-02 production migration repair, migration push/up/reset, and any schema-changing operation remain prohibited until a complete encrypted backup and isolated restore drill are evidenced and separately approved. Embedded Paystack checkout PR #37 is merged to `main` at `3b72d6954b373b23efb5fb965c4f8e2f473651ba`; CI passed typecheck, regression tests and build, but desktop/mobile browser and end-to-end payment testing remain outstanding. No Vercel deployment is authorised. Prioritise non-destructive security/code audit, integration verification, and release preparation without changing production data or secrets.
 
 For each task:
 1. Identify the requirement/risk IDs from this document.
@@ -1234,4 +1236,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v1.4.*
+*End of AVIO CLOUD Project Master v1.5.*
