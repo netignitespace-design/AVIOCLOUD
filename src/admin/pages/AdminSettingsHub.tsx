@@ -210,22 +210,14 @@ export function AdminSettingsHub() {
 
   const handleSaveNotifications = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSaving(true);
     setSuccessMessage(null);
-    setTimeout(() => {
-      setIsSaving(false);
-      setSuccessMessage('Admin notification preferences saved.');
-    }, 400);
+    setErrorMessage('Admin notification preferences are not connected to a persistent settings service. No changes were saved.');
   };
 
   const handleSaveSecurity = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSaving(true);
     setSuccessMessage(null);
-    setTimeout(() => {
-      setIsSaving(false);
-      setSuccessMessage('Security and session policy updated successfully.');
-    }, 400);
+    setErrorMessage('Admin security and session policy controls are not connected to an authoritative settings service. No security policy was changed.');
   };
 
   const vatPolicyBadgeText = taxPolicy?.vatActive
