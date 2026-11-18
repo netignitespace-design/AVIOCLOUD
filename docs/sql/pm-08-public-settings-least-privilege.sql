@@ -1,11 +1,14 @@
--- PM-08: least-privilege public settings projections.
--- Apply only after the production backup and isolated restore gate is passed.
--- PostgreSQL 15+ supports security_invoker views; production is PostgreSQL 17.
-
+-- PM-08: restrict public settings projections to anonymous public reads.
+-- Applied to production on 2026-11-18 as migration 20261118034932.
+-- Use invoker security so base-table grants and RLS are enforced.
 ALTER VIEW public.public_affiliate_settings SET (security_invoker = true);
 ALTER VIEW public.public_tax_settings SET (security_invoker = true);
 
--- The views are intentionally public, but only their projected columns are exposed.
+-- These views are public projections. Keep them available to anon only;
+-- authenticated application workflows use server-side settings services.
+REVOKE SELECT ON public.public_affiliate_settings, public.public_tax_settings FROM authenticated;
+GRANT SELECT ON public.public_affiliate_settings, public.public_tax_settings TO anon;
+
 GRANT SELECT (id, programme_enabled, commission_rate, cookie_duration_days)
   ON TABLE public.affiliate_settings TO anon;
 GRANT SELECT (id, company_name, support_email, support_phone, default_currency,
@@ -24,6 +27,6 @@ CREATE POLICY "Public read company tax settings"
   FOR SELECT TO anon
   USING (id = 1);
 
--- This RPC is not used by the application source. Public tax data is served
--- through the server-side public tax settings endpoint instead.
-REVOKE EXECUTE ON FUNCTION public.get_effective_tax_policy(date) FROM anon, authenticated;
+-- Remove inherited PUBLIC execution as well as explicit anon/authenticated grants.
+REVOKE ALL ON FUNCTION public.get_effective_tax_policy(date) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_effective_tax_policy(date) TO service_role;
