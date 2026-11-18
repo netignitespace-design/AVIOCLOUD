@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.1 — PR #52 merged; preview attempt cancelled by Ignored Build Step; one retry awaits owner approval  
+**Version:** 3.2 — PR #52 merged; one READY preview built; Ignored Build Step restored  
 **Audit snapshot:** 19 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -15,7 +15,7 @@
 **PR #52 head:** `9321fd2a9825623f4b27aa55476fadf136af9c51` (CI run #230 passed)  
 **Supabase project:** `pplamrgldcnslslmhdoo` (Avio Cloud, eu-north-1)  
 **Vercel project:** `aviocloud` (Hobby plan)  
-**Status:** PRs #44–#50 are merged. PR #52 contains the portal remediation and authentication-page design consolidation; exact-head CI #226 passed on `17ca26804a1f3c1b8447a508fe79a0f0f94a8cb8`. PR #52 was squash-merged as `b56b976261bfd90a97a4e6ef90e9d106bb704057` after exact-head CI #230 passed. Owner authorised one Vercel preview deployment. The first attempt was cancelled by Vercel because the Ignored Build Step ran `exit 0`; no build completed and no preview is ready. A retry requires temporarily bypassing/restoring that project setting, which has not been authorised. This is not production release approval. `vercel.json` Git deployment automation remains disabled. The live 0001–0013 history repair remains deferred and must not be attempted until re-authorised. PM-08/09 remain applied and verified. Backup work remains paused; the encrypted backup/restore job is skipped and no backup was performed. Secret values were not read or decrypted. No production SQL, payment, customer email or invitation was initiated.
+**Status:** PRs #44–#50 are merged. PR #52 contains the portal remediation and authentication-page design consolidation; exact-head CI #226 passed on `17ca26804a1f3c1b8447a508fe79a0f0f94a8cb8`. PR #52 was squash-merged as `b56b976261bfd90a97a4e6ef90e9d106bb704057` after exact-head CI #230 passed. Owner authorised one Vercel preview deployment. The first attempt was cancelled by Vercel because the Ignored Build Step ran `exit 0`. After explicit owner approval, the setting was temporarily changed to `exit 1`, exactly one preview was built successfully from merged application commit `b56b976261bfd90a97a4e6ef90e9d106bb704057`, and the original `exit 0` setting was restored. READY preview: `dpl_8apHgRLfA1kTFjzX2dJTWsBEpw8W` at `aviocloud-brvb6h09n-netignitespace-designs-projects.vercel.app`. This is visual-review-only and is not production release approval. `vercel.json` Git deployment automation remains disabled. The live 0001–0013 history repair remains deferred and must not be attempted until re-authorised. PM-08/09 remain applied and verified. Backup work remains paused; the encrypted backup/restore job is skipped and no backup was performed. Secret values were not read or decrypted. No production SQL, payment, customer email or invitation was initiated.
 
 > **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
 
@@ -1626,7 +1626,7 @@ No application-code or production SQL fix was justified by the reviewed evidence
 **Baseline:** GitHub `main` at `8f6030abc533d70ab24500036c1384d3db362b0e`.  
 **Working branch:** `fix/portal-remediation-2026-11-19`.  
 **Review:** [Draft PR #52](https://github.com/netignitespace-design/AVIOCLOUD/pull/52).  
-**State:** PR #52 squash-merged to `main` as `b56b976261bfd90a97a4e6ef90e9d106bb704057`; final head `9321fd2a9825623f4b27aa55476fadf136af9c51` passed exact-head CI #230. One preview deployment attempt was created from the merged SHA but Vercel cancelled it before build because the Ignored Build Step command returned exit code 0. No preview is available yet; one retry needs temporary project-setting override approval.
+**State:** PR #52 squash-merged to `main` as `b56b976261bfd90a97a4e6ef90e9d106bb704057`; final head `9321fd2a9825623f4b27aa55476fadf136af9c51` passed exact-head CI #230. The first preview attempt was cancelled by the Ignored Build Step. After owner approval, the setting was temporarily changed from `exit 0` to `exit 1`, exactly one preview was created from the merged application SHA, and the original `exit 0` setting was restored. Deployment `dpl_8apHgRLfA1kTFjzX2dJTWsBEpw8W` is **READY** at `https://aviocloud-brvb6h09n-netignitespace-designs-projects.vercel.app`.
 
 ### Source remediation
 
@@ -1649,20 +1649,20 @@ The following audit findings have targeted source changes in PR #52:
 - A new `scripts/test-portal-remediation.ts` regression check was added to the existing `bun run test` chain.
 - Exact-head GitHub Actions CI run [#226](https://github.com/netignitespace-design/AVIOCLOUD/actions/runs/44422029024) for SHA `17ca26804a1f3c1b8447a508fe79a0f0f94a8cb8` completed successfully: dependency installation, TypeScript validation, full regression suite (including financial, auth, accessibility, and scoped auth-design checks) and production Vite build all passed.
 - Latest backup workflow run [#26](https://github.com/netignitespace-design/AVIOCLOUD/actions/runs/44422029025) completed validation; encrypted backup/restore was **skipped**. No backup was performed.
-- No browser/Playwright visual verification was performed.
+- Vercel build completed successfully: `tsc --noEmit && vite build`; 2,205 modules transformed and static assets emitted. Deployment state verified `READY`.
+- No browser/Playwright visual verification was performed yet; owner must inspect desktop/mobile and both themes.
 - No Supabase schema, data, RLS, grants, Auth settings or Storage changes were made.
 - No migrations, backups, secret reads, provider setting changes, customer emails, invitations, payments, refunds or payouts were performed.
-- `vercel.json` confirms Git deployment automation remains disabled. Preview deployment `dpl_F3ZPiWgSmvWeFG6VtDXQLEPy7nSK` (`aviocloud-ih0pdv33p-netignitespace-designs-projects.vercel.app`) was cancelled by Vercel before build because the Ignored Build Step ran `exit 0`; no READY preview exists. No promotion, rollback or project-setting change was performed. Owner's one-preview authorisation remains unfulfilled; a temporary Ignored Build Step override and restoration requires approval. Production remains unauthorised.
+- `vercel.json` confirms Git deployment automation remains disabled. Initial preview `dpl_F3ZPiWgSmvWeFG6VtDXQLEPy7nSK` was cancelled before build. With explicit owner approval, the Ignored Build Step was temporarily changed to `exit 1`, exactly one replacement preview `dpl_8apHgRLfA1kTFjzX2dJTWsBEpw8W` was built and reached `READY`, and the original `exit 0` setting was restored. No production alias or promotion was assigned. Production remains unauthorised.
 
 ### Next required steps
 
 1. Recheck PR #52 head, base SHA and exact-head CI #226 before merge.
 2. Merge PR #52 without changing production database/provider configuration.
-3. Obtain owner approval for a temporary Ignored Build Step override, create exactly one preview from the merged main SHA, then restore the original setting immediately; do not assign production aliases or promote.
-4. Give the READY preview URL to the owner for visual review at mobile, tablet and desktop widths in both themes.
-5. Preview environment inventory (decryption disabled) showed the configured application variables target production only; no preview-target variables were present. The preview is therefore for visual review only and may not authenticate or connect to Supabase/Paystack/Resend. Do not copy production secrets into Preview.
-6. Vercel SSO protection is enabled for non-custom domains; the preview URL may require the owner's Vercel/team sign-in.
-7. Keep production deployment blocked pending the separate release checklist and explicit production approval.
+3. Owner to visually review the READY preview at mobile, tablet and desktop widths in both themes.
+4. Preview environment inventory (decryption disabled) showed the configured application variables target production only; no preview-target variables were present. The preview is therefore for visual review only and may not authenticate or connect to Supabase/Paystack/Resend. Do not copy production secrets into Preview.
+5. Vercel SSO protection is enabled for non-custom domains; the preview URL may require the owner's Vercel/team sign-in.
+6. Keep production deployment blocked pending the separate release checklist and explicit production approval.
 
 ---
 
@@ -1687,4 +1687,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v3.1.*
+*End of AVIO CLOUD Project Master v3.2.*
