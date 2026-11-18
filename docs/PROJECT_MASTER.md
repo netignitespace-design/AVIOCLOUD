@@ -988,11 +988,50 @@ For every audit or fix, record:
 - Risks or known limitations.
 - Whether production changed.
 
+
+
+### 15.5 PM-01 — branch and unmerged-work disposition (18 Nov 2026)
+
+**Comparison baseline:** repository `main` at `aee6b5ed60051ddcd06f80671eed59d0062f7c3f`. All 34 non-main branches returned by the repository branch listing were compared against `main`. Pull-request state and PR descriptions were checked to distinguish merged work from stale branch divergence. Squash-merged PR branches can still appear ahead/diverged in a Git graph; merge status was determined from the PR's authoritative `merged_at` state, not raw ahead counts.
+
+#### Work not merged
+
+| PR | Branch / subject | State | Disposition |
+|---|---|---|---|
+| #35 | `docs/project-master-baseline` — project master, agent instructions and README pointer | Open, draft; 4 commits ahead, 0 behind at audit | Keep as the canonical documentation PR. No application code or provider changes. Review, then merge only when the owner authorises a main-branch change and any deployment consequence is acceptable. |
+| #1 | `vercel/install-vercel-web-analytics-nd0h0n` — Web Analytics | Open, draft | Duplicate/older Analytics implementation. Do not merge as-is; rebuild once against current `main` if retained. |
+| #3 | `vercel/install-vercel-web-analytics-7l248f` — Web Analytics | Open, draft | Duplicate Analytics implementation. Same functional intent as #1; do not merge alongside #1. |
+| #2 | `vercel/install-vercel-speed-insights-ai4was` — Speed Insights | Open, draft | Separate performance telemetry feature. Retain the idea, but refresh against current `main`, verify plan eligibility and test before any merge. |
+| #30 | `build/auth-ui-privacy-and-password-visibility` — auth UI privacy and portal performance | Closed, not merged, draft | Explicitly superseded by merged #32 and #34. Do not merge wholesale. Review individual changes only if a concrete gap is found in current `main`. |
+| #31 | `fix/client-portal-functional-audit` — broad portal repair and document workflow | Closed, not merged, draft | Explicitly superseded by merged #34; safe portal/support changes were selectively incorporated. Its alternative document-storage migration was deliberately excluded in favour of the existing private bucket and `client_documents` implementation. Do not merge wholesale. |
+
+#### Duplicate telemetry branch notes
+
+- #1 and #3 both add `@vercel/analytics` and mount the React `<Analytics />` component in `src/App.tsx`. They are competing attempts at the same feature, not two independent requirements.
+- Both Analytics PRs include an npm `package-lock.json` even though this repository's canonical package manager/lockfile is Bun (`bun.lock`). The PR descriptions and dependency diff also differ in stated package version; treat the branch contents, not the prose summary, as authoritative.
+- #2 adds `@vercel/speed-insights` and calls `injectSpeedInsights()` from `src/main.tsx`, with a Bun lockfile change. It is a distinct feature from Web Analytics.
+- Current `main` did not contain either Vercel Analytics or Speed Insights integration at the time of this check.
+- Do not create/update these feature branches or PRs while the no-deployment hold is in force if the Git integration would automatically generate preview deployments.
+
+#### Branches accounted for
+
+- The other feature/security/portal/payment/email branches map to merged PRs #4–#26 and #28–#29, plus #32–#34. Their work is treated as merged history; do not re-merge those branches merely because their old tips compare as diverged after squash merges and subsequent mainline changes.
+- `release/production-readiness-2026-11-18` has no unique commits ahead of current `main`; it is behind after #34 was merged.
+- `Stage-env` has zero commits ahead and is 125 commits behind current `main`; it contains no outstanding work to merge.
+- No additional unmerged application feature branch without a corresponding PR was identified in the full branch listing.
+
+#### PM-01 conclusion
+
+PM-01 branch inventory and disposition is complete for the branches returned on 18 Nov 2026. The only open merge decisions are #35 (documentation), #2 (Speed Insights) and the duplicate Analytics PRs #1/#3. #30 and #31 are historical closed drafts and should remain closed. No branch was deleted, updated or merged during this audit.
+
+**Vercel plan caution:** official Vercel Hobby documentation describes the plan as intended for personal, non-commercial use. It lists 50,000 included Web Analytics events and 10,000 Speed Insights data points, but those limits do not override the plan's non-commercial restriction. Because AVIO CLOUD is a commercial business application, do not treat these telemetry features as approved for the current Hobby plan; first confirm an eligible commercial plan or another compliant arrangement. Sources checked 18 Nov 2026: [Vercel Hobby plan](https://vercel.com/docs/plans/hobby), [Web Analytics limits and pricing](https://vercel.com/docs/analytics/limits-and-pricing), [Speed Insights limits and pricing](https://vercel.com/docs/speed-insights/limits-and-pricing).
+
 ### 15.4 Change log
 
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 18 Nov 2026 | Initial read-only project takeover, PRD, architecture map, live infrastructure audit, risk register, roadmap and release checklist. |
+| 1.1 | 18 Nov 2026 | Completed PM-01 branch/PR comparison, recorded unmerged dispositions, and added Vercel Hobby commercial-use caution. |
 
 ---
 
@@ -1000,7 +1039,7 @@ For every audit or fix, record:
 
 **You are working on AVIO CLOUD, not a greenfield application.** Read this master before touching code. Preserve existing architecture and UI. Verify current state rather than trusting old claims. Use the current GitHub `main` SHA as the code baseline and live Supabase/Vercel/Resend state as the runtime baseline.
 
-**Your first task after this document is approved:** complete PM-01 and PM-02. Do not implement feature fixes until the orphan branch disposition and migration reconciliation are understood. Then process security blockers in priority order. The first implementation PR should be narrow, tested and reviewable; do not combine unrelated database, UI and payment changes in one commit.
+**Current next task:** complete PM-02 migration-ledger reconciliation. PM-01 branch/PR inventory is complete for the 18 Nov 2026 branch snapshot. Do not implement migration-dependent fixes until repository migration files, live migration history and live objects are reconciled. Then process security blockers in priority order. The first implementation PR should be narrow, tested and reviewable; do not combine unrelated database, UI and payment changes in one commit.
 
 For each task:
 1. Identify the requirement/risk IDs from this document.
@@ -1017,4 +1056,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v1.0.*
+*End of AVIO CLOUD Project Master v1.1.*
