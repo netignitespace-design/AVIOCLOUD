@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 2.7 — legacy baseline repair procedure evidenced  
+**Version:** 2.8 — live readiness audit and owner deferrals recorded  
 **Audit snapshot:** 18 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -11,10 +11,10 @@
 **Repository HEAD after PR #45:** `15665796b8782ae07385c9328e58e678a504ee73` (documentation-only)  
 **Application baseline before PR #44:** `90a7ab734c701bd17b5c6340667b6c0d8e2da99e`  
 **PR #44 head:** `10a182a3a3f4fb34b285473a4e54e340bd51e507` (merged; exact-head CI passed)  
-**Current main after PR #49:** `ed6e161fab415e833fa7191c3511ea3372b1f55e`  
+**Current main after PR #50:** `511dba7b033f014e173cebfaf330f1e3427a4126` (documentation-only handoff refresh)  
 **Supabase project:** `pplamrgldcnslslmhdoo` (Avio Cloud, eu-north-1)  
 **Vercel project:** `aviocloud` (Hobby plan)  
-**Status:** PR #44–#49 are merged. PR #48 aligned repository source filenames for remote migration versions 0014–0024 and PM-08/09; its test-path correction and exact-head CI passed. PR #49 recorded successful production log evidence for legacy migration 0013 and the owner-side history-repair command. PM-08 public-settings least-privilege and PM-09 client-document FK-index migrations remain applied and verified in production. Backup workflow schedule/manual triggers remain disabled; no GitHub backup secrets were added. Secret keys remain in Vercel only. No Vercel deployment, payment, or customer email was initiated.
+**Status:** PR #44–#50 are merged. PR #48 aligned repository source filenames for all remote versions 0014–0024 and PM-08/09; PR #49 recorded production log evidence for legacy migration 0013; PR #50 refreshed the handoff. The live 0001–0013 history repair is now explicitly deferred by the owner and must not be attempted until re-authorised. PM-08/09 remain applied and verified. Backup work remains paused; no GitHub backup secrets were added. Secret values were not read or decrypted in this audit. No production SQL, payment, customer email or Vercel deployment was initiated.
 
 > **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
 
@@ -66,28 +66,28 @@ AVIO CLOUD is a South African digital services business and operating platform. 
 
 ### 1.2 Current overall assessment
 
-**Assessment: substantial product implementation exists, but production release readiness is not yet established.** The repository has a broad application surface and recent production-hardening work has been merged. The live Supabase database is healthy and has all 36 observed public tables with RLS enabled. Resend domain sending is verified and delivery events are connected. However, the current production Vercel deployment is behind `main`, important live Supabase security advisories remain, migration-history alignment needs careful reconciliation, and key end-to-end business workflows still require controlled live verification.
+**Assessment: substantial product implementation exists, but production release readiness is not yet established.** The current repository main is `511dba7` (documentation-only after PR #50); the latest READY Vercel production deployment remains `814c98e`, so current source changes are not live. The live Supabase project is healthy and current advisor checks returned no health lints. The remaining security warnings have been reviewed: five no-policy tables are server-only by grants, and the four authenticated `SECURITY DEFINER` helpers are caller-bound role helpers with pinned search paths and no `anon` execution. Leaked-password protection remains disabled under the user's no-upgrade decision. Payment, client-isolation, affiliate, storage and email workflows still need controlled end-to-end verification. Migration repair, backup work and deployment are explicitly deferred.
 
 ### 1.3 Highest-impact findings
 
 | ID | Finding | Severity | Evidence / implication |
 |---|---|---|---|
-| AUD-001 | GitHub `main` is newer than the latest READY Vercel production deployment observed | BLOCKER | Application code baseline is `fe612be` (main's PM-05 source state); latest main commit at PM-06 audit is documentation-only `a81f52d`. Latest READY production deployment is `814c98e`; later production attempt `1d97c18` is CANCELED. PRs #37, #39 and #40 are not deployed. |
-| AUD-002 | Supabase migration source filenames do not align with remote timestamp ledger | HIGH — RECONCILIATION OPEN | Live ledger contains 14 records through PM-09. Most current schema is present, but legacy 0001–0013 files are non-timestamped, 0014–0019 live under production-rollout, and 0020–0024 local timestamp prefixes differ from the remote versions. Do not run bulk `db push`/`migration up`; reconcile source files and verify 0013's applied state first. |
+| AUD-001 | GitHub `main` is newer than the latest READY Vercel production deployment observed | BLOCKER | Current `main` is `511dba7` after documentation-only PR #50; latest READY production deployment remains `814c98e`. A later production-target attempt for `1d97c18` is CANCELED. The current source is not release-verified or deployed. |
+| AUD-002 | Legacy Supabase migration history 0001–0013 is not recorded in the remote ledger | DEFERRED BY OWNER | The repository filenames for all 14 remote records (0014–0024 and PM-08/09) now match the live ledger. Legacy 0001–0013 objects and 0013 execution logs are evidenced, but their remote history rows are absent. Owner explicitly deferred the history-only CLI repair; do not attempt it until the owner re-authorises. Never replay the legacy SQL. |
 | AUD-003 | Two public settings views previously ran with owner privileges | RESOLVED IN DATABASE | PM-08 applied: both views now use `security_invoker`, anon receives only the projected base-table columns and id=1 row policies, and authenticated view access is revoked. Verified both views remain readable as anon. |
 | AUD-004 | `get_effective_tax_policy(date)` was executable by `PUBLIC`, `anon` and `authenticated` | RESOLVED IN DATABASE | PM-08 revokes execution from PUBLIC, anon and authenticated, retaining service_role only. Verified anon/authenticated cannot execute and service_role can. |
-| AUD-005 | Supabase Auth leaked-password protection is disabled | HIGH — PLAN BLOCKED | Current Supabase documentation states leaked-password protection is available on Pro and above. The project is on Free; no in-app toggle is exposed by the connected controls. Enabling it requires a plan upgrade and Auth dashboard configuration. |
-| AUD-006 | Paystack live/test mode and key-pair consistency are not independently verified | HIGH / VERIFY | PR #44 adds a fail-closed code guard for public/secret prefix mismatch and a `PAYSTACK_ENV` conflict, plus a sanitized admin health flag. Actual key values/prefixes remain unread; no test/live transaction performed. PR pending CI/merge/deployment. |
+| AUD-005 | Supabase Auth leaked-password protection is disabled | ACCEPTED PLAN LIMITATION | The feature is unavailable on the current Free plan. Owner has declined upgrades; do not upgrade or introduce a third-party password-screening service. Retain strong password policy, rate limits and account recovery protections; revisit only if the owner changes plan constraints. |
+| AUD-006 | Paystack live/test mode and key-pair consistency are not independently verified | HIGH / VERIFY | PR #44 is merged and its fail-closed key-pair/environment guard is in source. Environment key names were inventoried with `decrypt=false`; key values and prefixes were not read. No test/live transaction or browser checkout was performed. |
 | AUD-007 | Full browser smoke tests and real provider lifecycle tests remain unverified | HIGH | PR #34 lists them as outstanding. This audit did not operate test accounts or initiate transactions/emails. |
 | AUD-008 | Backup/restore readiness is not established | DEFERRED BY OWNER | Owner explicitly paused backup work. No GitHub backup secrets were added; secret keys remain in Vercel only. Scheduled backup trigger is removed; do not resume until owner asks. No backup or restore claim is made. |
 | AUD-009 | Branch inventory was incomplete at initial takeover; all 42 non-main branches have now been compared with main | LOW — REVIEW COMPLETE | All 42 comparisons returned. Forty-one branches map to PRs; the only unlinked branch is Stage-env (0 ahead, 133 behind). No branch was deleted. |
-| AUD-010 | 67 unused indexes and 23 multiple-permissive-policy findings surfaced after PM-09 | MEDIUM / OBSERVE | PM-09 added and verified `idx_client_documents_uploaded_by`; the advisor now reports it unused, expected on a low-traffic database. Do not remove it or other indexes without workload evidence. Preserve overlapping admin/owner policy semantics. |
+| AUD-010 | 67 unused indexes and 23 multiple-permissive-policy findings surfaced after PM-09 | MEDIUM / OBSERVE | The 18 Nov 05:00 UTC advisor snapshot reports 67 unused indexes and 23 multiple-permissive policies. The new FK index may be unused because the database is low traffic. Do not remove indexes or combine policies without workload, query-plan and role-isolation evidence. |
 | AUD-011 | Public abandoned-checkout resume accepted human-readable order references and returned customer PII | HIGH — FIXED IN SOURCE | PR #39 removes the human-reference lookup, requires a UUID, adds a dedicated shared rate limit, limits selected fields and sets private/no-store caching. UUID remains a bearer capability. |
 | AUD-012 | Public tax settings endpoint could fall back to local JSON-backed settings in production | HIGH — FIXED IN SOURCE | PR #39 now returns 503 when Supabase is unavailable in production; local fallback remains development-only. |
 | AUD-013 | Standalone server swallowed uncaught exceptions and unhandled rejections | MEDIUM — FIXED IN SOURCE | PR #40 logs and exits on fatal runtime errors so the process can be restarted cleanly. |
 | AUD-014 | Vercel Analytics/Speed Insights drafts are stale and include duplicate Analytics work | MEDIUM — DEFERRED | PR #1 and #2 are 158 commits behind main; PR #3 duplicated PR #1 and was closed. Rebase/review only after Vercel Hobby commercial-use eligibility is resolved. |
 | AUD-015 | Revoked one-time email smoke-test token remained in Vercel production environment | LOW — INERT | PR #44 work blanked the value and updated its comment. The environment-variable record remains because the connected Vercel controls expose edit but not delete; no usable token remains in the setting. |
-| AUD-016 | Backup workflow could report a skipped backup when required secrets were missing | HIGH — FIX PREPARED | PR #44 changes this to a hard failure and requires DB URL, Supabase URL, service-role key, age recipient and age identity. It has not yet completed a real backup/restore run. |
+| AUD-016 | Backup workflow could report a skipped backup when required secrets were missing | DEFERRED BY OWNER | PR #44 hardened workflow validation, but no backup or restore run has occurred. Owner explicitly paused backup work; schedule and manual triggers remain disabled and no GitHub backup secrets were added. Do not resume without a new instruction. |
 
 ### 1.4 Release recommendation
 
@@ -816,13 +816,13 @@ This completes the branch comparison that was incomplete in PM-01. Future branch
 | ID | Risk / question | Required work | Exit evidence |
 |---|---|---|---|
 | R-001 | Production deployment lags current main | Confirm last READY production deployment and plan one controlled deployment only after explicit authorisation | Vercel production READY deployment SHA equals approved release SHA; smoke test report |
-| R-002 | Database migration history/layout may drift | Build a file-to-ledger-to-live-object map for migrations 0001–0024; inspect exact SQL and checksums; no replay until reconciled | Signed-off migration reconciliation table; no duplicate/unknown migration effects |
-| R-003 | Public SECURITY DEFINER views/RPCs may bypass intended RLS | Design minimal public projections; `security_invoker=true` or restricted function/API approach where appropriate; retest access | Updated advisors; anon/authenticated negative tests; public fields approved |
-| R-004 | Authenticated SECURITY DEFINER role helpers are privileged | Review exact grants, body, search_path and caller constraints; document why each definer is necessary | Least-privilege grant matrix and role/isolation tests |
-| R-005 | Leaked-password protection disabled | Enable in Supabase Auth settings and test login/reset/change behaviour | Auth configuration evidence and passing tests |
+| R-002 | Legacy migration history 0001–0013 is missing from the remote ledger | Deferred by owner. Do not run history repair, `db push`, `migration up`, reset or direct history-table writes until explicitly re-authorised. Preserve the existing evidence and do not replay legacy SQL. | Owner re-authorises the history-only repair; local and remote migration lists are reviewed and aligned without SQL execution |
+| R-003 | Public SECURITY DEFINER views/RPCs may bypass intended RLS | RESOLVED for the two settings views and `get_effective_tax_policy(date)` by PM-08; re-open only if new exposed definer views/RPCs appear. | PM-08 post-checks and current advisor snapshot |
+| R-004 | Authenticated SECURITY DEFINER role helpers are privileged | READ-ONLY REVIEW COMPLETE; retain the four helpers because RLS needs their narrowly scoped identity checks. Do not blanket-revoke. Continue cross-role and cross-client integration tests under R-009/R-010. | Current function definitions, pinned search paths, `anon=false`, `authenticated=true`, plus existing role tests; cross-user integration still pending |
+| R-005 | Leaked-password protection disabled | Accepted Free-plan limitation under current owner direction. Do not upgrade or substitute a paid/custom service. Maintain other password and login controls; revisit only with explicit owner approval. | Owner changes plan decision and enables native protection, or formally accepts the current limit at launch |
 | R-006 | Payment secret/mode naming uncertain | Match `PAYSTACK_*` environment names to source implementation; confirm signature verification, test/live mode, callback URL | Redacted env-key checklist; test-mode payment/webhook evidence |
 | R-007 | Financial workflows lack full live lifecycle evidence | Test checkout, payment settlement, duplicate webhook, partial pay, failure, refund/dispute, commission reversal and fulfilment in test mode | Reconciliation report with zero unexplained variance |
-| R-008 | Backup/restore and bank encryption recovery unverified | Verify backup workflow secrets exist (without reading values), recent encrypted artifact and restore procedure; prove encryption key retrieval through approved secure process | Successful encrypted backup + restore drill; encryption secret recovery evidence |
+| R-008 | Backup/restore and bank encryption recovery unverified | DEFERRED BY OWNER. Do not configure secrets, enable triggers, create backups or run restores until the owner asks. Keep the accepted recovery risk visible. | Owner re-authorises a separately scoped recovery exercise |
 
 ### P1 — Must resolve before or immediately after controlled launch
 
@@ -835,13 +835,13 @@ This completes the branch comparison that was incomplete in PM-01. Future branch
 | R-013 | Cloudflare edge controls unknown | Inspect zone and rate-limit/WAF rules and compare to application limiter | Exported rule inventory and endpoint coverage map |
 | R-014 | Old branches not all diffed | Complete branch-by-branch disposition and retain unresolved changes | Branch disposition register with SHA and diff summary |
 | R-015 | Stale `EMAIL_SMOKE_TEST_TOKEN` remains | Confirm endpoint removed and token unused/revoked; remove key if supported | No test endpoint; env key removed or formally accepted as inert |
-| R-016 | Missing FK index | Review and add if appropriate for `client_documents.uploaded_by` relation | Index/EXPLAIN evidence; advisor count reduced |
+| R-016 | Missing FK index on `client_documents.uploaded_by` | RESOLVED by PM-09 migration `20261118034952`; index existence was verified in production. Advisor may still report it unused on a low-traffic database. | PM-09 post-check confirmed `idx_client_documents_uploaded_by` |
 
 ### P2 — Improve after core release confidence
 
 | ID | Risk / improvement | Required work |
 |---|---|---|
-| R-017 | 66 indexes reported unused | Measure after real traffic; remove only proven unnecessary indexes through reviewed migration |
+| R-017 | 67 indexes reported unused | Measure after real traffic; remove only proven unnecessary indexes through reviewed migration |
 | R-018 | 23 multiple permissive RLS policies | Consolidate only where logically equivalent and measurable; preserve owner/admin paths |
 | R-019 | Cron/workflow observability | Add a simple operational runbook and failure alerting compatible with Hobby/Free limits |
 | R-020 | `lint` currently only runs typecheck | Decide whether to add true ESLint or document current quality gate |
@@ -1457,16 +1457,16 @@ Applied migration version `20261118034952`, name `pm_09_client_documents_uploade
 
 #### Remaining migration-history work
 
-- Remote ledger now has 14 records, through PM-09.
-- The legacy `0001`–`0013` SQL files are non-timestamped; `0014`–`0019` are in `supabase/production-rollout`; local timestamp prefixes for `0020`–`0024` differ from remote ledger versions.
-- The live schema contains the major objects from legacy migration 0013: both tables, all 14 named functions, all 8 named indexes, and all 4 named triggers were found. This is strong evidence 0013 was applied, but its migration-ledger entry is absent. Do not replay 0013. A formal history-only repair is still required; the connected Supabase tools do not expose `migration repair`, so do not simulate it with direct writes to `supabase_migrations.schema_migrations`.
-- The 0014–0019 files remain in `supabase/production-rollout`, and local timestamps for 0020–0024 differ from remote ledger versions. The exact source-to-ledger mapping still needs a controlled CLI reconciliation. Do not run bulk `db push`, `migration up`, reset, or manual history-table writes.
-- PM-08 and PM-09 source migration files are now on `main` with the exact production ledger versions. PR #47 merged after TypeScript validation, regression tests, production build and backup-workflow validation all passed.
+- The live remote ledger has 14 timestamped records: migrations 0014–0024 plus PM-08 and PM-09.
+- Repository source filenames for every one of those 14 remote records now match the live versions after PR #48. PR #50 refreshed the handoff documentation.
+- Legacy `0001`–`0013` remain in source but have no corresponding remote history rows. The legacy object inventory and 0013 logs are documented in §15.15 and `docs/database/MIGRATION_LEDGER_RECONCILIATION.md`.
+- **Owner decision (18 Nov 2026): migration history repair is deferred.** Do not run `supabase migration repair`, `db push`, `migration up`, reset, replay old SQL or write directly to `supabase_migrations.schema_migrations` until the owner explicitly re-authorises this step.
+- Do not let the open history gap block read-only audits, local code fixes or regression-test work that do not require schema changes. Any future schema change still requires a separately reviewed migration and explicit production authorisation.
 
 #### Owner constraints
 
 - Supabase Free remains in use; no upgrade.
-- Backup work is paused until further notice. No GitHub backup secrets are to be configured. Secret keys remain in Vercel only.
+- Backup work is paused until further notice. No GitHub backup secrets are to be configured. Secret keys remain in Vercel only. A Vercel metadata comment currently mentions a Supabase Vault copy of `ENCRYPTION_SECRET`; this was not verified and conflicts with the owner direction. Do not inspect, decrypt, create, delete or move any Vault/ Vercel secret until the owner explicitly resolves that discrepancy.
 - The backup workflow is PR-validation-only: both schedule and manual dispatch triggers are removed. The production backup/restore job cannot run until the owner explicitly asks to restore a trigger.
 - No Vercel deployment, production payment, or customer email was initiated.
 - Further production migrations may proceed only after exact SQL review, targeted preflight, and post-migration verification. No destructive or broad replay operations.
@@ -1522,14 +1522,107 @@ A live catalog inventory of legacy files 0001–0013 found all expected object n
 | 2.5 | 18 Nov 2026 | Re-ran Supabase security and performance advisors after PM-08/09; documented remaining server-only RLS tables, authenticated SECURITY DEFINER helpers, Free-plan leaked-password limitation, 67 unused indexes and 23 multiple-permissive policies. |
 | 2.6 | 18 Nov 2026 | Reconciled repository filenames for all 14 remote timestamped migration records; inventoried legacy 0001–0013 objects (no missing names); documented the unresolved historical baseline ledger entry and safe CLI-only repair requirement. |
 | 2.7 | 18 Nov 2026 | Found production Postgres logs recording two successful executions of migration 0013; documented the exact history-only CLI repair for legacy versions 0001–0013 without replaying SQL. |
+| 2.8 | 18 Nov 2026 | Completed PM-11 read-only live readiness audit; verified four caller-bound SECURITY DEFINER helpers and server-only grants, reviewed document-storage policies and payment/outbox controls, corrected stale migration/backup handoff status, and recorded remaining end-to-end/provider checks. |
 
 ---
+
+
+### 15.17 PM-11 — Read-only live readiness audit (18 Nov 2026)
+
+**Status: READ-ONLY AUDIT COMPLETE FOR THE REVIEWED SURFACES. NO PRODUCTION OR APPLICATION MUTATIONS PERFORMED. NO CONFIRMED CODE-LEVEL VULNERABILITY IDENTIFIED IN THE REVIEWED AUTH, PAYMENT, EMAIL OR DOCUMENT PATHS. CONTROLLED END-TO-END TESTING REMAINS OPEN.**
+
+#### Evidence scope and safeguards
+
+- Repository reviewed on `main` at `511dba7b033f014e173cebfaf330f1e3427a4126`; no application source was changed in this audit.
+- Supabase project `pplamrgldcnslslmhdoo` reported `ACTIVE_HEALTHY`, PostgreSQL 17.11.
+- Supabase security, performance and health advisors were refreshed at approximately 2026-11-18 05:00 UTC. Health lints returned none. Security returned five RLS-enabled/no-policy notices, four authenticated SECURITY DEFINER notices, and the leaked-password-protection notice. Performance returned 67 unused-index and 23 multiple-permissive-policy notices.
+- Read-only SQL inspected function definitions/settings/grants, storage bucket metadata and policies, and table grants. No INSERT/UPDATE/DELETE/DDL/GRANT/REVOKE was executed. No secret values were read or decrypted. No end-user records were queried.
+- Vercel environment metadata was listed with decryption disabled. Only key names and non-sensitive comments were reviewed. No Vercel setting or environment value was changed.
+- No deployment, payment, payout, customer email, invitation, backup or restore was initiated.
+
+#### SEC-01 — authenticated SECURITY DEFINER helper review
+
+The four advisor findings were inspected directly in PostgreSQL:
+
+| Function | Caller check observed | Search path | EXECUTE grants observed |
+|---|---|---|---|
+| `public.is_admin()` | Returns true only for `admin_users.user_id = auth.uid()` and `is_active = true` | `public, pg_temp` | anon: no; authenticated: yes; service_role: yes |
+| `public.get_current_client_id()` | Returns only the active client profile whose `user_id = auth.uid()` | `public, pg_temp` | anon: no; authenticated: yes; service_role: yes |
+| `public.get_current_affiliate_id()` | Returns only the Approved affiliate profile whose `user_id = auth.uid()` | `public, pg_temp` | anon: no; authenticated: yes; service_role: yes |
+| `public.commission_payment_is_settled(uuid)` | Returns a boolean only when caller is admin, the affiliate owning the commission, or service-role/database owner context | `pg_catalog, public, pg_temp` | anon: no; authenticated: yes; service_role: yes |
+
+The functions are SECURITY DEFINER and the advisor correctly flags that authenticated users can invoke them. The inspected bodies pin their search paths, schema-qualify underlying tables/functions, and bind identity to `auth.uid()`. They are used by authenticated RLS/application authorization paths. Their current grants do not permit `anon` execution. **Do not blanket-revoke or convert these functions to SECURITY INVOKER** without replacement policy design and cross-role tests; that could break RLS or accidentally widen access. Treat this particular advisor warning as a reviewed/accepted design, not an unresolved public exposure. Continue client/affiliate isolation testing under R-009/R-010.
+
+#### SEC-02 — server-only tables and RPC grants
+
+The five tables reported as RLS-enabled without policies are:
+
+- `public.api_rate_limits`
+- `public.email_delivery_events`
+- `public.email_outbox`
+- `public.portal_invitations`
+- `public.service_agreements`
+
+Read-only `information_schema.role_table_grants` inspection showed only `postgres` and `service_role` grants for the reviewed tables; no anon/authenticated table grants were present. They are server-only, so adding broad RLS policies merely to silence the advisor would be the wrong fix.
+
+The following privileged RPCs were also checked: `settle_invoice_payment_atomic`, `process_affiliate_payout_eft_atomic`, `reverse_affiliate_commission_atomic`, and `increment_api_rate_limit`. anon/authenticated execution is false; service_role execution is true. The financial SECURITY DEFINER RPCs pin `search_path` to `pg_catalog, public, pg_temp`. The rate-limit RPC is SECURITY INVOKER and also pins its search path. No grant changes are indicated by this review.
+
+#### SEC-03 — document storage policies
+
+Live bucket inventory:
+
+| Bucket | Public | Limit | Allowed MIME types |
+|---|---:|---:|---|
+| `branding-assets` | yes | 5 MB | PNG, JPEG, SVG, WebP, ICO |
+| `contracts-and-documents` | no | 15 MB | PDF, PNG, JPEG |
+| `ticket-attachments` | no | 25 MB | PNG, JPEG, WebP, PDF, text, ZIP |
+
+The `contracts-and-documents` object policies allow admin read/write/delete through `is_admin()`; authenticated client reads require an exact `client_documents` metadata row marked visible, a matching client folder, and `client_profiles.user_id = auth.uid()`. The client document API uses `requirePortalAuth` plus active-client role checks and resolves the client ID from the authenticated profile. Downloads use 900-second signed URLs. Admin upload requires admin auth and enforces a 15 MB request limit.
+
+The `ticket-attachments` bucket is private and currently has no Storage object policies. The inspected application source does not reference this bucket or implement a ticket-file upload path. Therefore it is not an exposed client attachment feature; it is currently unused/inaccessible through direct browser Storage access. Do not add broad policies. When ticket attachments are implemented, design a specific ticket-owner/admin policy and test cross-client denial first.
+
+#### PAY-01 — Paystack settlement source review
+
+- Express JSON middleware captures the raw request body before Paystack routes are mounted.
+- Webhook processing validates the Paystack HMAC signature and then requires a fresh provider-side transaction verification in production.
+- Provider reference, success status, amount and currency are cross-checked against the webhook; the invoice and checkout session are resolved from authoritative records.
+- Invoice ownership, checkout expiration/consumption, currency, remaining balance and overpayment are checked before settlement.
+- Database settlement is atomic and idempotent; the function locks the invoice and checks existing gateway references before creating another payment.
+- Payout processing uses a service-role-only atomic RPC. Its body verifies an active admin or service-role context, locks the affiliate/commission rows, checks Approved status, successful source payments, reversal/clawback records, requested amount and idempotency, then writes payout and audit records atomically.
+- No live/test key value or key prefix was read. No charge, refund, payout or webhook was executed. Checkout/browser and duplicate/concurrent provider lifecycle testing remain required.
+
+#### OPS-01 — Resend outbox source review
+
+- Queue inserts use an idempotency key; duplicates return the existing outbox record.
+- Worker claims are conditional on pending/failed state, use a provider idempotency header, and retry with capped exponential delay.
+- Batch processing is bounded; stale processing rows are recovered after a ten-minute lease.
+- Resend webhook events are deduplicated by provider event ID and delivery-state ranking prevents a lower-severity/older state from overwriting a terminal state.
+- No email was sent. The ten-minute stale-worker recovery, overlapping worker behaviour, retry exhaustion and admin visibility of terminal failures still need controlled tests.
+
+#### PORTAL-01 — authentication and rate-limiter source review
+
+- Protected requests verify the Supabase access token with `auth.getUser`, resolve role membership from database profiles and set private/no-store cache headers.
+- Admin access checks the admin role, portal access flag and approved admin-role set. Affiliate access requires the authoritative Approved status and affiliate ID. Client endpoints use active-client checks.
+- Production rate limits use hashed IP/email-derived keys in the shared Supabase store and fail closed with HTTP 503 if the limiter store is unavailable.
+- Existing regression scripts cover role guards, portal auth, rate limits, payment security, document metadata/storage policies, Resend delivery events and financial integrity. This audit did not execute the scripts because no local repository checkout/runtime was available; a current exact-head CI run remains the validation gate for any future source change.
+
+#### Performance and provider follow-ups
+
+- Do not drop the 67 unused indexes based on a low-traffic snapshot. Do not consolidate the 23 overlapping permissive policies without equivalence and isolation proof.
+- The latest READY production deployment remains `814c98e`; the more recent production-target attempt for `1d97c18` is canceled. `vercel.json` still has Git deployment auto-trigger disabled. No deployment was created.
+- The Vercel environment metadata comment for `ENCRYPTION_SECRET` says it is backed up in Supabase Vault. That comment has not been verified and conflicts with the owner direction that secret keys remain only in Vercel. No Vault query or secret access was performed. Owner clarification is required before any secret-store action.
+- Supabase Storage advisory GHSA-2p28-q2vx-mw6w reports an S3 SigV4 request/presigned-URL lifetime flaw in Storage versions up to 1.84.13, fixed from 1.84.14. The public Storage repository showed v1.95.0 released on 13 Nov 2026, but the connected project tools do not expose the exact managed Storage runtime version for this project. The inspected application path uses Supabase SDK `createSignedUrl` for downloads and did not reveal an app-owned S3 SigV4 upload path. Record provider patch status as **not independently verified**; do not attempt to upgrade or change project settings from this repository audit. See [Supabase Storage advisory GHSA-2p28-q2vx-mw6w](https://github.com/supabase/storage/security/advisories/GHSA-2p28-q2vx-mw6w).
+
+#### PM-11 disposition
+
+No application-code or production SQL fix was justified by the reviewed evidence. The concrete correction in this batch is the operating record: privileged helper warnings are documented accurately; the five no-policy tables are confirmed server-only; the unused ticket-attachments bucket is identified as not yet wired to the app; the secret-store metadata discrepancy is raised without accessing values; and the owner-deferred migration repair is removed from the active work queue. Continue with controlled end-to-end tests and only make code/database changes when a reproducible failure or confirmed vulnerability is found.
+
 
 ## 16. Agent handoff — mandatory starting instructions
 
 **You are working on AVIO CLOUD, not a greenfield application.** Read this master before touching code. Preserve existing architecture and UI. Verify current state rather than trusting old claims. Use the current GitHub `main` SHA as the code baseline and live Supabase/Vercel/Resend state as the runtime baseline.
 
-**Current owner direction (18 Nov 2026):** the owner has explicitly deferred backups and all plan upgrades; secret keys remain in Vercel only. The owner authorised the prepared PM-08 and PM-09 migrations to proceed without a backup. Both were applied to production and verified: public settings views now use invoker security and anon-only least-privilege access; the tax-policy RPC is denied to PUBLIC/anon/authenticated; and the missing client-document FK index exists. PR #47 is merged at `7588c17fefad20c0b66b7e347c3ac3daa0145320` after CI passed. The scheduled backup trigger is removed; manual backup remains deferred and no GitHub backup secrets were configured. The legacy 0001–0013 object inventory has no missing names (29 tables, 105 indexes, 21 functions, 21 triggers, three views). Postgres logs record two successful executions of migration 0013 at 2026-11-16 22:13:54.412Z and 22:15:16.085Z; 0013 preflight checks the 0001–0012 baseline. Run the history-only local CLI repair for versions 0001–0013 and verify with `supabase migration list`; do not run `db push`, `migration up`, reset or replay old SQL. All 0014–0024 and PM-08/09 source filenames now match the remote ledger. PR #48 and PR #49 are merged; current main is `ed6e161fab415e833fa7191c3511ea3372b1f55e`. Do not run bulk migration push/up/repair/reset or write directly to the migration history table. Actual Paystack key mode remains unknown; no secret values or transactions were inspected. No Vercel deployment is authorised; auto-deployment remains disabled. PR #1/#2 remain stale open drafts; PR #3 is closed duplicate. Continue with controlled migration-history reconciliation, code audits and browser tests; no deployment until owner approval.
+**Current owner direction (18 Nov 2026):** no plan upgrades; backups remain paused; keys remain in Vercel only; no Vercel deployment without explicit approval. PM-08/09 were owner-authorised, applied and verified. PRs #48–#50 are merged; current main is `511dba7b033f014e173cebfaf330f1e3427a4126`. Legacy 0001–0013 objects and the successful 0013 production log executions are evidenced, but the owner has explicitly deferred the history-only CLI repair. Do not run `supabase migration repair`, `db push`, `migration up`, reset, replay legacy SQL or write directly to migration history until the owner re-authorises. All 0014–0024 and PM-08/09 source filenames align with the live ledger. PM-11 reviewed the four authenticated SECURITY DEFINER helpers: their caller checks, pinned search paths and anon-denied grants are intentional; do not blanket-revoke. Five RLS/no-policy tables are confirmed server-only by grants. Client document policies are private and ownership-scoped; the private ticket-attachments bucket is not yet used by the application. The Paystack, outbox and auth source paths contain key controls but still require controlled end-to-end tests. No secret values were read. A Vercel metadata comment about an ENCRYPTION_SECRET copy in Supabase Vault is unverified and conflicts with the owner direction; do not inspect or modify either secret store without clarification. PR #1/#2 remain stale drafts; #3 is closed duplicate. Continue safe source audits and local fixes; never deploy without approval.
 
 For each task:
 1. Identify the requirement/risk IDs from this document.
@@ -1546,4 +1639,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v2.7.*
+*End of AVIO CLOUD Project Master v2.8.*
