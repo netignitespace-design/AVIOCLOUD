@@ -1,8 +1,8 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 2.8 — live readiness audit and owner deferrals recorded  
-**Audit snapshot:** 18 November 2026 (South Africa, Africa/Johannesburg)  
+**Version:** 2.9 — portal remediation branch and validation status recorded  
+**Audit snapshot:** 19 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
 **Application code baseline at PM-05 audit:** `fe612be30d683cbf50ff1d1591cdf09e2f5471df`  
@@ -1617,6 +1617,48 @@ The `ticket-attachments` bucket is private and currently has no Storage object p
 
 No application-code or production SQL fix was justified by the reviewed evidence. The concrete correction in this batch is the operating record: privileged helper warnings are documented accurately; the five no-policy tables are confirmed server-only; the unused ticket-attachments bucket is identified as not yet wired to the app; the secret-store metadata discrepancy is raised without accessing values; and the owner-deferred migration repair is removed from the active work queue. Continue with controlled end-to-end tests and only make code/database changes when a reproducible failure or confirmed vulnerability is found.
 
+
+## 15.12 Portal remediation — draft PR #52 (19 November 2026)
+
+**Baseline:** GitHub `main` at `8f6030abc533d70ab24500036c1384d3db362b0e`.  
+**Working branch:** `fix/portal-remediation-2026-11-19`.  
+**Review:** [Draft PR #52](https://github.com/netignitespace-design/AVIOCLOUD/pull/52).  
+**State:** source changes committed on the isolated branch; not merged, not deployed, not browser verified.
+
+### Source remediation
+
+The following audit findings have targeted source changes in PR #52:
+
+- **DEF-01 — invoice balances and settlement actions:** zero balances are preserved with nullish fallbacks; Paid invoices display zero due and are excluded from Paystack/EFT actions, including the printable invoice action. Both desktop and mobile billing views were updated.
+- **DEF-02 — affiliate CSV export:** replaced the unauthenticated anchor navigation with a Bearer-authenticated, `no-store` fetch, CSV content-type validation and blob download. The server route still requires `requirePortalAuth` and `requireAdminAuth`.
+- **DEF-03 — dashboard retry cache:** passes the current session token and the correct cache key to `clearSessionDashboardCache`.
+- **DEF-04 — portal selector privacy/accessibility:** removed the email from the sign-out label and added keyboard activation semantics to the role cards.
+- **DEF-06 — affiliate data lifecycle:** token guards, no-store fetches, stable callback dependencies, debounced search and abort of stale search requests.
+- **DEF-07 — simulated settings saves:** removed fake timeout-based success. The notification and security tabs now state explicitly that these controls are not connected to persistent settings and no changes were saved. No new backend settings endpoint was created.
+- **DEF-08 — notification read state:** client/admin UI state is updated only after a successful API response; failures trigger a refresh rather than a false read state.
+- **DEF-09 — keyboard interaction:** dashboard navigation rows support keyboard activation. Client rows and follow-up cards no longer rely on clickable non-semantic containers; explicit Profile/Manage actions remain available.
+- **DEF-10 — small UI corrections:** services breadcrumb added, linked-record text contrast improved, and the embedded Paystack modal prevents dismissal while verification is running.
+
+**DEF-05 — auth-page design fragmentation is PARTIALLY ADDRESSED.** The shared password visibility control now uses the AVIO accent focus indicator. The broader visual migration of Login, Reset Password, Affiliate Activation, Pending Activation and Access Denied pages remains deferred until browser visual QA can be performed safely. Do not treat the auth-page design system as fully consolidated.
+
+### Validation and release status
+
+- A new `scripts/test-portal-remediation.ts` regression check was added to the existing `bun run test` chain.
+- The connected GitHub API returned no workflow runs or check runs for the PR head at the time of this handoff. Therefore typecheck, regression suite and production build are **not yet independently verified** for this branch.
+- No browser/Playwright visual verification was performed.
+- No Supabase schema, data, RLS, grants, Auth settings or Storage changes were made.
+- No migrations, backups, secret reads, provider setting changes, customer emails, invitations, payments, refunds or payouts were performed.
+- No Vercel deployment, promotion, rollback or configuration change was performed. The PR remains draft and unmerged.
+
+### Next required steps
+
+1. Obtain an exact-head CI run for PR #52 and fix any failures.
+2. Review the final diff for financial and auth regressions.
+3. Perform browser QA at mobile, tablet and desktop widths in both themes.
+4. Complete the auth-page visual consolidation only after the browser review establishes the desired safe scope.
+5. Keep deployment blocked until the owner explicitly authorises release.
+
+---
 
 ## 16. Agent handoff — mandatory starting instructions
 
