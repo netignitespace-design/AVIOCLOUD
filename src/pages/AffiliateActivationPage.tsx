@@ -84,9 +84,9 @@ export function AffiliateActivationPage() {
   return (
     <>
       <SEOHead title="Activate Affiliate Account" description="Securely activate your AVIO CLOUD affiliate partner account." path="/affiliate-activate" />
-      <section className="min-h-[75vh] pt-28 pb-16 bg-gradient-to-b from-[#FAFAFA] to-[#FFFFFF] dark:from-[#101827] dark:via-[#141E30] dark:to-[#0C1421] text-[#171717] dark:text-[#F1F4F8] flex items-center justify-center px-4 relative overflow-hidden">
+      <section className="auth-page min-h-[75vh] pt-28 pb-16 bg-gradient-to-b from-[#FAFAFA] to-[#FFFFFF] dark:from-[#101827] dark:via-[#141E30] dark:to-[#0C1421] text-[#171717] dark:text-[#F1F4F8] flex items-center justify-center px-4 relative overflow-hidden">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[350px] bg-[#35577D]/15 rounded-full blur-[100px] pointer-events-none" />
-        <div className="w-full max-w-md mx-auto relative z-10 p-8 sm:p-10 rounded-3xl bg-white dark:bg-[#172438]/90 border border-[#E2E2E2] dark:border-[#526984]/40 shadow-2xl">
+        <div className="auth-card w-full max-w-md mx-auto relative z-10 p-8 sm:p-10 rounded-3xl bg-white dark:bg-[#172438]/90 border border-[#E2E2E2] dark:border-[#526984]/40 shadow-2xl">
           <div className="w-12 h-12 rounded-2xl bg-[#35577D]/10 border border-[#35577D]/20 text-[#35577D] dark:text-[#AAB7C7] flex items-center justify-center mx-auto mb-5">
             {complete ? <CheckCircle2 className="w-6 h-6" /> : <ShieldCheck className="w-6 h-6" />}
           </div>
