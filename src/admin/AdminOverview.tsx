@@ -66,9 +66,9 @@ export function AdminOverview() {
   const [reloadNonce, setReloadNonce] = useState(0);
 
   const handleRetry = useCallback(() => {
-    clearSessionDashboardCache('admin-dashboard-overview');
+    clearSessionDashboardCache(token || undefined, 'admin-dashboard-overview');
     setReloadNonce((n) => n + 1);
-  }, []);
+  }, [token]);
 
   useEffect(() => {
     if (authLoading) return;
