@@ -4066,7 +4066,7 @@ export async function addTicketReplyInSupabase(
   ticketId: string,
   senderId: string,
   senderName: string,
-  senderRole: 'client' | 'support',
+  senderRole: 'client' | 'admin',
   message: string,
   expectedClientId?: string
 ) {
@@ -4098,7 +4098,7 @@ export async function addTicketReplyInSupabase(
     throw notFoundErr;
   }
 
-  const authoritativeClientId = expectedClientId || senderId;
+  const authoritativeClientId = expectedClientId || null;
   if (senderRole === 'client') {
     if (!authoritativeClientId || existingTicket.client_id !== authoritativeClientId) {
       const forbiddenErr: any = new Error('Access denied: You are not authorized to reply to this support ticket.');
@@ -4107,9 +4107,8 @@ export async function addTicketReplyInSupabase(
     }
   }
 
-  // sender_id references auth.users(id), not client_profiles/admin_users ids.
+  // sender_id references auth.users(id), never client_profiles(id).
   const effectiveSenderId = senderId;
-  const databaseSenderRole = senderRole === 'support' ? 'admin' : 'client';
 
   // 2. Insert message strictly bound to verified ticket
   const { error: mErr } = await supabase
@@ -4118,7 +4117,7 @@ export async function addTicketReplyInSupabase(
       ticket_id: existingTicket.id,
       sender_id: effectiveSenderId,
       sender_name: senderName,
-      sender_role: databaseSenderRole,
+      sender_role: senderRole,
       message: trimmedMessage,
     })
     .select()
@@ -4162,9 +4161,9 @@ export async function addTicketReplyInSupabase(
     id: updatedTicket.id,
     ticketNumber: updatedTicket.ticket_number,
     clientId: updatedTicket.client_id,
-    category: supportCategoryFromDb(updatedTicket.category),
-    priority: supportPriorityFromDb(updatedTicket.priority),
-    status: supportStatusFromDb(updatedTicket.status),
+    category: updatedTicket.category,
+    priority: updatedTicket.priority,
+    status: updatedTicket.status,
     subject: updatedTicket.subject,
     description: updatedTicket.description,
     createdAt: updatedTicket.created_at,
@@ -4174,7 +4173,7 @@ export async function addTicketReplyInSupabase(
       ticketId: m.ticket_id || existingTicket.id,
       senderId: m.sender_id,
       senderName: m.sender_name,
-      senderRole: m.sender_role === 'admin' ? 'support' : m.sender_role,
+      senderRole: m.sender_role,
       message: m.message,
       attachments: m.attachments || [],
       timestamp: m.created_at,
