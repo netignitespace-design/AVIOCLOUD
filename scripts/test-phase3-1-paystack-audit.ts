@@ -719,7 +719,7 @@ async function runPhase31Tests() {
     'PortalBilling does not redirect customers to an external Paystack checkout URL'
   );
   check(
-    portalBillingContent.includes('I've completed payment — check status'),
+    portalBillingContent.includes("I've completed payment — check status"),
     'PortalBilling provides a manual server-side payment status confirmation action'
   );
   check(
