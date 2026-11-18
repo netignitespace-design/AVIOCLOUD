@@ -58,8 +58,9 @@
 
 1. **PM-01 — completed 18 Nov 2026:** branch-by-branch comparison and unmerged PR disposition are recorded in the Project Master. Re-open only if new branches/PRs appear or the branch state changes.
 2. **PM-02 — read-only audit completed 18 Nov 2026; reconciliation still pending:** production has 12 ledger entries (0014–0024 plus retryable fulfilment), while repository migration prefixes and historical baseline entries do not align. See Project Master §15.4. Do not apply, repair, rename or push migrations until a reviewed non-production-first reconciliation plan is approved. This remains a hard blocker for every migration operation.
-3. **SEC-01/02/03:** review public views and privileged functions, grants/RLS and leaked-password protection.
-4. **PAY-01/02 and OPS-01:** verify Paystack environment contract, test-mode lifecycle, backup/restore and encryption-key recovery.
-5. Complete client, affiliate, support, storage and email end-to-end verification before any release decision.
+3. **PM-05 — completed 18 Nov 2026:** source-level audit and code-only fixes are merged in PRs #39 and #40; exact-head CI passed. Public checkout resume is UUID-only/rate-limited/no-store, production tax settings fail closed, and the standalone server exits on fatal runtime errors. These changes are not deployed or browser-verified. See Project Master §15.9.
+4. **SEC-01/02/03:** review public views and privileged functions, grants/RLS and leaked-password protection. Leaked-password protection still requires a manual Supabase Auth dashboard change.
+5. **PAY-01/02 and OPS-01:** verify Paystack environment contract and test-mode lifecycle; backup/restore and encryption-key recovery remain deferred at the owner's request.
+6. Complete client, affiliate, support, storage and email end-to-end verification before any release decision.
 
 Do not skip ahead to migration-dependent feature implementation while PM-02 is unresolved. The Vercel Analytics/Speed Insights PRs (#1–#3) are not approved for merge: two Analytics PRs duplicate one another, Speed Insights is a separate change, and the commercial-use eligibility of the current Hobby plan must be resolved first. The Project Master is the detailed source of requirements and progress; this file is the operating policy for agents.
