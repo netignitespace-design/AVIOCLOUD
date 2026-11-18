@@ -83,6 +83,7 @@ export function PrintableInvoiceModal({
           <div className="flex items-center gap-2">
             {onRecordPayment &&
               remainingRands > 0 &&
+              invoice.status !== 'Paid' &&
               invoice.status !== 'Void' &&
               invoice.status !== 'Refunded' &&
               invoice.status !== 'Superseded' &&
