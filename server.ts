@@ -9,12 +9,16 @@ import { createExpressApp } from './server/app.js';
 
 dotenv.config({ quiet: true });
 
+// Do not continue serving requests after an uncaught exception or unhandled rejection.
+// The process may be in an inconsistent state; let the platform restart a clean instance.
 process.on('uncaughtException', (err) => {
-  console.error('AVIO CLOUD uncaught exception caught gracefully:', err);
+  console.error('AVIO CLOUD fatal uncaught exception; terminating process:', err);
+  process.exit(1);
 });
 
-process.on('unhandledRejection', (reason, promise) => {
-  console.error('AVIO CLOUD unhandled rejection caught gracefully at:', promise, 'reason:', reason);
+process.on('unhandledRejection', (reason) => {
+  console.error('AVIO CLOUD fatal unhandled rejection; terminating process:', reason);
+  process.exit(1);
 });
 
 // Auto-sync Supabase environment variables so the user never has to enter duplicate credentials
