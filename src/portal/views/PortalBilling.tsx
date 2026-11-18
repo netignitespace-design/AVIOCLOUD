@@ -33,6 +33,8 @@ export function PortalBilling() {
   const [isLoading, setIsLoading] = useState(true);
   const [isCheckingOut, setIsCheckingOut] = useState<string | null>(null);
   const [checkoutNotice, setCheckoutNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [activeCheckout, setActiveCheckout] = useState<{ invoice: ClientInvoice; reference: string; accessCode: string } | null>(null);
+  const [isVerifyingCheckout, setIsVerifyingCheckout] = useState(false);
   const [activeTab, setActiveTab] = useState<'invoices' | 'receipts' | 'documents'>('invoices');
 
   const fetchBillingData = async () => {
@@ -183,18 +185,31 @@ export function PortalBilling() {
       }
 
       const checkoutUrl = json.checkoutUrl || json.session?.checkoutUrl;
+      const accessCode = json.session?.accessCode || json.accessCode;
       const ref = json.reference || json.session?.reference || json.session?.sessionId;
 
-      if (checkoutUrl) {
+      if (accessCode && ref) {
+        setActiveCheckout({ invoice, reference: ref, accessCode });
         setCheckoutNotice({
           type: 'success',
-          message: `Paystack checkout session created (${ref || 'active'}). Redirecting to secure hosted payment page...`,
+          message: 'Your secure checkout is ready. Complete payment in the Paystack window without leaving AVIO CLOUD.',
         });
-        setTimeout(() => {
-          window.location.href = checkoutUrl;
-        }, 600);
+      } else if (checkoutUrl) {
+        const fallbackUrl = new URL(checkoutUrl, window.location.origin);
+        if (
+          fallbackUrl.origin === window.location.origin &&
+          fallbackUrl.pathname === '/portal/billing' &&
+          fallbackUrl.searchParams.get('paystack_checkout') === 'test_pending'
+        ) {
+          setCheckoutNotice({
+            type: 'success',
+            message: `Paystack test transaction initialized (${ref || 'pending'}). A live Paystack access code is not available in this test configuration.`,
+          });
+        } else {
+          throw new Error('Paystack did not return an in-site checkout access code. Please retry or contact billing support.');
+        }
       } else {
-        throw new Error('Paystack did not return a valid checkout URL.');
+        throw new Error('Paystack did not return a valid secure checkout session.');
       }
     } catch (err: any) {
       setCheckoutNotice({
@@ -203,6 +218,73 @@ export function PortalBilling() {
       });
     } finally {
       setIsCheckingOut(null);
+    }
+  };
+
+  const openEmbeddedPaystackCheckout = () => {
+    if (!activeCheckout) return;
+    try {
+      const PaystackPop = (window as any).PaystackPop;
+      if (typeof PaystackPop !== 'function') {
+        throw new Error('Secure checkout could not load. Refresh the page and try again.');
+      }
+      const popup = new PaystackPop();
+      popup.resumeTransaction(activeCheckout.accessCode);
+      setCheckoutNotice({
+        type: 'success',
+        message: 'Paystack checkout opened. Complete the payment in the secure window, then return here to confirm the result.',
+      });
+    } catch (err: any) {
+      setCheckoutNotice({
+        type: 'error',
+        message: err.message || 'Unable to open Paystack secure checkout.',
+      });
+    }
+  };
+
+  const verifyEmbeddedPaystackCheckout = async () => {
+    if (!token || !activeCheckout || isVerifyingCheckout) return;
+    try {
+      setIsVerifyingCheckout(true);
+      const res = await fetch('/api/portal/payments/paystack/verify', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          reference: activeCheckout.reference,
+          invoiceId: activeCheckout.invoice.id,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.verified) {
+        setCheckoutNotice({
+          type: 'success',
+          message: data.duplicate
+            ? 'Payment verified. This transaction was already reconciled and recorded on your statement.'
+            : 'Payment verified successfully. Your invoice balance and receipt have been updated.',
+        });
+        setActiveCheckout(null);
+        await fetchBillingData();
+      } else if (res.status === 400) {
+        setCheckoutNotice({
+          type: 'error',
+          message: 'Paystack has not confirmed a successful payment yet. If you just completed payment, wait a moment and check again. Do not start another payment while this one is processing.',
+        });
+      } else {
+        setCheckoutNotice({
+          type: 'error',
+          message: data.error || 'We could not verify this payment yet. Please contact billing support before trying another payment.',
+        });
+      }
+    } catch (err: any) {
+      setCheckoutNotice({
+        type: 'error',
+        message: err.message || 'Unable to check payment status. Your payment has not been marked as complete.',
+      });
+    } finally {
+      setIsVerifyingCheckout(false);
     }
   };
 
@@ -599,6 +681,90 @@ export function PortalBilling() {
           </p>
         )}
       </div>
+
+      {/* AVIO CLOUD branded embedded Paystack checkout */}
+      {activeCheckout && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="avio-checkout-title"
+            className={`w-full max-w-lg overflow-hidden rounded-3xl border shadow-2xl ${
+              isDark ? 'bg-[#151518] border-[#303036] text-white' : 'bg-white border-[#E4E4E7] text-[#18181B]'
+            }`}
+          >
+            <div className={`p-6 border-b ${isDark ? 'border-[#303036]' : 'border-[#E4E4E7]'}`}>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <div className="text-[10px] font-mono font-bold tracking-[0.22em] text-[#0BA4DB] uppercase">AVIO CLOUD · SECURE CHECKOUT</div>
+                  <h2 id="avio-checkout-title" className="mt-2 text-xl font-bold tracking-tight">Complete your payment</h2>
+                  <p className="mt-1 text-xs opacity-60">Review your invoice, then continue using Paystack’s secure payment window.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveCheckout(null)}
+                  aria-label="Close checkout"
+                  className="rounded-full p-2 opacity-60 hover:opacity-100 hover:bg-neutral-500/10"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-5">
+              <div className={`rounded-2xl border p-4 ${isDark ? 'border-[#303036] bg-[#1D1D22]' : 'border-[#E4E4E7] bg-[#F8F9FA]'}`}>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="opacity-60">Invoice</span>
+                  <span className="font-mono font-semibold">{activeCheckout.invoice.invoiceNumber}</span>
+                </div>
+                <div className="mt-4 flex items-end justify-between gap-4">
+                  <div>
+                    <div className="text-[10px] font-mono uppercase tracking-wider opacity-50">Amount due</div>
+                    <div className="mt-1 text-2xl font-bold tabular-nums">
+                      R {(Number(activeCheckout.invoice.remainingBalanceCents || 0) / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
+                  </div>
+                  <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">ZAR · Secure</span>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 text-xs leading-relaxed">
+                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-500" />
+                <div>
+                  <div className="font-semibold">Your payment stays protected</div>
+                  <p className="mt-1 opacity-60">Card and payment details are entered in Paystack’s secure checkout. AVIO CLOUD does not collect or store your card details.</p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={openEmbeddedPaystackCheckout}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0BA4DB] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#078FC0]"
+              >
+                <CreditCard className="h-4 w-4" />
+                Continue to secure payment
+              </button>
+
+              <button
+                type="button"
+                onClick={verifyEmbeddedPaystackCheckout}
+                disabled={isVerifyingCheckout}
+                className={`flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                  isDark ? 'border-[#303036] hover:bg-white/5' : 'border-[#E4E4E7] hover:bg-black/5'
+                }`}
+              >
+                {isVerifyingCheckout ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                I've completed payment — check status
+              </button>
+
+              <p className="text-center text-[10px] leading-relaxed opacity-50">
+                Keep this page open. Your invoice is only marked as paid after Paystack confirms the transaction with our server.
+              </p>
+              <div className="text-center text-[10px] font-mono opacity-40">REFERENCE · {activeCheckout.reference}</div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODALS */}
       {selectedInvoice && (
