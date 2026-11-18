@@ -1211,7 +1211,7 @@ portalRouter.get('/overview', requirePortalAuth, requireActiveClientAuth, async 
     const activities = dbManager.getActivities(clientId);
 
     const activeProjects = projects.filter((p) => p.stage !== 'Completed');
-    const openTickets = tickets.filter((t) => t.status !== 'Completed');
+    const openTickets = tickets.filter((t) => t.status !== 'resolved' && t.status !== 'closed');
     const outstandingInvoices = invoices.filter((i) => (i.remainingBalanceCents || 0) > 0);
     const outstandingTotalCents = outstandingInvoices.reduce((sum, inv) => sum + (inv.remainingBalanceCents || 0), 0);
 
