@@ -2915,7 +2915,8 @@ export async function getClientPaymentsFromSupabase(supabase: SupabaseClient, cl
 
   if (error) throw error;
 
-  return (data || [])
+  const rows = Array.isArray(data) ? data : data && typeof data === 'object' && (data as any).id ? [data] : [];
+  return rows
     .map((row: any) => formatSupabasePaymentRecord(row))
     .filter((payment: any) => ['Completed', 'Refunded', 'Disputed'].includes(payment?.status))
     .map((payment: any) => ({
