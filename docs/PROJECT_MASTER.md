@@ -1202,7 +1202,55 @@ Backup work is paused at the owner's request. When resumed, inspect GitHub Actio
 - Desktop/mobile browser testing and a test-mode end-to-end payment have NOT been performed. No live payment was initiated and no Vercel deployment occurred. Treat the feature as merged and build-validated, not browser-verified or production-verified.
 - Before release, test popup open/cancel/success behaviour on desktop and mobile; manual verification for pending/success/declined transactions; callback/webhook idempotency; old active sessions without access codes; and the test-mode fallback.
 
-### 15.8 Change log
+### 15.8 PM-04 — Live Supabase security, performance and payment configuration review (18 Nov 2026)
+
+**Status: READ-ONLY AUDIT COMPLETE. No Supabase, Auth, Vercel environment variable or payment configuration was changed.**
+
+#### Security advisor findings rechecked at 02:52 UTC
+
+1. **RLS enabled, no policies — 5 tables:** `api_rate_limits`, `email_delivery_events`, `email_outbox`, `portal_invitations`, `service_agreements`. Follow-up privilege checks show `anon` and `authenticated` have no SELECT privilege on these tables; `service_role` does. These are consistent with intended server-only access and are not evidence of a public data leak.
+2. **Two SECURITY DEFINER views — advisor ERROR:** `public.public_affiliate_settings` and `public.public_tax_settings` are SELECT-granted to `anon` and `authenticated`. Read-only definitions show they expose narrow, single-row public projections:
+   - Affiliate settings: programme enabled, commission rate, cookie duration.
+   - Tax settings: company name, support email/phone, currency, VAT active/rate/effective date, and VAT registration number only when VAT is active.
+   The underlying `company_settings` table has no `anon` table grant; authenticated table access is constrained by the admin-only RLS policy. The public views are likely deliberate projections, but their SECURITY DEFINER semantics remain an explicit review item. Do not switch to SECURITY INVOKER without designing the underlying column grants/RLS so the public website continues to receive only the intended fields.
+3. **Public SECURITY DEFINER RPC:** `get_effective_tax_policy(date)` is executable by `anon` and `authenticated`. It returns effective tax settings and a VAT registration number only when VAT is active. This appears consistent with public tax calculation/display use, but public exposure should be formally accepted and the RPC's returned fields kept minimal.
+4. **Authenticated SECURITY DEFINER helpers:** `commission_payment_is_settled(uuid)`, `get_current_affiliate_id()`, `get_current_client_id()`, and `is_admin()` are not executable by `anon`; they are executable by `authenticated` and `service_role`. They are used as identity/role helpers and have pinned search paths in the inspected definitions. Keep their caller checks and search-path pinning covered by regression tests.
+5. **Leaked-password protection disabled:** Supabase Auth security advisor still reports this warning. The available connected Supabase actions do not expose Auth password-security configuration, so it was not changed. Enable it in the Supabase Auth dashboard after confirming the setting and testing password change/reset UX. This should not invalidate existing sessions, but test before enabling for broad onboarding.
+
+#### Performance advisor findings
+
+- One unindexed foreign key: `client_documents_uploaded_by_fkey` on `client_documents`.
+- 66 indexes reported unused.
+- 23 tables/actions reported multiple permissive RLS policies.
+
+Do not drop the 66 indexes based only on the unused-index advisor. The database has low observed production volume and recently added schema; index usage statistics may not yet represent real workloads. Consolidate permissive policies only after proving identical authorization semantics and comparing query plans. The missing FK index is a reasonable future migration candidate, but it is not applied because PM-02 remains blocked by the deferred backup/recovery gate.
+
+#### Production Vercel environment-variable inventory (names only)
+
+A current, non-decrypted production environment inventory was checked. Values were not read or exposed.
+
+- Present by key name: `ENCRYPTION_SECRET`, `APP_URL`, `CRON_SECRET`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `PAYSTACK_PUBLIC_KEY`, `PAYSTACK_SECRET_KEY`, Supabase URL/anon/service-role variables, and the public Vite Supabase variables.
+- `PAYSTACK_ENV` and `PAYSTACK_WEBHOOK_SECRET` are not separate production environment-variable names. This is **not automatically a defect**: current `paystackConfigService` infers test/live mode from the public/secret key prefixes when `PAYSTACK_ENV` is absent, and webhook signature verification falls back to `PAYSTACK_SECRET_KEY` when a dedicated webhook secret is absent. The actual key prefixes/values were not inspected, so the active Paystack mode is still unverified.
+- `PAYSTACK_ENABLED` is absent; the current production config defaults to enabled when usable Paystack keys are configured, unless explicitly set false. Verify the actual masked admin config/test-mode status before any payment test.
+- `EMAIL_SMOKE_TEST_TOKEN` remains present as a production environment variable. Its Vercel comment says it was revoked after a successful smoke test and is pending deletion. Treat it as stale configuration; verify no source references remain and remove it through Vercel after confirming revocation. It was not read or deleted in this audit.
+- `ENCRYPTION_SECRET` has a Vercel comment stating that it is backed up in Supabase Vault under `avio_cloud_bank_encryption_key`. The value was not read. Do not rotate or replace it without a controlled data re-encryption/restore plan.
+
+#### Vercel deployment and checkout status
+
+- `vercel.json` on `main` still contains `"git": { "deploymentEnabled": false }`.
+- No deployment record newer than the 18 Nov 2026 merges of PR #37 and PR #35 was found in the recent deployment inventory. The embedded checkout and Project Master are therefore merged to GitHub `main`, not deployed to Vercel.
+- PR #37 CI passed TypeScript validation, regression tests and production build. Desktop/mobile browser testing and a Paystack test transaction remain outstanding.
+
+#### PM-04 disposition
+
+- No live database policy, view, function, Auth setting, secret, payment setting, email or deployment was modified.
+- Classify the five no-policy tables as server-only based on observed grants; keep under periodic review.
+- Keep public projection views and the public tax RPC on the security review list, but do not break the public site by blindly removing their access.
+- The actionable provider-side security item is leaked-password protection. The stale smoke-test token is cleanup after revocation verification.
+- The unindexed FK is a future migration item. Unused-index and multiple-policy findings are observation/optimization work, not immediate changes.
+
+### 15.9 Change log
+
 
 | Version | Date | Change |
 |---|---|---|
@@ -1212,6 +1260,7 @@ Backup work is paused at the owner's request. When resumed, inspect GitHub Actio
 | 1.3 | 18 Nov 2026 | Added a gated, non-production-first migration-history reconciliation plan; no database or application changes authorised or executed. |
 | 1.4 | 18 Nov 2026 | Added Phase A backup/recovery gate findings and recorded the embedded Paystack checkout work in draft PR #37. |
 | 1.5 | 18 Nov 2026 | Recorded owner deferral of backup work, successful merge of embedded Paystack checkout PR #37, CI evidence, and the remaining browser/release checks. |
+| 1.6 | 18 Nov 2026 | Rechecked live Supabase security/performance advisors, server-only grants, public view/RPC definitions, production environment-variable names, Paystack configuration fallback logic and Vercel deployment state. |
 
 ---
 
@@ -1219,7 +1268,7 @@ Backup work is paused at the owner's request. When resumed, inspect GitHub Actio
 
 **You are working on AVIO CLOUD, not a greenfield application.** Read this master before touching code. Preserve existing architecture and UI. Verify current state rather than trusting old claims. Use the current GitHub `main` SHA as the code baseline and live Supabase/Vercel/Resend state as the runtime baseline.
 
-**Current owner direction (18 Nov 2026):** backup work is deferred. Continue application work that does not require production migration/schema changes. PM-02 production migration repair, migration push/up/reset, and any schema-changing operation remain prohibited until a complete encrypted backup and isolated restore drill are evidenced and separately approved. Embedded Paystack checkout PR #37 is merged to `main` at `3b72d6954b373b23efb5fb965c4f8e2f473651ba`; CI passed typecheck, regression tests and build, but desktop/mobile browser and end-to-end payment testing remain outstanding. No Vercel deployment is authorised. Prioritise non-destructive security/code audit, integration verification, and release preparation without changing production data or secrets.
+**Current owner direction (18 Nov 2026):** backup work is deferred. Continue application work that does not require production migration/schema changes. PM-02 production migration repair, migration push/up/reset, and any schema-changing operation remain prohibited until a complete encrypted backup and isolated restore drill are evidenced and separately approved. Embedded Paystack checkout PR #37 is merged to `main` at `3b72d6954b373b23efb5fb965c4f8e2f473651ba`; CI passed typecheck, regression tests and build, but desktop/mobile browser and end-to-end payment testing remain outstanding. No Vercel deployment is authorised. PM-04 read-only audit confirms five no-policy tables are server-only by grants; public SECURITY DEFINER views/RPC are narrow public projections but need explicit review; leaked-password protection remains disabled; one FK index is missing; and 66 unused indexes/23 multiple-permissive-policy findings require workload-aware treatment. Paystack mode is inferred from key prefixes, but actual values were not inspected. Prioritise non-destructive code audit, Auth security setting review, stale-token cleanup after revocation confirmation, integration verification and release preparation without changing production data or secrets.
 
 For each task:
 1. Identify the requirement/risk IDs from this document.
@@ -1236,4 +1285,4 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v1.5.*
+*End of AVIO CLOUD Project Master v1.6.*
