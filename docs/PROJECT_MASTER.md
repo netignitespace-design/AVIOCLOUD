@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.3 — PR #52 merged; production deployment READY; no runtime errors observed in initial scan  
+**Version:** 3.4 — PR #53 merged and production deployed; settings navigation consolidated  
 **Audit snapshot:** 19 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -1689,4 +1689,14 @@ For each task:
 
 ---
 
-*End of AVIO CLOUD Project Master v3.3.*
+### Release addendum — 19 November 2026: PR #53
+
+- PR #53 (`Consolidate portal settings navigation`) was squash-merged to `main` as `707740709bf58d624ea8e460f4a599acce5c88af`.
+- Removed the duplicate Settings item from the client and admin sidebars. The Settings links in the profile dropdowns and their existing routes/pages remain. Affiliate navigation had no duplicate entry and was not changed.
+- Exact PR-head CI passed: TypeScript validation, regression tests and Vite production build. The production deployment build also completed successfully.
+- Production deployment: `dpl_DAfnStKCZ16y3ANWsdadKpdafX4N`, READY, from the merge commit above. Production aliases assigned: `www.aviocloud.space`, `aviocloud.space`, `aviocloud.vercel.app`.
+- The Ignored Build Step was temporarily set to `exit 1` to permit the manually authorised production build, then restored to `exit 0`. Git auto-deploy remains disabled.
+- `https://www.aviocloud.space` returned HTTP 200 and the expected application HTML. Deployment-scoped runtime error/fatal/warning scan returned no records. This is not a browser-level verification of authenticated portal interactions.
+- No Supabase/database changes, payments, customer emails/invitations, or backup/restore operations were performed.
+
+*End of AVIO CLOUD Project Master v3.4.*
