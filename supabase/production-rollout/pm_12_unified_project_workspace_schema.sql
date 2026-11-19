@@ -1,21 +1,15 @@
--- AVIO CLOUD PM-12 — Unified project workspace schema proposal
--- STATUS: DRAFT FOR REVIEW ONLY. NOT APPLIED TO ANY DATABASE.
--- This is intentionally stored under production-rollout rather than migrations:
--- the Supabase CLI migration-history reconciliation is deferred by owner request.
--- Before this becomes a formal migration, create its filename with
--- `supabase migration new <name>` after the migration-ledger gate is resolved.
+-- AVIO CLOUD PM-12 — Unified project workspace schema
+-- HISTORICAL REVIEW COPY. This schema was applied to production on 2026-11-19.
+-- Canonical numbered migration: supabase/migrations/20261119045019_pm_12_unified_project_workspace.sql
+-- Remote migration ledger version: 20261119045019.
+-- The legacy 0001–0013 history gap remains unresolved; avoid CLI db push/up/reset
+-- and history repair until that separate reconciliation is completed.
 --
 -- Scope: service requests, request history, project milestones/messages/activity,
 -- project-document association, stage alignment and atomic request approval.
 -- No invoice/payment/tax/Auth/Storage bucket or CRM conversion changes.
 --
--- Preconditions to recheck immediately before any future execution:
---   1. Confirm the live project count and all existing project stage values.
---   2. Confirm no PM-12 objects/columns/constraints have been applied separately.
---   3. Confirm current admin_users/client_profiles identity helpers and grants.
---   4. Review exact SQL, recovery plan and backup decision with the owner.
---
--- This file is a review artifact. Do not execute it in production.
+-- This copy is retained as the original review artifact. Do not apply it again.
 
 begin;
 
