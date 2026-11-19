@@ -313,6 +313,7 @@ declare
   v_project_id uuid;
 begin
   if p_actor_user_id is null
+     or p_actor_role is null
      or p_actor_role not in ('client', 'admin') then
     raise exception 'Invalid approval actor'
       using errcode = '22023';
