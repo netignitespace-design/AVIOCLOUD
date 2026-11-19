@@ -303,7 +303,7 @@ export function registerProjectWorkspaceRoutes(
         body, visibility: 'client_visible',
       }).select('*').single();
       if (error) throw error;
-      return res.status(201).json({ success: true, event });
+      return res.status(201).json({ success: true, event: { id: event.id, event_type: event.event_type, body: event.body, created_at: event.created_at } });
     } catch {
       return fail(res, 500, 'Unable to send your request response.');
     }
@@ -606,7 +606,7 @@ export function registerProjectWorkspaceRoutes(
         visibility: 'client_visible', metadata: {},
       });
       if (activityError) throw activityError;
-      return res.status(201).json({ success: true, message });
+      return res.status(201).json({ success: true, message: { id: message.id, actor_role: message.actor_role, body: message.body, created_at: message.created_at } });
     } catch {
       return fail(res, 500, 'Unable to send your message.');
     }
