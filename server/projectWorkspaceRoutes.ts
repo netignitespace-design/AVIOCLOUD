@@ -1,4 +1,4 @@
-import type { Router, Request, Response, NextFunction } from 'express';
+import type { Router, Request, Response } from 'express';
 import { getSupabaseAdmin } from './supabase.js';
 
 type PortalRequest = Request & {
@@ -91,8 +91,8 @@ function mapProject(row: any, includeInternal = false) {
     estimatedCompletion: row.target_delivery_date || '',
     targetDeliveryDate: row.target_delivery_date || null,
     completedAt: row.completed_at || null,
-    progressPercent: progressFromMilestones(milestoneRows.filter((item: any) => includeInternal || item.client_visible === true)),
-    progressConfigured: milestones.length > 0,
+    progressPercent: progressFromMilestones(milestoneRows),
+    progressConfigured: milestoneRows.length > 0,
     milestones,
     deliverables,
     updates,
@@ -145,7 +145,20 @@ export function registerProjectWorkspaceRoutes(
         .from('service_requests').select('*')
         .eq('client_id', ownerId).eq('idempotency_key', key).maybeSingle();
       if (lookupError) throw lookupError;
-      if (existing) return res.status(200).json({ success: true, request: existing, duplicate: true });
+      if (existing) {
+        const { data: eventRows, error: eventLookupError } = await supabase.from('service_request_events')
+          .select('id').eq('request_id', existing.id).eq('event_type', 'system').limit(1);
+        if (eventLookupError) throw eventLookupError;
+        if (!eventRows?.length) {
+          const { error: eventInsertError } = await supabase.from('service_request_events').insert({
+            request_id: existing.id, event_type: 'system', to_status: existing.status,
+            actor_user_id: actorId, actor_role: 'client',
+            body: 'Service request submitted.', visibility: 'client_visible',
+          });
+          if (eventInsertError) throw eventInsertError;
+        }
+        return res.status(200).json({ success: true, request: existing, duplicate: true });
+      }
 
       const { data: profile, error: profileError } = await supabase
         .from('client_profiles').select('id, user_id, status')
@@ -246,10 +259,11 @@ export function registerProjectWorkspaceRoutes(
       }
       if (decision !== 'decline') return fail(res, 400, 'Choose approve or decline.');
       const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 2000) : '';
-      const { error: updateError } = await supabase.from('service_requests').update({
+      const { data: declined, error: updateError } = await supabase.from('service_requests').update({
         status: 'declined', decision_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-      }).eq('id', request.id).eq('client_id', ownerId).eq('status', 'awaiting_approval');
+      }).eq('id', request.id).eq('client_id', ownerId).eq('status', 'awaiting_approval').select('id').maybeSingle();
       if (updateError) throw updateError;
+      if (!declined) return fail(res, 409, 'This request has already been updated. Refresh and try again.');
       const { error: eventError } = await supabase.from('service_request_events').insert({
         request_id: request.id, event_type: 'decision_recorded', from_status: 'awaiting_approval',
         to_status: 'declined', actor_user_id: actorId, actor_role: 'client',
@@ -292,7 +306,7 @@ export function registerProjectWorkspaceRoutes(
       const status = typeof req.body?.status === 'string' ? req.body.status : '';
       const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
       const visibility = req.body?.visibility === 'internal' ? 'internal' : 'client_visible';
-      if (!REQUEST_STATUSES.has(status) || note.length > 10000) return fail(res, 400, 'Choose a valid request status and note.');
+      if (!REQUEST_STATUSES.has(status) || status === 'approved' || note.length > 10000) return fail(res, 400, 'Choose a valid request status and note. Approval must use the atomic approval action.');
       const { data: request, error: readError } = await supabase.from('service_requests').select('id, status')
         .eq('id', req.params.id).maybeSingle();
       if (readError) throw readError;
