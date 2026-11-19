@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.4 — PR #53 merged and production deployed; settings navigation consolidated  
+**Version:** 3.5 draft — PR #54 workspace specification and Phase 1 read-only audit complete (documentation branch only)  
 **Audit snapshot:** 19 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -560,7 +560,7 @@ Point-in-time counts returned by Supabase on 18 Nov 2026. Counts are operational
 
 ### 6.3 Migration ledger — observed live history
 
-The live Supabase migration list returned these 12 records:
+The live Supabase migration list returned these 14 records:
 
 | Live version | Name |
 |---|---|
@@ -576,6 +576,8 @@ The live Supabase migration list returned these 12 records:
 | `20261117234029` | `0022_affiliate_archive_state` |
 | `20261118000630` | `0023_client_support_profile_fields` |
 | `20261118001014` | `0024_shared_api_rate_limits` |
+| `20261118034932` | `pm_08_public_settings_least_privilege` |
+| `20261118034952` | `pm_09_client_documents_uploaded_by_index` |
 
 **BLOCKER — migration history reconciliation:** repository `supabase/migrations/` contains 0001–0013 and timestamp-named 0020–0024 files, while SQL for 0014–0019 is in `supabase/production-rollout/`. The live ledger lists 0014–0019 as applied but does not show 0001–0013. This may reflect historical manual application or a baseline/ledger convention, but it is not safe to infer. Before any future `supabase db push`, `db pull`, migration repair or manual SQL, build a version-to-file-to-live-object matrix and verify each migration's exact content and checksum/effect. Do not rename or replay migrations until the map is complete.
 
@@ -590,38 +592,38 @@ The live Supabase migration list returned these 12 records:
 
 ### 6.5 Supabase advisor findings
 
-**Security advisor:**
+**Security advisor — refreshed 19 Nov 2026 at 01:48 UTC:**
 
 | Finding | Count | Current interpretation / action |
 |---|---:|---|
-| RLS enabled, no policies | 5 | Server-only tables were verified to lack anon/authenticated grants. Document as intentional and add tests/permissions assertion. |
-| SECURITY DEFINER views | 2 | High priority. Public settings views are selectable by anon/authenticated and currently lack `security_invoker=true`. Determine supported Postgres 17 design and preserve only intended public fields. |
-| Anon can execute SECURITY DEFINER function | 1 | `get_effective_tax_policy(date)` is executable by anon/authenticated; review exact data exposure and switch to a minimal public projection or restricted RPC where appropriate. |
-| Authenticated can execute SECURITY DEFINER functions | 5 | `commission_payment_is_settled`, `get_current_affiliate_id`, `get_current_client_id`, `get_effective_tax_policy`, `is_admin`. Some support RLS role resolution and may be intentional; validate body, grants and negative cases. |
-| Leaked-password protection disabled | 1 | Enable Supabase Auth protection and test sign-up/password-reset/change behaviours. |
+| RLS enabled, no policies | 5 | INFO. Direct grants confirm these are server-only tables with no anon/authenticated access. Preserve this design and add a permissions assertion to future tests. |
+| SECURITY DEFINER views | 0 | PM-08 resolved the two public settings views using security_invoker=true; no current advisor finding. |
+| Anon can execute SECURITY DEFINER function | 0 | PM-08 revoked anon/authenticated execution from get_effective_tax_policy(date); current ACL is postgres/service_role only. |
+| Authenticated can execute SECURITY DEFINER functions | 4 | commission_payment_is_settled, get_current_affiliate_id, get_current_client_id, is_admin. These have pinned search paths and caller-bound checks. Retain role helpers needed by RLS; continue negative caller tests. Do not blanket-revoke. |
+| Leaked-password protection disabled | 1 | Still reported by Supabase Auth advisor. Do not upgrade or add a paid/custom provider without approval. |
 
-**Performance advisor:**
+**Performance advisor — refreshed 19 Nov 2026 at 01:53 UTC:**
 
 | Finding | Count | Action |
 |---|---:|---|
-| Unindexed foreign key | 1 | Add/review index for `client_documents_uploaded_by_fkey` after checking existing query/index plan. |
-| Unused indexes | 66 | Observe after real traffic. Do not remove indexes based on a quiet/new database snapshot. |
-| Multiple permissive policies | 23 | Review for unnecessary overlap/performance; preserve combined access semantics and regression test before consolidation. |
+| Unindexed foreign key | 0 | PM-09 added idx_client_documents_uploaded_by; index exists in production. |
+| Unused indexes | 64 | INFO. Observe after real traffic. Do not remove indexes based on a quiet/new database snapshot. |
+| Multiple permissive policies | 23 | WARN. Review only where semantics can be preserved and measurable; project/client/admin policies must remain logically correct. |
 
-Health advisor returned no lints in the snapshot.
+Health advisor had no lints in the earlier refreshed snapshot.
 
 ### 6.6 Public view and SECURITY DEFINER details
 
-The live database introspection observed:
+Read-only PostgreSQL catalog inspection refreshed 19 Nov 2026 confirmed:
 
-- `public.public_affiliate_settings` exposes only `programme_enabled`, `commission_rate`, and `cookie_duration_days` from the affiliate settings row. It is selectable by anon/authenticated and has no `security_invoker=true` view option.
-- `public.public_tax_settings` exposes company name, support email/phone, currency, VAT active flag/rate, effective date and conditionally the VAT registration number. It is selectable by anon/authenticated and has no `security_invoker=true` option.
-- `public.affiliate_balance_summary` has `security_invoker=true` and is not anon-selectable.
-- `public.get_effective_tax_policy(date)` is a STABLE SECURITY DEFINER function owned by `postgres`, with pinned search path, and anon/authenticated execute rights. Its body returns VAT policy and, when active, VAT registration number.
-- `is_admin`, `get_current_client_id`, `get_current_affiliate_id` are SECURITY DEFINER helpers called by RLS policies. Their current function bodies resolve identity by `auth.uid()` and role/status. They need explicit grants/test coverage because they are privilege boundaries.
-- `commission_payment_is_settled` checks payment success and caller eligibility before returning a boolean.
+- public.public_affiliate_settings uses security_invoker=true; it exposes only the intended public programme-enabled, commission-rate and cookie-duration fields. Anon SELECT remains limited to this projection.
+- public.public_tax_settings uses security_invoker=true; it exposes the intended public company/support/tax projection. Its base-table RLS remains in force.
+- public.affiliate_balance_summary uses security_invoker=true and is available to authenticated users under underlying affiliate ownership policies.
+- public.get_effective_tax_policy(date) remains STABLE SECURITY DEFINER with pinned search path, but its EXECUTE ACL is postgres/service_role only. It is not an anon/authenticated RPC.
+- is_admin, get_current_client_id and get_current_affiliate_id remain authenticated SECURITY DEFINER role helpers with pinned search paths and auth.uid()-bound identity checks. They are used by RLS policies and should not be blanket-revoked.
+- commission_payment_is_settled(uuid) is authenticated-executable, but checks successful payment state and caller eligibility (admin, owning affiliate or trusted server role) before returning a boolean. Keep it in the SEC-02 review/test set.
 
-Do not simply drop these objects. The correct fix must preserve any required public tax/company/affiliate settings and RLS helper functionality while making the exposure model explicit and least-privileged.
+The current security advisor reports no SECURITY DEFINER view finding and no anon-executable SECURITY DEFINER function. This confirms the PM-08 least-privilege remediation; it does not replace cross-role negative tests.
 
 ### 6.7 Storage buckets
 
@@ -1699,14 +1701,14 @@ For each task:
 - `https://www.aviocloud.space` returned HTTP 200 and the expected application HTML. Deployment-scoped runtime error/fatal/warning scan returned no records. This is not a browser-level verification of authenticated portal interactions.
 - No Supabase/database changes, payments, customer emails/invitations, or backup/restore operations were performed.
 
-*End of AVIO CLOUD Project Master v3.4.*
+*End of AVIO CLOUD Project Master v3.5 draft (documentation branch only).*
 
 
 ---
 
 ## 17. Unified project workspace — approved direction and architecture audit (19 November 2026)
 
-**Specification:** [docs/PROJECT_WORKSPACE_SPEC.md](PROJECT_WORKSPACE_SPEC.md) (AVIO-PRJ-001). Product direction approved by owner; architecture audit completed in part; implementation not started.
+**Specification:** [docs/PROJECT_WORKSPACE_SPEC.md](PROJECT_WORKSPACE_SPEC.md) (AVIO-PRJ-001). Product direction approved by owner; Phase 1 read-only source/schema/security audit complete; final data/API contract documented; implementation not started.
 
 ### Approved direction
 
@@ -1738,3 +1740,23 @@ For each task:
 - Next step: complete the source/schema/RLS audit and produce a reviewed migration/API contract. Any production schema changes require separate explicit approval. Migration-history repair remains deferred; backups remain paused; Git auto-deploy remains disabled; no production deployment is authorised by this planning record.
 
 *End of unified project workspace addendum.*
+
+
+### 17.4 PM-12 — Phase 1 project-workspace audit completion (19 November 2026)
+
+**Status: READ-ONLY AUDIT COMPLETE; IMPLEMENTATION NOT STARTED.** See docs/PROJECT_WORKSPACE_SPEC.md §13 for the final data/API contract and verification matrix.
+
+- Refreshed main SHA: 27895e81423067d184f9df188c75addd0b976530. The docs branch is ahead of main and contains only the workspace specification and Project Master documentation. No application source code is changed.
+- Services currently submits to public design/management lead endpoints. They do not validate the portal Bearer token, derive the authenticated client profile or create a client-owned request. Both persist CRM leads; management_leads has no owning client_id. The design idempotency cache is process-local; the management endpoint ignores the key sent by the form.
+- Client identity resolver distinguishes the profile UUID (clientId) from the Auth UUID (authUserId). New endpoints must derive both server-side.
+- CRM lead conversion creates/reuses a client profile, changes the lead to won, records stage history and syncs affiliate referral state. It does not create a project; do not reuse it for authenticated client requests.
+- Existing client project GET and deliverable feedback/approval routes exist; admin has GET projects only. No project create/update/stage/milestone/message APIs were found.
+- Current project mapper divergence is confirmed: client uses metadata plus hard-coded stage progress; admin reads non-existent project columns. One canonical mapper/DTO is required.
+- Database inspection confirms no service-request, milestone, project-message or project-activity tables. Projects and deliverables have RLS enabled; authenticated table grants are SELECT-only, and server writes use the privileged server client. New privileged writes require explicit API role/ownership/parent validation.
+- Project stage constraint does not include Revisions even though the frontend pipeline does. Align stage validation in the eventual migration.
+- Existing private contracts-and-documents bucket and metadata/object ownership policy are sufficient to extend; no new bucket is proposed. Document-to-project association should be additive and same-client constrained. Invoice-line association is deferred to the finance phase.
+- Current live counts: projects 0, project_deliverables 0, management_leads 1, support_tickets 0. These are point-in-time counts only.
+- Current Supabase migration ledger has 14 entries, including PM-08 and PM-09. Legacy history repair remains deferred. Current security advisor has five server-only no-policy INFO findings, four authenticated SECURITY DEFINER helper WARN findings, and leaked-password protection disabled. Both public settings views are security-invoker; tax-policy RPC is service_role-only. Performance advisor reports 64 unused indexes and 23 multiple-permissive-policy warnings; PM-09 FK index exists.
+- No browser/E2E tests, source edits, schema/data changes, migrations, backups, merge, deployment, customer email/invitation, payment/refund/payout or provider-setting change was performed.
+
+**Next gate:** the owner must separately approve the exact schema and migration implementation. Until then, continue documentation/review only. Migration-history repair remains deferred, backups remain paused, Git auto-deploy remains disabled, and no deployment is authorised by this planning record.
