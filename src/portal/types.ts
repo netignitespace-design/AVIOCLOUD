@@ -63,6 +63,7 @@ export interface ProjectMilestone {
   description: string;
   dueDate: string;
   status: 'completed' | 'in_progress' | 'upcoming';
+  weight?: number;
 }
 
 export interface ProjectDeliverable {
@@ -94,7 +95,7 @@ export interface ClientProject {
   stage: 'Planning' | 'Design' | 'Development' | 'Client Review' | 'Revisions' | 'Testing' | 'Launch' | 'Completed' | 'On Hold';
   estimatedCompletion: string;
   startDate: string;
-  progressPercent: number;
+  progressPercent: number | null;
   milestones: ProjectMilestone[];
   deliverables: ProjectDeliverable[];
   updates: ProjectUpdate[];
