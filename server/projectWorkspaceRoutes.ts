@@ -337,8 +337,32 @@ export function registerProjectWorkspaceRoutes(
         .eq('id', req.params.id).maybeSingle();
       if (readError) throw readError;
       if (!request) return fail(res, 404, 'Service request not found.');
+      const transitions: Record<string, string[]> = {
+        submitted: ['submitted', 'under_review', 'needs_information', 'proposal_preparation', 'declined', 'cancelled'],
+        under_review: ['under_review', 'needs_information', 'proposal_preparation', 'awaiting_approval', 'declined', 'cancelled'],
+        needs_information: ['needs_information', 'under_review', 'proposal_preparation', 'declined', 'cancelled'],
+        proposal_preparation: ['proposal_preparation', 'needs_information', 'awaiting_approval', 'declined', 'cancelled'],
+        awaiting_approval: ['awaiting_approval', 'declined', 'cancelled'],
+        approved: ['approved'],
+        declined: ['declined'],
+        cancelled: ['cancelled'],
+      };
+      if (!(transitions[request.status] || []).includes(status)) {
+        return fail(res, 409, 'That request status transition is not allowed.');
+      }
+      const updates: Record<string, any> = { status, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+      if (req.body?.assignedAdminId !== undefined) {
+        const assignedAdminId = req.body.assignedAdminId || null;
+        if (assignedAdminId) {
+          const { data: admin, error: adminError } = await supabase.from('admin_users').select('id')
+            .eq('id', assignedAdminId).eq('is_active', true).maybeSingle();
+          if (adminError) throw adminError;
+          if (!admin) return fail(res, 400, 'Choose an active administrator.');
+        }
+        updates.assigned_admin_id = assignedAdminId;
+      }
       const { data: updated, error: updateError } = await supabase.from('service_requests')
-        .update({ status, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .update(updates)
         .eq('id', request.id).select('*').single();
       if (updateError) throw updateError;
       if (note || request.status !== status) {
@@ -399,9 +423,16 @@ export function registerProjectWorkspaceRoutes(
         .select('id').eq('id', ownerId).maybeSingle();
       if (clientError) throw clientError;
       if (!client) return fail(res, 404, 'Select an existing client profile.');
+      const assignedAdminId = req.body?.assignedAdminId || null;
+      if (assignedAdminId) {
+        const { data: admin, error: adminError } = await supabase.from('admin_users').select('id')
+          .eq('id', assignedAdminId).eq('is_active', true).maybeSingle();
+        if (adminError) throw adminError;
+        if (!admin) return fail(res, 400, 'Choose an active administrator.');
+      }
       const { data: project, error } = await supabase.from('projects').insert({
         client_id: ownerId, title, description, stage, origin: 'admin_created',
-        priority, assigned_admin_id: req.body?.assignedAdminId || null,
+        priority, assigned_admin_id: assignedAdminId,
         start_date: req.body?.startDate || null, target_delivery_date: req.body?.targetDeliveryDate || null,
         metadata: { category: typeof body.category === 'string' ? body.category.slice(0, 80) : 'Project Delivery' },
       }).select('*').single();
@@ -434,7 +465,16 @@ export function registerProjectWorkspaceRoutes(
         if (!PROJECT_PRIORITIES.has(body.priority)) return fail(res, 400, 'Choose a valid project priority.');
         updates.priority = body.priority;
       }
-      if (body.assignedAdminId !== undefined) updates.assigned_admin_id = body.assignedAdminId || null;
+      if (body.assignedAdminId !== undefined) {
+        const assignedAdminId = body.assignedAdminId || null;
+        if (assignedAdminId) {
+          const { data: admin, error: adminError } = await supabase.from('admin_users').select('id')
+            .eq('id', assignedAdminId).eq('is_active', true).maybeSingle();
+          if (adminError) throw adminError;
+          if (!admin) return fail(res, 400, 'Choose an active administrator.');
+        }
+        updates.assigned_admin_id = assignedAdminId;
+      }
       if (body.targetDeliveryDate !== undefined) updates.target_delivery_date = body.targetDeliveryDate || null;
       if (!Object.keys(updates).length) return fail(res, 400, 'No valid project changes were supplied.');
       updates.updated_at = new Date().toISOString();
