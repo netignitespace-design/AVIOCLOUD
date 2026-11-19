@@ -81,6 +81,10 @@ create table public.client_documents (
   created_at timestamptz not null default now()
 );
 
+-- Match the privileged server-role grants used by the hosted Supabase project.
+grant select, insert, update, delete on public.client_profiles,
+  public.admin_users, public.projects, public.client_documents to service_role;
+
 create or replace function public.is_admin()
 returns boolean language sql stable
 as $$ select coalesce(current_setting('test.is_admin', true), 'false')::boolean $$;
