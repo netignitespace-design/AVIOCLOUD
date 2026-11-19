@@ -1758,7 +1758,7 @@ For each task:
 - Working branch: `feat/pm12-project-workspace-app`.
 - Draft PR: [#57 — unified client service requests and project workspace](https://github.com/netignitespace-design/AVIOCLOUD/pull/57).
 - Base: `main` at `27895e81423067d184f9df188c75addd0b976530`.
-- Exact validated head at this record: `7312f3d361e6d4ce2a121399c3b868f6fc601270`.
+- Exact validated application source head at this record: `763547378b23023951ab08bf6e5b0906cb451215`.
 - PR #57 consolidates the PM-12 review SQL, specification and application changes. PR #54 and #55 remain separate open drafts and are not merged.
 
 ### Source implementation
@@ -1775,9 +1775,9 @@ For each task:
 
 ### Exact-head validation evidence
 
-- **AVIO CLOUD CI run #44458012057** on `7312f3d361e6d4ce2a121399c3b868f6fc601270`: TypeScript validation passed; full existing regression suite passed; Vite production build passed.
-- **PM-12 isolated PostgreSQL run #44458012071** on the same SHA: disposable PostgreSQL 17 baseline fixture, SQL application, constraints/grants/RLS/idempotency assertions and concurrent approval retry test all passed.
-- **Backup workflow run #44458012326:** backup script and workflow validation passed; encrypted backup and restore drill was skipped. No backup was created.
+- **AVIO CLOUD CI run #44458282645** on `763547378b23023951ab08bf6e5b0906cb451215`: TypeScript validation passed; full existing regression suite passed; Vite production build passed.
+- **PM-12 isolated PostgreSQL run #44458282639** on the same SHA: disposable PostgreSQL 17 baseline fixture, SQL application, constraints/grants/RLS/idempotency assertions and concurrent approval retry test all passed.
+- **Backup workflow run #44458282644:** backup script and workflow validation passed; encrypted backup and restore drill was skipped. No backup was created.
 - The SQL tests validate the proposed schema against a synthetic fixture. They do not constitute a live Supabase migration or authenticated production RLS test.
 
 ### Remaining release gates and known scope gaps
