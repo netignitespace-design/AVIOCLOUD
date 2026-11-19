@@ -32,6 +32,7 @@ export function PortalProjects() {
   const { token } = usePortalAuth();
 
   const [projects, setProjects] = useState<ClientProject[]>([]);
+  const [requests, setRequests] = useState<any[]>([]);
   const [selectedProject, setSelectedProject] = useState<ClientProject | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,20 +51,25 @@ export function PortalProjects() {
     try {
       setIsLoading(true);
       setError(null);
-      const res = await fetch('/api/portal/projects', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) throw new Error('Failed to fetch projects');
-      const json = await res.json();
-      if (json.success && Array.isArray(json.projects)) {
-        setProjects(json.projects);
-        setSelectedProject((prev) => {
-          if (prev && json.projects.some((p: ClientProject) => p.id === prev.id)) {
-            return json.projects.find((p: ClientProject) => p.id === prev.id) || json.projects[0];
-          }
-          return json.projects[0] || null;
-        });
+      const headers = { Authorization: `Bearer ${token}` };
+      const [projectResponse, requestResponse] = await Promise.all([
+        fetch('/api/portal/workspace/projects', { headers }),
+        fetch('/api/portal/service-requests', { headers }),
+      ]);
+      if (!projectResponse.ok || !requestResponse.ok) throw new Error('Unable to load your project workspace.');
+      const [projectJson, requestJson] = await Promise.all([projectResponse.json(), requestResponse.json()]);
+      if (!projectJson.success || !Array.isArray(projectJson.projects) ||
+          !requestJson.success || !Array.isArray(requestJson.requests)) {
+        throw new Error('The project workspace returned an invalid response.');
       }
+      setProjects(projectJson.projects);
+      setRequests(requestJson.requests);
+      setSelectedProject((prev) => {
+        if (prev && projectJson.projects.some((p: ClientProject) => p.id === prev.id)) {
+          return projectJson.projects.find((p: ClientProject) => p.id === prev.id) || projectJson.projects[0];
+        }
+        return projectJson.projects[0] || null;
+      });
     } catch (err: any) {
       setError(err.message || 'Error loading projects');
     } finally {
@@ -74,6 +80,27 @@ export function PortalProjects() {
   useEffect(() => {
     loadProjects();
   }, [loadProjects, reloadKey]);
+
+  const handleRequestDecision = async (requestId: string, decision: 'approve' | 'decline') => {
+    if (!token) return;
+    try {
+      setIsSubmittingAction(true);
+      setActionErrorMessage(null);
+      const response = await fetch(`/api/portal/service-requests/${requestId}/decision`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || !json.success) throw new Error(json.error || 'Unable to record your decision.');
+      setActionSuccessMessage(decision === 'approve' ? 'Proposal approved. Your project is being prepared.' : 'Proposal declined.');
+      setReloadKey((key) => key + 1);
+    } catch (error: any) {
+      setActionErrorMessage(error.message || 'Unable to record your decision.');
+    } finally {
+      setIsSubmittingAction(false);
+    }
+  };
 
   const closeActionModal = () => {
     if (isSubmittingAction) return;
@@ -231,7 +258,7 @@ export function PortalProjects() {
     );
   }
 
-  if (projects.length === 0) {
+  if (projects.length === 0 && requests.length === 0) {
     return (
       <Card padding="none">
         <EmptyState
@@ -259,6 +286,41 @@ export function PortalProjects() {
 
       {actionErrorMessage && !actionType && (
         <ErrorBanner message={actionErrorMessage} />
+      )}
+
+      {requests.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-[var(--portal-text)]">Service requests</h3>
+              <p className="text-xs text-[var(--portal-text-secondary)]">Requests are reviewed before they become active projects.</p>
+            </div>
+            <Badge tone="neutral" size="sm">{requests.length}</Badge>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {requests.map((request) => (
+              <Card key={request.id} padding="md" className="flex flex-col gap-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] uppercase tracking-wide text-[var(--portal-text-muted)]">{request.service_name_snapshot}</p>
+                    <h4 className="text-sm font-semibold text-[var(--portal-text)] mt-1">{request.title}</h4>
+                  </div>
+                  <Badge tone={request.status === 'approved' ? 'success' : request.status === 'declined' ? 'neutral' : 'warning'} size="sm">
+                    {String(request.status || 'submitted').replace(/_/g, ' ')}
+                  </Badge>
+                </div>
+                <p className="text-xs text-[var(--portal-text-secondary)] leading-relaxed line-clamp-3">{request.brief || 'Your request has been received.'}</p>
+                <p className="text-[11px] text-[var(--portal-text-muted)]">Submitted {request.submitted_at ? new Date(request.submitted_at).toLocaleDateString('en-ZA') : 'recently'}</p>
+                {request.status === 'awaiting_approval' && (
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--portal-border)]">
+                    <Button size="sm" variant="secondary" disabled={isSubmittingAction} onClick={() => handleRequestDecision(request.id, 'decline')}>Decline proposal</Button>
+                    <Button size="sm" variant="primary" disabled={isSubmittingAction} onClick={() => handleRequestDecision(request.id, 'approve')}>Approve proposal</Button>
+                  </div>
+                )}
+              </Card>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* Project Selector Tabs (if multiple projects) */}
