@@ -25,8 +25,9 @@ export function AdminProjects() {
   const [projects, setProjects] = useState<any[]>([]);
   const [requests, setRequests] = useState<any[]>([]);
   const [clients, setClients] = useState<any[]>([]);
+  const [admins, setAdmins] = useState<any[]>([]);
   const [showCreateProject, setShowCreateProject] = useState(false);
-  const [newProject, setNewProject] = useState({ clientId: '', title: '', description: '', category: 'Project Delivery', priority: 'normal', stage: 'Planning', targetDeliveryDate: '' });
+  const [newProject, setNewProject] = useState({ clientId: '', title: '', description: '', category: 'Project Delivery', priority: 'normal', stage: 'Planning', targetDeliveryDate: '', assignedAdminId: '' });
   const [projectActionError, setProjectActionError] = useState<string | null>(null);
   const [isSavingProject, setIsSavingProject] = useState(false);
   const [projectMessageDraft, setProjectMessageDraft] = useState('');
@@ -54,19 +55,22 @@ export function AdminProjects() {
         setIsLoading(true);
         setLoadError(null);
         const headers = { Authorization: `Bearer ${token}` };
-        const [workspaceResponse, clientsResponse] = await Promise.all([
+        const [workspaceResponse, clientsResponse, adminsResponse] = await Promise.all([
           fetch('/api/portal/admin/workspace', { headers }),
           fetch('/api/portal/admin/clients?status=active&limit=100', { headers }),
+          fetch('/api/portal/admin/assignable-admins', { headers }),
         ]);
         if (!workspaceResponse.ok) throw new Error('Failed to load the project workspace');
         const workspace = await workspaceResponse.json();
         const clientDirectory = clientsResponse.ok ? await clientsResponse.json() : { clients: [] };
+        const adminDirectory = adminsResponse.ok ? await adminsResponse.json() : { admins: [] };
         if (!workspace.success || !Array.isArray(workspace.projects) || !Array.isArray(workspace.requests)) {
           throw new Error('The project workspace returned an invalid response.');
         }
         setProjects(workspace.projects);
         setRequests(workspace.requests);
         setClients(Array.isArray(clientDirectory.clients) ? clientDirectory.clients : []);
+        setAdmins(Array.isArray(adminDirectory.admins) ? adminDirectory.admins : []);
       } catch (err: any) {
         console.warn('Notice loading projects data:', err);
         setLoadError(err?.message || 'Unable to load client projects.');
@@ -143,7 +147,7 @@ export function AdminProjects() {
       const json = await response.json().catch(() => ({}));
       if (!response.ok || !json.success) throw new Error(json.error || 'Unable to create project.');
       setShowCreateProject(false);
-      setNewProject({ clientId: '', title: '', description: '', category: 'Project Delivery', priority: 'normal', stage: 'Planning', targetDeliveryDate: '' });
+      setNewProject({ clientId: '', title: '', description: '', category: 'Project Delivery', priority: 'normal', stage: 'Planning', targetDeliveryDate: '', assignedAdminId: '' });
       setReloadKey((key) => key + 1);
     } catch (error: any) {
       setProjectActionError(error.message || 'Unable to create project.');
@@ -261,6 +265,19 @@ export function AdminProjects() {
                   <Badge tone={request.status === 'approved' ? 'success' : request.status === 'declined' ? 'neutral' : 'warning'} size="sm">{String(request.status).replace(/_/g, ' ')}</Badge>
                 </div>
                 <p className="text-xs text-[var(--portal-text-secondary)] leading-relaxed">{request.brief || 'No additional brief supplied.'}</p>
+                <div className="flex items-center gap-2">
+                  <label className="text-[11px] text-[var(--portal-text-muted)]" htmlFor={`request-owner-${request.id}`}>Owner</label>
+                  <select id={`request-owner-${request.id}`} className="text-xs rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] px-2 py-1.5" value={request.assigned_admin_id || ''} onChange={async (event) => {
+                    const response = await fetch(`/api/portal/admin/service-requests/${request.id}`, {
+                      method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ status: request.status, assignedAdminId: event.target.value || null }),
+                    });
+                    if (response.ok) setReloadKey((key) => key + 1);
+                  }}>
+                    <option value="">Unassigned</option>
+                    {admins.map((admin) => <option key={admin.id} value={admin.id}>{admin.fullName}</option>)}
+                  </select>
+                </div>
                 {Array.isArray(request.service_request_events) && request.service_request_events.length > 0 && (
                   <div className="rounded-lg bg-[var(--portal-surface-subtle)] px-3 py-2 flex flex-col gap-1">
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--portal-text-muted)]">Request history</p>
@@ -366,6 +383,11 @@ export function AdminProjects() {
                   <select aria-label={`Priority for ${proj.title}`} className="text-xs rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] px-2 py-1.5" value={proj.priority || 'normal'} onChange={(event) => updateProject(proj.id, { priority: event.target.value })}>
                     {['low', 'normal', 'high', 'urgent'].map((priority) => <option key={priority} value={priority}>{priority}</option>)}
                   </select>
+                  <label className="text-[11px] text-[var(--portal-text-muted)]">Owner</label>
+                  <select aria-label={`Owner for ${proj.title}`} className="text-xs rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] px-2 py-1.5" value={proj.assignedAdminId || ''} onChange={(event) => updateProject(proj.id, { assignedAdminId: event.target.value })}>
+                    <option value="">Unassigned</option>
+                    {admins.map((admin) => <option key={admin.id} value={admin.id}>{admin.fullName}</option>)}
+                  </select>
                 </div>
 
                 {isExpanded && (
@@ -451,6 +473,12 @@ export function AdminProjects() {
           </Field>
           <Field label="Project title" htmlFor="new-project-title" required>
             <Input id="new-project-title" required maxLength={180} value={newProject.title} onChange={(event) => setNewProject((current) => ({ ...current, title: event.target.value }))} />
+          </Field>
+          <Field label="Project owner" htmlFor="new-project-owner">
+            <select id="new-project-owner" value={newProject.assignedAdminId} onChange={(event) => setNewProject((current) => ({ ...current, assignedAdminId: event.target.value }))} className="w-full rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] px-3 py-2 text-sm">
+              <option value="">Unassigned</option>
+              {admins.map((admin) => <option key={admin.id} value={admin.id}>{admin.fullName}</option>)}
+            </select>
           </Field>
           <Field label="Scope / description" htmlFor="new-project-description">
             <Textarea id="new-project-description" rows={4} maxLength={10000} value={newProject.description} onChange={(event) => setNewProject((current) => ({ ...current, description: event.target.value }))} />
