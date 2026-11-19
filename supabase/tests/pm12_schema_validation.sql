@@ -83,8 +83,8 @@ begin
   exception when sqlstate '55000' then
     null;
   end;
-end
-$$;
+end;
+$;
 reset role;
 
 -- Database invariants: origin/request pairing and same-client document FK.
@@ -118,8 +118,8 @@ begin
   exception when foreign_key_violation then
     null;
   end;
-end
-$$;
+end;
+$;
 
 -- Least privilege: authenticated can read, but cannot write or execute approval.
 do $$
@@ -135,8 +135,8 @@ begin
       'public.approve_service_request_and_create_project(uuid,uuid,text,text)', 'EXECUTE') then
     raise exception 'service_role cannot execute approval function';
   end if;
-end
-$$;
+end;
+$;
 
 -- Client A sees only their request and client-visible events/messages.
 set test.client_id = '20000000-0000-4000-8000-000000000001';
@@ -157,8 +157,8 @@ begin
     raise exception 'Client A visibility mismatch: requests %, events %, messages %, activity %',
       request_count, event_count, message_count, activity_count;
   end if;
-end
-$$;
+end;
+$;
 reset role;
 
 -- Client B must not see Client A's request or event history.
@@ -179,8 +179,8 @@ begin
   if request_count <> 0 or event_count <> 0 or message_count <> 0 or activity_count <> 0 then
     raise exception 'Client B can see Client A records';
   end if;
-end
-$$;
+end;
+$;
 reset role;
 
 -- Admin can see both client-visible and internal request events.
@@ -201,6 +201,6 @@ begin
     raise exception 'Admin visibility mismatch: requests %, events %, messages %, activity %',
       request_count, event_count, message_count, activity_count;
   end if;
-end
-$$;
+end;
+$;
 reset role;
