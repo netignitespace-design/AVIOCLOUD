@@ -34,7 +34,7 @@ No application source was changed, merged or deployed in this refresh. A review 
 - Project ACTIVE_HEALTHY; PostgreSQL 17.11.0.003.
 - Remote ledger contains 20261119045019 / pm_12_unified_project_workspace.
 - Present PM-12 tables: service_requests, service_request_events, project_milestones, project_messages, project_activity.
-- Present PM-12 fields: projects.origin/service_request_id/service_key/service_category/priority/assigned_admin_id and client_documents.project_id.
+- Present PM-12 fields: projects.origin/service_request_id/service_key/service_category/priority/assigned_admin_id and client_documents.project_id. The migration source defines the composite same-client foreign key; the live constraint catalog was not queried.
 - All five new tables, projects and client_documents currently have zero rows.
 - Security advisor: 5 RLS-enabled/no-policy INFO notices (previously confirmed server-only tables), 4 previously reviewed authenticated SECURITY DEFINER helper warnings, 1 leaked-password-protection warning (Free-plan limitation). No new PM-12 no-policy warning.
 - Performance advisor: 5 PM-12 unindexed FK INFO findings, 74 unused-index notices, 23 multiple-permissive-policy warnings. Health advisor: zero lints.
