@@ -265,8 +265,9 @@ export function AdminProjects() {
                   <Badge tone={request.status === 'approved' ? 'success' : request.status === 'declined' ? 'neutral' : 'warning'} size="sm">{String(request.status).replace(/_/g, ' ')}</Badge>
                 </div>
                 <p className="text-xs text-[var(--portal-text-secondary)] leading-relaxed">{request.brief || 'No additional brief supplied.'}</p>
-                <div className="flex items-center gap-2">
-                  <label className="text-[11px] text-[var(--portal-text-muted)]" htmlFor={`request-owner-${request.id}`}>Owner</label>
+                {!['approved', 'declined', 'cancelled'].includes(request.status) && (
+                  <div className="flex items-center gap-2">
+                    <label className="text-[11px] text-[var(--portal-text-muted)]" htmlFor={`request-owner-${request.id}`}>Owner</label>
                   <select id={`request-owner-${request.id}`} className="text-xs rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] px-2 py-1.5" value={request.assigned_admin_id || ''} onChange={async (event) => {
                     const response = await fetch(`/api/portal/admin/service-requests/${request.id}`, {
                       method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -277,7 +278,8 @@ export function AdminProjects() {
                     <option value="">Unassigned</option>
                     {admins.map((admin) => <option key={admin.id} value={admin.id}>{admin.fullName}</option>)}
                   </select>
-                </div>
+                  </div>
+                )}
                 {Array.isArray(request.service_request_events) && request.service_request_events.length > 0 && (
                   <div className="rounded-lg bg-[var(--portal-surface-subtle)] px-3 py-2 flex flex-col gap-1">
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--portal-text-muted)]">Request history</p>
