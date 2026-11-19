@@ -402,12 +402,17 @@ export function PortalProjects() {
                   </span>
                 </>
               )}
-              {typeof selectedProject.progressPercent === 'number' && (
+              {typeof selectedProject.progressPercent === 'number' ? (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono tabular-nums font-medium text-[var(--portal-text)]">
                     {selectedProject.progressPercent}% complete
                   </span>
+                </>
+              ) : (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-[var(--portal-text-muted)]">Progress not yet configured</span>
                 </>
               )}
             </div>
