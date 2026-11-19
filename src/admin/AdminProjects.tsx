@@ -29,6 +29,9 @@ export function AdminProjects() {
   const [newProject, setNewProject] = useState({ clientId: '', title: '', description: '', category: 'Project Delivery', priority: 'normal', stage: 'Planning', targetDeliveryDate: '' });
   const [projectActionError, setProjectActionError] = useState<string | null>(null);
   const [isSavingProject, setIsSavingProject] = useState(false);
+  const [projectMessageDraft, setProjectMessageDraft] = useState('');
+  const [messageVisibility, setMessageVisibility] = useState<'client_visible' | 'internal'>('client_visible');
+  const [milestoneDraft, setMilestoneDraft] = useState({ title: '', description: '', weight: '1', dueDate: '' });
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -128,6 +131,62 @@ export function AdminProjects() {
       setProjectActionError(error.message || 'Unable to create project.');
     } finally {
       setIsSavingProject(false);
+    }
+  };
+
+  const sendProjectMessage = async (projectId: string) => {
+    if (!token || !projectMessageDraft.trim()) return;
+    try {
+      const response = await fetch(`/api/portal/admin/projects/${projectId}/messages`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: projectMessageDraft.trim(), visibility: messageVisibility }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || !json.success) throw new Error(json.error || 'Unable to save project message.');
+      setProjectMessageDraft('');
+      setReloadKey((key) => key + 1);
+    } catch (error: any) {
+      setProjectActionError(error.message || 'Unable to save project message.');
+    }
+  };
+
+  const addMilestone = async (projectId: string) => {
+    if (!token || !milestoneDraft.title.trim()) return;
+    try {
+      const response = await fetch(`/api/portal/admin/projects/${projectId}/milestones`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: milestoneDraft.title.trim(),
+          description: milestoneDraft.description.trim(),
+          weight: Number(milestoneDraft.weight),
+          dueDate: milestoneDraft.dueDate || null,
+          clientVisible: true,
+        }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || !json.success) throw new Error(json.error || 'Unable to create milestone.');
+      setMilestoneDraft({ title: '', description: '', weight: '1', dueDate: '' });
+      setReloadKey((key) => key + 1);
+    } catch (error: any) {
+      setProjectActionError(error.message || 'Unable to create milestone.');
+    }
+  };
+
+  const updateMilestone = async (projectId: string, milestoneId: string, status: string) => {
+    if (!token) return;
+    try {
+      const response = await fetch(`/api/portal/admin/projects/${projectId}/milestones/${milestoneId}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || !json.success) throw new Error(json.error || 'Unable to update milestone.');
+      setReloadKey((key) => key + 1);
+    } catch (error: any) {
+      setProjectActionError(error.message || 'Unable to update milestone.');
     }
   };
 
@@ -272,7 +331,47 @@ export function AdminProjects() {
                 </div>
 
                 {isExpanded && (
-                  <div className="pt-4 border-t border-[var(--portal-border)]">
+                  <div className="pt-4 border-t border-[var(--portal-border)] flex flex-col gap-4">
+                    <section className="flex flex-col gap-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <h4 className="text-xs font-semibold text-[var(--portal-text)]">Milestones</h4>
+                        <Badge tone="neutral" size="sm">{proj.milestones?.length || 0}</Badge>
+                      </div>
+                      {(proj.milestones || []).map((milestone: any) => (
+                        <div key={milestone.id} className="flex items-center justify-between gap-3 rounded-lg border border-[var(--portal-border)] px-3 py-2">
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-[var(--portal-text)]">{milestone.title}</p>
+                            <p className="text-[11px] text-[var(--portal-text-muted)]">Weight {milestone.weight} · {milestone.dueDate || 'No due date'}</p>
+                          </div>
+                          <select aria-label={`Milestone status for ${milestone.title}`} className="text-xs rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] px-2 py-1.5" value={milestone.status} onChange={(event) => updateMilestone(proj.id, milestone.id, event.target.value)}>
+                            <option value="not_started">Not started</option>
+                            <option value="in_progress">In progress</option>
+                            <option value="blocked">Blocked</option>
+                            <option value="completed">Completed</option>
+                          </select>
+                        </div>
+                      ))}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <Input placeholder="New milestone title" value={milestoneDraft.title} onChange={(event) => setMilestoneDraft((current) => ({ ...current, title: event.target.value }))} />
+                        <div className="grid grid-cols-2 gap-2">
+                          <Input type="number" min="0.01" step="0.01" placeholder="Weight" value={milestoneDraft.weight} onChange={(event) => setMilestoneDraft((current) => ({ ...current, weight: event.target.value }))} />
+                          <Input type="date" value={milestoneDraft.dueDate} onChange={(event) => setMilestoneDraft((current) => ({ ...current, dueDate: event.target.value }))} />
+                        </div>
+                      </div>
+                      <Textarea rows={2} placeholder="Milestone description (optional)" value={milestoneDraft.description} onChange={(event) => setMilestoneDraft((current) => ({ ...current, description: event.target.value }))} />
+                      <div className="flex justify-end"><Button size="sm" variant="secondary" disabled={!milestoneDraft.title.trim()} onClick={() => addMilestone(proj.id)}>Add milestone</Button></div>
+                    </section>
+                    <section className="flex flex-col gap-2">
+                      <h4 className="text-xs font-semibold text-[var(--portal-text)]">Project communication</h4>
+                      <div className="flex items-center gap-2">
+                        <select aria-label="Message visibility" className="text-xs rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] px-2 py-1.5" value={messageVisibility} onChange={(event) => setMessageVisibility(event.target.value as 'client_visible' | 'internal')}>
+                          <option value="client_visible">Client-visible update</option>
+                          <option value="internal">Admin-only note</option>
+                        </select>
+                      </div>
+                      <Textarea rows={3} maxLength={10000} value={projectMessageDraft} onChange={(event) => setProjectMessageDraft(event.target.value)} placeholder="Write a project update or internal note..." />
+                      <div className="flex justify-end"><Button size="sm" variant="primary" disabled={!projectMessageDraft.trim()} onClick={() => sendProjectMessage(proj.id)}>Save message</Button></div>
+                    </section>
                     <RecordFollowupsPanel
                       recordType="project"
                       recordId={proj.id}
