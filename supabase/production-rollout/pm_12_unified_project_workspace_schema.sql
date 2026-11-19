@@ -88,7 +88,12 @@ create table public.service_requests (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint service_requests_client_idempotency_key
-    unique (client_id, idempotency_key)
+    unique (client_id, idempotency_key),
+  constraint service_requests_id_client_id_key
+    unique (id, client_id),
+  constraint service_requests_client_requester_fkey
+    foreign key (client_id, requested_by)
+    references public.client_profiles(id, user_id) on delete restrict
 );
 
 create index service_requests_client_created_idx
@@ -133,6 +138,9 @@ create index service_request_events_request_created_idx
 -- 3. Additive extension of the existing projects table
 -- ---------------------------------------------------------------------------
 
+alter table public.client_profiles
+  add constraint client_profiles_id_user_id_key unique (id, user_id);
+
 alter table public.projects
   add column origin text not null default 'admin_created',
   add column service_request_id uuid,
@@ -147,9 +155,9 @@ alter table public.projects
     check (origin in ('client_request', 'admin_created')),
   add constraint projects_priority_check
     check (priority in ('low', 'normal', 'high', 'urgent')),
-  add constraint projects_service_request_id_fkey
-    foreign key (service_request_id)
-    references public.service_requests(id) on delete restrict,
+  add constraint projects_service_request_client_fkey
+    foreign key (service_request_id, client_id)
+    references public.service_requests(id, client_id) on delete restrict,
   add constraint projects_service_request_id_key unique (service_request_id),
   add constraint projects_id_client_id_key unique (id, client_id);
 
