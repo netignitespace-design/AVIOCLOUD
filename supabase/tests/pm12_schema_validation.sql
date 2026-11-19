@@ -118,7 +118,7 @@ begin
     null;
   end;
 end
-$;
+$$;
 
 -- Append-only history must reject mutation even for the privileged server role.
 do $$
@@ -146,7 +146,7 @@ begin
     null;
   end;
 end;
-$;
+$$;
 reset role;
 update public.client_profiles
    set status = 'active'
@@ -241,8 +241,8 @@ begin
   select count(*) into event_count from public.service_request_events;
   select count(*) into message_count from public.project_messages;
   select count(*) into activity_count from public.project_activity;
-  if request_count <> 0 or event_count <> 0 or message_count <> 0 or activity_count <> 0 then
-    raise exception 'Client B can see Client A records';
+  if request_count <> 1 or event_count <> 0 or message_count <> 0 or activity_count <> 0 then
+    raise exception 'Client B visibility mismatch; Client A records leaked or own request missing';
   end if;
 end;
 $$;
@@ -262,7 +262,7 @@ begin
   select count(*) into event_count from public.service_request_events;
   select count(*) into message_count from public.project_messages;
   select count(*) into activity_count from public.project_activity;
-  if request_count <> 1 or event_count <> 3 or message_count <> 2 or activity_count <> 2 then
+  if request_count <> 2 or event_count <> 3 or message_count <> 2 or activity_count <> 2 then
     raise exception 'Admin visibility mismatch: requests %, events %, messages %, activity %',
       request_count, event_count, message_count, activity_count;
   end if;
