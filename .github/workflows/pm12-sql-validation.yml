@@ -50,3 +50,27 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/production-rollout/pm_12_unified_project_workspace_schema.sql
       - name: Run PM-12 constraints, grants, RLS and idempotency assertions
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/pm12_schema_validation.sql
+      - name: Test concurrent approval retries
+        shell: bash
+        run: |
+          set -euo pipefail
+          call_sql="select public.approve_service_request_and_create_project(
+            '40000000-0000-4000-8000-000000000002',
+            '10000000-0000-4000-8000-000000000002',
+            'client',
+            null
+          );"
+          psql -qAt -v ON_ERROR_STOP=1 -c "set role service_role; $call_sql" > /tmp/pm12-approval-a.txt &
+          pid_a=$!
+          psql -qAt -v ON_ERROR_STOP=1 -c "set role service_role; $call_sql" > /tmp/pm12-approval-b.txt &
+          pid_b=$!
+          wait "$pid_a"
+          wait "$pid_b"
+          project_a="$(tr -d '[:space:]' < /tmp/pm12-approval-a.txt)"
+          project_b="$(tr -d '[:space:]' < /tmp/pm12-approval-b.txt)"
+          test -n "$project_a"
+          test "$project_a" = "$project_b"
+          project_count="$(psql -qAt -v ON_ERROR_STOP=1 -c "select count(*) from public.projects where service_request_id = '40000000-0000-4000-8000-000000000002';")"
+          test "$project_count" = "1"
+          psql -v ON_ERROR_STOP=1 -c "drop trigger pm12_test_pause_project_insert on public.projects; drop function public.pm12_test_pause_project_insert();"
+          echo "Concurrent approval retries returned one project: $project_a"
