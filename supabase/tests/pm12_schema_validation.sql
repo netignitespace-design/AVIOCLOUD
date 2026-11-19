@@ -60,8 +60,17 @@ begin
   if project_count <> 1 then
     raise exception 'Expected exactly one project, found %', project_count;
   end if;
+
+  insert into public.project_messages (project_id, actor_user_id, actor_role, body, visibility)
+  values
+    (first_project, '10000000-0000-4000-8000-000000000001', 'client', 'Client-visible message', 'client_visible'),
+    (first_project, '10000000-0000-4000-8000-000000000003', 'admin', 'Internal project note', 'internal');
+
+  insert into public.project_activity (project_id, actor_user_id, actor_role, event_type, body, visibility)
+  values
+    (first_project, '10000000-0000-4000-8000-000000000003', 'admin', 'internal_test', 'Internal activity', 'internal');
 end
-$$;
+$;
 
 -- Append-only history must reject mutation even for the privileged server role.
 do $$
@@ -138,12 +147,15 @@ declare
   request_count integer;
   event_count integer;
   message_count integer;
+  activity_count integer;
 begin
   select count(*) into request_count from public.service_requests;
   select count(*) into event_count from public.service_request_events;
-  if request_count <> 1 or event_count <> 2 then
-    raise exception 'Client A visibility mismatch: requests %, events %',
-      request_count, event_count;
+  select count(*) into message_count from public.project_messages;
+  select count(*) into activity_count from public.project_activity;
+  if request_count <> 1 or event_count <> 2 or message_count <> 1 or activity_count <> 1 then
+    raise exception 'Client A visibility mismatch: requests %, events %, messages %, activity %',
+      request_count, event_count, message_count, activity_count;
   end if;
 end
 $$;
@@ -157,10 +169,14 @@ do $$
 declare
   request_count integer;
   event_count integer;
+  message_count integer;
+  activity_count integer;
 begin
   select count(*) into request_count from public.service_requests;
   select count(*) into event_count from public.service_request_events;
-  if request_count <> 0 or event_count <> 0 then
+  select count(*) into message_count from public.project_messages;
+  select count(*) into activity_count from public.project_activity;
+  if request_count <> 0 or event_count <> 0 or message_count <> 0 or activity_count <> 0 then
     raise exception 'Client B can see Client A records';
   end if;
 end
@@ -174,12 +190,16 @@ do $$
 declare
   request_count integer;
   event_count integer;
+  message_count integer;
+  activity_count integer;
 begin
   select count(*) into request_count from public.service_requests;
   select count(*) into event_count from public.service_request_events;
-  if request_count <> 1 or event_count <> 3 then
-    raise exception 'Admin visibility mismatch: requests %, events %',
-      request_count, event_count;
+  select count(*) into message_count from public.project_messages;
+  select count(*) into activity_count from public.project_activity;
+  if request_count <> 1 or event_count <> 3 or message_count <> 2 or activity_count <> 2 then
+    raise exception 'Admin visibility mismatch: requests %, events %, messages %, activity %',
+      request_count, event_count, message_count, activity_count;
   end if;
 end
 $$;
