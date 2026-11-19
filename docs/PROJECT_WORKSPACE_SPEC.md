@@ -386,7 +386,7 @@ Board must distinguish requests awaiting approval from approved delivery project
 - Validate weight changes transactionally. Keep deliverables separate; a deliverable is an output for review, not a milestone.
 
 **E. project_messages and project_activity**
-- Messages are project-scoped, authored by verified Auth UUID and role, with body, timestamp and visibility (client_visible or internal). Clients can create/read only client-visible messages on their own project. Admin can read/write both. No client update/delete of historical messages.
+- Messages are project-scoped, authored by verified Auth UUID and role, with body, timestamp and visibility (client_visible or internal). Clients can create/read only client-visible messages on their own project. Admin can read/write both. No client update/delete of historical messages. Actor UUIDs on append-only request/project history are retained as historical identifiers without an `ON DELETE SET NULL` foreign key, because that FK would require mutating immutable history when an Auth user is deleted. Request/project parent rows use `ON DELETE RESTRICT` so history cannot be removed by cascading parent deletion.
 - Activity is append-only and records project creation, stage/priority/assignment changes, milestone changes, deliverable decisions and document events. Each event has actor, type, metadata, timestamp and client-visible flag. Client endpoints never return internal events.
 - Keep support tickets and ticket_messages separate.
 
