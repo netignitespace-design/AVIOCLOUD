@@ -1701,7 +1701,7 @@ For each task:
 - `https://www.aviocloud.space` returned HTTP 200 and the expected application HTML. Deployment-scoped runtime error/fatal/warning scan returned no records. This is not a browser-level verification of authenticated portal interactions.
 - No Supabase/database changes, payments, customer emails/invitations, or backup/restore operations were performed.
 
-*End of AVIO CLOUD Project Master v3.5 draft (documentation branch only).*
+
 
 
 ---
@@ -1737,9 +1737,9 @@ For each task:
 - No Supabase schema/data/RLS/grant/Storage/Auth changes were made.
 - No migration, backup, payment, email, invitation, merge or deployment was performed.
 - The project workspace spec defines the proposed data model, workflows, admin/client requirements, security controls, phased build and acceptance criteria.
-- Next step: complete the source/schema/RLS audit and produce a reviewed migration/API contract. Any production schema changes require separate explicit approval. Migration-history repair remains deferred; backups remain paused; Git auto-deploy remains disabled; no production deployment is authorised by this planning record.
+- Phase 1 read-only source/schema/RLS audit is complete and the final data/API contract is recorded in docs/PROJECT_WORKSPACE_SPEC.md §13. Next step: await separate approval of the exact schema/migration work. Migration-history repair remains deferred; backups remain paused; Git auto-deploy remains disabled; no production deployment is authorised by this planning record.
 
-*End of unified project workspace addendum.*
+
 
 
 ### 17.4 PM-12 — Phase 1 project-workspace audit completion (19 November 2026)
@@ -1760,3 +1760,5 @@ For each task:
 - No browser/E2E tests, source edits, schema/data changes, migrations, backups, merge, deployment, customer email/invitation, payment/refund/payout or provider-setting change was performed.
 
 **Next gate:** the owner must separately approve the exact schema and migration implementation. Until then, continue documentation/review only. Migration-history repair remains deferred, backups remain paused, Git auto-deploy remains disabled, and no deployment is authorised by this planning record.
+
+*End of AVIO CLOUD Project Master v3.5 draft (documentation branch only).*
