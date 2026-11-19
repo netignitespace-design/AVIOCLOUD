@@ -32,6 +32,7 @@ export function AdminProjects() {
   const [projectMessageDraft, setProjectMessageDraft] = useState('');
   const [messageVisibility, setMessageVisibility] = useState<'client_visible' | 'internal'>('client_visible');
   const [milestoneDraft, setMilestoneDraft] = useState({ title: '', description: '', weight: '1', dueDate: '' });
+  const [externalApprovalReasons, setExternalApprovalReasons] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -91,6 +92,23 @@ export function AdminProjects() {
       setReloadKey((key) => key + 1);
     } catch (error: any) {
       setProjectActionError(error.message || 'Unable to update request.');
+    }
+  };
+
+  const recordExternalApproval = async (requestId: string) => {
+    if (!token || !externalApprovalReasons[requestId]?.trim()) return;
+    try {
+      const response = await fetch(`/api/portal/admin/service-requests/${requestId}/record-approval`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: externalApprovalReasons[requestId].trim() }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || !json.success) throw new Error(json.error || 'Unable to record external approval.');
+      setExternalApprovalReasons((current) => ({ ...current, [requestId]: '' }));
+      setReloadKey((key) => key + 1);
+    } catch (error: any) {
+      setProjectActionError(error.message || 'Unable to record external approval.');
     }
   };
 
@@ -260,6 +278,13 @@ export function AdminProjects() {
                   <Button size="sm" variant="secondary" onClick={() => updateRequest(request.id, 'proposal_preparation')}>Prepare proposal</Button>
                   <Button size="sm" variant="primary" onClick={() => updateRequest(request.id, 'awaiting_approval')}>Send for approval</Button>
                 </div>
+                {request.status === 'awaiting_approval' && (
+                  <div className="flex flex-col gap-2 pt-2 border-t border-[var(--portal-border)]">
+                    <p className="text-[11px] text-[var(--portal-text-muted)]">If the client approved outside the portal, record where and when it happened.</p>
+                    <Input value={externalApprovalReasons[request.id] || ''} onChange={(event) => setExternalApprovalReasons((current) => ({ ...current, [request.id]: event.target.value }))} placeholder="e.g. Client approved by WhatsApp on 19 Nov" />
+                    <div className="flex justify-end"><Button size="sm" variant="secondary" disabled={!(externalApprovalReasons[request.id] || '').trim()} onClick={() => recordExternalApproval(request.id)}>Record external approval</Button></div>
+                  </div>
+                )}
               </Card>
             ))}
           </div>
