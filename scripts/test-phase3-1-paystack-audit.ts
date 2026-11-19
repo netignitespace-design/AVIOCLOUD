@@ -718,6 +718,18 @@ async function runPhase31Tests() {
     !portalBillingContent.includes('window.location.href = checkoutUrl'),
     'PortalBilling does not redirect customers to an external Paystack checkout URL'
   );
+  const serverAppContent = fs.readFileSync(path.resolve(process.cwd(), 'server/app.ts'), 'utf8');
+  const paystackGatewayContent = fs.readFileSync(path.resolve(process.cwd(), 'server/paystackPaymentGateway.ts'), 'utf8');
+  const paystackRoutesContent = fs.readFileSync(path.resolve(process.cwd(), 'server/paystackRoutes.ts'), 'utf8');
+  check(
+    !serverAppContent.includes('checkoutUrl: session.checkoutUrl') &&
+      !paystackRoutesContent.includes('checkoutUrl: session.checkoutUrl'),
+    'Public onboarding and portal initialization APIs do not return hosted Paystack authorization URLs'
+  );
+  check(
+    !paystackGatewayContent.includes('callback_url: callbackUrl'),
+    'Server-side transaction initialization does not configure a redirect callback URL for the embedded flow'
+  );
   const onboardingContent = fs.readFileSync(path.resolve(process.cwd(), 'src/components/ManagementOnboardingModal.tsx'), 'utf8');
   check(
     onboardingContent.includes('resumeTransaction(checkoutSession.accessCode,'),
