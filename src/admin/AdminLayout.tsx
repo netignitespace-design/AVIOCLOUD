@@ -190,10 +190,6 @@ export function AdminLayout({
         { id: 'affiliates', label: 'Affiliates', path: '/admin/affiliates', icon: Share2 },
       ],
     },
-    {
-      title: 'Administration',
-      items: [{ id: 'settings', label: 'Settings', path: '/admin/settings', icon: Settings }],
-    },
   ];
 
   const handleSignOut = async () => {
