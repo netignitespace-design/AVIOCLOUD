@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.4 — PR #53 merged and production deployed; settings navigation consolidated  
+**Version:** 3.5 — PM-12 schema draft validated in isolated PostgreSQL; no production schema changes  
 **Audit snapshot:** 19 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -1699,7 +1699,7 @@ For each task:
 - `https://www.aviocloud.space` returned HTTP 200 and the expected application HTML. Deployment-scoped runtime error/fatal/warning scan returned no records. This is not a browser-level verification of authenticated portal interactions.
 - No Supabase/database changes, payments, customer emails/invitations, or backup/restore operations were performed.
 
-*End of AVIO CLOUD Project Master v3.4.*
+*End of AVIO CLOUD Project Master v3.5.*
 
 
 ---
@@ -1717,7 +1717,7 @@ For each task:
 - This file is deliberately a review SQL artifact under `supabase/production-rollout`, not a numbered Supabase migration. The Supabase skill requires generating formal migration filenames with `supabase migration new`; the CLI/migration-history gate is not being run because legacy migration-history repair remains deferred. Formal migration generation must happen after that gate is explicitly re-authorised.
 - No application source code, live database schema/data, RLS, grants, Storage, Auth, provider settings, Vercel configuration, Git auto-deploy, backups, payments, customer emails/invitations, merge or deployment was changed.
 - No Strix scan was run; the owner asked to skip Strix for now.
-- **Validation status:** SQL was authored against the inspected live table definitions, constraints, identity helpers and RLS policies. It has not been executed against a disposable PostgreSQL instance or Supabase branch; syntax/runtime validation and advisor checks remain outstanding. The SQL is not approved for production execution.
-- **Independent SQL review correction:** the draft now preserves actor UUIDs in append-only history without `ON DELETE SET NULL` FKs (which would attempt forbidden history updates) and changes history-parent FKs to `ON DELETE RESTRICT` (rather than cascading deletes). It also adds a database check that `origin='client_request'` requires a linked request and `origin='admin_created'` requires no request link. These are source-level corrections only; PostgreSQL execution validation remains outstanding.
-- **Next:** independent SQL review, disposable database validation, confirm project document FK deletion semantics, validate role grants/RLS with client A/client B/admin test identities, then prepare a formal migration only after the migration-ledger gate is resolved. Production application remains a separate approval.
+- **Validation status:** The complete SQL draft was applied successfully to an isolated PostgreSQL 17.12 test container using a synthetic baseline fixture based on the live table/constraint introspection. The schema application step passed. Assertion runs #7 and #8 in GitHub Actions passed against exact tested commit `fb2bd20f2174314dbd6772aa3f9806d215c7b27b` (workflow `PM-12 isolated SQL validation`). Assertions cover request/project origin consistency, same-client document/project FK enforcement, authenticated SELECT-only and service-role approval grants, client A/client B/admin visibility for requests/events/messages/activity, append-only request-event UPDATE rejection, and sequential approval retry idempotency (one linked project). This is isolated PostgreSQL evidence, not a full clone of Supabase Auth/RLS helpers or a live Supabase branch. Production execution remains unapproved.
+- **Independent SQL review corrections:** the draft preserves actor UUIDs in append-only history without `ON DELETE SET NULL` FKs (which would attempt forbidden history updates), changes history-parent FKs to `ON DELETE RESTRICT`, and enforces that `origin='client_request'` requires a linked request while `origin='admin_created'` requires no request link. All three corrections are included in the isolated PostgreSQL test runs.
+- **Remaining gates:** test true concurrent approval races and negative actor/role cases; review composite-key/index overhead and document deletion semantics; compare the synthetic fixture with a fresh production preflight; run Supabase advisor checks only in an isolated Supabase branch if available without cost. Do not create a formal migration, repair migration history, apply production SQL, merge or deploy without separate approval. Application API/frontend work is the next phase and remains separate from this schema review.
 
