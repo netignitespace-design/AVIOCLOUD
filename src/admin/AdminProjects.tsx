@@ -272,12 +272,14 @@ export function AdminProjects() {
                     ))}
                   </div>
                 )}
-                <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--portal-border)]">
-                  <Button size="sm" variant="secondary" onClick={() => updateRequest(request.id, 'under_review')}>Start review</Button>
-                  <Button size="sm" variant="secondary" onClick={() => updateRequest(request.id, 'needs_information', 'Please provide the additional information needed to scope this request.')}>Request information</Button>
-                  <Button size="sm" variant="secondary" onClick={() => updateRequest(request.id, 'proposal_preparation')}>Prepare proposal</Button>
-                  <Button size="sm" variant="primary" onClick={() => updateRequest(request.id, 'awaiting_approval')}>Send for approval</Button>
-                </div>
+                {!['approved', 'declined', 'cancelled', 'awaiting_approval'].includes(request.status) && (
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--portal-border)]">
+                    <Button size="sm" variant="secondary" onClick={() => updateRequest(request.id, 'under_review')}>Start review</Button>
+                    <Button size="sm" variant="secondary" onClick={() => updateRequest(request.id, 'needs_information', 'Please provide the additional information needed to scope this request.')}>Request information</Button>
+                    <Button size="sm" variant="secondary" onClick={() => updateRequest(request.id, 'proposal_preparation')}>Prepare proposal</Button>
+                    <Button size="sm" variant="primary" onClick={() => updateRequest(request.id, 'awaiting_approval')}>Send for approval</Button>
+                  </div>
+                )}
                 {request.status === 'awaiting_approval' && (
                   <div className="flex flex-col gap-2 pt-2 border-t border-[var(--portal-border)]">
                     <p className="text-[11px] text-[var(--portal-text-muted)]">If the client approved outside the portal, record where and when it happened.</p>
