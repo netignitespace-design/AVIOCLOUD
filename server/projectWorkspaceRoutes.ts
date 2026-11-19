@@ -238,6 +238,32 @@ export function registerProjectWorkspaceRoutes(
     }
   });
 
+  router.post('/service-requests/:id/events', requirePortalAuth, requireActiveClientAuth, async (req: PortalRequest, res: Response) => {
+    try {
+      const supabase = getSupabaseAdmin();
+      const ownerId = clientId(req);
+      const actorId = authUserId(req);
+      const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
+      if (!supabase || !ownerId || !actorId) return fail(res, 503, 'Request discussion is temporarily unavailable.');
+      if (!body || body.length > 10000) return fail(res, 400, 'Enter a message up to 10,000 characters.');
+      const { data: request, error: requestError } = await supabase.from('service_requests')
+        .select('id, status').eq('id', req.params.id).eq('client_id', ownerId).maybeSingle();
+      if (requestError) throw requestError;
+      if (!request) return fail(res, 404, 'Service request not found.');
+      if (request.status !== 'needs_information') return fail(res, 409, 'This request is not waiting for additional information.');
+      const { data: event, error } = await supabase.from('service_request_events').insert({
+        request_id: request.id, event_type: 'client_response',
+        from_status: request.status, to_status: request.status,
+        actor_user_id: actorId, actor_role: 'client',
+        body, visibility: 'client_visible',
+      }).select('*').single();
+      if (error) throw error;
+      return res.status(201).json({ success: true, event });
+    } catch {
+      return fail(res, 500, 'Unable to send your request response.');
+    }
+  });
+
   router.post('/service-requests/:id/decision', requirePortalAuth, requireActiveClientAuth, async (req: PortalRequest, res: Response) => {
     try {
       const supabase = getSupabaseAdmin();
