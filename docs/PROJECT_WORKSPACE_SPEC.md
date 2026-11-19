@@ -471,7 +471,7 @@ The SQL uses composite foreign keys to bind the requesting Auth user to the clie
 
 **Implementation branch:** `feat/pm12-project-workspace-app`  
 **Draft PR:** [#57](https://github.com/netignitespace-design/AVIOCLOUD/pull/57)  
-**Validated source SHA:** `7312f3d361e6d4ce2a121399c3b868f6fc601270`
+**Validated source SHA:** `763547378b23023951ab08bf6e5b0906cb451215`
 
 ### Implemented in source
 
@@ -488,9 +488,9 @@ The SQL uses composite foreign keys to bind the requesting Auth user to the clie
 
 ### Validation
 
-- AVIO CLOUD CI #44458012057 passed exact SHA `7312f3d361e6d4ce2a121399c3b868f6fc601270`: TypeScript, existing regression suite and Vite production build.
-- PM-12 isolated PostgreSQL validation #44458012071 passed the same SHA: schema application to a disposable PostgreSQL 17 fixture, constraints/grants/RLS/idempotency assertions and concurrent approval retry.
-- Backup script/workflow validation #44458012326 passed. Encrypted backup/restore was skipped; no backup was created.
+- AVIO CLOUD CI #44458282645 passed exact SHA `763547378b23023951ab08bf6e5b0906cb451215`: TypeScript, existing regression suite and Vite production build.
+- PM-12 isolated PostgreSQL validation #44458282639 passed the same SHA: schema application to a disposable PostgreSQL 17 fixture, constraints/grants/RLS/idempotency assertions and concurrent approval retry.
+- Backup script/workflow validation #44458282644 passed. Encrypted backup/restore was skipped; no backup was created.
 - No authenticated browser test or live Supabase integration test has been performed.
 
 ### Not yet implemented or verified
