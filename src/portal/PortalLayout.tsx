@@ -143,7 +143,6 @@ export function PortalLayout({
   const accountNavItems = [
     { id: 'services', label: 'Services', path: '/portal/services', icon: Package },
     { id: 'billing', label: 'Billing & Documents', path: '/portal/billing', icon: Receipt },
-    { id: 'settings', label: 'Account Settings', path: '/portal/settings', icon: Settings },
   ] as const;
 
   const handleSignOut = async () => {
