@@ -33,6 +33,9 @@ export function PortalProjects() {
 
   const [projects, setProjects] = useState<ClientProject[]>([]);
   const [requests, setRequests] = useState<any[]>([]);
+  const [projectMessages, setProjectMessages] = useState<any[]>([]);
+  const [messageDraft, setMessageDraft] = useState('');
+  const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [selectedProject, setSelectedProject] = useState<ClientProject | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +79,49 @@ export function PortalProjects() {
       setIsLoading(false);
     }
   }, [token]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadMessages = async () => {
+      if (!token || !selectedProject?.id) {
+        setProjectMessages([]);
+        return;
+      }
+      try {
+        const response = await fetch(`/api/portal/workspace/projects/${selectedProject.id}/messages`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) throw new Error('Unable to load project discussion.');
+        const json = await response.json();
+        if (!cancelled && json.success && Array.isArray(json.messages)) setProjectMessages(json.messages);
+      } catch {
+        if (!cancelled) setProjectMessages([]);
+      }
+    };
+    loadMessages();
+    return () => { cancelled = true; };
+  }, [token, selectedProject?.id, reloadKey]);
+
+  const sendProjectMessage = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!token || !selectedProject || !messageDraft.trim() || isSendingMessage) return;
+    try {
+      setIsSendingMessage(true);
+      const response = await fetch(`/api/portal/workspace/projects/${selectedProject.id}/messages`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: messageDraft.trim() }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || !json.success) throw new Error(json.error || 'Unable to send message.');
+      setProjectMessages((current) => [...current, json.message]);
+      setMessageDraft('');
+    } catch (error: any) {
+      setActionErrorMessage(error.message || 'Unable to send project message.');
+    } finally {
+      setIsSendingMessage(false);
+    }
+  };
 
   useEffect(() => {
     loadProjects();
@@ -562,6 +608,35 @@ export function PortalProjects() {
                   ))}
                 </div>
               )}
+            </Card>
+
+            {/* Project Discussion */}
+            <Card padding="none" className="overflow-hidden">
+              <CardHeader className="px-5 pt-5 pb-4 mb-0">
+                <div>
+                  <CardTitle>Project discussion</CardTitle>
+                  <CardDescription>Messages shared with the AVIO CLOUD team about this project.</CardDescription>
+                </div>
+              </CardHeader>
+              <div className="divide-y divide-[var(--portal-border)]">
+                {projectMessages.length === 0 ? (
+                  <p className="px-5 py-4 text-xs text-[var(--portal-text-muted)]">No project messages yet.</p>
+                ) : projectMessages.map((message) => (
+                  <div key={message.id} className="px-5 py-3 flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[var(--portal-text)]">{message.actor_role === 'admin' ? 'AVIO CLOUD' : 'You'}</span>
+                      <span className="text-[11px] text-[var(--portal-text-muted)]">{new Date(message.created_at).toLocaleString('en-ZA')}</span>
+                    </div>
+                    <p className="text-xs text-[var(--portal-text-secondary)] whitespace-pre-wrap">{message.body}</p>
+                  </div>
+                ))}
+              </div>
+              <form onSubmit={sendProjectMessage} className="p-4 border-t border-[var(--portal-border)] flex flex-col gap-2">
+                <Textarea rows={3} maxLength={10000} value={messageDraft} onChange={(event) => setMessageDraft(event.target.value)} placeholder="Write a message about this project..." />
+                <div className="flex justify-end">
+                  <Button type="submit" size="sm" variant="primary" isLoading={isSendingMessage} disabled={!messageDraft.trim()}>Send message</Button>
+                </div>
+              </form>
             </Card>
 
             {/* Updates Log */}
