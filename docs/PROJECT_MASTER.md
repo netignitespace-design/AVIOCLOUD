@@ -1700,3 +1700,41 @@ For each task:
 - No Supabase/database changes, payments, customer emails/invitations, or backup/restore operations were performed.
 
 *End of AVIO CLOUD Project Master v3.4.*
+
+
+---
+
+## 17. Unified project workspace — approved direction and architecture audit (19 November 2026)
+
+**Specification:** [docs/PROJECT_WORKSPACE_SPEC.md](PROJECT_WORKSPACE_SPEC.md) (AVIO-PRJ-001). Product direction approved by owner; architecture audit completed in part; implementation not started.
+
+### Approved direction
+
+- One unified Services request centre with service-specific questions; authenticated client profile details are reused instead of re-entered.
+- Client service requests appear immediately in the client Projects area as requests awaiting review.
+- Admin Projects becomes the operational control centre for all requests and projects, with Board/List views, stages, milestones, project discussions, client-visible updates, deliverables and internal-only notes.
+- Admin can create projects manually for existing clients; both manual and request-originated work use the same project system.
+- Request approval activates exactly one linked project while preserving the original request history.
+- Client and admin portals display the same authoritative project state, with client-only visibility enforced server-side and by RLS.
+- Progress is derived from milestone completion/weights, not arbitrary stage percentages.
+- Existing CRM, clients, invoices, payments, documents and support modules are reused; no parallel project or finance system.
+
+### Read-only audit observations
+
+- Existing frontend modules: src/portal/views/PortalServices.tsx, src/portal/views/PortalProjects.tsx, src/admin/AdminProjects.tsx, src/components/ProjectPipeline.tsx.
+- Services currently submits to public /api/design-leads or /api/management-leads handlers. Those handlers persist lead records and do not establish the required authenticated client-owned request/project relationship.
+- Client project GET routes and deliverable approval/feedback routes exist. Admin has a project GET route only in the inspected route set; create/update/stage/milestone/project-message endpoints were not found.
+- Live public.projects and public.project_deliverables already exist. Projects are client-linked; deliverables support client review and approval. crm_followups already supports project_id.
+- No dedicated service-request, milestone, project-message or project-activity table was found in the inspected public table inventory. Project progress currently falls back to legacy metadata or hard-coded stage percentages.
+- Existing client document records are not project-linked in the inspected schema. Invoices belong to clients and invoice items do not currently carry a project link.
+- Live project and deliverable record counts were both zero at inspection time; this is not proof of broken code.
+
+### Implementation and safety status
+
+- No source application code was changed in this planning batch.
+- No Supabase schema/data/RLS/grant/Storage/Auth changes were made.
+- No migration, backup, payment, email, invitation, merge or deployment was performed.
+- The project workspace spec defines the proposed data model, workflows, admin/client requirements, security controls, phased build and acceptance criteria.
+- Next step: complete the source/schema/RLS audit and produce a reviewed migration/API contract. Any production schema changes require separate explicit approval. Migration-history repair remains deferred; backups remain paused; Git auto-deploy remains disabled; no production deployment is authorised by this planning record.
+
+*End of unified project workspace addendum.*
