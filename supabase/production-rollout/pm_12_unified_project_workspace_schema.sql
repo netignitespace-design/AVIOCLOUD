@@ -51,6 +51,10 @@ $preflight$;
 -- 1. Client-owned service requests (kept separate from approved projects)
 -- ---------------------------------------------------------------------------
 
+-- Required as the referenced key for the requester/client composite FK below.
+alter table public.client_profiles
+  add constraint client_profiles_id_user_id_key unique (id, user_id);
+
 create table public.service_requests (
   id uuid primary key default gen_random_uuid(),
   client_id uuid not null
@@ -137,9 +141,6 @@ create index service_request_events_request_created_idx
 -- ---------------------------------------------------------------------------
 -- 3. Additive extension of the existing projects table
 -- ---------------------------------------------------------------------------
-
-alter table public.client_profiles
-  add constraint client_profiles_id_user_id_key unique (id, user_id);
 
 alter table public.projects
   add column origin text not null default 'admin_created',
