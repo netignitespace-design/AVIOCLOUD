@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.7 — PM-12 isolated tests and read-only Supabase security review complete; no production schema changes  
+**Version:** 3.8 — PM-12 production schema applied and verified; application remains on draft PR  
 **Audit snapshot:** 19 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -15,7 +15,7 @@
 **PR #52 head:** `9321fd2a9825623f4b27aa55476fadf136af9c51` (CI run #230 passed)  
 **Supabase project:** `pplamrgldcnslslmhdoo` (Avio Cloud, eu-north-1)  
 **Vercel project:** `aviocloud` (Hobby plan)  
-**Status:** PRs #44–#50 are merged. PR #52 contains the portal remediation and authentication-page design consolidation; exact-head CI #226 passed on `17ca26804a1f3c1b8447a508fe79a0f0f94a8cb8`. PR #52 was squash-merged as `b56b976261bfd90a97a4e6ef90e9d106bb704057` after exact-head CI #230 passed. Owner authorised one preview for review and subsequently authorised production deployment. Preview `dpl_8apHgRLfA1kTFjzX2dJTWsBEpw8W` was READY. Production deployment `dpl_73wjgfqyq7BVBFUomhHPaW2e7asD` from merged application commit `b56b976261bfd90a97a4e6ef90e9d106bb704057` is now READY and assigned `www.aviocloud.space`, `aviocloud.space` (redirects to www), and `aviocloud.vercel.app`. The temporary Ignored Build Step override (`exit 1`) was restored to `exit 0` immediately after deployment creation. Git auto-deploy remains disabled. Initial runtime error/fatal/warning scan found no logs; real browser and end-to-end functional verification remains outstanding. `vercel.json` Git deployment automation remains disabled. The live 0001–0013 history repair remains deferred and must not be attempted until re-authorised. PM-08/09 remain applied and verified. Backup work remains paused; the encrypted backup/restore job is skipped and no backup was performed. Secret values were not read or decrypted. No production SQL, payment, customer email or invitation was initiated.
+**Status:** PRs #44–#50 are merged. PR #52 contains the portal remediation and authentication-page design consolidation; exact-head CI #226 passed on `17ca26804a1f3c1b8447a508fe79a0f0f94a8cb8`. PR #52 was squash-merged as `b56b976261bfd90a97a4e6ef90e9d106bb704057` after exact-head CI #230 passed. Owner authorised one preview for review and subsequently authorised production deployment. Preview `dpl_8apHgRLfA1kTFjzX2dJTWsBEpw8W` was READY. Production deployment `dpl_73wjgfqyq7BVBFUomhHPaW2e7asD` from merged application commit `b56b976261bfd90a97a4e6ef90e9d106bb704057` is now READY and assigned `www.aviocloud.space`, `aviocloud.space` (redirects to www), and `aviocloud.vercel.app`. The temporary Ignored Build Step override (`exit 1`) was restored to `exit 0` immediately after deployment creation. Git auto-deploy remains disabled. Initial runtime error/fatal/warning scan found no logs; real browser and end-to-end functional verification remains outstanding. `vercel.json` Git deployment automation remains disabled. The legacy 0001–0013 migration-history repair remains deferred; do not run CLI db push/up/reset or history repair until separately reconciled. PM-08/09 and PM-12 are applied and verified. PM-12 was applied on 19 Nov 2026 as migration `20261119045019_pm_12_unified_project_workspace` after explicit owner authorization; no backup was created. Backup work remains paused; the encrypted backup/restore job is skipped and no backup was performed. Secret values were not read or decrypted. No production SQL, payment, customer email or invitation was initiated.
 
 > **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
 
@@ -92,7 +92,7 @@ AVIO CLOUD is a South African digital services business and operating platform. 
 
 ### 1.4 Release recommendation
 
-PR #52 is deployed to production under the owner's explicit 19 Nov 2026 instruction. Do not make further production deployments or promotions without another explicit instruction. The broader release checklist remains open for database, payments, email and end-to-end verification. Do not apply database migrations or run migration-history repair. Production remains gated by the migration-history decision, Paystack environment verification, backup/encryption-key recoverability decision, controlled end-to-end smoke tests and formal Go/No-Go.
+PR #52 is deployed to production under the owner's explicit 19 Nov 2026 instruction. Do not make further production deployments or promotions without another explicit instruction. PM-12's database schema is now applied and its new tables, columns, RLS policies, grants and service-role-only approval RPC were verified in production. The legacy 0001–0013 ledger gap remains unresolved, so do not use CLI db push/up/reset or attempt history repair until separately reconciled. PR #57 application code remains unmerged and undeployed. Before release, complete authenticated client/admin browser smoke tests, verify Paystack environment and payment lifecycle in test mode, review backup/encryption-key recoverability (backup remains paused), and obtain a formal Go/No-Go. No further production deployment is authorised by this update.
 
 ---
 
@@ -1751,43 +1751,54 @@ For each task:
 **Disposition:** read-only Supabase-specific review is complete. No production schema, data, grants, RLS, Auth, Storage, migration history, backup, merge or deployment changed. PM-12 remains a draft review artifact. Application source implementation and production migration are separate approval gates.
 
 
-## 18.2 PM-12 — Application implementation draft (19 November 2026)
+## 18.2 PM-12 — Unified client service requests and project workspace (19 November 2026)
 
-**Status: SOURCE IMPLEMENTATION COMMITTED TO A DRAFT PR; EXACT-HEAD CI PASSED; NOT MERGED, NOT DEPLOYED, AND NOT READY FOR PRODUCTION RELEASE.**
+**Status: DATABASE SCHEMA APPLIED AND POST-CHECKED IN PRODUCTION; APPLICATION SOURCE COMMITTED TO DRAFT PR #57; NOT MERGED, NOT DEPLOYED, NOT BROWSER VERIFIED.**
 
 - Working branch: `feat/pm12-project-workspace-app`.
 - Draft PR: [#57 — unified client service requests and project workspace](https://github.com/netignitespace-design/AVIOCLOUD/pull/57).
-- Base: `main` at `27895e81423067d184f9df188c75addd0b976530`.
-- Exact validated application source head at this record: `763547378b23023951ab08bf6e5b0906cb451215`.
-- PR #57 consolidates the PM-12 review SQL, specification and application changes. PR #54 and #55 remain separate open drafts and are not merged.
+- PM-12 schema migration: `20261119045019_pm_12_unified_project_workspace`, applied through the connected Supabase migration operation on 19 Nov 2026.
+- Formal migration file: `supabase/migrations/20261119045019_pm_12_unified_project_workspace.sql`.
+- Original reviewed SQL artifact SHA: `7115c10c856061c58405af924dcb05cefac76ec4`.
+- Legacy PM-02 history gap: versions `0001–0013` remain absent from the remote ledger. The user instructed us to move on rather than block PM-12 on the unavailable CLI repair. Do not run CLI `db push`, `migration up`, reset or history repair until the legacy gap is reconciled.
+- No backup was created; the owner’s backup pause remains in effect.
 
-### Source implementation
+### Database application and verification
+
+- Preflight observed PostgreSQL 17.11, required base tables and identity helpers present, zero existing projects and client documents, no PM-12 table/column collisions, no duplicate `(client_profiles.id,user_id)` pairs, and no unrecognised project stages.
+- Supabase recorded migration version `20261119045019` with name `pm_12_unified_project_workspace`.
+- Verified all five new tables exist: `service_requests`, `service_request_events`, `project_milestones`, `project_messages`, and `project_activity`.
+- Verified additive project columns and `client_documents.project_id` exist.
+- Verified RLS is enabled on all five new tables and each has its intended authenticated SELECT policy.
+- Verified authenticated receives SELECT only, no anon grants are present, and service_role has server-side DML grants.
+- Verified `approve_service_request_and_create_project` is SECURITY INVOKER, executable by service_role and not executable by authenticated.
+- Security advisor still reports the pre-existing findings: five server-only RLS/no-policy INFO findings, four existing SECURITY DEFINER helper warnings, and leaked-password protection disabled. No new PM-12 finding was reported in the returned advisor set.
+- This was a schema/catalog/grant post-check, not authenticated end-to-end RLS testing.
+
+### Application source implementation
 
 - Added `server/projectWorkspaceRoutes.ts` and registered its routes from `server/portalRoutes.ts`.
-- Client service submission now posts to the authenticated `/api/portal/service-requests` endpoint, not the public design/management lead endpoints. The server derives the client profile and Auth user from the verified portal session, validates the design catalogue or active management package, and applies a per-client idempotency key.
-- Client Projects loads service requests and project records together. Requests are visibly distinct from approved projects; clients can respond to clarification requests and approve/decline proposals when the request is awaiting approval.
-- Project DTOs calculate progress from milestone weights. If no milestones exist, progress is returned as null and the UI says it is not yet configured. The client DTO filters internal messages/activity and omits internal assignment/priority metadata and actor UUIDs.
-- Project-scoped client discussion is available. Client message and request-event responses are reduced to client-safe fields.
-- Admin Projects now loads the unified request/project workspace and active client/admin directories. Admin can move requests through validated review stages, assign request/project owners, create projects for existing clients, update project stage/priority, add/update weighted milestones, send client-visible project updates, and create admin-only notes.
-- Request approval uses the PM-12 atomic `approve_service_request_and_create_project` RPC. The direct admin status endpoint rejects setting a request to approved; an admin-recorded external approval must use the auditable RPC route.
-- All privileged database operations remain server-side. The browser receives no service-role credential. Client routes derive the owner from the verified portal profile and explicitly scope reads/writes by that owner.
+- Client service submission uses authenticated `/api/portal/service-requests`, derives client/Auth identity from the verified session, validates the service catalogue/package and applies per-client idempotency.
+- Client Projects separates submitted requests from approved projects, supports clarification responses and proposal decisions, and calculates progress from milestone weights.
+- Client-safe DTOs omit internal messages/events, actor UUIDs, internal assignment and priority metadata.
+- Admin Projects supports the request queue, validated status changes, assignment, manual project creation for existing clients, project stage/priority/owner changes, weighted milestones, client-visible updates and admin-only notes.
+- Request approval uses the atomic service-role-only RPC. Admin external approval requires an auditable reason.
 - No public marketing pages, CRM prospect conversion, invoice/payment/tax logic, email/invitation workflows or Storage buckets were changed.
 
-### Exact-head validation evidence
+### Validation evidence
 
-- **AVIO CLOUD CI run #44458282645** on `763547378b23023951ab08bf6e5b0906cb451215`: TypeScript validation passed; full existing regression suite passed; Vite production build passed.
-- **PM-12 isolated PostgreSQL run #44458282639** on the same SHA: disposable PostgreSQL 17 baseline fixture, SQL application, constraints/grants/RLS/idempotency assertions and concurrent approval retry test all passed.
-- **Backup workflow run #44458282644:** backup script and workflow validation passed; encrypted backup and restore drill was skipped. No backup was created.
-- The SQL tests validate the proposed schema against a synthetic fixture. They do not constitute a live Supabase migration or authenticated production RLS test.
+- AVIO CLOUD CI #44458282645 passed TypeScript, regression tests and Vite build on application source SHA `763547378b23023951ab08bf6e5b0906cb451215`.
+- PM-12 isolated PostgreSQL run #44458282639 passed constraints, grants, RLS, ownership, append-only, idempotency and concurrent approval assertions on that same source SHA.
+- Backup workflow validation #44458282644 passed its helper/workflow checks; encrypted backup and restore were skipped. No backup was created.
+- The subsequent PR commits are documentation/migration-packaging updates; rerun CI against the final PR head before merge.
+- No authenticated browser smoke test, production client journey or production admin journey has been run.
 
-### Remaining release gates and known scope gaps
+### Remaining scope and release gates
 
-1. PM-12 SQL is still a review artifact under `supabase/production-rollout`, not a numbered Supabase migration. The owner-deferred PM-02 migration-history gate remains unresolved. Do not run migration repair, push, up, reset, replay or direct migration-history writes. No PM-12 schema has been applied to production.
-2. The new application endpoints depend on PM-12 tables/columns/RPC. Deploying the application before the schema is formally packaged, separately authorised, applied and verified would break the new Services/Projects workflows.
-3. No authenticated browser smoke test has been run for client or admin accounts. CI build success does not verify portal rendering, Supabase joins, session behaviour or the end-to-end request lifecycle.
-4. No Vercel preview or production deployment was created for this branch. Git auto-deploy remains disabled. PR #57 is open and draft; nothing is merged.
-5. Project document linking is present in the schema proposal but no project-file UI workflow has been added. Invoice-line/project association remains deferred to a finance phase. Project notifications and realtime delivery are not implemented; the first iteration uses normal authenticated refreshes.
-6. Admin project owner assignment and milestone/message controls are implemented in source, but their authenticated live Supabase behaviour remains unverified until the migration exists and browser testing can be performed.
-7. The draft SQL has not been converted to a formal migration because the required migration-history gate remains deferred. Backups remain paused; no backup/restore was run. Strix remains skipped at the owner's request.
+1. PR #57 remains draft/unmerged. The app implementation is not in production and must not be described as live.
+2. Authenticated client/admin browser tests remain mandatory: request creation, owner isolation, internal-note secrecy, request status lifecycle, approval idempotency, manual project creation, stage updates, milestone-weighted progress and project messaging.
+3. Project document linking exists in the schema, but project-file UI is not implemented. Invoice-line/project association remains deferred. Notifications and realtime delivery are not implemented; the initial version uses authenticated refreshes.
+4. The legacy PM-02 0001–0013 migration-history gap remains. The PM-12 migration is recorded remotely, but future CLI migration workflows must not be used until the legacy ledger is reconciled.
+5. Backups remain paused; no backup/restore was run. Strix remains skipped at the owner's request.
 
-**Release decision:** PM-12 application source and isolated tests are implemented on PR #57, but the feature is **not ready to deploy**. The blocking dependency is the formally authorised and applied database migration, followed by authenticated client/admin browser verification. No merge, production database change, deployment, backup, payment, customer email or invitation was performed in this work batch.
+**Release decision: NOT READY TO DEPLOY.** The database prerequisite is complete. The remaining critical gates are final-head CI, authenticated client/admin browser verification, PR review/merge authorization, and a separately authorized Vercel preview/production release.
