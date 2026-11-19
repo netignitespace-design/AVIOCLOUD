@@ -40,6 +40,35 @@ function progressFromMilestones(rows: any[]) {
     .reduce((sum, item) => sum + Number(item.weight || 0), 0);
   return Math.round((done / total) * 100);
 }
+function mapClientRequest(row: any) {
+  const events = (Array.isArray(row.service_request_events) ? row.service_request_events : [])
+    .filter((event: any) => event.visibility === 'client_visible')
+    .map((event: any) => ({
+      id: event.id,
+      event_type: event.event_type,
+      from_status: event.from_status,
+      to_status: event.to_status,
+      body: event.body,
+      created_at: event.created_at,
+    }));
+  return {
+    id: row.id,
+    service_key: row.service_key,
+    service_category: row.service_category,
+    service_name_snapshot: row.service_name_snapshot,
+    title: row.title,
+    brief: row.brief,
+    answers: row.answers,
+    status: row.status,
+    submitted_at: row.submitted_at,
+    reviewed_at: row.reviewed_at,
+    decision_at: row.decision_at,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    service_request_events: events,
+  };
+}
+
 function mapProject(row: any, includeInternal = false) {
   const milestoneRows = Array.isArray(row.project_milestones) ? row.project_milestones : [];
   const milestones = milestoneRows
@@ -53,10 +82,16 @@ function mapProject(row: any, includeInternal = false) {
       status: item.status === 'completed' ? 'completed' : item.status === 'in_progress' ? 'in_progress' : 'upcoming',
       weight: Number(item.weight || 1),
     }));
-  const messages = (Array.isArray(row.project_messages) ? row.project_messages : [])
+  const messageRows = (Array.isArray(row.project_messages) ? row.project_messages : [])
     .filter((item: any) => includeInternal || item.visibility === 'client_visible');
-  const activity = (Array.isArray(row.project_activity) ? row.project_activity : [])
+  const messages = messageRows.map((item: any) => includeInternal ? item : ({
+    id: item.id, actor_role: item.actor_role, body: item.body, created_at: item.created_at,
+  }));
+  const activityRows = (Array.isArray(row.project_activity) ? row.project_activity : [])
     .filter((item: any) => includeInternal || item.visibility === 'client_visible');
+  const activity = activityRows.map((item: any) => includeInternal ? item : ({
+    id: item.id, event_type: item.event_type, body: item.body, created_at: item.created_at,
+  }));
   const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
   const deliverables = (Array.isArray(row.project_deliverables) ? row.project_deliverables : []).map((item: any) => ({
     id: item.id,
@@ -83,10 +118,10 @@ function mapProject(row: any, includeInternal = false) {
     description: row.description || '',
     category: row.service_category || metadata.category || 'Project Delivery',
     serviceKey: row.service_key || null,
-    origin: row.origin || 'admin_created',
+    origin: includeInternal ? (row.origin || 'admin_created') : undefined,
     stage: row.stage,
-    priority: row.priority || 'normal',
-    assignedAdminId: row.assigned_admin_id || null,
+    priority: includeInternal ? (row.priority || 'normal') : undefined,
+    assignedAdminId: includeInternal ? (row.assigned_admin_id || null) : undefined,
     startDate: row.start_date || '',
     estimatedCompletion: row.target_delivery_date || '',
     targetDeliveryDate: row.target_delivery_date || null,
@@ -156,7 +191,10 @@ export function registerProjectWorkspaceRoutes(
           });
           if (eventInsertError) throw eventInsertError;
         }
-        return res.status(200).json({ success: true, request: existing, duplicate: true });
+        const { data: visibleEvents, error: visibleEventError } = await supabase.from('service_request_events')
+          .select('*').eq('request_id', existing.id).eq('visibility', 'client_visible').order('created_at', { ascending: true });
+        if (visibleEventError) throw visibleEventError;
+        return res.status(200).json({ success: true, request: mapClientRequest({ ...existing, service_request_events: visibleEvents || [] }), duplicate: true });
       }
 
       const { data: profile, error: profileError } = await supabase
@@ -220,7 +258,10 @@ export function registerProjectWorkspaceRoutes(
         body: 'Service request submitted.', visibility: 'client_visible',
       });
       if (eventError) throw eventError;
-      return res.status(201).json({ success: true, request: created });
+      const { data: visibleEvents, error: visibleEventError } = await supabase.from('service_request_events')
+        .select('*').eq('request_id', created.id).eq('visibility', 'client_visible').order('created_at', { ascending: true });
+      if (visibleEventError) throw visibleEventError;
+      return res.status(201).json({ success: true, request: mapClientRequest({ ...created, service_request_events: visibleEvents || [] }) });
     } catch (error: any) {
       console.error('Project workspace request creation failed:', error);
       return fail(res, 500, 'Unable to submit your service request. Please try again.');
@@ -235,10 +276,7 @@ export function registerProjectWorkspaceRoutes(
       const { data, error } = await supabase.from('service_requests').select('*, service_request_events(*)')
         .eq('client_id', ownerId).order('created_at', { ascending: false });
       if (error) throw error;
-      const requests = (data || []).map((item: any) => ({
-        ...item,
-        service_request_events: (item.service_request_events || []).filter((event: any) => event.visibility === 'client_visible'),
-      }));
+      const requests = (data || []).map((item: any) => mapClientRequest(item));
       return res.json({ success: true, requests });
     } catch {
       return fail(res, 500, 'Unable to load service requests.');
@@ -536,7 +574,10 @@ export function registerProjectWorkspaceRoutes(
       const { data, error } = await supabase.from('project_messages').select('*')
         .eq('project_id', project.id).eq('visibility', 'client_visible').order('created_at', { ascending: true });
       if (error) throw error;
-      return res.json({ success: true, messages: data || [] });
+      const messages = (data || []).map((item: any) => ({
+        id: item.id, actor_role: item.actor_role, body: item.body, created_at: item.created_at,
+      }));
+      return res.json({ success: true, messages });
     } catch {
       return fail(res, 500, 'Unable to load project discussion.');
     }
