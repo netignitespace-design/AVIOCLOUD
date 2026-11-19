@@ -467,17 +467,30 @@ The SQL uses composite foreign keys to bind the requesting Auth user to the clie
 **Fresh production advisor baseline:** Security: 5 INFO server-only no-policy tables, 4 WARN existing authenticated SECURITY DEFINER helpers, 1 WARN leaked-password protection disabled (Free-plan limitation). Performance: 64 INFO unused indexes and 23 WARN multiple permissive policies; no unindexed-FK finding. No PM-12 tables exist in production, so these are not PM-12 findings. No Supabase branch was created because compute may incur cost and no paid resource was approved. Actual PM-12 policies cannot be run against the live database until a separately approved migration. Exact SQL and execution plan require separate owner approval.
 
 
-## 14. Application source implementation and release status (19 November 2026)
+## 14. Production schema application and application release status (19 November 2026)
 
 **Implementation branch:** `feat/pm12-project-workspace-app`  
 **Draft PR:** [#57](https://github.com/netignitespace-design/AVIOCLOUD/pull/57)  
-**Validated source SHA:** `763547378b23023951ab08bf6e5b0906cb451215`
+**Validated application source SHA:** `763547378b23023951ab08bf6e5b0906cb451215`  
+**Production migration:** `20261119045019_pm_12_unified_project_workspace`  
+**Migration file:** `supabase/migrations/20261119045019_pm_12_unified_project_workspace.sql`
 
-### Implemented in source
+### Applied to production
+
+- Five new tables: `service_requests`, `service_request_events`, `project_milestones`, `project_messages`, `project_activity`.
+- Additive project fields for origin, linked request, service category/key, priority and assigned admin.
+- Additive `client_documents.project_id` composite same-client relationship.
+- RLS enabled and intended authenticated SELECT policies created for all five new tables.
+- Authenticated role has SELECT only; browser DML is revoked. Server-side service_role has the required DML grants.
+- Atomic approval function is SECURITY INVOKER, service_role EXECUTE only, and authenticated EXECUTE is denied.
+- Production preflight confirmed zero existing project/document rows, no PM-12 object/column collisions, no duplicate client identity pairs, required helpers present and no unrecognised project stages.
+- Supabase migration ledger records version `20261119045019` as `pm_12_unified_project_workspace`.
+
+### Application implemented in source
 
 - Authenticated service request creation and per-client idempotency.
 - Server-derived client profile/Auth identity; service names are derived from the approved design catalogue or active service package.
-- Client request list and safe client DTOs; internal assignments, actor UUIDs and internal events are not returned by client request/message endpoints.
+- Client request list and safe DTOs; internal assignments, actor UUIDs and internal events are not returned by client request/message endpoints.
 - Client request clarification replies and approval/decline actions.
 - Atomic approval through the service-role-only PM-12 RPC, with an audited admin external-approval route.
 - Client project list using canonical project mapping, milestone-weighted progress, client-visible milestones, deliverables, updates and project discussion.
@@ -488,18 +501,20 @@ The SQL uses composite foreign keys to bind the requesting Auth user to the clie
 
 ### Validation
 
-- AVIO CLOUD CI #44458282645 passed exact SHA `763547378b23023951ab08bf6e5b0906cb451215`: TypeScript, existing regression suite and Vite production build.
-- PM-12 isolated PostgreSQL validation #44458282639 passed the same SHA: schema application to a disposable PostgreSQL 17 fixture, constraints/grants/RLS/idempotency assertions and concurrent approval retry.
-- Backup script/workflow validation #44458282644 passed. Encrypted backup/restore was skipped; no backup was created.
-- No authenticated browser test or live Supabase integration test has been performed.
+- AVIO CLOUD CI #44458282645 passed exact source SHA `763547378b23023951ab08bf6e5b0906cb451215`: TypeScript, existing regression suite and Vite production build.
+- PM-12 isolated PostgreSQL validation #44458282639 passed the same SHA: disposable PostgreSQL 17 schema application, constraints/grants/RLS/idempotency assertions and concurrent approval retry.
+- Production catalog post-check confirmed tables, columns, RLS policies, grants and RPC execution privileges. This does not replace authenticated end-to-end RLS testing.
+- Security advisor returned existing findings: five server-only RLS/no-policy INFO findings, four pre-existing SECURITY DEFINER helper warnings and leaked-password protection disabled. No new PM-12 finding was reported.
+- Backup script/workflow validation #44458282644 passed; encrypted backup/restore was skipped and no backup was created.
+- Final PR head still requires CI rerun because migration packaging and documentation commits followed the validated application source SHA.
+- No authenticated browser test has been performed.
 
-### Not yet implemented or verified
+### Outstanding
 
-- PM-12 schema remains a review SQL artifact, not a formal numbered migration, and has not been applied to production. The PM-02 migration-history gate remains deferred.
-- No project-file UI or project-linked document workflow yet, despite the additive document association in the schema proposal.
-- Invoice-line/project association remains deferred; no finance/payment logic changed.
-- Project notifications and realtime delivery are not implemented; the first iteration uses normal authenticated refreshes.
-- No Vercel preview, merge or deployment for PR #57.
-- No production migration, backup, Strix scan, payment, customer email or invitation action.
+- PR #57 remains draft/unmerged and the application is not deployed.
+- Authenticated client/admin browser testing remains mandatory, including client isolation, internal-note secrecy, request lifecycle, approval retry safety, manual project creation, milestone progress and project messaging.
+- Project-file UI and project-linked document workflow are not implemented. Invoice-line/project association remains deferred. Notifications/realtime are not implemented.
+- Legacy PM-02 migration history 0001–0013 remains unreconciled. PM-12 was separately applied and recorded via the connected Supabase migration operation, but do not run CLI `db push`, `migration up`, reset or history repair until the legacy gap is resolved.
+- Backups remain paused; no backup or restore was performed. Strix remains skipped.
 
-**Release status: NOT READY TO DEPLOY.** Resolve the separately controlled migration-history/formal migration gate, obtain explicit approval for the production schema change, apply and verify PM-12, then perform authenticated client/admin browser smoke tests before merge/release consideration.
+**Release status: NOT READY TO DEPLOY.** Database schema is applied. Complete final-head CI and authenticated browser verification, then obtain explicit merge and Vercel release approval.
