@@ -128,15 +128,14 @@ export function registerProjectWorkspaceRoutes(
       const body = req.body || {};
       const serviceKey = typeof body.serviceKey === 'string' ? body.serviceKey.trim() : '';
       const category = typeof body.serviceCategory === 'string' ? body.serviceCategory.trim() : '';
-      const title = typeof body.title === 'string' ? body.title.trim() : '';
       const brief = typeof body.brief === 'string' ? body.brief.trim() : '';
       const key = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : '';
       const answers = body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers) ? body.answers : null;
       if (!ownerId || !actorId) return fail(res, 401, 'Your authenticated client profile could not be verified. Please sign in again.');
       if (!/^[a-z0-9][a-z0-9_-]{1,79}$/.test(serviceKey) || !['design', 'management'].includes(category) ||
-          !title || title.length > 180 || brief.length > 10000 || !answers ||
+          brief.length < 10 || brief.length > 10000 || !answers || JSON.stringify(answers).length > 12000 ||
           key.length < 8 || key.length > 200) {
-        return fail(res, 400, 'Enter a valid service, title, requirements and request key.');
+        return fail(res, 400, 'Enter a valid service, requirements and request key.');
       }
       const supabase = getSupabaseAdmin();
       if (!supabase) return fail(res, 503, 'Service request storage is unavailable. No local fallback was used.');
@@ -170,8 +169,15 @@ export function registerProjectWorkspaceRoutes(
         return fail(res, 400, 'Choose a valid design and development service.');
       }
       let packageKey: string | null = null;
-      let serviceName = typeof body.serviceName === 'string' ? body.serviceName.trim() : '';
-      if (category === 'management') {
+      const designNames: Record<string, string> = {
+        'business-websites': 'Business Websites',
+        'dashboards-systems': 'Dashboards & Systems',
+        'custom-digital-solutions': 'Custom Digital Solutions',
+      };
+      let serviceName = '';
+      if (category === 'design') {
+        serviceName = designNames[serviceKey] || '';
+      } else {
         const { data: servicePackage, error: packageError } = await supabase
           .from('service_packages').select('id, name, is_active')
           .eq('id', serviceKey).eq('is_active', true).maybeSingle();
@@ -181,6 +187,7 @@ export function registerProjectWorkspaceRoutes(
         serviceName = servicePackage.name;
       }
       if (!serviceName || serviceName.length > 120) return fail(res, 400, 'The selected service is invalid.');
+      const title = serviceName;
 
       const { data: created, error: createError } = await supabase
         .from('service_requests')
