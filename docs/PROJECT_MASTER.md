@@ -1802,3 +1802,35 @@ For each task:
 5. Backups remain paused; no backup/restore was run. Strix remains skipped at the owner's request.
 
 **Release decision: NOT READY TO DEPLOY.** The database prerequisite is complete. The remaining critical gates are final-head CI, authenticated client/admin browser verification, PR review/merge authorization, and a separately authorized Vercel preview/production release.
+
+## 19. PAY-03 — Embedded Paystack checkout (19 November 2026)
+
+**Status: IMPLEMENTED IN SOURCE ON DRAFT PR #59; EXACT-HEAD CI NOT YET OBSERVED; NOT MERGED, NOT DEPLOYED, NOT BROWSER VERIFIED.**
+
+### Owner decision
+
+The owner's 19 November instruction supersedes the earlier hosted-checkout decision in §2.2: customers must complete card payment while remaining on AVIO CLOUD. Paystack's secure InlineJS v2 popup/iframe is the approved approach. AVIO CLOUD must not collect or store card details, and no custom card-entry form is to be built.
+
+### Implementation
+
+- Branch: `fix/embedded-paystack-checkout-2026-11-19`.
+- Draft PR: [#59 — keep Paystack checkout inside AVIO CLOUD](https://github.com/netignitespace-design/AVIOCLOUD/pull/59).
+- Public managed-service onboarding now receives the server-generated Paystack access code and resumes it through InlineJS v2; the former `window.location.href = checkoutUrl` hosted redirect has been removed.
+- Client portal invoice checkout continues to use InlineJS v2 and now uses Paystack's `onSuccess`, `onCancel` and `onError` callbacks. A successful callback triggers server-side verification and the existing settlement/fulfilment workflow.
+- Server initialization no longer sets a redirect `callback_url` for this inline flow.
+- Public checkout APIs return only the access code, transaction reference and necessary session metadata. They no longer return the hosted authorization URL. The authorization URL remains stored server-side in `checkout_sessions` for operational/reconciliation compatibility; no schema change was made.
+- Existing active sessions are reused only when they contain an access code. Older active sessions without one are not exposed to customers; the application initializes a fresh transaction and leaves the historical row untouched.
+- Placeholder test-mode sessions remain clearly marked as test-pending; they do not create a hosted redirect.
+
+### Preserved controls and scope
+
+Server-side transaction initialization and verification, signed webhook processing, invoice ownership checks, authoritative ZAR amount/currency checks, settlement idempotency and payment fulfilment remain in place. No live charge, refund or payout was initiated. No database/schema/RLS/grant/Auth/Storage change, secret change, customer email/invitation, backup, Vercel setting change, merge or deployment was performed.
+
+### Validation and release gates
+
+- Source diff inspected against `main` SHA `15c733e26b39667e6043d1a3d7b1f07c3c41ee83`.
+- Regression assertions were updated to require no hosted checkout URL in public API responses and to check embedded checkout use in both public onboarding and client billing.
+- Exact-head TypeScript, full regression suite and production build results are **pending/not observed** at this handoff. Browser and provider test-mode payment verification remain outstanding.
+- PR #59 remains draft/unmerged. No Vercel deployment is authorised. Obtain exact-head CI evidence and complete browser/test-mode verification before considering merge or release.
+
+*This addendum records source implementation only; it does not claim the checkout is live or production verified.*
