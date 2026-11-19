@@ -70,7 +70,7 @@ begin
   values
     (first_project, '10000000-0000-4000-8000-000000000003', 'admin', 'internal_test', 'Internal activity', 'internal');
 end
-$;
+$$;
 
 -- Append-only history must reject mutation even for the privileged server role.
 do $$
@@ -84,7 +84,7 @@ begin
     null;
   end;
 end;
-$;
+$$;
 reset role;
 
 -- Database invariants: origin/request pairing and same-client document FK.
@@ -119,7 +119,7 @@ begin
     null;
   end;
 end;
-$;
+$$;
 
 -- Least privilege: authenticated can read, but cannot write or execute approval.
 do $$
@@ -136,7 +136,7 @@ begin
     raise exception 'service_role cannot execute approval function';
   end if;
 end;
-$;
+$$;
 
 -- Client A sees only their request and client-visible events/messages.
 set test.client_id = '20000000-0000-4000-8000-000000000001';
@@ -158,7 +158,7 @@ begin
       request_count, event_count, message_count, activity_count;
   end if;
 end;
-$;
+$$;
 reset role;
 
 -- Client B must not see Client A's request or event history.
@@ -180,7 +180,7 @@ begin
     raise exception 'Client B can see Client A records';
   end if;
 end;
-$;
+$$;
 reset role;
 
 -- Admin can see both client-visible and internal request events.
@@ -202,5 +202,5 @@ begin
       request_count, event_count, message_count, activity_count;
   end if;
 end;
-$;
+$$;
 reset role;
