@@ -31,6 +31,21 @@ insert into public.service_request_events (
   ('40000000-0000-4000-8000-000000000001', 'system', null, 'system', 'Visible event', 'client_visible'),
   ('40000000-0000-4000-8000-000000000001', 'internal_note', '10000000-0000-4000-8000-000000000003', 'admin', 'Internal note', 'internal');
 
+insert into public.service_requests (
+  id, client_id, requested_by, service_key, service_category,
+  service_name_snapshot, title, brief, status, idempotency_key
+) values (
+  '40000000-0000-4000-8000-000000000002',
+  '20000000-0000-4000-8000-000000000002',
+  '10000000-0000-4000-8000-000000000002',
+  'custom-development', 'Development', 'Custom Development',
+  'Client B platform', 'Build an internal platform', 'awaiting_approval', 'test-key-b'
+);
+
+update public.client_profiles
+   set status = 'suspended'
+ where id = '20000000-0000-4000-8000-000000000002';
+
 -- Run the privileged approval as service_role, twice, and assert one project.
 set role service_role;
 do $$
@@ -69,8 +84,41 @@ begin
   insert into public.project_activity (project_id, actor_user_id, actor_role, event_type, body, visibility)
   values
     (first_project, '10000000-0000-4000-8000-000000000003', 'admin', 'internal_test', 'Internal activity', 'internal');
+
+  begin
+    perform public.approve_service_request_and_create_project(
+      '40000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000002',
+      'client', null
+    );
+    raise exception 'Cross-client approval unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    perform public.approve_service_request_and_create_project(
+      '40000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000001',
+      'admin', 'Claimed external approval'
+    );
+    raise exception 'Unauthorised admin approval unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    perform public.approve_service_request_and_create_project(
+      '40000000-0000-4000-8000-000000000002',
+      '10000000-0000-4000-8000-000000000002',
+      'client', null
+    );
+    raise exception 'Suspended client approval unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
 end
-$$;
+$;
 
 -- Append-only history must reject mutation even for the privileged server role.
 do $$
@@ -79,13 +127,30 @@ begin
     update public.service_request_events
        set body = 'tampered'
      where event_type = 'system';
-    raise exception 'Append-only UPDATE unexpectedly succeeded';
+    raise exception 'Append-only request-event UPDATE unexpectedly succeeded';
+  exception when sqlstate '55000' then
+    null;
+  end;
+  begin
+    update public.project_messages set body = 'tampered'
+     where visibility = 'client_visible';
+    raise exception 'Append-only project-message UPDATE unexpectedly succeeded';
+  exception when sqlstate '55000' then
+    null;
+  end;
+  begin
+    update public.project_activity set body = 'tampered'
+     where visibility = 'internal';
+    raise exception 'Append-only project-activity UPDATE unexpectedly succeeded';
   exception when sqlstate '55000' then
     null;
   end;
 end;
-$$;
+$;
 reset role;
+update public.client_profiles
+   set status = 'active'
+ where id = '20000000-0000-4000-8000-000000000002';
 
 -- Database invariants: origin/request pairing and same-client document FK.
 do $$
@@ -204,3 +269,22 @@ begin
 end;
 $$;
 reset role;
+
+
+-- Delay Client B's project insert so two independent sessions overlap while
+-- the request row is locked; the workflow then asserts one linked project.
+create or replace function public.pm12_test_pause_project_insert()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.service_request_id = '40000000-0000-4000-8000-000000000002' then
+    perform pg_sleep(1);
+  end if;
+  return new;
+end;
+$$;
+
+create trigger pm12_test_pause_project_insert
+before insert on public.projects
+for each row execute function public.pm12_test_pause_project_insert();
