@@ -395,7 +395,7 @@ export function PortalServices() {
               Request received
             </h4>
             <p className="text-xs text-[var(--portal-text-secondary)] max-w-sm leading-relaxed">
-              Thank you. AVIO CLOUD will review your request and follow up using your account contact details.
+              Your request is now listed in Projects as awaiting review. AVIO CLOUD will follow up using the contact details saved to your account.
             </p>
             <div className="pt-2">
               <Button variant="primary" onClick={closeModal}>
