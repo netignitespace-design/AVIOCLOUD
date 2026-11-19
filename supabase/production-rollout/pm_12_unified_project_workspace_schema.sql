@@ -115,7 +115,7 @@ create index service_requests_assigned_status_idx
 create table public.service_request_events (
   id uuid primary key default gen_random_uuid(),
   request_id uuid not null
-    references public.service_requests(id) on delete cascade,
+    references public.service_requests(id) on delete restrict,
   event_type text not null
     check (event_type in (
       'status_changed', 'clarification_requested', 'client_response',
@@ -123,7 +123,7 @@ create table public.service_request_events (
     )),
   from_status text,
   to_status text,
-  actor_user_id uuid references auth.users(id) on delete set null,
+  actor_user_id uuid,
   actor_role text not null
     check (actor_role in ('client', 'admin', 'system')),
   body text
@@ -154,6 +154,11 @@ alter table public.projects
 alter table public.projects
   add constraint projects_origin_check
     check (origin in ('client_request', 'admin_created')),
+  add constraint projects_origin_request_consistency_check
+    check (
+      (origin = 'client_request' and service_request_id is not null)
+      or (origin = 'admin_created' and service_request_id is null)
+    ),
   add constraint projects_priority_check
     check (priority in ('low', 'normal', 'high', 'urgent')),
   add constraint projects_service_request_client_fkey
@@ -184,7 +189,7 @@ alter table public.projects
 create table public.project_milestones (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null
-    references public.projects(id) on delete cascade,
+    references public.projects(id) on delete restrict,
   title text not null
     check (char_length(btrim(title)) between 1 and 180),
   description text not null default ''
@@ -216,8 +221,8 @@ create index project_milestones_due_date_idx
 create table public.project_messages (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null
-    references public.projects(id) on delete cascade,
-  actor_user_id uuid references auth.users(id) on delete set null,
+    references public.projects(id) on delete restrict,
+  actor_user_id uuid,
   actor_role text not null
     check (actor_role in ('client', 'admin', 'system')),
   body text not null
@@ -237,8 +242,8 @@ create index project_messages_project_created_idx
 create table public.project_activity (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null
-    references public.projects(id) on delete cascade,
-  actor_user_id uuid references auth.users(id) on delete set null,
+    references public.projects(id) on delete restrict,
+  actor_user_id uuid,
   actor_role text not null
     check (actor_role in ('client', 'admin', 'system')),
   event_type text not null
