@@ -1,7 +1,7 @@
 # AVIO CLOUD — Unified Client Project Workspace Specification
 
 **Document ID:** AVIO-PRJ-001  
-**Status:** Approved product direction; Phase 1 read-only source/schema/security audit complete; final data/API contract documented; implementation not started  
+**Status:** Approved product direction; Phase 1 audit complete; Phase 2 schema SQL draft committed on an isolated branch; not applied to Supabase  
 **Prepared:** 19 November 2026  
 **Related source of truth:** Project Master
 
@@ -447,3 +447,17 @@ Do not add invoice-item project links, alter payment/tax logic, add a bucket, ch
 **Phase 1 is complete** for the project workspace's current source, schema, project-related RLS/grants, functions, indexes, triggers and Storage access. The current code does not yet implement the requested workflow. No authenticated browser test was performed, and zero live project records means legacy data migration behaviour must still be preflighted.
 
 **Next gate:** owner must separately authorise the exact schema/migration work before Phase 2 implementation. Until then: documentation only; no source changes, migrations, database writes, merge or deployment.
+
+
+## 14. Phase 2 schema draft status (19 November 2026)
+
+**Branch:** `feat/pm12-project-workspace-schema`  
+**SQL review artifact:** `supabase/production-rollout/pm_12_unified_project_workspace_schema.sql`
+
+The first schema draft implements the approved Phase 2 data contract: service requests and append-only request events; additive project origin/request/service/priority/assignee fields; weighted milestones; client-visible/internal project messages; append-only project activity; same-client project/document linkage; Revisions stage alignment; and an atomic, retry-safe approval function restricted to the server service role.
+
+The SQL enables RLS on every new public table. Authenticated users receive SELECT only, scoped by current admin or client ownership and visibility. No anon access or direct browser write grants are introduced. The existing project, document, invoice, payment, CRM, Storage bucket and Auth models are otherwise preserved.
+
+**Not done:** the SQL has not been executed, tested against a disposable database, applied to Supabase, merged or deployed. It is a review artifact, not a formal timestamped migration. Formal migration generation remains blocked by the owner's deferred legacy migration-history repair decision and must use `supabase migration new` when that gate is separately resolved.
+
+**Required before execution:** SQL parser/runtime validation; fresh project-count and stage preflight; verification of helper/function ACLs and table grants; client A/client B/admin RLS tests; append-only trigger tests; approval retry/concurrency tests; and a fresh Supabase security/performance advisor review after execution in an isolated disposable database or authorised Supabase branch.
