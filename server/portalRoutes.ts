@@ -114,6 +114,7 @@ import {
 import { paystackConfigService } from './paystackConfigService.js';
 import { paystackPaymentGateway } from './paystackPaymentGateway.js';
 import { queueAndAttemptTransactionalEmail, escapeEmailHtml } from './emailService.js';
+import { registerProjectWorkspaceRoutes } from './projectWorkspaceRoutes.js';
 
 export const portalRouter = Router();
 
@@ -4807,3 +4808,11 @@ export async function handleCheckoutSessionCreateRequest(req: AuthenticatedReque
 
 
 
+
+
+// PM-12 unified Services → Projects workspace routes.
+registerProjectWorkspaceRoutes(portalRouter, {
+  requirePortalAuth,
+  requireActiveClientAuth,
+  requireAdminAuth,
+});
