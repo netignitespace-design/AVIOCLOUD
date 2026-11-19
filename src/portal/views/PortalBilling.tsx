@@ -208,7 +208,6 @@ export function PortalBilling() {
         throw new Error(json.error || 'Failed to initialize Paystack payment gateway.');
       }
 
-      const checkoutUrl = json.checkoutUrl || json.session?.checkoutUrl;
       const accessCode = json.session?.accessCode || json.accessCode;
       const ref = json.reference || json.session?.reference || json.session?.sessionId;
 
@@ -225,24 +224,13 @@ export function PortalBilling() {
           message:
             'Your secure checkout is ready. Complete payment in the Paystack window without leaving AVIO CLOUD.',
         });
-      } else if (checkoutUrl) {
-        const fallbackUrl = new URL(checkoutUrl, window.location.origin);
-        if (
-          fallbackUrl.origin === window.location.origin &&
-          fallbackUrl.pathname === '/portal/billing' &&
-          fallbackUrl.searchParams.get('paystack_checkout') === 'test_pending'
-        ) {
-          setCheckoutNotice({
-            type: 'success',
-            message: `Paystack test transaction initialized (${ref || 'pending'}). A live Paystack access code is not available in this test configuration.`,
-          });
-        } else {
-          throw new Error(
-            'Paystack did not return an in-site checkout access code. Please retry or contact billing support.'
-          );
-        }
+      } else if (json.testPending) {
+        setCheckoutNotice({
+          type: 'success',
+          message: `Paystack test transaction initialized (${ref || 'pending'}). A live embedded checkout access code is not available in this test configuration.`,
+        });
       } else {
-        throw new Error('Paystack did not return a valid secure checkout session.');
+        throw new Error('Paystack did not return an embedded checkout access code. Please retry or contact billing support.');
       }
     } catch (err: any) {
       setCheckoutNotice({
@@ -262,11 +250,25 @@ export function PortalBilling() {
         throw new Error('Secure checkout could not load. Refresh the page and try again.');
       }
       const popup = new PaystackPop();
-      popup.resumeTransaction(activeCheckout.accessCode);
+      popup.resumeTransaction(activeCheckout.accessCode, {
+        onSuccess: async (transaction: any) => {
+          const reference = transaction?.reference || transaction?.trxref;
+          if (!reference) {
+            setCheckoutNotice({ type: 'error', message: 'Paystack completed the checkout but did not return a transaction reference. Contact billing support before retrying.' });
+            return;
+          }
+          await verifyEmbeddedPaystackCheckout(reference);
+        },
+        onCancel: () => {
+          setCheckoutNotice({ type: 'error', message: 'Payment was cancelled. No invoice payment has been recorded.' });
+        },
+        onError: (error: any) => {
+          setCheckoutNotice({ type: 'error', message: error?.message || 'Paystack could not load the secure checkout. Please try again.' });
+        },
+      });
       setCheckoutNotice({
         type: 'success',
-        message:
-          'Paystack checkout opened. Complete the payment in the secure window, then return here to confirm the result.',
+        message: 'Secure payment is open above this page. Complete it without leaving AVIO CLOUD.',
       });
     } catch (err: any) {
       setCheckoutNotice({
@@ -276,8 +278,8 @@ export function PortalBilling() {
     }
   };
 
-  const verifyEmbeddedPaystackCheckout = async () => {
-    if (!token || !activeCheckout || isVerifyingCheckout) return;
+  const verifyEmbeddedPaystackCheckout = async (transactionReference = activeCheckout?.reference) => {
+    if (!token || !activeCheckout || !transactionReference || isVerifyingCheckout) return;
     try {
       setIsVerifyingCheckout(true);
       const res = await fetch('/api/portal/payments/paystack/verify', {
@@ -287,7 +289,7 @@ export function PortalBilling() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          reference: activeCheckout.reference,
+          reference: transactionReference,
           invoiceId: activeCheckout.invoice.id,
         }),
       });
