@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.4 — PR #53 merged and production deployed; settings navigation consolidated  
+**Version:** 3.7 — PM-12 isolated tests and read-only Supabase security review complete; no production schema changes  
 **Audit snapshot:** 19 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -1699,4 +1699,53 @@ For each task:
 - `https://www.aviocloud.space` returned HTTP 200 and the expected application HTML. Deployment-scoped runtime error/fatal/warning scan returned no records. This is not a browser-level verification of authenticated portal interactions.
 - No Supabase/database changes, payments, customer emails/invitations, or backup/restore operations were performed.
 
-*End of AVIO CLOUD Project Master v3.4.*
+*End of AVIO CLOUD Project Master v3.7.*
+
+
+---
+
+## 18. PM-12 — Phase 2 schema implementation draft (19 November 2026)
+
+**Status: IMPLEMENTED AS REVIEW ARTIFACT IN AN ISOLATED BRANCH ONLY. NOT APPLIED TO SUPABASE.**
+
+- Branch: `feat/pm12-project-workspace-schema`, based on the observed `main` SHA `27895e81423067d184f9df188c75addd0b976530`.
+- Draft SQL: `supabase/production-rollout/pm_12_unified_project_workspace_schema.sql`.
+- Product specification: `docs/PROJECT_WORKSPACE_SPEC.md`.
+- The SQL adds client-owned service requests and append-only request events; additive project origin/request/priority/assignee fields; relational weighted milestones; project messages and activity; same-client document/project linkage; Revisions stage alignment; and a service-role-only, invoker-security atomic request-approval function.
+- New public tables have RLS enabled, authenticated SELECT-only grants, explicit admin/client visibility policies, no anon access and no browser-side write grants. Historical event/message/activity rows are protected against UPDATE/DELETE by a trigger. Requester-to-client and request-to-project ownership, as well as project/document ownership, are enforced by composite foreign keys.
+- Existing projects and documents are preserved; invoice/payment/tax/CRM conversion logic, Auth settings and Storage buckets are untouched.
+- This file is deliberately a review SQL artifact under `supabase/production-rollout`, not a numbered Supabase migration. The Supabase skill requires generating formal migration filenames with `supabase migration new`; the CLI/migration-history gate is not being run because legacy migration-history repair remains deferred. Formal migration generation must happen after that gate is explicitly re-authorised.
+- No application source code, live database schema/data, RLS, grants, Storage, Auth, provider settings, Vercel configuration, Git auto-deploy, backups, payments, customer emails/invitations, merge or deployment was changed.
+- No Strix scan was run; the owner asked to skip Strix for now.
+- **Validation status:** The complete SQL draft was applied successfully to an isolated PostgreSQL 17.12 container using a synthetic baseline fixture based on the inspected live table/constraint definitions. The schema application step passed. GitHub Actions PM-12 isolated SQL validation runs #15 and #16 passed against exact tested commit `f6963eb94999c91acbcc128f81a20726f5de5091`. Runtime assertions cover request/project origin consistency; same-client document/project FK enforcement; authenticated SELECT-only and service-role approval grants; client A/client B/admin visibility for requests/events/messages/activity; denial of cross-client, unauthorised-admin and suspended-client approval; append-only UPDATE rejection for request events, project messages and project activity; sequential approval retry idempotency; and a true two-session concurrent approval race returning the same project ID and creating exactly one project. This is isolated PostgreSQL evidence, not a full clone of Supabase Auth/RLS helpers or a live Supabase branch. Production execution remains unapproved.
+- **Independent SQL review corrections:** the draft preserves actor UUIDs in append-only history without `ON DELETE SET NULL` FKs (which would attempt forbidden history updates), changes history-parent FKs to `ON DELETE RESTRICT`, and enforces that `origin='client_request'` requires a linked request while `origin='admin_created'` requires no request link. All three corrections are included in the isolated PostgreSQL test runs.
+- **Remaining gates:** application API/frontend implementation requires a separate owner go-ahead; formal migration creation/application requires separate approval and resolution of the deferred migration-history gate; production release requires its own approval. Before execution, repeat the live object/stage preflight and confirm recovery-risk acceptance. Do not repair migration history, apply production SQL, merge or deploy without separate approval.
+
+## 18.1 PM-12 — Supabase-specific security review (19 November 2026)
+
+**Review type:** read-only production introspection and advisor review; no PM-12 SQL applied.
+
+### Live preflight and compatibility
+
+- Supabase project pplamrgldcnslslmhdoo is ACTIVE_HEALTHY, PostgreSQL 17.11.0.003.
+- Fresh preflight confirms all five PM-12 tables are absent; none of the six proposed projects columns exists; client_documents.project_id is absent; live project count is **0**.
+- The existing projects_stage_check is exactly the expected legacy list without Revisions. The PM-12 SQL drops/recreates this named constraint to add Revisions; the zero-row project table means no existing project row requires data conversion.
+- Existing identity definitions match the SQL assumptions: client_profiles.user_id is unique and nullable; admin_users.role is constrained to super_admin, admin, operator; admin_users.is_active is the active-state flag.
+- Existing get_current_client_id() is SECURITY DEFINER, pinned to search_path=public, pg_temp, and returns only the current user's active client profile. Existing is_admin() is SECURITY DEFINER, pinned to the same path, and checks an active admin_users row. Both use auth.uid() and match the new client/admin RLS predicates. Authenticated users cannot CREATE objects in public, reducing search-path object-shadowing risk. These are existing helper functions; PM-12 adds no new SECURITY DEFINER function.
+- Existing project, document and deliverable RLS policies were read and are consistent with the client-profile/admin helper model. Existing grants show authenticated SELECT and server service_role DML on the relevant base tables.
+
+### PM-12 policy and privilege review
+
+- The SQL gives authenticated only SELECT on the five new tables, scoped by explicit owner/admin and visibility RLS policies. anon and PUBLIC receive no table access. The server service_role receives required DML; the approval RPC has EXECUTE revoked from PUBLIC, anon and authenticated, then granted only to service_role.
+- The approval function is SECURITY INVOKER, uses a pinned search_path=pg_catalog, public, and verifies the supplied actor against the live client/admin tables. Because server service_role bypasses RLS, every API route must independently verify the bearer session with Supabase Auth and derive actor/client IDs from the verified session; never accept these IDs or role from the request body.
+- Supabase's 30 October 2026 Data API change requires explicit grants for new public tables. The PM-12 draft includes explicit authenticated SELECT and service-role DML grants, which satisfy the required table-visibility grants without granting anon or browser writes. The connector does not expose the project's dashboard-level Data API setting, so no global exposure setting was changed or claimed verified. See https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically.
+- The three composite parent unique keys (client_profiles(id,user_id), service_requests(id,client_id), projects(id,client_id)) support database-enforced same-owner foreign keys. The unique projects.service_request_id key guarantees one project per request. These are intentional integrity indexes, not candidates for removal. The additional projects(client_id,updated_at DESC) index complements the existing projects(client_id) index for ordered client project reads.
+- ON DELETE RESTRICT on request/project history and project-document links intentionally prevents deleting records with audit history or linked documents. The application should archive/close rather than hard-delete business records; a future admin cleanup workflow must explicitly unlink eligible documents only where policy permits.
+
+### Fresh production advisors (baseline only)
+
+- **Security:** 5 INFO findings for server-only RLS/no-policy tables (api_rate_limits, email_delivery_events, email_outbox, portal_invitations, service_agreements); 4 WARN findings for existing authenticated-callable SECURITY DEFINER helpers (commission_payment_is_settled, get_current_affiliate_id, get_current_client_id, is_admin); 1 WARN for leaked-password protection disabled. No new PM-12 objects exist in production, so these are baseline findings, not PM-12 findings. The helper warnings remain documented/intentional; do not blanket-revoke them. Leaked-password protection remains unavailable on the current Free plan; no upgrade attempted.
+- **Performance:** 64 INFO unused-index findings and 23 WARN multiple-permissive-policy findings; no unindexed-FK finding returned. These are existing low-traffic/baseline findings. Do not drop indexes or consolidate policies without query/behaviour equivalence tests.
+- No isolated Supabase branch was created because branch compute may incur cost and the user has not approved a paid resource. The actual PM-12 tables/policies cannot be exercised against production until a separately approved migration exists. The disposable PostgreSQL suite remains the evidence for the draft's synthetic RLS model, not a substitute for production execution tests.
+
+**Disposition:** read-only Supabase-specific review is complete. No production schema, data, grants, RLS, Auth, Storage, migration history, backup, merge or deployment changed. PM-12 remains a draft review artifact. Application source implementation and production migration are separate approval gates.
