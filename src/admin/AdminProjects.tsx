@@ -294,7 +294,9 @@ export function AdminProjects() {
                     <Button size="sm" variant="secondary" onClick={() => updateRequest(request.id, 'under_review')}>Start review</Button>
                     <Button size="sm" variant="secondary" onClick={() => updateRequest(request.id, 'needs_information', 'Please provide the additional information needed to scope this request.')}>Request information</Button>
                     <Button size="sm" variant="secondary" onClick={() => updateRequest(request.id, 'proposal_preparation')}>Prepare proposal</Button>
-                    <Button size="sm" variant="primary" onClick={() => updateRequest(request.id, 'awaiting_approval')}>Send for approval</Button>
+                    {['under_review', 'proposal_preparation'].includes(request.status) && (
+                      <Button size="sm" variant="primary" onClick={() => updateRequest(request.id, 'awaiting_approval')}>Send for approval</Button>
+                    )}
                   </div>
                 )}
                 {request.status === 'awaiting_approval' && (
