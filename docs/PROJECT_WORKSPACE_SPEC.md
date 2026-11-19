@@ -456,7 +456,7 @@ Do not add invoice-item project links, alter payment/tax logic, add a bucket, ch
 
 The first schema draft implements the approved Phase 2 data contract: service requests and append-only request events; additive project origin/request/service/priority/assignee fields; weighted milestones; client-visible/internal project messages; append-only project activity; same-client project/document linkage; Revisions stage alignment; and an atomic, retry-safe approval function restricted to the server service role.
 
-The SQL enables RLS on every new public table. Authenticated users receive SELECT only, scoped by current admin or client ownership and visibility. No anon access or direct browser write grants are introduced. The existing project, document, invoice, payment, CRM, Storage bucket and Auth models are otherwise preserved.
+The SQL uses composite foreign keys to bind the requesting Auth user to the client profile, the originating request to the same client's project, and a linked document to the same client's project. It enables RLS on every new public table. Authenticated users receive SELECT only, scoped by current admin or client ownership and visibility. No anon access or direct browser write grants are introduced. The existing project, document, invoice, payment, CRM, Storage bucket and Auth models are otherwise preserved.
 
 **Not done:** the SQL has not been executed, tested against a disposable database, applied to Supabase, merged or deployed. It is a review artifact, not a formal timestamped migration. Formal migration generation remains blocked by the owner's deferred legacy migration-history repair decision and must use `supabase migration new` when that gate is separately resolved.
 
