@@ -2,6 +2,7 @@ name: PM-12 isolated SQL validation
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     branches: [main]
     paths:
       - "supabase/production-rollout/pm_12_unified_project_workspace_schema.sql"
