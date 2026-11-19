@@ -99,22 +99,12 @@ export function PortalServices() {
   const [sectionFilter, setSectionFilter] = useState<'all' | 'design' | 'management'>('all');
 
   const [selected, setSelected] = useState<ServiceChoice | null>(null);
-  const [fullName, setFullName] = useState('');
-  const [businessName, setBusinessName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [requirements, setRequirements] = useState('');
+  const [requestKey, setRequestKey] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
-
-  useEffect(() => {
-    setFullName(user?.fullName || '');
-    setBusinessName(user?.businessName || '');
-    setEmail(user?.email || '');
-    setPhone(user?.phone || '');
-  }, [user]);
 
   const loadPackages = useCallback(async () => {
     try {
@@ -160,6 +150,7 @@ export function PortalServices() {
     setSubmitError(null);
     setRequirements('');
     setWebsiteUrl('');
+    setRequestKey(crypto.randomUUID());
   };
 
   const closeModal = () => {
@@ -169,46 +160,39 @@ export function PortalServices() {
     setSubmitted(false);
     setRequirements('');
     setWebsiteUrl('');
+    setRequestKey('');
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selected || isSubmitting) return;
-    if (!fullName.trim() || !email.trim() || !phone.trim() || requirements.trim().length < 10) {
-      setSubmitError(
-        'Please complete your contact details and provide at least 10 characters about what you need.'
-      );
+    if (!token) {
+      setSubmitError('Your session has expired. Sign in again before submitting a request.');
+      return;
+    }
+    if (requirements.trim().length < 10) {
+      setSubmitError('Please provide at least 10 characters describing what you need.');
       return;
     }
     try {
       setIsSubmitting(true);
       setSubmitError(null);
-      const endpoint =
-        selected.kind === 'design' ? '/api/design-leads' : '/api/management-leads';
-      const response = await fetch(endpoint, {
+      const response = await fetch('/api/portal/service-requests', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          fullName: fullName.trim(),
-          businessName: businessName.trim() || undefined,
-          email: email.trim(),
-          phone: phone.trim(),
-          requestedService: selected.name,
-          websiteUrl: websiteUrl.trim() || undefined,
-          requirements: requirements.trim(),
-          preferredContactMethod: 'Email',
-          sourcePage: '/portal/services',
-          idempotencyKey: `portal-service-${selected.id}-${Date.now()}`,
+          serviceKey: selected.id,
+          serviceName: selected.name,
+          serviceCategory: selected.kind,
+          title: selected.name,
+          brief: requirements.trim(),
+          answers: { websiteOrDomain: websiteUrl.trim() || null, requirements: requirements.trim() },
+          idempotencyKey: requestKey,
         }),
       });
       const json = await response.json().catch(() => ({}));
       if (!response.ok || !json.success) {
-        throw new Error(
-          json.error || 'We could not submit your service request. Please try again.'
-        );
+        throw new Error(json.error || 'We could not submit your service request. Please try again.');
       }
       setSubmitted(true);
     } catch (error: any) {
@@ -411,7 +395,7 @@ export function PortalServices() {
               Request received
             </h4>
             <p className="text-xs text-[var(--portal-text-secondary)] max-w-sm leading-relaxed">
-              Thank you. AVIO CLOUD will review your request and follow up using your account contact details.
+              Your request is now listed in Projects as awaiting review. AVIO CLOUD will follow up using the contact details saved to your account.
             </p>
             <div className="pt-2">
               <Button variant="primary" onClick={closeModal}>
@@ -423,42 +407,16 @@ export function PortalServices() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             {submitError && <ErrorBanner message={submitError} />}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <Field label="Full name" htmlFor="service-req-name" required>
-                <Input
-                  id="service-req-name"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                />
-              </Field>
-              <Field label="Business name" htmlFor="service-req-business">
-                <Input
-                  id="service-req-business"
-                  value={businessName}
-                  onChange={(e) => setBusinessName(e.target.value)}
-                />
-              </Field>
-              <Field label="Email" htmlFor="service-req-email" required>
-                <Input
-                  id="service-req-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </Field>
-              <Field label="Phone / WhatsApp" htmlFor="service-req-phone" required>
-                <Input
-                  id="service-req-phone"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                />
-              </Field>
+            <div className="rounded-xl border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] px-3.5 py-3">
+              <p className="text-xs font-medium text-[var(--portal-text)]">Submitting as {user?.businessName || user?.fullName || 'your client account'}</p>
+              <p className="text-[11px] text-[var(--portal-text-muted)] mt-1">
+                We will use the contact details already saved to your account.
+              </p>
             </div>
 
-            <Field label="Current website (optional)" htmlFor="service-req-website">
+            <Field
+              label={selected?.kind === 'management' ? 'Website, domain or service to manage (optional)' : 'Existing website or reference (optional)'}
+              htmlFor="service-req-website">
               <Input
                 id="service-req-website"
                 value={websiteUrl}
@@ -468,7 +426,7 @@ export function PortalServices() {
             </Field>
 
             <Field
-              label="What do you need?"
+              label={selected?.kind === 'management' ? 'What support do you need?' : selected?.id === 'business-websites' ? 'What should the website help you achieve?' : selected?.id === 'dashboards-systems' ? 'Which business process should the system improve?' : 'Describe the digital solution you need'}
               htmlFor="service-req-requirements"
               required
               hint="Minimum 10 characters"
@@ -481,7 +439,7 @@ export function PortalServices() {
                 rows={4}
                 value={requirements}
                 onChange={(e) => setRequirements(e.target.value)}
-                placeholder="Tell us what you want to achieve, key features, or current challenges."
+                placeholder={selected?.kind === 'management' ? 'Describe the updates, maintenance or support you need.' : selected?.id === 'dashboards-systems' ? 'Describe the current process, users and key steps you want to improve.' : 'Tell us about your business, goals, audience and required functionality.'}
               />
             </Field>
 
