@@ -400,13 +400,14 @@ Board must distinguish requests awaiting approval from approved delivery project
 - POST /api/portal/service-requests: accepts service key/package, title, validated answers and idempotency key only. Derive client_id and requested_by from the verified session.
 - GET /api/portal/service-requests and GET /api/portal/service-requests/:id: own requests only.
 - POST /api/portal/service-requests/:id/events: client-visible clarification/reply only; never accept internal visibility.
+- POST /api/portal/service-requests/:id/decision: client approve/decline only when status is awaiting_approval. Client approval creates the single linked project in the same transaction; decline preserves request history.
 - Preserve GET /api/portal/projects response compatibility while adding request records or a dedicated workspace response.
 - Project message/milestone reads and client-visible message creation are scoped by project ownership. Existing deliverable approval/feedback routes remain compatible.
 
 **Admin routes — all require verified portal auth and current admin role**
 - GET /api/portal/admin/projects and a request-queue endpoint for all requests.
 - POST /api/portal/admin/projects: manual project creation for an existing client profile only.
-- Admin request status/assignment/clarification endpoints and an approval endpoint that transactionally creates or returns the single linked project.
+- Admin request status/assignment/clarification and proposal-preparation endpoints. Admin may record a client decision received outside the portal (for example, WhatsApp) with an auditable reason; it must call the same idempotent transaction used by the client decision endpoint.
 - Project update/stage/priority/assignee, milestone management, project messages, internal notes, deliverables and activity endpoints.
 - Never trust submitted client IDs, actor IDs, roles, sender IDs, status transitions or visibility flags. Resolve server-side and validate parent-child ownership.
 
