@@ -1,10 +1,11 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.4 — PR #53 merged and production deployed; settings navigation consolidated  
-**Audit snapshot:** 19 November 2026 (South Africa, Africa/Johannesburg)  
+**Version:** 3.5 — PM-12 schema live; project-workspace app remains in draft review; 19 Nov readiness refresh  
+**Audit snapshot:** 19 November 2026 (South Africa, Africa/Johannesburg; PM-12 refresh at 12:20 SAST)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
+**Current main HEAD at readiness refresh:** `27895e81423067d184f9df188c75addd0b976530` (documentation-only commit after PR #53)  
 **Application code baseline at PM-05 audit:** `fe612be30d683cbf50ff1d1591cdf09e2f5471df`  
 **Repository HEAD at PM-06 audit:** `a81f52d2f33234e2eb01db486948abf6b5fcd7b6` (documentation-only commit after the application code baseline)  
 **Repository HEAD at PM-07 audit:** `c18759aab2eba43567c41b40bf065759c02e1fde` (documentation-only PM-06 merge)  
@@ -15,7 +16,7 @@
 **PR #52 head:** `9321fd2a9825623f4b27aa55476fadf136af9c51` (CI run #230 passed)  
 **Supabase project:** `pplamrgldcnslslmhdoo` (Avio Cloud, eu-north-1)  
 **Vercel project:** `aviocloud` (Hobby plan)  
-**Status:** PRs #44–#50 are merged. PR #52 contains the portal remediation and authentication-page design consolidation; exact-head CI #226 passed on `17ca26804a1f3c1b8447a508fe79a0f0f94a8cb8`. PR #52 was squash-merged as `b56b976261bfd90a97a4e6ef90e9d106bb704057` after exact-head CI #230 passed. Owner authorised one preview for review and subsequently authorised production deployment. Preview `dpl_8apHgRLfA1kTFjzX2dJTWsBEpw8W` was READY. Production deployment `dpl_73wjgfqyq7BVBFUomhHPaW2e7asD` from merged application commit `b56b976261bfd90a97a4e6ef90e9d106bb704057` is now READY and assigned `www.aviocloud.space`, `aviocloud.space` (redirects to www), and `aviocloud.vercel.app`. The temporary Ignored Build Step override (`exit 1`) was restored to `exit 0` immediately after deployment creation. Git auto-deploy remains disabled. Initial runtime error/fatal/warning scan found no logs; real browser and end-to-end functional verification remains outstanding. `vercel.json` Git deployment automation remains disabled. The live 0001–0013 history repair remains deferred and must not be attempted until re-authorised. PM-08/09 remain applied and verified. Backup work remains paused; the encrypted backup/restore job is skipped and no backup was performed. Secret values were not read or decrypted. No production SQL, payment, customer email or invitation was initiated.
+**Status:** PRs #44–#50 are merged. PR #52 and PR #53 are merged and deployed; the latest READY production deployment is `dpl_DAfnStKCZ16y3ANWsdadKpdafX4N` from application commit `707740709bf58d624ea8e460f4a599acce5c88af`, with all three production aliases verified. The live Supabase ledger now contains PM-12 migration `20261119045019`; the five PM-12 tables and project/document association fields are present, but the PM-12 tables, projects and client documents currently contain zero rows. PM-12 application work remains in open draft PR #57 (head `93f829fbf20f321f90cfb714d2acc06cab63d43f`), not merged or deployed. PR #54 and #55 remain open drafts; PR #56 is closed. The latest read-only audit found no Supabase health lints, no Vercel runtime errors in the last 30 minutes, and successful aggregate Resend delivery checks. PM-12 source review identified non-atomic multi-step writes, a client-visible progress side channel from internal milestones, a concurrent status-transition race and missing route-level tests; see §17 and PR #57 review. Vercel remains Hobby and Supabase Free. No upgrades, backups, deployment, production SQL/migration, payments or customer emails were performed in this audit. Legacy 0001–0013 migration-history repair remains deferred. Secret values were not read or decrypted.
 
 > **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
 
@@ -1699,4 +1700,81 @@ For each task:
 - `https://www.aviocloud.space` returned HTTP 200 and the expected application HTML. Deployment-scoped runtime error/fatal/warning scan returned no records. This is not a browser-level verification of authenticated portal interactions.
 - No Supabase/database changes, payments, customer emails/invitations, or backup/restore operations were performed.
 
-*End of AVIO CLOUD Project Master v3.4.*
+---
+
+## 17. PM-12 live schema verification and readiness refresh — 19 November 2026
+
+### 17.1 Scope and safety
+
+This refresh used read-only GitHub, Supabase metadata/advisor, Vercel deployment/runtime and Resend domain/webhook/aggregate-metrics tools. It did not execute production SQL, apply or repair migrations, read or decrypt secrets, create a backup, send an email, initiate a payment, change provider configuration, merge a PR or deploy. No application source was changed in this audit.
+
+### 17.2 Current source and release state
+
+- Current main at this refresh: 27895e81423067d184f9df188c75addd0b976530.
+- Latest production deployment: dpl_DAfnStKCZ16y3ANWsdadKpdafX4N, READY, from 707740709bf58d624ea8e460f4a599acce5c88af. www.aviocloud.space, aviocloud.space and aviocloud.vercel.app are verified production aliases. Git auto-deploy remains disabled.
+- PR #57 (feat/pm12-project-workspace-app) remains a draft, unmerged and undeployed; head 93f829fbf20f321f90cfb714d2acc06cab63d43f. Its application routes require the PM-12 schema. Exact-head CI run #277 and isolated PostgreSQL validation run #41 passed. The backup workflow run #77 passed syntax validation; the encrypted backup/restore job was skipped, so no backup was created.
+- PR #54 (workspace specification) and PR #55 (schema review) remain drafts. PR #56 is closed and unmerged. PR #1 and #2 remain open drafts, each 187 commits behind current main; do not merge them without rebase/review and resolution of Vercel Hobby commercial-use eligibility.
+- A review comment was submitted on PR #57 identifying the release-blocking code and documentation issues below. Keep the PR in draft until they are addressed.
+
+### 17.3 Supabase live metadata
+
+- Project pplamrgldcnslslmhdoo is ACTIVE_HEALTHY, PostgreSQL 17.11.0.003.
+- The remote migration ledger contains 20261119045019 / pm_12_unified_project_workspace. The PM-12 objects are present: service_requests, service_request_events, project_milestones, project_messages and project_activity. The live projects table has the PM-12 origin/request/priority/assignment fields, and client_documents.project_id exists with the same-client association constraint.
+- The five PM-12 tables, projects and client_documents currently report zero rows. This is consistent with no existing project/document/request activity being migrated by PM-12.
+- The PR #57 description is stale: it says the migration has NOT been applied and the branch does not formalize it, while the live ledger records PM-12 and the PR branch contains a timestamped migration file whose header says it was applied. Reconcile the PR description and handoff; do not replay or reapply the production migration.
+- Security advisor: 5 RLS-enabled/no-policy INFO notices (the previously reviewed server-only tables), 4 authenticated SECURITY DEFINER helper warnings (previously reviewed caller-bound helpers), and 1 leaked-password-protection warning. No new PM-12 no-policy warning appeared. Leaked-password protection remains a Free-plan limitation; no upgrade or workaround was attempted.
+- Performance advisor: 5 unindexed foreign-key INFO findings introduced by PM-12 (project_milestones.created_by, project_milestones.updated_by, projects(service_request_id, client_id), service_requests(client_id, requested_by), and service_requests.requested_by); 74 unused-index notices; 23 multiple-permissive-policy warnings. Do not drop unused indexes or consolidate policies based on this low-traffic snapshot. Review the five new FK indexes before meaningful workspace volume.
+- Health advisor: zero lints.
+- This refresh used metadata/advisor tools only; it did not query end-user records or directly re-inspect every live policy/grant definition. The PM-12 migration artifact defines authenticated SELECT-only access, service-role mutations and a service-role-only SECURITY INVOKER approval function; production object presence and advisor state were verified.
+
+### 17.4 PM-12 application code review — PR #57
+
+The new route module uses the existing requirePortalAuth, requireActiveClientAuth and requireAdminAuth guards. In main, the token is verified through Supabase Auth, the authoritative profile is resolved from database roles, and client/admin guards apply shared rate limits. The PM-12 client endpoints scope requests/projects/messages by the authenticated client profile; admin endpoints require the active admin role. The routes use the server-side Supabase admin client, so ownership and visibility filters in these handlers are security-critical.
+
+Findings to resolve before merge:
+
+1. **Non-atomic multi-step writes:** request status changes are committed before request-event inserts; manual project creation is committed before project-activity insertion; client/admin messages are committed before activity insertion; milestone writes are separate from activity writes. A second write failure can leave an incomplete audit trail or return HTTP 500 after the first write has committed, causing duplicate project/message retries. Milestone routes currently ignore activity-insert errors. Use transactional database operations or carefully designed idempotent/compensating flows. Any required new production SQL needs separate explicit authorization.
+2. **Concurrent status-transition race:** the admin request handler reads and validates the current status, then updates by request ID only. It does not compare the stored status with the status it validated. Concurrent administrators can overwrite each other and write inaccurate from_status events. Use compare-and-swap or a transaction/row lock.
+3. **Internal milestone progress side channel:** client mapping filters hidden milestones for display but calculates progressPercent from all milestones first. Internal milestone completion can therefore influence the percentage visible to the client. Calculate client progress only from client-visible milestones.
+4. **Client activity author mapping:** the client-facing activity mapper omits actor_role, while the subsequent updates mapper reads it to populate author; the client timeline can receive an undefined author.
+5. **Missing app-route regression coverage:** PR #57 adds no dedicated PM-12 route tests. Existing CI passed, but that does not prove client A/client B isolation, internal-note filtering, role denial, status concurrency, idempotent retries or failure-after-first-write behaviour. Add targeted API/service tests.
+6. **Unbounded workspace reads:** the admin workspace query loads all service requests, projects and nested event/message/activity/deliverable/milestone rows without pagination or per-parent bounds. This is acceptable only while volumes remain small; add pagination/limits before the CRM/project workspace grows.
+
+### 17.5 Security, payments, affiliate, CRM and documents
+
+- **Authentication/access:** the current main guards verify Supabase tokens and database-backed roles. PM-12 route registration reuses those guards. PM-12 tables have RLS enabled and did not add new no-policy advisor notices. Cross-client and internal-note behaviour still needs controlled route tests.
+- **Paystack:** source review confirms production HMAC-SHA512 webhook validation, fresh provider-side verification, invoice/session ownership binding, amount/currency checks, idempotent atomic settlement and non-blocking payment-confirmation email queuing. Production environment inventory (decryption disabled) shows PAYSTACK_PUBLIC_KEY and PAYSTACK_SECRET_KEY names present. The actual key mode remains unknown because no key prefix/value was read. PAYSTACK_WEBHOOK_SECRET is not separately listed; source falls back to the Paystack secret key for webhook HMAC. No transaction, refund or payout was initiated.
+- **Affiliate:** the previously reviewed Supabase source-of-truth, approval gating, attribution uniqueness, commission reversal and atomic EFT payout controls remain in main; no affiliate code changed in PR #53 or this refresh. Real attribution/payout lifecycle testing remains outstanding.
+- **CRM:** existing CRM pipeline and follow-up source was not changed by PR #53. PM-12 service requests remain a separate client-owned workflow, not prospect leads. No CRM record was created or modified.
+- **Client portal:** PR #52/#53 fixes are deployed, but authenticated browser verification remains outstanding. PM-12 application routes/UI are still only in PR #57 and are not in production. The live PM-12 schema is additive and currently empty.
+- **Documents:** the existing private contracts-and-documents bucket and metadata path remain the approved document store. PM-12 adds a same-client project/document foreign key; no file upload, bucket or storage policy change occurred. Managed Supabase Storage runtime patch level remains unverified.
+
+### 17.6 Resend and email outbox
+
+- aviocloud.space is verified in Resend and sending is enabled.
+- The configured webhook https://www.aviocloud.space/api/webhooks/resend is enabled for email.delivered, email.bounced, email.complained and email.delivery_delayed.
+- The five available webhook events all show email.delivered with successful webhook delivery.
+- Aggregate metrics for 16–19 November 2026: 5 sent, 5 delivered, 0 bounced, 0 complained, 0 failed and 0 delayed.
+- Supabase metadata reports 3 email-outbox rows and 5 delivery-event rows. The source review still requires controlled stale-worker overlap, retry exhaustion and terminal-failure visibility tests. No email was sent by this audit.
+
+### 17.7 Vercel and environment metadata
+
+- Vercel project aviocloud remains on Hobby. Latest production deployment and aliases are READY/verified as listed above.
+- Runtime error clusters and warning/error logs returned no records for the last 30 minutes. A one-hour runtime-log query was rejected by Hobby retention; the 30-minute retry succeeded. This is not browser or end-to-end proof.
+- Environment inventory was read with decryption disabled. Relevant key names are configured for production only; no preview-target variables were listed. No values were read. EMAIL_SMOKE_TEST_TOKEN remains intentionally blank pending provider-side deletion support.
+- The ENCRYPTION_SECRET metadata comment still claims a copy in Supabase Vault, conflicting with the owner direction that keys remain only in Vercel. The comment is unverified. No Vault query or secret access was performed; owner clarification is required before any secret-store action.
+
+### 17.8 Launch blockers and next actions
+
+1. Keep PR #57 in draft until the non-atomic writes, transition race, internal-progress side channel, author mapping and route-test gaps are resolved; reconcile its migration status text.
+2. Add pagination/bounds to the admin workspace before the project/event history grows.
+3. Run authenticated browser and end-to-end tests for client, admin and affiliate portals using controlled test identities and no customer side effects.
+4. Complete Paystack test-mode initialization, embedded checkout, webhook, duplicate/concurrent settlement and failure-path tests. Do not use live transactions.
+5. Complete affiliate attribution, commission, reversal and EFT payout tests using controlled test data; do not issue a real payout.
+6. Complete Resend outbox stale-lease, overlapping worker, retry exhaustion and delivery-event failure tests without sending to real customers.
+7. Verify the managed Supabase Storage runtime patch level through provider-supported metadata when available.
+8. Keep backups paused, no plan upgrades, no production deployment, no secret-store changes and no migration-history repair. The 0001–0013 repair remains deferred and does not block safe code-only work.
+
+*No production SQL/migration, deployment, backup, payment, customer email or invitation was performed in this refresh.*
+
+*End of AVIO CLOUD Project Master v3.5.*
