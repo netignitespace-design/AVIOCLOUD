@@ -1,7 +1,7 @@
 # AVIO CLOUD — Unified Client Project Workspace Specification
 
 **Document ID:** AVIO-PRJ-001  
-**Status:** Approved product direction; architecture audit completed in part; implementation not started  
+**Status:** Approved product direction; Phase 1 read-only source/schema/security audit complete; final data/API contract documented; implementation not started  
 **Prepared:** 19 November 2026  
 **Related source of truth:** Project Master
 
@@ -314,3 +314,135 @@ Board must distinguish requests awaiting approval from approved delivery project
 - Vercel Git auto-deploy remains disabled; no production deployment is authorised by this specification.
 
 *End of AVIO-PRJ-001.*
+
+
+## 13. Phase 1 audit completion and final data/API contract (19 November 2026)
+
+**Status: PHASE 1 COMPLETE — READ ONLY.** This section supersedes earlier statements that the project-specific RLS, storage, function, index and trigger review remains outstanding. It does not claim an application-wide security audit or browser verification.
+
+**Audit baseline**
+- GitHub main: 27895e81423067d184f9df188c75addd0b976530.
+- Supabase project: pplamrgldcnslslmhdoo, PostgreSQL 17.11.0.003, ACTIVE_HEALTHY.
+- Live migration ledger: 14 records, including PM-08 and PM-09. Legacy migration-history repair remains deferred by the owner.
+- Current counts: projects=0, project_deliverables=0, management_leads=1, support_tickets=0.
+- No application code, database schema/data, RLS, grants, storage, Auth, provider settings, Git refs or deployments were changed.
+
+### 13.1 Confirmed source and workflow findings
+
+1. PortalServices pre-fills name, business, email and phone from the signed-in profile, but still requires the user to submit those generic fields.
+2. The form sends a Bearer token to public POST /api/design-leads or /api/management-leads. These handlers do not run portal authentication middleware or resolve the token to a client profile. They are public lead-capture handlers, not authenticated client-request APIs.
+3. Both handlers persist into management_leads, which has converted_client_id but no owning client_id. The request becomes a CRM lead, not a client-owned request or project.
+4. The design endpoint's idempotency cache is process-local and expires after ten minutes. The management endpoint ignores the idempotency key sent by the form.
+5. The identity resolver distinguishes the client-profile UUID (clientId) from the Supabase Auth UUID (authUserId). New endpoints must derive both from the verified server session; never accept either from the request body.
+6. convert_lead_to_client_atomic is a CRM prospect-conversion operation: it reuses/creates a client profile, marks the lead won, records stage history and syncs affiliate referral state. It does not create a project or service request. Its EXECUTE ACL is postgres/service_role only. Do not reuse it for an already-authenticated client's service request.
+7. Client project GET and deliverable approval/feedback routes exist. Admin Projects has an authenticated admin-only GET list. No project create/update/stage/milestone/message APIs were found.
+8. Admin Projects currently lists projects and follow-ups, with no manual project-creation or project-management controls. Client Projects has no request queue.
+9. The client mapper reads category, milestones and updates from legacy projects.metadata and falls back to hard-coded stage percentages. The admin mapper reads category, progress_percent, estimated_completion, milestones, deliverables and updates as if they were live columns; they are not columns in projects. One canonical project DTO/mapper is required.
+10. The database stage check allows Planning, Design, Development, Client Review, Testing, Launch, Completed and On Hold. The frontend pipeline also includes Revisions. Align the database constraint and stage vocabulary before enabling that transition.
+
+### 13.2 Confirmed database, access and storage findings
+
+- projects columns: id, client_id, title, description, stage, start_date, target_delivery_date, completed_at, budget_cents, metadata, created_at, updated_at. client_id references client_profiles(id).
+- project_deliverables is relational and references projects(id); it contains title, description, type, status, preview URL, feedback, approval metadata, due date and sort order.
+- No service_requests, service_request_events, project_milestones, project_messages or project_activity table exists in the live public schema.
+- crm_followups.project_id already exists and is indexed. Reuse it.
+- client_documents is client-linked and visibility-controlled, but has no project_id. invoice_items has no project_id; invoices belong to clients. Do not change invoice/payment/tax logic in the first workspace migration.
+- RLS is enabled on projects, deliverables, client profiles, documents and CRM leads. Project policies allow admin management and client SELECT by get_current_client_id(). Deliverable policies allow admin management, client SELECT and constrained feedback status transitions.
+- authenticated has SELECT grants on projects and deliverables, not direct INSERT/UPDATE/DELETE grants. Existing writes use the server-side privileged client. Since service-role access bypasses RLS, every new API must explicitly validate role, owner, parent record and allowed fields before privileged writes.
+- Client-document metadata SELECT is limited to admins or the owning client when is_visible_to_client=true. The private contracts-and-documents bucket has a read policy that also checks matching metadata, client folder and authenticated client profile. Reuse it; do not create another bucket.
+- Current buckets: branding-assets (public brand assets), contracts-and-documents (private client documents), ticket-attachments (private support attachments).
+- Five RLS/no-policy tables reported by the security advisor have no anon/authenticated table grants in the inspected grant snapshot; they are server-only by grants.
+- Security advisor snapshot: five server-only RLS/no-policy INFO findings; four authenticated SECURITY DEFINER helper warnings; leaked-password protection disabled. No SECURITY DEFINER view finding and no anon-executable SECURITY DEFINER function were reported. Both public settings views use security_invoker=true; get_effective_tax_policy(date) is executable by postgres/service_role only. The four authenticated helpers have pinned search paths and caller-bound semantics; do not blanket-revoke them.
+- Performance advisor snapshot: 64 unused-index INFO findings and 23 multiple-permissive-policy WARN findings. The PM-09 uploaded-by FK index exists; no unindexed-FK finding was returned. Do not remove indexes or consolidate policies without workload evidence and regression tests.
+
+### 13.3 Final proposed relational contract (not migration SQL)
+
+**A. service_requests**
+- id UUID primary key; client_id UUID not null referencing client_profiles(id); requested_by UUID not null referencing auth.users(id).
+- service_key and service-name snapshot; optional service_package_id for catalogue-backed management plans.
+- title, brief, validated answers JSONB and answers_schema_version.
+- status constrained to submitted, under_review, needs_information, proposal_preparation, awaiting_approval, approved, declined or cancelled.
+- Optional assigned_admin_id referencing admin_users(id), proposal/document reference if safely reusable, submitted/reviewed/decision timestamps.
+- idempotency_key required and unique on (client_id, idempotency_key).
+- Do not duplicate name, email, phone or business name; display them from the authenticated profile.
+- Do not create a CRM lead by default. Link an existing CRM record only when a genuine relationship exists.
+
+**B. service_request_events**
+- Append-only request status, clarification, client response and internal-note history.
+- Fields: request ID, event type, from/to status, actor Auth UUID/role, body, visibility (client_visible or internal), metadata and created timestamp.
+- Client reads only client-visible events for their own request. Admin reads all. Clients can append client-visible messages only; internal events are admin-only.
+
+**C. Existing projects — additive extension**
+- Preserve current project IDs and client_id.
+- Add origin (client_request or admin_created), nullable unique service_request_id FK, service category/key, priority and nullable admin assignee.
+- The unique service_request_id is the one-to-one idempotency link. Manual projects use origin=admin_created and no request link.
+- Keep delivery stage separate from request status. Add Revisions to the allowed stage vocabulary to match the existing UI; retain current On Hold and Completed behaviour.
+- Request approval and project creation must occur in one database transaction. Retried approvals return the same linked project.
+
+**D. project_milestones**
+- Relational milestones: project ID, title, description, status, due date, sort order, positive weight, client-visible flag, completed timestamp, creator/updater and timestamps.
+- Status: not_started, in_progress, blocked, completed.
+- Progress = completed milestone weights / all milestone weights, expressed as a percentage. With no milestones, return progressPercent=null and display “Progress not yet configured”; never fall back to stage-derived percentages.
+- Validate weight changes transactionally. Keep deliverables separate; a deliverable is an output for review, not a milestone.
+
+**E. project_messages and project_activity**
+- Messages are project-scoped, authored by verified Auth UUID and role, with body, timestamp and visibility (client_visible or internal). Clients can create/read only client-visible messages on their own project. Admin can read/write both. No client update/delete of historical messages.
+- Activity is append-only and records project creation, stage/priority/assignment changes, milestone changes, deliverable decisions and document events. Each event has actor, type, metadata, timestamp and client-visible flag. Client endpoints never return internal events.
+- Keep support tickets and ticket_messages separate.
+
+**F. Existing documents and finance**
+- Add nullable client_documents.project_id only with a composite ownership guarantee so document client_id must match the linked project's client. Keep current visibility, signed-URL checks, private bucket and path rules.
+- Defer invoice-line/project association to the finance phase. If introduced later, enforce invoice client and project client match at the database layer. No invoice/payment/tax schema or logic changes in the initial workspace migration.
+
+### 13.4 Proposed API contract
+
+**Client routes — all require verified Bearer session and active-client role**
+- POST /api/portal/service-requests: accepts service key/package, title, validated answers and idempotency key only. Derive client_id and requested_by from the verified session.
+- GET /api/portal/service-requests and GET /api/portal/service-requests/:id: own requests only.
+- POST /api/portal/service-requests/:id/events: client-visible clarification/reply only; never accept internal visibility.
+- Preserve GET /api/portal/projects response compatibility while adding request records or a dedicated workspace response.
+- Project message/milestone reads and client-visible message creation are scoped by project ownership. Existing deliverable approval/feedback routes remain compatible.
+
+**Admin routes — all require verified portal auth and current admin role**
+- GET /api/portal/admin/projects and a request-queue endpoint for all requests.
+- POST /api/portal/admin/projects: manual project creation for an existing client profile only.
+- Admin request status/assignment/clarification endpoints and an approval endpoint that transactionally creates or returns the single linked project.
+- Project update/stage/priority/assignee, milestone management, project messages, internal notes, deliverables and activity endpoints.
+- Never trust submitted client IDs, actor IDs, roles, sender IDs, status transitions or visibility flags. Resolve server-side and validate parent-child ownership.
+
+### 13.5 First migration scope and constraints
+
+Subject to separate schema-change approval, the first migration package should:
+1. Create service_requests and service_request_events.
+2. Add origin/request link, service classification, priority and admin assignee fields to projects; add unique request link and indexes.
+3. Create project_milestones, project_messages and project_activity.
+4. Add optional project link to client_documents with same-client enforcement.
+5. Align project stage constraint to include Revisions.
+6. Add RLS policies, explicit grants, indexes and constraints for every new/altered exposed table; verify client/admin access matrices and storage access.
+7. Preserve legacy projects.metadata reads until any existing legacy records are safely migrated and verified. The live project count was zero at this audit, but repeat preflight immediately before migration.
+
+Do not add invoice-item project links, alter payment/tax logic, add a bucket, change Auth, repair migration history or apply this migration as part of documentation work. Migration-history repair remains deferred and backups remain paused. Production migration requires separate owner approval of exact SQL and execution plan.
+
+### 13.6 Required verification matrix
+
+- Missing/invalid auth, inactive client and non-client role are rejected.
+- Client identity is derived from verified Auth session; spoofed client/user IDs are ignored or rejected.
+- Client A cannot list/read/update Client B requests, projects, milestones, messages, events, deliverables or files.
+- Admin-only routes deny client/affiliate accounts and accept only active authorised admins.
+- Same client + same idempotency key returns the same request; conflicting reuse is rejected.
+- Request status transitions are validated; approval is transactional and retry-safe, creating exactly one project.
+- Manual project creation accepts only an existing client profile and creates no duplicate client.
+- Client cannot create/read internal notes; internal content is absent from all client APIs, direct table reads and Storage metadata.
+- Milestone progress matches weighted completion; no milestones yields no fabricated percentage.
+- Revisions stage is accepted consistently by UI, API and database.
+- Client-visible messages/activity are scoped; internal activity remains admin-only.
+- Project/document client IDs must match; private Storage remains private and signed URLs are ownership/visibility checked.
+- Request submission creates no invoice, payment, service activation or CRM conversion.
+- Existing deliverable approval/feedback, CRM lead capture/conversion, support, invoice and payment regressions pass.
+- Exact-SHA typecheck, full regression suite, production build and authenticated browser smoke tests pass before release.
+
+### 13.7 Phase 1 exit and remaining gates
+
+**Phase 1 is complete** for the project workspace's current source, schema, project-related RLS/grants, functions, indexes, triggers and Storage access. The current code does not yet implement the requested workflow. No authenticated browser test was performed, and zero live project records means legacy data migration behaviour must still be preflighted.
+
+**Next gate:** owner must separately authorise the exact schema/migration work before Phase 2 implementation. Until then: documentation only; no source changes, migrations, database writes, merge or deployment.
