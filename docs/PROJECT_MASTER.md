@@ -1700,3 +1700,23 @@ For each task:
 - No Supabase/database changes, payments, customer emails/invitations, or backup/restore operations were performed.
 
 *End of AVIO CLOUD Project Master v3.4.*
+
+
+---
+
+## 18. PM-12 — Phase 2 schema implementation draft (19 November 2026)
+
+**Status: IMPLEMENTED AS REVIEW ARTIFACT IN AN ISOLATED BRANCH ONLY. NOT APPLIED TO SUPABASE.**
+
+- Branch: `feat/pm12-project-workspace-schema`, based on the observed `main` SHA `27895e81423067d184f9df188c75addd0b976530`.
+- Draft SQL: `supabase/production-rollout/pm_12_unified_project_workspace_schema.sql`.
+- Product specification: `docs/PROJECT_WORKSPACE_SPEC.md`.
+- The SQL adds client-owned service requests and append-only request events; additive project origin/request/priority/assignee fields; relational weighted milestones; project messages and activity; same-client document/project linkage; Revisions stage alignment; and a service-role-only, invoker-security atomic request-approval function.
+- New public tables have RLS enabled, authenticated SELECT-only grants, explicit admin/client visibility policies, no anon access and no browser-side write grants. Historical event/message/activity rows are protected against UPDATE/DELETE by a trigger. Project/document ownership is enforced by a composite foreign key.
+- Existing projects and documents are preserved; invoice/payment/tax/CRM conversion logic, Auth settings and Storage buckets are untouched.
+- This file is deliberately a review SQL artifact under `supabase/production-rollout`, not a numbered Supabase migration. The Supabase skill requires generating formal migration filenames with `supabase migration new`; the CLI/migration-history gate is not being run because legacy migration-history repair remains deferred. Formal migration generation must happen after that gate is explicitly re-authorised.
+- No application source code, live database schema/data, RLS, grants, Storage, Auth, provider settings, Vercel configuration, Git auto-deploy, backups, payments, customer emails/invitations, merge or deployment was changed.
+- No Strix scan was run; the owner asked to skip Strix for now.
+- **Validation status:** SQL was authored against the inspected live table definitions, constraints, identity helpers and RLS policies. It has not been executed against a disposable PostgreSQL instance or Supabase branch; syntax/runtime validation and advisor checks remain outstanding. The SQL is not approved for production execution.
+- **Next:** independent SQL review, disposable database validation, confirm project document FK deletion semantics, validate role grants/RLS with client A/client B/admin test identities, then prepare a formal migration only after the migration-ledger gate is resolved. Production application remains a separate approval.
+
