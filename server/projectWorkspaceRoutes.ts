@@ -340,7 +340,7 @@ export function registerProjectWorkspaceRoutes(
       const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
       const visibility = req.body?.visibility === 'internal' ? 'internal' : 'client_visible';
       if (!REQUEST_STATUSES.has(status) || status === 'approved' || note.length > 10000) return fail(res, 400, 'Choose a valid request status and note. Approval must use the atomic approval action.');
-      const { data: request, error: readError } = await supabase.from('service_requests').select('id, status')
+      const { data: request, error: readError } = await supabase.from('service_requests').select('id, status, assigned_admin_id')
         .eq('id', req.params.id).maybeSingle();
       if (readError) throw readError;
       if (!request) return fail(res, 404, 'Service request not found.');
@@ -379,6 +379,14 @@ export function registerProjectWorkspaceRoutes(
           actor_role: 'admin', body: note || null, visibility,
         });
         if (eventError) throw eventError;
+      }
+      if (req.body?.assignedAdminId !== undefined && (req.body.assignedAdminId || null) !== (request.assigned_admin_id || null)) {
+        const { error: assignmentEventError } = await supabase.from('service_request_events').insert({
+          request_id: request.id, event_type: 'internal_note', from_status: status, to_status: status,
+          actor_user_id: actorId, actor_role: 'admin', body: 'Request ownership updated.',
+          visibility: 'internal',
+        });
+        if (assignmentEventError) throw assignmentEventError;
       }
       return res.json({ success: true, request: updated });
     } catch (error: any) {
@@ -551,6 +559,12 @@ export function registerProjectWorkspaceRoutes(
         body, visibility: 'client_visible',
       }).select('*').single();
       if (error) throw error;
+      const { error: activityError } = await supabase.from('project_activity').insert({
+        project_id: project.id, actor_user_id: actorId, actor_role: 'client',
+        event_type: 'client_message', body: 'A client added a project message.',
+        visibility: 'client_visible', metadata: {},
+      });
+      if (activityError) throw activityError;
       return res.status(201).json({ success: true, message });
     } catch {
       return fail(res, 500, 'Unable to send your message.');
@@ -573,6 +587,13 @@ export function registerProjectWorkspaceRoutes(
         project_id: project.id, actor_user_id: actorId, actor_role: 'admin', body, visibility,
       }).select('*').single();
       if (error) throw error;
+      const { error: activityError } = await supabase.from('project_activity').insert({
+        project_id: project.id, actor_user_id: actorId, actor_role: 'admin',
+        event_type: visibility === 'internal' ? 'internal_note_added' : 'admin_message',
+        body: visibility === 'internal' ? 'An internal project note was added.' : 'AVIO CLOUD added a project update.',
+        visibility, metadata: {},
+      });
+      if (activityError) throw activityError;
       return res.status(201).json({ success: true, message });
     } catch {
       return fail(res, 500, 'Unable to send the project message.');
