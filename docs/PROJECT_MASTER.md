@@ -1749,3 +1749,45 @@ For each task:
 - No isolated Supabase branch was created because branch compute may incur cost and the user has not approved a paid resource. The actual PM-12 tables/policies cannot be exercised against production until a separately approved migration exists. The disposable PostgreSQL suite remains the evidence for the draft's synthetic RLS model, not a substitute for production execution tests.
 
 **Disposition:** read-only Supabase-specific review is complete. No production schema, data, grants, RLS, Auth, Storage, migration history, backup, merge or deployment changed. PM-12 remains a draft review artifact. Application source implementation and production migration are separate approval gates.
+
+
+## 18.2 PM-12 — Application implementation draft (19 November 2026)
+
+**Status: SOURCE IMPLEMENTATION COMMITTED TO A DRAFT PR; EXACT-HEAD CI PASSED; NOT MERGED, NOT DEPLOYED, AND NOT READY FOR PRODUCTION RELEASE.**
+
+- Working branch: `feat/pm12-project-workspace-app`.
+- Draft PR: [#57 — unified client service requests and project workspace](https://github.com/netignitespace-design/AVIOCLOUD/pull/57).
+- Base: `main` at `27895e81423067d184f9df188c75addd0b976530`.
+- Exact validated head at this record: `7312f3d361e6d4ce2a121399c3b868f6fc601270`.
+- PR #57 consolidates the PM-12 review SQL, specification and application changes. PR #54 and #55 remain separate open drafts and are not merged.
+
+### Source implementation
+
+- Added `server/projectWorkspaceRoutes.ts` and registered its routes from `server/portalRoutes.ts`.
+- Client service submission now posts to the authenticated `/api/portal/service-requests` endpoint, not the public design/management lead endpoints. The server derives the client profile and Auth user from the verified portal session, validates the design catalogue or active management package, and applies a per-client idempotency key.
+- Client Projects loads service requests and project records together. Requests are visibly distinct from approved projects; clients can respond to clarification requests and approve/decline proposals when the request is awaiting approval.
+- Project DTOs calculate progress from milestone weights. If no milestones exist, progress is returned as null and the UI says it is not yet configured. The client DTO filters internal messages/activity and omits internal assignment/priority metadata and actor UUIDs.
+- Project-scoped client discussion is available. Client message and request-event responses are reduced to client-safe fields.
+- Admin Projects now loads the unified request/project workspace and active client/admin directories. Admin can move requests through validated review stages, assign request/project owners, create projects for existing clients, update project stage/priority, add/update weighted milestones, send client-visible project updates, and create admin-only notes.
+- Request approval uses the PM-12 atomic `approve_service_request_and_create_project` RPC. The direct admin status endpoint rejects setting a request to approved; an admin-recorded external approval must use the auditable RPC route.
+- All privileged database operations remain server-side. The browser receives no service-role credential. Client routes derive the owner from the verified portal profile and explicitly scope reads/writes by that owner.
+- No public marketing pages, CRM prospect conversion, invoice/payment/tax logic, email/invitation workflows or Storage buckets were changed.
+
+### Exact-head validation evidence
+
+- **AVIO CLOUD CI run #44458012057** on `7312f3d361e6d4ce2a121399c3b868f6fc601270`: TypeScript validation passed; full existing regression suite passed; Vite production build passed.
+- **PM-12 isolated PostgreSQL run #44458012071** on the same SHA: disposable PostgreSQL 17 baseline fixture, SQL application, constraints/grants/RLS/idempotency assertions and concurrent approval retry test all passed.
+- **Backup workflow run #44458012326:** backup script and workflow validation passed; encrypted backup and restore drill was skipped. No backup was created.
+- The SQL tests validate the proposed schema against a synthetic fixture. They do not constitute a live Supabase migration or authenticated production RLS test.
+
+### Remaining release gates and known scope gaps
+
+1. PM-12 SQL is still a review artifact under `supabase/production-rollout`, not a numbered Supabase migration. The owner-deferred PM-02 migration-history gate remains unresolved. Do not run migration repair, push, up, reset, replay or direct migration-history writes. No PM-12 schema has been applied to production.
+2. The new application endpoints depend on PM-12 tables/columns/RPC. Deploying the application before the schema is formally packaged, separately authorised, applied and verified would break the new Services/Projects workflows.
+3. No authenticated browser smoke test has been run for client or admin accounts. CI build success does not verify portal rendering, Supabase joins, session behaviour or the end-to-end request lifecycle.
+4. No Vercel preview or production deployment was created for this branch. Git auto-deploy remains disabled. PR #57 is open and draft; nothing is merged.
+5. Project document linking is present in the schema proposal but no project-file UI workflow has been added. Invoice-line/project association remains deferred to a finance phase. Project notifications and realtime delivery are not implemented; the first iteration uses normal authenticated refreshes.
+6. Admin project owner assignment and milestone/message controls are implemented in source, but their authenticated live Supabase behaviour remains unverified until the migration exists and browser testing can be performed.
+7. The draft SQL has not been converted to a formal migration because the required migration-history gate remains deferred. Backups remain paused; no backup/restore was run. Strix remains skipped at the owner's request.
+
+**Release decision:** PM-12 application source and isolated tests are implemented on PR #57, but the feature is **not ready to deploy**. The blocking dependency is the formally authorised and applied database migration, followed by authenticated client/admin browser verification. No merge, production database change, deployment, backup, payment, customer email or invitation was performed in this work batch.
