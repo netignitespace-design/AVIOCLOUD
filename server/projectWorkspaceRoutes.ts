@@ -41,12 +41,41 @@ function progressFromMilestones(rows: any[]) {
   return Math.round((done / total) * 100);
 }
 function mapProject(row: any, includeInternal = false) {
-  const milestones = Array.isArray(row.project_milestones) ? row.project_milestones : [];
+  const milestoneRows = Array.isArray(row.project_milestones) ? row.project_milestones : [];
+  const milestones = milestoneRows
+    .filter((item: any) => includeInternal || item.client_visible === true)
+    .sort((a: any, b: any) => Number(a.sort_order || 0) - Number(b.sort_order || 0))
+    .map((item: any) => ({
+      id: item.id,
+      title: item.title,
+      description: item.description || '',
+      dueDate: item.due_date || '',
+      status: item.status === 'completed' ? 'completed' : item.status === 'in_progress' ? 'in_progress' : 'upcoming',
+      weight: Number(item.weight || 1),
+    }));
   const messages = (Array.isArray(row.project_messages) ? row.project_messages : [])
     .filter((item: any) => includeInternal || item.visibility === 'client_visible');
   const activity = (Array.isArray(row.project_activity) ? row.project_activity : [])
     .filter((item: any) => includeInternal || item.visibility === 'client_visible');
   const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
+  const deliverables = (Array.isArray(row.project_deliverables) ? row.project_deliverables : []).map((item: any) => ({
+    id: item.id,
+    title: item.title,
+    type: item.type || 'Deliverable',
+    previewUrl: item.preview_url || undefined,
+    status: item.status,
+    submittedAt: item.submitted_at || item.created_at || '',
+    approvedAt: item.approved_at || undefined,
+    feedback: item.feedback || undefined,
+  }));
+  const updates = activity.map((item: any) => ({
+    id: item.id,
+    date: item.created_at,
+    stage: row.stage,
+    title: String(item.event_type || 'Project update').replace(/_/g, ' '),
+    description: item.body || '',
+    author: item.actor_role === 'admin' ? 'AVIO CLOUD' : item.actor_role,
+  }));
   return {
     id: row.id,
     clientId: row.client_id,
@@ -58,13 +87,15 @@ function mapProject(row: any, includeInternal = false) {
     stage: row.stage,
     priority: row.priority || 'normal',
     assignedAdminId: row.assigned_admin_id || null,
-    startDate: row.start_date || null,
+    startDate: row.start_date || '',
+    estimatedCompletion: row.target_delivery_date || '',
     targetDeliveryDate: row.target_delivery_date || null,
     completedAt: row.completed_at || null,
-    progressPercent: progressFromMilestones(milestones),
+    progressPercent: progressFromMilestones(milestoneRows.filter((item: any) => includeInternal || item.client_visible === true)),
     progressConfigured: milestones.length > 0,
     milestones,
-    deliverables: Array.isArray(row.project_deliverables) ? row.project_deliverables : [],
+    deliverables,
+    updates,
     messages,
     activity,
     clientBusiness: row.client_profiles?.business_name || '',
