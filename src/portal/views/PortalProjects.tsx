@@ -36,6 +36,7 @@ export function PortalProjects() {
   const [projectMessages, setProjectMessages] = useState<any[]>([]);
   const [messageDraft, setMessageDraft] = useState('');
   const [isSendingMessage, setIsSendingMessage] = useState(false);
+  const [requestReplies, setRequestReplies] = useState<Record<string, string>>({});
   const [selectedProject, setSelectedProject] = useState<ClientProject | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -126,6 +127,24 @@ export function PortalProjects() {
   useEffect(() => {
     loadProjects();
   }, [loadProjects, reloadKey]);
+
+  const sendRequestReply = async (requestId: string) => {
+    if (!token || !requestReplies[requestId]?.trim()) return;
+    try {
+      const response = await fetch(`/api/portal/service-requests/${requestId}/events`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: requestReplies[requestId].trim() }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || !json.success) throw new Error(json.error || 'Unable to send your response.');
+      setRequestReplies((current) => ({ ...current, [requestId]: '' }));
+      setActionSuccessMessage('Your response has been sent to the AVIO CLOUD team.');
+      setReloadKey((key) => key + 1);
+    } catch (error: any) {
+      setActionErrorMessage(error.message || 'Unable to send your response.');
+    }
+  };
 
   const handleRequestDecision = async (requestId: string, decision: 'approve' | 'decline') => {
     if (!token) return;
@@ -357,6 +376,13 @@ export function PortalProjects() {
                 </div>
                 <p className="text-xs text-[var(--portal-text-secondary)] leading-relaxed line-clamp-3">{request.brief || 'Your request has been received.'}</p>
                 <p className="text-[11px] text-[var(--portal-text-muted)]">Submitted {request.submitted_at ? new Date(request.submitted_at).toLocaleDateString('en-ZA') : 'recently'}</p>
+                {request.status === 'needs_information' && (
+                  <div className="flex flex-col gap-2 pt-2 border-t border-[var(--portal-border)]">
+                    <p className="text-[11px] text-[var(--portal-text-muted)]">AVIO CLOUD needs additional information to continue.</p>
+                    <Textarea rows={3} maxLength={10000} value={requestReplies[request.id] || ''} onChange={(event) => setRequestReplies((current) => ({ ...current, [request.id]: event.target.value }))} placeholder="Add the information requested..." />
+                    <div className="flex justify-end"><Button size="sm" variant="primary" disabled={!(requestReplies[request.id] || '').trim()} onClick={() => sendRequestReply(request.id)}>Send response</Button></div>
+                  </div>
+                )}
                 {request.status === 'awaiting_approval' && (
                   <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--portal-border)]">
                     <Button size="sm" variant="secondary" disabled={isSubmittingAction} onClick={() => handleRequestDecision(request.id, 'decline')}>Decline proposal</Button>
