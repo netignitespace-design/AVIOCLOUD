@@ -243,6 +243,17 @@ export function AdminProjects() {
                   <Badge tone={request.status === 'approved' ? 'success' : request.status === 'declined' ? 'neutral' : 'warning'} size="sm">{String(request.status).replace(/_/g, ' ')}</Badge>
                 </div>
                 <p className="text-xs text-[var(--portal-text-secondary)] leading-relaxed">{request.brief || 'No additional brief supplied.'}</p>
+                {Array.isArray(request.service_request_events) && request.service_request_events.length > 0 && (
+                  <div className="rounded-lg bg-[var(--portal-surface-subtle)] px-3 py-2 flex flex-col gap-1">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--portal-text-muted)]">Request history</p>
+                    {request.service_request_events.slice(-3).map((event: any) => (
+                      <p key={event.id} className="text-[11px] text-[var(--portal-text-secondary)]">
+                        {event.body || String(event.event_type).replace(/_/g, ' ')}
+                        {event.visibility === 'internal' ? ' · Internal' : ''}
+                      </p>
+                    ))}
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--portal-border)]">
                   <Button size="sm" variant="secondary" onClick={() => updateRequest(request.id, 'under_review')}>Start review</Button>
                   <Button size="sm" variant="secondary" onClick={() => updateRequest(request.id, 'needs_information', 'Please provide the additional information needed to scope this request.')}>Request information</Button>
@@ -363,6 +374,16 @@ export function AdminProjects() {
                     </section>
                     <section className="flex flex-col gap-2">
                       <h4 className="text-xs font-semibold text-[var(--portal-text)]">Project communication</h4>
+                      {(proj.messages || []).slice(-5).map((message: any) => (
+                        <div key={message.id} className="rounded-lg border border-[var(--portal-border)] px-3 py-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-[var(--portal-text)]">{message.actor_role === 'admin' ? 'AVIO CLOUD' : 'Client'}</span>
+                            <Badge tone={message.visibility === 'internal' ? 'warning' : 'neutral'} size="sm">{message.visibility === 'internal' ? 'Internal' : 'Client-visible'}</Badge>
+                          </div>
+                          <p className="text-xs text-[var(--portal-text-secondary)] whitespace-pre-wrap mt-1">{message.body}</p>
+                        </div>
+                      ))}
+
                       <div className="flex items-center gap-2">
                         <select aria-label="Message visibility" className="text-xs rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] px-2 py-1.5" value={messageVisibility} onChange={(event) => setMessageVisibility(event.target.value as 'client_visible' | 'internal')}>
                           <option value="client_visible">Client-visible update</option>
