@@ -217,7 +217,7 @@ export async function handlePaystackInitializeRequest(
         provider: deps?.createCheckoutSession ? undefined : 'paystack',
       });
 
-      if (existingActive) {
+      if (existingActive?.metadata?.accessCode) {
         const reusedSession = {
           sessionId: existingActive.metadata?.sessionId || existingActive.session_reference,
           invoiceId: existingActive.invoice_id,
@@ -226,8 +226,7 @@ export async function handlePaystackInitializeRequest(
           currency: existingActive.currency || authoritativeInvoice.currency,
           clientEmail: existingActive.metadata?.clientEmail || authoritativeInvoice.recipientEmail,
           clientBusiness: existingActive.metadata?.clientBusiness || authoritativeInvoice.clientBusiness,
-          checkoutUrl: existingActive.authorization_url,
-          accessCode: existingActive.metadata?.accessCode,
+          accessCode: existingActive.metadata.accessCode,
           reference: existingActive.session_reference,
           expiresAt: existingActive.expires_at,
           status: 'open' as const,
@@ -238,7 +237,7 @@ export async function handlePaystackInitializeRequest(
           success: true,
           reused: true,
           session: reusedSession,
-          checkoutUrl: reusedSession.checkoutUrl,
+          accessCode: reusedSession.accessCode,
           reference: reusedSession.reference,
         });
       }
@@ -289,9 +288,22 @@ export async function handlePaystackInitializeRequest(
 
     return res.status(200).json({
       success: true,
-      session,
-      checkoutUrl: session.checkoutUrl,
-      reference: session.reference,
+      session: {
+        sessionId: session.sessionId,
+        invoiceId: session.invoiceId,
+        invoiceNumber: session.invoiceNumber,
+        amountCents: session.amountCents,
+        currency: session.currency,
+        accessCode: session.accessCode,
+        reference: cleanReference,
+        expiresAt: session.expiresAt,
+        status: session.status,
+        provider: session.provider,
+        environment: session.environment,
+      },
+      accessCode: session.accessCode,
+      reference: cleanReference,
+      testPending: Boolean(session.checkoutUrl?.includes('paystack_checkout=test_pending')),
     });
   } catch (err: any) {
     console.error('Error initializing Paystack checkout:', err);
