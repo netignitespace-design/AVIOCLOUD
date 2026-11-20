@@ -64,7 +64,7 @@ export function SelectPortalPage() {
         <div className="w-full max-w-2xl mx-auto relative z-10 flex flex-col gap-8">
           {/* Header */}
           <div className="text-center space-y-2">
-            <span className="text-[10px] font-mono uppercase tracking-widest font-bold px-3 py-1 rounded-full bg-[#35577D]/15 text-[#35577D] dark:text-[#7F91A8] border border-[#35577D]/30 inline-block">
+            <span className="text-[11px] font-mono uppercase tracking-widest font-semibold text-[#526984] dark:text-[#7F91A8] block">
               MULTI-ROLE ACCOUNT
             </span>
             <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#171717] dark:text-[#F1F4F8]">

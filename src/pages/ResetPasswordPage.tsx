@@ -284,15 +284,34 @@ export function ResetPasswordPage() {
                       required
                       minLength={8}
                       placeholder="Re-enter new password"
-                      className="w-full pl-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm text-[#171717] dark:text-[#F1F4F8] placeholder-[#858585] dark:placeholder-[#7F91A8] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#35577D] dark:focus:border-[#35577D] transition-colors"
+                      className="w-full pl-4 py-3 min-h-[44px] rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm text-[#171717] dark:text-[#F1F4F8] placeholder-[#858585] dark:placeholder-[#7F91A8] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#35577D] dark:focus:border-[#35577D] transition-colors"
                     />
+                    {password.length > 0 && (
+                      <span
+                        className={`text-[11px] font-mono ${
+                          password.length < 8
+                            ? 'text-[#666666] dark:text-[#7F91A8]'
+                            : confirmPassword && password !== confirmPassword
+                              ? 'text-red-600 dark:text-red-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
+                        }`}
+                      >
+                        {password.length < 8
+                          ? 'Minimum 8 characters required'
+                          : confirmPassword && password !== confirmPassword
+                            ? 'Passwords do not match'
+                            : confirmPassword
+                              ? 'Passwords match and meet length requirement'
+                              : 'Length requirement met'}
+                      </span>
+                    )}
                   </div>
 
                   {/* Submit Button */}
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="btn-mirage-primary text-xs uppercase tracking-wider py-3.5 px-4 w-full mt-3 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="btn-mirage-primary min-h-[46px] text-xs uppercase tracking-wider py-3.5 px-4 w-full mt-3 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <span>{isSubmitting ? 'Updating Password...' : 'Save New Password'}</span>

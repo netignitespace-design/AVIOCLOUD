@@ -21,24 +21,81 @@ process.on('unhandledRejection', (reason) => {
   process.exit(1);
 });
 
-// Auto-sync Supabase environment variables so the user never has to enter duplicate credentials
-const resolvedSupabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+// Auto-sync validated public Supabase environment variables without overwriting with misconfigured or secret values
+function cleanServerEnv(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.trim().replace(/^['"]+|['"]+$/g, '').trim();
+}
+
+function isValidServerSupabaseUrl(value: string): boolean {
+  if (!value || value.includes('your-project') || value.includes('placeholder')) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function isValidServerPublicSupabaseKey(value: string): boolean {
+  if (
+    !value ||
+    /\s/.test(value) ||
+    value.includes('your_') ||
+    value.includes('placeholder') ||
+    value.startsWith('sb_secret_') ||
+    isValidServerSupabaseUrl(value)
+  ) {
+    return false;
+  }
+  if (value.startsWith('eyJ')) {
+    const parts = value.split('.');
+    if (parts.length === 3 && parts[1]) {
+      try {
+        const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+        if (String(payload?.role || '').toLowerCase() === 'service_role') {
+          return false;
+        }
+      } catch {
+        // Ignore non-JSON payloads
+      }
+    }
+  }
+  return true;
+}
+
+const resolvedSupabaseUrl =
+  [process.env.VITE_SUPABASE_URL, process.env.SUPABASE_URL]
+    .map(cleanServerEnv)
+    .find(isValidServerSupabaseUrl) || '';
+
 if (resolvedSupabaseUrl) {
   process.env.VITE_SUPABASE_URL = resolvedSupabaseUrl;
   process.env.SUPABASE_URL = resolvedSupabaseUrl;
 }
 
 const resolvedSupabaseKey =
-  process.env.VITE_SUPABASE_ANON_KEY ||
-  process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-  process.env.SUPABASE_ANON_KEY ||
-  process.env.SUPABASE_PUBLISHABLE_KEY;
+  [
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    process.env.SUPABASE_PUBLISHABLE_KEY,
+    process.env.VITE_SUPABASE_ANON_KEY,
+    process.env.SUPABASE_ANON_KEY,
+  ]
+    .map(cleanServerEnv)
+    .find(isValidServerPublicSupabaseKey) || '';
 
 if (resolvedSupabaseKey) {
   process.env.VITE_SUPABASE_ANON_KEY = resolvedSupabaseKey;
   process.env.SUPABASE_ANON_KEY = resolvedSupabaseKey;
   process.env.VITE_SUPABASE_PUBLISHABLE_KEY = resolvedSupabaseKey;
   process.env.SUPABASE_PUBLISHABLE_KEY = resolvedSupabaseKey;
+} else {
+  if (!isValidServerPublicSupabaseKey(cleanServerEnv(process.env.VITE_SUPABASE_ANON_KEY))) {
+    delete process.env.VITE_SUPABASE_ANON_KEY;
+  }
+  if (!isValidServerPublicSupabaseKey(cleanServerEnv(process.env.VITE_SUPABASE_PUBLISHABLE_KEY))) {
+    delete process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  }
 }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

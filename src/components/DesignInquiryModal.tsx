@@ -7,13 +7,14 @@ import {
   Code2,
   Loader2,
   AlertCircle,
-  ExternalLink,
   Edit2,
   Clock,
-  ChevronDown,
 } from 'lucide-react';
 import { useRouter } from '../router/RouterContext';
-import { OnboardingModalShell, OnboardingConfirmation } from './OnboardingModalShell';
+import { OnboardingModalShell } from './OnboardingModalShell';
+import { ServiceOptionCard } from './onboarding/ServiceOptionCard';
+import { OnboardingConfirmationView } from './onboarding/OnboardingConfirmationView';
+import type { StepDefinition } from './onboarding/OnboardingStepper';
 import { getStoredReferralCode } from '../lib/referral';
 
 export interface DesignInquiryModalProps {
@@ -28,6 +29,7 @@ export interface DesignServiceOption {
   priceTag: string;
   subtitle: string;
   description: string;
+  features: string[];
   icon: React.ComponentType<{ className?: string }>;
 }
 
@@ -36,18 +38,30 @@ export const DESIGN_SERVICES: DesignServiceOption[] = [
     id: 'Business Websites',
     name: 'Business Websites',
     priceTag: 'From R7,000',
-    subtitle: 'starting price',
+    subtitle: 'starting estimate',
     description:
-      'Professionally designed websites built to establish your brand, communicate your value and help your business grow.',
+      'Professionally designed websites built to establish your brand, communicate your value and grow client trust.',
+    features: [
+      'Custom responsive interface',
+      'Enquiry & lead capture',
+      'SEO metadata foundation',
+      'Clean launch handover',
+    ],
     icon: Monitor,
   },
   {
     id: 'Dashboards & Systems',
     name: 'Dashboards & Systems',
     priceTag: 'From R15,000',
-    subtitle: 'starting price',
+    subtitle: 'starting estimate',
     description:
-      'Custom-built business systems that simplify operations, centralise information and give your team better control over everyday processes.',
+      'Custom-built business systems that simplify operations, centralise information and give your team clear control.',
+    features: [
+      'Role-based access control',
+      'Structured operational views',
+      'Database architecture',
+      'Workflow automation',
+    ],
     icon: LayoutDashboard,
   },
   {
@@ -56,9 +70,22 @@ export const DESIGN_SERVICES: DesignServiceOption[] = [
     priceTag: 'Custom Quote',
     subtitle: 'tailored scope',
     description:
-      'For businesses with specialised requirements that need tailored software, advanced functionality or unique digital experiences.',
+      'For organisations with specialised requirements needing bespoke software, portals, or complex API integrations.',
+    features: [
+      'Bespoke architecture & APIs',
+      'Multi-user SaaS products',
+      'Technical discovery workshop',
+      'Itemised written proposal',
+    ],
     icon: Code2,
   },
+];
+
+const DESIGN_STEPS: StepDefinition[] = [
+  { number: 1, label: 'Service' },
+  { number: 2, label: 'Project Brief' },
+  { number: 3, label: 'Contact' },
+  { number: 4, label: 'Review' },
 ];
 
 function normalizeServiceName(raw?: string): string {
@@ -93,12 +120,11 @@ export function DesignInquiryModal({
   initialService = 'Website Design',
 }: DesignInquiryModalProps) {
   const { navigate } = useRouter();
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
 
-  // Form Fields
   const [selectedService, setSelectedService] = useState<string>(() =>
     normalizeServiceName(initialService)
   );
@@ -110,22 +136,18 @@ export function DesignInquiryModal({
   const [businessName, setBusinessName] = useState('');
   const [honeypot, setHoneypot] = useState('');
 
-  // Client Validation State
   const [errors, setErrors] = useState<Record<string, string>>({});
-
-  // Idempotency key generated uniquely per inquiry attempt
   const [idempotencyKey, setIdempotencyKey] = useState<string>('');
 
-  // Initialize or reset on open
   useEffect(() => {
     if (isOpen) {
       if (initialService) {
         setSelectedService(normalizeServiceName(initialService));
       }
+      setStep(1);
       setIsSuccess(false);
       setErrorMessage(null);
       setErrors({});
-      // Generate unique idempotency key for this interaction session
       const randHex = Math.random().toString(36).substring(2, 10);
       setIdempotencyKey(`idemp_${Date.now()}_${randHex}`);
     }
@@ -134,14 +156,17 @@ export function DesignInquiryModal({
   const currentServiceObj =
     DESIGN_SERVICES.find((s) => s.id === selectedService) || DESIGN_SERVICES[0];
 
-  // Validation for Step 1
   const validateStep1 = (): boolean => {
-    const newErrors: Record<string, string> = {};
-
     if (!selectedService || !selectedService.trim()) {
-      newErrors.selectedService = 'Please select a service of interest.';
+      setErrors({ selectedService: 'Please select a service option.' });
+      return false;
     }
+    setErrors({});
+    return true;
+  };
 
+  const validateStep2 = (): boolean => {
+    const newErrors: Record<string, string> = {};
     const reqTrim = requirements.trim();
     if (!reqTrim) {
       newErrors.requirements = 'Project description is required.';
@@ -169,8 +194,7 @@ export function DesignInquiryModal({
     return Object.keys(newErrors).length === 0;
   };
 
-  // Validation for Step 2
-  const validateStep2 = (): boolean => {
+  const validateStep3 = (): boolean => {
     const newErrors: Record<string, string> = {};
 
     const nameTrim = fullName.trim();
@@ -202,30 +226,21 @@ export function DesignInquiryModal({
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleStep1Continue = () => {
+  const goToStep = (target: 1 | 2 | 3 | 4) => {
     setErrorMessage(null);
-    if (validateStep1()) {
+    setErrors({});
+    setStep(target);
+  };
+
+  const handleContinue = () => {
+    setErrorMessage(null);
+    if (step === 1 && validateStep1()) {
       setStep(2);
-    }
-  };
-
-  const handleStep2Continue = () => {
-    setErrorMessage(null);
-    if (validateStep2()) {
+    } else if (step === 2 && validateStep2()) {
       setStep(3);
+    } else if (step === 3 && validateStep3()) {
+      setStep(4);
     }
-  };
-
-  const handleBackToStep1 = () => {
-    setErrorMessage(null);
-    setErrors({});
-    setStep(1);
-  };
-
-  const handleBackToStep2 = () => {
-    setErrorMessage(null);
-    setErrors({});
-    setStep(2);
   };
 
   const handleSubmitInquiry = async (e?: React.FormEvent) => {
@@ -238,6 +253,10 @@ export function DesignInquiryModal({
     }
     if (!validateStep2()) {
       setStep(2);
+      return;
+    }
+    if (!validateStep3()) {
+      setStep(3);
       return;
     }
 
@@ -301,23 +320,30 @@ export function DesignInquiryModal({
     navigate('/');
   };
 
-  // Step heading & subtext
-  const stepHeadings = {
+  const handleExploreHosting = () => {
+    handleResetAndClose();
+    navigate('/managed-hosting');
+  };
+
+  const stepHeadings: Record<1 | 2 | 3 | 4, { heading: string; supportingText: string }> = {
     1: {
-      heading: 'Tell us about your project.',
-      supportingText: 'A few details will help us understand what you need.',
+      heading: 'What are we building together?',
+      supportingText: 'Choose the project category that best matches what you want to create.',
     },
     2: {
-      heading: 'How can we reach you?',
-      supportingText: 'Where should we contact you about your project?',
+      heading: 'Share your project brief.',
+      supportingText: 'Describe your goals, key features, or any existing site you want to improve.',
     },
     3: {
-      heading: 'Review your request.',
-      supportingText: 'Make sure everything looks right before sending your inquiry.',
+      heading: 'How should we reach you?',
+      supportingText: 'No payment or account creation yet—we prepare a written proposal first.',
+    },
+    4: {
+      heading: 'Review your enquiry.',
+      supportingText: 'Confirm everything looks right before sending your brief to our engineering team.',
     },
   };
 
-  // Render Footer Buttons
   const renderFooter = () => {
     if (step === 1) {
       return (
@@ -326,41 +352,41 @@ export function DesignInquiryModal({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="btn-mirage-outline text-xs px-4 py-2"
+            className="btn-mirage-ghost min-h-[44px] text-xs px-4 py-2"
           >
             Cancel
           </button>
           <button
             type="button"
-            onClick={handleStep1Continue}
-            className="btn-mirage-primary text-xs uppercase tracking-wider px-6 py-2.5 gap-1.5"
+            onClick={handleContinue}
+            className="btn-mirage-primary min-h-[44px] text-xs uppercase tracking-wider px-6 py-2.5 gap-1.5"
           >
             <span>Continue</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </>
       );
     }
 
-    if (step === 2) {
+    if (step === 2 || step === 3) {
       return (
         <>
           <button
             type="button"
-            onClick={handleBackToStep1}
+            onClick={() => goToStep((step - 1) as 1 | 2)}
             disabled={isSubmitting}
-            className="btn-mirage-secondary text-xs px-4 py-2 gap-1.5"
+            className="btn-mirage-secondary min-h-[44px] text-xs px-4 py-2 gap-1.5"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Back</span>
           </button>
           <button
             type="button"
-            onClick={handleStep2Continue}
-            className="btn-mirage-primary text-xs uppercase tracking-wider px-6 py-2.5 gap-1.5"
+            onClick={handleContinue}
+            className="btn-mirage-primary min-h-[44px] text-xs uppercase tracking-wider px-6 py-2.5 gap-1.5"
           >
             <span>Continue</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </>
       );
@@ -370,28 +396,28 @@ export function DesignInquiryModal({
       <>
         <button
           type="button"
-          onClick={handleBackToStep2}
+          onClick={() => goToStep(3)}
           disabled={isSubmitting}
-          className="btn-mirage-secondary text-xs px-4 py-2 gap-1.5"
+          className="btn-mirage-secondary min-h-[44px] text-xs px-4 py-2 gap-1.5"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Back</span>
         </button>
         <button
           type="button"
           onClick={() => handleSubmitInquiry()}
           disabled={isSubmitting}
-          className="btn-mirage-primary text-xs uppercase tracking-wider px-6 py-2.5 gap-2"
+          className="btn-mirage-primary min-h-[44px] text-xs uppercase tracking-wider px-6 py-2.5 gap-2"
         >
           {isSubmitting ? (
             <>
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>Submitting...</span>
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+              <span>Sending Request...</span>
             </>
           ) : (
             <>
-              <span>Submit Inquiry</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>Submit Proposal Request</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </>
           )}
         </button>
@@ -403,8 +429,10 @@ export function DesignInquiryModal({
     <OnboardingModalShell
       isOpen={isOpen}
       onClose={onClose}
-      badgeTitle="DESIGN INQUIRY"
+      badgeTitle="PROJECT ENQUIRY"
       currentStep={step}
+      totalSteps={4}
+      steps={DESIGN_STEPS}
       isSuccess={isSuccess}
       isSubmitting={isSubmitting}
       heading={stepHeadings[step].heading}
@@ -412,7 +440,6 @@ export function DesignInquiryModal({
       errorMessage={errorMessage}
       footer={renderFooter()}
     >
-      {/* Honeypot field for spam prevention */}
       <input
         type="text"
         name="company_tax_id"
@@ -424,82 +451,78 @@ export function DesignInquiryModal({
         aria-hidden="true"
       />
 
-      {/* Global Error Banner */}
       {errorMessage && (
-        <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs flex items-start gap-2.5">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+        <div
+          role="alert"
+          className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs flex items-start gap-2.5"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <div className="flex-1">
-            <span className="font-semibold block">Submission Error</span>
+            <span className="font-semibold block">Unable to send request</span>
             <span>{errorMessage}</span>
           </div>
         </div>
       )}
 
       {isSuccess ? (
-        <OnboardingConfirmation
-          statusLabel="REQUEST RECEIVED"
-          heading="Thank you for choosing AVIO CLOUD. We're looking forward to working with you."
-          supportingText={
-            <>
-              We'll be in touch within{' '}
-              <strong className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                1 business day
-              </strong>{' '}
-              to discuss your request.
-            </>
-          }
-          onBackToHome={handleBackToHome}
+        <OnboardingConfirmationView
+          mode="proposal_submitted"
+          packageName={selectedService}
+          customerEmail={email}
+          onPrimaryAction={handleExploreHosting}
+          primaryActionLabel="Explore Managed Hosting"
+          onSecondaryAction={handleBackToHome}
+          secondaryActionLabel="Return to Home"
         />
       ) : (
-        <>
-          {/* STEP 1: Project Details */}
+        <div key={step} className="animate-step-enter">
+          {/* STEP 1: Service Selection */}
           {step === 1 && (
+            <div className="space-y-3">
+              {DESIGN_SERVICES.map((srv) => (
+                <ServiceOptionCard
+                  key={srv.id}
+                  title={srv.name}
+                  description={srv.description}
+                  priceDisplay={srv.priceTag}
+                  priceCaption={srv.subtitle}
+                  selected={selectedService === srv.id}
+                  onSelect={() => {
+                    setSelectedService(srv.id);
+                    if (errors.selectedService) setErrors({});
+                  }}
+                  features={srv.features}
+                  icon={srv.icon}
+                  highlighted={srv.id === 'Dashboards & Systems'}
+                />
+              ))}
+              {errors.selectedService && (
+                <span className="text-[11px] text-red-500 block">{errors.selectedService}</span>
+              )}
+            </div>
+          )}
+
+          {/* STEP 2: Project Brief */}
+          {step === 2 && (
             <div className="space-y-4">
-              {/* Service of Interest */}
-              <div>
-                <label
-                  htmlFor="design-service-select"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
+              <div className="flex items-center justify-between p-3 rounded-xl bg-[#F4F6F9] dark:bg-[#0C1421] border border-[#DCE3EB] dark:border-[#526984]/35 text-xs">
+                <div>
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#7F8DA0] block">
+                    Selected Service
+                  </span>
+                  <span className="font-semibold text-[#172438] dark:text-[#F1F4F8]">
+                    {currentServiceObj.name} · {currentServiceObj.priceTag}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => goToStep(1)}
+                  className="text-xs font-semibold text-[#FF5A1F] hover:underline cursor-pointer"
                 >
-                  Service of Interest <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <select
-                    id="design-service-select"
-                    value={selectedService}
-                    onChange={(e) => {
-                      setSelectedService(e.target.value);
-                      if (errors.selectedService) setErrors({ ...errors, selectedService: '' });
-                    }}
-                    className={`input-balanced appearance-none pr-10 cursor-pointer ${
-                      errors.selectedService ? 'border-red-500' : ''
-                    }`}
-                  >
-                    {DESIGN_SERVICES.map((srv) => (
-                      <option key={srv.id} value={srv.id} className="dark:bg-[#172438] dark:text-[#F1F4F8]">
-                        {srv.name} — {srv.priceTag}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-[#758397] dark:text-[#7F91A8] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
-                {errors.selectedService && (
-                  <span className="text-[11px] text-red-500 mt-1 block">
-                    {errors.selectedService}
-                  </span>
-                )}
-                {/* Active Service Badge & Description */}
-                <div className="mt-2 p-2.5 rounded-xl bg-[#F4F6F9] dark:bg-[#141E30] border border-[#D6DEE8] dark:border-[#526984]/35 text-xs flex items-center justify-between gap-3">
-                  <span className="text-[#526174] dark:text-[#AAB7C7] text-[11px] line-clamp-1">
-                    {currentServiceObj.description}
-                  </span>
-                  <span className="font-mono font-bold text-[11px] px-2.5 py-0.5 rounded-full bg-[#FFFFFF] dark:bg-[#1B2A40] border border-[#D6DEE8] dark:border-[#526984]/40 shrink-0 text-[#172438] dark:text-[#F1F4F8]">
-                    {currentServiceObj.priceTag}
-                  </span>
-                </div>
+                  Change
+                </button>
               </div>
 
-              {/* Project Description */}
               <div>
                 <label
                   htmlFor="design-requirements"
@@ -509,39 +532,41 @@ export function DesignInquiryModal({
                 </label>
                 <textarea
                   id="design-requirements"
-                  rows={3}
+                  rows={4}
                   value={requirements}
                   onChange={(e) => {
                     setRequirements(e.target.value);
                     if (errors.requirements) setErrors({ ...errors, requirements: '' });
                   }}
-                  placeholder="What are you looking to build, and what would you like it to achieve?"
+                  placeholder="What are you looking to build, who will use it, and what outcomes matter most?"
                   maxLength={2500}
                   className={`input-balanced resize-none ${
                     errors.requirements ? 'border-red-500' : ''
                   }`}
                 />
-                <div className="flex items-center justify-between mt-1">
+                <div className="flex items-center justify-between mt-1.5">
                   {errors.requirements ? (
                     <span className="text-[11px] text-red-500">{errors.requirements}</span>
                   ) : (
-                    <span className="text-[10px] text-[#758397] dark:text-[#7F91A8]">
-                      Be as detailed or brief as you like.
+                    <span className="text-[11px] text-[#7F8DA0] dark:text-[#7F91A8]">
+                      Share as much context or timeline preference as you like.
                     </span>
                   )}
-                  <span className="text-[10px] text-[#758397] dark:text-[#7F91A8] font-mono">
+                  <span className="text-[11px] text-[#7F8DA0] dark:text-[#7F91A8] font-mono tabular-nums">
                     {requirements.length}/2500
                   </span>
                 </div>
               </div>
 
-              {/* Existing Website URL (optional) */}
               <div>
                 <label
                   htmlFor="design-website-url"
                   className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
                 >
-                  Existing Website URL <span className="text-[#758397] dark:text-[#7F91A8] lowercase font-normal">(optional)</span>
+                  Existing Website URL{' '}
+                  <span className="text-[#7F8DA0] dark:text-[#7F91A8] lowercase font-normal">
+                    (optional)
+                  </span>
                 </label>
                 <input
                   id="design-website-url"
@@ -552,7 +577,9 @@ export function DesignInquiryModal({
                     if (errors.websiteUrl) setErrors({ ...errors, websiteUrl: '' });
                   }}
                   placeholder="https://yourwebsite.com"
-                  className={`input-balanced ${errors.websiteUrl ? 'border-red-500' : ''}`}
+                  className={`input-balanced min-h-[44px] ${
+                    errors.websiteUrl ? 'border-red-500' : ''
+                  }`}
                 />
                 {errors.websiteUrl && (
                   <span className="text-[11px] text-red-500 mt-1 block">{errors.websiteUrl}</span>
@@ -561,10 +588,9 @@ export function DesignInquiryModal({
             </div>
           )}
 
-          {/* STEP 2: Contact Details */}
-          {step === 2 && (
+          {/* STEP 3: Contact Details */}
+          {step === 3 && (
             <div className="space-y-4">
-              {/* Full Name */}
               <div>
                 <label
                   htmlFor="design-fullname"
@@ -582,70 +608,72 @@ export function DesignInquiryModal({
                   }}
                   placeholder="e.g. Sindi Ndlovu"
                   autoComplete="name"
-                  className={`input-balanced ${errors.fullName ? 'border-red-500' : ''}`}
+                  className={`input-balanced min-h-[44px] ${errors.fullName ? 'border-red-500' : ''}`}
                 />
                 {errors.fullName && (
                   <span className="text-[11px] text-red-500 mt-1 block">{errors.fullName}</span>
                 )}
               </div>
 
-              {/* Email Address */}
-              <div>
-                <label
-                  htmlFor="design-email"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
-                >
-                  Email Address <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="design-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    if (errors.email) setErrors({ ...errors, email: '' });
-                  }}
-                  placeholder="sindi@example.co.za"
-                  autoComplete="email"
-                  className={`input-balanced ${errors.email ? 'border-red-500' : ''}`}
-                />
-                {errors.email && (
-                  <span className="text-[11px] text-red-500 mt-1 block">{errors.email}</span>
-                )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="design-email"
+                    className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
+                  >
+                    Email Address <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="design-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (errors.email) setErrors({ ...errors, email: '' });
+                    }}
+                    placeholder="sindi@example.co.za"
+                    autoComplete="email"
+                    className={`input-balanced min-h-[44px] ${errors.email ? 'border-red-500' : ''}`}
+                  />
+                  {errors.email && (
+                    <span className="text-[11px] text-red-500 mt-1 block">{errors.email}</span>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="design-phone"
+                    className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
+                  >
+                    Phone / WhatsApp <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="design-phone"
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      if (errors.phone) setErrors({ ...errors, phone: '' });
+                    }}
+                    placeholder="+27 82 000 0000"
+                    autoComplete="tel"
+                    className={`input-balanced min-h-[44px] ${errors.phone ? 'border-red-500' : ''}`}
+                  />
+                  {errors.phone && (
+                    <span className="text-[11px] text-red-500 mt-1 block">{errors.phone}</span>
+                  )}
+                </div>
               </div>
 
-              {/* Phone / WhatsApp */}
-              <div>
-                <label
-                  htmlFor="design-phone"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
-                >
-                  Phone / WhatsApp <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="design-phone"
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => {
-                    setPhone(e.target.value);
-                    if (errors.phone) setErrors({ ...errors, phone: '' });
-                  }}
-                  placeholder="+27 82 000 0000"
-                  autoComplete="tel"
-                  className={`input-balanced ${errors.phone ? 'border-red-500' : ''}`}
-                />
-                {errors.phone && (
-                  <span className="text-[11px] text-red-500 mt-1 block">{errors.phone}</span>
-                )}
-              </div>
-
-              {/* Business Name (Optional) */}
               <div>
                 <label
                   htmlFor="design-business"
                   className="block text-[11px] font-bold uppercase tracking-wider text-[#172438] dark:text-[#F1F4F8] mb-1.5"
                 >
-                  Company / Organization <span className="text-[#758397] dark:text-[#7F91A8] lowercase font-normal">(optional)</span>
+                  Company / Organisation{' '}
+                  <span className="text-[#7F8DA0] dark:text-[#7F91A8] lowercase font-normal">
+                    (optional)
+                  </span>
                 </label>
                 <input
                   id="design-business"
@@ -653,106 +681,102 @@ export function DesignInquiryModal({
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
                   placeholder="e.g. Ndlovu Holdings"
-                  className="input-balanced"
+                  className="input-balanced min-h-[44px]"
                 />
               </div>
             </div>
           )}
 
-          {/* STEP 3: Review and Submit */}
-          {step === 3 && (
+          {/* STEP 4: Review & Submit */}
+          {step === 4 && (
             <div className="space-y-4">
-              {/* Review Card */}
-              <div className="rounded-2xl border border-[#D6DEE8] dark:border-[#526984]/35 bg-[#F4F6F9] dark:bg-[#141E30] divide-y divide-[#D6DEE8] dark:divide-[#526984]/30 overflow-hidden text-xs">
-                {/* Project Details Section */}
-                <div className="p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-mono uppercase font-bold tracking-wider text-[#758397] dark:text-[#7F91A8]">
-                      Project Details
+              <div className="rounded-2xl border border-[#DCE3EB] dark:border-[#526984]/35 bg-[#F9FAFC] dark:bg-[#0C1421] divide-y divide-[#DCE3EB] dark:divide-[#526984]/30 overflow-hidden text-xs">
+                <div className="p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono uppercase font-bold tracking-wider text-[#7F8DA0] dark:text-[#7F91A8]">
+                      Project Brief
                     </span>
                     <button
                       type="button"
-                      onClick={handleBackToStep1}
+                      onClick={() => goToStep(2)}
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FF5A1F] hover:underline cursor-pointer"
                     >
-                      <Edit2 className="w-3 h-3 text-[#FF5A1F]" />
+                      <Edit2 className="w-3 h-3" aria-hidden="true" />
                       <span>Edit</span>
                     </button>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#526984] dark:text-[#AAB7C7]">Service</span>
+                    <span className="font-semibold text-[#172438] dark:text-[#F1F4F8]">
+                      {selectedService} ({currentServiceObj.priceTag})
+                    </span>
+                  </div>
+
+                  {websiteUrl.trim() && (
                     <div className="flex items-center justify-between">
-                      <span className="text-[#526174] dark:text-[#AAB7C7]">Service:</span>
-                      <span className="font-semibold text-[#172438] dark:text-[#F1F4F8]">
-                        {selectedService} ({currentServiceObj.priceTag})
+                      <span className="text-[#526984] dark:text-[#AAB7C7]">Existing URL</span>
+                      <span className="font-mono text-[#172438] dark:text-[#F1F4F8] truncate max-w-[240px]">
+                        {websiteUrl.trim()}
                       </span>
                     </div>
+                  )}
 
-                    {websiteUrl.trim() && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-[#526174] dark:text-[#AAB7C7]">Website:</span>
-                        <span className="font-mono text-[#172438] dark:text-[#F1F4F8] truncate max-w-[200px]">
-                          {websiteUrl.trim()}
-                        </span>
-                      </div>
-                    )}
-
-                    <div>
-                      <span className="text-[#526174] dark:text-[#AAB7C7] block mb-1">Description:</span>
-                      <p className="p-3 rounded-xl bg-[#FFFFFF] dark:bg-[#1B2A40] border border-[#D6DEE8] dark:border-[#526984]/35 text-[#172438] dark:text-[#F1F4F8] leading-relaxed line-clamp-3">
-                        {requirements.trim()}
-                      </p>
-                    </div>
+                  <div>
+                    <span className="text-[#526984] dark:text-[#AAB7C7] block mb-1">Summary</span>
+                    <p className="p-3 rounded-xl bg-[#FFFFFF] dark:bg-[#172438] border border-[#DCE3EB] dark:border-[#526984]/35 text-[#172438] dark:text-[#F1F4F8] leading-relaxed whitespace-pre-line line-clamp-4">
+                      {requirements.trim()}
+                    </p>
                   </div>
                 </div>
 
-                {/* Contact Details Section */}
-                <div className="p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-mono uppercase font-bold tracking-wider text-[#758397] dark:text-[#7F91A8]">
+                <div className="p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono uppercase font-bold tracking-wider text-[#7F8DA0] dark:text-[#7F91A8]">
                       Contact Details
                     </span>
                     <button
                       type="button"
-                      onClick={handleBackToStep2}
+                      onClick={() => goToStep(3)}
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FF5A1F] hover:underline cursor-pointer"
                     >
-                      <Edit2 className="w-3 h-3 text-[#FF5A1F]" />
+                      <Edit2 className="w-3 h-3" aria-hidden="true" />
                       <span>Edit</span>
                     </button>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[#526174] dark:text-[#AAB7C7]">Name:</span>
-                      <span className="font-semibold text-[#172438] dark:text-[#F1F4F8]">{fullName}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[#526174] dark:text-[#AAB7C7]">Email:</span>
-                      <span className="font-mono text-[#172438] dark:text-[#F1F4F8]">{email}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[#526174] dark:text-[#AAB7C7]">Phone / WhatsApp:</span>
-                      <span className="font-mono text-[#172438] dark:text-[#F1F4F8]">{phone}</span>
-                    </div>
-                    {businessName.trim() && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-[#526174] dark:text-[#AAB7C7]">Company:</span>
-                        <span className="text-[#172438] dark:text-[#F1F4F8]">{businessName}</span>
-                      </div>
-                    )}
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#526984] dark:text-[#AAB7C7]">Name</span>
+                    <span className="font-semibold text-[#172438] dark:text-[#F1F4F8]">
+                      {fullName}
+                    </span>
                   </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#526984] dark:text-[#AAB7C7]">Email</span>
+                    <span className="font-mono text-[#172438] dark:text-[#F1F4F8]">{email}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#526984] dark:text-[#AAB7C7]">Phone / WhatsApp</span>
+                    <span className="font-mono text-[#172438] dark:text-[#F1F4F8]">{phone}</span>
+                  </div>
+                  {businessName.trim() && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#526984] dark:text-[#AAB7C7]">Company</span>
+                      <span className="text-[#172438] dark:text-[#F1F4F8]">{businessName}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* Response Time Note */}
-              <div className="flex items-center gap-2 p-3.5 rounded-xl bg-[#F4F6F9] dark:bg-[#141E30] border border-[#D6DEE8] dark:border-[#526984]/35 text-xs text-[#526174] dark:text-[#AAB7C7]">
-                <Clock className="w-4 h-4 text-[#FF5A1F] shrink-0" />
-                <span>We'll be in touch within 1 business day.</span>
+              <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-[#F4F6F9] dark:bg-[#0C1421] border border-[#DCE3EB] dark:border-[#526984]/35 text-xs text-[#526984] dark:text-[#AAB7C7]">
+                <Clock className="w-4 h-4 text-[#FF5A1F] shrink-0" aria-hidden="true" />
+                <span>
+                  Proposal-first enquiry: no payment is collected now. We respond within 1 business day.
+                </span>
               </div>
             </div>
           )}
-        </>
+        </div>
       )}
     </OnboardingModalShell>
   );

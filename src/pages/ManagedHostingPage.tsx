@@ -239,7 +239,7 @@ function getCategoryEyebrow(pkg: ServicePackage): string {
 }
 
 export function ManagedHostingPage() {
-  const { getSearchParam } = useRouter();
+  const { navigate, getSearchParam } = useRouter();
   const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState(false);
   const [selectedModalService, setSelectedModalService] = useState<string>('hosting-essential');
   const [isExpandedTable, setIsExpandedTable] = useState(false);
@@ -313,6 +313,12 @@ export function ManagedHostingPage() {
   };
 
   useEffect(() => {
+    const orderIdParam = getSearchParam('orderId');
+    if (orderIdParam) {
+      navigate(`/checkout?orderId=${encodeURIComponent(orderIdParam)}`);
+      return;
+    }
+
     const serviceParam = getSearchParam('service');
     if (serviceParam === 'managed-hosting') {
       handleOpenOnboarding('hosting-essential');
@@ -359,7 +365,7 @@ export function ManagedHostingPage() {
     }
     if (val.includes('Separately quoted')) {
       return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/10 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+        <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
           Separately quoted
         </span>
       );
@@ -471,7 +477,7 @@ export function ManagedHostingPage() {
                 <button
                   type="button"
                   onClick={loadPackages}
-                  className="btn-mirage-secondary text-xs gap-2 px-5 py-2.5 cursor-pointer"
+                  className="btn-mirage-secondary min-h-[44px] text-xs gap-2 px-5 py-2.5 cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Retry</span>
@@ -479,7 +485,7 @@ export function ManagedHostingPage() {
                 <button
                   type="button"
                   onClick={() => handleOpenOnboarding('Not sure — help me choose')}
-                  className="btn-mirage-primary text-xs gap-2 px-5 py-2.5 cursor-pointer"
+                  className="btn-mirage-primary min-h-[44px] text-xs gap-2 px-5 py-2.5 cursor-pointer"
                 >
                   <span>Request Custom Quote</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -497,7 +503,7 @@ export function ManagedHostingPage() {
               <button
                 type="button"
                 onClick={() => handleOpenOnboarding('Not sure — help me choose')}
-                className="btn-mirage-primary text-xs gap-2 px-6 py-3 cursor-pointer"
+                className="btn-mirage-primary min-h-[44px] text-xs gap-2 px-6 py-3 cursor-pointer"
               >
                 <span>Talk to AVIO CLOUD</span>
                 <ArrowRight className="w-4 h-4" />
@@ -509,87 +515,76 @@ export function ManagedHostingPage() {
                 const isFeatured = pkg.id === 'hosting-plus';
 
                 return (
-                  <div key={pkg.id} className="flex flex-col h-full">
-                    <div className="h-8 mb-2.5 flex items-center" aria-hidden={!isFeatured}>
-                      {isFeatured && (
-                        <span className="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#FF5A1F] text-[#101827] border border-[#FF5A1F] shadow-xs">
-                          Recommended
-                        </span>
-                      )}
+                  <div
+                    key={pkg.id}
+                    className={`flex flex-col justify-between h-full p-8 sm:p-9 rounded-3xl transition-all duration-200 ${
+                      isFeatured
+                        ? 'border-2 border-[#FF5A1F] dark:border-[#FF5A1F] bg-[#FFFFFF] dark:bg-gradient-to-b dark:from-[#1B2A40] dark:to-[#141E30] shadow-xl dark:shadow-[#0C1421]/60 relative ring-1 ring-[#FF5A1F]/30 dark:ring-[#FF5A1F]/40'
+                        : 'border border-[#D6DEE8] dark:border-[#526984]/30 bg-[#F4F6F9] dark:bg-[#172438]/80 hover:border-[#FF5A1F] dark:hover:border-[#FF5A1F]/60'
+                    }`}
+                  >
+                    <div>
+                      <span className="text-[10px] font-mono font-bold text-[#FF5A1F] uppercase tracking-wider mb-1.5 block">
+                        {isFeatured ? `Recommended · ${getCategoryEyebrow(pkg)}` : getCategoryEyebrow(pkg)}
+                      </span>
+                      <h3 className="text-xl sm:text-2xl font-bold mb-2.5 text-[#172438] dark:text-[#F1F4F8] min-h-[32px] sm:min-h-[64px] flex items-center">
+                        {pkg.name}
+                      </h3>
+                      <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed min-h-[60px] sm:min-h-[72px]">
+                        {pkg.description}
+                      </p>
                     </div>
 
-                    <div
-                      className={`flex flex-col justify-between h-full p-8 sm:p-9 rounded-3xl transition-all duration-200 ${
-                        isFeatured
-                          ? 'border-2 border-[#FF5A1F] dark:border-[#FF5A1F] bg-[#FFFFFF] dark:bg-gradient-to-b dark:from-[#1B2A40] dark:to-[#141E30] shadow-xl dark:shadow-[#0C1421]/60 relative ring-1 ring-[#FF5A1F]/30 dark:ring-[#FF5A1F]/40'
-                          : 'border border-[#D6DEE8] dark:border-[#526984]/30 bg-[#F4F6F9] dark:bg-[#172438]/80 hover:border-[#FF5A1F] dark:hover:border-[#FF5A1F]/60'
-                      }`}
-                    >
+                    <div className="py-4 border-y border-[#D6DEE8] dark:border-[#526984]/30 min-h-[96px] flex flex-col justify-center my-6">
+                      <span className="text-[11px] text-[#758397] dark:text-[#7F91A8] uppercase tracking-wider font-mono block">
+                        {getIntervalHeading(pkg.billingInterval)}
+                      </span>
+                      <div className="flex items-baseline gap-2 mt-1">
+                        <span className="text-3xl font-extrabold text-[#172438] dark:text-[#F1F4F8] tabular-nums">
+                          {formatPriceCents(pkg.subtotalCents)}
+                        </span>
+                        <span className="text-sm text-[#758397] dark:text-[#7F91A8]">
+                          {getIntervalUnit(pkg.billingInterval)}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-mono text-[#758397] dark:text-[#7F91A8] mt-1 tabular-nums">
+                        {pkg.vatRate > 0
+                          ? `${formatPriceCents(pkg.totalCents)} incl. ${pkg.vatRate}% VAT`
+                          : `${formatPriceCents(pkg.totalCents)} (No VAT charged)`}
+                      </span>
+                    </div>
+
+                    <div className="flex-1 flex flex-col justify-between">
                       <div>
-                        <span className="text-[10px] font-mono font-bold text-[#FF5A1F] dark:text-[#FF5A1F] uppercase tracking-wider mb-1 block">
-                          {getCategoryEyebrow(pkg)}
-                        </span>
-                        <h3 className="text-xl sm:text-2xl font-bold mb-2.5 text-[#172438] dark:text-[#F1F4F8] min-h-[32px] sm:min-h-[64px] flex items-center">
-                          {pkg.name}
-                        </h3>
-                        <p className="text-sm text-[#526174] dark:text-[#AAB7C7] leading-relaxed min-h-[60px] sm:min-h-[72px]">
-                          {pkg.description}
-                        </p>
+                        <h4 className="text-xs font-bold text-[#172438] dark:text-[#F1F4F8] uppercase tracking-wider mb-3">
+                          Included features &amp; capabilities
+                        </h4>
+                        <ul className="space-y-3.5">
+                          {(pkg.features || []).map((feature, idx) => (
+                            <li
+                              key={idx}
+                              className="flex items-start gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]"
+                            >
+                              <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                              <span>{feature}</span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
 
-                      <div className="py-4 border-y border-[#D6DEE8] dark:border-[#526984]/30 min-h-[96px] flex flex-col justify-center my-6">
-                        <span className="text-[11px] text-[#758397] dark:text-[#7F91A8] uppercase tracking-wider font-mono block">
-                          {getIntervalHeading(pkg.billingInterval)}
-                        </span>
-                        <div className="flex items-baseline gap-2 mt-1">
-                          <span className="text-3xl font-extrabold text-[#172438] dark:text-[#F1F4F8] tabular-nums">
-                            {formatPriceCents(pkg.subtotalCents)}
+                      <div className="pt-6 mt-6 border-t border-[#D6DEE8] dark:border-[#526984]/30">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/checkout?package=${encodeURIComponent(pkg.id)}`)}
+                          className={`${
+                            isFeatured ? 'btn-mirage-primary' : 'btn-mirage-secondary'
+                          } w-full min-h-[46px] text-center justify-center cursor-pointer`}
+                        >
+                          <span>
+                            {pkg.id === 'hosting-enterprise' ? 'Get Started' : 'Select Plan'}
                           </span>
-                          <span className="text-sm text-[#758397] dark:text-[#7F91A8]">
-                            {getIntervalUnit(pkg.billingInterval)}
-                          </span>
-                        </div>
-                        <span className="text-[11px] font-mono text-[#758397] dark:text-[#7F91A8] mt-1 tabular-nums">
-                          {pkg.vatRate > 0
-                            ? `${formatPriceCents(pkg.totalCents)} incl. ${pkg.vatRate}% VAT`
-                            : `${formatPriceCents(pkg.totalCents)} (No VAT charged)`}
-                        </span>
-                      </div>
-
-                      <div className="flex-1 flex flex-col justify-between">
-                        <div>
-                          <h4 className="text-xs font-bold text-[#172438] dark:text-[#F1F4F8] uppercase tracking-wider mb-3">
-                            Included features & capabilities
-                          </h4>
-                          <ul className="space-y-3.5">
-                            {(pkg.features || []).map((feature, idx) => (
-                              <li
-                                key={idx}
-                                className="flex items-start gap-3 text-sm text-[#526174] dark:text-[#AAB7C7]"
-                              >
-                                <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                                <span>{feature}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-
-                        <div className="pt-6 mt-6 border-t border-[#D6DEE8] dark:border-[#526984]/30">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenOnboarding(pkg.id)}
-                            className={`${
-                              isFeatured ? 'btn-mirage-primary' : 'btn-mirage-secondary'
-                            } w-full text-center justify-center cursor-pointer`}
-                          >
-                            <span>
-                              {pkg.id === 'hosting-enterprise'
-                                ? 'Get Started'
-                                : 'Select Plan'}
-                            </span>
-                            <ArrowRight className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-x-0.5" />
-                          </button>
-                        </div>
+                          <ArrowRight className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-x-0.5" />
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -695,7 +690,7 @@ export function ManagedHostingPage() {
             <button
               type="button"
               onClick={() => setIsExpandedTable(!isExpandedTable)}
-              className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#FF5A1F] dark:text-[#FF5A1F] hover:text-[#E94B16] transition-colors py-2.5 px-5 cursor-pointer rounded-full border border-[#D6DEE8] dark:border-[#526984]/40 bg-[#FFFFFF] dark:bg-[#172438] shadow-xs group"
+              className="btn-mirage-secondary min-h-[44px] text-xs uppercase tracking-wider gap-2 px-6 py-2.5 cursor-pointer group"
               aria-expanded={isExpandedTable}
             >
               <span>{isExpandedTable ? 'Show less' : 'View all features and details'}</span>

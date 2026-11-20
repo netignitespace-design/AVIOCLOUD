@@ -1164,22 +1164,54 @@ export async function handleListPublicServicePackagesRequest(
   deps?: ServicePaymentHandlerDeps
 ) {
   try {
-    const supabase =
-      deps && 'supabaseAdmin' in deps
-        ? deps.supabaseAdmin
-        : getSupabaseAdmin() || getSupabaseClient();
+    const hasExplicitDeps = Boolean(deps && 'supabaseAdmin' in deps);
+    const supabaseAdmin = hasExplicitDeps ? deps!.supabaseAdmin : getSupabaseAdmin();
+    const isLocalDevFallbackAllowed =
+      !hasExplicitDeps &&
+      process.env.NODE_ENV !== 'production' &&
+      process.env.NODE_ENV !== 'test';
 
-    if (!supabase) {
-      return res.status(503).json({
-        success: false,
-        error: 'Authoritative service pricing database is unavailable.',
+    if (supabaseAdmin) {
+      const packages = await listPublicServicePackagesFromSupabase(supabaseAdmin);
+      return res.status(200).json({
+        success: true,
+        packages,
       });
     }
 
-    const packages = await listPublicServicePackagesFromSupabase(supabase);
-    return res.status(200).json({
-      success: true,
-      packages,
+    const supabaseClient = hasExplicitDeps ? null : getSupabaseClient();
+    if (supabaseClient) {
+      try {
+        const packages = await listPublicServicePackagesFromSupabase(supabaseClient);
+        return res.status(200).json({
+          success: true,
+          packages,
+        });
+      } catch (anonErr: any) {
+        if (isLocalDevFallbackAllowed) {
+          console.warn(
+            '[PublicServicePackages] Public Supabase read blocked while privileged service_role key is unavailable in local development; using local development package catalog fallback:',
+            anonErr?.message || anonErr
+          );
+          return res.status(200).json({
+            success: true,
+            packages: dbManager.getPublicServicePackages(),
+          });
+        }
+        throw anonErr;
+      }
+    }
+
+    if (isLocalDevFallbackAllowed) {
+      return res.status(200).json({
+        success: true,
+        packages: dbManager.getPublicServicePackages(),
+      });
+    }
+
+    return res.status(503).json({
+      success: false,
+      error: 'Authoritative service pricing database is unavailable.',
     });
   } catch (err: any) {
     console.error('[PublicServicePackages] Failed to load active packages from Supabase:', err?.message || err);
@@ -1487,17 +1519,42 @@ export function createExpressApp() {
   // ====================================================================
   app.get('/api/public/tax-settings', async (_req, res) => {
     try {
-      const supabase = getSupabaseAdmin() || getSupabaseClient();
-      if (supabase) {
-        const taxSettings = await getPublicTaxSettingsFromSupabase(supabase);
+      const supabaseAdmin = getSupabaseAdmin();
+      const isLocalDevFallbackAllowed =
+        process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test';
+
+      if (supabaseAdmin) {
+        const taxSettings = await getPublicTaxSettingsFromSupabase(supabaseAdmin);
         return res.status(200).json({ success: true, taxSettings });
       }
+
+      const supabaseClient = getSupabaseClient();
+      if (supabaseClient) {
+        try {
+          const taxSettings = await getPublicTaxSettingsFromSupabase(supabaseClient);
+          return res.status(200).json({ success: true, taxSettings });
+        } catch (anonErr: any) {
+          if (isLocalDevFallbackAllowed) {
+            console.warn(
+              '[PublicTaxSettings] Public client read failed while privileged service_role key is unavailable in local development; using local verified defaults:',
+              anonErr?.message || anonErr
+            );
+            return res.status(200).json({
+              success: true,
+              taxSettings: dbManager.getPublicTaxSettings(),
+            });
+          }
+          throw anonErr;
+        }
+      }
+
       if (process.env.NODE_ENV === 'production') {
         return res.status(503).json({
           success: false,
           error: 'Public tax settings service is temporarily unavailable.',
         });
       }
+
       const taxSettings = dbManager.getPublicTaxSettings();
       return res.status(200).json({ success: true, taxSettings });
     } catch (err: any) {

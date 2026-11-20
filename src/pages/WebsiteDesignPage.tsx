@@ -257,31 +257,31 @@ export function WebsiteDesignPage() {
       case 'Included':
         return (
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-            <Check className="w-3.5 h-3.5 shrink-0" />
+            <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Included</span>
           </span>
         );
       case 'Where applicable':
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#35577D]/10 dark:bg-[#35577D]/20 text-[#35577D] dark:text-[#AAB7C7] border border-[#35577D]/20">
+          <span className="text-xs font-medium text-[#35577D] dark:text-[#AAB7C7]">
             Where applicable
           </span>
         );
       case 'Scoped':
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-500/10 dark:bg-slate-500/20 text-slate-700 dark:text-slate-300 border border-slate-500/20">
+          <span className="text-xs font-medium text-[#526984] dark:text-[#AAB7C7]">
             Scoped
           </span>
         );
       case 'Agreed scope':
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-500/10 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-500/20">
+          <span className="text-xs font-medium text-[#172438] dark:text-[#F1F4F8]">
             Agreed scope
           </span>
         );
       case 'Separately quoted':
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+          <span className="text-xs font-medium text-[#7F8DA0] dark:text-[#7F91A8]">
             Separately quoted
           </span>
         );
@@ -361,12 +361,12 @@ export function WebsiteDesignPage() {
               className="flex flex-col justify-between p-8 sm:p-9 rounded-3xl bg-[#F4F6F9] dark:bg-[#172438]/80 border border-[#D6DEE8] dark:border-[#526984]/30 hover:border-[#35577D] dark:hover:border-[#35577D] transition-all duration-200 shadow-xs cursor-pointer group"
             >
               <div className="flex flex-col gap-6">
-                {/* Header & Icon */}
-                <div className="flex items-center justify-between gap-4 min-h-[32px]">
-                  <div className="w-12 h-12 rounded-2xl bg-[#FFFFFF] dark:bg-[#1B2A40] border border-[#D6DEE8] dark:border-[#526984]/40 flex items-center justify-center text-[#172438] dark:text-[#F1F4F8] shadow-2xs group-hover:scale-105 transition-transform">
-                    <Monitor className="w-6 h-6" />
+                {/* Header & Eyebrow */}
+                <div className="flex items-center justify-between gap-4 min-h-[40px]">
+                  <div className="w-11 h-11 rounded-2xl bg-[#FFFFFF] dark:bg-[#1B2A40] border border-[#D6DEE8] dark:border-[#526984]/40 flex items-center justify-center text-[#172438] dark:text-[#F1F4F8] shadow-2xs group-hover:scale-105 transition-transform">
+                    <Monitor className="w-5 h-5" aria-hidden="true" />
                   </div>
-                  <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-3 py-1 rounded-full bg-[#EDF1F5] dark:bg-[#1B2A40] text-[#172438] dark:text-[#AAB7C7] border border-[#D6DEE8] dark:border-[#526984]/40">
+                  <span className="text-[11px] font-mono uppercase font-semibold tracking-wider text-[#526174] dark:text-[#7F91A8]">
                     Established Brand
                   </span>
                 </div>
@@ -444,12 +444,12 @@ export function WebsiteDesignPage() {
               className="flex flex-col justify-between p-8 sm:p-9 rounded-3xl bg-[#FFFFFF] dark:bg-gradient-to-b dark:from-[#1B2A40] dark:to-[#141E30] border-2 border-[#FF5A1F] dark:border-[#FF5A1F] hover:border-[#E94B16] transition-all duration-200 shadow-xl dark:shadow-[#0C1421]/60 cursor-pointer group relative"
             >
               <div className="flex flex-col gap-6">
-                {/* Header & Icon */}
-                <div className="flex items-center justify-between gap-4 min-h-[32px]">
-                  <div className="w-12 h-12 rounded-2xl bg-[#FFF0E9] dark:bg-[#223650] border border-[#FF5A1F]/30 dark:border-[#526984]/50 flex items-center justify-center text-[#FF5A1F] dark:text-[#F1F4F8] shadow-2xs group-hover:scale-105 transition-transform">
-                    <LayoutDashboard className="w-6 h-6" />
+                {/* Header & Eyebrow */}
+                <div className="flex items-center justify-between gap-4 min-h-[40px]">
+                  <div className="w-11 h-11 rounded-2xl bg-[#FFF0E9] dark:bg-[#223650] border border-[#FF5A1F]/30 dark:border-[#526984]/50 flex items-center justify-center text-[#FF5A1F] dark:text-[#F1F4F8] shadow-2xs group-hover:scale-105 transition-transform">
+                    <LayoutDashboard className="w-5 h-5" aria-hidden="true" />
                   </div>
-                  <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-3 py-1 rounded-full bg-[#FFF0E9] dark:bg-[#FF5A1F]/20 text-[#C83B0B] dark:text-[#F1F4F8] border border-[#FF5A1F]/30">
+                  <span className="text-[11px] font-mono uppercase font-semibold tracking-wider text-[#C83B0B] dark:text-[#FF7A47]">
                     Operations & Systems
                   </span>
                 </div>
@@ -527,12 +527,12 @@ export function WebsiteDesignPage() {
               className="flex flex-col justify-between p-8 sm:p-9 rounded-3xl bg-[#F4F6F9] dark:bg-[#172438]/80 border border-[#D6DEE8] dark:border-[#526984]/30 hover:border-[#FF5A1F] dark:hover:border-[#FF5A1F] transition-all duration-200 shadow-xs cursor-pointer group"
             >
               <div className="flex flex-col gap-6">
-                {/* Header & Icon */}
-                <div className="flex items-center justify-between gap-4 min-h-[32px]">
-                  <div className="w-12 h-12 rounded-2xl bg-[#FFFFFF] dark:bg-[#1B2A40] border border-[#D6DEE8] dark:border-[#526984]/40 flex items-center justify-center text-[#172438] dark:text-[#F1F4F8] shadow-2xs group-hover:scale-105 transition-transform">
-                    <Code2 className="w-6 h-6" />
+                {/* Header & Eyebrow */}
+                <div className="flex items-center justify-between gap-4 min-h-[40px]">
+                  <div className="w-11 h-11 rounded-2xl bg-[#FFFFFF] dark:bg-[#1B2A40] border border-[#D6DEE8] dark:border-[#526984]/40 flex items-center justify-center text-[#172438] dark:text-[#F1F4F8] shadow-2xs group-hover:scale-105 transition-transform">
+                    <Code2 className="w-5 h-5" aria-hidden="true" />
                   </div>
-                  <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-3 py-1 rounded-full bg-[#EDF1F5] dark:bg-[#1B2A40] text-[#172438] dark:text-[#AAB7C7] border border-[#D6DEE8] dark:border-[#526984]/40">
+                  <span className="text-[11px] font-mono uppercase font-semibold tracking-wider text-[#526174] dark:text-[#7F91A8]">
                     Bespoke & SaaS
                   </span>
                 </div>
@@ -724,21 +724,21 @@ export function WebsiteDesignPage() {
             </div>
           </div>
 
-          {/* Interactive Expand / Collapse Link Button */}
+          {/* Interactive Expand / Collapse Button */}
           <div className="mt-6 text-center">
             <button
               type="button"
               onClick={() => setIsExpandedTable(!isExpandedTable)}
-              className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#35577D] dark:text-[#AAB7C7] hover:text-[#172438] dark:hover:text-[#F1F4F8] transition-colors py-2.5 px-5 cursor-pointer rounded-full border border-[#D6DEE8] dark:border-[#526984]/40 bg-[#FFFFFF] dark:bg-[#172438] shadow-xs group"
+              className="btn-mirage-secondary min-h-[44px] text-xs uppercase tracking-wider px-6 py-2.5 gap-2"
               aria-expanded={isExpandedTable}
             >
               <span>
                 {isExpandedTable ? 'Show less' : 'View all features and details'}
               </span>
               {isExpandedTable ? (
-                <ChevronUp className="w-4 h-4 text-current transition-transform duration-200 group-hover:-translate-y-0.5" />
+                <ChevronUp className="w-4 h-4 text-current" aria-hidden="true" />
               ) : (
-                <ChevronDown className="w-4 h-4 text-current transition-transform duration-200 group-hover:translate-y-0.5" />
+                <ChevronDown className="w-4 h-4 text-current" aria-hidden="true" />
               )}
             </button>
           </div>

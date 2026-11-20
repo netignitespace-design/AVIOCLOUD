@@ -50,7 +50,7 @@ export function AccessDeniedPage() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-3 py-1 rounded-full bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30 self-center">
+              <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-red-600 dark:text-red-400">
                 ACCESS RESTRICTED
               </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#171717] dark:text-[#F1F4F8]">
@@ -66,7 +66,7 @@ export function AccessDeniedPage() {
                 <button
                   type="button"
                   onClick={handleContinue}
-                  className="btn-mirage-primary text-xs uppercase tracking-wider px-6 py-3 w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer font-bold"
+                  className="btn-mirage-primary min-h-[44px] text-xs uppercase tracking-wider px-6 py-3 w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer font-bold"
                 >
                   <span>Continue</span>
                   <ArrowRight className="w-4 h-4" />
@@ -77,7 +77,7 @@ export function AccessDeniedPage() {
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="btn-mirage-secondary text-xs uppercase tracking-wider px-6 py-3 w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer"
+                  className="btn-mirage-secondary min-h-[44px] text-xs uppercase tracking-wider px-6 py-3 w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                   <span>Sign Out</span>
@@ -86,7 +86,7 @@ export function AccessDeniedPage() {
 
               <a
                 href="mailto:hello@aviocloud.space?subject=AVIO%20CLOUD%20Portal%20Access%20Assistance"
-                className="btn-mirage-secondary text-xs uppercase tracking-wider px-6 py-3 w-full sm:w-auto flex items-center justify-center gap-2"
+                className="btn-mirage-secondary min-h-[44px] text-xs uppercase tracking-wider px-6 py-3 w-full sm:w-auto flex items-center justify-center gap-2"
               >
                 <Mail className="w-4 h-4" />
                 <span>Contact Support</span>
@@ -95,7 +95,7 @@ export function AccessDeniedPage() {
               <button
                 type="button"
                 onClick={() => navigate('/')}
-                className="w-full sm:w-auto px-4 py-3 text-xs text-[#858585] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] w-full sm:w-auto px-4 py-3 text-xs text-[#858585] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Home</span>

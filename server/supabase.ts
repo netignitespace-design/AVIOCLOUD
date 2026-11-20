@@ -26,14 +26,94 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
+function decodeJwtRole(token: string): string | null {
+  if (!token || !token.startsWith('eyJ')) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3 || !parts[1]) return null;
+  try {
+    const payloadJson = Buffer.from(parts[1], 'base64url').toString('utf8');
+    const payload = JSON.parse(payloadJson);
+    return typeof payload?.role === 'string' ? payload.role.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isValidSupabaseUrl(value: string): boolean {
+  if (!value || value.includes('your-project') || value.includes('placeholder')) {
+    return false;
+  }
+  return isValidHttpUrl(value);
+}
+
+export function isValidServiceRoleKeyFormat(value: string): boolean {
+  if (
+    !value ||
+    /\s/.test(value) ||
+    value.includes('your_') ||
+    value.includes('placeholder') ||
+    isValidHttpUrl(value)
+  ) {
+    return false;
+  }
+  if (value.startsWith('sb_publishable_')) {
+    return false;
+  }
+  const jwtRole = decodeJwtRole(value);
+  if (jwtRole === 'anon') {
+    return false;
+  }
+  return true;
+}
+
+export function isValidPublicSupabaseKeyFormat(value: string): boolean {
+  if (
+    !value ||
+    /\s/.test(value) ||
+    value.includes('your_') ||
+    value.includes('placeholder') ||
+    isValidHttpUrl(value)
+  ) {
+    return false;
+  }
+  if (value.startsWith('sb_secret_')) {
+    return false;
+  }
+  const jwtRole = decodeJwtRole(value);
+  if (jwtRole === 'service_role') {
+    return false;
+  }
+  return true;
+}
+
+function firstValid(candidates: unknown[], validator: (val: string) => boolean): string {
+  for (const raw of candidates) {
+    const cleaned = cleanEnvValue(raw);
+    if (validator(cleaned)) {
+      return cleaned;
+    }
+  }
+  return '';
+}
+
 function resolveCredentials() {
-  const supabaseUrl = cleanEnvValue(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL);
-  const serviceRoleKey = cleanEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY);
-  const anonOrPublishableKey = cleanEnvValue(
-    process.env.SUPABASE_ANON_KEY ||
-      process.env.VITE_SUPABASE_ANON_KEY ||
-      process.env.SUPABASE_PUBLISHABLE_KEY ||
-      process.env.VITE_SUPABASE_PUBLISHABLE_KEY
+  const supabaseUrl = firstValid(
+    [process.env.SUPABASE_URL, process.env.VITE_SUPABASE_URL],
+    isValidSupabaseUrl
+  );
+
+  // Strict separation: SUPABASE_SERVICE_ROLE_KEY is never sourced from public VITE_* variables
+  const rawServiceRoleKey = cleanEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const serviceRoleKey = isValidServiceRoleKeyFormat(rawServiceRoleKey) ? rawServiceRoleKey : '';
+
+  const anonOrPublishableKey = firstValid(
+    [
+      process.env.SUPABASE_ANON_KEY,
+      process.env.SUPABASE_PUBLISHABLE_KEY,
+      process.env.VITE_SUPABASE_ANON_KEY,
+      process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    ],
+    isValidPublicSupabaseKeyFormat
   );
 
   return { supabaseUrl, serviceRoleKey, anonOrPublishableKey };
@@ -44,19 +124,7 @@ export function isSupabaseConfigured(): boolean {
     return true;
   }
   const { supabaseUrl, serviceRoleKey, anonOrPublishableKey } = resolveCredentials();
-  if (
-    !supabaseUrl ||
-    supabaseUrl.includes('your-project') ||
-    supabaseUrl.includes('placeholder') ||
-    !isValidHttpUrl(supabaseUrl)
-  ) {
-    return false;
-  }
-  const keyToUse = serviceRoleKey || anonOrPublishableKey;
-  if (!keyToUse || keyToUse.includes('your_') || keyToUse.includes('placeholder')) {
-    return false;
-  }
-  return true;
+  return Boolean(supabaseUrl && (serviceRoleKey || anonOrPublishableKey));
 }
 
 /**
@@ -67,18 +135,7 @@ export function isSupabasePrivilegedConfigured(): boolean {
     return true;
   }
   const { supabaseUrl, serviceRoleKey } = resolveCredentials();
-  if (
-    !supabaseUrl ||
-    supabaseUrl.includes('your-project') ||
-    supabaseUrl.includes('placeholder') ||
-    !isValidHttpUrl(supabaseUrl)
-  ) {
-    return false;
-  }
-  if (!serviceRoleKey || serviceRoleKey.includes('your_') || serviceRoleKey.includes('placeholder')) {
-    return false;
-  }
-  return true;
+  return Boolean(supabaseUrl && serviceRoleKey);
 }
 
 /**
@@ -91,8 +148,7 @@ export function getSupabaseAdmin(): SupabaseClient | null {
     return testSupabaseAdminOverride;
   }
   const { supabaseUrl, serviceRoleKey } = resolveCredentials();
-  if (!supabaseUrl || !serviceRoleKey || !isValidHttpUrl(supabaseUrl)) return null;
-  if (serviceRoleKey.includes('your_') || serviceRoleKey.includes('placeholder')) return null;
+  if (!supabaseUrl || !serviceRoleKey) return null;
 
   if (!supabaseServiceClient) {
     try {
@@ -129,10 +185,7 @@ export function requireSupabaseAdmin(): SupabaseClient {
  */
 export function getSupabaseClient(): SupabaseClient | null {
   const { supabaseUrl, anonOrPublishableKey } = resolveCredentials();
-  if (!supabaseUrl || !anonOrPublishableKey || !isValidHttpUrl(supabaseUrl)) {
-    return null;
-  }
-  if (anonOrPublishableKey.includes('your_') || anonOrPublishableKey.includes('placeholder')) {
+  if (!supabaseUrl || !anonOrPublishableKey) {
     return null;
   }
   if (!supabaseAnonClient) {
@@ -152,8 +205,7 @@ export function getSupabaseClient(): SupabaseClient | null {
  */
 export function getSupabaseAuthClient(): SupabaseClient | null {
   const { supabaseUrl, anonOrPublishableKey } = resolveCredentials();
-  if (!supabaseUrl || !anonOrPublishableKey || !isValidHttpUrl(supabaseUrl)) return null;
-  if (anonOrPublishableKey.includes('your_') || anonOrPublishableKey.includes('placeholder')) return null;
+  if (!supabaseUrl || !anonOrPublishableKey) return null;
   try {
     return createClient(supabaseUrl, anonOrPublishableKey, {
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
@@ -169,10 +221,7 @@ export function getSupabaseAuthClient(): SupabaseClient | null {
  */
 export function getSupabaseUserClient(token: string): SupabaseClient | null {
   const { supabaseUrl, anonOrPublishableKey } = resolveCredentials();
-  if (!supabaseUrl || !anonOrPublishableKey || !token || !isValidHttpUrl(supabaseUrl)) {
-    return null;
-  }
-  if (anonOrPublishableKey.includes('your_') || anonOrPublishableKey.includes('placeholder')) {
+  if (!supabaseUrl || !anonOrPublishableKey || !token) {
     return null;
   }
   try {

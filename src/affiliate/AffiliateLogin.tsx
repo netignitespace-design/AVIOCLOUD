@@ -8,12 +8,10 @@ import {
   ArrowRight,
   LogOut,
   ExternalLink,
-  Share2,
 } from 'lucide-react';
 import { PasswordInput } from '../components/PasswordInput.js';
 import {
   Card,
-  Badge,
   Button,
   Field,
   Input,
@@ -154,9 +152,9 @@ export function AffiliateLogin() {
             </div>
 
             <div className="flex flex-col items-center gap-1.5">
-              <Badge tone="warning" size="sm">
+              <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-amber-600 dark:text-amber-400">
                 ACCESS RESTRICTED
-              </Badge>
+              </span>
               <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--portal-text)] mt-1">
                 Partner Portal Unavailable
               </h1>
@@ -216,14 +214,11 @@ export function AffiliateLogin() {
         <div className="w-full max-w-md mx-auto">
           <Card padding="lg" className="shadow-sm">
             {/* Header */}
-            <div className="flex flex-col gap-2 mb-6">
-              <div className="flex items-center gap-2">
-                <Badge tone="accent" size="sm">
-                  <Share2 className="w-3 h-3" aria-hidden="true" />
-                  <span>Partner Network</span>
-                </Badge>
-              </div>
-              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--portal-text)] mt-1">
+            <div className="flex flex-col gap-1.5 mb-6">
+              <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[#FF5A1F]">
+                AVIO CLOUD Partner Network
+              </span>
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--portal-text)] mt-0.5">
                 Partner Sign In
               </h1>
               <p className="text-xs sm:text-sm text-[var(--portal-text-secondary)] leading-relaxed">

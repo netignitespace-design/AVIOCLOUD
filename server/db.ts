@@ -32,6 +32,7 @@ import {
   toPublicTaxSettingsDTO,
   validateAndBuildCompanySettingsUpdate,
 } from './companySettingsService.js';
+import type { ServicePackageDTO } from './packagesService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1254,6 +1255,111 @@ export class DatabaseManager {
 
   public getPublicTaxSettings(evalDate?: string | Date): PublicTaxSettingsDTO {
     return toPublicTaxSettingsDTO(this.getCompanySettings(), evalDate);
+  }
+
+  public getPublicServicePackages(): ServicePackageDTO[] {
+    const policy = this.getEffectiveTaxPolicy();
+    const basePackages: Array<{
+      id: string;
+      name: string;
+      category: ServicePackageDTO['category'];
+      description: string;
+      subtotalCents: number;
+      billingInterval: ServicePackageDTO['billingInterval'];
+      features: string[];
+      displayOrder: number;
+    }> = [
+      {
+        id: 'hosting-essential',
+        name: 'Managed Hosting Essential',
+        category: 'hosting',
+        description:
+          'High-speed cloud hosting environment, automated SSL, offsite backups, and server maintenance.',
+        subtotalCents: 20000,
+        billingInterval: 'monthly',
+        features: [
+          'Fast NVMe cloud hosting environment',
+          'Automated SSL certificate provisioning',
+          'Daily offsite backups (7-day retention)',
+          'Server uptime and health monitoring',
+        ],
+        displayOrder: 1,
+      },
+      {
+        id: 'hosting-plus',
+        name: 'Managed Hosting Plus (Website Care)',
+        category: 'care',
+        description:
+          'Managed hosting plus routine updates, content edits, security patching, and technical support.',
+        subtotalCents: 100000,
+        billingInterval: 'monthly',
+        features: [
+          'Everything in Managed Hosting Essential',
+          'Routine CMS and plugin core updates',
+          'Security vulnerability scanning and firewall',
+          'Up to 2 hours monthly content and layout updates',
+          'Priority email and ticket support',
+        ],
+        displayOrder: 2,
+      },
+      {
+        id: 'hosting-enterprise',
+        name: 'Managed Hosting Enterprise',
+        category: 'hosting',
+        description:
+          'Tailored infrastructure care for custom applications, internal platforms, APIs, and dedicated instances.',
+        subtotalCents: 500000,
+        billingInterval: 'monthly',
+        features: [
+          'Dedicated server resources & custom environments',
+          'Database health monitoring & automated failovers',
+          'Performance tuning & infrastructure engineering',
+          'Direct WhatsApp emergency operations channel',
+        ],
+        displayOrder: 3,
+      },
+      {
+        id: 'custom-build',
+        name: 'Custom Cloud Application & Engineering',
+        category: 'custom',
+        description:
+          'Tailored cloud architecture, enterprise UI design, API integrations, and dedicated infrastructure.',
+        subtotalCents: 500000,
+        billingInterval: 'once_off',
+        features: [
+          'Bespoke architecture and database design',
+          'Modern responsive web applications',
+          'Enterprise payment gateway integration',
+          'Dedicated project manager and milestone signoffs',
+        ],
+        displayOrder: 4,
+      },
+    ];
+
+    const nowIso = new Date().toISOString();
+    return basePackages.map((pkg) => {
+      const fin = calculatePackageFinancialsBigInt(
+        pkg.subtotalCents,
+        policy.effectiveVatRatePercent,
+        policy.effectiveVatRateBps
+      );
+      return {
+        id: pkg.id,
+        name: pkg.name,
+        category: pkg.category,
+        description: pkg.description,
+        subtotalCents: fin.subtotalCents,
+        vatRate: fin.vatRate,
+        vatCents: fin.vatCents,
+        totalCents: fin.totalCents,
+        billingInterval: pkg.billingInterval,
+        features: pkg.features,
+        isActive: true,
+        displayOrder: pkg.displayOrder,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+    });
   }
 
   public updateCompanySettings(

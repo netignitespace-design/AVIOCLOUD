@@ -53,6 +53,9 @@ export function PortalBilling() {
     accessCode: string;
     amountCents: number;
   } | null>(null);
+  const [checkoutUiState, setCheckoutUiState] = useState<
+    'ready' | 'authorizing' | 'verifying' | 'cancelled' | 'failed'
+  >('ready');
   const [isVerifyingCheckout, setIsVerifyingCheckout] = useState(false);
   const [activeTab, setActiveTab] = useState<'invoices' | 'receipts' | 'documents'>('invoices');
 
@@ -219,6 +222,7 @@ export function PortalBilling() {
           );
         }
         setActiveCheckout({ invoice, reference: ref, accessCode, amountCents });
+        setCheckoutUiState('ready');
         setCheckoutNotice({
           type: 'success',
           message:
@@ -245,6 +249,7 @@ export function PortalBilling() {
   const openEmbeddedPaystackCheckout = () => {
     if (!activeCheckout) return;
     try {
+      setCheckoutUiState('authorizing');
       const PaystackPop = (window as any).PaystackPop;
       if (typeof PaystackPop !== 'function') {
         throw new Error('Secure checkout could not load. Refresh the page and try again.');
@@ -254,15 +259,18 @@ export function PortalBilling() {
         onSuccess: async (transaction: any) => {
           const reference = transaction?.reference || transaction?.trxref;
           if (!reference) {
+            setCheckoutUiState('failed');
             setCheckoutNotice({ type: 'error', message: 'Paystack completed the checkout but did not return a transaction reference. Contact billing support before retrying.' });
             return;
           }
           await verifyEmbeddedPaystackCheckout(reference);
         },
         onCancel: () => {
+          setCheckoutUiState('cancelled');
           setCheckoutNotice({ type: 'error', message: 'Payment was cancelled. No invoice payment has been recorded.' });
         },
         onError: (error: any) => {
+          setCheckoutUiState('failed');
           setCheckoutNotice({ type: 'error', message: error?.message || 'Paystack could not load the secure checkout. Please try again.' });
         },
       });
@@ -271,6 +279,7 @@ export function PortalBilling() {
         message: 'Secure payment is open above this page. Complete it without leaving AVIO CLOUD.',
       });
     } catch (err: any) {
+      setCheckoutUiState('failed');
       setCheckoutNotice({
         type: 'error',
         message: err.message || 'Unable to open Paystack secure checkout.',
@@ -282,6 +291,7 @@ export function PortalBilling() {
     if (!token || !activeCheckout || !transactionReference || isVerifyingCheckout) return;
     try {
       setIsVerifyingCheckout(true);
+      setCheckoutUiState('verifying');
       const res = await fetch('/api/portal/payments/paystack/verify', {
         method: 'POST',
         headers: {
@@ -302,14 +312,17 @@ export function PortalBilling() {
             : 'Payment verified successfully. Your invoice balance and receipt have been updated.',
         });
         setActiveCheckout(null);
+        setCheckoutUiState('ready');
         await fetchBillingData();
       } else if (res.status === 400) {
+        setCheckoutUiState('failed');
         setCheckoutNotice({
           type: 'error',
           message:
             'Paystack has not confirmed a successful payment yet. If you just completed payment, wait a moment and check again. Do not start another payment while this one is processing.',
         });
       } else {
+        setCheckoutUiState('failed');
         setCheckoutNotice({
           type: 'error',
           message:
@@ -318,6 +331,7 @@ export function PortalBilling() {
         });
       }
     } catch (err: any) {
+      setCheckoutUiState('failed');
       setCheckoutNotice({
         type: 'error',
         message:
@@ -886,7 +900,10 @@ export function PortalBilling() {
       {/* Embedded Paystack Checkout Modal */}
       <Modal
         open={Boolean(activeCheckout)}
-        onClose={() => setActiveCheckout(null)}
+        onClose={() => {
+          setActiveCheckout(null);
+          setCheckoutUiState('ready');
+        }}
         title="Complete your payment"
         description="Review your invoice, then continue using Paystack’s secure payment window."
         size="sm"
@@ -914,9 +931,9 @@ export function PortalBilling() {
                     })}
                   </div>
                 </div>
-                <Badge tone="success" size="sm">
+                <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-emerald-600 dark:text-emerald-400">
                   ZAR · Secure
-                </Badge>
+                </span>
               </div>
             </Card>
 
@@ -947,6 +964,8 @@ export function PortalBilling() {
                 variant="primary"
                 size="lg"
                 fullWidth
+                isLoading={checkoutUiState === 'authorizing'}
+                disabled={isVerifyingCheckout}
                 leftIcon={<CreditCard className="h-4 w-4" />}
                 onClick={openEmbeddedPaystackCheckout}
               >
@@ -958,6 +977,7 @@ export function PortalBilling() {
                 size="md"
                 fullWidth
                 isLoading={isVerifyingCheckout}
+                disabled={checkoutUiState === 'authorizing'}
                 leftIcon={<CheckCircle2 className="h-4 w-4" />}
                 onClick={() => verifyEmbeddedPaystackCheckout()}
               >

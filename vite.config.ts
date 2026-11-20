@@ -6,25 +6,68 @@ import { defineConfig, loadEnv } from 'vite';
 
 const rootDir = typeof import.meta.dirname === 'string' ? import.meta.dirname : path.dirname(fileURLToPath(import.meta.url));
 
+function cleanViteEnv(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.trim().replace(/^['"]+|['"]+$/g, '').trim();
+}
+
+function isValidViteSupabaseUrl(value: string): boolean {
+  if (!value || value.includes('your-project') || value.includes('placeholder')) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function isValidVitePublicSupabaseKey(value: string): boolean {
+  if (
+    !value ||
+    /\s/.test(value) ||
+    value.includes('your_') ||
+    value.includes('placeholder') ||
+    value.startsWith('sb_secret_') ||
+    isValidViteSupabaseUrl(value)
+  ) {
+    return false;
+  }
+  if (value.startsWith('eyJ')) {
+    const parts = value.split('.');
+    if (parts.length === 3 && parts[1]) {
+      try {
+        const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+        if (String(payload?.role || '').toLowerCase() === 'service_role') {
+          return false;
+        }
+      } catch {
+        // Ignore non-JSON payloads
+      }
+    }
+  }
+  return true;
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const supabaseUrl =
-    env.VITE_SUPABASE_URL ||
-    env.SUPABASE_URL ||
-    process.env.VITE_SUPABASE_URL ||
-    process.env.SUPABASE_URL ||
-    '';
+    [env.VITE_SUPABASE_URL, env.SUPABASE_URL, process.env.VITE_SUPABASE_URL, process.env.SUPABASE_URL]
+      .map(cleanViteEnv)
+      .find(isValidViteSupabaseUrl) || '';
 
   const supabaseKey =
-    env.VITE_SUPABASE_ANON_KEY ||
-    env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-    env.SUPABASE_ANON_KEY ||
-    env.SUPABASE_PUBLISHABLE_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY ||
-    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    process.env.SUPABASE_PUBLISHABLE_KEY ||
-    '';
+    [
+      env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      env.SUPABASE_PUBLISHABLE_KEY,
+      env.VITE_SUPABASE_ANON_KEY,
+      env.SUPABASE_ANON_KEY,
+      process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      process.env.SUPABASE_PUBLISHABLE_KEY,
+      process.env.VITE_SUPABASE_ANON_KEY,
+      process.env.SUPABASE_ANON_KEY,
+    ]
+      .map(cleanViteEnv)
+      .find(isValidVitePublicSupabaseKey) || '';
 
   return {
     define: {

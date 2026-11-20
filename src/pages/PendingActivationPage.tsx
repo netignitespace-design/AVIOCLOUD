@@ -60,11 +60,9 @@ export function PendingActivationPage() {
 
             {/* Header */}
             <div className="flex flex-col gap-2">
-              <div className="flex items-center gap-2 justify-center sm:justify-start">
-                <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                  INSTANT SERVICE ACTIVATION
-                </span>
-              </div>
+              <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-emerald-600 dark:text-emerald-400">
+                INSTANT SERVICE ACTIVATION
+              </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#171717] dark:text-[#F1F4F8]">
                 Account Activated
               </h1>
@@ -88,7 +86,7 @@ export function PendingActivationPage() {
               <button
                 type="button"
                 onClick={handleProceed}
-                className="btn-mirage-primary text-xs uppercase tracking-wider px-6 py-3 w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer font-bold"
+                className="btn-mirage-primary min-h-[44px] text-xs uppercase tracking-wider px-6 py-3 w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer font-bold"
               >
                 <span>Enter Portal</span>
                 <ArrowRight className="w-4 h-4" />
@@ -97,7 +95,7 @@ export function PendingActivationPage() {
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="btn-mirage-secondary text-xs uppercase tracking-wider px-6 py-3 w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer"
+                className="btn-mirage-secondary min-h-[44px] text-xs uppercase tracking-wider px-6 py-3 w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 <span>Sign Out</span>

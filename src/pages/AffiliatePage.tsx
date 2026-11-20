@@ -10,7 +10,6 @@ import {
   Building2,
   Users,
   ChevronDown,
-  Sparkles,
   AlertCircle,
   Loader2,
   ExternalLink,
@@ -170,10 +169,9 @@ export function AffiliatePage() {
         <section className="w-full bg-light-bg dark:bg-gradient-to-b dark:from-[#101827] dark:via-[#141E30] dark:to-[#0C1421] border-b border-light-border dark:border-[#526984]/30 pt-24 sm:pt-32 pb-12 sm:pb-16 text-center relative overflow-hidden">
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[320px] bg-[#35577D]/15 rounded-full blur-[100px] pointer-events-none -z-0" />
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FF5A1F]/10 border border-[#FF5A1F]/20 text-[#FF5A1F] text-xs font-semibold uppercase tracking-wider mb-6">
-              <Sparkles className="w-3.5 h-3.5 text-[#FF5A1F]" />
-              <span>AVIO CLOUD Partner Network</span>
-            </div>
+            <span className="text-xs font-mono font-semibold uppercase tracking-widest text-[#FF5A1F] block mb-4">
+              AVIO CLOUD Partner Network
+            </span>
 
             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-light-text dark:text-[#F1F4F8] max-w-4xl mx-auto leading-tight">
               Recommend Premium Digital Services. <br className="hidden sm:inline" />
@@ -286,8 +284,44 @@ export function AffiliatePage() {
           </div>
         </section>
 
-        {/* Application Form Section */}
-        <section id="apply" className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        {/* Partner Onboarding Preview + Application Form Section */}
+        <section id="apply" className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="p-5 rounded-2xl bg-light-surface dark:bg-[#172438]/70 border border-light-border dark:border-[#526984]/30">
+              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#FF5A1F] block">
+                Step 01
+              </span>
+              <h3 className="text-sm font-bold text-light-text dark:text-[#F1F4F8] mt-1">
+                Submit Application
+              </h3>
+              <p className="text-xs text-light-text-secondary dark:text-[#AAB7C7] mt-1 leading-relaxed">
+                Share your promotional channels and business profile below.
+              </p>
+            </div>
+            <div className="p-5 rounded-2xl bg-light-surface dark:bg-[#172438]/70 border border-light-border dark:border-[#526984]/30">
+              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#FF5A1F] block">
+                Step 02
+              </span>
+              <h3 className="text-sm font-bold text-light-text dark:text-[#F1F4F8] mt-1">
+                Approval &amp; Invite Link
+              </h3>
+              <p className="text-xs text-light-text-secondary dark:text-[#AAB7C7] mt-1 leading-relaxed">
+                Reviewed within 24–48 business hours, then activated via email link.
+              </p>
+            </div>
+            <div className="p-5 rounded-2xl bg-light-surface dark:bg-[#172438]/70 border border-light-border dark:border-[#526984]/30">
+              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#FF5A1F] block">
+                Step 03
+              </span>
+              <h3 className="text-sm font-bold text-light-text dark:text-[#F1F4F8] mt-1">
+                Dashboard &amp; EFT Payouts
+              </h3>
+              <p className="text-xs text-light-text-secondary dark:text-[#AAB7C7] mt-1 leading-relaxed">
+                Track attributed referrals and receive monthly SA bank transfers.
+              </p>
+            </div>
+          </div>
+
           <div className="p-6 sm:p-10 rounded-3xl bg-light-surface dark:bg-[#172438] border border-light-border dark:border-[#526984]/40 shadow-xl">
             {submitSuccess ? (
               <div className="text-center py-10 flex flex-col items-center">
@@ -517,7 +551,7 @@ export function AffiliatePage() {
                             key={method}
                             type="button"
                             onClick={() => setPreferredContactMethod(method)}
-                            className={`py-2 px-3 rounded-full border text-xs font-semibold transition-all cursor-pointer ${
+                            className={`min-h-[44px] py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
                               preferredContactMethod === method
                                 ? 'bg-[#FF5A1F] text-[#101827] font-bold border-[#FF5A1F] shadow-xs'
                                 : 'bg-light-surface dark:bg-[#0C1421] border-light-border dark:border-[#526984]/40 text-light-text-secondary dark:text-[#7F91A8] hover:text-light-text dark:hover:text-[#F1F4F8]'

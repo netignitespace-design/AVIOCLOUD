@@ -37,6 +37,23 @@ export function PortalOverview() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [orientationDismissed, setOrientationDismissed] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' &&
+        window.localStorage.getItem('avio_portal_orientation_dismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleDismissOrientation = () => {
+    setOrientationDismissed(true);
+    try {
+      window.localStorage.setItem('avio_portal_orientation_dismissed', '1');
+    } catch {
+      // Ignore storage failures in restricted contexts
+    }
+  };
 
   const loadDashboard = useCallback(async () => {
     if (!token) return;
@@ -242,6 +259,76 @@ export function PortalOverview() {
           onClick={() => navigate('/portal/billing')}
         />
       </section>
+
+      {/* 2b. First-Visit Workspace Orientation */}
+      {!orientationDismissed && (
+        <Card surface="subtle" padding="md">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--portal-border)]">
+            <div>
+              <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[#FF5A1F] block">
+                Workspace Orientation
+              </span>
+              <h2 className="text-sm font-semibold text-[var(--portal-text)] mt-0.5">
+                Getting started in your portal
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={handleDismissOrientation}
+              className="text-xs font-medium text-[var(--portal-text-secondary)] hover:text-[var(--portal-text)] transition-colors cursor-pointer self-start sm:self-auto py-1 px-2 rounded-lg"
+            >
+              Dismiss
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 text-xs">
+            <button
+              type="button"
+              onClick={() => navigate('/portal/projects')}
+              className="text-left p-3 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-surface)] hover:border-[var(--portal-border-strong)] transition-colors cursor-pointer"
+            >
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--portal-text-muted)] block">
+                01 · Active Projects
+              </span>
+              <span className="font-semibold text-[var(--portal-text)] block mt-0.5">
+                Track milestones &amp; approvals
+              </span>
+              <span className="text-[var(--portal-text-secondary)] block mt-1 leading-relaxed">
+                Inspect live staging deliverables and leave feedback directly on each build.
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/portal/website')}
+              className="text-left p-3 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-surface)] hover:border-[var(--portal-border-strong)] transition-colors cursor-pointer"
+            >
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--portal-text-muted)] block">
+                02 · Hosting &amp; Domain
+              </span>
+              <span className="font-semibold text-[var(--portal-text)] block mt-0.5">
+                Review service environment
+              </span>
+              <span className="text-[var(--portal-text-secondary)] block mt-1 leading-relaxed">
+                Check SSL certificate posture, server region, and your active care agreement.
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/portal/billing')}
+              className="text-left p-3 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-surface)] hover:border-[var(--portal-border-strong)] transition-colors cursor-pointer"
+            >
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--portal-text-muted)] block">
+                03 · Billing &amp; Support
+              </span>
+              <span className="font-semibold text-[var(--portal-text)] block mt-0.5">
+                Settle invoices &amp; log requests
+              </span>
+              <span className="text-[var(--portal-text-secondary)] block mt-1 leading-relaxed">
+                Pay invoices inline via Paystack, download tax receipts, or open a support ticket.
+              </span>
+            </button>
+          </div>
+        </Card>
+      )}
 
       {/* 3. Active Project Delivery Pipeline */}
       <section className="flex flex-col gap-3">

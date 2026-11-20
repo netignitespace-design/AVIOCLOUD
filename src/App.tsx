@@ -20,6 +20,7 @@ function PortalRouteFallback({ fullScreen = true }: { fullScreen?: boolean }) {
 const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })));
 const WebsiteDesignPage = lazy(() => import('./pages/WebsiteDesignPage').then((module) => ({ default: module.WebsiteDesignPage })));
 const ManagedHostingPage = lazy(() => import('./pages/ManagedHostingPage').then((module) => ({ default: module.ManagedHostingPage })));
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage').then((module) => ({ default: module.CheckoutPage })));
 const OurWorkPage = lazy(() => import('./pages/OurWorkPage').then((module) => ({ default: module.OurWorkPage })));
 const ContactPage = lazy(() => import('./pages/ContactPage').then((module) => ({ default: module.ContactPage })));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage').then((module) => ({ default: module.PrivacyPolicyPage })));
@@ -47,13 +48,15 @@ function PageRouter() {
     Component = WebsiteDesignPage;
   } else if (path === '/managed-hosting') {
     Component = ManagedHostingPage;
+  } else if (path === '/checkout') {
+    Component = CheckoutPage;
   } else if (path === '/work') {
     Component = OurWorkPage;
   } else if (path === '/contact' || path === '/start-project') {
     Component = ContactPage;
   } else if (path === '/affiliates' || path === '/affiliate') {
     Component = AffiliatePage;
-  } else if (path === '/login' || path === '/affiliate/login') {
+  } else if (path === '/login' || path === '/portal/accept-invite' || path === '/affiliate/login') {
     return (
       <main className="flex-grow"><Suspense fallback={<PortalRouteFallback fullScreen={false} />}>
         {path === '/affiliate/login' ? <AffiliateLogin /> : <LoginPage />}
@@ -130,8 +133,8 @@ function AppContent() {
     return <Suspense fallback={<PortalRouteFallback />}><AdminPortal /></Suspense>;
   }
 
-  // Client Portal Application
-  if (path.startsWith('/portal')) {
+  // Client Portal Application (excluding public invitation acceptance route)
+  if (path.startsWith('/portal') && path !== '/portal/accept-invite') {
     return <Suspense fallback={<PortalRouteFallback />}><PortalApp /></Suspense>;
   }
 

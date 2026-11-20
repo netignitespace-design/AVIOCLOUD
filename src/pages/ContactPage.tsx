@@ -156,48 +156,37 @@ export function ContactPage() {
         path="/contact"
       />
 
-      <div className="min-h-screen bg-[#FFFFFF] dark:bg-[#101827] text-[#172438] dark:text-[#F1F4F8] transition-colors duration-250 relative overflow-hidden pt-36 sm:pt-40 lg:pt-44 pb-16 sm:pb-24">
-        
-        {/* Giant Watermark Typography in Background */}
-        <div className="absolute top-28 sm:top-32 left-1/2 -translate-x-1/2 text-7xl sm:text-9xl lg:text-[150px] font-black tracking-tighter text-[#172438]/[0.03] dark:text-[#F1F4F8]/[0.04] select-none pointer-events-none -z-0 uppercase whitespace-nowrap">
-          GET IN TOUCH
-        </div>
-
-        {/* Ambient Radial Background Glow */}
-        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[600px] h-[350px] bg-[#35577D]/10 dark:bg-[#35577D]/20 rounded-full blur-[120px] pointer-events-none -z-0" />
-
+      <div className="min-h-screen bg-[#FFFFFF] dark:bg-[#101827] text-[#172438] dark:text-[#F1F4F8] transition-colors duration-250 relative overflow-hidden pt-32 sm:pt-36 lg:pt-40 pb-16 sm:pb-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          
-          {/* SECTION ONE: SPLIT HERO (Text & Checklist Left / Glass Form Right) */}
+          {/* SECTION ONE: SPLIT HERO */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start mb-16 sm:mb-20">
-            
-            {/* Left Column — Brand Copy & Checklist */}
+            {/* Left Column — Brand Copy & Channels */}
             <div className="lg:col-span-5 flex flex-col justify-between space-y-8 pt-2">
               <div>
-                <span className="text-xs font-mono font-medium tracking-wider text-[#526174] dark:text-[#7F91A8] uppercase mb-3 block">
-                  DIRECT CONTACT & SUPPORT
+                <span className="text-xs font-mono font-medium tracking-wider text-[#526984] dark:text-[#7F91A8] uppercase mb-3 block">
+                  DIRECT CONTACT &amp; SUPPORT
                 </span>
-                
-                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#172438] dark:text-[#F1F4F8] flex items-center gap-3">
+
+                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#172438] dark:text-[#F1F4F8] flex items-center gap-3 text-balance">
                   <span>Reach out</span>
-                  <ArrowUpRight className="w-8 h-8 sm:w-10 sm:h-10 text-[#FF5A1F] shrink-0" />
+                  <ArrowUpRight className="w-7 h-7 sm:w-9 sm:h-9 text-[#FF5A1F] shrink-0" aria-hidden="true" />
                 </h1>
 
-                <p className="text-base sm:text-lg text-[#526174] dark:text-[#AAB7C7] leading-relaxed mt-4 text-balance">
-                  Have a question or need assistance? Reach out to our dedicated support team. We're here to help with any inquiries you may have.
+                <p className="text-base sm:text-lg text-[#526984] dark:text-[#AAB7C7] leading-relaxed mt-4 text-balance">
+                  Have a question or need guidance on the right service? Send a general enquiry or connect with our team directly.
                 </p>
               </div>
 
-              {/* Checklist Items */}
-              <div className="space-y-3.5 pt-2">
+              {/* Direct Response Expectations */}
+              <div className="space-y-3 pt-1">
                 {[
-                  'Personalized digital assistance',
-                  'Timely response & dedicated support',
-                  'Comprehensive custom system guidance',
+                  'Direct response within 1 business day',
+                  'Guidance across web design & managed hosting',
+                  'Verified support channels — hello@aviocloud.space · 0692410916',
                 ].map((item) => (
-                  <div key={item} className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-lg bg-[#FF5A1F]/15 border border-[#FF5A1F]/30 flex items-center justify-center text-[#FF5A1F] shrink-0 font-bold">
-                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <div key={item} className="flex items-start gap-3">
+                    <div className="w-5 h-5 rounded-md bg-[#FF5A1F]/12 border border-[#FF5A1F]/25 flex items-center justify-center text-[#FF5A1F] shrink-0 mt-0.5">
+                      <Check className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
                     </div>
                     <span className="text-sm font-medium text-[#172438] dark:text-[#F1F4F8]">
                       {item}
@@ -206,29 +195,33 @@ export function ContactPage() {
                 ))}
               </div>
 
-              {/* Quick Contact Action Pills */}
-              <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-[#D6DEE8] dark:border-[#526984]/30">
-                {/* WhatsApp Pill */}
+              {/* Direct Contact Actions */}
+              <div className="flex flex-wrap items-center gap-3 pt-5 border-t border-[#DCE3EB] dark:border-[#526984]/30">
                 <a
                   href="https://wa.me/27692410916?text=Hi%20AVIO%20CLOUD%2C%20I'd%20like%20to%20make%20an%20enquiry."
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#128C7E] dark:text-[#25D366] border border-[#25D366]/30 text-xs font-bold transition-all cursor-pointer group shadow-xs"
+                  className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/18 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  <MessageSquare className="w-4 h-4 fill-current" />
-                  <span>Chat with us on WhatsApp</span>
-                  <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  <MessageSquare className="w-4 h-4" aria-hidden="true" />
+                  <span>WhatsApp · 0692410916</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </a>
 
-                {/* Email Pill */}
-                <a
-                  href="mailto:hello@aviocloud.space?subject=General%20Enquiry%20%E2%80%94%20AVIO%20CLOUD"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#EDF1F5] dark:bg-[#1B2A40] hover:bg-[#D6DEE8] dark:hover:bg-[#223650] text-[#172438] dark:text-[#F1F4F8] border border-[#D6DEE8] dark:border-[#526984]/40 text-xs font-semibold transition-all cursor-pointer group"
+                <button
+                  type="button"
+                  onClick={handleCopyEmail}
+                  className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#EDF1F5] dark:bg-[#1B2A40] hover:bg-[#DCE3EB] dark:hover:bg-[#223650] text-[#172438] dark:text-[#F1F4F8] border border-[#DCE3EB] dark:border-[#526984]/40 text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  <Mail className="w-4 h-4" />
-                  <span>Email Us</span>
-                  <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </a>
+                  {copiedEmail ? (
+                    <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  ) : (
+                    <Copy className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  <span className="font-mono">
+                    {copiedEmail ? 'Email copied' : 'hello@aviocloud.space'}
+                  </span>
+                </button>
               </div>
             </div>
 
@@ -368,10 +361,10 @@ export function ContactPage() {
                             setPhone(e.target.value);
                             if (errors.phone) setErrors({ ...errors, phone: '' });
                           }}
-                          placeholder="+27 74 000 0000"
+                          placeholder="+27 82 000 0000"
                           autoComplete="tel"
                           disabled={isSubmitting}
-                          className={`input-balanced rounded-2xl ${errors.phone ? 'border-red-500' : ''}`}
+                          className={`input-balanced rounded-xl min-h-[44px] ${errors.phone ? 'border-red-500' : ''}`}
                         />
                         {errors.phone && (
                           <span className="text-[11px] text-red-500 mt-1 block">{errors.phone}</span>
@@ -437,22 +430,22 @@ export function ContactPage() {
                       )}
                     </div>
 
-                    {/* Row 4: Full-Width Prominent Pill Submit Button */}
+                    {/* Submit Button */}
                     <div className="pt-2">
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="w-full py-4 px-8 rounded-full bg-[#172438] hover:bg-[#35577D] text-[#FFFFFF] dark:bg-[#F1F4F8] dark:hover:bg-[#FFFFFF] dark:text-[#172438] font-bold text-sm uppercase tracking-wider shadow-lg transition-all duration-200 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 group"
+                        className="btn-mirage-primary w-full min-h-[48px] text-xs uppercase tracking-wider gap-2 disabled:opacity-50"
                       >
                         {isSubmitting ? (
                           <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                             <span>Sending Message...</span>
                           </>
                         ) : (
                           <>
-                            <span>Submit</span>
-                            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                            <span>Send General Enquiry</span>
+                            <ArrowRight className="w-4 h-4" aria-hidden="true" />
                           </>
                         )}
                       </button>
@@ -463,36 +456,36 @@ export function ContactPage() {
             </div>
           </div>
 
-          {/* SECTION TWO: TRUST & CLOSING ANCHOR */}
-          <div className="pt-12 sm:pt-16 border-t border-[#D6DEE8] dark:border-[#526984]/30 text-center">
+          {/* SECTION TWO: GUIDED NEXT STEPS */}
+          <div className="pt-12 sm:pt-16 border-t border-[#DCE3EB] dark:border-[#526984]/30 text-center">
             <div className="max-w-2xl mx-auto flex flex-col items-center gap-4">
-              <span className="inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-mono font-bold uppercase tracking-wider bg-[#35577D]/10 dark:bg-[#35577D]/20 text-[#35577D] dark:text-[#AAB7C7] border border-[#35577D]/20">
-                TRUSTED & RELIABLE
+              <span className="text-xs font-mono font-medium uppercase tracking-wider text-[#526984] dark:text-[#7F91A8]">
+                READY TO START A SERVICE?
               </span>
-              
-              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#172438] dark:text-[#F1F4F8]">
-                Built for performance. Managed with ongoing technical care.
+
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#172438] dark:text-[#F1F4F8] text-balance">
+                Looking for a project quote or managed hosting plan?
               </h2>
-              
-              <p className="text-sm sm:text-base text-[#526174] dark:text-[#AAB7C7] max-w-lg leading-relaxed text-balance">
-                Explore our digital solutions and managed services tailored for growing businesses.
+
+              <p className="text-sm sm:text-base text-[#526984] dark:text-[#AAB7C7] max-w-lg leading-relaxed text-balance">
+                Jump straight into a structured project brief or compare transparent management packages with online checkout.
               </p>
 
               <div className="pt-2 flex flex-wrap items-center justify-center gap-4">
                 <Link
                   href="/website-design"
-                  className="btn-mirage-primary text-xs uppercase tracking-wider px-7 py-3.5 gap-2"
+                  className="btn-mirage-primary min-h-[44px] text-xs uppercase tracking-wider px-7 py-3 gap-2"
                 >
-                  <span>Explore Website Design</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <span>Request Project Quote</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </Link>
 
                 <Link
-                  href="/managed-hosting"
-                  className="btn-mirage-secondary text-xs uppercase tracking-wider px-7 py-3.5 gap-2"
+                  href="/checkout"
+                  className="btn-mirage-secondary min-h-[44px] text-xs uppercase tracking-wider px-7 py-3 gap-2"
                 >
-                  <span>View Managed Hosting</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <span>Managed Hosting Checkout</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </Link>
               </div>
             </div>

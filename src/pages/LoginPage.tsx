@@ -9,7 +9,7 @@ import { getSafePortalDestination } from '../lib/portalDestination.js';
 
 export function LoginPage() {
   const { user, login, logout, requestPasswordReset, isLoading: authLoading } = usePortalAuth();
-  const { navigate, getSearchParam } = useRouter();
+  const { path, navigate, getSearchParam } = useRouter();
 
   const returnUrl = getSearchParam('redirect');
 
@@ -18,8 +18,10 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Invitation Activation State
-  const inviteToken = getSearchParam('invite_token');
+  // Invitation Activation State (supports both ?invite_token= and /portal/accept-invite?token=)
+  const inviteToken =
+    getSearchParam('invite_token') ||
+    (path === '/portal/accept-invite' ? getSearchParam('token') : null);
   const [invitationInfo, setInvitationInfo] = useState<{
     email: string;
     businessName: string;
@@ -347,14 +349,33 @@ export function LoginPage() {
                           required
                           minLength={8}
                           placeholder="Re-enter password"
-                          className="w-full px-4 py-3 rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm text-[#171717] dark:text-[#F1F4F8] placeholder-[#858585] dark:placeholder-[#7F91A8] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#35577D] dark:focus:border-[#35577D]"
+                          className="w-full px-4 py-3 min-h-[44px] rounded-xl border border-[#E2E2E2] dark:border-[#526984]/40 bg-[#FAFAFA] dark:bg-[#0C1421] text-sm text-[#171717] dark:text-[#F1F4F8] placeholder-[#858585] dark:placeholder-[#7F91A8] focus:outline-none focus:ring-1 focus:ring-[#171717] dark:focus:ring-[#35577D] dark:focus:border-[#35577D]"
                         />
+                        {password.length > 0 && (
+                          <span
+                            className={`text-[11px] font-mono ${
+                              password.length < 8
+                                ? 'text-[#666666] dark:text-[#7F91A8]'
+                                : confirmPassword && password !== confirmPassword
+                                  ? 'text-red-600 dark:text-red-400'
+                                  : 'text-emerald-600 dark:text-emerald-400'
+                            }`}
+                          >
+                            {password.length < 8
+                              ? 'Minimum 8 characters required'
+                              : confirmPassword && password !== confirmPassword
+                                ? 'Passwords do not match'
+                                : confirmPassword
+                                  ? 'Passwords match and meet length requirement'
+                                  : 'Length requirement met'}
+                          </span>
+                        )}
                       </div>
 
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="btn-mirage-primary text-xs uppercase tracking-wider py-3.5 px-4 w-full mt-2 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+                        className="btn-mirage-primary min-h-[46px] text-xs uppercase tracking-wider py-3.5 px-4 w-full mt-2 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
                       >
                         {isSubmitting ? (
                           <>
@@ -459,12 +480,27 @@ export function LoginPage() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="btn-mirage-primary text-xs uppercase tracking-wider py-3.5 px-4 w-full mt-2 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="btn-mirage-primary min-h-[46px] text-xs uppercase tracking-wider py-3.5 px-4 w-full mt-2 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <span>{isSubmitting ? 'Authenticating...' : 'Sign in'}</span>
                   </button>
                 </form>
+
+                <div className="mt-6 pt-5 border-t border-[#E2E2E2] dark:border-[#526984]/30 text-center space-y-1.5">
+                  <p className="text-[11px] text-[#666666] dark:text-[#AAB7C7]">
+                    Client portal access is activated by invitation after onboarding.
+                  </p>
+                  <p className="text-[11px] text-[#858585] dark:text-[#7F91A8]">
+                    Need access assistance? Contact{' '}
+                    <a
+                      href="mailto:hello@aviocloud.space"
+                      className="font-mono text-[#171717] dark:text-[#F1F4F8] hover:text-[#FF5A1F] transition-colors"
+                    >
+                      hello@aviocloud.space
+                    </a>
+                  </p>
+                </div>
               </div>
             )}
           </div>
@@ -515,14 +551,14 @@ export function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setResetModalOpen(false)}
-                    className="px-4 py-2.5 rounded-full text-xs font-semibold text-[#858585] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] transition-colors cursor-pointer"
+                    className="min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-semibold text-[#858585] dark:text-[#7F91A8] hover:text-[#171717] dark:hover:text-[#F1F4F8] transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={resetSubmitting}
-                    className="btn-mirage-primary text-xs uppercase tracking-wider px-6 py-2.5 cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                    className="btn-mirage-primary min-h-[44px] text-xs uppercase tracking-wider px-6 py-2.5 cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                   >
                     {resetSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <span>{resetSubmitting ? 'Sending...' : 'Send reset instructions'}</span>
