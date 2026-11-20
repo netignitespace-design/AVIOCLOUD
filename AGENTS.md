@@ -101,3 +101,13 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Vercel Ignored Build Step is restored to exit 0. Git auto-deploy remains disabled. If a manual release requires a temporary exit 1 override, restore exit 0 immediately after build initiation and verify the setting afterward.
 - PR #55 (PM-12 schema draft), PR #58 (PM-12 audit documentation draft) and PR #54 (workspace specification draft) remain separate open drafts. Do not merge them as part of this onboarding release. PR #57 and #59 are already merged.
 - Backups remain paused; do not create backups or run restore drills. Do not run Strix. Do not perform production migrations, schema/data/RLS/grant/Auth/Storage changes, secret inspection, real payments, refunds, payouts, customer emails or invitations as part of onboarding verification.
+
+
+## Latest release status — 20 November 2026 (supersedes previous onboarding status)
+
+- PR #60 merged to main as 50ce98936acedd3342934f825b9c5063250eef17. Exact-head GitHub CI #288 passed TypeScript validation, regression tests and production build.
+- Production deployment dpl_8kdLEP5rwvNEPQB8ApkAemtbWTCe is READY for commit 50ce98936acedd3342934f825b9c5063250eef17. Production aliases www.aviocloud.space, aviocloud.space and aviocloud.vercel.app are assigned; aliasError is null.
+- The onboarding redesign is deployed. Browser/mobile visual review, authenticated client activation, CRM lead persistence and Paystack test-mode verification remain outstanding. Do not run a live payment.
+- PR #60 restored server/data/portal-db.json to the pre-AI Studio blob and corrected unsupported staging/deliverable wording. Project Master §20 contains the current implementation and evidence.
+- Vercel Ignored Build Step is restored to exit 0 and Git auto-deploy remains disabled. No production schema/data/RLS/grant/Auth/Storage changes, secrets, customer emails/invitations, backups/restores or Strix scans were performed.
+- Backups remain paused. PRs #54, #55 and #58 remain separate drafts; do not merge them as part of this release. PRs #57, #59 and #60 are merged.
