@@ -20,6 +20,12 @@ assert.equal((vercelConfig.crons || []).length, 0, 'Legacy Vercel Cron entries a
 const appSource = fs.readFileSync('server/app.ts', 'utf8');
 assert.ok(appSource.includes("app.get('/api/cron/process-followup-reminders', handleCronFollowupReminders);"), 'Follow-up cron endpoint is registered');
 assert.ok(appSource.includes('runFollowupAutomationsAndReminders(supabase)'), 'Follow-up cron uses the authoritative Supabase automation service');
+assert.ok(appSource.includes("const configuredSecret = (process.env.CRON_SECRET || process.env.SCHEDULE_SECRET || '').trim();"), 'Scheduled jobs require the configured production cron secret');
+assert.ok(appSource.includes("const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : '';"), 'Scheduled HTTP paths can authenticate with Vercel CRON_SECRET bearer authorization');
+assert.ok(appSource.includes("app.post('/api/cron/process-email-outbox', handleCronEmailOutbox);"), 'Email outbox endpoint exposes the POST method used by Vercel Schedules');
+assert.ok(appSource.includes('if (!verifyCronAuth(req, res)) return;'), 'Scheduled email worker rejects unauthenticated invocations');
+assert.ok(appSource.includes('processEmailOutbox(supabase, 10)'), 'Scheduled email worker processes a bounded batch of ten messages');
+
 
 const intervalStart = appSource.indexOf('// Local development fallback only.');
 const intervalEnd = appSource.indexOf('\n\n  return app;', intervalStart);
