@@ -63,6 +63,12 @@ includes(service, 'export async function getClientDocumentsFromSupabase', 'Clien
 includes(service, 'createSignedUrl(row.storage_path, 900', 'Document downloads use short-lived signed URLs');
 includes(routes, '/admin/clients/:id/documents', 'Admin document upload endpoint is registered');
 includes(routes, "limit: '15mb'", 'Document uploads enforce a 15 MB limit');
+includes(routes, 'function isValidDocumentFileSignature', 'Document uploads validate actual file signatures instead of trusting the Content-Type header');
+includes(routes, "file.subarray(0, 5).toString('ascii') === '%PDF-'", 'PDF uploads require the PDF file signature');
+includes(routes, '0x89, 0x50, 0x4e, 0x47', 'PNG uploads require the PNG file signature');
+includes(routes, 'file[0] === 0xff && file[1] === 0xd8 && file[2] === 0xff', 'JPEG uploads require the JPEG file signature');
+includes(routes, 'uploaded file content does not match its declared', 'Mismatched upload content is rejected before storage');
+
 includes(routes, "uploaded_by: req.clientUser?.authUserId", 'Document uploads record the authenticated administrator');
 includes(routes, 'getClientDocumentsFromSupabase(supabase, getTargetClientId', 'Client document listing is scoped to the authenticated client');
 includes(adminClientUi, '9. Documents', 'Admin client dossier exposes the document tab');
