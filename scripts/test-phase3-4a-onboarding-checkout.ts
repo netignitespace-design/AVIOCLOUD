@@ -691,6 +691,7 @@ async function runTests() {
               currency: 'ZAR',
               clientEmail: inv.recipientEmail,
               clientBusiness: inv.clientBusiness,
+              accessCode: `AC_${ref}`,
               checkoutUrl: `https://checkout.paystack.com/${ref}`,
               reference: ref,
               expiresAt: new Date(Date.now() + 7200_000).toISOString(),
