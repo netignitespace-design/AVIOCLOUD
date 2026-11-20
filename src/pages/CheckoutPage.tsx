@@ -79,7 +79,6 @@ export function CheckoutPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
   const [confirmationMode, setConfirmationMode] = useState<ConfirmationMode>('paid_verified');
-  const [copiedBankRef, setCopiedBankRef] = useState(false);
 
   // Authoritative package catalogue loaded from GET /api/services/packages
   const [packagesLoading, setPackagesLoading] = useState(true);
@@ -98,7 +97,6 @@ export function CheckoutPage() {
   const [honeypot, setHoneypot] = useState('');
 
   // Payment State
-  const [paymentMethodTab, setPaymentMethodTab] = useState<'card' | 'eft'>('card');
   const [createdOrder, setCreatedOrder] = useState<any | null>(null);
   const [createdInvoice, setCreatedInvoice] = useState<any | null>(null);
   const [createdCheckoutSession, setCreatedCheckoutSession] = useState<{
@@ -677,20 +675,6 @@ export function CheckoutPage() {
       return;
     }
     await processCardTokenCharge(refToVerify, invId, createdOrder?.id);
-  };
-
-  const handleConfirmEftOrder = () => {
-    setCompletedPayment(null);
-    setConfirmationMode('eft_pending');
-    setIsSuccess(true);
-  };
-
-  const handleCopyBankingRef = () => {
-    const ref =
-      createdInvoice?.invoiceNumber || createdInvoice?.invoice_number || 'AVIO-HOSTING';
-    navigator.clipboard?.writeText(ref);
-    setCopiedBankRef(true);
-    setTimeout(() => setCopiedBankRef(false), 2500);
   };
 
   const handleGoToPortal = () => {
@@ -1287,23 +1271,12 @@ export function CheckoutPage() {
                   {step === 4 && (
                     <div className="space-y-5">
                       <CheckoutPaymentPanel
-                        paymentMethod={paymentMethodTab}
-                        onChangePaymentMethod={setPaymentMethodTab}
                         totalCents={activeTotalCents}
-                        invoiceNumber={
-                          createdInvoice?.invoiceNumber || createdInvoice?.invoice_number
-                        }
                         customerEmail={email}
                         paymentState={paymentState}
                         gatewayEnv={gatewayEnv}
-                        bankingDetails={
-                          createdOrder?.bankingDetails || createdInvoice?.bankingDetails || null
-                        }
-                        copiedBankRef={copiedBankRef}
-                        onCopyBankRef={handleCopyBankingRef}
                         onPayWithCard={handlePayWithCard}
                         onCheckStatusManual={handleManualStatusCheck}
-                        onConfirmEftOrder={handleConfirmEftOrder}
                         onSimulateTestCard={handleSimulateTestCard}
                         onRequestCustomQuote={() => {
                           clearPendingOrderSession();
