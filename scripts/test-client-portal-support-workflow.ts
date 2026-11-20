@@ -8,6 +8,7 @@ const websiteUi = fs.readFileSync('src/portal/views/PortalWebsite.tsx', 'utf8');
 const billingUi = fs.readFileSync('src/portal/views/PortalBilling.tsx', 'utf8');
 const adminClientUi = fs.readFileSync('src/admin/pages/ClientDetailView.tsx', 'utf8');
 const documentMigration = fs.readFileSync('supabase/migrations/20261117230754_0020_client_document_storage.sql', 'utf8');
+const securityMigration = fs.readFileSync('supabase/migrations/20261120235000_pm_13_security_and_fk_index_hardening.sql', 'utf8');
 
 function includes(source: string, expected: string, description: string) {
   assert.ok(source.includes(expected), description);
@@ -77,5 +78,22 @@ includes(adminClientUi, '/api/portal/admin/clients/', 'Admin upload targets the 
 includes(adminClientUi, 'Download', 'Admin can download uploaded client documents');
 assert.ok(!billingUi.includes('new Blob('), 'Client portal no longer fabricates metadata files as document downloads');
 includes(billingUi, 'href={doc.downloadUrl}', 'Client portal downloads use signed document URLs');
+includes(securityMigration, 'create policy "Users insert ticket messages"', 'Ticket message insert policy is replaced with strict sender attribution');
+includes(securityMigration, 'ticket_messages.sender_id = (select auth.uid())', 'Authenticated ticket inserts must use the real auth.users sender ID');
+includes(securityMigration, 'au.full_name = ticket_messages.sender_name', 'Admin ticket sender display name is checked against the authoritative admin profile');
+includes(securityMigration, 'cp.contact_name = ticket_messages.sender_name', 'Client ticket sender display name is checked against the authoritative client profile');
+assert.ok(!securityMigration.includes('ticket_messages.sender_id IS NULL'), 'Direct authenticated ticket inserts cannot omit the sender identity');
+includes(securityMigration, 'revoke execute on function public.commission_payment_is_settled(uuid)', 'Unused privileged payment helper is removed from browser RPC access');
+includes(securityMigration, 'grant execute on function public.commission_payment_is_settled(uuid)', 'Privileged payment helper remains available to the server service role');
+for (const indexName of [
+  'project_milestones_created_by_fkey_idx',
+  'project_milestones_updated_by_fkey_idx',
+  'projects_service_request_client_fkey_idx',
+  'service_requests_client_requester_fkey_idx',
+  'service_requests_requested_by_fkey_idx',
+]) {
+  includes(securityMigration, indexName, `Missing foreign-key index: ${indexName}`);
+}
+
 
 console.log('CLIENT PORTAL SUPPORT WORKFLOW: ALL TESTS PASSED');
