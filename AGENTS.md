@@ -93,11 +93,11 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 
 ## Current source and release state — 20 November 2026 (supersedes stale status notes above)
 
-- Current main application commit: 1f51c9ba8eead6e7de192845fa1bbfaa0a4370fc. Google AI Studio pushed this directly to main, so there is no onboarding PR to merge. Do not create a duplicate merge of that commit.
+- Original AI Studio application commit: 1f51c9ba8eead6e7de192845fa1bbfaa0a4370fc, pushed directly to main; there was no separate onboarding PR to merge. PR #60 is the reviewed correction/documentation merge, with squash merge commit 50ce98936acedd3342934f825b9c5063250eef17.
 - The commit adds the design enquiry and managed-service onboarding redesign, a dedicated /checkout page, shared onboarding components, portal orientation and Supabase environment validation changes. Read Project Master §20 before modifying these areas.
-- The review branch fix/review-ai-studio-onboarding-2026-11-20 restores server/data/portal-db.json to its pre-AI Studio blob, corrects unsupported staging/deliverable copy, and updates the Project Master. Merge only after exact-head GitHub CI passes.
-- Vercel preview dpl_HX5k7HyCcKJqBfDErFSa2KcKmFuk for main commit 1f51c9ba8eead6e7de192845fa1bbfaa0a4370fc is READY. TypeScript and Vite production build passed. No GitHub Actions run/status exists for that exact commit; regression tests and browser journeys remain unverified.
-- Production remains on dpl_4HeAyutNcwEA2cqv2m9igBfnuzeU / commit 3eb0befc4cd11bd7b366744f95f8c8d18cb0b147. The owner has explicitly authorised this onboarding release; complete review corrections and exact-head CI before manually deploying it.
+- PR #60 restored server/data/portal-db.json to its pre-AI Studio blob, corrected unsupported staging/deliverable copy, and updated Project Master and AGENTS.md. PR #60 is merged.
+- Vercel preview dpl_HX5k7HyCcKJqBfDErFSa2KcKmFuk for the original AI Studio commit is READY. PR #60 exact-head GitHub CI #288 passed TypeScript validation, regression tests and production build. Browser and customer-flow journeys remain unverified.
+- Production deployment dpl_8kdLEP5rwvNEPQB8ApkAemtbWTCe is READY from commit 50ce98936acedd3342934f825b9c5063250eef17, with www.aviocloud.space, aviocloud.space and aviocloud.vercel.app assigned. The owner explicitly authorised this specific onboarding release.
 - Vercel Ignored Build Step is restored to exit 0. Git auto-deploy remains disabled. If a manual release requires a temporary exit 1 override, restore exit 0 immediately after build initiation and verify the setting afterward.
 - PR #55 (PM-12 schema draft), PR #58 (PM-12 audit documentation draft) and PR #54 (workspace specification draft) remain separate open drafts. Do not merge them as part of this onboarding release. PR #57 and #59 are already merged.
 - Backups remain paused; do not create backups or run restore drills. Do not run Strix. Do not perform production migrations, schema/data/RLS/grant/Auth/Storage changes, secret inspection, real payments, refunds, payouts, customer emails or invitations as part of onboarding verification.
