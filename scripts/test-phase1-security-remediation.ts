@@ -1162,7 +1162,8 @@ async function runTests() {
           checkoutUrl: 'https://checkout.yoco.test/cs_yoco_0003_test',
           expiresAt: new Date(Date.now() + 3600_000).toISOString(),
           status: 'open',
-          provider: 'yoco',
+          provider: 'paystack',
+          accessCode: 'AC_cs_yoco_0003_test',
           environment: 'test',
         }),
       }
@@ -1181,7 +1182,8 @@ async function runTests() {
       !('client_email' in inserted0003) &&
       !('client_business' in inserted0003) &&
       !('checkout_url' in inserted0003) &&
-      inserted0003.metadata?.provider === 'yoco';
+      inserted0003.metadata?.provider === 'paystack' &&
+      inserted0003.metadata?.accessCode === 'AC_cs_yoco_0003_test';
 
     check(
       yocoInitMock.state.statusCode === 200 && hasOnly0003Cols,
@@ -1189,7 +1191,7 @@ async function runTests() {
       `status=${yocoInitMock.state.statusCode}, row=${JSON.stringify(inserted0003)}`
     );
 
-    // Idempotent reuse of active non-expired initialized session
+    // Idempotent reuse of active non-expired initialized Paystack session
     const yocoReuseMock = createMockRes();
     await handleCheckoutSessionCreateRequest(
       {
@@ -1214,7 +1216,7 @@ async function runTests() {
     );
     check(
       yocoReuseMock.state.statusCode === 200 && yocoReuseMock.state.body?.reused === true,
-      'Active initialized checkout_session is reused idempotently for matching invoice/amount/provider'
+      'Active initialized Paystack checkout_session with accessCode is reused idempotently for matching invoice/amount/provider'
     );
 
     // Controlled 500 failure when checkout_sessions insertion fails (never silently swallowed)
