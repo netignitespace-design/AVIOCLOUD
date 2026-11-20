@@ -711,12 +711,37 @@ async function runPhase31Tests() {
     'PortalBilling calls /api/portal/payments/paystack/verify for server-side payment confirmation'
   );
   check(
-    portalBillingContent.includes('resumeTransaction(activeCheckout.accessCode)'),
+    portalBillingContent.includes('resumeTransaction(activeCheckout.accessCode,'),
     'PortalBilling resumes the server-initialized Paystack transaction in an embedded checkout'
   );
   check(
     !portalBillingContent.includes('window.location.href = checkoutUrl'),
     'PortalBilling does not redirect customers to an external Paystack checkout URL'
+  );
+  const serverAppContent = fs.readFileSync(path.resolve(process.cwd(), 'server/app.ts'), 'utf8');
+  const paystackGatewayContent = fs.readFileSync(path.resolve(process.cwd(), 'server/paystackPaymentGateway.ts'), 'utf8');
+  const paystackRoutesContent = fs.readFileSync(path.resolve(process.cwd(), 'server/paystackRoutes.ts'), 'utf8');
+  check(
+    !serverAppContent.includes('checkoutUrl: session.checkoutUrl') &&
+      !paystackRoutesContent.includes('checkoutUrl: session.checkoutUrl'),
+    'Public onboarding and portal initialization APIs do not return hosted Paystack authorization URLs'
+  );
+  check(
+    !paystackGatewayContent.includes('callback_url: callbackUrl'),
+    'Server-side transaction initialization does not configure a redirect callback URL for the embedded flow'
+  );
+  const onboardingContent = fs.readFileSync(path.resolve(process.cwd(), 'src/components/ManagementOnboardingModal.tsx'), 'utf8');
+  check(
+    onboardingContent.includes('resumeTransaction(checkoutSession.accessCode,'),
+    'Managed-service onboarding resumes the server-initialized transaction in the embedded Paystack popup'
+  );
+  check(
+    !onboardingContent.includes('window.location.href ='),
+    'Managed-service onboarding never redirects customers to the hosted Paystack checkout URL'
+  );
+  check(
+    !onboardingContent.includes('checkoutUrl?: string'),
+    'Managed-service onboarding stores an access code, not a customer-facing hosted checkout URL'
   );
   check(
     portalBillingContent.includes("I've completed payment — check status"),

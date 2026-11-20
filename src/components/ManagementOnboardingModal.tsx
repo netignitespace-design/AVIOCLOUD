@@ -183,7 +183,7 @@ export function ManagementOnboardingModal({
   const [createdOrder, setCreatedOrder] = useState<any | null>(null);
   const [createdInvoice, setCreatedInvoice] = useState<any | null>(null);
   const [createdCheckoutSession, setCreatedCheckoutSession] = useState<{
-    checkoutUrl?: string;
+    accessCode?: string;
     reference?: string;
   } | null>(null);
   const [completedPayment, setCompletedPayment] = useState<any | null>(null);
@@ -469,9 +469,9 @@ export function ManagementOnboardingModal({
       setCreatedOrder(data.order);
       setCreatedInvoice(data.invoice);
       setCreatedCheckoutSession(
-        data.checkoutUrl || data.reference || data.session?.reference
+        data.accessCode || data.session?.accessCode || data.reference || data.session?.reference
           ? {
-              checkoutUrl: data.checkoutUrl || data.session?.checkoutUrl,
+              accessCode: data.accessCode || data.session?.accessCode,
               reference: data.reference || data.session?.reference,
             }
           : null
@@ -522,7 +522,7 @@ export function ManagementOnboardingModal({
     }
   };
 
-  // Execute Paystack Secure Hosted Checkout via public direct onboarding flow
+  // Complete the server-initialized Paystack transaction in the on-site popup.
   const handlePayWithCard = async () => {
     if (!createdInvoice && !createdOrder) {
       setErrorMessage('Order details missing. Please go back and try again.');
@@ -537,37 +537,66 @@ export function ManagementOnboardingModal({
     const customerEmail = email.trim().toLowerCase();
 
     try {
-      if (createdCheckoutSession?.checkoutUrl) {
-        window.location.href = createdCheckoutSession.checkoutUrl;
-        return;
-      }
-
-      const res = await fetch('/api/services/paystack/initialize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          orderId: ordId,
-          invoiceId: invId,
-          email: customerEmail,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to initialize Paystack checkout session.');
-      }
-
-      if (data.checkoutUrl) {
-        setCreatedCheckoutSession({
-          checkoutUrl: data.checkoutUrl,
-          reference: data.reference || data.session?.reference,
+      let checkoutSession = createdCheckoutSession;
+      if (!checkoutSession?.accessCode) {
+        const res = await fetch('/api/services/paystack/initialize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            orderId: ordId,
+            invoiceId: invId,
+            email: customerEmail,
+          }),
         });
-        window.location.href = data.checkoutUrl;
-      } else {
-        throw new Error('No checkout URL returned from Paystack.');
+
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Failed to initialize embedded Paystack checkout.');
+        }
+
+        checkoutSession = {
+          accessCode: data.accessCode || data.session?.accessCode,
+          reference: data.reference || data.session?.reference,
+        };
+        setCreatedCheckoutSession(checkoutSession);
       }
+
+      if (!checkoutSession?.accessCode) {
+        if (gatewayEnv === 'test' && checkoutSession?.reference) {
+          setErrorMessage('Embedded card checkout is unavailable with the placeholder test gateway. Use the test simulation below; live payments open securely on this page.');
+          return;
+        }
+        throw new Error('Paystack did not return an embedded checkout access code. No hosted checkout redirect will be used.');
+      }
+
+      const PaystackPop = (window as any).PaystackPop;
+      if (typeof PaystackPop !== 'function') {
+        throw new Error('Secure checkout could not load. Refresh the page and try again.');
+      }
+
+      const popup = new PaystackPop();
+      popup.resumeTransaction(checkoutSession.accessCode, {
+        onSuccess: async (transaction: any) => {
+          const reference = transaction?.reference || transaction?.trxref;
+          if (!reference) {
+            setErrorMessage('Paystack completed checkout without returning a transaction reference. Contact support before retrying.');
+            setIsCharging(false);
+            return;
+          }
+          await processCardTokenCharge(reference, invId, ordId);
+        },
+        onCancel: () => {
+          setErrorMessage('Payment was cancelled. No payment has been recorded.');
+          setIsCharging(false);
+        },
+        onError: (error: any) => {
+          setErrorMessage(error?.message || 'Paystack could not load the secure checkout. Please try again.');
+          setIsCharging(false);
+        },
+      });
     } catch (err: any) {
-      setErrorMessage(err.message || 'Error redirecting to Paystack checkout.');
+      setErrorMessage(err.message || 'Unable to open Paystack secure checkout.');
+    } finally {
       setIsCharging(false);
     }
   };
@@ -1328,8 +1357,7 @@ export function ManagementOnboardingModal({
                   </div>
 
                   <p className="text-[11px] text-light-text-secondary dark:text-[#AAB7C7] leading-relaxed">
-                    Click the button below to proceed to the secure Paystack card payment checkout.
-                    All Visa and Mastercard credit and debit cards are supported.
+                    Pay securely in Paystack’s protected checkout window without leaving AVIO CLOUD. Card details are never stored by AVIO CLOUD.
                   </p>
 
                   <button
@@ -1346,7 +1374,7 @@ export function ManagementOnboardingModal({
                     ) : (
                       <>
                         <CreditCard className="w-3.5 h-3.5 text-current" />
-                        <span>Pay {formatZar(activeTotalCents)} with Card</span>
+                        <span>Pay {formatZar(activeTotalCents)} securely on this page</span>
                       </>
                     )}
                   </button>
@@ -1374,8 +1402,8 @@ export function ManagementOnboardingModal({
                             if (initRes.ok && initJson.reference) {
                               refToVerify = initJson.reference;
                               setCreatedCheckoutSession({
-                                checkoutUrl: initJson.checkoutUrl,
-                                reference: initJson.reference,
+                                accessCode: initJson.accessCode || initJson.session?.accessCode,
+                                reference: initJson.reference || initJson.session?.reference,
                               });
                             }
                           }

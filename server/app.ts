@@ -239,7 +239,7 @@ export async function handlePublicOnboardingPaystackInitRequest(
         currency: authoritativeCurrency,
         provider: 'paystack',
       });
-      if (existingActive) {
+      if (existingActive?.metadata?.accessCode) {
         const reusedSession = {
           sessionId: existingActive.metadata?.sessionId || existingActive.session_reference,
           invoiceId: existingActive.invoice_id,
@@ -253,7 +253,7 @@ export async function handlePublicOnboardingPaystackInitRequest(
             order.customerBusinessName ||
             order.contact_name ||
             order.customerFullName,
-          checkoutUrl: existingActive.authorization_url,
+          accessCode: existingActive.metadata.accessCode,
           reference: existingActive.session_reference,
           expiresAt: existingActive.expires_at,
           status: 'open' as const,
@@ -264,7 +264,7 @@ export async function handlePublicOnboardingPaystackInitRequest(
           success: true,
           reused: true,
           session: reusedSession,
-          checkoutUrl: reusedSession.checkoutUrl,
+          accessCode: reusedSession.accessCode,
           reference: reusedSession.reference,
         });
       }
@@ -307,10 +307,10 @@ export async function handlePublicOnboardingPaystackInitRequest(
       });
     }
 
-    if (!session?.reference || !session?.checkoutUrl) {
+    if (!session?.reference || !session?.checkoutUrl || (session.environment === 'live' && !session.accessCode)) {
       return res.status(502).json({
         success: false,
-        error: 'Paystack did not return a valid checkout session reference or URL.',
+        error: 'Paystack did not return a valid embedded checkout session. Please retry or contact support.',
       });
     }
 
@@ -353,9 +353,22 @@ export async function handlePublicOnboardingPaystackInitRequest(
 
     return res.status(200).json({
       success: true,
-      session,
-      checkoutUrl: session.checkoutUrl,
+      session: {
+        sessionId: session.sessionId,
+        invoiceId: session.invoiceId,
+        invoiceNumber: session.invoiceNumber,
+        amountCents: session.amountCents,
+        currency: session.currency,
+        accessCode: session.accessCode,
+        reference: session.reference,
+        expiresAt: session.expiresAt,
+        status: session.status,
+        provider: session.provider,
+        environment: session.environment,
+      },
+      accessCode: session.accessCode,
       reference: session.reference,
+      testPending: Boolean(session.checkoutUrl?.includes('paystack_checkout=test_pending')),
     });
   } catch (err: any) {
     console.error('[PublicOnboardingPaystackInit] Error:', err?.message || err);
@@ -499,7 +512,7 @@ export async function handleDirectCheckoutRequest(
         provider: 'paystack',
       });
 
-      if (existingActive) {
+      if (existingActive?.metadata?.accessCode) {
         const reusedSession = {
           sessionId: existingActive.metadata?.sessionId || existingActive.session_reference,
           invoiceId: existingActive.invoice_id,
@@ -508,7 +521,7 @@ export async function handleDirectCheckoutRequest(
           currency: existingActive.currency || authoritativeCurrency,
           clientEmail: emailTrim,
           clientBusiness: businessName?.trim() || fullName.trim(),
-          checkoutUrl: existingActive.authorization_url,
+          accessCode: existingActive.metadata.accessCode,
           reference: existingActive.session_reference,
           expiresAt: existingActive.expires_at,
           status: 'open' as const,
@@ -520,8 +533,8 @@ export async function handleDirectCheckoutRequest(
           reused: true,
           order,
           invoice,
-          checkoutUrl: reusedSession.checkoutUrl,
           reference: reusedSession.reference,
+          accessCode: reusedSession.accessCode,
           session: reusedSession,
           message: 'Direct order and invoice initialized successfully.',
         });
@@ -557,10 +570,10 @@ export async function handleDirectCheckoutRequest(
       });
     }
 
-    if (!session?.reference || !session?.checkoutUrl) {
+    if (!session?.reference || !session?.checkoutUrl || (session.environment === 'live' && !session.accessCode)) {
       return res.status(502).json({
         success: false,
-        error: 'Paystack did not return a valid checkout session reference or URL.',
+        error: 'Paystack did not return a valid embedded checkout session. Please retry or contact support.',
       });
     }
 
@@ -605,9 +618,22 @@ export async function handleDirectCheckoutRequest(
       success: true,
       order,
       invoice,
-      checkoutUrl: session.checkoutUrl,
       reference: session.reference,
-      session,
+      accessCode: session.accessCode,
+      testPending: Boolean(session.checkoutUrl?.includes('paystack_checkout=test_pending')),
+      session: {
+        sessionId: session.sessionId,
+        invoiceId: session.invoiceId,
+        invoiceNumber: session.invoiceNumber,
+        amountCents: session.amountCents,
+        currency: session.currency,
+        accessCode: session.accessCode,
+        reference: session.reference,
+        expiresAt: session.expiresAt,
+        status: session.status,
+        provider: session.provider,
+        environment: session.environment,
+      },
       message: 'Direct order and invoice initialized successfully.',
     });
   } catch (err: any) {

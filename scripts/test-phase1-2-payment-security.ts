@@ -370,10 +370,11 @@ async function runTests() {
 
     check(
       order1Res.status === 200 &&
-        Boolean(order1Json.checkoutUrl) &&
+        !Object.prototype.hasOwnProperty.call(order1Json, 'checkoutUrl') &&
+        !Object.prototype.hasOwnProperty.call(order1Json.session || {}, 'checkoutUrl') &&
         Boolean(aliceRef) &&
         aliceInvoice?.totalAmountCents === 23000,
-      'POST /api/services/checkout-direct creates order + DB-calculated invoice (23000 cents) + Paystack checkoutUrl & reference'
+      'POST /api/services/checkout-direct creates order + DB-calculated invoice (23000 cents) + embedded Paystack reference without hosted URL'
     );
 
     const order2Res = await fetch(`${baseUrl}/api/services/checkout-direct`, {
@@ -1035,7 +1036,9 @@ async function runTests() {
       pubInitOk.status === 200 &&
         pubInitOkJson.success === true &&
         pubInitOkJson.session?.amountCents === 23000 &&
-        Boolean(pubInitOkJson.checkoutUrl),
+        Boolean(pubInitOkJson.reference || pubInitOkJson.session?.reference) &&
+        !Object.prototype.hasOwnProperty.call(pubInitOkJson, 'checkoutUrl') &&
+        !Object.prototype.hasOwnProperty.call(pubInitOkJson.session || {}, 'checkoutUrl'),
       '10d. Public /api/services/paystack/initialize succeeds for verified onboarding order with DB amount (23000)'
     );
 

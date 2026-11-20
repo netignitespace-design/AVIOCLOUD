@@ -691,6 +691,7 @@ async function runTests() {
               currency: 'ZAR',
               clientEmail: inv.recipientEmail,
               clientBusiness: inv.clientBusiness,
+              accessCode: `AC_${ref}`,
               checkoutUrl: `https://checkout.paystack.com/${ref}`,
               reference: ref,
               expiresAt: new Date(Date.now() + 7200_000).toISOString(),
@@ -714,10 +715,11 @@ async function runTests() {
     check(
       mockRes.state.statusCode === 200 &&
         body?.success === true &&
-        Boolean(body?.checkoutUrl) &&
+        Boolean(body?.reference || body?.session?.reference) &&
+        !Object.prototype.hasOwnProperty.call(body || {}, 'checkoutUrl') &&
         UUID_REGEX.test(body?.order?.id) &&
         UUID_REGEX.test(body?.invoice?.id),
-      '1. Public onboarding checkout-direct succeeds against canonical Migration 0001-0011 schema',
+      '1. Public onboarding checkout-direct returns a reference without exposing a hosted checkout URL',
       `status=${mockRes.state.statusCode}, err=${body?.error}`
     );
 

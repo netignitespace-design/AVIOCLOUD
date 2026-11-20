@@ -78,3 +78,14 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - TypeScript, regression tests, Vite build and production deployment build passed. Production custom aliases are assigned and `https://www.aviocloud.space` returned HTTP 200.
 - Temporary Ignored Build Step override was restored to `exit 0`; Git auto-deploy remains disabled.
 - No DB/schema/data, payment, customer email/invitation or backup/restore actions were performed. Authenticated portal browser testing remains outstanding.
+
+
+## Latest source-only work — PAY-03 embedded Paystack checkout (19 November 2026)
+
+- Owner's current requirement: customers must remain on AVIO CLOUD during card checkout. This supersedes the earlier hosted-checkout preference recorded in older project notes.
+- Draft PR #59: https://github.com/netignitespace-design/AVIOCLOUD/pull/59; branch `fix/embedded-paystack-checkout-2026-11-19`.
+- Both public managed-service onboarding and client portal invoice checkout now use the server-issued Paystack access code with InlineJS v2 callbacks. Hosted authorization URLs are no longer returned to browser clients, and the inline initialization request does not set a redirect callback URL. Authorization URLs remain stored server-side for reconciliation compatibility.
+- Existing active sessions without an access code are not reused for browser checkout; the application initializes a fresh session without mutating historical payment rows.
+- Preserve server-side verification, signed webhooks, amount/currency checks, ownership validation and idempotent settlement. Never run a real charge/refund/payout during testing.
+- Source implementation and preview validation only. Owner approved a temporary Vercel ignored-build-step override and preview build; Git auto-deploy remains disabled. No database, RLS, grants, Auth, Storage, secrets, customer emails/invitations, backups/restore, or production payment actions were changed.
+- Exact-head GitHub CI passed (TypeScript, configured regression suite, production build) for commit `7246aa7eb82b4c3480017c6fd895eeb7bbac7362`; Vercel preview deployment `dpl_AKCm5D9YPgXjL269zYtpcorRWdXW` reached READY. Preview UI/payment-provider interaction remains unverified because preview SSO is enabled and no test-mode payment was initiated. Read `docs/PROJECT_MASTER.md` §19.

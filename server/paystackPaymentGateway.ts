@@ -88,7 +88,7 @@ class PaystackPaymentGateway {
   private static readonly SANDBOX_FALLBACK_SECRET = 'whsec_aviocloud_paystack_sandbox_2026';
 
   /**
-   * Initialize a Paystack transaction and get the secure hosted checkout URL
+   * Initialize a Paystack transaction and return the access code for embedded checkout
    */
   public async createCheckoutSession(
     invoice: {
@@ -111,8 +111,6 @@ class PaystackPaymentGateway {
     const reference = `INV_${invoice.invoiceNumber.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const cleanOrigin = clientOrigin.replace(/\/$/, '');
-
-    const callbackUrl = `${cleanOrigin}/portal/billing?paystack_checkout=callback&invoice_id=${invoice.id}&reference=${reference}&session_id=${sessionId}`;
 
     let checkoutUrl = '';
     let accessCode: string | undefined = undefined;
@@ -137,7 +135,6 @@ class PaystackPaymentGateway {
             amount: invoice.remainingBalanceCents, // Paystack expects amount in minor units (cents)
             currency: invoice.currency || 'ZAR',
             reference,
-            callback_url: callbackUrl,
             metadata: {
               invoiceId: invoice.id,
               invoiceNumber: invoice.invoiceNumber,
