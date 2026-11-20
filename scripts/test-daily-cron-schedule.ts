@@ -37,4 +37,4 @@ const localCall = intervalBlock.indexOf('dbManager.processMonthlyRenewals()');
 const elseBranch = intervalBlock.indexOf('} else {', supabaseCall);
 assert.ok(supabaseCall >= 0 && elseBranch > supabaseCall && localCall > elseBranch, 'Local JSON renewal processing is mutually exclusive with Supabase');
 
-console.log('DAILY CRON SCHEDULE & RENEWAL SOURCE-OF-TRUTH: ALL TESTS PASSED');
+console.log('VERCEL SCHEDULES & RENEWAL SOURCE-OF-TRUTH: ALL TESTS PASSED');
