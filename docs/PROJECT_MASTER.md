@@ -1805,7 +1805,7 @@ For each task:
 
 ## 19. PAY-03 — Embedded Paystack checkout (19 November 2026)
 
-**Status: IMPLEMENTED IN SOURCE ON DRAFT PR #59; EXACT-HEAD CI NOT YET OBSERVED; NOT MERGED, NOT DEPLOYED, NOT BROWSER VERIFIED.**
+**Status: IMPLEMENTED ON PR #59; EXACT-HEAD CI PASSED; PREVIEW DEPLOYMENT READY; NOT YET MERGED OR PRODUCTION DEPLOYED; PAYMENT-PROVIDER BROWSER FLOW NOT VERIFIED.**
 
 ### Owner decision
 
@@ -1824,13 +1824,13 @@ The owner's 19 November instruction supersedes the earlier hosted-checkout decis
 
 ### Preserved controls and scope
 
-Server-side transaction initialization and verification, signed webhook processing, invoice ownership checks, authoritative ZAR amount/currency checks, settlement idempotency and payment fulfilment remain in place. No live charge, refund or payout was initiated. No database/schema/RLS/grant/Auth/Storage change, secret change, customer email/invitation, backup, Vercel setting change, merge or deployment was performed.
+Server-side transaction initialization and verification, signed webhook processing, invoice ownership checks, authoritative ZAR amount/currency checks, settlement idempotency and payment fulfilment remain in place. No live charge, refund or payout was initiated. No database/schema/RLS/grant/Auth/Storage change, secret change, customer email/invitation, or backup/restore was performed. The owner approved a temporary ignored-build-step override for preview and production release; Git auto-deploy remains disabled.
 
 ### Validation and release gates
 
 - Source diff inspected against `main` SHA `15c733e26b39667e6043d1a3d7b1f07c3c41ee83`.
 - Regression assertions were updated to require no hosted checkout URL in public API responses and to check embedded checkout use in both public onboarding and client billing.
-- Exact-head TypeScript, full regression suite and production build results are **pending/not observed** at this handoff. Browser and provider test-mode payment verification remain outstanding.
-- PR #59 remains draft/unmerged. No Vercel deployment is authorised. Obtain exact-head CI evidence and complete browser/test-mode verification before considering merge or release.
+- Exact-head GitHub CI passed for commit `7246aa7eb82b4c3480017c6fd895eeb7bbac7362`: TypeScript validation, configured regression suite, and production build all succeeded. Vercel preview deployment `dpl_AKCm5D9YPgXjL269zYtpcorRWdXW` reached READY. Preview browser interaction and Paystack test-mode payment verification remain outstanding; no payment was initiated.
+- PR #59 remains open/unmerged pending release. The owner approved the temporary ignored-build-step override for preview and production release; Git auto-deploy remains disabled. Preview SSO prevented browser inspection through the available session. Do not claim provider transaction verification until a controlled Paystack test-mode checkout is completed.
 
 *This addendum records source implementation only; it does not claim the checkout is live or production verified.*
