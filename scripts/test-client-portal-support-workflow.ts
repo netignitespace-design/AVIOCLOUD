@@ -83,8 +83,8 @@ includes(securityMigration, 'ticket_messages.sender_id = (select auth.uid())', '
 includes(securityMigration, 'au.full_name = ticket_messages.sender_name', 'Admin ticket sender display name is checked against the authoritative admin profile');
 includes(securityMigration, 'cp.contact_name = ticket_messages.sender_name', 'Client ticket sender display name is checked against the authoritative client profile');
 assert.ok(!securityMigration.includes('ticket_messages.sender_id IS NULL'), 'Direct authenticated ticket inserts cannot omit the sender identity');
-includes(securityMigration, 'revoke execute on function public.commission_payment_is_settled(uuid)', 'Unused privileged payment helper is removed from browser RPC access');
-includes(securityMigration, 'grant execute on function public.commission_payment_is_settled(uuid)', 'Privileged payment helper remains available to the server service role');
+includes(securityMigration, 'revoke execute on function public.commission_payment_is_settled(uuid)', 'Privileged payment helper explicitly disallows anonymous/public execution');
+includes(securityMigration, 'to authenticated, service_role', 'Self-scoped payment helper remains available to authenticated portal users and the server');
 for (const indexName of [
   'project_milestones_created_by_fkey_idx',
   'project_milestones_updated_by_fkey_idx',
