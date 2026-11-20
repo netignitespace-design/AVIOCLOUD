@@ -1889,3 +1889,38 @@ Commit 1f51c9ba8eead6e7de192845fa1bbfaa0a4370fc was pushed directly to main; it 
 - Vercel runtime log and runtime error queries returned no records in the selected 15-minute window. No HTTP/browser test could be completed through the available web inspection path, and no customer-facing functional flow was exercised.
 - Paystack test-mode checkout, invitation activation, CRM lead persistence and mobile/desktop visual review remain outstanding. Do not make a live payment.
 - The temporary Vercel Ignored Build Step override was restored to exit 0; Git auto-deploy remains disabled.
+
+
+## 21. PAY-04 — AVIO-branded card-only public checkout (20 November 2026)
+
+**Status: IMPLEMENTED ON AN ISOLATED BRANCH; EXACT-HEAD CI PASSED; VERCEL PREVIEW READY; NOT MERGED OR DEPLOYED.**
+
+### Owner decision
+The owner approved Option A: remove manual EFT from the customer-facing managed-service checkout and present a branded AVIO CLOUD payment step while retaining Paystack-hosted secure card entry. Do not build AVIO CLOUD card-number, expiry or CVV inputs. Paystack InlineJS remains responsible for collecting card details; its secure payment window may still be provider-controlled.
+
+### Source changes
+- Branch: `feat/branded-card-only-checkout-2026-11-20`.
+- Shared `CheckoutPaymentPanel` is now card-only and uses AVIO CLOUD checkout styling, a clear payment total, card-brand indicators, Paystack security explanation, payment/retry/status states and the existing test-mode simulation control.
+- The shared panel is used by both `/checkout` and the management onboarding modal, so both customer entry points receive the same card-only payment experience.
+- Removed customer-facing EFT method selection, bank details, bank-reference copy and EFT order-reservation callbacks from both entry points.
+- Preserved the existing Paystack access-code initialization, InlineJS resume, server-side transaction verification, webhook and settlement paths. No raw card data is collected by AVIO CLOUD.
+- Legacy EFT records, billing reconciliation and historical confirmation compatibility are not deleted or modified. This change removes EFT from new public onboarding only.
+
+### Scope and safeguards
+No database/schema/RLS/grant/Auth/Storage changes, secrets or provider settings were changed. No payment, refund, payout, customer email or invitation was initiated. No Vercel project settings or production deployment were changed. Git auto-deploy remains disabled.
+
+### Validation and release gates
+- Source changes are committed on the isolated branch; exact-head TypeScript, regression tests and production build are pending PR CI.
+- Preview deployment and desktop/mobile visual inspection are pending. A successful build alone will not count as browser verification.
+- Confirm the card-only flow on both `/checkout` and the management onboarding modal, including cancellation, retry, pending verification and server-confirmed success.
+- Confirm no customer-facing EFT option remains in either new onboarding entry point. Preserve historical EFT/admin reconciliation.
+- This work is not merged or deployed. A separate explicit release decision is required before production deployment.
+
+
+### Post-implementation evidence — 20 November 2026
+
+- Exact-head GitHub Actions CI run #289 passed for source commit `4f840b5bb20bd0e2a6d139f753e24de7b3685906`: TypeScript validation, regression tests and production build all succeeded. The backup/restore job was skipped; no backup was created.
+- Vercel preview deployment `dpl_35y8NLnZ716aLsRFPe7MCTFmsdUa` reached READY for that source commit. Preview URL: https://aviocloud-58ugt9oer-netignitespace-designs-projects.vercel.app
+- The preview requires the project's Vercel deployment protection/SSO. Automated browser inspection could not access the protected URL; owner visual review on desktop/mobile remains outstanding.
+- The Vercel Ignored Build Step was temporarily set to `exit 1` solely to allow this requested preview build and restored to `exit 0` immediately after build initiation. Git auto-deploy remains disabled.
+- No production deployment, merge, live payment, database change, secret change, customer email/invitation, backup or restore was performed.

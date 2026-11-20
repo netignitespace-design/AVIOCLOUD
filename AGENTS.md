@@ -111,3 +111,12 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - PR #60 restored server/data/portal-db.json to the pre-AI Studio blob and corrected unsupported staging/deliverable wording. Project Master §20 contains the current implementation and evidence.
 - Vercel Ignored Build Step is restored to exit 0 and Git auto-deploy remains disabled. No production schema/data/RLS/grant/Auth/Storage changes, secrets, customer emails/invitations, backups/restores or Strix scans were performed.
 - Backups remain paused. PRs #54, #55 and #58 remain separate drafts; do not merge them as part of this release. PRs #57, #59 and #60 are merged.
+
+
+## Current source-only work — PAY-04 card-only branded checkout (20 November 2026)
+
+- Owner approved removal of manual EFT from new customer-facing managed-service checkout and a branded AVIO CLOUD payment step.
+- Branch `feat/branded-card-only-checkout-2026-11-20` contains the shared card-only payment panel used by `/checkout` and the management onboarding modal.
+- Paystack InlineJS remains the secure card-entry surface. Do not add AVIO CLOUD card-number, expiry or CVV inputs unless the owner separately confirms PCI-DSS AOC and Paystack Charge API approval.
+- Preserve server-side initialization, verification, signed webhooks, amount/currency validation, ownership checks and idempotent settlement. Historical EFT records and admin reconciliation are retained; only new public onboarding EFT options are removed.
+- PAY-04 is not merged or deployed. Exact-head CI, preview and visual review remain pending. No production deployment or Vercel settings changes are authorized by this work.
