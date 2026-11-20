@@ -73,7 +73,6 @@ export function ManagementOnboardingModal({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
   const [confirmationMode, setConfirmationMode] = useState<ConfirmationMode>('paid_verified');
-  const [copiedBankRef, setCopiedBankRef] = useState(false);
 
   // Authoritative package catalog state from GET /api/services/packages
   const [packagesLoading, setPackagesLoading] = useState(false);
@@ -93,7 +92,6 @@ export function ManagementOnboardingModal({
   const [honeypot, setHoneypot] = useState('');
 
   // Payment State
-  const [paymentMethodTab, setPaymentMethodTab] = useState<'card' | 'eft'>('card');
   const [createdOrder, setCreatedOrder] = useState<any | null>(null);
   const [createdInvoice, setCreatedInvoice] = useState<any | null>(null);
   const [createdCheckoutSession, setCreatedCheckoutSession] = useState<{
@@ -606,19 +604,6 @@ export function ManagementOnboardingModal({
       return;
     }
     await processCardTokenCharge(refToVerify, invId, createdOrder?.id);
-  };
-
-  const handleConfirmEftOrder = () => {
-    setCompletedPayment(null);
-    setConfirmationMode('eft_pending');
-    setIsSuccess(true);
-  };
-
-  const handleCopyBankingRef = () => {
-    const ref = createdInvoice?.invoiceNumber || createdInvoice?.invoice_number || 'AVIO-HOSTING';
-    navigator.clipboard?.writeText(ref);
-    setCopiedBankRef(true);
-    setTimeout(() => setCopiedBankRef(false), 2500);
   };
 
   const handleResetAndClose = () => {
@@ -1179,22 +1164,12 @@ export function ManagementOnboardingModal({
               </div>
 
               <CheckoutPaymentPanel
-                paymentMethod={paymentMethodTab}
-                onChangePaymentMethod={(method) => {
-                  setErrorMessage(null);
-                  setPaymentMethodTab(method);
-                }}
                 totalCents={activeTotalCents}
-                invoiceNumber={createdInvoice?.invoiceNumber || createdInvoice?.invoice_number}
                 customerEmail={email}
                 paymentState={paymentState}
                 gatewayEnv={gatewayEnv}
-                bankingDetails={createdInvoice?.bankingDetails || null}
-                copiedBankRef={copiedBankRef}
-                onCopyBankRef={handleCopyBankingRef}
                 onPayWithCard={handlePayWithCard}
                 onCheckStatusManual={handleManualStatusCheck}
-                onConfirmEftOrder={handleConfirmEftOrder}
                 onSimulateTestCard={handleSimulateTestCard}
                 onRequestCustomQuote={handleSalesInquirySubmit}
                 canCheckStatus={Boolean(createdCheckoutSession?.reference)}
