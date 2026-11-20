@@ -1,4 +1,4 @@
--- AVIO CLOUD PM-13: support-message attribution, unused privileged RPC, and FK indexes.
+-- AVIO CLOUD PM-13: support-message attribution, scoped RPC permissions, and FK indexes.
 -- This migration is committed for review; it is not applied to production by this change.
 
 begin;
