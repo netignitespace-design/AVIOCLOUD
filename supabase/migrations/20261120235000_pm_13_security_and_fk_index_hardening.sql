@@ -47,12 +47,13 @@ create policy "Users insert ticket messages"
     )
   );
 
--- This privileged helper has no app-source or RLS-policy callers. Keep the
--- service_role grant for server-side maintenance, but remove browser RPC access.
+-- This helper intentionally returns only a boolean for the caller's own affiliate
+-- commission (or an administrator). Preserve authenticated portal access, while
+-- explicitly keeping anonymous and PUBLIC execution disabled.
 revoke execute on function public.commission_payment_is_settled(uuid)
-  from public, anon, authenticated;
+  from public, anon;
 grant execute on function public.commission_payment_is_settled(uuid)
-  to service_role;
+  to authenticated, service_role;
 
 -- Cover all five foreign keys identified by the live Supabase performance advisor.
 create index if not exists project_milestones_created_by_fkey_idx
