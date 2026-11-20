@@ -1,10 +1,11 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.8 — PM-12 production schema applied and verified; application remains on draft PR  
-**Audit snapshot:** 19 November 2026 (South Africa, Africa/Johannesburg)  
+**Version:** 3.9 — onboarding redesign implemented in source; preview build READY; production release gates open  
+**Audit snapshot:** 20 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
+**Current `main` HEAD:** `1f51c9ba8eead6e7de192845fa1bbfaa0a4370fc` (AI Studio onboarding redesign; committed directly to `main`)  
 **Application code baseline at PM-05 audit:** `fe612be30d683cbf50ff1d1591cdf09e2f5471df`  
 **Repository HEAD at PM-06 audit:** `a81f52d2f33234e2eb01db486948abf6b5fcd7b6` (documentation-only commit after the application code baseline)  
 **Repository HEAD at PM-07 audit:** `c18759aab2eba43567c41b40bf065759c02e1fde` (documentation-only PM-06 merge)  
@@ -15,7 +16,7 @@
 **PR #52 head:** `9321fd2a9825623f4b27aa55476fadf136af9c51` (CI run #230 passed)  
 **Supabase project:** `pplamrgldcnslslmhdoo` (Avio Cloud, eu-north-1)  
 **Vercel project:** `aviocloud` (Hobby plan)  
-**Status:** PRs #44–#50 are merged. PR #52 contains the portal remediation and authentication-page design consolidation; exact-head CI #226 passed on `17ca26804a1f3c1b8447a508fe79a0f0f94a8cb8`. PR #52 was squash-merged as `b56b976261bfd90a97a4e6ef90e9d106bb704057` after exact-head CI #230 passed. Owner authorised one preview for review and subsequently authorised production deployment. Preview `dpl_8apHgRLfA1kTFjzX2dJTWsBEpw8W` was READY. Production deployment `dpl_73wjgfqyq7BVBFUomhHPaW2e7asD` from merged application commit `b56b976261bfd90a97a4e6ef90e9d106bb704057` is now READY and assigned `www.aviocloud.space`, `aviocloud.space` (redirects to www), and `aviocloud.vercel.app`. The temporary Ignored Build Step override (`exit 1`) was restored to `exit 0` immediately after deployment creation. Git auto-deploy remains disabled. Initial runtime error/fatal/warning scan found no logs; real browser and end-to-end functional verification remains outstanding. `vercel.json` Git deployment automation remains disabled. The legacy 0001–0013 migration-history repair remains deferred; do not run CLI db push/up/reset or history repair until separately reconciled. PM-08/09 and PM-12 are applied and verified. PM-12 was applied on 19 Nov 2026 as migration `20261119045019_pm_12_unified_project_workspace` after explicit owner authorization; no backup was created. Backup work remains paused; the encrypted backup/restore job is skipped and no backup was performed. Secret values were not read or decrypted. No production SQL, payment, customer email or invitation was initiated.
+**Status (20 Nov 2026):** PR #57 (PM-12 workspace) and PR #59 (embedded Paystack checkout) are merged. PM-12 production schema is applied and verified; the legacy PM-02 migration-history gap for 0001–0013 remains deferred. PRs #55 and #58 remain draft/unmerged and must not be merged as part of unrelated work. The current main source head is 1f51c9ba8eead6e7de192845fa1bbfaa0a4370fc, which contains the Google AI Studio onboarding and checkout redesign. That commit was pushed directly to main; there is no associated PR to merge. A Vercel preview build for this exact SHA reached READY as dpl_HX5k7HyCcKJqBfDErFSa2KcKmFuk; TypeScript and Vite production build passed. GitHub Actions has no run/status for this exact SHA, and browser, authenticated portal, and Paystack test-mode journeys remain unverified. The previous production deployment remains dpl_4HeAyutNcwEA2cqv2m9igBfnuzeU on application commit 3eb0befc4cd11bd7b366744f95f8c8d18cb0b147. The owner has now explicitly authorised this specific onboarding release; deployment remains gated on review corrections and exact-head CI. Git auto-deploy remains disabled and Vercel Ignored Build Step is restored to exit 0. Backups remain paused; no new schema, data, RLS, grants, Auth, Storage, secrets, payment, customer-email or invitation action is included in this onboarding work.
 
 > **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
 
@@ -67,7 +68,7 @@ AVIO CLOUD is a South African digital services business and operating platform. 
 
 ### 1.2 Current overall assessment
 
-**Assessment: the PR #52 portal remediation is now deployed to production; full production readiness remains unverified.** PR #52 has passed exact-head CI and is authorised for merge. One preview deployment is authorised after merge for owner visual review. The latest READY Vercel production deployment is `dpl_73wjgfqyq7BVBFUomhHPaW2e7asD` from commit `b56b976`; production functionality and integrations still require controlled verification. The live Supabase project is healthy and current advisor checks returned no health lints. The remaining security warnings have been reviewed: five no-policy tables are server-only by grants, and the four authenticated `SECURITY DEFINER` helpers are caller-bound role helpers with pinned search paths and no `anon` execution. Leaked-password protection remains disabled under the user's no-upgrade decision. Payment, client-isolation, affiliate, storage and email workflows still need controlled end-to-end verification. Legacy migration-history repair and backup work remain deferred; the portal remediation production deployment is complete.
+**Assessment: the current onboarding redesign is implemented in main and its Vercel preview build is READY; it is not yet in production.** The exact source SHA is 1f51c9ba8eead6e7de192845fa1bbfaa0a4370fc. TypeScript validation and Vite production compilation passed in Vercel preview dpl_HX5k7HyCcKJqBfDErFSa2KcKmFuk. There is no GitHub Actions run/status for that exact SHA and no browser, authenticated portal, or Paystack test-mode verification yet. A review branch is correcting an unrelated tracked local JSON database change and inaccurate portal-orientation copy before the release PR is opened. The production site remains on dpl_4HeAyutNcwEA2cqv2m9igBfnuzeU / commit 3eb0befc4cd11bd7b366744f95f8c8d18cb0b147. PM-12 is applied and verified; the legacy 0001–0013 migration-history gap and backups remain deferred. No production schema/data/auth/provider/payment/customer-email action is part of this onboarding release.
 
 ### 1.3 Highest-impact findings
 
@@ -92,7 +93,7 @@ AVIO CLOUD is a South African digital services business and operating platform. 
 
 ### 1.4 Release recommendation
 
-PR #52 is deployed to production under the owner's explicit 19 Nov 2026 instruction. Do not make further production deployments or promotions without another explicit instruction. PM-12's database schema is now applied and its new tables, columns, RLS policies, grants and service-role-only approval RPC were verified in production. The legacy 0001–0013 ledger gap remains unresolved, so do not use CLI db push/up/reset or attempt history repair until separately reconciled. PR #57 application code remains unmerged and undeployed. Before release, complete authenticated client/admin browser smoke tests, verify Paystack environment and payment lifecycle in test mode, review backup/encryption-key recoverability (backup remains paused), and obtain a formal Go/No-Go. No further production deployment is authorised by this update.
+PR #52 is deployed to production under the owner's explicit 19 Nov 2026 instruction. Do not make further production deployments or promotions without another explicit instruction. PM-12's database schema is now applied and its new tables, columns, RLS policies, grants and service-role-only approval RPC were verified in production. The legacy 0001–0013 ledger gap remains unresolved, so do not use CLI db push/up/reset or attempt history repair until separately reconciled. PR #57 is merged and PM-12 is applied. The Google AI Studio onboarding redesign is in main but remains undeployed pending the current release gates. Before release, complete authenticated client/admin browser smoke tests, verify Paystack environment and payment lifecycle in test mode, review backup/encryption-key recoverability (backup remains paused), and obtain a formal Go/No-Go. No further production deployment is authorised by this update.
 
 ---
 
@@ -121,7 +122,7 @@ These are user-approved product decisions from earlier planning and should be pr
 | Managed-client access | Invitation-based account activation; no public self-registration for managed clients. |
 | Affiliate access | Application/approval process; only approved affiliate profiles may use the affiliate portal. |
 | Email provider | Resend for transactional system emails. |
-| Payment provider | Paystack hosted checkout with server-side verification and signed webhook settlement. Manual EFT remains an operational option for certain flows. |
+| Payment provider | Paystack InlineJS v2 embedded checkout on AVIO CLOUD, with server-side verification and signed webhook settlement. AVIO CLOUD must not collect or store card details. Manual EFT remains an operational option for certain flows. |
 | Data source of truth | Supabase PostgreSQL, with RLS and server-side privileged access. |
 | Hosting limits | Work within Vercel Hobby and Supabase Free constraints unless the owner explicitly approves an upgrade. |
 | Release control | No Vercel production deployment until explicitly authorised. |
@@ -136,7 +137,7 @@ Preserve the existing AVIO CLOUD product direction:
 - Public website navigation and copy decisions already made should not be casually rewritten.
 - Keep portal layouts and sidebars consistent; avoid unnecessary navigation/search/breadcrumb elements.
 - Admin CRM should focus on pipeline, client records and follow-ups; avoid duplicated client lists and redundant tabs.
-- Keep the existing modal-led enquiry flow and service selection patterns unless usability evidence demonstrates a problem.
+- Use the approved guided onboarding flows: design/custom enquiries stay in CRM without an account or checkout; managed-service onboarding uses plan selection, customer details, review and secure payment. Keep modal and dedicated checkout entry points consistent.
 - Any functional repair must preserve current information architecture and established UI behaviour unless a specific defect requires change.
 
 ---
@@ -1834,3 +1835,48 @@ Server-side transaction initialization and verification, signed webhook processi
 - PR #59 was merged into `main` as `3eb0befc4cd11bd7b366744f95f8c8d18cb0b147`. Production deployment `dpl_4HeAyutNcwEA2cqv2m9igBfnuzeU` reached READY and Vercel assigned `www.aviocloud.space`, `aviocloud.space`, and `aviocloud.vercel.app`. The temporary ignored-build-step override was restored to `exit 0`; Git auto-deploy remains disabled. No browser or Paystack test-mode transaction was run, so provider checkout behaviour remains unverified in a real browser.
 
 *This addendum records source implementation only; it does not claim the checkout is live or production verified.*
+
+
+## 20. ONB-01 — Google AI Studio onboarding and checkout redesign (20 November 2026)
+
+### Owner direction
+
+The owner approved a balanced premium-minimal visual direction with adaptive light/dark backgrounds and subtle motion. The aim is to improve the full enquiry-to-managed-client journey, not to replace the existing React/Express/Supabase architecture or weaken payment/authentication controls.
+
+### Source implementation observed
+
+Commit 1f51c9ba8eead6e7de192845fa1bbfaa0a4370fc was pushed directly to main; it is not a pull request and is therefore already committed to the default branch. The commit changes 31 files (7,749 additions / 2,076 deletions).
+
+- **Design/custom enquiry:** src/components/DesignInquiryModal.tsx now presents a four-step flow: service selection, project brief, contact details and review. It posts to the existing /api/design-leads endpoint. No customer account or checkout is created for these enquiries; they remain CRM leads.
+- **Managed-service onboarding:** src/components/ManagementOnboardingModal.tsx now uses plan, details, review and payment stages. Custom scoping requests go to /api/management-leads; standard packages use the existing /api/services/checkout-direct order/invoice endpoint.
+- **Dedicated checkout:** src/pages/CheckoutPage.tsx adds the /checkout route. Managed Hosting package cards link to this route, while other service CTAs still open the onboarding modal. The two entry points share the new onboarding components but retain separate page/modal state and orchestration.
+- **Shared UI:** new components under src/components/onboarding/ provide the stepper, package cards, pricing helpers, order summary, payment panel and confirmation view. OnboardingModalShell.tsx and onboarding styles were updated.
+- **Payments:** card checkout resumes the server-issued Paystack access code using InlineJS v2 and sends the returned reference to the existing /api/services/charge-token endpoint for authoritative server-side verification and settlement. EFT is represented as pending; it is not shown as paid. No card fields were added to AVIO CLOUD.
+- **Portal orientation:** the client overview gained a first-visit orientation card. The initial copy incorrectly referred to live staging deliverables; the review correction replaces that with capabilities currently represented by the project workspace.
+- **Supabase configuration:** server.ts, server/supabase.ts, src/lib/supabase.ts and vite.config.ts add environment-value cleaning and guards intended to prevent public keys being used as service-role credentials. Local-development package/tax fallback is explicitly limited to non-production and non-test environments; production paths remain fail-closed when privileged Supabase access is unavailable.
+
+### Data and scope review
+
+- AI Studio changed tracked server/data/portal-db.json by approximately 3,600 added lines and 654 removed lines. This is local JSON-backed database state, not an onboarding UI artifact. The review branch restores this file to the exact blob from the pre-AI Studio parent commit ba4a714f5a2123e84386e2934a36067ee0b5cba7; do not deploy the AI Studio-modified version.
+- No Supabase migration, production database/schema/data/RLS/grant, Auth, Storage, provider setting, secret, payment, customer email/invitation or backup/restore change was made for ONB-01.
+- The new /checkout page and modal remain two entry points for managed onboarding. Their behaviour must be kept aligned and both must be tested.
+- The project overview must not promise live staging preview/deliverable functionality that is not currently implemented.
+
+### Validation evidence and release status
+
+- Vercel preview deployment dpl_HX5k7HyCcKJqBfDErFSa2KcKmFuk for exact SHA 1f51c9ba8eead6e7de192845fa1bbfaa0a4370fc reached READY. The build ran bun install (no lockfile changes), tsc --noEmit and vite build; all completed successfully.
+- The initial preview attempt dpl_C6xNDtHhKsBdr1RDDRV4BAWA1xEm was cancelled by the intentional Ignored Build Step exit 0. A temporary exit 1 override was used for the successful preview build and then restored to exit 0.
+- GitHub Actions reports no workflow run or commit status for exact SHA 1f51c9ba8eead6e7de192845fa1bbfaa0a4370fc. The repository CI workflow runs typecheck, regression tests and production build on pull requests; exact-head CI remains required on the review PR.
+- No browser visual review, mobile layout review, authenticated client/admin/affiliate journey, invitation-email delivery, EFT reconciliation or Paystack test-mode transaction has been performed. A READY build is not proof of functional or production correctness.
+- The current production deployment remains dpl_4HeAyutNcwEA2cqv2m9igBfnuzeU on commit 3eb0befc4cd11bd7b366744f95f8c8d18cb0b147. ONB-01 is not deployed. The owner has explicitly authorised this specific production release after review and validation gates pass. Git auto-deploy remains disabled; retain the Vercel Ignored Build Step as exit 0 after manual release work.
+
+### Remaining acceptance gates
+
+1. Merge the review corrections only after exact-head GitHub CI passes.
+2. Review both managed-service entry points (/checkout and the modal) for matching package selection, invoice amount, VAT display, EFT pending state, card retry/cancel/error states and invitation confirmation.
+3. Verify design enquiries create one CRM lead, preserve referral attribution, and do not create accounts or invoices.
+4. Verify server-side order/invoice amount and currency remain authoritative; no browser-supplied amount is trusted.
+5. Verify Paystack test-mode checkout in a browser and confirm success is only shown after server-side verification. Do not run a live charge.
+6. Verify invitation activation and client first-login flows using controlled test identities; do not send invitations to real customers.
+7. Confirm mobile/desktop layouts and remove any copy that promises unsupported staging/file features.
+8. After merge, deploy the reviewed commit manually to Vercel production under the owner's current scoped authorisation. Confirm aliases and runtime health, then record the exact deployment ID and SHA.

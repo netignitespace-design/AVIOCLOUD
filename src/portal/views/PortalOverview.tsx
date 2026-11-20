@@ -293,7 +293,7 @@ export function PortalOverview() {
                 Track milestones &amp; approvals
               </span>
               <span className="text-[var(--portal-text-secondary)] block mt-1 leading-relaxed">
-                Inspect live staging deliverables and leave feedback directly on each build.
+                Follow project milestones, review updates and send feedback in your project workspace.
               </span>
             </button>
             <button
