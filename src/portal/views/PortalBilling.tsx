@@ -959,7 +959,7 @@ export function PortalBilling() {
                 fullWidth
                 isLoading={isVerifyingCheckout}
                 leftIcon={<CheckCircle2 className="h-4 w-4" />}
-                onClick={verifyEmbeddedPaystackCheckout}
+                onClick={() => verifyEmbeddedPaystackCheckout()}
               >
                 I've completed payment — check status
               </Button>
