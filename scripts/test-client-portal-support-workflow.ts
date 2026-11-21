@@ -79,6 +79,9 @@ includes(adminClientUi, 'Download', 'Admin can download uploaded client document
 assert.ok(!billingUi.includes('new Blob('), 'Client portal no longer fabricates metadata files as document downloads');
 includes(billingUi, 'href={doc.downloadUrl}', 'Client portal downloads use signed document URLs');
 includes(securityMigration, 'create policy "Users insert ticket messages"', 'Ticket message insert policy is replaced with strict sender attribution');
+includes(securityMigration, 'and archived_at is null', 'Archived affiliates cannot resolve an active RLS affiliate identity');
+includes(routes, "if (!affRecord.archived_at && affStatus === 'approved')", 'Portal authentication blocks archived affiliates even when their programme status remains Approved');
+
 includes(securityMigration, 'ticket_messages.sender_id = (select auth.uid())', 'Authenticated ticket inserts must use the real auth.users sender ID');
 includes(securityMigration, 'au.full_name = ticket_messages.sender_name', 'Admin ticket sender display name is checked against the authoritative admin profile');
 includes(securityMigration, 'cp.contact_name = ticket_messages.sender_name', 'Client ticket sender display name is checked against the authoritative client profile');
