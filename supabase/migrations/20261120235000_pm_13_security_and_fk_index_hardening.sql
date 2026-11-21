@@ -47,6 +47,27 @@ create policy "Users insert ticket messages"
     )
   );
 
+-- Keep direct RLS access consistent with the portal's archived-affiliate gate.
+-- Archived affiliates may retain commission records, but their active portal identity
+-- must no longer resolve through this SECURITY DEFINER helper.
+create or replace function public.get_current_affiliate_id()
+returns uuid
+language plpgsql
+security definer
+set search_path to 'public', 'pg_temp'
+as $function$
+begin
+  return (
+    select id
+      from public.affiliates
+     where user_id = auth.uid()
+       and status = 'Approved'
+       and archived_at is null
+     limit 1
+  );
+end;
+$function$;
+
 -- This helper intentionally returns only a boolean for the caller's own affiliate
 -- commission (or an administrator). Preserve authenticated portal access, while
 -- explicitly keeping anonymous and PUBLIC execution disabled.
