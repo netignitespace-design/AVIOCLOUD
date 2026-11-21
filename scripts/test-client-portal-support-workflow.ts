@@ -8,7 +8,7 @@ const websiteUi = fs.readFileSync('src/portal/views/PortalWebsite.tsx', 'utf8');
 const billingUi = fs.readFileSync('src/portal/views/PortalBilling.tsx', 'utf8');
 const adminClientUi = fs.readFileSync('src/admin/pages/ClientDetailView.tsx', 'utf8');
 const documentMigration = fs.readFileSync('supabase/migrations/20261117230754_0020_client_document_storage.sql', 'utf8');
-const securityMigration = fs.readFileSync('supabase/migrations/20261120235000_pm_13_security_and_fk_index_hardening.sql', 'utf8');
+const securityMigration = fs.readFileSync('supabase/migrations/20261121000315_pm_13_security_and_fk_index_hardening.sql', 'utf8');
 
 function includes(source: string, expected: string, description: string) {
   assert.ok(source.includes(expected), description);
