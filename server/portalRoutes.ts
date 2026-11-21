@@ -125,6 +125,18 @@ export interface AuthenticatedRequest extends Request {
   rawBody?: Buffer;
 }
 
+function isValidDocumentFileSignature(file: Buffer, mimeType: string): boolean {
+  if (!Buffer.isBuffer(file) || file.length < 4) return false;
+  if (mimeType === 'application/pdf') return file.subarray(0, 5).toString('ascii') === '%PDF-';
+  if (mimeType === 'image/png') {
+    return file.length >= 8 && file.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  }
+  if (mimeType === 'image/jpeg') {
+    return file[0] === 0xff && file[1] === 0xd8 && file[2] === 0xff;
+  }
+  return false;
+}
+
 function normalizeEmail(email: string | null | undefined): string {
   return String(email || '').trim().toLowerCase();
 }
@@ -1760,6 +1772,12 @@ portalRouter.post(
       };
       const extension = extensionByMime[mimeType];
       if (!extension) return res.status(415).json({ success: false, error: 'Only PDF, PNG and JPG files are accepted.' });
+      if (!isValidDocumentFileSignature(file, mimeType)) {
+        return res.status(415).json({
+          success: false,
+          error: 'The uploaded file content does not match its declared PDF, PNG or JPG format.',
+        });
+      }
 
       const titleHeader = String(req.headers['x-document-title'] || '');
       const filenameHeader = String(req.headers['x-document-filename'] || '');

@@ -2,20 +2,6 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "framework": "vite",
-  "crons": [
-    {
-      "path": "/api/cron/process-renewals",
-      "schedule": "0 6 * * *"
-    },
-    {
-      "path": "/api/cron/process-email-outbox",
-      "schedule": "0 7 * * *"
-    },
-    {
-      "path": "/api/cron/process-followup-reminders",
-      "schedule": "0 8 * * *"
-    }
-  ],
   "rewrites": [
     {
       "source": "/api/(.*)",
@@ -55,5 +41,25 @@
   ],
   "git": {
     "deploymentEnabled": false
+  },
+  "schedules": {
+    "email-outbox-retry": {
+      "schedule": "*/15 * * * *",
+      "timezone": "UTC",
+      "path": "/api/cron/process-email-outbox",
+      "requestMethod": "POST"
+    },
+    "monthly-renewals": {
+      "schedule": "0 6 * * *",
+      "timezone": "UTC",
+      "path": "/api/cron/process-renewals",
+      "requestMethod": "POST"
+    },
+    "follow-up-reminders": {
+      "schedule": "0 8 * * *",
+      "timezone": "UTC",
+      "path": "/api/cron/process-followup-reminders",
+      "requestMethod": "POST"
+    }
   }
 }

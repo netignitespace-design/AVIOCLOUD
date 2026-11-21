@@ -2373,13 +2373,13 @@ export function createExpressApp() {
       let result = { processed: 0, sent: 0 };
       let emailProcessingFailed = false;
       try {
-        result = await processEmailOutbox(supabase, 5);
+        result = await processEmailOutbox(supabase, 10);
       } catch (emailError) {
         emailProcessingFailed = true;
         console.error('[EmailOutboxCron] Email batch failed:', emailError);
       }
 
-      // Reuse the existing daily worker so this does not add another Vercel cron.
+      // Shared scheduled worker also retries direct-order provisioning; keep this idempotent and bounded.
       let directOrderFulfillment = { processed: 0, completed: 0, failed: 0 };
       try {
         directOrderFulfillment = await processPendingDirectOrderFulfillments(supabase, 5);
