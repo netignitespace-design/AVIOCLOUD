@@ -7390,6 +7390,7 @@ export async function settleVerifiedRecurringPaymentAttemptInSupabase(
     amountCents: number;
     currency: string;
     source: string;
+    client?: any;
     eventId?: string;
     idempotencyKey?: string;
   },
@@ -7494,7 +7495,7 @@ export async function settleVerifiedRecurringPaymentAttemptInSupabase(
     });
     await queueAutoBillingEmail(
       supabase,
-      { id: params.authorization.client_id, email: params.invoice.recipientEmail, business_name: params.invoice.clientBusiness },
+      params.client || { id: params.authorization.client_id, email: params.authorization.customer_email || params.invoice.recipientEmail, business_name: params.invoice.clientBusiness },
       `Partial payment on invoice ${params.invoice.invoice_number}`,
       'Your automatic payment was partial',
       `A partial automatic payment was applied to invoice ${params.invoice.invoice_number}. Please pay the remaining balance manually. Automatic billing is paused until you approve a new card payment.`,
@@ -7882,6 +7883,7 @@ async function processRecurringPaymentForInvoiceInSupabase(
         amountCents: Number(verification.amountCents || 0),
         currency: String(verification.currency || ''),
         source: 'recurring_billing_reconciliation',
+        client,
       });
       return {
         status: reconciliation.success
@@ -7997,6 +7999,7 @@ async function processRecurringPaymentForInvoiceInSupabase(
         amountCents: Number(verification.amountCents || 0),
         currency: String(verification.currency || ''),
         source: 'recurring_billing_worker',
+        client,
       });
       return {
         status: reconciliation.success
