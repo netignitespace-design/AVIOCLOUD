@@ -6,6 +6,7 @@
  */
 
 import { SupabaseClient } from '@supabase/supabase-js';
+import { calculateNextRenewalDate } from '../shared/billingDates.js';
 import crypto from 'crypto';
 import { maskBankAccountNumber } from './db.js';
 import { isUsablePaystackSecretKey, paystackConfigService } from './paystackConfigService.js';
@@ -2258,24 +2259,37 @@ export async function createClientServiceInSupabase(
     throw new ValidationError('Package price must be a non-negative integer in cents.');
   }
 
-  const defaultIntervalFromPkg =
-    resolvedPkg?.billingInterval === 'annual' ? 'annual' : 'monthly';
+  if (resolvedPkg?.billingInterval === 'once_off') {
+    throw new ValidationError(
+      'Once-off packages are project/order purchases and cannot be attached as recurring client subscriptions.'
+    );
+  }
+
+  const defaultIntervalFromPkg = resolvedPkg?.billingInterval || 'monthly';
   const rawInterval = String(serviceInput.billingInterval || defaultIntervalFromPkg)
     .toLowerCase()
     .trim();
-  const billingInterval = (['monthly', 'annual', 'quarterly'].includes(rawInterval)
-    ? rawInterval
-    : 'monthly') as 'monthly' | 'annual' | 'quarterly';
+  if (!['monthly', 'annual', 'quarterly'].includes(rawInterval)) {
+    throw new ValidationError('Recurring service billing must be monthly, quarterly, or annual.');
+  }
+  const billingInterval = rawInterval as 'monthly' | 'annual' | 'quarterly';
 
   let rawStatus = String(serviceInput.serviceStatus || 'active').toLowerCase().trim();
   if (rawStatus === 'pending_activation') rawStatus = 'pending';
-  const serviceStatus = (['active', 'suspended', 'cancelled', 'pending'].includes(rawStatus)
-    ? rawStatus
-    : 'active') as 'active' | 'suspended' | 'cancelled' | 'pending';
+  if (!['active', 'suspended', 'cancelled', 'pending'].includes(rawStatus)) {
+    throw new ValidationError('Service status must be active, pending, suspended, or cancelled.');
+  }
+  const serviceStatus = rawStatus as 'active' | 'suspended' | 'cancelled' | 'pending';
 
   const startDate = serviceInput.startDate
     ? String(serviceInput.startDate).split('T')[0]
     : new Date().toISOString().split('T')[0];
+  let nextRenewalDate: string;
+  try {
+    nextRenewalDate = calculateNextRenewalDate(startDate, billingInterval);
+  } catch (error: any) {
+    throw new ValidationError(error?.message || 'Unable to calculate the next service renewal date.');
+  }
 
   const resolvedServiceType = String(
     serviceInput.serviceType || resolvedPkg?.name || 'Managed Hosting'
@@ -2302,6 +2316,7 @@ export async function createClientServiceInSupabase(
       billing_frequency: billingInterval,
       domain: serviceInput.domain ? String(serviceInput.domain).trim() : null,
       start_date: startDate,
+      next_renewal_date: nextRenewalDate,
       metadata,
     })
     .select(CANONICAL_MANAGEMENT_SERVICE_COLUMNS)
@@ -7061,7 +7076,8 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
       .lte('next_renewal_date', todayStr),
   ]);
 
-  const services = servicesRes?.data || [];
+  if (servicesRes.error) throw servicesRes.error;
+  const services = servicesRes.data || [];
   if (services.length === 0) {
     return { success: true, processedCount: 0, invoices: [] };
   }
@@ -7078,6 +7094,16 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
   for (const service of services) {
     const client = service.client_profiles;
     if (!client) continue;
+
+    const billingInterval = String(service.billing_interval || 'monthly');
+    if (!['monthly', 'quarterly', 'annual'].includes(billingInterval)) {
+      throw new ValidationError(`Unsupported recurring billing interval "${billingInterval}" for service ${service.id}.`);
+    }
+    const renewalLabel = billingInterval === 'annual'
+      ? 'Annual'
+      : billingInterval === 'quarterly'
+        ? 'Quarterly'
+        : 'Monthly';
 
     const billingPeriod = currentYearMonth; // e.g. "2026-11"
 
@@ -7148,24 +7174,35 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
       }
 
       if (invoiceRow) {
-        await supabase.from('invoice_items').insert({
+        const { error: itemErr } = await supabase.from('invoice_items').insert({
           invoice_id: invoiceRow.id,
-          description: `Monthly Managed Service Renewal — ${service.service_type} (${service.domain || 'Hosting'})`,
+          description: `${renewalLabel} Managed Service Renewal — ${service.service_type} (${service.domain || 'Managed Service'})`,
           quantity: 1,
           unit_price_cents: subtotalCents,
           amount_cents: subtotalCents,
         });
+        if (itemErr) throw itemErr;
 
-        // Advance next renewal date by 30 days
-        const newNextRenewal = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
-        await supabase
+        // Advance from the scheduled due date so monthly, quarterly and annual
+        // subscriptions retain their agreed billing cadence.
+        let newNextRenewal: string;
+        try {
+          newNextRenewal = calculateNextRenewalDate(
+            String(service.next_renewal_date || todayStr),
+            billingInterval,
+          );
+        } catch (error: any) {
+          throw new ValidationError(error?.message || 'Unable to calculate the next service renewal date.');
+        }
+
+        const { error: renewalUpdateError } = await supabase
           .from('management_services')
           .update({
-            last_renewal_date: todayStr,
             next_renewal_date: newNextRenewal,
             updated_at: new Date().toISOString(),
           })
           .eq('id', service.id);
+        if (renewalUpdateError) throw renewalUpdateError;
 
         const vatLabel = taxPolicy.vatActive && vatBps > 0 ? ' incl VAT' : '';
         // Idempotent Persistent Notifications (NO AUTOMATIC CARD CHARGE)
@@ -7173,8 +7210,8 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
           clientId: client.id,
           role: 'client',
           type: 'invoice',
-          title: 'Monthly Hosting Invoice Ready',
-          message: `Your monthly invoice ${invoiceNum} for ${service.service_type} (R ${(totalAmountCents / 100).toFixed(2)}${vatLabel}) is ready for payment.`,
+          title: 'Managed Service Invoice Ready',
+          message: `Your ${renewalLabel.toLowerCase()} invoice ${invoiceNum} for ${service.service_type} (R ${(totalAmountCents / 100).toFixed(2)}${vatLabel}) is ready for payment.`,
           link: '/portal/billing',
           idempotencyKey: `renewal-client:${service.id}:${billingPeriod}`,
         });
@@ -7182,8 +7219,8 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
         await createNotificationInSupabase(supabase, {
           role: 'admin',
           type: 'invoice',
-          title: 'Monthly Renewal Invoice Issued',
-          message: `Monthly invoice ${invoiceNum} issued for ${client.business_name} (${service.service_type}).`,
+          title: 'Managed Service Renewal Invoice Issued',
+          message: `${renewalLabel} invoice ${invoiceNum} issued for ${client.business_name} (${service.service_type}).`,
           link: '/admin/billing',
           idempotencyKey: `renewal-admin:${service.id}:${billingPeriod}`,
         });
