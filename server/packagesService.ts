@@ -313,7 +313,7 @@ export function toServicePackageDTO(
 
   const dto: ServicePackageDTO = {
     id: String(row.id),
-    name: String(row.name || '').replace(/\\s+/g, ' ').trim(),
+    name: String(row.name || '').replace(/\s+/g, ' ').trim(),
     category: (VALID_PACKAGE_CATEGORIES.includes(row.category) ? row.category : 'hosting') as ServicePackageCategory,
     description: String(row.description || ''),
     subtotalCents,
