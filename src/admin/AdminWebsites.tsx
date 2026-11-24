@@ -57,6 +57,11 @@ export function AdminWebsites() {
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'hosting' | 'care' | 'systems'>('all');
   const [selectedServiceForFollowups, setSelectedServiceForFollowups] =
     useState<ClientManagementService | null>(null);
+  const [selectedServiceForStatus, setSelectedServiceForStatus] =
+    useState<ClientManagementService | null>(null);
+  const [pendingServiceStatus, setPendingServiceStatus] =
+    useState<'active' | 'pending' | 'suspended' | 'cancelled'>('active');
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
   const loadData = async () => {
     if (!token) return;
@@ -177,6 +182,61 @@ export function AdminWebsites() {
       });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const openServiceStatusModal = (service: ClientManagementService) => {
+    const currentStatus = service.serviceStatus === 'pending_activation'
+      ? 'pending'
+      : service.serviceStatus;
+    setPendingServiceStatus(
+      ['active', 'pending', 'suspended', 'cancelled'].includes(currentStatus)
+        ? currentStatus as 'active' | 'pending' | 'suspended' | 'cancelled'
+        : 'pending'
+    );
+    setSelectedServiceForStatus(service);
+  };
+
+  const handleUpdateServiceStatus = async () => {
+    if (!token || !selectedServiceForStatus || isUpdatingStatus) return;
+    try {
+      setIsUpdatingStatus(true);
+      const res = await fetch(
+        `/api/portal/admin/services/${encodeURIComponent(selectedServiceForStatus.id)}/status`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ serviceStatus: pendingServiceStatus }),
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Unable to update service status.');
+      }
+
+      setServices((current) =>
+        current.map((service) =>
+          service.id === selectedServiceForStatus.id
+            ? { ...service, ...data.service }
+            : service
+        )
+      );
+      setNotice({
+        tone: 'success',
+        text: `Updated ${selectedServiceForStatus.serviceType} to ${pendingServiceStatus.replace('_', ' ')}.`,
+      });
+      setSelectedServiceForStatus(null);
+      await loadData();
+    } catch (err: any) {
+      setNotice({
+        tone: 'danger',
+        text: err?.message || 'Unable to update service status.',
+      });
+    } finally {
+      setIsUpdatingStatus(false);
     }
   };
 
@@ -319,7 +379,7 @@ export function AdminWebsites() {
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4">Start Date</th>
                     <th className="py-3 px-4">Next Renewal</th>
-                    <th className="py-3 px-5 text-right">Follow-ups</th>
+                    <th className="py-3 px-5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--portal-border)]">
@@ -355,14 +415,23 @@ export function AdminWebsites() {
                         {s.nextRenewalDate ? new Date(`${s.nextRenewalDate}T00:00:00`).toLocaleDateString('en-ZA') : 'Not scheduled'}
                       </td>
                       <td className="py-3.5 px-5 text-right">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          leftIcon={<CalendarClock className="w-3.5 h-3.5" />}
-                          onClick={() => setSelectedServiceForFollowups(s)}
-                        >
-                          Follow-ups
-                        </Button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => openServiceStatusModal(s)}
+                          >
+                            Status
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<CalendarClock className="w-3.5 h-3.5" />}
+                            onClick={() => setSelectedServiceForFollowups(s)}
+                          >
+                            Follow-ups
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -393,14 +462,23 @@ export function AdminWebsites() {
                     <span className="text-[11px] text-[var(--portal-text-muted)]">
                       Next renewal: {s.nextRenewalDate ? new Date(`${s.nextRenewalDate}T00:00:00`).toLocaleDateString('en-ZA') : 'Not scheduled'}
                     </span>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      leftIcon={<CalendarClock className="w-3.5 h-3.5" />}
-                      onClick={() => setSelectedServiceForFollowups(s)}
-                    >
-                      Follow-ups
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => openServiceStatusModal(s)}
+                      >
+                        Status
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        leftIcon={<CalendarClock className="w-3.5 h-3.5" />}
+                        onClick={() => setSelectedServiceForFollowups(s)}
+                      >
+                        Follow-ups
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -544,6 +622,65 @@ export function AdminWebsites() {
             />
           </Field>
         </form>
+      </Modal>
+
+      {/* Modal: Managed Service Status */}
+      <Modal
+        open={Boolean(selectedServiceForStatus)}
+        onClose={() => {
+          if (!isUpdatingStatus) setSelectedServiceForStatus(null);
+        }}
+        preventClose={isUpdatingStatus}
+        size="sm"
+        title="Manage Service Status"
+        description={selectedServiceForStatus?.serviceType || 'Update the client service lifecycle.'}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setSelectedServiceForStatus(null)}
+              disabled={isUpdatingStatus}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={handleUpdateServiceStatus}
+              isLoading={isUpdatingStatus}
+              disabled={isUpdatingStatus || !selectedServiceForStatus || pendingServiceStatus === selectedServiceForStatus.serviceStatus}
+            >
+              {pendingServiceStatus === 'cancelled' ? 'Cancel Service' : 'Update Status'}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <Field label="Service Status" required>
+            <Select
+              value={pendingServiceStatus}
+              onChange={(e) => setPendingServiceStatus(e.target.value as 'active' | 'pending' | 'suspended' | 'cancelled')}
+            >
+              <option value="active">Active</option>
+              <option value="pending">Pending Activation</option>
+              <option value="suspended">Suspended</option>
+              <option value="cancelled">Cancelled</option>
+            </Select>
+          </Field>
+          {pendingServiceStatus === 'suspended' || pendingServiceStatus === 'cancelled' ? (
+            <NoticeBanner
+              tone="warning"
+              message="Suspended or cancelled services are excluded from automatic renewal invoicing. Existing invoices and payment records are not changed."
+            />
+          ) : (
+            <NoticeBanner
+              tone="info"
+              message="Only active services are included in automatic renewal invoicing. Pending services remain outside recurring billing until activated."
+            />
+          )}
+          <p className="text-xs text-[var(--portal-text-secondary)]">
+            Every status change is recorded in the administrative audit log.
+          </p>
+        </div>
       </Modal>
 
       {/* Modal: Service Follow-ups & Renewals */}
