@@ -139,7 +139,7 @@ try {
   assert.ok(webhookSource.includes('settleVerifiedRecurringPaymentAttemptInSupabase'), 'Recurring webhook settlement is amount- and currency-checked');
   assert.ok(webhookSource.includes('maybePersistAutoBillingAuthorization'), 'Only verified, consented initial payments can save a reusable authorization');
 
-  const migration = fs.readFileSync('supabase/migrations/20261125000000_service_recurring_payment_authorizations.sql', 'utf8');
+  const migration = fs.readFileSync('supabase/migrations/20261124232558_service_recurring_payment_authorizations.sql', 'utf8');
   assert.ok(migration.includes('enable row level security'), 'Recurring payment tables have RLS enabled');
   assert.ok(migration.includes('revoke all on table public.service_payment_authorizations from anon, authenticated'), 'Payment authorizations are inaccessible to client roles');
   assert.ok(migration.includes('authorization_code_encrypted'), 'Only encrypted reusable authorization codes are stored');
