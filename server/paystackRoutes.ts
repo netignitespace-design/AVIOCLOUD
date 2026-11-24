@@ -1257,6 +1257,12 @@ export async function handlePaystackWebhookRequest(
             remaining_balance_cents: invoice.remainingBalanceCents,
           },
           service: { id: recurringAttempt.service_id },
+          client: {
+            id: invoice.clientId,
+            email: invoice.recipientEmail,
+            business_name: invoice.clientBusiness,
+            contact_name: invoice.clientContact,
+          },
           reference: cleanReference,
           amountCents: webhookAmountCents,
           currency: webhookCurrency,
