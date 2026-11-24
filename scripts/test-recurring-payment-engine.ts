@@ -111,6 +111,20 @@ try {
   assert.equal(capturedRequest.body.metadata.attemptNumber, 1);
   assert.equal(String(capturedRequest.headers.Authorization).startsWith('Bearer sk_test_'), true);
 
+  let deactivationBody: any = null;
+  globalThis.fetch = (async (input: any, init?: any) => {
+    assert.equal(String(input), 'https://api.paystack.co/customer/authorization/deactivate');
+    deactivationBody = JSON.parse(String(init?.body || '{}'));
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ status: true, message: 'Authorization deactivated successfully.' }),
+    } as any;
+  }) as typeof fetch;
+  const deactivation = await paystackPaymentGateway.deactivateAuthorization('AUTH_TEST_REVOKE');
+  assert.equal(deactivation.success, true);
+  assert.equal(deactivationBody.authorization_code, 'AUTH_TEST_REVOKE');
+
   const renewalSource = fs.readFileSync('server/supabasePortalService.ts', 'utf8');
   const renewalStart = renewalSource.indexOf('export async function processMonthlyRenewalsInSupabase');
   const renewalBlock = renewalSource.slice(renewalStart, renewalSource.indexOf('\nexport ', renewalStart + 10));
@@ -138,6 +152,8 @@ try {
   assert.ok(webhookSource.includes('getRecurringPaymentAttemptByReferenceInSupabase'), 'Recurring webhooks resolve against the private attempt ledger');
   assert.ok(webhookSource.includes('settleVerifiedRecurringPaymentAttemptInSupabase'), 'Recurring webhook settlement is amount- and currency-checked');
   assert.ok(webhookSource.includes('maybePersistAutoBillingAuthorization'), 'Only verified, consented initial payments can save a reusable authorization');
+  assert.ok(renewalSource.includes('setServiceAutoBillingAuthorizationStatusInSupabase'), 'Auto billing safety pauses deactivate the provider authorization');
+  assert.ok(renewalSource.includes('paystackPaymentGateway.deactivateAuthorization'), 'Paystack authorizations are deactivated when consent is withdrawn or service is cancelled');
 
   const migration = fs.readFileSync('supabase/migrations/20261124232558_service_recurring_payment_authorizations.sql', 'utf8');
   assert.ok(migration.includes('enable row level security'), 'Recurring payment tables have RLS enabled');
