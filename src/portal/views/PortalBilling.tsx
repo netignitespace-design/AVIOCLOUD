@@ -385,7 +385,11 @@ export function PortalBilling() {
         type: 'success',
         message: result.alreadyInactive
           ? 'Automatic billing was already inactive for this service.'
-          : 'Automatic billing has been turned off. Future invoices will remain payable manually.',
+          : result.providerDeactivationPending
+            ? 'Automatic billing is disabled in AVIO CLOUD. Paystack did not confirm provider-side deactivation, so our system will not use this card again; our team has been alerted.'
+            : result.providerDeactivated
+              ? 'Automatic billing and the saved Paystack authorization have been deactivated. Future invoices will remain payable manually.'
+              : 'Automatic billing is disabled in AVIO CLOUD. Future invoices will remain payable manually.',
       });
       await fetchBillingData();
     } catch (error: any) {
