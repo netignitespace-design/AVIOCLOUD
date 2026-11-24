@@ -114,7 +114,7 @@ async function maybePersistAutoBillingAuthorization(
     reusable: auth.reusable,
     channel: auth.channel,
     customerCode: verification.customerCode,
-    customerEmail: verification.customerEmail,
+    customerEmail: verification.customerEmail || invoice.recipientEmail,
     signature: auth.signature,
     cardBrand: auth.brand,
     cardType: auth.cardType,
