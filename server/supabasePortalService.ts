@@ -4890,8 +4890,15 @@ export async function settlePaymentAtomicallyInSupabase(
     invoice_number: rpcRes.invoice_number,
   });
 
-  // Payment and invoice settlement are committed already. Provisioning is a
-  // separate atomic database operation and must also run for duplicate payments.
+  // Payment and invoice settlement are committed already. Renewal-date advancement
+  // is idempotent and is also retried by the daily renewal worker if this side effect fails.
+  try {
+    await advanceManagedServiceRenewalAfterPaidInvoiceInSupabase(supabase, data.invoiceId);
+  } catch (renewalError) {
+    console.error('[ManagedServiceBilling] Payment settled but renewal date advancement will be retried:', renewalError);
+  }
+
+  // Provisioning is a separate atomic database operation and must also run for duplicate payments.
   let fulfillmentRes: any = null;
   let fulfillmentPending = false;
   let awaitingFullPayment = false;
@@ -7955,7 +7962,7 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
 
     // The renewal date is advanced only after a full payment is atomically settled.
     // This keeps overdue invoices and retries attached to the same billing period.
-    const autoBillingResult = await processRecurringPaymentForInvoiceInSupabase(
+    await processRecurringPaymentForInvoiceInSupabase(
       supabase,
       service,
       {
@@ -7969,8 +7976,6 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
       },
       client,
     );
-    if (autoBillingResult.status === 'succeeded') processedCount++;
-
     if (invoiceRow) {
       processedCount++;
       generatedInvoices.push(toSupabaseInvoiceDTO(invoiceRow));
