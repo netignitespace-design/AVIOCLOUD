@@ -8,7 +8,9 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { calculateNextRenewalDate } from '../shared/billingDates.js';
 import crypto from 'crypto';
-import { maskBankAccountNumber } from './db.js';
+import { maskBankAccountNumber, encryptSensitivePaymentCredential, decryptSensitivePaymentCredential } from './db.js';
+import { paystackPaymentGateway } from './paystackPaymentGateway.js';
+import { AUTO_BILLING_CONSENT_VERSION, MAX_RECURRING_PAYMENT_ATTEMPTS, calculateRecurringRetryAt, isReusableCardAuthorization, isRecurringAmountAuthorized } from '../shared/recurringBilling.js';
 import { isUsablePaystackSecretKey, paystackConfigService } from './paystackConfigService.js';
 import {
   createAutomatedFollowupInSupabase,
@@ -98,6 +100,9 @@ export function toSupabaseInvoiceDTO(i: any) {
     clientId: i.client_id,
     orderId: i.order_id || undefined,
     serviceId: i.service_id || undefined,
+    serviceType: i.management_services?.service_type || undefined,
+    serviceBillingInterval: i.management_services?.billing_interval || undefined,
+    serviceStatus: i.management_services?.service_status || undefined,
     billingPeriod: i.billing_period || undefined,
     supersedesInvoiceId: i.supersedes_invoice_id || undefined,
     supersededByInvoiceId: supersededByInvoiceId || undefined,
@@ -4377,7 +4382,7 @@ export async function getClientWebsitesFromSupabase(supabase: SupabaseClient, cl
 export async function getClientInvoicesFromSupabase(supabase: SupabaseClient, clientId: string) {
   const { data, error } = await supabase
     .from('invoices')
-    .select('*, invoice_items(*), client_profiles(business_name, contact_name, email)')
+    .select('*, invoice_items(*), client_profiles(business_name, contact_name, email), management_services(id, service_type, billing_interval, service_status)')
     .eq('client_id', clientId)
     .order('created_at', { ascending: false });
 
@@ -4396,7 +4401,7 @@ export async function getInvoiceByIdFromSupabase(supabase: SupabaseClient, id: s
   if (isValidUuid(cleanId)) {
     const res = await supabase
       .from('invoices')
-      .select('*, invoice_items(*), client_profiles(business_name, contact_name, email)')
+      .select('*, invoice_items(*), client_profiles(business_name, contact_name, email), management_services(id, service_type, billing_interval, service_status)')
       .eq('id', cleanId)
       .maybeSingle();
     data = res.data;
@@ -4406,7 +4411,7 @@ export async function getInvoiceByIdFromSupabase(supabase: SupabaseClient, id: s
   if (!data) {
     const res = await supabase
       .from('invoices')
-      .select('*, invoice_items(*), client_profiles(business_name, contact_name, email)')
+      .select('*, invoice_items(*), client_profiles(business_name, contact_name, email), management_services(id, service_type, billing_interval, service_status)')
       .eq('invoice_number', cleanId)
       .maybeSingle();
     data = res.data;
