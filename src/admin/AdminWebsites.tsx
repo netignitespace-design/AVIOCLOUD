@@ -273,9 +273,8 @@ export function AdminWebsites() {
           <SkeletonCard rows={2} />
           <SkeletonCard rows={2} />
           <SkeletonCard rows={2} />
-          <SkeletonCard rows={2} />
         </div>
-        <SkeletonTable rows={5} columns={6} />
+        <SkeletonTable rows={5} columns={8} />
       </div>
     );
   }
