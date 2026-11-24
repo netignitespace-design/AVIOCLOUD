@@ -120,6 +120,9 @@ class PaystackPaymentGateway {
       clientBusiness: string;
       recipientEmail: string;
       currency?: string;
+      serviceId?: string | null;
+      serviceBillingInterval?: string | null;
+      autoBillingConsent?: boolean;
     },
     clientOrigin: string
   ): Promise<PaystackCheckoutSession> {
@@ -163,7 +166,13 @@ class PaystackPaymentGateway {
               clientBusiness: invoice.clientBusiness,
               clientEmail: invoice.recipientEmail,
               sessionId,
+              ...(invoice.autoBillingConsent ? {
+                autoBillingConsent: true,
+                serviceId: invoice.id ? invoice.serviceId : null,
+                serviceBillingInterval: invoice.serviceBillingInterval || null,
+              } : {}),
             },
+            ...(invoice.autoBillingConsent ? { channels: ['card'] } : {}),
           }),
         });
 
