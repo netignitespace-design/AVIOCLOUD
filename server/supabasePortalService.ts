@@ -12,6 +12,7 @@ import { maskBankAccountNumber, encryptSensitivePaymentCredential, decryptSensit
 import { paystackPaymentGateway } from './paystackPaymentGateway.js';
 import { AUTO_BILLING_CONSENT_VERSION, MAX_RECURRING_PAYMENT_ATTEMPTS, calculateRecurringRetryAt, isReusableCardAuthorization, isRecurringAmountAuthorized } from '../shared/recurringBilling.js';
 import { isUsablePaystackSecretKey, paystackConfigService } from './paystackConfigService.js';
+import { queueAndAttemptTransactionalEmail, escapeEmailHtml } from './emailService.js';
 import {
   createAutomatedFollowupInSupabase,
   hydrateFollowupRows,
@@ -7634,6 +7635,31 @@ export async function advanceManagedServiceRenewalAfterPaidInvoiceInSupabase(
   };
 }
 
+async function queueAutoBillingEmail(
+  supabase: SupabaseClient,
+  client: any,
+  subject: string,
+  heading: string,
+  message: string,
+  idempotencyKey: string,
+) {
+  const to = String(client?.email || '').trim();
+  if (!to) return;
+  try {
+    await queueAndAttemptTransactionalEmail(supabase, {
+      to,
+      toName: client.contact_name || client.business_name || undefined,
+      subject,
+      text: message,
+      html: `<h2 style="margin:0 0 16px;font-size:22px;color:#172438;">${escapeEmailHtml(heading)}</h2><p>${escapeEmailHtml(message)}</p><p style="margin-top:24px;"><a href="https://aviocloud.space/portal/billing" style="display:inline-block;padding:12px 18px;background:#172438;color:#ffffff;text-decoration:none;border-radius:8px;">Open Billing</a></p>`,
+      type: 'billing',
+      idempotencyKey,
+    });
+  } catch (error: any) {
+    console.error('[ManagedServiceBilling] Could not queue automatic billing email:', error?.message || 'Unknown error');
+  }
+}
+
 async function updateFailedRecurringPaymentAttempt(
   supabase: SupabaseClient,
   params: { attempt: any; service: any; client: any; invoice: any; authorization: any; failureMessage: string; failureCode?: string },
@@ -7664,6 +7690,15 @@ async function updateFailedRecurringPaymentAttempt(
     idempotencyKey: `recurring-payment-failed-admin:${params.attempt.id}`,
   });
 
+  await queueAutoBillingEmail(
+    supabase,
+    params.client,
+    `Payment failed for invoice ${params.invoice.invoice_number}`,
+    'We could not collect your service payment',
+    `We could not collect payment for invoice ${params.invoice.invoice_number}. Please pay the invoice manually or pay by card again to refresh your automatic billing authorisation.`,
+    `recurring-payment-failed-email:${params.attempt.id}`,
+  );
+
   if (!retryAt) {
     const { error } = await supabase
       .from('service_payment_authorizations')
@@ -7679,6 +7714,14 @@ async function updateFailedRecurringPaymentAttempt(
       link: '/portal/billing',
       idempotencyKey: `recurring-payment-attention:${params.authorization.id}:${params.invoice.id}`,
     });
+    await queueAutoBillingEmail(
+      supabase,
+      params.client,
+      'Automatic billing paused',
+      'Automatic billing needs attention',
+      'Automatic card collection has been paused after three unsuccessful attempts. Please pay the outstanding invoice and complete a new card payment to restore automatic billing.',
+      `recurring-payment-attention-email:${params.authorization.id}:${params.invoice.id}`,
+    );
   }
 }
 
