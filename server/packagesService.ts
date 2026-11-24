@@ -726,6 +726,7 @@ export async function createServicePackageInSupabase(
       subscriptions: 0,
       orders: 0,
       invoices: 0,
+      checkoutSessions: 0,
       totalReferences: 0,
     },
     taxPolicy
