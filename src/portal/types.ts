@@ -440,6 +440,10 @@ export interface ClientManagementService {
   scopeNotes?: string;
   startDate?: string;
   nextRenewalDate?: string | null;
+  autoBillingStatus?: 'not_enabled' | 'active' | 'needs_attention' | 'revoked' | 'expired' | string;
+  autoBillingCardBrand?: string | null;
+  autoBillingCardLast4?: string | null;
+  autoBillingAmountCents?: number;
   endDate?: string;
   createdAt: string;
   updatedAt: string;
