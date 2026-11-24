@@ -7580,12 +7580,15 @@ export async function advanceManagedServiceRenewalAfterPaidInvoiceInSupabase(
 ) {
   const { data: invoice, error: invoiceError } = await supabase
     .from('invoices')
-    .select('id, service_id, billing_period, status, remaining_balance_cents')
+    .select('id, service_id, billing_period, status, remaining_balance_cents, metadata')
     .eq('id', invoiceId)
     .maybeSingle();
   if (invoiceError) throw invoiceError;
   if (!invoice?.service_id || String(invoice.status || '').toLowerCase() !== 'paid' || Number(invoice.remaining_balance_cents || 0) > 0) {
     return { advanced: false, reason: 'invoice_not_fully_paid_or_not_a_service_invoice' };
+  }
+  if (invoice.metadata?.serviceInvoiceKind === 'initial' || invoice.metadata?.serviceInvoiceKind === 'once_off') {
+    return { advanced: false, reason: 'initial_or_once_off_service_invoice' };
   }
 
   const { data: service, error: serviceError } = await supabase
