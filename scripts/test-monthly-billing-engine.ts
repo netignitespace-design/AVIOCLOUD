@@ -1,5 +1,6 @@
 import { createExpressApp } from '../server/app.js';
 import { dbManager } from '../server/db.js';
+import { calculateNextRenewalDate } from '../shared/billingDates.js';
 import http from 'http';
 
 async function runTest() {
@@ -31,6 +32,27 @@ async function runTest() {
   try {
     const todayStr = new Date().toISOString().split('T')[0];
     const currentYearMonth = todayStr.substring(0, 7);
+
+    // Recurring schedule calculations must preserve billing cadence and clamp month ends.
+    assert(
+      calculateNextRenewalDate('2026-01-31', 'monthly') === '2026-02-28',
+      'Monthly renewal date clamps to February month-end'
+    );
+    assert(
+      calculateNextRenewalDate('2026-01-31', 'quarterly') === '2026-04-30',
+      'Quarterly renewal date preserves the billing cadence'
+    );
+    assert(
+      calculateNextRenewalDate('2024-02-29', 'annual') === '2025-02-28',
+      'Annual renewal date handles leap-day start dates'
+    );
+    let rejectedOnceOff = false;
+    try {
+      calculateNextRenewalDate('2026-01-01', 'once_off');
+    } catch {
+      rejectedOnceOff = true;
+    }
+    assert(rejectedOnceOff, 'Once-off packages cannot enter recurring renewal schedules');
 
     // Setup Isolated Test Client & Services in dbManager
     const testClientId = `cli_test_${Date.now()}`;
