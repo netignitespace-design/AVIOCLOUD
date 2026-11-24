@@ -7909,7 +7909,12 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
   if (servicesRes.error) throw servicesRes.error;
   const services = servicesRes.data || [];
   if (services.length === 0) {
-    return { success: true, processedCount: 0, invoices: [] };
+    return {
+      success: true,
+      processedCount: 0,
+      invoices: [],
+      autoBilling: { attempts: 0, succeeded: 0, partial: 0, failed: 0, pending: 0, needsAttention: 0, notEnabled: 0 },
+    };
   }
 
   const taxPolicy = getEffectiveTaxPolicy(companySettings, todayStr);
@@ -7920,6 +7925,7 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
 
   let processedCount = 0;
   const generatedInvoices: any[] = [];
+  const autoBilling = { attempts: 0, succeeded: 0, partial: 0, failed: 0, pending: 0, needsAttention: 0, notEnabled: 0 };
 
   for (const service of services) {
     const client = service.client_profiles;
@@ -8077,7 +8083,7 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
 
     // The renewal date is advanced only after a full payment is atomically settled.
     // This keeps overdue invoices and retries attached to the same billing period.
-    await processRecurringPaymentForInvoiceInSupabase(
+    const autoBillingResult = await processRecurringPaymentForInvoiceInSupabase(
       supabase,
       service,
       {
@@ -8091,13 +8097,22 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
       },
       client,
     );
+    if (['succeeded', 'partial', 'failed', 'processing', 'duplicate_attempt'].includes(autoBillingResult.status)) {
+      autoBilling.attempts++;
+    }
+    if (autoBillingResult.status === 'succeeded') autoBilling.succeeded++;
+    if (autoBillingResult.status === 'partial') autoBilling.partial++;
+    if (autoBillingResult.status === 'failed') autoBilling.failed++;
+    if (autoBillingResult.status === 'processing' || autoBillingResult.status === 'retry_scheduled') autoBilling.pending++;
+    if (autoBillingResult.status === 'needs_attention') autoBilling.needsAttention++;
+    if (autoBillingResult.status === 'not_enabled') autoBilling.notEnabled++;
     if (invoiceRow) {
       processedCount++;
       generatedInvoices.push(toSupabaseInvoiceDTO(invoiceRow));
     }
   }
 
-  return { success: true, processedCount, invoices: generatedInvoices };
+  return { success: true, processedCount, invoices: generatedInvoices, autoBilling };
 }
 
 export async function createFollowupInSupabase(
