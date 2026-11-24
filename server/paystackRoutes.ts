@@ -289,6 +289,28 @@ export async function handlePaystackInitializeRequest(
       });
     }
 
+    if (supabaseAdmin) {
+      const { data: processingAttempt, error: processingAttemptError } = await supabaseAdmin
+        .from('recurring_payment_attempts')
+        .select('id, attempted_at')
+        .eq('invoice_id', invoice.id)
+        .eq('status', 'processing')
+        .limit(1)
+        .maybeSingle();
+      if (processingAttemptError) {
+        return res.status(503).json({
+          success: false,
+          error: 'Payment status is being checked. Please try again shortly.',
+        });
+      }
+      if (processingAttempt) {
+        return res.status(409).json({
+          success: false,
+          error: 'An automatic card payment for this invoice is still being verified. Please wait for confirmation before starting another payment.',
+        });
+      }
+    }
+
     const authoritativeInvoice = {
       id: invoice.id,
       invoiceNumber: invoice.invoiceNumber,
