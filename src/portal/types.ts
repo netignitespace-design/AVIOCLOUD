@@ -179,6 +179,10 @@ export interface InvoiceTaxSnapshot {
 export interface ClientInvoice {
   id: string;
   clientId: string;
+  serviceId?: string;
+  serviceType?: string;
+  serviceBillingInterval?: 'monthly' | 'quarterly' | 'annual' | 'once_off' | string;
+  serviceStatus?: string;
   clientBusiness: string;
   clientContact: string;
   recipientEmail: string;
