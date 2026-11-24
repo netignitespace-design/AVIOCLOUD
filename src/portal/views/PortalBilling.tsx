@@ -1060,7 +1060,7 @@ export function PortalBilling() {
                   <span>
                     <span className="block font-semibold text-[var(--portal-text)]">Enable automatic card payments</span>
                     <span className="mt-1 block text-[var(--portal-text-secondary)]">
-                      I authorise AVIO CLOUD to charge my saved card R{(checkoutInvoice.totalAmountCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {checkoutInvoice.serviceBillingInterval === 'annual' ? 'annually' : checkoutInvoice.serviceBillingInterval === 'quarterly' ? 'every quarter' : 'monthly'} for this service starting on the next scheduled renewal date until I turn it off. If the price or VAT changes, automatic billing will pause until I approve the new amount. AVIO CLOUD stores an encrypted Paystack authorisation, not my card number or CVV.
+                      I authorise AVIO CLOUD to retain the reusable card authorisation from this Paystack payment and charge this card R{(checkoutInvoice.totalAmountCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {checkoutInvoice.serviceBillingInterval === 'annual' ? 'annually' : checkoutInvoice.serviceBillingInterval === 'quarterly' ? 'every quarter' : 'monthly'} for this service starting on the next scheduled renewal date until I turn it off. If the price or VAT changes, automatic billing will pause until I approve the new amount. AVIO CLOUD stores an encrypted Paystack authorisation, not my card number or CVV.
                     </span>
                   </span>
                 </label>
