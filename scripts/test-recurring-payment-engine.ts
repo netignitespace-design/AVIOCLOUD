@@ -119,6 +119,21 @@ try {
   assert.ok(renewalSource.includes('advanceManagedServiceRenewalAfterPaidInvoiceInSupabase'), 'Full invoice settlement advances the next renewal date');
   assert.ok(renewalSource.includes('decryptSensitivePaymentCredential'), 'Stored payment authorization is decrypted only in the server billing worker');
 
+  const invoiceSource = fs.readFileSync('server/supabasePortalService.ts', 'utf8');
+  assert.ok(invoiceSource.includes('service_id: linkedService?.id || null'), 'Finance invoices retain their managed-service link');
+  assert.ok(invoiceSource.includes('billing_period: serviceBillingPeriod'), 'Initial service invoices do not masquerade as renewal invoices');
+  assert.ok(invoiceSource.includes('The invoice subtotal must match the agreed service price'), 'Linked service invoices are constrained to the agreed price');
+  assert.ok(invoiceSource.includes("invoice.metadata?.serviceInvoiceKind === 'initial'"), 'Initial service invoice payment does not advance the renewal schedule');
+
+  const invoiceBuilder = fs.readFileSync('src/admin/components/InvoiceBuilderModal.tsx', 'utf8');
+  assert.ok(invoiceBuilder.includes('Link to Managed Service (Optional)'), 'Finance can link an initial invoice to a managed service');
+  assert.ok(invoiceBuilder.includes('serviceId: selectedServiceId'), 'The selected managed service is sent to the invoice API');
+
+  const billingUi = fs.readFileSync('src/portal/views/PortalBilling.tsx', 'utf8');
+  assert.ok(billingUi.includes('Enable automatic card payments'), 'Clients must explicitly opt in to automatic card billing');
+  assert.ok(billingUi.includes('autoBillingConsent: enableAutoBilling'), 'Client consent is sent to the server');
+  assert.ok(billingUi.includes('Turn off automatic billing'), 'Clients can revoke automatic billing from the portal');
+
   const webhookSource = fs.readFileSync('server/paystackRoutes.ts', 'utf8');
   assert.ok(webhookSource.includes('getRecurringPaymentAttemptByReferenceInSupabase'), 'Recurring webhooks resolve against the private attempt ledger');
   assert.ok(webhookSource.includes('settleVerifiedRecurringPaymentAttemptInSupabase'), 'Recurring webhook settlement is amount- and currency-checked');
