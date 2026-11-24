@@ -230,6 +230,35 @@ class PaystackPaymentGateway {
   }
 
   /**
+   * Deactivate a reusable Paystack authorization when a customer opts out,
+   * a service is cancelled, or an authorization must be paused for safety.
+   */
+  public async deactivateAuthorization(authorizationCode: string): Promise<{ success: boolean; message: string }> {
+    const creds = paystackConfigService.getActiveCredentials();
+    if (!isUsablePaystackSecretKey(creds.secretKey)) {
+      throw new Error('Paystack secret key is unavailable; the authorization cannot be deactivated with the provider.');
+    }
+    if (!/^AUTH_[A-Za-z0-9]+$/.test(String(authorizationCode || '').trim())) {
+      throw new Error('A valid Paystack authorization code is required for deactivation.');
+    }
+
+    const response = await fetch('https://api.paystack.co/customer/authorization/deactivate', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${creds.secretKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ authorization_code: authorizationCode }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload?.status !== true) {
+      throw new Error(String(payload?.message || `Paystack authorization deactivation failed (HTTP ${response.status}).`));
+    }
+    return { success: true, message: String(payload.message || 'Authorization deactivated successfully.') };
+  }
+
+  /**
    * Verify a transaction via Paystack Verify API
    * GET https://api.paystack.co/transaction/verify/:reference
    */
