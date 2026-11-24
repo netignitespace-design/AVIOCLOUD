@@ -3,29 +3,26 @@ import fs from 'node:fs';
 
 const vercelConfig = JSON.parse(fs.readFileSync('vercel.json', 'utf8')) as {
   crons?: Array<{ path: string; schedule: string }>;
-  schedules?: Record<string, { path: string; schedule: string; requestMethod?: string; timezone?: string }>;
+  schedules?: Record<string, unknown>;
+  git?: { deploymentEnabled?: boolean };
 };
-const schedules = vercelConfig.schedules || {};
+const crons = vercelConfig.crons || [];
 
-assert.equal(schedules['email-outbox-retry']?.path, '/api/cron/process-email-outbox', 'Email retry schedule targets the protected outbox endpoint');
-assert.equal(schedules['email-outbox-retry']?.schedule, '*/15 * * * *', 'Email retries run at the supported 15-minute Hobby cadence');
-assert.equal(schedules['email-outbox-retry']?.requestMethod, 'POST', 'Email retry schedule invokes the registered POST handler');
-assert.equal(schedules['monthly-renewals']?.path, '/api/cron/process-renewals', 'Monthly renewals remain scheduled');
-assert.equal(schedules['monthly-renewals']?.schedule, '0 6 * * *', 'Monthly renewal check remains daily at its previous UTC time');
-assert.equal(schedules['follow-up-reminders']?.path, '/api/cron/process-followup-reminders', 'CRM follow-up automation remains scheduled');
-assert.equal(schedules['follow-up-reminders']?.schedule, '0 8 * * *', 'CRM follow-up automation remains daily at its previous UTC time');
-assert.equal(Object.keys(schedules).length, 3, 'Exactly three intended production schedules are registered');
-assert.equal((vercelConfig.crons || []).length, 0, 'Legacy Vercel Cron entries are removed to prevent duplicate executions');
+assert.equal('schedules' in vercelConfig, false, 'Non-standard schedules object is not used by Vercel');
+assert.equal(crons.length, 1, 'Hobby plan uses one combined cron job within the two-job limit');
+assert.equal(crons[0]?.path, '/api/cron/run-daily-operations', 'The daily cron targets the combined operations worker');
+assert.equal(crons[0]?.schedule, '0 6 * * *', 'The combined worker runs once daily at 06:00 UTC');
+assert.equal(vercelConfig.git?.deploymentEnabled, false, 'Automatic deployments remain disabled');
 
 const appSource = fs.readFileSync('server/app.ts', 'utf8');
-assert.ok(appSource.includes("app.get('/api/cron/process-followup-reminders', handleCronFollowupReminders);"), 'Follow-up cron endpoint is registered');
-assert.ok(appSource.includes('runFollowupAutomationsAndReminders(supabase)'), 'Follow-up cron uses the authoritative Supabase automation service');
+assert.ok(appSource.includes("app.get('/api/cron/run-daily-operations', handleCronDailyOperations);"), 'Vercel Cron uses the registered GET endpoint');
+assert.ok(appSource.includes('processMonthlyRenewalsInSupabase(supabase)'), 'Daily worker processes subscription renewals');
+assert.ok(appSource.includes('processEmailOutbox(supabase, 10)'), 'Daily worker processes a bounded transactional email batch');
+assert.ok(appSource.includes('processPendingDirectOrderFulfillments(supabase, 5)'), 'Daily worker retries pending direct-order fulfilment');
+assert.ok(appSource.includes('runFollowupAutomationsAndReminders(supabase)'), 'Daily worker runs CRM follow-up automation');
 assert.ok(appSource.includes("const configuredSecret = (process.env.CRON_SECRET || process.env.SCHEDULE_SECRET || '').trim();"), 'Scheduled jobs require the configured production cron secret');
 assert.ok(appSource.includes("const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : '';"), 'Scheduled HTTP paths can authenticate with Vercel CRON_SECRET bearer authorization');
-assert.ok(appSource.includes("app.post('/api/cron/process-email-outbox', handleCronEmailOutbox);"), 'Email outbox endpoint exposes the POST method used by Vercel Schedules');
-assert.ok(appSource.includes('if (!verifyCronAuth(req, res)) return;'), 'Scheduled email worker rejects unauthenticated invocations');
-assert.ok(appSource.includes('processEmailOutbox(supabase, 10)'), 'Scheduled email worker processes a bounded batch of ten messages');
-
+assert.ok(appSource.includes('if (!verifyCronAuth(req, res)) return;'), 'Daily worker rejects unauthenticated invocations');
 
 const intervalStart = appSource.indexOf('// Local development fallback only.');
 const intervalEnd = appSource.indexOf('\n\n  return app;', intervalStart);
@@ -37,4 +34,4 @@ const localCall = intervalBlock.indexOf('dbManager.processMonthlyRenewals()');
 const elseBranch = intervalBlock.indexOf('} else {', supabaseCall);
 assert.ok(supabaseCall >= 0 && elseBranch > supabaseCall && localCall > elseBranch, 'Local JSON renewal processing is mutually exclusive with Supabase');
 
-console.log('VERCEL SCHEDULES & RENEWAL SOURCE-OF-TRUTH: ALL TESTS PASSED');
+console.log('VERCEL HOBBY DAILY OPERATIONS CRON: ALL TESTS PASSED');
