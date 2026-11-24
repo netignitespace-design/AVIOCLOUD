@@ -49,6 +49,8 @@ import {
   getClientWebsitesFromSupabase,
   getClientManagementServicesFromSupabase,
   getClientInvoicesFromSupabase,
+  getClientAutoBillingStatusesFromSupabase,
+  revokeClientAutoBillingInSupabase,
   getClientPaymentsFromSupabase,
   getClientDocumentsFromSupabase,
   declineManagementLeadInSupabase,
@@ -1533,6 +1535,37 @@ portalRouter.get('/payments', requirePortalAuth, requireActiveClientAuth, async 
     return res.status(200).json({ success: true, payments });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err.message || 'Error fetching payment receipts.' });
+  }
+});
+
+portalRouter.get('/billing/auto-billing', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({ success: false, error: 'Automatic billing settings are unavailable because the secure database connection is missing.' });
+    }
+    const autoBilling = await getClientAutoBillingStatusesFromSupabase(supabase, getTargetClientId(req.clientUser!));
+    return res.status(200).json({ success: true, autoBilling });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Unable to load automatic billing settings.' });
+  }
+});
+
+portalRouter.post('/billing/auto-billing/:serviceId/revoke', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({ success: false, error: 'Automatic billing settings are unavailable because the secure database connection is missing.' });
+    }
+    const result = await revokeClientAutoBillingInSupabase(
+      supabase,
+      getTargetClientId(req.clientUser!),
+      String(req.params.serviceId || ''),
+    );
+    return res.status(200).json({ success: true, ...result });
+  } catch (err: any) {
+    const status = err instanceof NotFoundError ? 404 : err instanceof ValidationError ? 400 : 500;
+    return res.status(status).json({ success: false, error: err.message || 'Unable to turn off automatic billing.' });
   }
 });
 
