@@ -54,7 +54,18 @@ const CANONICAL_COLUMNS: Record<string, Set<string>> = {
     'vat_rate_bps', 'vat_enabled', 'tax_snapshot', 'supersedes_invoice_id', 'superseded_by_invoice_id',
     'vat_cents', 'total_cents', 'remaining_balance_cents', 'currency', 'status',
     'issue_date', 'due_date', 'paid_at', 'payment_method', 'banking_details',
-    'metadata', 'created_at', 'updated_at',
+    'metadata', 'service_id', 'billing_period', 'created_at', 'updated_at',
+  ]),
+  service_payment_authorizations: new Set([
+    'id', 'service_id', 'client_id', 'provider', 'authorization_code_encrypted', 'customer_code',
+    'customer_email', 'authorization_signature', 'card_brand', 'card_type', 'card_last4',
+    'exp_month', 'exp_year', 'authorized_amount_cents', 'currency', 'status', 'consented_at',
+    'consent_version', 'last_used_at', 'created_at', 'updated_at',
+  ]),
+  recurring_payment_attempts: new Set([
+    'id', 'service_id', 'invoice_id', 'authorization_id', 'attempt_number', 'idempotency_key',
+    'gateway_reference', 'amount_cents', 'currency', 'status', 'attempted_at', 'next_retry_at',
+    'completed_at', 'failure_code', 'failure_message', 'provider_response', 'created_at', 'updated_at',
   ]),
   invoice_items: new Set([
     'id', 'invoice_id', 'description', 'quantity', 'unit_price_cents', 'amount_cents', 'created_at',
@@ -267,6 +278,8 @@ function createCanonicalSupabaseMock() {
         client_id: existingClientId,
         order_id: null,
         invoice_number: 'INV-2026-0001',
+        service_id: null,
+        billing_period: null,
         subtotal_cents: 500000,
         vat_rate: 15,
         vat_cents: 75000,
@@ -281,6 +294,8 @@ function createCanonicalSupabaseMock() {
         updated_at: nowIso,
       },
     ],
+    service_payment_authorizations: [],
+    recurring_payment_attempts: [],
     invoice_items: [
       {
         id: crypto.randomUUID(),
