@@ -2472,13 +2472,16 @@ portalRouter.get('/admin/services', requirePortalAuth, requireAdminAuth, async (
     if (supabase) {
       const { data: rows, error: fetchErr } = await supabase
         .from('management_services')
-        .select(CANONICAL_MANAGEMENT_SERVICE_COLUMNS)
+        .select(`${CANONICAL_MANAGEMENT_SERVICE_COLUMNS}, client_profiles(business_name, contact_name, email)`)
         .order('created_at', { ascending: false });
 
       if (fetchErr) throw fetchErr;
       const services = (rows || []).map((s: any) => ({
         id: s.id,
         clientId: s.client_id,
+        clientBusiness: s.client_profiles?.business_name || '',
+        clientContact: s.client_profiles?.contact_name || '',
+        clientEmail: s.client_profiles?.email || '',
         packageId: s.package_id || null,
         leadId: s.metadata?.leadId || null,
         serviceType: s.service_type,
