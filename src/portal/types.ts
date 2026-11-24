@@ -461,6 +461,7 @@ export interface ServicePackageReferenceCounts {
   subscriptions: number;
   orders: number;
   invoices: number;
+  checkoutSessions: number;
   totalReferences: number;
 }
 
