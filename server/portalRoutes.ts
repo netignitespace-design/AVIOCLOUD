@@ -13,6 +13,7 @@ import {
   inviteManagementLeadInSupabase,
   updateManagementLeadServicesInSupabase,
   createClientServiceInSupabase,
+  updateClientServiceStatusInSupabase,
   getLeadActivitiesFromSupabase,
   createLeadActivityInSupabase,
   getAssignableAdminsFromSupabase,
@@ -2464,6 +2465,28 @@ portalRouter.post('/admin/services', requirePortalAuth, requireAdminAuth, (req: 
 
 portalRouter.post('/admin/clients/:id/services', requirePortalAuth, requireAdminAuth, (req: AuthenticatedRequest, res: Response) => {
   return handleAdminProvisionClientService(req, res, req.params.id);
+});
+
+portalRouter.patch('/admin/services/:id/status', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured for managed service updates.',
+      });
+    }
+
+    const service = await updateClientServiceStatusInSupabase(
+      supabase,
+      req.params.id,
+      String(req.body?.serviceStatus || ''),
+      getAdminActorFromReq(req),
+    );
+    return res.status(200).json({ success: true, service });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error updating managed service status.');
+  }
 });
 
 portalRouter.get('/admin/services', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
