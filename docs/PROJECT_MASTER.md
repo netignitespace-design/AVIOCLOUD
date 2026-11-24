@@ -18,7 +18,7 @@
 **Vercel project:** `aviocloud` (Hobby plan)  
 **Status (20 Nov 2026):** PR #57 (PM-12 workspace), PR #59 (embedded Paystack checkout) and PR #60 (onboarding release corrections and documentation) are merged. PR #60 squash merge commit `50ce98936acedd3342934f825b9c5063250eef17` is deployed to Vercel production as `dpl_8kdLEP5rwvNEPQB8ApkAemtbWTCe` (READY; target production; aliases `www.aviocloud.space`, `aviocloud.space` and `aviocloud.vercel.app`; aliasError null). PM-12 production schema is applied and verified; the legacy PM-02 migration-history gap for 0001–0013 remains deferred. PRs #54, #55 and #58 remain separate open drafts and must not be merged as part of this release. Google AI Studio's original onboarding commit `1f51c9ba8eead6e7de192845fa1bbfaa0a4370fc` was pushed directly to main; no separate onboarding PR existed. PR #60 restored `server/data/portal-db.json` to its pre-AI Studio blob, corrected the unsupported staging copy, and updated this master document and AGENTS.md. Exact-head GitHub CI #288 passed TypeScript validation, regression tests and production build. Vercel production build reached READY. No runtime logs or runtime errors were returned for the queried 15-minute window; this is not a substitute for browser testing. Authenticated portal, visual/mobile, and Paystack test-mode journeys remain unverified. Git auto-deploy remains disabled and Vercel Ignored Build Step is restored to `exit 0`. Backups remain paused; no new schema, data, RLS, grants, Auth, Storage, secrets, payment, customer-email or invitation action is included in this onboarding work.
 
-**Current status (25 Nov 2026):** PR #66 (`fix/admin-services-subscriptions-audit-2026-11-25`) is open as a draft against `main` at base SHA `a4f54ca349d8fbdbf9aaa6e4b10418300baea662`. Exact-head CI run #305 passed TypeScript validation, regression tests and production build for commit `020e90975672eed16e6e4f25d946a3a75361c8ea`. The branch is ahead of `main` with no behind commits; the PR currently contains 11 changed files. No merge, production data/schema change, Vercel action or deployment was performed. Backup workflow run #105 completed validation only; the encrypted backup/restore job was skipped, so no backup was created.
+**Current status (25 Nov 2026):** PR #66 (`fix/admin-services-subscriptions-audit-2026-11-25`) is open and ready for review against `main` at base SHA `a4f54ca349d8fbdbf9aaa6e4b10418300baea662`. Exact-head CI run #305 passed TypeScript validation, regression tests and production build for code commit `020e90975672eed16e6e4f25d946a3a75361c8ea`; CI run #309 also passed all three gates on the documentation-inclusive head `d19feb851e577329d3dd0fa8122d4e55484eeca5`. The branch is ahead of `main` with no behind commits; the PR currently contains 11 changed files. No merge, production data/schema change, Vercel action or deployment was performed. Backup workflow run #105 completed validation only; the encrypted backup/restore job was skipped, so no backup was created.
 
 > **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
 
@@ -1935,7 +1935,7 @@ No database/schema/RLS/grant/Auth/Storage changes, secrets or provider settings 
 
 ## 22. OPS-03 — Admin Services & Subscriptions / Services Pricing audit (25 November 2026)
 
-**Status: IMPLEMENTED IN SOURCE; COMMITTED ON ISOLATED BRANCH; EXACT-HEAD CI PASSED; PR #66 OPEN AS DRAFT; NOT MERGED OR DEPLOYED.**
+**Status: IMPLEMENTED IN SOURCE; COMMITTED ON ISOLATED BRANCH; EXACT-HEAD CI PASSED; PR #66 OPEN / READY FOR REVIEW; NOT MERGED OR DEPLOYED.**
 
 ### Scope and source-of-truth findings
 
@@ -1985,11 +1985,11 @@ The three active package names/prices match the owner's 21 November 2026 approva
 
 ### Validation and scope controls
 
-- Exact-head GitHub Actions CI run **#305** passed: TypeScript validation, regression tests and production build.
+- Exact-head GitHub Actions CI run **#305** passed: TypeScript validation, regression tests and production build. Final documentation-inclusive head `d19feb851e577329d3dd0fa8122d4e55484eeca5` also passed exact-head CI **#309** (TypeScript, regression suite and production build).
 - Regression tests now cover recurring date boundaries, once-off package rejection, first renewal-date creation, audited service status updates and package pricing reference behaviour.
 - Backup workflow run #105 completed the backup-script/workflow validation job; the encrypted backup/restore job was **skipped**. No backup was created.
 - No Supabase SQL, migrations, data changes, RLS/grant changes, secrets, payments, refunds, customer messages, invitations, Vercel settings or deployments were performed.
-- PR #66 remains a draft and has not been merged. A successful CI build is not browser verification or production verification.
+- PR #66 is open and ready for review; it has not been merged. A successful CI build is not browser verification or production verification.
 
 ### Remaining acceptance gates
 
@@ -1997,5 +1997,6 @@ The three active package names/prices match the owner's 21 November 2026 approva
 2. Browser review of both admin tabs at the approved source SHA after merge/preview is separately authorised.
 3. Controlled test subscription through monthly, quarterly and annual renewal paths; verify invoice, invoice item, idempotency, retry and next renewal date.
 4. Verify status transitions (pending → active, active → suspended/cancelled, and reactivation) against controlled test records.
-5. Confirm operational delivery for the package catalogue's SSL, backup, uptime monitoring and failover claims; update package wording or service runbooks only after evidence.
-6. No production deployment until a new explicit owner instruction. Keep Git auto-deploy and Vercel release controls unchanged.
+5. Confirm whether manually attaching a service should also create its initial invoice. Current admin provisioning creates the service record only; initial invoicing remains a separate Finance action.
+6. Confirm operational delivery for the package catalogue's SSL, backup, uptime monitoring and failover claims; update package wording or service runbooks only after evidence.
+7. No production deployment until a new explicit owner instruction. Keep Git auto-deploy and Vercel release controls unchanged.
