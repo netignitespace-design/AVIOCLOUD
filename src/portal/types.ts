@@ -426,12 +426,16 @@ export interface ClientManagementService {
   leadId?: string;
   serviceType: 'Managed Hosting' | 'Website Care' | 'Systems Management' | string;
   serviceStatus: 'pending_activation' | 'active' | 'suspended' | 'cancelled' | 'pending';
+  clientBusiness?: string;
+  clientContact?: string;
+  clientEmail?: string;
   agreedPriceCents: number;
   packagePriceCents?: number;
   billingInterval: 'monthly' | 'annual' | 'quarterly' | string;
   domain?: string;
   scopeNotes?: string;
   startDate?: string;
+  nextRenewalDate?: string | null;
   endDate?: string;
   createdAt: string;
   updatedAt: string;
