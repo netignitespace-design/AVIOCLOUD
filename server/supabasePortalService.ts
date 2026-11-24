@@ -7546,6 +7546,14 @@ async function setServiceAutoBillingAuthorizationStatusInSupabase(
   if (fetchError) throw fetchError;
   if (!authorization) return { updated: false, providerDeactivated: false, providerDeactivationError: null };
 
+  // Disable locally first. A provider timeout must never leave our billing worker
+  // believing that a customer still has an active authorization.
+  const { error: updateError } = await supabase
+    .from('service_payment_authorizations')
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq('id', authorization.id);
+  if (updateError) throw updateError;
+
   let providerDeactivated = false;
   let providerDeactivationError: string | null = null;
   if (authorization.authorization_code_encrypted && authorization.status !== 'revoked') {
@@ -7558,12 +7566,6 @@ async function setServiceAutoBillingAuthorizationStatusInSupabase(
       console.warn('[ManagedServiceBilling] Paystack authorization deactivation was not confirmed:', providerDeactivationError);
     }
   }
-
-  const { error: updateError } = await supabase
-    .from('service_payment_authorizations')
-    .update({ status, updated_at: new Date().toISOString() })
-    .eq('id', authorization.id);
-  if (updateError) throw updateError;
 
   if (providerDeactivationError) {
     try {
