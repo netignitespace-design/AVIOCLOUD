@@ -123,7 +123,7 @@ try {
   }) as typeof fetch;
   const deactivation = await paystackPaymentGateway.deactivateAuthorization('AUTH_TESTREVOKE');
   assert.equal(deactivation.success, true);
-  assert.equal(deactivationBody.authorization_code, 'AUTH_TEST_REVOKE');
+  assert.equal(deactivationBody.authorization_code, 'AUTH_TESTREVOKE');
 
   const renewalSource = fs.readFileSync('server/supabasePortalService.ts', 'utf8');
   const renewalStart = renewalSource.indexOf('export async function processMonthlyRenewalsInSupabase');
