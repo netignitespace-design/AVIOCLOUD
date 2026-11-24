@@ -899,6 +899,16 @@ export async function handlePaystackWebhookRequest(
     const eventId = `evt_ps_wh_${data?.id || cleanReference}`;
 
     return await withPaymentSettlementLock(cleanReference, async () => {
+      const checkoutSession = supabaseAdmin
+        ? await getCheckoutSessionByReferenceInSupabase(supabaseAdmin, cleanReference)
+        : null;
+      const recurringAttempt = supabaseAdmin
+        ? await getRecurringPaymentAttemptByReferenceInSupabase(supabaseAdmin, cleanReference)
+        : null;
+      const verifyFn =
+        deps?.gateway?.verifyTransaction ||
+        paystackPaymentGateway.verifyTransaction.bind(paystackPaymentGateway);
+
       // 1. Check webhook idempotency registry
       if (supabaseAdmin) {
         try {
@@ -911,6 +921,20 @@ export async function handlePaystackWebhookRequest(
           if (existingEvt?.status === 'processed') {
             const existingPayment = await findExistingPaymentByReferenceInSupabase(supabaseAdmin, cleanReference);
             let fulfillmentPending = false;
+            let autoBillingEnabled = false;
+            if (recurringAttempt) {
+              await updateRecurringPaymentAttemptInSupabase(supabaseAdmin, recurringAttempt.id, {
+                status: 'succeeded',
+                completed_at: new Date().toISOString(),
+                next_retry_at: null,
+              });
+            }
+            if (checkoutSession?.metadata?.autoBillingConsent === true && existingPayment?.invoice_id) {
+              const paidInvoice = await getInvoiceByIdFromSupabase(supabaseAdmin, existingPayment.invoice_id);
+              const tx = await verifyFn(cleanReference);
+              const autoBilling = await maybePersistAutoBillingAuthorization(supabaseAdmin, checkoutSession, paidInvoice, tx);
+              autoBillingEnabled = Boolean(autoBilling.enabled);
+            }
             if (existingPayment?.invoice_id) {
               try {
                 await fulfillDirectOrderOnPaymentInSupabase(supabaseAdmin, existingPayment.invoice_id, existingPayment);
@@ -924,6 +948,7 @@ export async function handlePaystackWebhookRequest(
               duplicate: true,
               processed: false,
               fulfillmentPending,
+              autoBillingEnabled,
               message: fulfillmentPending
                 ? 'Webhook event was already processed. Service provisioning will be retried.'
                 : 'Webhook event already processed.',
@@ -938,9 +963,6 @@ export async function handlePaystackWebhookRequest(
       const getSessionFn =
         deps?.gateway?.getSession ||
         paystackPaymentGateway.getSession.bind(paystackPaymentGateway);
-      const checkoutSession = supabaseAdmin
-        ? await getCheckoutSessionByReferenceInSupabase(supabaseAdmin, cleanReference)
-        : null;
       const gatewaySession = getSessionFn(cleanReference);
       const metaInvoiceId = data?.metadata?.invoiceId ? String(data.metadata.invoiceId).trim() : undefined;
 
@@ -998,7 +1020,10 @@ export async function handlePaystackWebhookRequest(
         }
       }
 
-      const authoritativeInvoiceId = checkoutSession?.invoice_id || gatewaySession?.invoiceId || metaInvoiceId;
+      if (recurringAttempt?.invoice_id && metaInvoiceId && recurringAttempt.invoice_id !== metaInvoiceId) {
+        return res.status(409).json({ success: false, error: 'Recurring payment attempt invoice does not match Paystack metadata.' });
+      }
+      const authoritativeInvoiceId = checkoutSession?.invoice_id || recurringAttempt?.invoice_id || gatewaySession?.invoiceId || metaInvoiceId;
       if (!authoritativeInvoiceId) {
         await upsertWebhookEventStatus(supabaseAdmin, {
           idempotencyKey,
@@ -1022,6 +1047,18 @@ export async function handlePaystackWebhookRequest(
 
       if (rec) {
         const recInvId = rec.invoice_id || rec.invoiceId;
+        if (recurringAttempt) {
+          await updateRecurringPaymentAttemptInSupabase(supabaseAdmin, recurringAttempt.id, {
+            status: 'succeeded',
+            completed_at: new Date().toISOString(),
+            next_retry_at: null,
+          });
+        }
+        if (checkoutSession?.metadata?.autoBillingConsent === true && supabaseAdmin) {
+          const paidInvoice = await getInvoiceByIdFromSupabase(supabaseAdmin, authoritativeInvoiceId);
+          const tx = await verifyFn(cleanReference);
+          await maybePersistAutoBillingAuthorization(supabaseAdmin, checkoutSession, paidInvoice, tx);
+        }
         const recAmt = Number(rec.amount_cents ?? rec.amountCents);
         const recCurrency = String(rec.currency || 'ZAR').toUpperCase();
         const webhookAmt = Math.round(Number(data?.amount ?? 0));
@@ -1058,7 +1095,7 @@ export async function handlePaystackWebhookRequest(
         });
       }
 
-      if (supabaseAdmin && !checkoutSession && !gatewaySession) {
+      if (supabaseAdmin && !checkoutSession && !gatewaySession && !recurringAttempt) {
         return res.status(400).json({
           success: false,
           error: 'Webhook reference does not match any active checkout session.',
@@ -1084,11 +1121,10 @@ export async function handlePaystackWebhookRequest(
         });
       }
 
+      let verifiedTransaction: any = null;
       if (hasRealKey || (process.env.NODE_ENV !== 'production' && deps?.gateway?.verifyTransaction)) {
-        const verifyFn =
-          deps?.gateway?.verifyTransaction ||
-          paystackPaymentGateway.verifyTransaction.bind(paystackPaymentGateway);
         const txCheck = await verifyFn(cleanReference);
+        verifiedTransaction = txCheck;
         const verifiedReference = String(txCheck?.reference || '').trim();
         const verifiedCurrency = String(txCheck?.currency || '').toUpperCase();
         const webhookCurrencyForCheck = String(data?.currency || '').toUpperCase();
@@ -1235,11 +1271,20 @@ export async function handlePaystackWebhookRequest(
         }
 
         if (sbResult.duplicate) {
+          if (recurringAttempt) {
+            await updateRecurringPaymentAttemptInSupabase(supabaseAdmin, recurringAttempt.id, {
+              status: 'succeeded',
+              completed_at: new Date().toISOString(),
+              next_retry_at: null,
+            });
+          }
+          const autoBilling = await maybePersistAutoBillingAuthorization(supabaseAdmin, checkoutSession, invoice, verifiedTransaction);
           return res.status(200).json({
             received: true,
             duplicate: true,
             processed: false,
             payment: sbResult.payment,
+            autoBillingEnabled: Boolean(autoBilling.enabled),
             fulfillmentPending: Boolean(sbResult.fulfillmentPending),
             awaitingFullPayment: Boolean(sbResult.awaitingFullPayment),
             message: sbResult.fulfillmentPending
@@ -1277,10 +1322,22 @@ export async function handlePaystackWebhookRequest(
           currency: webhookCurrency,
           channel: data?.channel,
         });
+        if (recurringAttempt) {
+          await updateRecurringPaymentAttemptInSupabase(supabaseAdmin, recurringAttempt.id, {
+            status: 'succeeded',
+            completed_at: new Date().toISOString(),
+            next_retry_at: null,
+            failure_code: null,
+            failure_message: null,
+            provider_response: { source: 'paystack_webhook', verified: true, providerId: data?.id || null },
+          });
+        }
+        const autoBilling = await maybePersistAutoBillingAuthorization(supabaseAdmin, checkoutSession, invoice, verifiedTransaction);
         return res.status(200).json({
           received: true,
           processed: true,
           payment: sbResult.payment,
+          autoBillingEnabled: Boolean(autoBilling.enabled),
         });
       }
 
