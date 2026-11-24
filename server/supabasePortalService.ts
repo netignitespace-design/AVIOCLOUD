@@ -7309,6 +7309,8 @@ export async function settleVerifiedRecurringPaymentAttemptInSupabase(
     amountCents: number;
     currency: string;
     source: string;
+    eventId?: string;
+    idempotencyKey?: string;
   },
 ) {
   const invoiceId = String(params.invoice.id || params.invoice.invoiceId || '');
@@ -7316,8 +7318,11 @@ export async function settleVerifiedRecurringPaymentAttemptInSupabase(
   const actualAmountCents = Math.round(Number(params.amountCents || 0));
   const expectedCurrency = String(params.invoice.currency || 'ZAR').toUpperCase();
   const actualCurrency = String(params.currency || '').toUpperCase();
+  const requestedAmountCents = Math.round(Number(params.attempt.amount_cents || remainingCents));
+  const attemptCurrency = String(params.attempt.currency || expectedCurrency).toUpperCase();
 
-  if (!actualAmountCents || actualAmountCents > remainingCents || actualCurrency !== expectedCurrency) {
+  if (!actualAmountCents || actualAmountCents > remainingCents || actualAmountCents > requestedAmountCents ||
+      actualCurrency !== expectedCurrency || actualCurrency !== attemptCurrency) {
     await updateRecurringPaymentAttemptInSupabase(supabase, params.attempt.id, {
       status: 'failed',
       completed_at: new Date().toISOString(),
@@ -7330,6 +7335,15 @@ export async function settleVerifiedRecurringPaymentAttemptInSupabase(
       .eq('id', params.authorization.id);
     if (error) throw error;
     await createNotificationInSupabase(supabase, {
+      clientId: params.authorization.client_id,
+      role: 'client',
+      type: 'action_required',
+      title: 'Automatic Payment Needs Review',
+      message: 'Your bank reported an unexpected amount for an automatic payment. We have paused automatic billing while the payment is reviewed.',
+      link: '/portal/billing',
+      idempotencyKey: `recurring-reconcile-required-client:${params.attempt.id}`,
+    });
+    await createNotificationInSupabase(supabase, {
       role: 'admin',
       type: 'payment',
       title: 'Automatic Payment Requires Manual Reconciliation',
@@ -7341,14 +7355,14 @@ export async function settleVerifiedRecurringPaymentAttemptInSupabase(
   }
 
   const settlement = await settlePaymentAtomicallyInSupabase(supabase, {
-    eventId: `auto_${params.reference}`,
+    eventId: params.eventId || `auto_${params.reference}`,
     invoiceId,
     amountCents: actualAmountCents,
     transactionId: params.reference,
     gateway: 'paystack',
     currency: actualCurrency,
     sessionReference: params.reference,
-    idempotencyKey: `recurring-payment:${params.reference}`,
+    idempotencyKey: params.idempotencyKey || `recurring-payment:${params.reference}`,
     eventType: 'charge.success',
     rawPayload: {
       source: params.source,
@@ -7807,8 +7821,7 @@ async function processRecurringPaymentForInvoiceInSupabase(
       };
     }
 
-    if (['failed', 'abandoned', 'reversed'].includes(String(verification.status || '').toLowerCase()) ||
-        /not found/i.test(String(verification.reason || ''))) {
+    if (['failed', 'abandoned', 'reversed'].includes(String(verification.status || '').toLowerCase())) {
       await updateFailedRecurringPaymentAttempt(supabase, {
         attempt, service, client, invoice, authorization,
         failureMessage: verification.reason || `Paystack transaction status: ${verification.status}`,
