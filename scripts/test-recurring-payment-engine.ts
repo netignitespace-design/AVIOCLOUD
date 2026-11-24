@@ -154,6 +154,9 @@ try {
   assert.ok(webhookSource.includes('maybePersistAutoBillingAuthorization'), 'Only verified, consented initial payments can save a reusable authorization');
   assert.ok(renewalSource.includes('setServiceAutoBillingAuthorizationStatusInSupabase'), 'Auto billing safety pauses deactivate the provider authorization');
   assert.ok(renewalSource.includes('paystackPaymentGateway.deactivateAuthorization'), 'Paystack authorizations are deactivated when consent is withdrawn or service is cancelled');
+  assert.ok(renewalSource.includes("eq('status', 'initialized')") && renewalSource.includes("return { status: 'checkout_active'"), 'Renewal worker does not charge while a client checkout session is active');
+  assert.ok(renewalSource.includes('assertNoProcessingRecurringPaymentForInvoiceInSupabase'), 'Manual EFT cannot race an unverified recurring card charge');
+  assert.ok(webhookSource.includes("eq('status', 'processing')") && webhookSource.includes('An automatic card payment for this invoice is still being verified'), 'Client checkout cannot race an unverified recurring card charge');
 
   const migration = fs.readFileSync('supabase/migrations/20261124232558_service_recurring_payment_authorizations.sql', 'utf8');
   assert.ok(migration.includes('enable row level security'), 'Recurring payment tables have RLS enabled');
