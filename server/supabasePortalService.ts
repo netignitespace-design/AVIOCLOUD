@@ -7492,6 +7492,14 @@ export async function settleVerifiedRecurringPaymentAttemptInSupabase(
       link: '/admin/billing',
       idempotencyKey: `recurring-partial-payment-admin:${params.attempt.id}`,
     });
+    await queueAutoBillingEmail(
+      supabase,
+      { id: params.authorization.client_id, email: params.invoice.recipientEmail, business_name: params.invoice.clientBusiness },
+      `Partial payment on invoice ${params.invoice.invoice_number}`,
+      'Your automatic payment was partial',
+      `A partial automatic payment was applied to invoice ${params.invoice.invoice_number}. Please pay the remaining balance manually. Automatic billing is paused until you approve a new card payment.`,
+      `recurring-partial-payment-email:${params.attempt.id}`,
+    );
   }
 
   return { success: true, partial: actualAmountCents < remainingCents, payment: settlement.payment };
@@ -7756,6 +7764,14 @@ async function processRecurringPaymentForInvoiceInSupabase(
       link: '/portal/billing',
       idempotencyKey: `auto-billing-decryption-error-client:${service.id}`,
     });
+    await queueAutoBillingEmail(
+      supabase,
+      client,
+      'Automatic billing needs attention',
+      'We could not access your saved card authorisation',
+      'No charge was attempted because we could not securely access the saved card authorisation. Please pay the invoice manually and opt in again with your card.',
+      `auto-billing-decryption-error-email:${service.id}`,
+    );
     return { status: 'needs_attention' as const };
   }
   if (!authorization || authorization.status !== 'active') return { status: 'not_enabled' as const };
@@ -7795,6 +7811,14 @@ async function processRecurringPaymentForInvoiceInSupabase(
       link: '/admin/billing',
       idempotencyKey: `recurring-amount-changed-admin:${service.id}:${invoice.id}:${remainingCents}`,
     });
+    await queueAutoBillingEmail(
+      supabase,
+      client,
+      'Service price changed — approval required',
+      'Automatic billing is paused',
+      `The amount for ${service.service_type} has changed. We have not charged your card. Please review and pay the new invoice, then opt in again to automatic billing.`,
+      `recurring-amount-changed-email:${service.id}:${invoice.id}:${remainingCents}`,
+    );
     return { status: 'needs_attention' as const };
   }
 
@@ -7817,6 +7841,14 @@ async function processRecurringPaymentForInvoiceInSupabase(
       link: '/portal/billing',
       idempotencyKey: `recurring-card-expired:${authorization.id}`,
     });
+    await queueAutoBillingEmail(
+      supabase,
+      client,
+      'Saved card expired',
+      'Please update your automatic billing card',
+      'Your saved card has expired. Please pay the outstanding invoice with a current card and opt in again to restore automatic billing.',
+      `recurring-card-expired-email:${authorization.id}`,
+    );
     return { status: 'needs_attention' as const };
   }
 
