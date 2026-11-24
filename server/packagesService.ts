@@ -527,11 +527,19 @@ export async function listAdminServicePackagesFromSupabase(
     return entry;
   };
 
-  const [{ data: srvRows }, { data: ordRows }, { data: invRows }] = await Promise.all([
+  const [
+    { data: srvRows, error: srvErr },
+    { data: ordRows, error: ordErr },
+    { data: invRows, error: invErr },
+  ] = await Promise.all([
     supabase.from('management_services').select('package_id'),
     supabase.from('direct_orders').select('package_id'),
     supabase.from('invoices').select('metadata'),
   ]);
+
+  if (srvErr) throw srvErr;
+  if (ordErr) throw ordErr;
+  if (invErr) throw invErr;
 
   for (const srv of srvRows || []) {
     if (srv?.package_id) {
