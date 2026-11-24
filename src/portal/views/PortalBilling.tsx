@@ -1121,14 +1121,16 @@ export function PortalBilling() {
               )}
             </div>
 
-            <div className="text-center space-y-1 pt-1">
-              <p className="text-[11px] text-[var(--portal-text-secondary)] leading-relaxed">
-                Keep this page open. Your invoice is only marked as paid after Paystack confirms the transaction with our server.
-              </p>
-              <div className="text-[10px] font-mono text-[var(--portal-text-muted)]">
-                REFERENCE · {activeCheckout.reference}
+            {activeCheckout && (
+              <div className="text-center space-y-1 pt-1">
+                <p className="text-[11px] text-[var(--portal-text-secondary)] leading-relaxed">
+                  Keep this page open. Your invoice is only marked as paid after Paystack confirms the transaction with our server.
+                </p>
+                <div className="text-[10px] font-mono text-[var(--portal-text-muted)]">
+                  REFERENCE · {activeCheckout.reference}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </Modal>
