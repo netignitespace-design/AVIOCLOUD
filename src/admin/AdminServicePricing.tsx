@@ -653,7 +653,7 @@ export function AdminServicePricing() {
                           <td className="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap text-[11px] text-[var(--portal-text)]">
                             <div>{refTotal} total</div>
                             <div className="text-[var(--portal-text-muted)]">
-                              {refs?.subscriptions ?? 0}s · {refs?.orders ?? 0}o · {refs?.invoices ?? 0}i
+                              {refs?.subscriptions ?? 0}s · {refs?.orders ?? 0}o · {refs?.invoices ?? 0}i · {refs?.checkoutSessions ?? 0}c
                             </div>
                           </td>
 
