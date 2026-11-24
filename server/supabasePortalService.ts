@@ -7109,33 +7109,47 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
 
     // Deduplication check matching Migration 0013 uq_invoices_active_service_billing_period:
     // excludes cancelled, refunded, and superseded invoices.
-    const { data: existingInv } = await supabase
+    const { data: existingInv, error: existingInvErr } = await supabase
       .from('invoices')
-      .select('id')
+      .select('id, invoice_number, subtotal_cents, total_cents')
       .eq('service_id', service.id)
       .eq('billing_period', billingPeriod)
       .not('status', 'in', '("cancelled","refunded")')
       .is('superseded_by_invoice_id', null)
       .maybeSingle();
+    if (existingInvErr) throw existingInvErr;
+
+    const currentSubtotalCents = Math.max(
+      0,
+      Math.trunc(Number(service.agreed_price_cents || service.package_price_cents || 20000)),
+    );
+    const currentVatCents = calculateVatCentsBigInt(currentSubtotalCents, vatBps);
+    const currentTotalCents = currentSubtotalCents + currentVatCents;
+
+    let invoiceRow: any = null;
+    let invoiceId = existingInv?.id || null;
+    let invoiceNum = existingInv?.invoice_number || '';
+    let invoiceSubtotalCents = existingInv
+      ? Math.max(0, Math.trunc(Number(existingInv.subtotal_cents) || 0))
+      : currentSubtotalCents;
+    let invoiceTotalCents = existingInv
+      ? Math.max(0, Math.trunc(Number(existingInv.total_cents) || 0))
+      : currentTotalCents;
 
     if (!existingInv) {
-      const subtotalCents = Math.max(0, Math.trunc(Number(service.agreed_price_cents || service.package_price_cents || 20000)));
-      const vatAmountCents = calculateVatCentsBigInt(subtotalCents, vatBps);
-      const totalAmountCents = subtotalCents + vatAmountCents;
-
       const { count } = await supabase.from('invoices').select('*', { count: 'exact', head: true });
-      const invoiceNum = `${prefix}-${new Date().getFullYear()}-${String((count || 0) + 1).padStart(4, '0')}`;
+      invoiceNum = `${prefix}-${new Date().getFullYear()}-${String((count || 0) + 1).padStart(4, '0')}`;
       const bankingDetails =
         Object.keys(baseBankSnapshot).length > 0
           ? { ...baseBankSnapshot, paymentReference: invoiceNum }
           : {};
       const taxSnapshot = toCompanyTaxSnapshot(companySettings, taxPolicy, {
-        subtotalCents,
-        vatCents: vatAmountCents,
-        totalCents: totalAmountCents,
+        subtotalCents: currentSubtotalCents,
+        vatCents: currentVatCents,
+        totalCents: currentTotalCents,
       });
 
-      const { data: invoiceRow, error: invErr } = await supabase
+      const { data: createdInvoice, error: invErr } = await supabase
         .from('invoices')
         .insert({
           invoice_number: invoiceNum,
@@ -7145,14 +7159,14 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
           issue_date: todayStr,
           due_date: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
           currency: 'ZAR',
-          subtotal_cents: subtotalCents,
+          subtotal_cents: currentSubtotalCents,
           vat_rate: vatRatePercent,
           vat_rate_bps: vatBps,
           vat_enabled: taxPolicy.vatActive && vatBps > 0,
           tax_snapshot: taxSnapshot,
-          vat_cents: vatAmountCents,
-          total_cents: totalAmountCents,
-          remaining_balance_cents: totalAmountCents,
+          vat_cents: currentVatCents,
+          total_cents: currentTotalCents,
+          remaining_balance_cents: currentTotalCents,
           status: 'issued',
           banking_details: bankingDetails,
           metadata: {
@@ -7167,67 +7181,82 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
         .single();
 
       if (invErr) {
-        if (invErr.code === '23505') {
-          continue;
-        }
+        if (invErr.code === '23505') continue;
         throw invErr;
       }
+      if (!createdInvoice) throw new Error('Renewal invoice was not returned after creation.');
 
-      if (invoiceRow) {
-        const { error: itemErr } = await supabase.from('invoice_items').insert({
-          invoice_id: invoiceRow.id,
-          description: `${renewalLabel} Managed Service Renewal — ${service.service_type} (${service.domain || 'Managed Service'})`,
-          quantity: 1,
-          unit_price_cents: subtotalCents,
-          amount_cents: subtotalCents,
-        });
-        if (itemErr) throw itemErr;
+      invoiceRow = createdInvoice;
+      invoiceId = createdInvoice.id;
+      invoiceSubtotalCents = currentSubtotalCents;
+      invoiceTotalCents = currentTotalCents;
+    }
 
-        // Advance from the scheduled due date so monthly, quarterly and annual
-        // subscriptions retain their agreed billing cadence.
-        let newNextRenewal: string;
-        try {
-          newNextRenewal = calculateNextRenewalDate(
-            String(service.next_renewal_date || todayStr),
-            billingInterval,
-          );
-        } catch (error: any) {
-          throw new ValidationError(error?.message || 'Unable to calculate the next service renewal date.');
-        }
+    if (!invoiceId) throw new Error(`Renewal invoice ID is missing for service ${service.id}.`);
 
-        const { error: renewalUpdateError } = await supabase
-          .from('management_services')
-          .update({
-            next_renewal_date: newNextRenewal,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', service.id);
-        if (renewalUpdateError) throw renewalUpdateError;
+    // Repair a prior partial run that created the invoice but failed before adding its line item.
+    const { data: existingItems, error: existingItemsErr } = await supabase
+      .from('invoice_items')
+      .select('id')
+      .eq('invoice_id', invoiceId)
+      .limit(1);
+    if (existingItemsErr) throw existingItemsErr;
 
-        const vatLabel = taxPolicy.vatActive && vatBps > 0 ? ' incl VAT' : '';
-        // Idempotent Persistent Notifications (NO AUTOMATIC CARD CHARGE)
-        await createNotificationInSupabase(supabase, {
-          clientId: client.id,
-          role: 'client',
-          type: 'invoice',
-          title: 'Managed Service Invoice Ready',
-          message: `Your ${renewalLabel.toLowerCase()} invoice ${invoiceNum} for ${service.service_type} (R ${(totalAmountCents / 100).toFixed(2)}${vatLabel}) is ready for payment.`,
-          link: '/portal/billing',
-          idempotencyKey: `renewal-client:${service.id}:${billingPeriod}`,
-        });
+    if (!existingItems || existingItems.length === 0) {
+      const { error: itemErr } = await supabase.from('invoice_items').insert({
+        invoice_id: invoiceId,
+        description: `${renewalLabel} Managed Service Renewal — ${service.service_type} (${service.domain || 'Managed Service'})`,
+        quantity: 1,
+        unit_price_cents: invoiceSubtotalCents,
+        amount_cents: invoiceSubtotalCents,
+      });
+      if (itemErr) throw itemErr;
+    }
 
-        await createNotificationInSupabase(supabase, {
-          role: 'admin',
-          type: 'invoice',
-          title: 'Managed Service Renewal Invoice Issued',
-          message: `${renewalLabel} invoice ${invoiceNum} issued for ${client.business_name} (${service.service_type}).`,
-          link: '/admin/billing',
-          idempotencyKey: `renewal-admin:${service.id}:${billingPeriod}`,
-        });
+    const vatLabel = taxPolicy.vatActive && vatBps > 0 ? ' incl VAT' : '';
+    // Idempotency keys make retries safe if notification or renewal-date updates fail.
+    await createNotificationInSupabase(supabase, {
+      clientId: client.id,
+      role: 'client',
+      type: 'invoice',
+      title: 'Managed Service Invoice Ready',
+      message: `Your ${renewalLabel.toLowerCase()} invoice ${invoiceNum} for ${service.service_type} (R ${(invoiceTotalCents / 100).toFixed(2)}${vatLabel}) is ready for payment.`,
+      link: '/portal/billing',
+      idempotencyKey: `renewal-client:${service.id}:${billingPeriod}`,
+    });
 
-        processedCount++;
-        generatedInvoices.push(toSupabaseInvoiceDTO(invoiceRow));
-      }
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'invoice',
+      title: 'Managed Service Renewal Invoice Issued',
+      message: `${renewalLabel} invoice ${invoiceNum} issued for ${client.business_name} (${service.service_type}).`,
+      link: '/admin/billing',
+      idempotencyKey: `renewal-admin:${service.id}:${billingPeriod}`,
+    });
+
+    // Advance only after invoice, line item and idempotent notifications are confirmed.
+    let newNextRenewal: string;
+    try {
+      newNextRenewal = calculateNextRenewalDate(
+        String(service.next_renewal_date || todayStr),
+        billingInterval,
+      );
+    } catch (error: any) {
+      throw new ValidationError(error?.message || 'Unable to calculate the next service renewal date.');
+    }
+
+    const { error: renewalUpdateError } = await supabase
+      .from('management_services')
+      .update({
+        next_renewal_date: newNextRenewal,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', service.id);
+    if (renewalUpdateError) throw renewalUpdateError;
+
+    if (invoiceRow) {
+      processedCount++;
+      generatedInvoices.push(toSupabaseInvoiceDTO(invoiceRow));
     }
   }
 
