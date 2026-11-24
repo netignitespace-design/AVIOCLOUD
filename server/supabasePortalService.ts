@@ -7545,6 +7545,9 @@ async function setServiceAutoBillingAuthorizationStatusInSupabase(
   const { data: authorization, error: fetchError } = await query.maybeSingle();
   if (fetchError) throw fetchError;
   if (!authorization) return { updated: false, providerDeactivated: false, providerDeactivationError: null };
+  if (authorization.status === 'revoked' && status !== 'revoked') {
+    return { updated: false, providerDeactivated: false, providerDeactivationError: null };
+  }
 
   // Disable locally first. A provider timeout must never leave our billing worker
   // believing that a customer still has an active authorization.
@@ -7610,23 +7613,31 @@ export async function revokeClientAutoBillingInSupabase(
   );
   if (!result.updated) return { success: true, alreadyInactive: true, providerDeactivated: false };
 
-  await createNotificationInSupabase(supabase, {
-    role: 'admin',
-    type: 'payment',
-    title: 'Client Disabled Automatic Billing',
-    message: `A client disabled automatic card billing for managed service ${service.service_type}.`,
-    link: '/admin/websites',
-    idempotencyKey: `auto-billing-revoked:${serviceId}`,
-  });
-  await createNotificationInSupabase(supabase, {
-    clientId,
-    role: 'client',
-    type: 'success',
-    title: 'Automatic Billing Turned Off',
-    message: 'Automatic card payments are disabled in AVIO CLOUD. Future invoices will remain payable manually.',
-    link: '/portal/billing',
-    idempotencyKey: `auto-billing-revoked-client:${serviceId}`,
-  });
+  try {
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'payment',
+      title: 'Client Disabled Automatic Billing',
+      message: `A client disabled automatic card billing for managed service ${service.service_type}.`,
+      link: '/admin/websites',
+      idempotencyKey: `auto-billing-revoked:${serviceId}`,
+    });
+  } catch (notificationError: any) {
+    console.warn('[ManagedServiceBilling] Could not create admin opt-out notification:', notificationError?.message || 'Unknown error');
+  }
+  try {
+    await createNotificationInSupabase(supabase, {
+      clientId,
+      role: 'client',
+      type: 'success',
+      title: 'Automatic Billing Turned Off',
+      message: 'Automatic card payments are disabled in AVIO CLOUD. Future invoices will remain payable manually.',
+      link: '/portal/billing',
+      idempotencyKey: `auto-billing-revoked-client:${serviceId}`,
+    });
+  } catch (notificationError: any) {
+    console.warn('[ManagedServiceBilling] Could not create client opt-out notification:', notificationError?.message || 'Unknown error');
+  }
   return {
     success: true,
     alreadyInactive: false,
