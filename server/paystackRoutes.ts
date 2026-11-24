@@ -90,6 +90,9 @@ async function maybePersistAutoBillingAuthorization(
     return { enabled: false, reason: 'invoice_not_eligible_for_full_recurring_authorization' };
   }
 
+  if (verification?.valid !== true || String(verification?.status || '').toLowerCase() !== 'success') {
+    return { enabled: false, reason: 'provider_verification_not_successful' };
+  }
   const auth = verification?.authorization;
   if (!auth?.authorizationCode || auth.reusable !== true || String(auth.channel || '').toLowerCase() !== 'card') {
     await createNotificationInSupabase(supabaseAdmin, {
