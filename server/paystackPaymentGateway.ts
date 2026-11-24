@@ -168,7 +168,7 @@ class PaystackPaymentGateway {
               sessionId,
               ...(invoice.autoBillingConsent ? {
                 autoBillingConsent: true,
-                serviceId: invoice.id ? invoice.serviceId : null,
+                serviceId: invoice.serviceId || null,
                 serviceBillingInterval: invoice.serviceBillingInterval || null,
               } : {}),
             },
