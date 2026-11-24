@@ -7557,7 +7557,7 @@ export async function revokeClientAutoBillingInSupabase(
     .update({ status: 'revoked', updated_at: new Date().toISOString() })
     .eq('service_id', serviceId)
     .eq('client_id', clientId)
-    .eq('status', 'active')
+    .in('status', ['active', 'needs_attention', 'expired'])
     .select('id, status')
     .maybeSingle();
   if (error) throw error;
