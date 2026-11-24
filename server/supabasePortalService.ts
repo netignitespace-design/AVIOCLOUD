@@ -2406,12 +2406,9 @@ export async function updateClientServiceStatusInSupabase(
   if (updateError) throw updateError;
 
   if (serviceStatus === 'cancelled') {
-    const { error: authorizationRevokeError } = await supabase
-      .from('service_payment_authorizations')
-      .update({ status: 'revoked', updated_at: new Date().toISOString() })
-      .eq('service_id', serviceId)
-      .in('status', ['active', 'needs_attention', 'expired']);
-    if (authorizationRevokeError) {
+    try {
+      await setServiceAutoBillingAuthorizationStatusInSupabase(supabase, serviceId, 'revoked');
+    } catch (authorizationRevokeError) {
       await supabase
         .from('management_services')
         .update({ service_status: previousStatus, updated_at: new Date().toISOString() })
@@ -7545,6 +7542,58 @@ export async function getClientAutoBillingStatusesFromSupabase(
   });
 }
 
+async function setServiceAutoBillingAuthorizationStatusInSupabase(
+  supabase: SupabaseClient,
+  serviceId: string,
+  status: 'needs_attention' | 'revoked' | 'expired',
+  clientId?: string,
+) {
+  let query = supabase
+    .from('service_payment_authorizations')
+    .select('id, client_id, authorization_code_encrypted, status')
+    .eq('service_id', serviceId);
+  if (clientId) query = query.eq('client_id', clientId);
+  const { data: authorization, error: fetchError } = await query.maybeSingle();
+  if (fetchError) throw fetchError;
+  if (!authorization) return { updated: false, providerDeactivated: false, providerDeactivationError: null };
+
+  let providerDeactivated = false;
+  let providerDeactivationError: string | null = null;
+  if (authorization.authorization_code_encrypted && authorization.status !== 'revoked') {
+    try {
+      const authorizationCode = decryptSensitivePaymentCredential(authorization.authorization_code_encrypted);
+      const result = await paystackPaymentGateway.deactivateAuthorization(authorizationCode);
+      providerDeactivated = Boolean(result.success);
+    } catch (error: any) {
+      providerDeactivationError = String(error?.message || 'Provider deactivation could not be confirmed.');
+      console.warn('[ManagedServiceBilling] Paystack authorization deactivation was not confirmed:', providerDeactivationError);
+    }
+  }
+
+  const { error: updateError } = await supabase
+    .from('service_payment_authorizations')
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq('id', authorization.id);
+  if (updateError) throw updateError;
+
+  if (providerDeactivationError) {
+    try {
+      await createNotificationInSupabase(supabase, {
+        role: 'admin',
+        type: 'action_required',
+        title: 'Paystack Authorization Deactivation Needs Review',
+        message: `AVIO CLOUD disabled automatic billing locally for managed service ${serviceId}, but Paystack did not confirm deactivation. Review the authorization in Paystack.`,
+        link: '/admin/billing',
+        idempotencyKey: `auto-billing-provider-deactivation:${serviceId}:${status}`,
+      });
+    } catch (notificationError: any) {
+      console.warn('[ManagedServiceBilling] Could not create provider deactivation alert:', notificationError?.message || 'Unknown error');
+    }
+  }
+
+  return { updated: true, providerDeactivated, providerDeactivationError };
+}
+
 export async function revokeClientAutoBillingInSupabase(
   supabase: SupabaseClient,
   clientId: string,
@@ -7562,16 +7611,13 @@ export async function revokeClientAutoBillingInSupabase(
   if (serviceError) throw serviceError;
   if (!service) throw new NotFoundError('Managed service was not found for this client.');
 
-  const { data, error } = await supabase
-    .from('service_payment_authorizations')
-    .update({ status: 'revoked', updated_at: new Date().toISOString() })
-    .eq('service_id', serviceId)
-    .eq('client_id', clientId)
-    .in('status', ['active', 'needs_attention', 'expired'])
-    .select('id, status')
-    .maybeSingle();
-  if (error) throw error;
-  if (!data) return { success: false, alreadyInactive: true };
+  const result = await setServiceAutoBillingAuthorizationStatusInSupabase(
+    supabase,
+    serviceId,
+    'revoked',
+    clientId,
+  );
+  if (!result.updated) return { success: true, alreadyInactive: true, providerDeactivated: false };
 
   await createNotificationInSupabase(supabase, {
     role: 'admin',
@@ -7579,9 +7625,23 @@ export async function revokeClientAutoBillingInSupabase(
     title: 'Client Disabled Automatic Billing',
     message: `A client disabled automatic card billing for managed service ${service.service_type}.`,
     link: '/admin/websites',
-    idempotencyKey: `auto-billing-revoked:${serviceId}:${data.id}`,
+    idempotencyKey: `auto-billing-revoked:${serviceId}`,
   });
-  return { success: true, status: 'revoked' };
+  await createNotificationInSupabase(supabase, {
+    clientId,
+    role: 'client',
+    type: 'success',
+    title: 'Automatic Billing Turned Off',
+    message: 'Automatic card payments are disabled in AVIO CLOUD. Future invoices will remain payable manually.',
+    link: '/portal/billing',
+    idempotencyKey: `auto-billing-revoked-client:${serviceId}`,
+  });
+  return {
+    success: true,
+    alreadyInactive: false,
+    providerDeactivated: result.providerDeactivated,
+    providerDeactivationPending: Boolean(result.providerDeactivationError),
+  };
 }
 
 export async function advanceManagedServiceRenewalAfterPaidInvoiceInSupabase(
