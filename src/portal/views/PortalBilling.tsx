@@ -327,9 +327,13 @@ export function PortalBilling() {
       if (res.ok && data.success && data.verified) {
         setCheckoutNotice({
           type: 'success',
-          message: data.duplicate
-            ? 'Payment verified. This transaction was already reconciled and recorded on your statement.'
-            : 'Payment verified successfully. Your invoice balance and receipt have been updated.',
+          message: autoBillingConsent
+            ? (data.autoBillingEnabled
+              ? 'Payment verified. Your invoice is paid and automatic card billing is enabled for this service.'
+              : 'Payment verified and recorded. Automatic billing could not be enabled for this card, so future invoices will remain payable manually.')
+            : data.duplicate
+              ? 'Payment verified. This transaction was already reconciled and recorded on your statement.'
+              : 'Payment verified successfully. Your invoice balance and receipt have been updated.',
         });
         setActiveCheckout(null);
         setCheckoutInvoice(null);
