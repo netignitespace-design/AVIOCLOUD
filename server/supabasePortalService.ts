@@ -2356,6 +2356,96 @@ export async function createClientServiceInSupabase(
   };
 }
 
+export async function updateClientServiceStatusInSupabase(
+  supabase: SupabaseClient,
+  serviceId: string,
+  rawStatus: string,
+  adminUser?: AdminActorInput | null,
+) {
+  if (!isValidUuid(serviceId)) {
+    throw new ValidationError('Invalid managed service ID.');
+  }
+
+  const serviceStatus = String(rawStatus || '').trim().toLowerCase();
+  if (!['active', 'pending', 'suspended', 'cancelled'].includes(serviceStatus)) {
+    throw new ValidationError('Service status must be active, pending, suspended, or cancelled.');
+  }
+
+  const { data: existing, error: readError } = await supabase
+    .from('management_services')
+    .select('id, client_id, service_type, service_status, billing_interval, agreed_price_cents')
+    .eq('id', serviceId)
+    .maybeSingle();
+  if (readError) throw readError;
+  if (!existing) throw new NotFoundError('Managed service was not found.');
+
+  const previousStatus = String(existing.service_status || 'active').toLowerCase();
+  if (previousStatus === serviceStatus) {
+    return {
+      id: existing.id,
+      clientId: existing.client_id,
+      serviceType: existing.service_type,
+      serviceStatus: previousStatus,
+      billingInterval: existing.billing_interval,
+      agreedPriceCents: Number(existing.agreed_price_cents) || 0,
+    };
+  }
+
+  const { data: updated, error: updateError } = await supabase
+    .from('management_services')
+    .update({ service_status: serviceStatus, updated_at: new Date().toISOString() })
+    .eq('id', serviceId)
+    .select(CANONICAL_MANAGEMENT_SERVICE_COLUMNS)
+    .single();
+  if (updateError) throw updateError;
+
+  try {
+    await createLeadActivityInSupabase(supabase, {
+      targetType: 'management_service',
+      targetId: serviceId,
+      action: 'SERVICE_STATUS_UPDATED',
+      description: `Changed ${existing.service_type} status from ${previousStatus} to ${serviceStatus}.`,
+      category: 'crm',
+      metadata: {
+        serviceId,
+        clientId: existing.client_id,
+        previousStatus,
+        newStatus: serviceStatus,
+      },
+      actor: adminUser,
+    });
+  } catch (auditError) {
+    const { error: rollbackError } = await supabase
+      .from('management_services')
+      .update({ service_status: previousStatus, updated_at: new Date().toISOString() })
+      .eq('id', serviceId);
+    if (rollbackError) {
+      console.error('[Services] Failed to roll back status after audit logging failed:', rollbackError);
+    }
+    throw auditError;
+  }
+
+  return {
+    id: updated.id,
+    clientId: updated.client_id,
+    packageId: updated.package_id || null,
+    leadId: updated.metadata?.leadId || null,
+    serviceType: updated.service_type,
+    serviceStatus: updated.service_status,
+    agreedPriceCents: Number(updated.agreed_price_cents) || 0,
+    packagePriceCents: Number(updated.package_price_cents) || 0,
+    billingInterval: updated.billing_interval,
+    billingFrequency: updated.billing_frequency,
+    domain: updated.domain || null,
+    scopeNotes: updated.metadata?.scopeNotes || '',
+    startDate: updated.start_date,
+    nextRenewalDate: updated.next_renewal_date || null,
+    metadata: updated.metadata || {},
+    createdAt: updated.created_at,
+    updatedAt: updated.updated_at,
+  };
+}
+
 export async function getAssignableAdminsFromSupabase(supabase: SupabaseClient) {
   const { data, error } = await supabase
     .from('admin_users')
