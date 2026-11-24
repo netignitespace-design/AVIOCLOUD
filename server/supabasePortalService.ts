@@ -7774,7 +7774,6 @@ async function processRecurringPaymentForInvoiceInSupabase(
 
 export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient) {
   const todayStr = new Date().toISOString().split('T')[0];
-  const currentYearMonth = todayStr.substring(0, 7); // YYYY-MM
 
   const [companySettings, servicesRes] = await Promise.all([
     getCompanySettingsFromSupabase(supabase),
@@ -7814,13 +7813,13 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
         ? 'Quarterly'
         : 'Monthly';
 
-    const billingPeriod = currentYearMonth; // e.g. "2026-11"
+    const billingPeriod = String(service.next_renewal_date || todayStr).slice(0, 7); // The period being billed, not the day the cron happened to run.
 
     // Deduplication check matching Migration 0013 uq_invoices_active_service_billing_period:
     // excludes cancelled, refunded, and superseded invoices.
     const { data: existingInv, error: existingInvErr } = await supabase
       .from('invoices')
-      .select('id, invoice_number, subtotal_cents, total_cents')
+      .select('id, invoice_number, subtotal_cents, total_cents, remaining_balance_cents, amount_paid_cents, status, currency, billing_period')
       .eq('service_id', service.id)
       .eq('billing_period', billingPeriod)
       .not('status', 'in', '("cancelled","refunded")')
@@ -7943,25 +7942,34 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
       idempotencyKey: `renewal-admin:${service.id}:${billingPeriod}`,
     });
 
-    // Advance only after invoice, line item and idempotent notifications are confirmed.
-    let newNextRenewal: string;
-    try {
-      newNextRenewal = calculateNextRenewalDate(
-        String(service.next_renewal_date || todayStr),
-        billingInterval,
-      );
-    } catch (error: any) {
-      throw new ValidationError(error?.message || 'Unable to calculate the next service renewal date.');
+    const invoiceForCharge = invoiceRow || existingInv;
+    const invoiceStatus = String(invoiceForCharge?.status || '').toLowerCase();
+    const invoiceRemainingCents = Math.max(
+      0,
+      Math.trunc(Number(invoiceForCharge?.remaining_balance_cents ?? invoiceTotalCents)),
+    );
+    if (invoiceStatus === 'paid' || invoiceRemainingCents === 0) {
+      await advanceManagedServiceRenewalAfterPaidInvoiceInSupabase(supabase, invoiceId);
+      continue;
     }
 
-    const { error: renewalUpdateError } = await supabase
-      .from('management_services')
-      .update({
-        next_renewal_date: newNextRenewal,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', service.id);
-    if (renewalUpdateError) throw renewalUpdateError;
+    // The renewal date is advanced only after a full payment is atomically settled.
+    // This keeps overdue invoices and retries attached to the same billing period.
+    const autoBillingResult = await processRecurringPaymentForInvoiceInSupabase(
+      supabase,
+      service,
+      {
+        id: invoiceId,
+        invoice_number: invoiceNum,
+        billing_period: billingPeriod,
+        currency: invoiceForCharge?.currency || 'ZAR',
+        total_cents: invoiceTotalCents,
+        remaining_balance_cents: invoiceRemainingCents,
+        amount_paid_cents: Math.max(0, invoiceTotalCents - invoiceRemainingCents),
+      },
+      client,
+    );
+    if (autoBillingResult.status === 'succeeded') processedCount++;
 
     if (invoiceRow) {
       processedCount++;
