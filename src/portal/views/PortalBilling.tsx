@@ -739,7 +739,13 @@ export function PortalBilling() {
                           <Button
                             variant="primary"
                             size="sm"
-                            onClick={() => handlePayOnline(inv)}
+                            onClick={() => {
+                              setCheckoutInvoice(inv);
+                              setAutoBillingConsent(false);
+                              setActiveCheckout(null);
+                              setCheckoutUiState('ready');
+                              setCheckoutNotice(null);
+                            }}
                             isLoading={isCheckingOut === inv.id}
                             leftIcon={<CreditCard className="w-3.5 h-3.5" />}
                           >
