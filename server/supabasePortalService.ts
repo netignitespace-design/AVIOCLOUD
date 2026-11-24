@@ -7638,7 +7638,33 @@ async function processRecurringPaymentForInvoiceInSupabase(
   invoice: any,
   client: any,
 ) {
-  const authorization = await getServicePaymentAuthorizationForBillingInSupabase(supabase, service.id);
+  let authorization: any = null;
+  try {
+    authorization = await getServicePaymentAuthorizationForBillingInSupabase(supabase, service.id);
+  } catch (decryptionError) {
+    const { error } = await supabase.from('service_payment_authorizations')
+      .update({ status: 'needs_attention', updated_at: new Date().toISOString() })
+      .eq('service_id', service.id);
+    if (error) throw error;
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'action_required',
+      title: 'Automatic Billing Credential Could Not Be Decrypted',
+      message: `The saved Paystack authorisation for managed service ${service.id} could not be decrypted. No charge was attempted.`,
+      link: '/admin/billing',
+      idempotencyKey: `auto-billing-decryption-error:${service.id}`,
+    });
+    await createNotificationInSupabase(supabase, {
+      clientId: client.id,
+      role: 'client',
+      type: 'action_required',
+      title: 'Automatic Billing Needs Attention',
+      message: 'We could not securely access the saved card authorisation. No charge was attempted. Please pay the invoice manually and opt in again with your card.',
+      link: '/portal/billing',
+      idempotencyKey: `auto-billing-decryption-error-client:${service.id}`,
+    });
+    return { status: 'needs_attention' as const };
+  }
   if (!authorization || authorization.status !== 'active') return { status: 'not_enabled' as const };
 
   const totalCents = Math.round(Number(invoice.total_cents || 0));
