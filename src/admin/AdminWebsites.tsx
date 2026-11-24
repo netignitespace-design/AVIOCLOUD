@@ -266,6 +266,20 @@ export function AdminWebsites() {
     return 'warning' as const;
   };
 
+  const autoBillingStatusTone = (status?: string) => {
+    if (status === 'active') return 'success' as const;
+    if (status === 'needs_attention' || status === 'expired') return 'warning' as const;
+    return 'neutral' as const;
+  };
+
+  const autoBillingStatusLabel = (status?: string) => {
+    if (status === 'active') return 'Auto billing active';
+    if (status === 'needs_attention') return 'Needs attention';
+    if (status === 'expired') return 'Card expired';
+    if (status === 'revoked') return 'Auto billing off';
+    return 'Manual billing';
+  };
+
   if (isLoading) {
     return (
       <div className="flex flex-col gap-6">
@@ -403,9 +417,19 @@ export function AdminWebsites() {
                         R {(s.agreedPriceCents / 100).toLocaleString()} / {s.billingInterval}
                       </td>
                       <td className="py-3.5 px-4">
-                        <Badge tone={serviceStatusTone(s.serviceStatus)} size="sm" dot>
-                          {s.serviceStatus}
-                        </Badge>
+                        <div className="flex flex-col items-start gap-1.5">
+                          <Badge tone={serviceStatusTone(s.serviceStatus)} size="sm" dot>
+                            {s.serviceStatus}
+                          </Badge>
+                          <Badge tone={autoBillingStatusTone(s.autoBillingStatus)} size="sm">
+                            {autoBillingStatusLabel(s.autoBillingStatus)}
+                          </Badge>
+                          {s.autoBillingStatus === 'active' && s.autoBillingCardLast4 && (
+                            <span className="text-[10px] text-[var(--portal-text-muted)]">
+                              {s.autoBillingCardBrand || 'Card'} ···· {s.autoBillingCardLast4}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3.5 px-4 font-mono tabular-nums text-[var(--portal-text-secondary)]">
                         {s.startDate ? new Date(s.startDate).toLocaleDateString('en-ZA') : '—'}
@@ -450,9 +474,14 @@ export function AdminWebsites() {
                         {s.domain || 'No domain'} · {getClientLabel(s)}
                       </div>
                     </div>
-                    <Badge tone={serviceStatusTone(s.serviceStatus)} size="sm" dot>
-                      {s.serviceStatus}
-                    </Badge>
+                    <div className="flex flex-col items-end gap-1.5 shrink-0">
+                      <Badge tone={serviceStatusTone(s.serviceStatus)} size="sm" dot>
+                        {s.serviceStatus}
+                      </Badge>
+                      <Badge tone={autoBillingStatusTone(s.autoBillingStatus)} size="sm">
+                        {autoBillingStatusLabel(s.autoBillingStatus)}
+                      </Badge>
+                    </div>
                   </div>
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-mono tabular-nums text-[var(--portal-text-secondary)]">
