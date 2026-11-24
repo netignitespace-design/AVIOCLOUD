@@ -121,7 +121,7 @@ try {
       json: async () => ({ status: true, message: 'Authorization deactivated successfully.' }),
     } as any;
   }) as typeof fetch;
-  const deactivation = await paystackPaymentGateway.deactivateAuthorization('AUTH_TEST_REVOKE');
+  const deactivation = await paystackPaymentGateway.deactivateAuthorization('AUTH_TESTREVOKE');
   assert.equal(deactivation.success, true);
   assert.equal(deactivationBody.authorization_code, 'AUTH_TEST_REVOKE');
 
