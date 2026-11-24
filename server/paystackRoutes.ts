@@ -12,10 +12,15 @@ import {
   recordCheckoutSessionInSupabase,
   findExistingPaymentByReferenceInSupabase,
   formatSupabasePaymentRecord,
+  saveServicePaymentAuthorizationInSupabase,
+  getRecurringPaymentAttemptByReferenceInSupabase,
+  updateRecurringPaymentAttemptInSupabase,
+  createNotificationInSupabase,
 } from './supabasePortalService.js';
 import { dbManager } from './db.js';
 import { requirePortalAuth, getTargetClientId, AuthenticatedRequest } from './portalRoutes.js';
 import { isValidUuid } from './followupsService.js';
+import { AUTO_BILLING_CONSENT_VERSION } from '../shared/recurringBilling.js';
 import { queueAndAttemptTransactionalEmail, escapeEmailHtml } from './emailService.js';
 
 
@@ -50,6 +55,74 @@ async function queuePaymentConfirmationEmail(supabaseAdmin: any, params: { invoi
     // Email is a side effect: it must never reverse or fail an already-confirmed settlement.
     console.error('[PaymentEmail] Confirmation could not be queued:', err?.message || 'Unknown email error.');
   }
+}
+
+async function maybePersistAutoBillingAuthorization(
+  supabaseAdmin: any,
+  checkoutSession: any,
+  invoice: any,
+  verification: any,
+) {
+  if (!supabaseAdmin || checkoutSession?.metadata?.autoBillingConsent !== true) {
+    return { enabled: false, reason: 'consent_not_requested' };
+  }
+  const serviceId = invoice?.serviceId || invoice?.service_id;
+  const clientId = invoice?.clientId || invoice?.client_id;
+  const interval = String(invoice?.serviceBillingInterval || '').toLowerCase();
+  const invoiceTotalCents = Math.round(Number(invoice?.totalAmountCents ?? invoice?.total_cents ?? 0));
+  const verifiedAmountCents = Math.round(Number(verification?.amountCents ?? 0));
+  const verificationCurrency = String(verification?.currency || invoice?.currency || 'ZAR').toUpperCase();
+
+  if (!serviceId || !clientId || !['monthly', 'quarterly', 'annual'].includes(interval) ||
+      !Number.isSafeInteger(invoiceTotalCents) || invoiceTotalCents <= 0 ||
+      verifiedAmountCents !== invoiceTotalCents ||
+      verificationCurrency !== String(invoice?.currency || 'ZAR').toUpperCase()) {
+    await createNotificationInSupabase(supabaseAdmin, {
+      clientId,
+      role: 'client',
+      type: 'action_required',
+      title: 'Automatic Billing Was Not Enabled',
+      message: 'Your invoice payment was received, but it did not match the full recurring service amount. Future invoices will remain payable manually.',
+      link: '/portal/billing',
+      idempotencyKey: `auto-billing-not-enabled:${invoice?.id || 'unknown'}:${verifiedAmountCents}`,
+    });
+    return { enabled: false, reason: 'invoice_not_eligible_for_full_recurring_authorization' };
+  }
+
+  const auth = verification?.authorization;
+  if (!auth?.authorizationCode || auth.reusable !== true || String(auth.channel || '').toLowerCase() !== 'card') {
+    await createNotificationInSupabase(supabaseAdmin, {
+      clientId,
+      role: 'client',
+      type: 'action_required',
+      title: 'Automatic Billing Was Not Enabled',
+      message: 'Paystack did not return a reusable card authorisation for this payment. Your invoice is paid, but future service invoices will need to be paid manually unless you opt in again with an eligible card.',
+      link: '/portal/billing',
+      idempotencyKey: `auto-billing-card-not-reusable:${invoice.id}:${verifiedAmountCents}`,
+    });
+    return { enabled: false, reason: 'card_authorization_not_reusable' };
+  }
+
+  const result = await saveServicePaymentAuthorizationInSupabase(supabaseAdmin, {
+    serviceId,
+    clientId,
+    authorizationCode: auth.authorizationCode,
+    reusable: auth.reusable,
+    channel: auth.channel,
+    customerCode: verification.customerCode,
+    customerEmail: verification.customerEmail,
+    signature: auth.signature,
+    cardBrand: auth.brand,
+    cardType: auth.cardType,
+    last4: auth.last4,
+    expMonth: auth.expMonth,
+    expYear: auth.expYear,
+    authorizedAmountCents: invoiceTotalCents,
+    currency: verificationCurrency,
+    consentedAt: checkoutSession.metadata.autoBillingConsentAt || new Date().toISOString(),
+    consentVersion: checkoutSession.metadata.autoBillingConsentVersion || AUTO_BILLING_CONSENT_VERSION,
+  });
+  return { enabled: Boolean(result.success), reason: result.reason || null };
 }
 
 export interface PaystackHandlerDeps {
