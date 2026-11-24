@@ -2404,6 +2404,21 @@ export async function updateClientServiceStatusInSupabase(
     .single();
   if (updateError) throw updateError;
 
+  if (serviceStatus === 'cancelled') {
+    const { error: authorizationRevokeError } = await supabase
+      .from('service_payment_authorizations')
+      .update({ status: 'revoked', updated_at: new Date().toISOString() })
+      .eq('service_id', serviceId)
+      .eq('status', 'active');
+    if (authorizationRevokeError) {
+      await supabase
+        .from('management_services')
+        .update({ service_status: previousStatus, updated_at: new Date().toISOString() })
+        .eq('id', serviceId);
+      throw authorizationRevokeError;
+    }
+  }
+
   try {
     await createLeadActivityInSupabase(supabase, {
       targetType: 'management_service',
@@ -3640,6 +3655,24 @@ export async function recordPaymentRefundOrDisputeInSupabase(
   ]);
 
   const payment = paymentRes?.data ? formatSupabasePaymentRecord(paymentRes.data) : null;
+
+  if (invoice?.serviceId) {
+    const { error: authorizationAttentionError } = await supabase
+      .from('service_payment_authorizations')
+      .update({ status: 'needs_attention', updated_at: new Date().toISOString() })
+      .eq('service_id', invoice.serviceId)
+      .eq('status', 'active');
+    if (authorizationAttentionError) throw authorizationAttentionError;
+    await createNotificationInSupabase(supabase, {
+      clientId: invoice.clientId,
+      role: 'client',
+      type: 'action_required',
+      title: 'Automatic Billing Paused',
+      message: `A payment on service invoice ${invoice.invoiceNumber} was ${params.targetStatus}. Automatic billing has been paused while the account is reviewed.`,
+      link: '/portal/billing',
+      idempotencyKey: `auto-billing-payment-${params.targetStatus}:${params.paymentId}`,
+    });
+  }
 
   try {
     await createNotificationInSupabase(supabase, {
