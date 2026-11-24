@@ -5,6 +5,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { AddressInfo } from 'node:net';
 import { createExpressApp } from '../server/app.js';
+import { calculateNextRenewalDate } from '../shared/billingDates.js';
 import { setSupabaseAdminOverrideForTests } from '../server/supabase.js';
 import {
   calculatePackageFinancials,
@@ -1139,6 +1140,43 @@ async function runTests() {
           provJson.service?.agreedPriceCents === 35000 &&
           provJson.service?.packageId === 'hosting-essential',
         `Newly provisioned client service uses updated 35000 price (got ${provJson.service?.agreedPriceCents})`
+      );
+      check(
+        Boolean(provJson.service?.startDate && provJson.service?.nextRenewalDate) &&
+          provJson.service.nextRenewalDate === calculateNextRenewalDate(provJson.service.startDate, 'monthly'),
+        'New recurring service receives its first scheduled renewal date'
+      );
+
+      const servicesBeforeOnceOff = mock.state.management_services.length;
+      const onceOffRes = await originalFetch(`${baseUrl}/api/portal/admin/clients/${mock.existingClientId}/services`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ packageId: 'custom-build' }),
+      });
+      check(
+        onceOffRes.status === 400 && mock.state.management_services.length === servicesBeforeOnceOff,
+        'Once-off package is rejected by recurring subscription provisioning'
+      );
+
+      const statusRes = await originalFetch(`${baseUrl}/api/portal/admin/services/${provJson.service.id}/status`, {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ serviceStatus: 'suspended' }),
+      });
+      const statusJson = await statusRes.json();
+      check(
+        statusRes.status === 200 &&
+          statusJson.service?.serviceStatus === 'suspended' &&
+          mock.state.management_services.find((s) => s.id === provJson.service.id)?.service_status === 'suspended',
+        'Admin can suspend a managed service through the audited status endpoint'
+      );
+      check(
+        mock.state.audit_logs.some((entry) =>
+          entry.target_type === 'management_service' &&
+          entry.target_id === provJson.service.id &&
+          entry.action === 'SERVICE_STATUS_UPDATED'
+        ),
+        'Managed service status changes are written to the audit log'
       );
     }
 
