@@ -3321,6 +3321,45 @@ export async function createInvoiceInSupabase(
     throw new ValidationError('Invoice total must be greater than zero.');
   }
 
+  let linkedService: any = null;
+  let serviceBillingPeriod: string | null = null;
+  let serviceInvoiceKind: 'initial' | 'renewal' | 'once_off' | null = null;
+  if (data.serviceId) {
+    if (!isValidUuid(String(data.serviceId))) {
+      throw new ValidationError('Select a valid managed service to link to this invoice.');
+    }
+    const { data: service, error: serviceError } = await supabase
+      .from('management_services')
+      .select('id, client_id, service_type, service_status, billing_interval, agreed_price_cents, package_price_cents, next_renewal_date')
+      .eq('id', String(data.serviceId))
+      .eq('client_id', client.id)
+      .maybeSingle();
+    if (serviceError) throw serviceError;
+    if (!service) throw new NotFoundError('The selected managed service does not belong to this client.');
+    if (String(service.service_status || '').toLowerCase() === 'cancelled') {
+      throw new ValidationError('A cancelled managed service cannot receive a new invoice.');
+    }
+    linkedService = service;
+    const interval = String(service.billing_interval || '').toLowerCase();
+    if (['monthly', 'quarterly', 'annual'].includes(interval)) {
+      const agreedPriceCents = Math.max(0, Math.trunc(Number(service.agreed_price_cents || service.package_price_cents || 0)));
+      if (subtotalCents !== agreedPriceCents) {
+        throw new ValidationError(
+          `The invoice subtotal must match the agreed service price of R ${(agreedPriceCents / 100).toFixed(2)}. Update the service price separately before invoicing a new amount.`,
+        );
+      }
+      const nextRenewalDate = String(service.next_renewal_date || '').slice(0, 10);
+      if (nextRenewalDate && nextRenewalDate <= issueDate) {
+        serviceBillingPeriod = nextRenewalDate.slice(0, 7);
+        serviceInvoiceKind = 'renewal';
+      } else {
+        serviceInvoiceKind = 'initial';
+      }
+    } else {
+      serviceInvoiceKind = 'once_off';
+    }
+  }
+
   const rawStatus = String(data.status || 'draft').toLowerCase().trim();
   const dbStatus = rawStatus === 'sent' || rawStatus === 'issued' ? 'issued' : 'draft';
 
@@ -3336,6 +3375,12 @@ export async function createInvoiceInSupabase(
     notes: data.notes !== undefined ? String(data.notes) : companySettings.defaultInvoiceNotes || '',
     ...(dbStatus === 'issued' ? { sentAt: new Date().toISOString() } : {}),
     ...(data.internalNotes ? { internalNotes: String(data.internalNotes) } : {}),
+    ...(linkedService ? {
+      serviceId: linkedService.id,
+      serviceInvoiceKind,
+      serviceBillingInterval: linkedService.billing_interval,
+      serviceNextRenewalDateAtIssue: linkedService.next_renewal_date || null,
+    } : {}),
     ...(packageIds.size > 0
       ? {
           packageId: Array.from(packageIds)[0],
@@ -3356,6 +3401,8 @@ export async function createInvoiceInSupabase(
     .insert({
       invoice_number: nextNum,
       client_id: client.id,
+      service_id: linkedService?.id || null,
+      billing_period: serviceBillingPeriod,
       issue_date: issueDate,
       due_date: dueDate,
       currency: 'ZAR',
@@ -3371,7 +3418,7 @@ export async function createInvoiceInSupabase(
       banking_details: bankingDetails,
       metadata: invoiceMetadata,
     })
-    .select('*, client_profiles(business_name, contact_name, email)')
+    .select('*, client_profiles(business_name, contact_name, email), management_services(id, service_type, billing_interval, service_status)')
     .single();
 
   if (invErr) throw invErr;
