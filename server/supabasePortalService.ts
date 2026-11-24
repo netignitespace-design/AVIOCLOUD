@@ -7760,7 +7760,7 @@ async function updateFailedRecurringPaymentAttempt(
   );
 
   if (!retryAt) {
-    await setServiceAutoBillingAuthorizationStatusInSupabase(supabase, service.id, 'needs_attention', client.id);
+    await setServiceAutoBillingAuthorizationStatusInSupabase(supabase, params.service.id, 'needs_attention', params.authorization.client_id);
     await createNotificationInSupabase(supabase, {
       clientId: params.client.id,
       role: 'client',
