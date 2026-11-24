@@ -215,6 +215,7 @@ export async function handlePaystackInitializeRequest(
       return res.status(400).json({ success: false, error: 'Invoice ID is required.' });
     }
     const cleanInvoiceId = rawInvoiceId.trim();
+    const autoBillingConsent = req.body?.autoBillingConsent === true;
 
     const supabaseAdmin = deps && 'supabaseAdmin' in deps ? deps.supabaseAdmin : getSupabaseAdmin();
     let invoice: any = null;
@@ -265,6 +266,18 @@ export async function handlePaystackInitializeRequest(
     }
 
     const authoritativeAmountCents = Number(invoice.remainingBalanceCents ?? 0);
+    if (autoBillingConsent) {
+      const interval = String(invoice.serviceBillingInterval || '').toLowerCase();
+      const totalCents = Math.round(Number(invoice.totalAmountCents ?? 0));
+      const paidCents = Math.round(Number(invoice.amountPaidCents ?? 0));
+      if (!invoice.serviceId || !['monthly', 'quarterly', 'annual'].includes(interval) ||
+          paidCents > 0 || totalCents <= 0 || authoritativeAmountCents !== totalCents) {
+        return res.status(400).json({
+          success: false,
+          error: 'Automatic billing can only be enabled on a full, unpaid invoice for a recurring managed service.',
+        });
+      }
+    }
     if (invStatusLower === 'paid' || authoritativeAmountCents <= 0) {
       return res.status(400).json({
         success: false,
@@ -279,6 +292,9 @@ export async function handlePaystackInitializeRequest(
       clientBusiness: invoice.clientBusiness || 'AVIO CLOUD Client',
       recipientEmail: invoice.recipientEmail || req.clientUser.email || 'client@aviocloud.space',
       currency: invoice.currency || 'ZAR',
+      serviceId: invoice.serviceId || null,
+      serviceBillingInterval: invoice.serviceBillingInterval || null,
+      autoBillingConsent,
     };
 
     // Idempotent reuse of an existing active initialized checkout session for the same invoice & amount
@@ -290,7 +306,7 @@ export async function handlePaystackInitializeRequest(
         provider: deps?.createCheckoutSession ? undefined : 'paystack',
       });
 
-      if (existingActive?.metadata?.accessCode) {
+      if (existingActive?.metadata?.accessCode && Boolean(existingActive.metadata?.autoBillingConsent) === autoBillingConsent) {
         const reusedSession = {
           sessionId: existingActive.metadata?.sessionId || existingActive.session_reference,
           invoiceId: existingActive.invoice_id,
@@ -342,6 +358,13 @@ export async function handlePaystackInitializeRequest(
           clientBusiness: authoritativeInvoice.clientBusiness,
           provider: session.provider || 'paystack',
           environment: session.environment || 'test',
+          autoBillingConsent,
+          ...(autoBillingConsent ? {
+            autoBillingConsentAt: new Date().toISOString(),
+            autoBillingConsentVersion: AUTO_BILLING_CONSENT_VERSION,
+            serviceId: invoice.serviceId,
+            serviceBillingInterval: invoice.serviceBillingInterval,
+          } : {}),
           ...(session.accessCode ? { accessCode: session.accessCode } : {}),
         },
       });
