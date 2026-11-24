@@ -7261,7 +7261,9 @@ export async function getServicePaymentAuthorizationForBillingInSupabase(
   if (!data) return null;
   return {
     ...data,
-    authorizationCode: decryptSensitivePaymentCredential(data.authorization_code_encrypted),
+    authorizationCode: data.status === 'active'
+      ? decryptSensitivePaymentCredential(data.authorization_code_encrypted)
+      : '',
   };
 }
 
@@ -7294,6 +7296,110 @@ export async function updateRecurringPaymentAttemptInSupabase(
   if (error) throw error;
   if (!data) throw new Error('Recurring payment attempt could not be updated.');
   return data;
+}
+
+export async function settleVerifiedRecurringPaymentAttemptInSupabase(
+  supabase: SupabaseClient,
+  params: {
+    attempt: any;
+    authorization: any;
+    invoice: any;
+    service: any;
+    reference: string;
+    amountCents: number;
+    currency: string;
+    source: string;
+  },
+) {
+  const invoiceId = String(params.invoice.id || params.invoice.invoiceId || '');
+  const remainingCents = Math.max(0, Math.trunc(Number(params.invoice.remaining_balance_cents ?? params.invoice.remainingBalanceCents ?? 0)));
+  const actualAmountCents = Math.round(Number(params.amountCents || 0));
+  const expectedCurrency = String(params.invoice.currency || 'ZAR').toUpperCase();
+  const actualCurrency = String(params.currency || '').toUpperCase();
+
+  if (!actualAmountCents || actualAmountCents > remainingCents || actualCurrency !== expectedCurrency) {
+    await updateRecurringPaymentAttemptInSupabase(supabase, params.attempt.id, {
+      status: 'failed',
+      completed_at: new Date().toISOString(),
+      failure_code: actualCurrency !== expectedCurrency ? 'CURRENCY_MISMATCH' : 'AMOUNT_OUTSIDE_INVOICE_BALANCE',
+      failure_message: 'Paystack reported an amount or currency that cannot be safely applied to this invoice.',
+      provider_response: { source: params.source, amountCents: actualAmountCents, currency: actualCurrency },
+    });
+    const { error } = await supabase.from('service_payment_authorizations')
+      .update({ status: 'needs_attention', updated_at: new Date().toISOString() })
+      .eq('id', params.authorization.id);
+    if (error) throw error;
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'payment',
+      title: 'Automatic Payment Requires Manual Reconciliation',
+      message: `Paystack returned an amount/currency that does not fit invoice ${params.invoice.invoice_number || invoiceId}. No automatic settlement was recorded.`,
+      link: '/admin/billing',
+      idempotencyKey: `recurring-reconcile-required:${params.attempt.id}`,
+    });
+    return { success: false, requiresManualReconciliation: true };
+  }
+
+  const settlement = await settlePaymentAtomicallyInSupabase(supabase, {
+    eventId: `auto_${params.reference}`,
+    invoiceId,
+    amountCents: actualAmountCents,
+    transactionId: params.reference,
+    gateway: 'paystack',
+    currency: actualCurrency,
+    sessionReference: params.reference,
+    idempotencyKey: `recurring-payment:${params.reference}`,
+    eventType: 'charge.success',
+    rawPayload: {
+      source: params.source,
+      serviceId: params.service.id,
+      invoiceId,
+      attemptId: params.attempt.id,
+      reference: params.reference,
+      verifiedAmountCents: actualAmountCents,
+      verifiedCurrency: actualCurrency,
+    },
+  });
+  if (!settlement.success) throw new Error(settlement.error || 'Verified automatic payment could not be reconciled.');
+
+  await updateRecurringPaymentAttemptInSupabase(supabase, params.attempt.id, {
+    status: 'succeeded',
+    completed_at: new Date().toISOString(),
+    next_retry_at: null,
+    failure_code: null,
+    failure_message: null,
+    provider_response: { source: params.source, verified: true, amountCents: actualAmountCents, currency: actualCurrency },
+  });
+  const { error: authUpdateError } = await supabase.from('service_payment_authorizations')
+    .update({ last_used_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .eq('id', params.authorization.id);
+  if (authUpdateError) throw authUpdateError;
+
+  if (actualAmountCents < remainingCents) {
+    const { error } = await supabase.from('service_payment_authorizations')
+      .update({ status: 'needs_attention', updated_at: new Date().toISOString() })
+      .eq('id', params.authorization.id);
+    if (error) throw error;
+    await createNotificationInSupabase(supabase, {
+      clientId: params.authorization.client_id,
+      role: 'client',
+      type: 'action_required',
+      title: 'Automatic Payment Was Partial',
+      message: `A partial automatic payment was applied to invoice ${params.invoice.invoice_number}. Please pay the remaining balance manually. Automatic billing is paused until you approve a new card payment.`,
+      link: '/portal/billing',
+      idempotencyKey: `recurring-partial-payment:${params.attempt.id}`,
+    });
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'payment',
+      title: 'Automatic Payment Was Partial',
+      message: `Paystack applied a partial payment to invoice ${params.invoice.invoice_number}. Manual reconciliation is required.`,
+      link: '/admin/billing',
+      idempotencyKey: `recurring-partial-payment-admin:${params.attempt.id}`,
+    });
+  }
+
+  return { success: true, partial: actualAmountCents < remainingCents, payment: settlement.payment };
 }
 
 export async function getClientAutoBillingStatusesFromSupabase(
