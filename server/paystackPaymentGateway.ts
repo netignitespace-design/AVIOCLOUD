@@ -238,7 +238,7 @@ class PaystackPaymentGateway {
     if (!isUsablePaystackSecretKey(creds.secretKey)) {
       throw new Error('Paystack secret key is unavailable; the authorization cannot be deactivated with the provider.');
     }
-    if (!/^AUTH_[A-Za-z0-9]+$/.test(String(authorizationCode || '').trim())) {
+    if (!/^AUTH_[A-Za-z0-9_-]{6,128}$/.test(String(authorizationCode || '').trim())) {
       throw new Error('A valid Paystack authorization code is required for deactivation.');
     }
 
