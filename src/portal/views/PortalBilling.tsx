@@ -513,7 +513,7 @@ export function PortalBilling() {
                     {service.billingInterval === 'annual' ? 'Annual' : service.billingInterval === 'quarterly' ? 'Quarterly' : 'Monthly'} · {service.autoBillingStatus === 'active' ? 'Automatic payments active' : service.autoBillingStatus === 'needs_attention' ? 'Needs attention' : service.autoBillingStatus === 'expired' ? 'Saved card expired' : 'Automatic payments off'}
                   </div>
                 </div>
-                {service.autoBillingStatus === 'active' && (
+                {['active', 'needs_attention', 'expired'].includes(service.autoBillingStatus) && (
                   <Button
                     variant="secondary"
                     size="sm"
@@ -1052,7 +1052,7 @@ export function PortalBilling() {
                   <span>
                     <span className="block font-semibold text-[var(--portal-text)]">Enable automatic card payments</span>
                     <span className="mt-1 block text-[var(--portal-text-secondary)]">
-                      I authorise AVIO CLOUD to charge my saved card R{(checkoutInvoice.totalAmountCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {checkoutInvoice.serviceBillingInterval === 'annual' ? 'annually' : checkoutInvoice.serviceBillingInterval === 'quarterly' ? 'every quarter' : 'monthly'} for this service until I turn it off. If the price or VAT changes, automatic billing will pause until I approve the new amount. AVIO CLOUD stores an encrypted Paystack authorisation, not my card number or CVV.
+                      I authorise AVIO CLOUD to charge my saved card R{(checkoutInvoice.totalAmountCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {checkoutInvoice.serviceBillingInterval === 'annual' ? 'annually' : checkoutInvoice.serviceBillingInterval === 'quarterly' ? 'every quarter' : 'monthly'} for this service starting on the next scheduled renewal date until I turn it off. If the price or VAT changes, automatic billing will pause until I approve the new amount. AVIO CLOUD stores an encrypted Paystack authorisation, not my card number or CVV.
                     </span>
                   </span>
                 </label>
