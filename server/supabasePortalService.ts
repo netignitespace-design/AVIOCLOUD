@@ -3702,12 +3702,7 @@ export async function recordPaymentRefundOrDisputeInSupabase(
   const payment = paymentRes?.data ? formatSupabasePaymentRecord(paymentRes.data) : null;
 
   if (invoice?.serviceId) {
-    const { error: authorizationAttentionError } = await supabase
-      .from('service_payment_authorizations')
-      .update({ status: 'needs_attention', updated_at: new Date().toISOString() })
-      .eq('service_id', invoice.serviceId)
-      .eq('status', 'active');
-    if (authorizationAttentionError) throw authorizationAttentionError;
+    await setServiceAutoBillingAuthorizationStatusInSupabase(supabase, invoice.serviceId, 'needs_attention', invoice.clientId);
     await createNotificationInSupabase(supabase, {
       clientId: invoice.clientId,
       role: 'client',
@@ -7409,10 +7404,7 @@ export async function settleVerifiedRecurringPaymentAttemptInSupabase(
       failure_message: 'Paystack reported an amount or currency that cannot be safely applied to this invoice.',
       provider_response: { source: params.source, amountCents: actualAmountCents, currency: actualCurrency },
     });
-    const { error } = await supabase.from('service_payment_authorizations')
-      .update({ status: 'needs_attention', updated_at: new Date().toISOString() })
-      .eq('id', params.authorization.id);
-    if (error) throw error;
+    await setServiceAutoBillingAuthorizationStatusInSupabase(supabase, params.service.id, 'needs_attention', params.authorization.client_id);
     await createNotificationInSupabase(supabase, {
       clientId: params.authorization.client_id,
       role: 'client',
@@ -7469,10 +7461,7 @@ export async function settleVerifiedRecurringPaymentAttemptInSupabase(
   if (authUpdateError) throw authUpdateError;
 
   if (actualAmountCents < remainingCents) {
-    const { error } = await supabase.from('service_payment_authorizations')
-      .update({ status: 'needs_attention', updated_at: new Date().toISOString() })
-      .eq('id', params.authorization.id);
-    if (error) throw error;
+    await setServiceAutoBillingAuthorizationStatusInSupabase(supabase, params.service.id, 'needs_attention', params.authorization.client_id);
     await createNotificationInSupabase(supabase, {
       clientId: params.authorization.client_id,
       role: 'client',
@@ -7769,11 +7758,7 @@ async function updateFailedRecurringPaymentAttempt(
   );
 
   if (!retryAt) {
-    const { error } = await supabase
-      .from('service_payment_authorizations')
-      .update({ status: 'needs_attention', updated_at: new Date().toISOString() })
-      .eq('id', params.authorization.id);
-    if (error) throw error;
+    await setServiceAutoBillingAuthorizationStatusInSupabase(supabase, service.id, 'needs_attention', client.id);
     await createNotificationInSupabase(supabase, {
       clientId: params.client.id,
       role: 'client',
@@ -7850,11 +7835,7 @@ async function processRecurringPaymentForInvoiceInSupabase(
     remainingCents,
     String(invoice.currency || 'ZAR'),
   )) {
-    const { error } = await supabase
-      .from('service_payment_authorizations')
-      .update({ status: 'needs_attention', updated_at: new Date().toISOString() })
-      .eq('id', authorization.id);
-    if (error) throw error;
+    await setServiceAutoBillingAuthorizationStatusInSupabase(supabase, service.id, 'needs_attention', client.id);
     await createNotificationInSupabase(supabase, {
       clientId: client.id,
       role: 'client',
@@ -7888,11 +7869,7 @@ async function processRecurringPaymentForInvoiceInSupabase(
   const now = new Date();
   if (expMonth >= 1 && expMonth <= 12 && expYear > 0 &&
       (expYear < now.getUTCFullYear() || (expYear === now.getUTCFullYear() && expMonth < now.getUTCMonth() + 1))) {
-    const { error } = await supabase
-      .from('service_payment_authorizations')
-      .update({ status: 'expired', updated_at: now.toISOString() })
-      .eq('id', authorization.id);
-    if (error) throw error;
+    await setServiceAutoBillingAuthorizationStatusInSupabase(supabase, service.id, 'expired', client.id);
     await createNotificationInSupabase(supabase, {
       clientId: client.id,
       role: 'client',
