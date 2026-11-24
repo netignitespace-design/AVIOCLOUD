@@ -7675,63 +7675,21 @@ async function processRecurringPaymentForInvoiceInSupabase(
     if (ageMs < 60 * 60 * 1000) return { status: 'processing' as const };
     const verification = await paystackPaymentGateway.verifyTransaction(latest.gateway_reference);
     if (verification.valid) {
-      if (!isRecurringAmountAuthorized(
-        Number(verification.amountCents || 0),
-        String(verification.currency || ''),
-        remainingCents,
-        String(invoice.currency || 'ZAR'),
-      )) {
-        await updateRecurringPaymentAttemptInSupabase(supabase, latest.id, {
-          status: 'failed',
-          completed_at: now.toISOString(),
-          failure_code: 'VERIFIED_AMOUNT_MISMATCH',
-          failure_message: 'Verified Paystack amount or currency did not match the invoice.',
-        });
-        const { error } = await supabase.from('service_payment_authorizations')
-          .update({ status: 'needs_attention', updated_at: now.toISOString() })
-          .eq('id', authorization.id);
-        if (error) throw error;
-        await createNotificationInSupabase(supabase, {
-          role: 'admin',
-          type: 'payment',
-          title: 'Automatic Payment Requires Manual Reconciliation',
-          message: `Paystack verified an unexpected amount for invoice ${invoice.invoice_number}. No automatic settlement was recorded.`,
-          link: '/admin/billing',
-          idempotencyKey: `recurring-amount-mismatch:${latest.id}`,
-        });
-        return { status: 'needs_attention' as const };
-      }
-      const settlement = await settlePaymentAtomicallyInSupabase(supabase, {
-        eventId: `auto_${latest.gateway_reference}`,
-        invoiceId: invoice.id,
-        amountCents: remainingCents,
-        transactionId: latest.gateway_reference,
-        gateway: 'paystack',
-        currency: String(invoice.currency || 'ZAR'),
-        sessionReference: latest.gateway_reference,
-        idempotencyKey: `recurring-payment:${latest.gateway_reference}`,
-        eventType: 'charge.success',
-        rawPayload: {
-          source: 'recurring_billing_reconciliation',
-          serviceId: service.id,
-          invoiceId: invoice.id,
-          attemptId: latest.id,
-          reference: latest.gateway_reference,
-        },
+      const reconciliation = await settleVerifiedRecurringPaymentAttemptInSupabase(supabase, {
+        attempt: latest,
+        authorization,
+        invoice,
+        service,
+        reference: latest.gateway_reference,
+        amountCents: Number(verification.amountCents || 0),
+        currency: String(verification.currency || ''),
+        source: 'recurring_billing_reconciliation',
       });
-      if (!settlement.success) throw new Error(settlement.error || 'Automatic payment could not be reconciled.');
-      await updateRecurringPaymentAttemptInSupabase(supabase, latest.id, {
-        status: 'succeeded',
-        completed_at: now.toISOString(),
-        next_retry_at: null,
-        failure_code: null,
-        failure_message: null,
-        provider_response: { verified: true, status: verification.status, amountCents: verification.amountCents },
-      });
-      await supabase.from('service_payment_authorizations')
-        .update({ last_used_at: now.toISOString(), updated_at: now.toISOString() })
-        .eq('id', authorization.id);
-      return { status: 'succeeded' as const };
+      return {
+        status: reconciliation.success
+          ? (reconciliation.partial ? 'partial' : 'succeeded')
+          : 'needs_attention',
+      };
     }
 
     if (['failed', 'abandoned', 'reversed'].includes(String(verification.status || '').toLowerCase()) ||
@@ -7831,56 +7789,35 @@ async function processRecurringPaymentForInvoiceInSupabase(
 
   if (charge.status === 'success') {
     const verification = await paystackPaymentGateway.verifyTransaction(reference);
-    if (verification.valid &&
-        isRecurringAmountAuthorized(Number(verification.amountCents || 0), String(verification.currency || ''), remainingCents, String(invoice.currency || 'ZAR'))) {
-      const settlement = await settlePaymentAtomicallyInSupabase(supabase, {
-        eventId: `auto_${reference}`,
-        invoiceId: invoice.id,
-        amountCents: remainingCents,
-        transactionId: reference,
-        gateway: 'paystack',
-        currency: String(invoice.currency || 'ZAR'),
-        sessionReference: reference,
-        idempotencyKey: `recurring-payment:${reference}`,
-        eventType: 'charge.success',
-        rawPayload: { source: 'recurring_billing_worker', serviceId: service.id, invoiceId: invoice.id, attemptId: attempt.id, reference },
-      });
-      if (!settlement.success) throw new Error(settlement.error || 'Automatic payment settlement failed.');
-      await updateRecurringPaymentAttemptInSupabase(supabase, attempt.id, {
-        status: 'succeeded',
-        completed_at: new Date().toISOString(),
-        next_retry_at: null,
-        failure_code: null,
-        failure_message: null,
-        provider_response: { status: 'success', verified: true, providerId: charge.providerId || null },
-      });
-      await supabase.from('service_payment_authorizations')
-        .update({ last_used_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-        .eq('id', authorization.id);
-      return { status: 'succeeded' as const };
-    }
     if (verification.valid) {
-      await updateRecurringPaymentAttemptInSupabase(supabase, attempt.id, {
-        status: 'failed',
-        completed_at: new Date().toISOString(),
-        failure_code: 'VERIFIED_AMOUNT_MISMATCH',
-        failure_message: 'Verified Paystack amount or currency did not match the invoice.',
+      const reconciliation = await settleVerifiedRecurringPaymentAttemptInSupabase(supabase, {
+        attempt,
+        authorization,
+        invoice,
+        service,
+        reference,
+        amountCents: Number(verification.amountCents || 0),
+        currency: String(verification.currency || ''),
+        source: 'recurring_billing_worker',
       });
-      const { error } = await supabase.from('service_payment_authorizations')
-        .update({ status: 'needs_attention', updated_at: new Date().toISOString() })
-        .eq('id', authorization.id);
-      if (error) throw error;
-      await createNotificationInSupabase(supabase, {
-        role: 'admin',
-        type: 'payment',
-        title: 'Automatic Payment Requires Manual Reconciliation',
-        message: `Paystack verified an unexpected amount for invoice ${invoice.invoice_number}. No automatic settlement was recorded.`,
-        link: '/admin/billing',
-        idempotencyKey: `recurring-amount-mismatch:${attempt.id}`,
+      return {
+        status: reconciliation.success
+          ? (reconciliation.partial ? 'partial' : 'succeeded')
+          : 'needs_attention',
+      };
+    }
+
+    if (['failed', 'abandoned', 'reversed'].includes(String(verification.status || '').toLowerCase()) ||
+        /not found/i.test(String(verification.reason || ''))) {
+      await updateFailedRecurringPaymentAttempt(supabase, {
+        attempt, service, client, invoice, authorization,
+        failureMessage: verification.reason || `Paystack transaction status: ${verification.status}`,
+        failureCode: String(verification.status || 'TRANSACTION_NOT_FOUND').toUpperCase(),
       });
-      return { status: 'needs_attention' as const };
+      return { status: 'failed' as const };
     }
   }
+
 
   return { status: 'processing' as const };
 }
