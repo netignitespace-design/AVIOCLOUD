@@ -621,12 +621,16 @@ export async function handlePaystackVerifyRequest(
         const formattedExisting = supabaseAdmin
           ? formatSupabasePaymentRecord(recordedPayment, invoice)
           : recordedPayment;
+        const autoBilling = supabaseAdmin
+          ? await maybePersistAutoBillingAuthorization(supabaseAdmin, checkoutSession, invoice, verification)
+          : { enabled: false };
 
         return res.status(200).json({
           success: true,
           verified: true,
           duplicate: true,
           payment: formattedExisting,
+          autoBillingEnabled: Boolean(autoBilling.enabled),
           ...(fulfillment?.invitationToken ? { invitationToken: fulfillment.invitationToken } : {}),
           fulfillmentPending,
           awaitingFullPayment: Boolean(fulfillment?.awaitingFullPayment),
@@ -700,11 +704,13 @@ export async function handlePaystackVerifyRequest(
         }
 
         if (sbResult.duplicate) {
+          const autoBilling = await maybePersistAutoBillingAuthorization(supabaseAdmin, checkoutSession, invoice, verification);
           return res.status(200).json({
             success: true,
             verified: true,
             duplicate: true,
             payment: sbResult.payment,
+            autoBillingEnabled: Boolean(autoBilling.enabled),
             ...(sbResult.invitationToken ? { invitationToken: sbResult.invitationToken } : {}),
             fulfillmentPending: Boolean(sbResult.fulfillmentPending),
             awaitingFullPayment: Boolean(sbResult.awaitingFullPayment),
@@ -734,10 +740,12 @@ export async function handlePaystackVerifyRequest(
           amountCents: verifiedAmountCents,
           currency: verifiedCurrency,
         });
+        const autoBilling = await maybePersistAutoBillingAuthorization(supabaseAdmin, checkoutSession, invoice, verification);
         return res.status(200).json({
           success: true,
           verified: true,
           payment: sbResult.payment,
+          autoBillingEnabled: Boolean(autoBilling.enabled),
           message: 'Paystack payment verified and reconciled successfully.',
         });
       }
