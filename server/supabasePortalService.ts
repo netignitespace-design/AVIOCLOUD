@@ -3559,6 +3559,23 @@ export async function voidInvoiceInSupabase(
   return toSupabaseInvoiceDTO(data);
 }
 
+async function assertNoProcessingRecurringPaymentForInvoiceInSupabase(
+  supabase: SupabaseClient,
+  invoiceId: string,
+) {
+  const { data: processingAttempt, error } = await supabase
+    .from('recurring_payment_attempts')
+    .select('id, attempted_at')
+    .eq('invoice_id', invoiceId)
+    .eq('status', 'processing')
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  if (processingAttempt) {
+    throw new ConflictError('An automatic card payment for this invoice is still being verified. Wait for confirmation before recording another payment.');
+  }
+}
+
 export async function recordEftPaymentInSupabase(
   supabase: SupabaseClient,
   adminUser: { id: string; fullName: string },
@@ -3600,6 +3617,8 @@ export async function recordEftPaymentInSupabase(
       `Payment amount (R ${(amountCents / 100).toFixed(2)}) exceeds remaining invoice balance (R ${(currentRemaining / 100).toFixed(2)}).`
     );
   }
+
+  await assertNoProcessingRecurringPaymentForInvoiceInSupabase(supabase, invoice.id);
 
   const cleanRef =
     data.bankReference?.trim() || `EFT-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
@@ -7963,6 +7982,16 @@ async function processRecurringPaymentForInvoiceInSupabase(
       return { status: 'retry_scheduled' as const };
     }
   }
+
+  const { data: activeCheckoutRows, error: activeCheckoutError } = await supabase
+    .from('checkout_sessions')
+    .select('id')
+    .eq('invoice_id', invoice.id)
+    .eq('status', 'initialized')
+    .gt('expires_at', now.toISOString())
+    .limit(1);
+  if (activeCheckoutError) throw activeCheckoutError;
+  if (activeCheckoutRows?.length) return { status: 'checkout_active' as const };
 
   const attemptNumber = latest ? Number(latest.attempt_number) + 1 : 1;
   if (attemptNumber > MAX_RECURRING_PAYMENT_ATTEMPTS) return { status: 'needs_attention' as const };
