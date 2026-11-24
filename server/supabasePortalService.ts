@@ -2409,7 +2409,7 @@ export async function updateClientServiceStatusInSupabase(
       .from('service_payment_authorizations')
       .update({ status: 'revoked', updated_at: new Date().toISOString() })
       .eq('service_id', serviceId)
-      .eq('status', 'active');
+      .in('status', ['active', 'needs_attention', 'expired']);
     if (authorizationRevokeError) {
       await supabase
         .from('management_services')
@@ -7641,7 +7641,7 @@ async function processRecurringPaymentForInvoiceInSupabase(
   let authorization: any = null;
   try {
     authorization = await getServicePaymentAuthorizationForBillingInSupabase(supabase, service.id);
-  } catch (decryptionError) {
+  } catch {
     const { error } = await supabase.from('service_payment_authorizations')
       .update({ status: 'needs_attention', updated_at: new Date().toISOString() })
       .eq('service_id', service.id);
