@@ -83,7 +83,7 @@ export function PortalBilling() {
         fetch('/api/portal/invoices', { headers: { Authorization: `Bearer ${token}` } }),
         fetch('/api/portal/documents', { headers: { Authorization: `Bearer ${token}` } }),
         fetch('/api/portal/payments', { headers: { Authorization: `Bearer ${token}` } }),
-        fetch('/api/portal/billing/auto-billing', { headers: { Authorization: `Bearer ${token}` } }),
+        fetch('/api/portal/billing/auto-billing', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
       ]);
 
       if (!invRes.ok || !docRes.ok || !payRes.ok) {
@@ -103,7 +103,7 @@ export function PortalBilling() {
       if (payJson.success && Array.isArray(payJson.payments)) {
         setPayments(payJson.payments);
       }
-      if (autoRes.ok) {
+      if (autoRes?.ok) {
         const autoJson = await autoRes.json();
         setAutoBillingServices(autoJson.success && Array.isArray(autoJson.autoBilling) ? autoJson.autoBilling : []);
       }
