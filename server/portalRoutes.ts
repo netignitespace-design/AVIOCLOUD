@@ -1562,7 +1562,7 @@ portalRouter.post('/billing/auto-billing/:serviceId/revoke', requirePortalAuth, 
       getTargetClientId(req.clientUser!),
       String(req.params.serviceId || ''),
     );
-    return res.status(200).json({ success: true, ...result });
+    return res.status(200).json(result);
   } catch (err: any) {
     const status = err instanceof NotFoundError ? 404 : err instanceof ValidationError ? 400 : 500;
     return res.status(status).json({ success: false, error: err.message || 'Unable to turn off automatic billing.' });
