@@ -98,7 +98,7 @@ export function InvoiceBuilderModal({
           }),
           fetch('/api/portal/admin/services', {
             headers: { Authorization: `Bearer ${token}` },
-          }),
+          }).catch(() => null),
         ]);
         const json = await numRes.json().catch(() => ({}));
         if (json.success && json.nextInvoiceNumber) {
@@ -114,7 +114,7 @@ export function InvoiceBuilderModal({
             setSelectedQuickPkgId(active[0].id);
           }
         }
-        if (servicesRes.ok) {
+        if (servicesRes?.ok) {
           const servicesJson = await servicesRes.json().catch(() => ({}));
           if (servicesJson.success && Array.isArray(servicesJson.services)) {
             setManagedServices(servicesJson.services);
