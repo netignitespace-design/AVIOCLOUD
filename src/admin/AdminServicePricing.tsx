@@ -829,6 +829,17 @@ export function AdminServicePricing() {
 
         {isLoadingLogs ? (
           <SkeletonTable rows={3} columns={5} className="border-0 rounded-none" />
+        ) : auditLogError ? (
+          <EmptyState
+            icon={<History className="w-5 h-5" />}
+            title="Pricing audit history unavailable"
+            description="The package catalogue is available, but audit events could not be verified. Refresh to retry."
+            action={
+              <Button variant="secondary" size="md" onClick={loadPackagesAndLogs}>
+                Retry Audit History
+              </Button>
+            }
+          />
         ) : filteredAuditLogs.length === 0 ? (
           <EmptyState
             icon={<History className="w-5 h-5" />}
