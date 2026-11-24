@@ -15,6 +15,7 @@ import {
   saveServicePaymentAuthorizationInSupabase,
   getRecurringPaymentAttemptByReferenceInSupabase,
   updateRecurringPaymentAttemptInSupabase,
+  settleVerifiedRecurringPaymentAttemptInSupabase,
   createNotificationInSupabase,
 } from './supabasePortalService.js';
 import { dbManager } from './db.js';
@@ -1226,21 +1227,81 @@ export async function handlePaystackWebhookRequest(
         });
       }
 
-      if (invoice.currency && String(invoice.currency).toUpperCase() !== webhookCurrency) {
+      if (!recurringAttempt && invoice.currency && String(invoice.currency).toUpperCase() !== webhookCurrency) {
         return res.status(400).json({
           success: false,
           error: 'Webhook payment currency does not match invoice currency.',
         });
       }
 
-      if (webhookAmountCents > Number(invoice.remainingBalanceCents ?? 0)) {
+      if (!recurringAttempt && webhookAmountCents > Number(invoice.remainingBalanceCents ?? 0)) {
         return res.status(400).json({
           success: false,
           error: 'Webhook payment amount exceeds invoice remaining balance.',
         });
       }
 
-      // 4. Single authoritative atomic settlement (Supabase OR isolated non-production dev/test dbManager)
+      // 4. Automatic renewal attempts are bound to the private attempt ledger,
+      // not a browser checkout session. Reconcile their exact provider amount.
+      if (supabaseAdmin && recurringAttempt) {
+        const recurringResult = await settleVerifiedRecurringPaymentAttemptInSupabase(supabaseAdmin, {
+          attempt: recurringAttempt,
+          authorization: { id: recurringAttempt.authorization_id, client_id: invoice.clientId },
+          invoice: {
+            id: invoice.id,
+            invoice_number: invoice.invoiceNumber,
+            currency: invoice.currency || 'ZAR',
+            remaining_balance_cents: invoice.remainingBalanceCents,
+          },
+          service: { id: recurringAttempt.service_id },
+          reference: cleanReference,
+          amountCents: webhookAmountCents,
+          currency: webhookCurrency,
+          source: 'paystack_webhook',
+          eventId,
+          idempotencyKey,
+        });
+        if (!recurringResult.success) {
+          await upsertWebhookEventStatus(supabaseAdmin, {
+            idempotencyKey,
+            eventType: event,
+            eventId: String(data?.id || cleanReference),
+            status: 'ignored',
+            payload: { reference: cleanReference, invoiceId: invoice.id, amountCents: webhookAmountCents, currency: webhookCurrency },
+            errorMessage: 'Automatic payment requires manual reconciliation.',
+          });
+          return res.status(200).json({
+            received: true,
+            processed: false,
+            requiresManualReconciliation: true,
+            message: 'Payment was not automatically reconciled and requires administrator review.',
+          });
+        }
+        await upsertWebhookEventStatus(supabaseAdmin, {
+          idempotencyKey,
+          eventType: event,
+          eventId: String(data?.id || cleanReference),
+          status: 'processed',
+          payload: { reference: cleanReference, invoiceId: invoice.id, amountCents: webhookAmountCents, currency: webhookCurrency },
+        });
+        await queuePaymentConfirmationEmail(supabaseAdmin, {
+          invoiceId: invoice.id,
+          paymentId: recurringResult.payment?.id,
+          reference: cleanReference,
+          amountCents: webhookAmountCents,
+          currency: webhookCurrency,
+          channel: data?.channel,
+        });
+        return res.status(200).json({
+          received: true,
+          processed: true,
+          recurringPayment: true,
+          partial: Boolean(recurringResult.partial),
+          payment: recurringResult.payment,
+        });
+      }
+
+      // 5. Standard browser checkout settlement (Supabase OR isolated non-production dev/test dbManager)
       if (supabaseAdmin) {
         const sbResult = await settlePaymentAtomicallyInSupabase(supabaseAdmin, {
           eventId,
