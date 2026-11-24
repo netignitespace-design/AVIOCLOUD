@@ -2532,7 +2532,22 @@ portalRouter.get('/admin/services', requirePortalAuth, requireAdminAuth, async (
         .order('created_at', { ascending: false });
 
       if (fetchErr) throw fetchErr;
-      const services = (rows || []).map((s: any) => ({
+      const serviceRows = rows || [];
+      const serviceIds = serviceRows.map((row: any) => row.id);
+      const { data: authorizationRows, error: authorizationError } = serviceIds.length
+        ? await supabase
+            .from('service_payment_authorizations')
+            .select('service_id, status, card_brand, card_last4, authorized_amount_cents')
+            .in('service_id', serviceIds)
+        : { data: [], error: null };
+      if (authorizationError) throw authorizationError;
+      const authorizationByService = new Map(
+        (authorizationRows || []).map((row: any) => [row.service_id, row]),
+      );
+
+      const services = serviceRows.map((s: any) => {
+        const autoBilling: any = authorizationByService.get(s.id);
+        return ({
         id: s.id,
         clientId: s.client_id,
         clientBusiness: s.client_profiles?.business_name || '',
@@ -2553,7 +2568,12 @@ portalRouter.get('/admin/services', requirePortalAuth, requireAdminAuth, async (
         metadata: s.metadata || {},
         createdAt: s.created_at,
         updatedAt: s.updated_at,
-      }));
+        autoBillingStatus: autoBilling?.status || 'not_enabled',
+        autoBillingCardBrand: autoBilling?.card_brand || null,
+        autoBillingCardLast4: autoBilling?.card_last4 || null,
+        autoBillingAmountCents: Number(autoBilling?.authorized_amount_cents || 0),
+      });
+      });
       return res.status(200).json({ success: true, services });
     }
 
