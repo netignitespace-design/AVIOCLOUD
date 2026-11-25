@@ -33,6 +33,8 @@ The design should feel premium and precise, not cyberpunk, gaming-oriented, nois
 | Subtle surface | #1A222D | #EEF2F7 |
 | Primary text | #F2F6FC | #17202D |
 | Secondary text | #AAB6C6 | #526174 |
+| Muted text | #8492A5 | #5F6E82 |
+| Primary button text | #071426 | #071426 |
 | Accent | #3984FF | #3984FF |
 | Accent hover | #5A98FF | #2F70DF |
 
@@ -109,9 +111,14 @@ Front-end only. No Supabase/database, RLS, Auth, Storage, payment, email, invita
 ## 10. Validation results — 25 November 2026
 
 - Pull request: [#67 — Redesign Admin, Client and Affiliate portals with Graphite Glass](https://github.com/netignitespace-design/AVIOCLOUD/pull/67), open and not merged.
-- Latest source head: `79afe7d66d80130204c23d491aef331672b8558c`.
-- GitHub Actions CI run #381 passed TypeScript validation, regression tests and production build on the exact latest head. An earlier run caught a stale test assertion expecting the old orange focus colour; it was updated to assert the new shared blue token.
+- Latest source head: `69615b0af14dcf86d0cbb6ef98649a58058c3d44`.
+- GitHub Actions CI run #384 passed TypeScript validation, regression tests and production build on the exact latest head. An earlier run caught a stale test assertion expecting the old orange focus colour; it was updated to assert the new shared blue token.
 - Vercel preview deployment attempt was cancelled by the existing Ignored Build Step (`exit 0`). No project setting was changed and no production deployment was created.
 - Desktop/mobile browser review and authenticated route visual acceptance remain pending because no preview deployment reached READY.
-- Backup workflow run #181 validated workflow scripts; encrypted backup/restore was skipped. No backup was created.
+- Backup workflow run #184 validated workflow scripts; encrypted backup/restore was skipped. No backup was created.
 - No production data, database, payment, email, invitation, secret or Vercel setting was changed.
+
+
+### Accessibility contrast checks
+
+The primary blue button uses dark text (`#071426`) on `#3984FF`, yielding approximately 5.20:1 contrast; hover blue `#5A98FF` yields approximately 6.48:1. Light-mode muted text `#5F6E82` on `#F4F7FB` yields approximately 4.84:1. Accent text and dark-mode muted text also exceed 4.5:1 against their respective base backgrounds. These calculations cover the documented token pairings, not every individual screen state; full rendered contrast review remains pending.

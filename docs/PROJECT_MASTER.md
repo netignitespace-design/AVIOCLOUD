@@ -2098,7 +2098,7 @@ The three active package names/prices match the owner's 21 November 2026 approva
 
 ## 25. Portal UX/UI redesign — Graphite Glass (25 November 2026)
 
-**Status: SOURCE IMPLEMENTED ON ISOLATED BRANCH; EXACT-HEAD CI #381 PASSED; PREVIEW BUILD BLOCKED BY THE EXISTING IGNORED BUILD STEP; BROWSER VISUAL ACCEPTANCE PENDING; NOT MERGED OR DEPLOYED.**
+**Status: SOURCE IMPLEMENTED ON ISOLATED BRANCH; EXACT-HEAD CI #384 PASSED; PREVIEW BUILD BLOCKED BY THE EXISTING IGNORED BUILD STEP; BROWSER VISUAL ACCEPTANCE PENDING; NOT MERGED OR DEPLOYED.**
 
 ### Owner-approved direction
 
@@ -2131,7 +2131,7 @@ The three active package names/prices match the owner's 21 November 2026 approva
 ### Source implementation on branch
 
 - Branch: `design/graphite-glass-portals`.
-- Initial implementation commit: `cddd9c8b69771ac4091243e4d2ac286f55327704`; latest source commit: `79afe7d66d80130204c23d491aef331672b8558c`.
+- Initial implementation commit: `cddd9c8b69771ac4091243e4d2ac286f55327704`; latest source commit: `69615b0af14dcf86d0cbb6ef98649a58058c3d44`.
 - Removed the SVG grain/noise overlay.
 - Added unified graphite/light palette, blue accent, glass material, shadow, focus, reduced-motion and browser fallback tokens.
 - Updated shared PortalChrome, Card, Button, FormControls, Modal, Tabs and Badge components.
@@ -2141,7 +2141,7 @@ The three active package names/prices match the owner's 21 November 2026 approva
 
 ### Remaining validation and release gates
 
-1. Exact-head CI #381 passed TypeScript validation, the full regression suite and production build on `79afe7d66d80130204c23d491aef331672b8558c`.
+1. Exact-head CI #384 passed TypeScript validation, the full regression suite and production build on `69615b0af14dcf86d0cbb6ef98649a58058c3d44`.
 2. Inspect generated CSS to confirm the Tailwind arbitrary-value classes compile and no portal focus states retain orange.
 3. Review every Admin, Client and Affiliate route at desktop, tablet and mobile sizes; check dense tables, charts, forms, modals, empty/loading/error states and navigation drawers.
 4. Verify dark and light contrast, keyboard focus, reduced-motion behaviour and backdrop-filter fallbacks.
@@ -2157,8 +2157,8 @@ This is a front-end-only design refresh. Do not change Supabase schema/data/RLS/
 
 - PR #67: https://github.com/netignitespace-design/AVIOCLOUD/pull/67 — open, ready for review, not merged.
 - Latest source head: `fee9281c250a87df9b826a75c91e2acda36f5a9b`; base `main`: `64d495c116afba0cc99fbe8451353bf45e3289ef`.
-- GitHub Actions CI run **#381** passed on the exact latest source head: TypeScript validation, regression tests and production build. CI run #380 caught one stale assertion expecting the previous orange password-focus colour; the test was updated to assert the approved shared blue token, and the complete suite then passed.
-- Backup workflow run **#181** validated workflow scripts; the encrypted backup/restore job was skipped. No backup was created.
+- GitHub Actions CI run **#384** passed on the exact latest source head: TypeScript validation, regression tests and production build. CI run #380 caught one stale assertion expecting the previous orange password-focus colour; the test was updated to assert the approved shared blue token, and the complete suite then passed.
+- Backup workflow run **#184** validated workflow scripts; the encrypted backup/restore job was skipped. No backup was created.
 - A Vercel preview deployment was requested for the exact branch head but was cancelled by the project's existing Ignored Build Step (`exit 0`). No Vercel setting was changed; Git auto-deploy remains disabled. No production deployment or alias change occurred.
 - Because no preview was built, visual browser acceptance of authenticated portal routes, desktop/tablet/mobile layouts and dark/light rendering remains pending. Do not bypass the ignored build step or change Vercel settings without separate approval.
 - No Supabase/database, authentication policy, payment, email, invitation, customer data, secret, backup or production deployment action was performed.
