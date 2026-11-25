@@ -634,3 +634,14 @@
 .avio-revision-item button { width: 100%; padding: 7px 9px; border: 1px solid #e1e6ed; border-radius: 6px; background: #f8fafc; color: #46566b; font-size: 10px; font-weight: 650; cursor: pointer; }
 .avio-revision-item button:hover:not(:disabled) { border-color: #f2a17f; color: #d95c2e; }
 .avio-revision-item button:disabled { cursor: not-allowed; opacity: .45; }
+
+/* Nested Puck layout primitives: containers, flex stacks and columns. */
+.avio-layout-container { width: 100%; min-width: 0; }
+.avio-layout-container__content { min-width: 0; }
+.avio-columns { width: 100%; min-width: 0; }
+.avio-column { min-width: 0; overflow-wrap: anywhere; }
+.avio-columns .avio-column > div { min-width: 0; }
+@media (max-width: 760px) {
+  .avio-columns { grid-template-columns: minmax(0, 1fr) !important; }
+  .avio-layout-container__content { flex-direction: column !important; grid-template-columns: minmax(0, 1fr) !important; }
+}
