@@ -19,6 +19,7 @@ import {
   Coins,
   CreditCard,
   Building2,
+  Settings,
   LogOut,
   Menu,
   ChevronDown,
@@ -28,7 +29,7 @@ import {
 
 interface AffiliateLayoutProps {
   children: ReactNode;
-  activeTab: 'overview' | 'referrals' | 'commissions' | 'payouts' | 'banking';
+  activeTab: 'overview' | 'referrals' | 'commissions' | 'payouts' | 'banking' | 'settings';
   pageTitle: string;
   pageSubtitle?: string;
   breadcrumb?: string;
@@ -120,6 +121,12 @@ export function AffiliateLayout({
             }}
           />
         ))}
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <PortalSidebarSectionLabel collapsed={collapsed}>Account</PortalSidebarSectionLabel>
+        <PortalNavItem icon={Settings} label="Settings" collapsed={collapsed}
+          active={activeTab === 'settings'} onClick={() => { onItemClick?.(); navigate('/affiliate/settings'); }} />
       </div>
 
       <div className="flex flex-col gap-1">
@@ -267,6 +274,11 @@ export function AffiliateLayout({
                   role="menu"
                   className={cn('absolute bottom-full mb-2 left-0 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-surface)] shadow-lg p-1 z-50 flex flex-col gap-0.5', sidebarCollapsed ? 'w-52' : 'w-full')}
                 >
+                  <button type="button" role="menuitem"
+                    onClick={() => { setUserMenuOpen(false); navigate('/affiliate/settings'); }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-left text-[var(--portal-text-secondary)] hover:text-[var(--portal-text)] hover:bg-[var(--portal-surface-subtle)] transition-colors cursor-pointer">
+                    <Settings className="w-3.5 h-3.5" aria-hidden="true" /><span>Account Settings</span>
+                  </button>
                   <button
                     type="button"
                     role="menuitem"

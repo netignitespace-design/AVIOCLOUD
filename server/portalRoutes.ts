@@ -3905,6 +3905,51 @@ portalRouter.post('/admin/settings/paystack/disconnect', requirePortalAuth, requ
 // --- AFFILIATE PORTAL CLIENT ENDPOINTS ---
 // ====================================================================
 
+
+export function normalizeAffiliateProfileUpdate(body: unknown): { updates?: { full_name?: string; phone?: string }; error?: string } {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: 'A valid profile update is required.' };
+  const input = body as Record<string, unknown>;
+  const allowed = new Set(['fullName', 'phone']);
+  if (Object.keys(input).some((key) => !allowed.has(key))) return { error: 'Only full name and phone number can be updated here.' };
+  const updates: { full_name?: string; phone?: string } = {};
+  if (Object.prototype.hasOwnProperty.call(input, 'fullName')) {
+    if (typeof input.fullName !== 'string' || !input.fullName.trim() || input.fullName.trim().length > 120) return { error: 'Enter a valid full name (maximum 120 characters).' };
+    updates.full_name = input.fullName.trim();
+  }
+  if (Object.prototype.hasOwnProperty.call(input, 'phone')) {
+    if (typeof input.phone !== 'string' || input.phone.trim().length > 40) return { error: 'Phone number must be 40 characters or fewer.' };
+    updates.phone = input.phone.trim();
+  }
+  if (Object.keys(updates).length === 0) return { error: 'Provide at least one profile field to update.' };
+  return { updates };
+}
+
+portalRouter.patch('/affiliates/profile', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const validation = normalizeAffiliateProfileUpdate(req.body);
+    if (!validation.updates) return res.status(400).json({ success: false, error: validation.error });
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return res.status(503).json({ success: false, error: 'Affiliate profile service is temporarily unavailable.' });
+    const affiliateId = getTargetAffiliateId(req.clientUser!);
+    const { data: affiliate, error } = await supabase.from('affiliates')
+      .update({ ...validation.updates, updated_at: new Date().toISOString() })
+      .eq('id', affiliateId)
+      .eq('user_id', req.clientUser!.authUserId)
+      .select('id, user_id, full_name, email, phone, referral_code, status, updated_at')
+      .maybeSingle();
+    if (error) throw error;
+    if (!affiliate) return res.status(404).json({ success: false, error: 'Affiliate profile not found.' });
+    return res.status(200).json({ success: true, affiliate: {
+      id: affiliate.id, userId: affiliate.user_id, fullName: affiliate.full_name,
+      email: affiliate.email, whatsapp: affiliate.phone || '', referralCode: affiliate.referral_code,
+      status: affiliate.status, updatedAt: affiliate.updated_at,
+    }});
+  } catch (err: any) {
+    console.error('Affiliate self-service profile update failed:', err?.message || err);
+    return res.status(500).json({ success: false, error: 'Unable to update your profile right now. Please try again.' });
+  }
+});
+
 // GET /api/portal/affiliates/me: Profile of authenticated affiliate
 portalRouter.get('/affiliates/me', requirePortalAuth, requireAffiliateAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
