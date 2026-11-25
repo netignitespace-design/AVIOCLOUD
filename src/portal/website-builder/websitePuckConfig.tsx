@@ -42,12 +42,12 @@ export const websitePuckConfig: Config = {
   categories: {
     pageStructure: {
       title: 'Page structure',
-      components: ['HeroSection', 'TextSection', 'FeatureGrid', 'Heading', 'Paragraph', 'Image', 'Spacer', 'Divider'],
+      components: ['HeroSection', 'TextSection', 'FeatureGrid', 'Heading', 'Paragraph', 'Image', 'ImageGallery', 'IconList', 'ProgressBar', 'Spacer', 'Divider'],
       defaultExpanded: true,
     },
     conversion: {
       title: 'Conversion',
-      components: ['CallToAction', 'ContactSection', 'Button', 'Testimonials', 'PricingTable', 'FaqSection', 'StatsBar', 'VideoEmbed'],
+      components: ['CallToAction', 'ContactSection', 'Button', 'Testimonials', 'PricingTable', 'FaqSection', 'StatsBar', 'SocialLinks', 'MapEmbed', 'VideoEmbed'],
       defaultExpanded: true,
     },
   },
@@ -248,6 +248,36 @@ export const websitePuckConfig: Config = {
       fields: { title: { type: 'text', label: 'Section heading' }, currency: { type: 'text', label: 'Currency symbol' }, items: { type: 'array', label: 'Plans', arrayFields: { name: { type: 'text', label: 'Plan name' }, price: { type: 'text', label: 'Price' }, period: { type: 'text', label: 'Billing period' }, description: { type: 'textarea', label: 'Description' }, features: { type: 'textarea', label: 'Features (one per line)' }, buttonLabel: { type: 'text', label: 'Button label' }, buttonUrl: { type: 'text', label: 'Button link' }, featured: { type: 'radio', label: 'Featured plan', options: [{ label: 'Yes', value: true }, { label: 'No', value: false }] } }, defaultItemProps: { name: 'Standard', price: '999', period: 'once-off', description: 'A clear package for growing businesses.', features: 'Feature one\nFeature two\nFeature three', buttonLabel: 'Get started', buttonUrl: '#contact', featured: false }, getItemSummary: (item) => item.name || 'Plan', min: 1, max: 4 } },
       defaultProps: { title: 'Simple, transparent pricing', currency: 'R', items: [{ name: 'Starter', price: '999', period: 'once-off', description: 'Everything you need to get started.', features: 'Responsive website\nContact form\nBasic SEO', buttonLabel: 'Choose starter', buttonUrl: '#contact', featured: false }, { name: 'Growth', price: '2499', period: 'once-off', description: 'More room to grow your business.', features: 'Everything in Starter\nMore pages\nAnalytics setup', buttonLabel: 'Choose growth', buttonUrl: '#contact', featured: true }] },
       render: (props: any) => <section className="bg-slate-50 px-8 py-16 sm:px-14"><div className="mx-auto max-w-6xl"><h2 className="text-center text-3xl font-semibold tracking-tight text-slate-950">{props.title}</h2><div className="mt-9 grid gap-5 md:grid-cols-2 lg:grid-cols-3">{props.items.map((item: { name: string; price: string; period: string; description: string; features: string; buttonLabel: string; buttonUrl: string; featured: boolean }, index: number) => <article key={index} className={`rounded-2xl border bg-white p-7 ${item.featured ? 'border-slate-900 shadow-lg' : 'border-slate-200'}`}><h3 className="text-lg font-semibold text-slate-950">{item.name}</h3><p className="mt-4 text-3xl font-semibold tracking-tight text-slate-950">{props.currency}{item.price}<span className="ml-1 text-xs font-normal text-slate-500">/ {item.period}</span></p><p className="mt-3 text-sm leading-6 text-slate-600">{item.description}</p><ul className="my-6 space-y-2 text-sm text-slate-700">{item.features.split('\n').filter(Boolean).map((feature: string, i: number) => <li key={i}>✓ {feature}</li>)}</ul><a href={item.buttonUrl || '#contact'} className="inline-flex w-full justify-center rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white no-underline">{item.buttonLabel}</a></article>)}</div></div></section>,
+    },
+    ImageGallery: {
+      label: 'Image gallery',
+      fields: { columns: { type: 'select', label: 'Columns', options: [{ label: '2 columns', value: '2' }, { label: '3 columns', value: '3' }, { label: '4 columns', value: '4' }] }, items: { type: 'array', label: 'Gallery images', arrayFields: { src: { type: 'text', label: 'Image URL' }, alt: { type: 'text', label: 'Alternative text' }, caption: { type: 'text', label: 'Caption' } }, defaultItemProps: { src: '', alt: '', caption: '' }, getItemSummary: (item) => item.caption || 'Gallery image', min: 1, max: 24 } },
+      defaultProps: { columns: '3', items: [{ src: 'https://images.unsplash.com/photo-1497366754035-f200968a6e72?w=900', alt: 'Workspace', caption: 'Our workspace' }, { src: 'https://images.unsplash.com/photo-1497366811353-6870744d04b2?w=900', alt: 'Meeting space', caption: 'Collaborative spaces' }, { src: 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=900', alt: 'Office interior', caption: 'Designed for focus' }] },
+      render: (props: any) => <section className="avio-gallery px-8 py-10 sm:px-14"><div className="mx-auto grid max-w-6xl gap-4" style={{ gridTemplateColumns: 'repeat(' + (props.columns || 3) + ', minmax(0, 1fr))' }}>{props.items.map((item: { src: string; alt: string; caption: string }, index: number) => <figure key={index} className="overflow-hidden rounded-xl bg-slate-100"><img src={item.src} alt={item.alt} loading="lazy" className="aspect-[4/3] h-auto w-full object-cover" />{item.caption && <figcaption className="px-3 py-2 text-xs text-slate-600">{item.caption}</figcaption>}</figure>)}</div></section>,
+    },
+    IconList: {
+      label: 'Icon / feature list',
+      fields: { title: { type: 'text', label: 'Heading' }, items: { type: 'array', label: 'List items', arrayFields: { icon: { type: 'text', label: 'Icon name' }, title: { type: 'text', label: 'Title' }, body: { type: 'textarea', label: 'Description' } }, defaultItemProps: { icon: 'check', title: 'A useful feature', body: 'Explain this benefit briefly.' }, getItemSummary: (item) => item.title || 'List item', min: 1, max: 16 } },
+      defaultProps: { title: 'What you can expect', items: [{ icon: 'check', title: 'Clear process', body: 'Know what happens at every stage.' }, { icon: 'shield-check', title: 'Reliable support', body: 'Get help when you need it.' }, { icon: 'sparkles', title: 'Thoughtful details', body: 'A considered experience from start to finish.' }] },
+      render: (props: any) => <section className="px-8 py-12 sm:px-14"><div className="mx-auto max-w-4xl"><h2 className="text-2xl font-semibold text-slate-950">{props.title}</h2><div className="mt-6 grid gap-5 sm:grid-cols-2">{props.items.map((item: { icon: string; title: string; body: string }, index: number) => <div key={index} className="flex gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-700">✓</span><div><h3 className="text-sm font-semibold text-slate-950">{item.title}</h3><p className="mt-1 text-sm leading-6 text-slate-600">{item.body}</p></div></div>)}</div></div></section>,
+    },
+    ProgressBar: {
+      label: 'Progress bar',
+      fields: { title: { type: 'text', label: 'Label' }, value: { type: 'number', label: 'Progress (%)', min: 0, max: 100 }, color: { type: 'text', label: 'Bar colour' } },
+      defaultProps: { title: 'Project completion', value: 75, color: '#f15a24' },
+      render: (props: any) => <section className="px-8 py-5 sm:px-14"><div className="mx-auto max-w-4xl"><div className="mb-2 flex justify-between gap-4 text-sm"><span className="font-medium text-slate-800">{props.title}</span><span className="tabular-nums text-slate-500">{props.value}%</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: String(Math.max(0, Math.min(100, props.value || 0))) + '%', background: props.color }} /></div></div></section>,
+    },
+    SocialLinks: {
+      label: 'Social links',
+      fields: { title: { type: 'text', label: 'Accessible label' }, items: { type: 'array', label: 'Social profiles', arrayFields: { network: { type: 'text', label: 'Network name' }, url: { type: 'text', label: 'Profile URL' } }, defaultItemProps: { network: 'Instagram', url: 'https://instagram.com/' }, getItemSummary: (item) => item.network || 'Social link', min: 1, max: 12 } },
+      defaultProps: { title: 'Follow us', items: [{ network: 'Instagram', url: 'https://instagram.com/' }, { network: 'Facebook', url: 'https://facebook.com/' }, { network: 'LinkedIn', url: 'https://linkedin.com/' }] },
+      render: (props: any) => <nav aria-label={props.title || 'Social links'} className="flex flex-wrap items-center gap-3 px-8 py-5 sm:px-14">{props.items.map((item: { network: string; url: string }, index: number) => <a key={index} href={item.url} target="_blank" rel="noreferrer" className="rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 no-underline hover:bg-slate-50">{item.network}</a>)}</nav>,
+    },
+    MapEmbed: {
+      label: 'Map embed',
+      fields: { title: { type: 'text', label: 'Map title' }, embedUrl: { type: 'text', label: 'Google Maps embed URL' }, height: { type: 'number', label: 'Height (px)', min: 180, max: 800 } },
+      defaultProps: { title: 'Find us', embedUrl: 'https://www.google.com/maps?q=Johannesburg&output=embed', height: 360 },
+      render: (props: any) => <section className="px-8 py-8 sm:px-14"><div className="mx-auto max-w-6xl overflow-hidden rounded-2xl bg-slate-100"><iframe title={props.title} src={props.embedUrl} loading="lazy" className="w-full border-0" style={{ height: String(props.height || 360) + 'px' }} referrerPolicy="no-referrer-when-downgrade" /></div></section>,
     },
     VideoEmbed: {
       label: 'Video embed',
