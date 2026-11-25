@@ -59,7 +59,7 @@ export function AffiliateSettingsView() {
       if (!response.ok || !result.success || !result.affiliate) throw new Error(result.error || 'Unable to save your profile.');
       const next = { ...profile, fullName: result.affiliate.fullName || '', whatsapp: result.affiliate.whatsapp || '' };
       setProfile(next); setFullName(next.fullName); setPhone(next.whatsapp);
-      await refreshUser(); setProfileSuccess('Your profile details have been updated.');
+      await refreshUser('affiliate'); setProfileSuccess('Your profile details have been updated.');
     } catch (error: any) { setProfileError(error.message || 'Unable to save your profile.'); }
     finally { setIsSaving(false); }
   };
