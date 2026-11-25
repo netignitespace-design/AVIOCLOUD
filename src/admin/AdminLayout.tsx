@@ -26,8 +26,8 @@ import {
   LogOut,
   Menu,
   ChevronDown,
-  PanelLeftClose,
-  PanelLeftOpen,
+  ChevronLeft,
+  ChevronRight,
   Share2,
   Clock,
   Bell,
@@ -72,7 +72,21 @@ export function AdminLayout({
   const { user, token, logout } = usePortalAuth();
   const { path, navigate } = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem('avio-portal-sidebar-collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('avio-portal-sidebar-collapsed', String(sidebarCollapsed));
+    } catch {
+      // Sidebar preference is optional when browser storage is unavailable.
+    }
+  }, [sidebarCollapsed]);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
@@ -205,11 +219,11 @@ export function AdminLayout({
     if (next) loadNotifications();
   };
 
-  const renderNavSections = (onItemClick?: () => void) => (
+  const renderNavSections = (onItemClick?: () => void, collapsed = sidebarCollapsed) => (
     <nav className="flex flex-col gap-5" aria-label="Admin portal navigation">
       {navSections.map((sec) => (
         <div key={sec.title} className="flex flex-col gap-1">
-          <PortalSidebarSectionLabel collapsed={sidebarCollapsed}>{sec.title}</PortalSidebarSectionLabel>
+          <PortalSidebarSectionLabel collapsed={collapsed}>{sec.title}</PortalSidebarSectionLabel>
           {sec.items.map((item) => {
             const isActive =
               activeTab === item.id || Boolean(item.aliases && item.aliases.includes(activeTab));
@@ -218,7 +232,7 @@ export function AdminLayout({
                 key={item.id}
                 icon={item.icon}
                 label={item.label}
-            collapsed={sidebarCollapsed}
+                collapsed={collapsed}
                 active={isActive}
                 onClick={() => {
                   onItemClick?.();
@@ -263,21 +277,31 @@ export function AdminLayout({
             </div>
           </div>
 
-          {/* Desktop Left Brand Lockup aligned to w-60 sidebar */}
-          <div className="hidden lg:flex w-60 shrink-0 h-full px-5 items-center justify-between border-r border-[var(--portal-border)] bg-[var(--portal-sidebar)]/60">
-            <div className="flex flex-col min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-sm tracking-tight text-[var(--portal-text)] whitespace-nowrap">
-                  AVIOCLOUD
-                </span>
-                <Badge tone="accent" size="sm">
-                  Admin
-                </Badge>
-              </div>
-            </div>
+          {/* Desktop brand lockup and hover-revealed sidebar control */}
+          <div className={cn(
+            'group relative hidden lg:flex shrink-0 h-full items-center border-r border-[var(--portal-border)] bg-[var(--portal-sidebar)]/60 transition-[width] duration-200 ease-out',
+            sidebarCollapsed ? 'w-[4.5rem] justify-center px-0' : 'w-60 px-5'
+          )}>
+            <span className={cn(
+              'font-bold tracking-tight text-[var(--portal-text)] whitespace-nowrap transition-[font-size] duration-200',
+              sidebarCollapsed ? 'text-lg' : 'text-sm'
+            )} aria-label={sidebarCollapsed ? 'AVIO CLOUD' : undefined}>
+              {sidebarCollapsed ? 'A' : 'AVIOCLOUD'}
+            </span>
+            {!sidebarCollapsed && <Badge tone="accent" size="sm">Admin</Badge>}
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((current) => !current)}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!sidebarCollapsed}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 h-6 w-6 inline-flex items-center justify-center rounded-md text-[var(--portal-text-muted)] opacity-0 transition-all duration-150 hover:bg-[var(--portal-surface-hover)] hover:text-[var(--portal-text)] group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--portal-accent)]"
+            >
+              {sidebarCollapsed ? <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" /> : <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />}
+            </button>
           </div>
 
-          {/* Desktop Breadcrumb + Right Controls */}
+          {/* Desktop page context + right controls */}
           <div className="flex-1 flex items-center justify-between px-4 lg:px-8 min-w-0">
             <div className="hidden lg:flex flex-col justify-center gap-0.5 min-w-0 flex-1 pr-4">
               <h1 className="text-sm font-semibold leading-tight text-[var(--portal-text)] truncate">{pageTitle}</h1>
@@ -384,18 +408,7 @@ export function AdminLayout({
         {/* Desktop Sticky Sidebar */}
         <PortalSidebar collapsed={sidebarCollapsed}>
           <div className="flex-1 px-3 py-5 overflow-y-auto">
-            <div className={cn('flex mb-4', sidebarCollapsed ? 'justify-center' : 'justify-end')}>
-              <button
-                type="button"
-                onClick={() => setSidebarCollapsed((current) => !current)}
-                aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                aria-pressed={sidebarCollapsed}
-                title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text-secondary)] hover:text-[var(--portal-text)] hover:border-[var(--portal-border-strong)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)]"
-              >
-                {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" aria-hidden="true" /> : <PanelLeftClose className="w-4 h-4" aria-hidden="true" />}
-              </button>
-            </div>{renderNavSections()}</div>
+{renderNavSections()}</div>
 
           {/* Sidebar Account Footer */}
           <div className="p-3 border-t border-[var(--portal-border)]">
@@ -510,7 +523,7 @@ export function AdminLayout({
             </div>
           }
         >
-          {renderNavSections(() => setMobileMenuOpen(false))}
+          {renderNavSections(() => setMobileMenuOpen(false), false)}
         </PortalMobileDrawer>
 
         {/* Main Viewport */}
