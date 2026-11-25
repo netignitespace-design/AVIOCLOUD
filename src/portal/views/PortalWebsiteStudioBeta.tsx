@@ -15,12 +15,13 @@ const usePuck = createUsePuck();
 type StudioTab = 'add' | 'layers' | 'pages' | 'assets';
 type InspectorTab = 'content' | 'style' | 'advanced';
 
-function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puck }) {
+function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, onCreatePage }: { Puck: typeof import('@puckeditor/core').Puck; pageTitle: string; pages: any[]; currentPageId: string; onSelectPage: (pageId: string) => void; onCreatePage: (title: string) => void }) {
   const [activeTab, setActiveTab] = useState<StudioTab>('add');
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('content');
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [newPageTitle, setNewPageTitle] = useState('');
   const selectedItem = usePuck((state) => state.selectedItem);
   const history = usePuck((state) => state.history);
   const selected = Boolean(selectedItem);
@@ -72,11 +73,21 @@ function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puc
               </>
             )}
             {activeTab === 'pages' && (
-              <div className="avio-panel-empty">
-                <LibraryBig />
-                <h3>Page management</h3>
-                <p>This workspace currently edits the Home page. Multi-page management is the next connected capability.</p>
-                <span className="avio-feature-state">HOME · CURRENT PAGE</span>
+              <div className="avio-pages-panel">
+                <p className="avio-panel-description">Manage the pages that make up this website.</p>
+                <form className="avio-new-page-form" onSubmit={(event) => { event.preventDefault(); const title = newPageTitle.trim(); if (title) { onCreatePage(title); setNewPageTitle(''); } }}>
+                  <input value={newPageTitle} onChange={(event) => setNewPageTitle(event.target.value)} placeholder="New page name" aria-label="New page name" maxLength={80} />
+                  <button type="submit" disabled={!newPageTitle.trim()} title="Add page"><Plus /></button>
+                </form>
+                <div className="avio-page-list">
+                  {pages.map((item) => (
+                    <button key={item.id} type="button" className={item.id === currentPageId ? 'is-active' : ''} onClick={() => onSelectPage(item.id)}>
+                      <span className="avio-page-list-icon"><LibraryBig /></span>
+                      <span className="avio-page-list-copy"><strong>{item.title}</strong><small>/{item.slug}</small></span>
+                      {item.is_homepage && <span className="avio-home-tag">HOME</span>}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             {activeTab === 'assets' && (
@@ -93,7 +104,7 @@ function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puc
 
       <main className="avio-canvas-column">
         <div className="avio-canvas-toolbar">
-          <div className="avio-canvas-page"><span className="avio-page-dot" /><span>Home</span><ChevronDown /></div>
+          <div className="avio-canvas-page"><span className="avio-page-dot" /><span>{pageTitle}</span><ChevronDown /></div>
           <div className="avio-canvas-hint">Select an element to edit its content</div>
           <div className="avio-history-controls" role="group" aria-label="Edit history">
             <button type="button" onClick={() => history.back()} disabled={!history.hasPast} title="Undo (Ctrl/Cmd + Z)" aria-label="Undo"><Undo2 /></button>
@@ -170,6 +181,7 @@ export function PortalWebsiteStudioBeta() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [site, setSite] = useState<any>(null);
+  const [pages, setPages] = useState<any[]>([]);
   const [page, setPage] = useState<any>(null);
   const [editorData, setEditorData] = useState<any>(initialWebsiteData);
   const [errorMessage, setErrorMessage] = useState('');
@@ -196,6 +208,7 @@ export function PortalWebsiteStudioBeta() {
             body: JSON.stringify({ title: 'Home', slug: 'home', data: initialWebsiteData }),
           });
           selectedPage = created.page;
+          setPages([created.page]);
         } else {
           const loaded = await websiteBuilderRequest<{ page: any }>('/website-builder/pages/' + selectedPage.id);
           selectedPage = loaded.page;
@@ -216,6 +229,47 @@ export function PortalWebsiteStudioBeta() {
     loadWorkspace();
     return () => { active = false; };
   }, []);
+
+  const selectPage = async (pageId: string) => {
+    if (hasChanges) {
+      setErrorMessage('Save your current page before switching to another page.');
+      return;
+    }
+    if (pageId === page?.id) return;
+    setErrorMessage('');
+    try {
+      const result = await websiteBuilderRequest<{ page: any }>('/website-builder/pages/' + pageId);
+      setPage(result.page);
+      setEditorData(result.page.draft_data || initialWebsiteData);
+      setHasChanges(false);
+      setSaveMessage('All changes saved');
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Unable to open this page.');
+    }
+  };
+
+  const createPage = async (title: string) => {
+    if (hasChanges) {
+      setErrorMessage('Save your current page before creating another page.');
+      return;
+    }
+    const slug = title.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!slug) return;
+    try {
+      setErrorMessage('');
+      const result = await websiteBuilderRequest<{ page: any }>('/website-builder/sites/' + site.id + '/pages', {
+        method: 'POST',
+        body: JSON.stringify({ title, slug, data: initialWebsiteData, sortOrder: pages.length }),
+      });
+      setPages((current) => [...current, result.page]);
+      setPage(result.page);
+      setEditorData(result.page.draft_data || initialWebsiteData);
+      setHasChanges(false);
+      setSaveMessage('New page created');
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Unable to create this page.');
+    }
+  };
 
   const createWebsite = async () => {
     setSaving(true);
@@ -302,7 +356,7 @@ export function PortalWebsiteStudioBeta() {
       {errorMessage && <div className="avio-studio-error-banner" role="alert">{errorMessage}</div>}
       <div className="avio-studio-editor-frame">
         <Puck key={page.id} config={websitePuckConfig} data={editorData} onChange={(data) => { setEditorData(data); setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'fluid', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
-          <StudioWorkspace Puck={Puck} />
+          <StudioWorkspace Puck={Puck} pageTitle={page.title} pages={pages} currentPageId={page.id} onSelectPage={selectPage} onCreatePage={createPage} />
         </Puck>
       </div>
     </section>
