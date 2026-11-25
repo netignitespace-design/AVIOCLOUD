@@ -228,78 +228,281 @@
 }
 
 
-/* AVIO native composition workspace */
+/* AVIO native composition workspace
+   The dock is ONE grid child containing the 54px tool rail and its panel.
+   Keep the canvas as the flexible centre column; never allocate a phantom
+   grid column for the nested panel. */
 .avio-workspace {
+  position: relative;
   display: grid;
-  grid-template-columns: 54px minmax(0, 1fr);
+  grid-template-columns: 298px minmax(0, 1fr);
   width: 100%;
   height: 100%;
+  min-width: 0;
   min-height: 0;
-  background: #eef1f5;
   overflow: hidden;
+  background: #eef1f5;
   transition: grid-template-columns 180ms ease;
 }
-.avio-workspace.has-inspector { grid-template-columns: 54px minmax(0, 1fr) 292px; }
-.avio-workspace:not(.is-left-collapsed) { grid-template-columns: 54px 244px minmax(0, 1fr); }
-.avio-workspace:not(.is-left-collapsed).has-inspector { grid-template-columns: 54px 244px minmax(0, 1fr) 292px; }
-.avio-left-dock { display: flex; min-width: 0; min-height: 0; background: #fff; border-right: 1px solid #e1e6ed; }
-.avio-tool-rail { display: flex; width: 54px; flex: 0 0 54px; flex-direction: column; align-items: center; gap: 5px; padding: 12px 6px; border-right: 1px solid #edf0f4; }
-.avio-tool-button { display: flex; width: 42px; min-height: 48px; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; border-radius: 9px; background: transparent; color: #8792a2; cursor: pointer; transition: background 140ms ease, color 140ms ease; }
+.avio-workspace.has-inspector {
+  grid-template-columns: 298px minmax(0, 1fr) 292px;
+}
+.avio-workspace.is-left-collapsed {
+  grid-template-columns: 54px minmax(0, 1fr);
+}
+.avio-workspace.is-left-collapsed.has-inspector {
+  grid-template-columns: 54px minmax(0, 1fr) 292px;
+}
+
+.avio-left-dock {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+  border-right: 1px solid #e1e6ed;
+}
+.avio-tool-rail {
+  display: flex;
+  width: 54px;
+  flex: 0 0 54px;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 6px;
+  border-right: 1px solid #edf0f4;
+}
+.avio-tool-button {
+  display: flex;
+  width: 42px;
+  min-height: 48px;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #8792a2;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
 .avio-tool-button svg { width: 17px; height: 17px; stroke-width: 1.8; }
 .avio-tool-button span { font-size: 9px; font-weight: 600; }
 .avio-tool-button:hover { background: #f4f6f9; color: #26364c; }
 .avio-tool-button.is-active { background: #fff1eb; color: #e65a25; }
 .avio-rail-spacer { flex: 1; }
 .avio-rail-collapse { min-height: 38px; }
-.avio-tool-panel { min-width: 0; width: 100%; padding: 18px 14px; overflow: auto; }
-.avio-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
-.avio-panel-heading h2 { margin: 3px 0 0; color: #1b2a3f; font-size: 15px; font-weight: 700; letter-spacing: -.025em; }
-.avio-panel-eyebrow { color: #9aa4b2; font-size: 9px; font-weight: 750; letter-spacing: .13em; }
-.avio-panel-description { margin: -5px 0 16px; color: #8591a1; font-size: 11px; line-height: 1.55; }
-.avio-icon-button { display: inline-flex; width: 30px; height: 30px; flex: 0 0 30px; align-items: center; justify-content: center; border: 0; border-radius: 7px; background: transparent; color: #8792a2; cursor: pointer; }
+.avio-tool-panel {
+  width: 244px;
+  min-width: 0;
+  flex: 1 1 0;
+  padding: 18px 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.avio-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.avio-panel-heading h2 {
+  margin: 3px 0 0;
+  color: #1b2a3f;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+.avio-panel-eyebrow {
+  color: #9aa4b2;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .13em;
+}
+.avio-panel-description {
+  margin: -5px 0 16px;
+  color: #8591a1;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.avio-icon-button {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #8792a2;
+  cursor: pointer;
+}
 .avio-icon-button:hover { background: #f1f4f8; color: #25364b; }
 .avio-icon-button svg { width: 16px; height: 16px; }
 .avio-puck-list { min-width: 0; }
-.avio-puck-list [class*="ComponentList"], .avio-puck-list [class*="componentList"] { width: 100%; }
+.avio-puck-list [class*="ComponentList"],
+.avio-puck-list [class*="componentList"] { width: 100%; }
 .avio-puck-list button { font-size: 11px; }
 .avio-outline { margin: 0 -6px; }
-.avio-canvas-column { display: flex; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; }
-.avio-canvas-toolbar { display: flex; min-height: 44px; flex: 0 0 44px; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; border-bottom: 1px solid #e1e6ed; background: #fff; }
-.avio-canvas-page { display: inline-flex; align-items: center; gap: 8px; color: #35445a; font-size: 11px; font-weight: 650; }
+
+.avio-canvas-column {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: #edf0f4;
+}
+.avio-canvas-toolbar {
+  display: flex;
+  min-height: 44px;
+  flex: 0 0 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid #e1e6ed;
+  background: #fff;
+}
+.avio-canvas-page {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #35445a;
+  font-size: 11px;
+  font-weight: 650;
+}
 .avio-canvas-page svg { width: 13px; height: 13px; color: #9aa4b2; }
 .avio-page-dot { width: 7px; height: 7px; border-radius: 50%; background: #f15a24; }
 .avio-canvas-hint { color: #a0a9b6; font-size: 10px; }
-.avio-preview-stage { min-width: 0; min-height: 0; flex: 1; overflow: hidden; background: #edf0f4; }
-.avio-preview-stage > div { height: 100%; min-height: 0; }
-.avio-inspector { min-width: 0; min-height: 0; padding: 18px 15px; overflow: auto; border-left: 1px solid #e1e6ed; background: #fff; }
+.avio-preview-stage {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  align-items: stretch;
+  justify-content: center;
+  overflow: auto;
+  background: #edf0f4;
+}
+.avio-preview-stage > div {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.avio-inspector {
+  min-width: 0;
+  min-height: 0;
+  padding: 18px 15px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-left: 1px solid #e1e6ed;
+  background: #fff;
+}
 .avio-inspector-heading { margin-bottom: 14px; }
-.avio-inspector-tabs { display: flex; gap: 3px; margin: 0 -3px 17px; padding: 3px; border-radius: 8px; background: #f3f5f8; }
-.avio-inspector-tabs button { flex: 1; padding: 7px 3px; border: 0; border-radius: 6px; background: transparent; color: #8792a2; font-size: 10px; font-weight: 650; text-transform: capitalize; cursor: pointer; }
-.avio-inspector-tabs button.is-active { background: #fff; color: #25364b; box-shadow: 0 1px 3px rgba(20,35,55,.09); }
-.avio-fields { min-width: 0; }
-.avio-fields > * { min-width: 0; }
+.avio-inspector-tabs {
+  display: flex;
+  gap: 3px;
+  margin: 0 -3px 17px;
+  padding: 3px;
+  border-radius: 8px;
+  background: #f3f5f8;
+}
+.avio-inspector-tabs button {
+  flex: 1;
+  padding: 7px 3px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #8792a2;
+  font-size: 10px;
+  font-weight: 650;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+.avio-inspector-tabs button.is-active {
+  background: #fff;
+  color: #25364b;
+  box-shadow: 0 1px 3px rgba(20,35,55,.09);
+}
+.avio-fields, .avio-fields > * { min-width: 0; }
 .avio-panel-empty { display: flex; flex-direction: column; align-items: flex-start; padding: 22px 5px; }
 .avio-panel-empty > svg { width: 22px; height: 22px; margin-bottom: 13px; color: #e86a3c; stroke-width: 1.6; }
 .avio-panel-empty h3 { margin: 0 0 6px; color: #34445a; font-size: 12px; font-weight: 700; }
 .avio-panel-empty p { margin: 0; color: #8994a3; font-size: 10px; line-height: 1.65; }
-.avio-feature-state { margin-top: 17px; padding: 5px 7px; border-radius: 5px; background: #f3f5f8; color: #8994a3; font-size: 8px; font-weight: 750; letter-spacing: .08em; }
+.avio-feature-state {
+  margin-top: 17px;
+  padding: 5px 7px;
+  border-radius: 5px;
+  background: #f3f5f8;
+  color: #8994a3;
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: .08em;
+}
 .avio-inspector-empty { padding-top: 30px; }
-.avio-workspace.is-left-collapsed:not(.has-inspector) { grid-template-columns: 54px minmax(0, 1fr); }
-.avio-workspace.is-left-collapsed.has-inspector { grid-template-columns: 54px minmax(0, 1fr) 292px; }
 
-@media (max-width: 1080px) {
-  .avio-workspace:not(.is-left-collapsed).has-inspector { grid-template-columns: 48px 205px minmax(0, 1fr) 260px; }
-  .avio-workspace:not(.is-left-collapsed) { grid-template-columns: 48px 205px minmax(0, 1fr); }
+/* Mid-sized screens retain both panels without squeezing the preview. */
+@media (max-width: 1080px) and (min-width: 761px) {
+  .avio-workspace { grid-template-columns: 253px minmax(0, 1fr); }
+  .avio-workspace.has-inspector { grid-template-columns: 253px minmax(0, 1fr) 260px; }
+  .avio-workspace.is-left-collapsed { grid-template-columns: 48px minmax(0, 1fr); }
+  .avio-workspace.is-left-collapsed.has-inspector { grid-template-columns: 48px minmax(0, 1fr) 260px; }
   .avio-tool-rail { width: 48px; flex-basis: 48px; }
+  .avio-tool-panel { width: 205px; }
   .avio-inspector { padding: 15px 12px; }
 }
+
+/* On narrow screens, both panels become intentional overlays/drawers.
+   The canvas keeps the available width instead of being squeezed between them. */
 @media (max-width: 760px) {
-  .avio-workspace, .avio-workspace.has-inspector, .avio-workspace:not(.is-left-collapsed), .avio-workspace:not(.is-left-collapsed).has-inspector { grid-template-columns: 46px minmax(0, 1fr); }
-  .avio-left-dock { position: relative; z-index: 5; }
-  .avio-tool-rail { width: 46px; flex-basis: 46px; padding-inline: 2px; }
+  .avio-workspace,
+  .avio-workspace.has-inspector,
+  .avio-workspace.is-left-collapsed,
+  .avio-workspace.is-left-collapsed.has-inspector {
+    grid-template-columns: 46px minmax(0, 1fr);
+  }
+  .avio-left-dock {
+    position: relative;
+    z-index: 5;
+    width: 46px;
+    overflow: visible;
+  }
+  .avio-tool-rail {
+    width: 46px;
+    flex-basis: 46px;
+    padding: 12px 2px;
+    background: #fff;
+  }
   .avio-tool-button { width: 40px; }
-  .avio-tool-panel { position: absolute; top: 0; bottom: 0; left: 46px; z-index: 6; width: min(260px, calc(100vw - 92px)); border-right: 1px solid #e1e6ed; box-shadow: 12px 0 28px rgba(20,35,55,.1); background: #fff; }
-  .avio-inspector { position: absolute; top: 106px; right: 0; bottom: 0; z-index: 7; width: min(300px, calc(100vw - 46px)); box-shadow: -12px 0 28px rgba(20,35,55,.1); }
+  .avio-tool-panel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 46px;
+    z-index: 6;
+    width: min(260px, calc(100vw - 92px));
+    flex: none;
+    border-right: 1px solid #e1e6ed;
+    background: #fff;
+    box-shadow: 12px 0 28px rgba(20,35,55,.1);
+  }
+  .avio-inspector {
+    position: absolute;
+    top: 44px;
+    right: 0;
+    bottom: 0;
+    z-index: 7;
+    width: min(310px, calc(100vw - 46px));
+    border-left: 1px solid #e1e6ed;
+    box-shadow: -12px 0 28px rgba(20,35,55,.1);
+  }
   .avio-canvas-hint { display: none; }
-  .avio-studio-toolbar { padding-inline: 10px; }
+  .avio-canvas-toolbar { padding-inline: 12px; }
 }
