@@ -172,8 +172,7 @@ export function resolvePortalDisplayName(
     : primaryRole === 'client' ? names.client
       : primaryRole === 'admin' ? names.admin
         : undefined;
-  return selectedName?.trim() || names.affiliate?.trim() || names.client?.trim() ||
-    names.admin?.trim() || names.fallback?.trim() || 'Account';
+  return selectedName?.trim() || names.fallback?.trim() || 'Account';
 }
 
 /**
