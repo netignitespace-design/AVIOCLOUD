@@ -1,4 +1,4 @@
-import type { Config } from '@puckeditor/core';
+import { FieldGroup, type Config } from '@puckeditor/core';
 
 type HeroProps = {
   eyebrow: string;
@@ -287,6 +287,103 @@ export const websitePuckConfig: Config = {
     },
   },
 };
+
+
+/**
+ * AVIO-wide design controls. Each widget keeps its own content fields while
+ * sharing consistent spacing, surface, border, and responsive visibility.
+ * This is stored in the Puck document, so drafts and revisions preserve it.
+ */
+const avioDesignFields = {
+  avioBackgroundColor: { type: 'text' as const, label: 'Background colour' },
+  avioTextColor: { type: 'text' as const, label: 'Text colour' },
+  avioPaddingTop: { type: 'number' as const, label: 'Top spacing (px)', min: 0, max: 240 },
+  avioPaddingBottom: { type: 'number' as const, label: 'Bottom spacing (px)', min: 0, max: 240 },
+  avioPaddingInline: { type: 'number' as const, label: 'Side spacing (px)', min: 0, max: 120 },
+  avioBorderRadius: { type: 'number' as const, label: 'Corner radius (px)', min: 0, max: 64 },
+  avioBorderColor: { type: 'text' as const, label: 'Border colour' },
+  avioBorderWidth: { type: 'number' as const, label: 'Border width (px)', min: 0, max: 12 },
+  avioAnchorId: { type: 'text' as const, label: 'HTML anchor ID' },
+  avioCustomClass: { type: 'text' as const, label: 'Custom CSS class' },
+  avioHideDesktop: { type: 'checkbox' as const, label: 'Hide on desktop' },
+  avioHideTablet: { type: 'checkbox' as const, label: 'Hide on tablet' },
+  avioHideMobile: { type: 'checkbox' as const, label: 'Hide on mobile' },
+};
+
+for (const component of Object.values(websitePuckConfig.components) as any[]) {
+  const originalFields = component.fields || {};
+  const originalRender = component.render;
+  const contentKeys = Object.keys(originalFields);
+  component.fields = { ...originalFields, ...avioDesignFields };
+  component.defaultProps = {
+    ...(component.defaultProps || {}),
+    avioBackgroundColor: '',
+    avioTextColor: '',
+    avioPaddingTop: 0,
+    avioPaddingBottom: 0,
+    avioPaddingInline: 0,
+    avioBorderRadius: 0,
+    avioBorderColor: '',
+    avioBorderWidth: 0,
+    avioAnchorId: '',
+    avioCustomClass: '',
+    avioHideDesktop: false,
+    avioHideTablet: false,
+    avioHideMobile: false,
+  };
+  component.renderFields = ({ fields }: { fields: Record<string, React.ReactNode> }) => (
+    <>
+      <FieldGroup label="Content">
+        {contentKeys.map((key) => <React.Fragment key={key}>{fields[key]}</React.Fragment>)}
+      </FieldGroup>
+      <FieldGroup label="Style">
+        {fields.avioBackgroundColor}
+        {fields.avioTextColor}
+        {fields.avioPaddingTop}
+        {fields.avioPaddingBottom}
+        {fields.avioPaddingInline}
+        {fields.avioBorderRadius}
+        {fields.avioBorderColor}
+        {fields.avioBorderWidth}
+      </FieldGroup>
+      <FieldGroup label="Advanced">
+        {fields.avioAnchorId}
+        {fields.avioCustomClass}
+        {fields.avioHideDesktop}
+        {fields.avioHideTablet}
+        {fields.avioHideMobile}
+      </FieldGroup>
+    </>
+  );
+  component.render = (props: any) => {
+    const {
+      avioBackgroundColor, avioTextColor, avioPaddingTop, avioPaddingBottom,
+      avioPaddingInline, avioBorderRadius, avioBorderColor, avioBorderWidth,
+      avioAnchorId, avioCustomClass, avioHideDesktop, avioHideTablet, avioHideMobile,
+      ...contentProps
+    } = props;
+    const classes = [
+      'avio-widget-shell',
+      avioHideDesktop ? 'avio-hide-desktop' : '',
+      avioHideTablet ? 'avio-hide-tablet' : '',
+      avioHideMobile ? 'avio-hide-mobile' : '',
+      typeof avioCustomClass === 'string' ? avioCustomClass : '',
+    ].filter(Boolean).join(' ');
+    const style: React.CSSProperties = {
+      backgroundColor: avioBackgroundColor || undefined,
+      color: avioTextColor || undefined,
+      paddingTop: Number(avioPaddingTop) > 0 ? Number(avioPaddingTop) : undefined,
+      paddingBottom: Number(avioPaddingBottom) > 0 ? Number(avioPaddingBottom) : undefined,
+      paddingLeft: Number(avioPaddingInline) > 0 ? Number(avioPaddingInline) : undefined,
+      paddingRight: Number(avioPaddingInline) > 0 ? Number(avioPaddingInline) : undefined,
+      borderRadius: Number(avioBorderRadius) > 0 ? Number(avioBorderRadius) : undefined,
+      borderColor: avioBorderColor || undefined,
+      borderWidth: Number(avioBorderWidth) > 0 ? Number(avioBorderWidth) : undefined,
+      borderStyle: Number(avioBorderWidth) > 0 ? 'solid' : undefined,
+    };
+    return <div id={typeof avioAnchorId === 'string' ? avioAnchorId || undefined : undefined} className={classes} style={style}>{originalRender(contentProps)}</div>;
+  };
+}
 
 export const initialWebsiteData = {
   root: { props: {} },
