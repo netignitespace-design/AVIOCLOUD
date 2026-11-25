@@ -1,5 +1,5 @@
-import React, { Suspense, lazy, useState } from 'react';
-import { createUsePuck } from '@puckeditor/core';
+import React, { useState } from 'react';
+import { Puck, createUsePuck } from '@puckeditor/core';
 import {
   ArrowLeft, ChevronDown, Cloud, Layers3, LibraryBig, PanelLeftClose,
   PanelRightClose, Plus, Save, UploadCloud, WandSparkles,
@@ -8,11 +8,6 @@ import { useRouter } from '../../router/RouterContext';
 import { Badge, Button, PortalLoadingScreen } from '../../components/portal-ui';
 import { initialWebsiteData, websitePuckConfig } from '../website-builder/websitePuckConfig';
 import './website-studio.css';
-
-const PuckEditor = lazy(async () => {
-  const module = await import('@puckeditor/core');
-  return { default: module.Puck };
-});
 
 const usePuck = createUsePuck();
 
@@ -153,11 +148,9 @@ export function PortalWebsiteStudioBeta() {
         </div>
       </header>
       <div className="avio-studio-editor-frame">
-        <Suspense fallback={<div className="avio-studio-loading"><PortalLoadingScreen label="Loading Website Studio..." fullScreen={false} /></div>}>
-          <PuckEditor config={websitePuckConfig} data={initialWebsiteData} onChange={() => setHasChanges(true)} headerTitle=" " height="100%" viewports={[{ width: 1440, height: 900, label: 'Desktop' }, { width: 768, height: 1024, label: 'Tablet' }, { width: 390, height: 844, label: 'Mobile' }]}>
-            <StudioWorkspace Puck={PuckEditor as unknown as typeof import('@puckeditor/core').Puck} />
-          </PuckEditor>
-        </Suspense>
+        <Puck config={websitePuckConfig} data={initialWebsiteData} onChange={() => setHasChanges(true)} headerTitle=" " height="100%" viewports={[{ width: 1440, height: 900, label: 'Desktop' }, { width: 768, height: 1024, label: 'Tablet' }, { width: 390, height: 844, label: 'Mobile' }]}>
+          <StudioWorkspace Puck={Puck} />
+        </Puck>
       </div>
     </section>
   );
