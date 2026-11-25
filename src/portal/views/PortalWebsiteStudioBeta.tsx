@@ -1,18 +1,18 @@
 import React, { useState } from 'react';
 import { Puck, createUsePuck } from '@puckeditor/core';
 import {
-  ArrowLeft, ChevronDown, Cloud, Layers3, LibraryBig, PanelLeftClose, History,
+  ArrowLeft, ChevronDown, Cloud, Layers3, LibraryBig, PanelLeftClose, History, LayoutTemplate,
   PanelRightClose, Plus, Save, UploadCloud, WandSparkles, Monitor, Tablet, Smartphone, Undo2, Redo2,
 } from 'lucide-react';
 import { useRouter } from '../../router/RouterContext';
 import { Badge, Button, PortalLoadingScreen } from '../../components/portal-ui';
-import { initialWebsiteData, websitePuckConfig } from '../website-builder/websitePuckConfig';
+import { initialWebsiteData, websitePuckConfig, websitePageTemplates } from '../website-builder/websitePuckConfig';
 import { supabase } from '../../lib/supabase';
 import './website-studio.css';
 
 const usePuck = createUsePuck();
 
-type StudioTab = 'add' | 'layers' | 'pages' | 'assets' | 'history';
+type StudioTab = 'add' | 'layers' | 'pages' | 'assets' | 'history' | 'templates';
 
 function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, onCreatePage, revisions, onLoadHistory, onRestoreRevision, loadingHistory, canRestoreHistory }: { Puck: typeof import('@puckeditor/core').Puck; pageTitle: string; pages: any[]; currentPageId: string; onSelectPage: (pageId: string) => void; onCreatePage: (title: string) => void; revisions: any[]; onLoadHistory: () => void; onRestoreRevision: (revision: number) => void; loadingHistory: boolean; canRestoreHistory: boolean }) {
   const [activeTab, setActiveTab] = useState<StudioTab>('add');
@@ -22,6 +22,7 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
   const [newPageTitle, setNewPageTitle] = useState('');
   const selectedItem = usePuck((state) => state.selectedItem);
   const history = usePuck((state) => state.history);
+  const dispatch = usePuck((state) => state.dispatch);
   const selected = Boolean(selectedItem);
 
   React.useEffect(() => {
@@ -35,6 +36,7 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
     { id: 'pages', label: 'Pages', icon: <LibraryBig /> },
     { id: 'assets', label: 'Assets', icon: <WandSparkles /> },
     { id: 'history', label: 'History', icon: <History /> },
+    { id: 'templates', label: 'Templates', icon: <LayoutTemplate /> },
   ];
 
   return (
@@ -95,6 +97,22 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
                 <h3>Media library</h3>
                 <p>Images and files will appear here when the AVIO asset library is connected. For now, use the media fields in the inspector where available.</p>
                 <span className="avio-feature-state">ASSET LIBRARY NOT CONNECTED</span>
+              </div>
+            )}
+            {activeTab === 'templates' && (
+              <div className="avio-template-panel">
+                <p className="avio-panel-description">Start with a professionally structured page. Applying a template replaces the current page content; you can undo the change or save it as a new revision.</p>
+                {websitePageTemplates.map((template) => (
+                  <article key={template.id} className="avio-template-card">
+                    <div className="avio-template-card__preview"><LayoutTemplate /></div>
+                    <div className="avio-template-card__copy"><h3>{template.name}</h3><p>{template.description}</p></div>
+                    <button type="button" onClick={() => {
+                      if (window.confirm('Replace the current page with the ' + template.name + ' template? You can undo this change before saving.')) {
+                        dispatch({ type: 'setData', data: template.data as any });
+                      }
+                    }}>Use template</button>
+                  </article>
+                ))}
               </div>
             )}
             {activeTab === 'history' && (
