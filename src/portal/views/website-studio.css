@@ -690,3 +690,15 @@
   .avio-site-footer__links { gap: 14px 18px; }
   .avio-site-footer__bottom { margin-top: 25px; }
 }
+
+.avio-zoom-controls { display: inline-flex; height: 32px; align-items: center; gap: 2px; padding: 2px; border: 1px solid #e5e9ef; border-radius: 8px; background: #f7f8fa; }
+.avio-zoom-controls button { display: inline-flex; width: 27px; height: 26px; align-items: center; justify-content: center; border: 0; border-radius: 5px; background: transparent; color: #8792a2; cursor: pointer; }
+.avio-zoom-controls button:hover:not(:disabled) { background: #eef1f5; color: #27384e; }
+.avio-zoom-controls button:disabled { opacity: .35; cursor: not-allowed; }
+.avio-zoom-controls button svg { width: 14px; height: 14px; stroke-width: 1.8; }
+.avio-zoom-controls .avio-zoom-value { width: 42px; color: #536176; font-size: 9px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.avio-preview-frame { transform-origin: top center; }
+.avio-preview-stage { scroll-behavior: smooth; }
+@media (max-width: 760px) {
+  .avio-zoom-controls { display: none; }
+}
