@@ -42,12 +42,12 @@ export const websitePuckConfig: Config = {
   categories: {
     pageStructure: {
       title: 'Page structure',
-      components: ['HeroSection', 'TextSection'],
+      components: ['HeroSection', 'TextSection', 'Heading', 'Paragraph', 'Image', 'Spacer', 'Divider'],
       defaultExpanded: true,
     },
     conversion: {
       title: 'Conversion',
-      components: ['FeatureGrid', 'CallToAction', 'ContactSection'],
+      components: ['FeatureGrid', 'CallToAction', 'ContactSection', 'Button', 'Testimonials', 'PricingTable', 'FaqSection', 'StatsBar', 'VideoEmbed'],
       defaultExpanded: true,
     },
   },
@@ -183,6 +183,73 @@ export const websitePuckConfig: Config = {
           </div>
         </section>
       ),
+    },
+
+    Heading: {
+      label: 'Heading',
+      fields: { text: { type: 'textarea', label: 'Heading text' }, level: { type: 'select', label: 'HTML tag', options: [{ label: 'H1', value: 'h1' }, { label: 'H2', value: 'h2' }, { label: 'H3', value: 'h3' }, { label: 'H4', value: 'h4' }] }, align: { type: 'radio', label: 'Alignment', options: [{ label: 'Left', value: 'left' }, { label: 'Centre', value: 'center' }, { label: 'Right', value: 'right' }] }, color: { type: 'text', label: 'Text colour' } },
+      defaultProps: { text: 'Your heading goes here', level: 'h2', align: 'left', color: '#0f172a' },
+      render: (props) => { const Tag = props.level as 'h1' | 'h2' | 'h3' | 'h4'; return <div className="px-8 py-3 sm:px-14" style={{ textAlign: props.align as any, color: props.color }}><Tag className="text-3xl font-semibold tracking-tight">{props.text}</Tag></div>; },
+    },
+    Paragraph: {
+      label: 'Text editor',
+      fields: { text: { type: 'textarea', label: 'Text' }, align: { type: 'radio', label: 'Alignment', options: [{ label: 'Left', value: 'left' }, { label: 'Centre', value: 'center' }, { label: 'Right', value: 'right' }] }, color: { type: 'text', label: 'Text colour' } },
+      defaultProps: { text: 'Write your paragraph here. Explain your offer clearly and make it easy for visitors to understand what to do next.', align: 'left', color: '#475569' },
+      render: (props) => <div className="px-8 py-3 sm:px-14"><p className="whitespace-pre-line text-base leading-8" style={{ textAlign: props.align as any, color: props.color }}>{props.text}</p></div>,
+    },
+    Button: {
+      label: 'Button',
+      fields: { label: { type: 'text', label: 'Button label' }, url: { type: 'text', label: 'Link URL' }, style: { type: 'select', label: 'Style', options: [{ label: 'Solid', value: 'solid' }, { label: 'Outline', value: 'outline' }, { label: 'Text', value: 'text' }] }, align: { type: 'radio', label: 'Alignment', options: [{ label: 'Left', value: 'left' }, { label: 'Centre', value: 'center' }, { label: 'Right', value: 'right' }] } },
+      defaultProps: { label: 'Learn more', url: '#', style: 'solid', align: 'left' },
+      render: (props) => <div className="px-8 py-3 sm:px-14" style={{ textAlign: props.align as any }}><a href={props.url || '#'} className={`inline-flex rounded-full px-6 py-3 text-sm font-semibold no-underline ${props.style === 'outline' ? 'border border-slate-400 text-slate-900' : props.style === 'text' ? 'text-slate-900 underline underline-offset-4' : 'bg-slate-950 text-white'}`}>{props.label}</a></div>,
+    },
+    Image: {
+      label: 'Image',
+      fields: { src: { type: 'text', label: 'Image URL' }, alt: { type: 'text', label: 'Alternative text' }, caption: { type: 'text', label: 'Caption' }, width: { type: 'select', label: 'Image width', options: [{ label: 'Small', value: '50%' }, { label: 'Medium', value: '75%' }, { label: 'Full', value: '100%' }] } },
+      defaultProps: { src: 'https://images.unsplash.com/photo-1497366754035-f200968a6e72?w=1400', alt: 'Modern workspace', caption: '', width: '100%' },
+      render: (props) => <figure className="px-8 py-5 sm:px-14"><img src={props.src} alt={props.alt} loading="lazy" className="mx-auto h-auto rounded-2xl object-cover" style={{ width: props.width, maxWidth: '100%' }} />{props.caption && <figcaption className="mt-3 text-center text-xs text-slate-500">{props.caption}</figcaption>}</figure>,
+    },
+    Spacer: {
+      label: 'Spacer',
+      fields: { height: { type: 'number', label: 'Height (px)', min: 0, max: 400 } },
+      defaultProps: { height: 48 },
+      render: (props) => <div aria-hidden="true" style={{ height: `${props.height}px` }} />,
+    },
+    Divider: {
+      label: 'Divider',
+      fields: { width: { type: 'select', label: 'Width', options: [{ label: 'Narrow', value: '35%' }, { label: 'Half', value: '50%' }, { label: 'Full', value: '100%' }] }, color: { type: 'text', label: 'Colour' }, thickness: { type: 'number', label: 'Thickness (px)', min: 1, max: 12 } },
+      defaultProps: { width: '100%', color: '#e2e8f0', thickness: 1 },
+      render: (props) => <div className="px-8 py-4 sm:px-14"><hr className="mx-auto border-0" style={{ width: props.width, height: props.thickness, background: props.color }} /></div>,
+    },
+    StatsBar: {
+      label: 'Statistics',
+      fields: { items: { type: 'array', label: 'Statistics', arrayFields: { value: { type: 'text', label: 'Value' }, label: { type: 'text', label: 'Label' } }, defaultItemProps: { value: '100+', label: 'Happy clients' }, getItemSummary: (item) => item.label || 'Statistic', min: 1, max: 6 } },
+      defaultProps: { items: [{ value: '10+', label: 'Years experience' }, { value: '250+', label: 'Projects delivered' }, { value: '98%', label: 'Client satisfaction' }] },
+      render: (props) => <section className="grid grid-cols-2 gap-6 bg-slate-950 px-8 py-12 text-center text-white sm:grid-cols-3 sm:px-14">{props.items.map((item, index) => <div key={index}><p className="text-3xl font-semibold tracking-tight">{item.value}</p><p className="mt-2 text-xs text-slate-300">{item.label}</p></div>)}</section>,
+    },
+    Testimonials: {
+      label: 'Testimonials',
+      fields: { title: { type: 'text', label: 'Section heading' }, items: { type: 'array', label: 'Testimonials', arrayFields: { quote: { type: 'textarea', label: 'Quote' }, name: { type: 'text', label: 'Name' }, role: { type: 'text', label: 'Role / company' } }, defaultItemProps: { quote: 'The team made the whole process simple and delivered exactly what we needed.', name: 'Client name', role: 'Company' }, getItemSummary: (item) => item.name || 'Testimonial', min: 1, max: 9 } },
+      defaultProps: { title: 'What our clients say', items: [{ quote: 'The team made the whole process simple and delivered exactly what we needed.', name: 'Client name', role: 'Company' }, { quote: 'Professional, responsive and thoughtful from start to finish.', name: 'Client name', role: 'Company' }] },
+      render: (props) => <section className="bg-slate-50 px-8 py-16 sm:px-14"><div className="mx-auto max-w-6xl"><h2 className="text-3xl font-semibold tracking-tight text-slate-950">{props.title}</h2><div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">{props.items.map((item, index) => <figure key={index} className="rounded-2xl border border-slate-200 bg-white p-6"><blockquote className="text-sm leading-7 text-slate-700">“{item.quote}”</blockquote><figcaption className="mt-6"><p className="text-sm font-semibold text-slate-950">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.role}</p></figcaption></figure>)}</div></div></section>,
+    },
+    FaqSection: {
+      label: 'FAQ accordion',
+      fields: { title: { type: 'text', label: 'Section heading' }, items: { type: 'array', label: 'Questions', arrayFields: { question: { type: 'text', label: 'Question' }, answer: { type: 'textarea', label: 'Answer' } }, defaultItemProps: { question: 'How does it work?', answer: 'Add a clear answer to this frequently asked question.' }, getItemSummary: (item) => item.question || 'Question', min: 1, max: 20 } },
+      defaultProps: { title: 'Frequently asked questions', items: [{ question: 'How do I get started?', answer: 'Contact our team and we will guide you through the next steps.' }, { question: 'How long does a project take?', answer: 'Timing depends on the scope and requirements of your project.' }] },
+      render: (props) => <section className="px-8 py-16 sm:px-14"><div className="mx-auto max-w-4xl"><h2 className="text-3xl font-semibold tracking-tight text-slate-950">{props.title}</h2><div className="mt-7 divide-y divide-slate-200 border-y border-slate-200">{props.items.map((item, index) => <details key={index} className="py-5"><summary className="cursor-pointer text-sm font-semibold text-slate-900">{item.question}</summary><p className="mt-3 text-sm leading-7 text-slate-600">{item.answer}</p></details>)}</div></div></section>,
+    },
+    PricingTable: {
+      label: 'Pricing table',
+      fields: { title: { type: 'text', label: 'Section heading' }, currency: { type: 'text', label: 'Currency symbol' }, items: { type: 'array', label: 'Plans', arrayFields: { name: { type: 'text', label: 'Plan name' }, price: { type: 'text', label: 'Price' }, period: { type: 'text', label: 'Billing period' }, description: { type: 'textarea', label: 'Description' }, features: { type: 'textarea', label: 'Features (one per line)' }, buttonLabel: { type: 'text', label: 'Button label' }, buttonUrl: { type: 'text', label: 'Button link' }, featured: { type: 'radio', label: 'Featured plan', options: [{ label: 'Yes', value: true }, { label: 'No', value: false }] } }, defaultItemProps: { name: 'Standard', price: '999', period: 'once-off', description: 'A clear package for growing businesses.', features: 'Feature one\nFeature two\nFeature three', buttonLabel: 'Get started', buttonUrl: '#contact', featured: false }, getItemSummary: (item) => item.name || 'Plan', min: 1, max: 4 } },
+      defaultProps: { title: 'Simple, transparent pricing', currency: 'R', items: [{ name: 'Starter', price: '999', period: 'once-off', description: 'Everything you need to get started.', features: 'Responsive website\nContact form\nBasic SEO', buttonLabel: 'Choose starter', buttonUrl: '#contact', featured: false }, { name: 'Growth', price: '2499', period: 'once-off', description: 'More room to grow your business.', features: 'Everything in Starter\nMore pages\nAnalytics setup', buttonLabel: 'Choose growth', buttonUrl: '#contact', featured: true }] },
+      render: (props) => <section className="bg-slate-50 px-8 py-16 sm:px-14"><div className="mx-auto max-w-6xl"><h2 className="text-center text-3xl font-semibold tracking-tight text-slate-950">{props.title}</h2><div className="mt-9 grid gap-5 md:grid-cols-2 lg:grid-cols-3">{props.items.map((item, index) => <article key={index} className={`rounded-2xl border bg-white p-7 ${item.featured ? 'border-slate-900 shadow-lg' : 'border-slate-200'}`}><h3 className="text-lg font-semibold text-slate-950">{item.name}</h3><p className="mt-4 text-3xl font-semibold tracking-tight text-slate-950">{props.currency}{item.price}<span className="ml-1 text-xs font-normal text-slate-500">/ {item.period}</span></p><p className="mt-3 text-sm leading-6 text-slate-600">{item.description}</p><ul className="my-6 space-y-2 text-sm text-slate-700">{item.features.split('\n').filter(Boolean).map((feature, i) => <li key={i}>✓ {feature}</li>)}</ul><a href={item.buttonUrl || '#contact'} className="inline-flex w-full justify-center rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white no-underline">{item.buttonLabel}</a></article>)}</div></div></section>,
+    },
+    VideoEmbed: {
+      label: 'Video embed',
+      fields: { url: { type: 'text', label: 'YouTube / Vimeo embed URL' }, title: { type: 'text', label: 'Video title' } },
+      defaultProps: { url: 'https://www.youtube.com/embed/dQw4w9WgXcQ', title: 'Business introduction video' },
+      render: (props) => <section className="px-8 py-8 sm:px-14"><div className="mx-auto max-w-5xl"><div className="aspect-video overflow-hidden rounded-2xl bg-slate-100"><iframe src={props.url} title={props.title} loading="lazy" className="h-full w-full border-0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div></div></section>,
     },
   },
 };
