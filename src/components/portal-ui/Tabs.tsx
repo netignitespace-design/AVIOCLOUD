@@ -48,7 +48,7 @@ export function Tabs<T extends string>({
               onClick={() => onChange(item.id)}
               className={cn(
                 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer',
-                'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF5A1F]',
+                'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--portal-accent)]',
                 'disabled:opacity-45 disabled:cursor-not-allowed',
                 isActive
                   ? 'bg-[var(--portal-surface)] text-[var(--portal-text)] font-semibold border border-[var(--portal-border)]'
@@ -97,10 +97,10 @@ export function Tabs<T extends string>({
             onClick={() => onChange(item.id)}
             className={cn(
               'relative inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 -mb-px transition-colors duration-150 cursor-pointer',
-              'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#FF5A1F]',
+              'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--portal-accent)]',
               'disabled:opacity-45 disabled:cursor-not-allowed',
               isActive
-                ? 'border-[#FF5A1F] text-[var(--portal-text)] font-semibold'
+                ? 'border-[var(--portal-accent)] text-[var(--portal-text)] font-semibold'
                 : 'border-transparent text-[var(--portal-text-secondary)] hover:text-[var(--portal-text)] hover:border-[var(--portal-border-strong)]'
             )}
           >

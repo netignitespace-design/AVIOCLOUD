@@ -203,7 +203,7 @@ export function PortalLayout({
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] hover:border-[var(--portal-border-strong)] transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]"
+              className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] hover:border-[var(--portal-border-strong)] transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)]"
             >
               <Menu className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -258,12 +258,12 @@ export function PortalLayout({
                     'relative h-9 w-9 inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer',
                     'bg-[var(--portal-surface)] border-[var(--portal-border)] text-[var(--portal-text-secondary)]',
                     'hover:text-[var(--portal-text)] hover:border-[var(--portal-border-strong)] hover:bg-[var(--portal-surface-hover)]',
-                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]'
+                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)]'
                   )}
                 >
                   <Bell className="w-4 h-4" aria-hidden="true" />
                   {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-md bg-[#FF5A1F] text-white text-[10px] font-mono font-semibold flex items-center justify-center tabular-nums">
+                    <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-md bg-[var(--portal-accent)] text-white text-[10px] font-mono font-semibold flex items-center justify-center tabular-nums">
                       {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
@@ -310,7 +310,7 @@ export function PortalLayout({
                               </span>
                               {!notif.read && (
                                 <span
-                                  className="w-1.5 h-1.5 rounded-xs bg-[#FF5A1F] shrink-0"
+                                  className="w-1.5 h-1.5 rounded-xs bg-[var(--portal-accent)] shrink-0"
                                   aria-label="Unread"
                                 />
                               )}
@@ -352,7 +352,7 @@ export function PortalLayout({
                 className={cn(
                   'w-full flex items-center justify-between gap-2 p-2 rounded-lg border transition-colors cursor-pointer text-left',
                   'bg-[var(--portal-surface)] border-[var(--portal-border)] hover:border-[var(--portal-border-strong)]',
-                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]'
+                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)]'
                 )}
               >
                 <div className="flex items-center gap-2.5 min-w-0">

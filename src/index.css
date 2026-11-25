@@ -687,6 +687,7 @@ select:focus-visible {
 
 .portal-root {
   background-color: var(--portal-bg);
+  background-image: radial-gradient(ellipse at 82% 0%, rgba(57, 132, 255, 0.055), transparent 36%);
   color: var(--portal-text);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }

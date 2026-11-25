@@ -52,7 +52,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-[2px] overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/55 backdrop-blur-[5px] overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -63,7 +63,7 @@ export function Modal({
       <div
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          'w-full rounded-2xl border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] shadow-xl overflow-hidden my-auto flex flex-col max-h-[90vh]',
+          'w-full rounded-2xl border border-[var(--portal-border)] bg-[var(--portal-surface)] portal-glass-panel text-[var(--portal-text)] shadow-xl overflow-hidden my-auto flex flex-col max-h-[90vh]',
           SIZE_CLASSES[size],
           className
         )}

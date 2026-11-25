@@ -38,7 +38,7 @@ export function PortalTopBar({
     <header
       className={cn(
         'sticky top-0 z-30 border-b border-[var(--portal-border)] backdrop-blur-md transition-colors',
-        'bg-[var(--portal-header)]',
+        'bg-[var(--portal-header)] portal-glass-header',
         className
       )}
     >
@@ -57,7 +57,7 @@ export function PortalSidebar({
   return (
     <aside
       className={cn(
-        'hidden lg:flex flex-col w-60 shrink-0 border-r border-[var(--portal-border)] bg-[var(--portal-sidebar)] sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto select-none transition-colors',
+        'hidden lg:flex flex-col w-60 shrink-0 border-r border-[var(--portal-border)] bg-[var(--portal-sidebar)] portal-glass-sidebar sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto select-none transition-colors',
         className
       )}
     >
@@ -90,16 +90,16 @@ export function PortalNavItem({
       aria-current={active ? 'page' : undefined}
       className={cn(
         'relative w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors duration-150 cursor-pointer text-left',
-        'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#FF5A1F]',
+        'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--portal-accent)]',
         active
-          ? 'bg-[var(--portal-surface)] text-[var(--portal-text)] font-semibold border border-[var(--portal-border)]'
+          ? 'bg-[var(--portal-accent-soft)] text-[var(--portal-accent-text)] font-semibold border border-[var(--portal-accent-border)] shadow-sm'
           : 'text-[var(--portal-text-secondary)] hover:text-[var(--portal-text)] hover:bg-[var(--portal-surface)]/60 border border-transparent font-medium',
         className
       )}
     >
       {active && (
         <span
-          className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-r bg-[#FF5A1F]"
+          className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-r bg-[var(--portal-accent)]"
           aria-hidden="true"
         />
       )}
@@ -107,7 +107,7 @@ export function PortalNavItem({
         <Icon
           className={cn(
             'w-4 h-4 shrink-0',
-            active ? 'text-[var(--portal-text)]' : 'text-[var(--portal-text-muted)]'
+            active ? 'text-[var(--portal-accent-text)]' : 'text-[var(--portal-text-muted)]'
           )}
         />
         <span className="truncate">{label}</span>
@@ -196,7 +196,7 @@ export function PortalMobileDrawer({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative w-[264px] max-w-[82vw] border-r border-[var(--portal-border)] bg-[var(--portal-sidebar)] text-[var(--portal-text)] h-full flex flex-col p-4 z-10">
+      <div className="relative w-[264px] max-w-[82vw] border-r border-[var(--portal-border)] bg-[var(--portal-sidebar)] portal-glass-sidebar text-[var(--portal-text)] h-full flex flex-col p-4 z-10">
         <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-[var(--portal-border)]">
           <div className="min-w-0 flex items-center gap-2">{header}</div>
           <button

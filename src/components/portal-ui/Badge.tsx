@@ -31,7 +31,7 @@ const DOT_CLASSES: Record<BadgeTone, string> = {
   warning: 'bg-amber-500',
   danger: 'bg-rose-500',
   info: 'bg-sky-500',
-  accent: 'bg-[#FF5A1F]',
+  accent: 'bg-[var(--portal-accent)]',
 };
 
 const SIZE_CLASSES: Record<BadgeSize, string> = {

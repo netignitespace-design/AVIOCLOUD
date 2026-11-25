@@ -215,7 +215,7 @@ export function AffiliateLogin() {
           <Card padding="lg" className="shadow-sm">
             {/* Header */}
             <div className="flex flex-col gap-1.5 mb-6">
-              <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[#FF5A1F]">
+              <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[var(--portal-accent)]">
                 AVIO CLOUD Partner Network
               </span>
               <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--portal-text)] mt-0.5">
@@ -257,7 +257,7 @@ export function AffiliateLogin() {
                   }}
                   required
                   placeholder="Enter password"
-                  className="w-full min-h-[38px] px-3 py-2 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-xs sm:text-sm text-[var(--portal-text)] placeholder-[var(--portal-text-muted)] hover:border-[var(--portal-border-strong)] focus:outline-none focus:border-[#FF5A1F] focus:ring-2 focus:ring-[#FF5A1F]/15 transition-colors disabled:opacity-55"
+                  className="w-full min-h-[38px] px-3 py-2 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-xs sm:text-sm text-[var(--portal-text)] placeholder-[var(--portal-text-muted)] hover:border-[var(--portal-border-strong)] focus:outline-none focus:border-[var(--portal-accent)] focus:ring-2 focus:ring-[var(--portal-accent-soft)] transition-colors disabled:opacity-55"
                 />
               </Field>
 
