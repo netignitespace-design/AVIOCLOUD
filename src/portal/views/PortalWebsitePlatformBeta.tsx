@@ -3,7 +3,7 @@ import { useRouter } from '../../router/RouterContext';
 import { Badge, Button, Card } from '../../components/portal-ui';
 import {
   ArrowRight, Globe, Layers3, Search, Server, ShieldCheck, WandSparkles,
-  GitBranch, Cloud, Clock3, ExternalLink, CircleCheck, CircleDashed,
+  GitBranch, Cloud, Clock3, CircleCheck,
 } from 'lucide-react';
 
 type PlatformTab = 'overview' | 'domains' | 'builder' | 'hosting';
