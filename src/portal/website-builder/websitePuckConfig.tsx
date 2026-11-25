@@ -59,7 +59,7 @@ export const websitePuckConfig: Config = {
       pageFont: 'Inter, ui-sans-serif, system-ui, sans-serif',
       pageContentWidth: '100%',
     },
-    renderFields: ({ fields }) => (
+    renderFields: ({ fields }: { fields: Record<string, React.ReactNode> }) => (
       <>
         <FieldGroup label="Page information">{fields.pageTitle}{fields.seoDescription}</FieldGroup>
         <FieldGroup label="Global design">{fields.pageBackground}{fields.pageTextColor}{fields.pageLinkColor}{fields.pageFont}{fields.pageContentWidth}</FieldGroup>
