@@ -492,3 +492,55 @@ export const initialWebsiteData = {
     },
   ],
 };
+
+export const websitePageTemplates = [
+  {
+    id: 'service-business',
+    name: 'Service business',
+    description: 'A clear homepage for a company selling professional services.',
+    data: {
+      root: { props: {} },
+      content: [
+        { type: 'HeroSection', props: { id: 'tpl-service-hero', eyebrow: 'YOUR BUSINESS, MADE CLEAR', title: 'Professional service. A better experience.', description: 'Introduce your business, explain who you help and make the next step obvious.', buttonLabel: 'Request a consultation', buttonUrl: '#contact' } },
+        { type: 'FeatureGrid', props: { id: 'tpl-service-offer', title: 'How we help', intro: 'Show visitors the main ways you can help them.', columns: '3', items: [{ title: 'Plan', body: 'Understand the challenge and define the right approach.' }, { title: 'Build', body: 'Deliver the work with care and clear communication.' }, { title: 'Support', body: 'Stay available as your business grows.' }] } },
+        { type: 'TextSection', props: { id: 'tpl-service-about', eyebrow: 'WHY CHOOSE US', title: 'A team that takes the details seriously.', body: 'Share your story, your values and the reasons customers trust your business.' } },
+        { type: 'Testimonials', props: { id: 'tpl-service-testimonials', title: 'Trusted by our clients', items: [{ quote: 'The process was clear, professional and easy from beginning to end.', name: 'Client name', role: 'Business owner' }] } },
+        { type: 'FaqSection', props: { id: 'tpl-service-faq', title: 'Common questions', items: [{ question: 'How do we get started?', answer: 'Get in touch and we will arrange an initial conversation.' }, { question: 'Can the service be tailored?', answer: 'We will recommend an approach based on your requirements.' }] } },
+        { type: 'CallToAction', props: { id: 'tpl-service-cta', title: 'Ready to move forward?', body: 'Tell us what you need and we will help you plan the next step.', buttonLabel: 'Contact our team', buttonUrl: '#contact' } },
+        { type: 'ContactSection', props: { id: 'tpl-service-contact', title: 'Let’s talk about your project', email: 'hello@example.com', phone: '+27 00 000 0000', location: 'Your location' } },
+      ],
+    },
+  },
+  {
+    id: 'creative-portfolio',
+    name: 'Creative portfolio',
+    description: 'A visual layout for studios, designers, photographers and makers.',
+    data: {
+      root: { props: {} },
+      content: [
+        { type: 'HeroSection', props: { id: 'tpl-portfolio-hero', eyebrow: 'INDEPENDENT CREATIVE STUDIO', title: 'Ideas made tangible.', description: 'A short introduction to your creative practice and the work you do.', buttonLabel: 'View selected work', buttonUrl: '#work', align: 'center' } },
+        { type: 'TextSection', props: { id: 'tpl-portfolio-intro', eyebrow: 'THE STUDIO', title: 'Thoughtful work, made with intention.', body: 'Introduce your approach, the people behind the work and the kinds of projects you take on.', align: 'center', maxWidth: '60rem' } },
+        { type: 'ImageGallery', props: { id: 'tpl-portfolio-gallery', columns: '3', items: [{ src: 'https://images.unsplash.com/photo-1497366754035-f200968a6e72?w=900', alt: 'Studio project', caption: 'Project one' }, { src: 'https://images.unsplash.com/photo-1497366811353-6870744d04b2?w=900', alt: 'Creative workspace', caption: 'Project two' }, { src: 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=900', alt: 'Interior project', caption: 'Project three' }] } },
+        { type: 'StatsBar', props: { id: 'tpl-portfolio-stats', items: [{ value: '08+', label: 'Years creating' }, { value: '120+', label: 'Projects completed' }, { value: '06', label: 'Creative disciplines' }] } },
+        { type: 'CallToAction', props: { id: 'tpl-portfolio-cta', title: 'Have a project in mind?', body: 'Let’s make something meaningful together.', buttonLabel: 'Start a conversation', buttonUrl: '#contact' } },
+        { type: 'ContactSection', props: { id: 'tpl-portfolio-contact', title: 'Get in touch', email: 'studio@example.com', phone: '+27 00 000 0000', location: 'Your location' } },
+      ],
+    },
+  },
+  {
+    id: 'local-business',
+    name: 'Local business',
+    description: 'A welcoming homepage for restaurants, shops and local services.',
+    data: {
+      root: { props: {} },
+      content: [
+        { type: 'HeroSection', props: { id: 'tpl-local-hero', eyebrow: 'WELCOME — WE’RE GLAD YOU’RE HERE', title: 'Good people. Great service. Right around the corner.', description: 'Tell the neighbourhood what makes your business worth visiting.', buttonLabel: 'Get in touch', buttonUrl: '#contact', align: 'left' } },
+        { type: 'ImageGallery', props: { id: 'tpl-local-gallery', columns: '3', items: [{ src: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=900', alt: 'Restaurant interior', caption: 'Our space' }, { src: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=900', alt: 'Food served fresh', caption: 'Made with care' }, { src: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=900', alt: 'Dining area', caption: 'Come visit' }] } },
+        { type: 'FeatureGrid', props: { id: 'tpl-local-services', title: 'What you’ll find here', intro: 'Highlight your most popular products, services or experiences.', columns: '3', items: [{ title: 'Quality', body: 'Tell people what makes your offer special.' }, { title: 'Convenience', body: 'Explain how customers can find or order from you.' }, { title: 'Community', body: 'Show how you make customers feel welcome.' }] } },
+        { type: 'FaqSection', props: { id: 'tpl-local-faq', title: 'Good to know', items: [{ question: 'Where are you located?', answer: 'Add your street address and directions here.' }, { question: 'When are you open?', answer: 'Add your current business hours here.' }] } },
+        { type: 'CallToAction', props: { id: 'tpl-local-cta', title: 'We look forward to seeing you.', body: 'Reach out with a question or plan your visit.', buttonLabel: 'Contact us', buttonUrl: '#contact' } },
+        { type: 'ContactSection', props: { id: 'tpl-local-contact', title: 'Find us', email: 'hello@example.com', phone: '+27 00 000 0000', location: 'Your street address, suburb and city' } },
+      ],
+    },
+  },
+];
