@@ -16,6 +16,27 @@ interface ResetResult {
   error?: string;
 }
 
+type PortalRole = 'client' | 'admin' | 'affiliate';
+const SELECTED_PORTAL_ROLE_KEY = 'avio_portal_selected_role';
+
+function getStoredPortalRole(): PortalRole | undefined {
+  try {
+    const role = localStorage.getItem(SELECTED_PORTAL_ROLE_KEY);
+    return role === 'client' || role === 'admin' || role === 'affiliate' ? role : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function storePortalRole(role: PortalRole | undefined) {
+  try {
+    if (role) localStorage.setItem(SELECTED_PORTAL_ROLE_KEY, role);
+    else localStorage.removeItem(SELECTED_PORTAL_ROLE_KEY);
+  } catch {
+    // The selected portal is a convenience preference, not an authorization control.
+  }
+}
+
 interface PortalAuthContextType {
   user: ClientUser | null;
   token: string | null;
@@ -27,7 +48,7 @@ interface PortalAuthContextType {
   requestPasswordReset: (email: string) => Promise<ResetResult>;
   updatePassword: (newPassword: string) => Promise<ResetResult>;
   updateUser: (updatedUser: ClientUser) => void;
-  refreshUser: () => Promise<void>;
+  refreshUser: (preferredRole?: PortalRole) => Promise<void>;
 }
 
 const PortalAuthContext = createContext<PortalAuthContextType | null>(null);
@@ -47,11 +68,12 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
   const [isRecoveryMode, setIsRecoveryMode] = useState<boolean>(false);
 
   // Helper: fetch server-verified user profile using access token
-  const fetchUserProfile = useCallback(async (authToken: string): Promise<ClientUser | null> => {
+  const fetchUserProfile = useCallback(async (authToken: string, preferredRole?: PortalRole): Promise<ClientUser | null> => {
     try {
       const res = await fetch('/api/portal/auth/me', {
         headers: {
           Authorization: `Bearer ${authToken}`,
+          ...(preferredRole ? { 'X-Portal-Role': preferredRole } : {}),
         },
       });
 
@@ -92,6 +114,8 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
         }
       })();
 
+      const storedRole = getStoredPortalRole();
+
       if (isClientSupabaseConfigured && supabase) {
         try {
           const { data: { session }, error: sessionError } = await supabase.auth.getSession();
@@ -100,7 +124,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
           }
 
           if (session?.access_token) {
-            const profile = await fetchUserProfile(session.access_token);
+            const profile = await fetchUserProfile(session.access_token, storedRole);
             if (isMounted && profile) {
               setUser(profile);
               setToken(session.access_token);
@@ -120,7 +144,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
             }
           } else if (storedToken) {
             // Check stored token if Supabase client storage has not loaded yet
-            const profile = await fetchUserProfile(storedToken);
+            const profile = await fetchUserProfile(storedToken, storedRole);
             if (isMounted && profile) {
               setUser(profile);
               setToken(storedToken);
@@ -178,7 +202,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
             } catch {
               // ignore
             }
-            const profile = await fetchUserProfile(session.access_token);
+            const profile = await fetchUserProfile(session.access_token, getStoredPortalRole());
             if (isMounted && profile) {
               setUser(profile);
             }
@@ -188,6 +212,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
           setToken(null);
           try {
             localStorage.removeItem(TOKEN_KEY);
+            localStorage.removeItem(SELECTED_PORTAL_ROLE_KEY);
           } catch {
             // ignore
           }
@@ -256,6 +281,9 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
       }
 
       const accessToken = result.session.access_token;
+      if (result.user?.role === 'admin' || result.user?.role === 'client' || result.user?.role === 'affiliate') {
+        storePortalRole(result.user.role);
+      }
       setToken(accessToken);
       try {
         localStorage.setItem(TOKEN_KEY, accessToken);
@@ -263,7 +291,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
         // ignore
       }
 
-      const profile = await fetchUserProfile(accessToken);
+      const profile = await fetchUserProfile(accessToken, getStoredPortalRole());
       if (!profile) {
         await supabase.auth.signOut().catch(() => undefined);
         try {
@@ -315,6 +343,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
       setIsRecoveryMode(false);
       try {
         localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(SELECTED_PORTAL_ROLE_KEY);
       } catch {
         // ignore
       }
@@ -383,6 +412,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
       if (prev.availableRoles && !prev.availableRoles.includes(newRole)) {
         return prev;
       }
+      storePortalRole(newRole);
       return {
         ...prev,
         role: newRole,
@@ -394,13 +424,19 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
     setUser(updatedUser);
   };
 
-  const refreshUser = async () => {
+  const refreshUser = useCallback(async (preferredRole?: PortalRole) => {
     if (!token) return;
-    const profile = await fetchUserProfile(token);
+    const currentRole = user?.role === 'admin' || user?.role === 'client' || user?.role === 'affiliate'
+      ? user.role
+      : undefined;
+    const profile = await fetchUserProfile(token, preferredRole || currentRole || getStoredPortalRole());
     if (profile) {
       setUser(profile);
+      if (profile.role === 'admin' || profile.role === 'client' || profile.role === 'affiliate') {
+        storePortalRole(profile.role);
+      }
     }
-  };
+  }, [token, user?.role, fetchUserProfile]);
 
   return (
     <PortalAuthContext.Provider
