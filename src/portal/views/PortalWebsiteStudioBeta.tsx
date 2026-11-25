@@ -20,7 +20,8 @@ function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puc
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
-  const selectedItem = usePuck((state) => state.selectedItem);\n  const history = usePuck((state) => state.history);
+  const selectedItem = usePuck((state) => state.selectedItem);
+  const history = usePuck((state) => state.history);
   const selected = Boolean(selectedItem);
 
   React.useEffect(() => {
