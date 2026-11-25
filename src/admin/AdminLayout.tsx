@@ -219,11 +219,11 @@ export function AdminLayout({
     if (next) loadNotifications();
   };
 
-  const renderNavSections = (onItemClick?: () => void) => (
+  const renderNavSections = (onItemClick?: () => void, collapsed = sidebarCollapsed) => (
     <nav className="flex flex-col gap-5" aria-label="Admin portal navigation">
       {navSections.map((sec) => (
         <div key={sec.title} className="flex flex-col gap-1">
-          <PortalSidebarSectionLabel collapsed={sidebarCollapsed}>{sec.title}</PortalSidebarSectionLabel>
+          <PortalSidebarSectionLabel collapsed={collapsed}>{sec.title}</PortalSidebarSectionLabel>
           {sec.items.map((item) => {
             const isActive =
               activeTab === item.id || Boolean(item.aliases && item.aliases.includes(activeTab));
@@ -232,7 +232,7 @@ export function AdminLayout({
                 key={item.id}
                 icon={item.icon}
                 label={item.label}
-                collapsed={sidebarCollapsed}
+                collapsed={collapsed}
                 active={isActive}
                 onClick={() => {
                   onItemClick?.();
@@ -523,7 +523,7 @@ export function AdminLayout({
             </div>
           }
         >
-          {renderNavSections(() => setMobileMenuOpen(false))}
+          {renderNavSections(() => setMobileMenuOpen(false), false)}
         </PortalMobileDrawer>
 
         {/* Main Viewport */}
