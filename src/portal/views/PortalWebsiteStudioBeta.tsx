@@ -140,7 +140,7 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
 
       <main className="avio-canvas-column">
         <div className="avio-canvas-toolbar">
-          <div className="avio-canvas-page"><span className="avio-page-dot" /><span>{pageTitle}</span><ChevronDown /></div>
+          <button type="button" className="avio-canvas-page" onClick={() => { setActiveTab('pages'); setLeftOpen(true); }} title="Open page list"><span className="avio-page-dot" /><span>{pageTitle}</span><ChevronDown /></button>
           <div className="avio-canvas-hint">Select an element to edit its content</div>
           <div className="avio-history-controls" role="group" aria-label="Edit history">
             <button type="button" onClick={() => history.back()} disabled={!history.hasPast} title="Undo (Ctrl/Cmd + Z)" aria-label="Undo"><Undo2 /></button>
@@ -402,6 +402,17 @@ export function PortalWebsiteStudioBeta() {
       </section>
     );
   }
+
+  React.useEffect(() => {
+    const handleSaveShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        if (hasChanges && !saving) void saveDraft();
+      }
+    };
+    window.addEventListener('keydown', handleSaveShortcut);
+    return () => window.removeEventListener('keydown', handleSaveShortcut);
+  }, [hasChanges, saving, saveDraft]);
 
   return (
     <section className="avio-website-studio" aria-label="AVIO Website Studio">
