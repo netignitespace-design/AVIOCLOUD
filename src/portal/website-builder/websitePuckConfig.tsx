@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { FieldGroup, type Config } from '@puckeditor/core';
 
 type HeroProps = {
@@ -38,6 +38,34 @@ type ContactProps = {
   phone: string;
   location: string;
 };
+
+function NavigationWidget(props: any) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  return (
+    <header className={`avio-site-navigation ${props.sticky ? 'is-sticky' : ''}`} style={{ background: props.background || '#ffffff', color: props.textColor || '#172438' }}>
+      <div className="avio-site-navigation__inner">
+        <a href={props.logoUrl || '/'} className="avio-site-navigation__brand">{props.brand || 'Your brand'}</a>
+        <button type="button" className="avio-site-navigation__toggle" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><span /><span /><span /></button>
+        <nav className={menuOpen ? 'is-open' : ''} aria-label="Main navigation">
+          {(props.links || []).map((item: { label: string; url: string }, index: number) => <a key={index} href={item.url || '#'} onClick={() => setMenuOpen(false)}>{item.label}</a>)}
+          {props.buttonLabel && <a className="avio-site-navigation__cta" href={props.buttonUrl || '#contact'} onClick={() => setMenuOpen(false)}>{props.buttonLabel}</a>}
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+function FooterWidget(props: any) {
+  return (
+    <footer className="avio-site-footer" style={{ background: props.background || '#101827', color: props.textColor || '#ffffff' }}>
+      <div className="avio-site-footer__inner">
+        <div className="avio-site-footer__intro"><strong>{props.brand || 'Your brand'}</strong><p>{props.description}</p></div>
+        <div className="avio-site-footer__links">{(props.links || []).map((item: { label: string; url: string }, index: number) => <a key={index} href={item.url || '#'}>{item.label}</a>)}</div>
+      </div>
+      <div className="avio-site-footer__bottom">{props.copyright || '© Your business. All rights reserved.'}</div>
+    </footer>
+  );
+}
 
 export const websitePuckConfig: Config = {
   root: {
@@ -310,6 +338,34 @@ export const websitePuckConfig: Config = {
       fields: { title: { type: 'text', label: 'Map title' }, embedUrl: { type: 'text', label: 'Google Maps embed URL' }, height: { type: 'number', label: 'Height (px)', min: 180, max: 800 } },
       defaultProps: { title: 'Find us', embedUrl: 'https://www.google.com/maps?q=Johannesburg&output=embed', height: 360 },
       render: (props: any) => <section className="px-8 py-8 sm:px-14"><div className="mx-auto max-w-6xl overflow-hidden rounded-2xl bg-slate-100"><iframe title={props.title} src={props.embedUrl} loading="lazy" className="w-full border-0" style={{ height: String(props.height || 360) + 'px' }} referrerPolicy="no-referrer-when-downgrade" /></div></section>,
+    },
+    Navigation: {
+      label: 'Site navigation',
+      fields: {
+        brand: { type: 'text', label: 'Brand name' },
+        logoUrl: { type: 'text', label: 'Brand link' },
+        links: { type: 'array', label: 'Navigation links', arrayFields: { label: { type: 'text', label: 'Link label' }, url: { type: 'text', label: 'Link URL' } }, defaultItemProps: { label: 'New page', url: '#' }, getItemSummary: (item) => item.label || 'Navigation link', min: 1, max: 8 },
+        buttonLabel: { type: 'text', label: 'CTA label' },
+        buttonUrl: { type: 'text', label: 'CTA link' },
+        background: { type: 'text', label: 'Background colour' },
+        textColor: { type: 'text', label: 'Text colour' },
+        sticky: { type: 'checkbox', label: 'Sticky navigation' },
+      },
+      defaultProps: { brand: 'Your brand', logoUrl: '/', links: [{ label: 'Home', url: '/' }, { label: 'Services', url: '#services' }, { label: 'About', url: '#about' }, { label: 'Contact', url: '#contact' }], buttonLabel: 'Get in touch', buttonUrl: '#contact', background: '#ffffff', textColor: '#172438', sticky: false },
+      render: (props: any) => <NavigationWidget {...props} />,
+    },
+    FooterSection: {
+      label: 'Site footer',
+      fields: {
+        brand: { type: 'text', label: 'Brand name' },
+        description: { type: 'textarea', label: 'Description' },
+        links: { type: 'array', label: 'Footer links', arrayFields: { label: { type: 'text', label: 'Link label' }, url: { type: 'text', label: 'Link URL' } }, defaultItemProps: { label: 'Privacy policy', url: '#' }, getItemSummary: (item) => item.label || 'Footer link', min: 1, max: 12 },
+        copyright: { type: 'text', label: 'Copyright text' },
+        background: { type: 'text', label: 'Background colour' },
+        textColor: { type: 'text', label: 'Text colour' },
+      },
+      defaultProps: { brand: 'Your brand', description: 'A short description of your business and what you stand for.', links: [{ label: 'Privacy policy', url: '#' }, { label: 'Terms', url: '#' }, { label: 'Contact', url: '#contact' }], copyright: '© Your business. All rights reserved.', background: '#101827', textColor: '#ffffff' },
+      render: (props: any) => <FooterWidget {...props} />,
     },
     Container: {
       label: 'Container',
