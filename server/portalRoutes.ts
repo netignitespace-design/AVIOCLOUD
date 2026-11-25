@@ -4991,4 +4991,4 @@ registerProjectWorkspaceRoutes(portalRouter, {
   requireAdminAuth,
 });
 
-registerWebsiteBuilderRoutes(portalRouter, { requirePortalAuth, requireAdminAuth });
+registerWebsiteBuilderRoutes(portalRouter, { requirePortalAuth });
