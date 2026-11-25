@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { FieldGroup, type Config } from '@puckeditor/core';
 
 type HeroProps = {
@@ -334,7 +335,7 @@ for (const component of Object.values(websitePuckConfig.components) as any[]) {
   component.renderFields = ({ fields }: { fields: Record<string, React.ReactNode> }) => (
     <>
       <FieldGroup label="Content">
-        {contentKeys.map((key) => <React.Fragment key={key}>{fields[key]}</React.Fragment>)}
+        {contentKeys.map((key) => <Fragment key={key}>{fields[key]}</Fragment>)}
       </FieldGroup>
       <FieldGroup label="Style">
         {fields.avioBackgroundColor}
