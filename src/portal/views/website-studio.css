@@ -542,3 +542,9 @@
   .avio-viewport-switcher { margin-left: auto; }
   .avio-canvas-hint { display: none; }
 }
+
+.avio-history-controls { display: inline-flex; align-items: center; gap: 2px; padding-right: 8px; border-right: 1px solid #e5e9ef; }
+.avio-history-controls button { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: #64748b; cursor: pointer; }
+.avio-history-controls button:hover:not(:disabled) { background: #f1f4f8; color: #1e293b; }
+.avio-history-controls button:disabled { opacity: .3; cursor: not-allowed; }
+.avio-history-controls svg { width: 15px; height: 15px; stroke-width: 1.8; }
