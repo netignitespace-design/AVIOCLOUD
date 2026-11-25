@@ -711,3 +711,5 @@ button.avio-canvas-page:hover { color: #e65a25; }
 .avio-color-field__controls input[type="color"] { width: 36px; height: 34px; flex: 0 0 36px; padding: 3px; border: 1px solid #e1e6ed; border-radius: 7px; background: #fff; cursor: pointer; }
 .avio-color-field__controls input[type="text"] { width: 100%; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid #e1e6ed; border-radius: 7px; background: #fff; color: #34445a; font-size: 11px; outline: none; }
 .avio-color-field__controls input[type="text"]:focus { border-color: #e98a62; box-shadow: 0 0 0 2px rgba(230,90,37,.1); }
+
+.avio-color-field > span { color: #59677a; font-size: 10px; font-weight: 650; }
