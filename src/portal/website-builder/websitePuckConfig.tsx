@@ -56,7 +56,7 @@ export const websitePuckConfig: Config = {
         buttonLabel: 'Get in touch',
         buttonUrl: '#contact',
       } satisfies HeroProps,
-      render: ({ eyebrow, title, description, buttonLabel }: HeroProps) => (
+      render: ({ eyebrow, title, description, buttonLabel }) => (
         <section className="bg-slate-950 px-8 py-20 text-white sm:px-14 sm:py-28">
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-300">{eyebrow}</p>
           <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-6xl">{title}</h1>
@@ -77,7 +77,7 @@ export const websitePuckConfig: Config = {
         title: 'Built around what matters.',
         body: 'Explain what makes your business different. Keep the message focused on the people you serve and the value you provide.',
       } satisfies TextProps,
-      render: ({ eyebrow, title, body }: TextProps) => (
+      render: ({ eyebrow, title, body }) => (
         <section className="mx-auto max-w-5xl px-8 py-16 sm:px-14 sm:py-20">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">{eyebrow}</p>
           <h2 className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">{title}</h2>
@@ -105,7 +105,7 @@ export const websitePuckConfig: Config = {
         itemThreeTitle: 'Reliable delivery',
         itemThreeBody: 'Show visitors what they can expect when they work with you.',
       } satisfies FeatureGridProps,
-      render: (props: FeatureGridProps) => (
+      render: (props) => (
         <section className="bg-slate-50 px-8 py-16 sm:px-14 sm:py-20">
           <div className="mx-auto max-w-5xl">
             <h2 className="text-3xl font-semibold tracking-tight text-slate-950">{props.title}</h2>
@@ -139,7 +139,7 @@ export const websitePuckConfig: Config = {
         buttonLabel: 'Contact us',
         buttonUrl: '#contact',
       } satisfies CallToActionProps,
-      render: ({ title, body, buttonLabel }: CallToActionProps) => (
+      render: ({ title, body, buttonLabel }) => (
         <section className="bg-slate-900 px-8 py-16 text-center text-white sm:px-14">
           <h2 className="text-3xl font-semibold tracking-tight">{title}</h2>
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-slate-300">{body}</p>
@@ -161,7 +161,7 @@ export const websitePuckConfig: Config = {
         phone: '+27 00 000 0000',
         location: 'Your city',
       } satisfies ContactProps,
-      render: ({ title, email, phone, location }: ContactProps) => (
+      render: ({ title, email, phone, location }) => (
         <section id="contact" className="mx-auto grid max-w-5xl gap-8 px-8 py-16 sm:grid-cols-2 sm:px-14">
           <h2 className="text-3xl font-semibold tracking-tight text-slate-950">{title}</h2>
           <div className="space-y-3 text-sm text-slate-600">
