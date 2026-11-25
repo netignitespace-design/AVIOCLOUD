@@ -27,7 +27,7 @@ const AffiliateSettingsView = lazy(() =>
 
 export function AffiliatePortalApp() {
   const { path, navigate } = useRouter();
-  const { user, isLoading, logout } = usePortalAuth();
+  const { user, isLoading, logout, switchRole, refreshUser } = usePortalAuth();
 
   // Route protection: unauthenticated users redirected to /affiliate/login
   useEffect(() => {
@@ -35,6 +35,21 @@ export function AffiliatePortalApp() {
       navigate(`/affiliate/login?redirect=${encodeURIComponent(path)}`);
     }
   }, [user, isLoading, path, navigate]);
+
+  // Entering the affiliate area selects the affiliate identity for multi-role
+  // accounts, so its profile name/phone are used throughout this portal.
+  useEffect(() => {
+    if (
+      !isLoading &&
+      user &&
+      path.startsWith('/affiliate') &&
+      user.availableRoles?.includes('affiliate') &&
+      user.role !== 'affiliate'
+    ) {
+      switchRole('affiliate');
+      void refreshUser('affiliate');
+    }
+  }, [user, isLoading, path, switchRole, refreshUser]);
 
   if (isLoading) {
     return <PortalLoadingScreen label="Authenticating Partner Credentials..." />;
