@@ -155,11 +155,11 @@ export const websitePuckConfig: Config = {
         buttonLabel: 'Contact us',
         buttonUrl: '#contact',
       } satisfies CallToActionProps,
-      render: ({ title, body, buttonLabel }) => (
+      render: ({ title, body, buttonLabel, buttonUrl }) => (
         <section className="bg-slate-900 px-8 py-16 text-center text-white sm:px-14">
           <h2 className="text-3xl font-semibold tracking-tight">{title}</h2>
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-slate-300">{body}</p>
-          <span className="mt-7 inline-flex rounded-full bg-white px-6 py-3 text-sm font-semibold text-slate-950">{buttonLabel}</span>
+          <a href={buttonUrl || "#contact"} className="mt-7 inline-flex rounded-full bg-white px-6 py-3 text-sm font-semibold text-slate-950 no-underline">{buttonLabel}</a>
         </section>
       ),
     },
