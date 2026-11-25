@@ -426,7 +426,10 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
 
   const refreshUser = useCallback(async (preferredRole?: PortalRole) => {
     if (!token) return;
-    const profile = await fetchUserProfile(token, preferredRole || user?.role || getStoredPortalRole());
+    const currentRole = user?.role === 'admin' || user?.role === 'client' || user?.role === 'affiliate'
+      ? user.role
+      : undefined;
+    const profile = await fetchUserProfile(token, preferredRole || currentRole || getStoredPortalRole());
     if (profile) {
       setUser(profile);
       if (profile.role === 'admin' || profile.role === 'client' || profile.role === 'affiliate') {
