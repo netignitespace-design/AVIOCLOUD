@@ -40,6 +40,37 @@ type ContactProps = {
 };
 
 export const websitePuckConfig: Config = {
+  root: {
+    fields: {
+      pageTitle: { type: 'text', label: 'Page title' },
+      seoDescription: { type: 'textarea', label: 'SEO description' },
+      pageBackground: { type: 'text', label: 'Page background' },
+      pageTextColor: { type: 'text', label: 'Default text colour' },
+      pageLinkColor: { type: 'text', label: 'Link colour' },
+      pageFont: { type: 'select', label: 'Typography', options: [{ label: 'Modern sans', value: 'Inter, ui-sans-serif, system-ui, sans-serif' }, { label: 'Classic sans', value: 'Arial, Helvetica, sans-serif' }, { label: 'Editorial serif', value: 'Georgia, serif' }] },
+      pageContentWidth: { type: 'select', label: 'Content width', options: [{ label: 'Full width', value: '100%' }, { label: 'Wide', value: '1440px' }, { label: 'Standard', value: '1200px' }, { label: 'Narrow', value: '960px' }] },
+    },
+    defaultProps: {
+      pageTitle: 'Home',
+      seoDescription: 'Welcome to our website.',
+      pageBackground: '#ffffff',
+      pageTextColor: '#1e293b',
+      pageLinkColor: '#e65a25',
+      pageFont: 'Inter, ui-sans-serif, system-ui, sans-serif',
+      pageContentWidth: '100%',
+    },
+    renderFields: ({ fields }) => (
+      <>
+        <FieldGroup label="Page information">{fields.pageTitle}{fields.seoDescription}</FieldGroup>
+        <FieldGroup label="Global design">{fields.pageBackground}{fields.pageTextColor}{fields.pageLinkColor}{fields.pageFont}{fields.pageContentWidth}</FieldGroup>
+      </>
+    ),
+    render: ({ children, pageBackground, pageTextColor, pageLinkColor, pageFont, pageContentWidth }: any) => (
+      <div className="avio-page-root" style={{ backgroundColor: pageBackground || '#fff', color: pageTextColor || '#1e293b', fontFamily: pageFont || 'Inter, ui-sans-serif, system-ui, sans-serif', ['--avio-link-color' as any]: pageLinkColor || '#e65a25' }}>
+        <main className="avio-page-root__content" style={{ maxWidth: pageContentWidth || '100%', marginInline: 'auto' }}>{children}</main>
+      </div>
+    ),
+  },
   categories: {
     pageStructure: {
       title: 'Page structure',
