@@ -6,6 +6,9 @@ type PortalRequest = Request & {
     id: string;
     authUserId?: string;
     fullName?: string;
+    role?: string;
+    availableRoles?: string[];
+    portalAccess?: { admin?: boolean; client?: boolean };
   };
 };
 
@@ -25,6 +28,19 @@ function actorId(req: PortalRequest): string | null {
 function getDb() {
   return getSupabaseAdmin();
 }
+function isAdmin(req: PortalRequest): boolean {
+  return req.clientUser?.role === 'admin' || Boolean(req.clientUser?.availableRoles?.includes('admin') && req.clientUser?.portalAccess?.admin);
+}
+function isClient(req: PortalRequest): boolean {
+  return req.clientUser?.role === 'client' || Boolean(req.clientUser?.availableRoles?.includes('client') && req.clientUser?.portalAccess?.client);
+}
+async function canAccessSite(supabase: any, siteId: string, req: PortalRequest): Promise<boolean> {
+  if (isAdmin(req)) return true;
+  if (!isClient(req) || !req.clientUser?.id) return false;
+  const { data, error } = await supabase.from('website_sites').select('client_id').eq('id', siteId).maybeSingle();
+  if (error) throw error;
+  return Boolean(data && data.client_id === req.clientUser.id);
+}
 
 export function registerWebsiteBuilderRoutes(
   router: Router,
@@ -37,10 +53,12 @@ export function registerWebsiteBuilderRoutes(
     try {
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable. No local fallback was used.');
-      const { data, error } = await supabase
-        .from('website_sites')
-        .select('*, client_profiles(business_name, email)')
-        .order('updated_at', { ascending: false });
+      let query = supabase.from('website_sites').select('*, client_profiles(business_name, email)');
+      if (!isAdmin(_req)) {
+        if (!isClient(_req) || !_req.clientUser?.id) return fail(res, 403, 'Client website access is required.');
+        query = query.eq('client_id', _req.clientUser.id);
+      }
+      const { data, error } = await query.order('updated_at', { ascending: false });
       if (error) throw error;
       return res.status(200).json({ success: true, sites: data || [] });
     } catch (error: any) {
@@ -49,10 +67,11 @@ export function registerWebsiteBuilderRoutes(
     }
   });
 
-  router.post('/website-builder/sites', ...adminOnly, async (req: PortalRequest, res: Response) => {
+  router.post('/website-builder/sites', ...authenticated, async (req: PortalRequest, res: Response) => {
     try {
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable. No local fallback was used.');
+      if (!isAdmin(req)) return fail(res, 403, 'Only an AVIO administrator can provision a website.');
       const actor = actorId(req);
       const body = req.body || {};
       const clientId = typeof body.clientId === 'string' ? body.clientId.trim() : '';
@@ -106,11 +125,12 @@ export function registerWebsiteBuilderRoutes(
     }
   });
 
-  router.get('/website-builder/sites/:siteId/pages', ...adminOnly, async (req: PortalRequest, res: Response) => {
+  router.get('/website-builder/sites/:siteId/pages', ...authenticated, async (req: PortalRequest, res: Response) => {
     try {
       if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
       const { data, error } = await supabase.from('website_pages').select('*')
         .eq('site_id', req.params.siteId).order('sort_order').order('created_at');
       if (error) throw error;
@@ -121,11 +141,12 @@ export function registerWebsiteBuilderRoutes(
     }
   });
 
-  router.post('/website-builder/sites/:siteId/pages', ...adminOnly, async (req: PortalRequest, res: Response) => {
+  router.post('/website-builder/sites/:siteId/pages', ...authenticated, async (req: PortalRequest, res: Response) => {
     try {
       if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
       const actor = actorId(req);
       const body = req.body || {};
       const title = typeof body.title === 'string' ? body.title.trim() : '';
@@ -159,7 +180,7 @@ export function registerWebsiteBuilderRoutes(
     }
   });
 
-  router.get('/website-builder/pages/:pageId', ...adminOnly, async (req: PortalRequest, res: Response) => {
+  router.get('/website-builder/pages/:pageId', ...authenticated, async (req: PortalRequest, res: Response) => {
     try {
       if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
       const supabase = getDb();
@@ -168,6 +189,7 @@ export function registerWebsiteBuilderRoutes(
         .eq('id', req.params.pageId).maybeSingle();
       if (error) throw error;
       if (!data) return fail(res, 404, 'Page not found.');
+      if (!(await canAccessSite(supabase, data.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
       return res.status(200).json({ success: true, page: data });
     } catch (error: any) {
       console.error('[WebsiteBuilder] Get page failed:', error?.message || error);
@@ -175,11 +197,15 @@ export function registerWebsiteBuilderRoutes(
     }
   });
 
-  router.put('/website-builder/pages/:pageId', ...adminOnly, async (req: PortalRequest, res: Response) => {
+  router.put('/website-builder/pages/:pageId', ...authenticated, async (req: PortalRequest, res: Response) => {
     try {
       if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      const { data: pageOwner, error: ownerError } = await supabase.from('website_pages').select('site_id').eq('id', req.params.pageId).maybeSingle();
+      if (ownerError) throw ownerError;
+      if (!pageOwner) return fail(res, 404, 'Page not found.');
+      if (!(await canAccessSite(supabase, pageOwner.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
       const actor = actorId(req);
       const body = req.body || {};
       const expectedRevision = Number(body.expectedRevision);
@@ -204,12 +230,16 @@ export function registerWebsiteBuilderRoutes(
     }
   });
 
-  router.get('/website-builder/pages/:pageId/revisions', ...adminOnly, async (req: PortalRequest, res: Response) => {
+  router.get('/website-builder/pages/:pageId/revisions', ...authenticated, async (req: PortalRequest, res: Response) => {
     try {
       if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
-      const { data: pageOwner, error: ownerError } = await supabase.from('website_pages').select('site_id').eq('id', req.params.pageId).maybeSingle();\n      if (ownerError) throw ownerError;\n      if (!pageOwner) return fail(res, 404, 'Page not found.');\n      if (!(await canAccessSite(supabase, pageOwner.site_id, req))) return fail(res, 403, 'You do not have access to this website.');\n      const { data, error } = await supabase.from('website_page_revisions').select('id, page_id, revision, change_note, created_by, created_at')
+      const { data: pageOwner, error: ownerError } = await supabase.from('website_pages').select('site_id').eq('id', req.params.pageId).maybeSingle();\n      if (ownerError) throw ownerError;\n      if (!pageOwner) return fail(res, 404, 'Page not found.');\n      if (!(await canAccessSite(supabase, pageOwner.site_id, req))) return fail(res, 403, 'You do not have access to this website.');\n      const { data: pageOwner, error: ownerError } = await supabase.from('website_pages').select('site_id').eq('id', req.params.pageId).maybeSingle();
+      if (ownerError) throw ownerError;
+      if (!pageOwner) return fail(res, 404, 'Page not found.');
+      if (!(await canAccessSite(supabase, pageOwner.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+      const { data, error } = await supabase.from('website_page_revisions').select('id, page_id, revision, change_note, created_by, created_at')
         .eq('page_id', req.params.pageId).order('revision', { ascending: false }).limit(100);
       if (error) throw error;
       return res.status(200).json({ success: true, revisions: data || [] });
@@ -219,7 +249,7 @@ export function registerWebsiteBuilderRoutes(
     }
   });
 
-  router.post('/website-builder/pages/:pageId/restore/:revision', ...adminOnly, async (req: PortalRequest, res: Response) => {
+  router.post('/website-builder/pages/:pageId/restore/:revision', ...authenticated, async (req: PortalRequest, res: Response) => {
     try {
       if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
       const revision = Number(req.params.revision);
@@ -235,6 +265,9 @@ export function registerWebsiteBuilderRoutes(
       if (pageError) throw pageError;
       if (snapshotError) throw snapshotError;
       if (!page || !snapshot) return fail(res, 404, 'The requested revision was not found.');
+      const { data: pageOwner, error: ownerError } = await supabase.from('website_pages').select('site_id').eq('id', req.params.pageId).maybeSingle();
+      if (ownerError) throw ownerError;
+      if (!pageOwner || !(await canAccessSite(supabase, pageOwner.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
       const { data: saved, error } = await supabase.rpc('save_website_page_revision', {
         p_page_id: req.params.pageId,
         p_expected_revision: page.revision,
