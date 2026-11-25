@@ -168,7 +168,8 @@ export const AUTHORIZED_ADMIN_ROLES = new Set(['super_admin', 'admin', 'operator
 export async function resolvePortalUserProfile(
   sbUser: { id: string; email?: string | null; created_at?: string; user_metadata?: Record<string, any>; app_metadata?: Record<string, any> },
   supabase: any,
-  token?: string
+  token?: string,
+  preferredRole?: 'admin' | 'client' | 'affiliate'
 ): Promise<UserProfile> {
   const cleanEmail = normalizeEmail(sbUser.email);
   const ilikeEmail = cleanEmail ? escapeIlikePattern(cleanEmail) : '';
@@ -405,22 +406,46 @@ export async function resolvePortalUserProfile(
     affiliate: isApprovedAffiliate,
   };
 
-  // Determine primary display fields
+  // Keep the shared account identity aligned with the portal the user selected.
+  // A multi-role account can have different names in its admin, client and affiliate
+  // records; the selected portal's record must take precedence for display fields.
+  let primaryRole: 'admin' | 'client' | 'affiliate' | undefined;
+  if (preferredRole && availableRoles.includes(preferredRole)) {
+    primaryRole = preferredRole;
+  } else if (availableRoles.includes('admin')) {
+    primaryRole = 'admin';
+  } else if (availableRoles.includes('client')) {
+    primaryRole = 'client';
+  } else if (availableRoles.includes('affiliate')) {
+    primaryRole = 'affiliate';
+  }
+
   const fullName =
-    adminRecord?.full_name ||
-    clientProfile?.contact_name ||
+    (primaryRole === 'affiliate' ? affRecord?.full_name || affLocal?.fullName
+      : primaryRole === 'client' ? clientProfile?.contact_name
+        : primaryRole === 'admin' ? adminRecord?.full_name
+          : undefined) ||
     affRecord?.full_name ||
     affLocal?.fullName ||
+    clientProfile?.contact_name ||
+    adminRecord?.full_name ||
     (sbUser.user_metadata?.full_name as string) ||
     cleanEmail.split('@')[0];
 
   const businessName =
+    (primaryRole === 'client' ? clientProfile?.business_name
+      : primaryRole === 'affiliate' ? affRecord?.banking_details?.promotionalPlatform || affLocal?.businessName
+        : undefined) ||
     clientProfile?.business_name ||
     affRecord?.banking_details?.promotionalPlatform ||
     affLocal?.businessName ||
     (isActiveAdmin ? 'AVIO CLOUD Engineering' : 'Management Account');
 
   const phone =
+    (primaryRole === 'affiliate' ? affRecord?.phone || affLocal?.whatsapp
+      : primaryRole === 'client' ? clientProfile?.phone
+        : primaryRole === 'admin' ? undefined
+          : undefined) ||
     clientProfile?.phone ||
     affRecord?.phone ||
     affLocal?.whatsapp ||
@@ -482,18 +507,12 @@ export async function resolvePortalUserProfile(
   }
 
   // Case B: User has authorized portal roles
-  // Default primary role priority: admin > client > affiliate (multi-role users can select portal)
-  let primaryRole: 'admin' | 'client' | 'affiliate' = availableRoles[0];
-  if (availableRoles.includes('admin')) {
-    primaryRole = 'admin';
-  } else if (availableRoles.includes('client')) {
-    primaryRole = 'client';
-  }
+  const resolvedPrimaryRole = primaryRole || availableRoles[0];
 
   const primaryId =
-    (primaryRole === 'admin' && adminRecord?.id) ||
-    (primaryRole === 'client' && clientProfile?.id) ||
-    (primaryRole === 'affiliate' && (affiliateId || userId)) ||
+    (resolvedPrimaryRole === 'admin' && adminRecord?.id) ||
+    (resolvedPrimaryRole === 'client' && clientProfile?.id) ||
+    (resolvedPrimaryRole === 'affiliate' && (affiliateId || userId)) ||
     userId;
 
   return {
@@ -504,7 +523,7 @@ export async function resolvePortalUserProfile(
     fullName,
     businessName,
     phone,
-    role: primaryRole,
+    role: resolvedPrimaryRole,
     availableRoles,
     adminRole: isActiveAdmin ? adminRecord?.role : undefined,
     portalAccess,
@@ -690,7 +709,11 @@ export async function requirePortalAuth(req: AuthenticatedRequest, res: Response
     if (!profileClient) {
       return res.status(503).json({ success: false, error: 'Authorization verification client unavailable.' });
     }
-    const userPayload = await resolvePortalUserProfile(sbUser, profileClient, token);
+    const requestedRole = String(req.headers['x-portal-role'] || '').trim().toLowerCase();
+    const preferredRole = requestedRole === 'admin' || requestedRole === 'client' || requestedRole === 'affiliate'
+      ? requestedRole
+      : undefined;
+    const userPayload = await resolvePortalUserProfile(sbUser, profileClient, token, preferredRole);
     req.clientUser = userPayload;
     req.token = token;
     return next();
