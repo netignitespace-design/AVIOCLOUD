@@ -12,16 +12,16 @@ for (const table of ['website_sites', 'website_pages', 'website_page_revisions',
   assert.match(migration, new RegExp('grant all on table public\\.' + table + ' to service_role'));
 }
 
-assert.match(migration, /create or replace function public\\.save_website_page_revision/);
+assert.match(migration, /create or replace function public\.save_website_page_revision/);
 assert.match(migration, /security invoker/i);
-assert.match(migration, /revision = revision \\+ 1/);
-assert.match(migration, /octet_length\\(p_data::text\\) > 81920/);
-assert.match(migration, /revoke all on function public\\.save_website_page_revision[\\s\\S]*from public, anon, authenticated/i);
-assert.match(migration, /grant execute on function public\\.save_website_page_revision[\\s\\S]*to service_role/i);
+assert.match(migration, /revision = revision \+ 1/);
+assert.match(migration, /octet_length\(p_data::text\) > 81920/);
+assert.match(migration, /revoke all on function public\.save_website_page_revision[\s\S]*from public, anon, authenticated/i);
+assert.match(migration, /grant execute on function public\.save_website_page_revision[\s\S]*to service_role/i);
 
-assert.match(routes, /function jsonByteLength\\(value: unknown\\): number[\\s\\S]*Buffer\\.byteLength/);
-assert.match(routes, /jsonByteLength\\(homepageData\\) > MAX_PAGE_BYTES/);
-assert.match(routes, /jsonByteLength\\(data\\) > MAX_PAGE_BYTES/);
+assert.match(routes, /function jsonByteLength\(value: unknown\): number[\s\S]*Buffer\.byteLength/);
+assert.match(routes, /jsonByteLength\(homepageData\) > MAX_PAGE_BYTES/);
+assert.match(routes, /jsonByteLength\(data\) > MAX_PAGE_BYTES/);
 assert.match(routes, /code === '42703'/, 'Missing-column schema drift should be reported as unavailable storage');
 
 const restoreStart = routes.indexOf("router.post('/website-builder/pages/:pageId/restore/:revision'");
