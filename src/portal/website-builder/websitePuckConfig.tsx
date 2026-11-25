@@ -280,6 +280,54 @@ export const websitePuckConfig: Config = {
       defaultProps: { title: 'Find us', embedUrl: 'https://www.google.com/maps?q=Johannesburg&output=embed', height: 360 },
       render: (props: any) => <section className="px-8 py-8 sm:px-14"><div className="mx-auto max-w-6xl overflow-hidden rounded-2xl bg-slate-100"><iframe title={props.title} src={props.embedUrl} loading="lazy" className="w-full border-0" style={{ height: String(props.height || 360) + 'px' }} referrerPolicy="no-referrer-when-downgrade" /></div></section>,
     },
+    Container: {
+      label: 'Container',
+      fields: {
+        content: { type: 'slot' },
+        layout: { type: 'select', label: 'Layout', options: [{ label: 'Vertical stack', value: 'column' }, { label: 'Horizontal flex', value: 'row' }, { label: 'Grid', value: 'grid' }] },
+        columns: { type: 'select', label: 'Grid columns', options: [{ label: '1 column', value: '1' }, { label: '2 columns', value: '2' }, { label: '3 columns', value: '3' }, { label: '4 columns', value: '4' }] },
+        gap: { type: 'number', label: 'Gap (px)', min: 0, max: 120 },
+        maxWidth: { type: 'select', label: 'Maximum width', options: [{ label: 'Full width', value: '100%' }, { label: 'Wide (1280px)', value: '1280px' }, { label: 'Standard (1080px)', value: '1080px' }, { label: 'Narrow (760px)', value: '760px' }] },
+        alignment: { type: 'select', label: 'Alignment', options: [{ label: 'Start', value: 'flex-start' }, { label: 'Centre', value: 'center' }, { label: 'End', value: 'flex-end' }, { label: 'Stretch', value: 'stretch' }] },
+      },
+      defaultProps: { content: [], layout: 'column', columns: '2', gap: 24, maxWidth: '100%', alignment: 'stretch' },
+      render: ({ content: Content, layout, columns, gap, maxWidth, alignment }: any) => (
+        <section className="avio-layout-container">
+          <Content
+            className="avio-layout-container__content"
+            style={{
+              display: layout === 'grid' ? 'grid' : 'flex',
+              flexDirection: layout === 'row' ? 'row' : 'column',
+              gridTemplateColumns: layout === 'grid' ? 'repeat(' + (columns || 2) + ', minmax(0, 1fr))' : undefined,
+              gap: Number(gap) || 0,
+              alignItems: alignment || 'stretch',
+              width: '100%',
+              maxWidth: maxWidth || '100%',
+              marginInline: 'auto',
+            }}
+          />
+        </section>
+      ),
+    },
+    Columns: {
+      label: 'Columns',
+      fields: {
+        leftColumn: { type: 'slot' },
+        middleColumn: { type: 'slot' },
+        rightColumn: { type: 'slot' },
+        columnCount: { type: 'select', label: 'Number of columns', options: [{ label: '2 columns', value: '2' }, { label: '3 columns', value: '3' }] },
+        gap: { type: 'number', label: 'Column gap (px)', min: 0, max: 100 },
+        verticalAlign: { type: 'select', label: 'Vertical alignment', options: [{ label: 'Top', value: 'start' }, { label: 'Centre', value: 'center' }, { label: 'Bottom', value: 'end' }, { label: 'Stretch', value: 'stretch' }] },
+      },
+      defaultProps: { leftColumn: [], middleColumn: [], rightColumn: [], columnCount: '2', gap: 24, verticalAlign: 'start' },
+      render: ({ leftColumn: Left, middleColumn: Middle, rightColumn: Right, columnCount, gap, verticalAlign }: any) => (
+        <div className="avio-columns" style={{ display: 'grid', gridTemplateColumns: 'repeat(' + (columnCount === '3' ? 3 : 2) + ', minmax(0, 1fr))', gap: Number(gap) || 0, alignItems: verticalAlign || 'start' }}>
+          <div className="avio-column"><Left /></div>
+          {columnCount === '3' && <div className="avio-column"><Middle /></div>}
+          <div className="avio-column"><Right /></div>
+        </div>
+      ),
+    },
     VideoEmbed: {
       label: 'Video embed',
       fields: { url: { type: 'text', label: 'YouTube / Vimeo embed URL' }, title: { type: 'text', label: 'Video title' } },
