@@ -42,12 +42,12 @@ export const websitePuckConfig: Config = {
   categories: {
     pageStructure: {
       title: 'Page structure',
-      components: ['HeroSection', 'TextSection', 'Heading', 'Paragraph', 'Image', 'Spacer', 'Divider'],
+      components: ['HeroSection', 'TextSection', 'FeatureGrid', 'Heading', 'Paragraph', 'Image', 'Spacer', 'Divider'],
       defaultExpanded: true,
     },
     conversion: {
       title: 'Conversion',
-      components: ['FeatureGrid', 'CallToAction', 'ContactSection', 'Button', 'Testimonials', 'PricingTable', 'FaqSection', 'StatsBar', 'VideoEmbed'],
+      components: ['CallToAction', 'ContactSection', 'Button', 'Testimonials', 'PricingTable', 'FaqSection', 'StatsBar', 'VideoEmbed'],
       defaultExpanded: true,
     },
   },
@@ -68,12 +68,12 @@ export const websitePuckConfig: Config = {
         buttonLabel: 'Get in touch',
         buttonUrl: '#contact',
       } satisfies HeroProps,
-      render: ({ eyebrow, title, description, buttonLabel }) => (
+      render: ({ eyebrow, title, description, buttonLabel, buttonUrl }) => (
         <section className="bg-slate-950 px-8 py-20 text-white sm:px-14 sm:py-28">
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-300">{eyebrow}</p>
           <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-6xl">{title}</h1>
           <p className="mt-6 max-w-2xl text-base leading-relaxed text-slate-300">{description}</p>
-          <span className="mt-9 inline-flex rounded-full bg-white px-6 py-3 text-sm font-semibold text-slate-950">{buttonLabel}</span>
+          <a href={buttonUrl || "#"} className="mt-9 inline-flex rounded-full bg-white px-6 py-3 text-sm font-semibold text-slate-950 no-underline">{buttonLabel}</a>
         </section>
       ),
     },
@@ -101,41 +101,45 @@ export const websitePuckConfig: Config = {
       label: 'Service cards',
       fields: {
         title: { type: 'text', label: 'Section heading' },
-        itemOneTitle: { type: 'text', label: 'Card 1 title' },
-        itemOneBody: { type: 'textarea', label: 'Card 1 text' },
-        itemTwoTitle: { type: 'text', label: 'Card 2 title' },
-        itemTwoBody: { type: 'textarea', label: 'Card 2 text' },
-        itemThreeTitle: { type: 'text', label: 'Card 3 title' },
-        itemThreeBody: { type: 'textarea', label: 'Card 3 text' },
+        intro: { type: 'textarea', label: 'Intro text' },
+        columns: { type: 'select', label: 'Desktop columns', options: [{ label: '2 columns', value: '2' }, { label: '3 columns', value: '3' }, { label: '4 columns', value: '4' }] },
+        background: { type: 'text', label: 'Section background colour' },
+        items: { type: 'array', label: 'Cards', arrayFields: { title: { type: 'text', label: 'Card title' }, body: { type: 'textarea', label: 'Card text' } }, defaultItemProps: { title: 'Thoughtful service', body: 'Describe the value this service provides.' }, getItemSummary: (item) => item.title || 'Card', min: 1, max: 12 },
       },
       defaultProps: {
         title: 'How we can help',
-        itemOneTitle: 'Thoughtful service',
-        itemOneBody: 'Describe your first core service and the value it creates.',
-        itemTwoTitle: 'Clear communication',
-        itemTwoBody: 'Explain another way you make the customer experience better.',
-        itemThreeTitle: 'Reliable delivery',
-        itemThreeBody: 'Show visitors what they can expect when they work with you.',
-      } satisfies FeatureGridProps,
-      render: (props) => (
-        <section className="bg-slate-50 px-8 py-16 sm:px-14 sm:py-20">
-          <div className="mx-auto max-w-5xl">
-            <h2 className="text-3xl font-semibold tracking-tight text-slate-950">{props.title}</h2>
-            <div className="mt-8 grid gap-4 md:grid-cols-3">
-              {[
-                [props.itemOneTitle, props.itemOneBody],
-                [props.itemTwoTitle, props.itemTwoBody],
-                [props.itemThreeTitle, props.itemThreeBody],
-              ].map(([title, body]) => (
-                <article key={title} className="rounded-2xl border border-slate-200 bg-white p-6">
-                  <h3 className="text-lg font-semibold text-slate-950">{title}</h3>
-                  <p className="mt-3 text-sm leading-7 text-slate-600">{body}</p>
-                </article>
-              ))}
+        intro: 'A clear overview of what you offer.',
+        columns: '3',
+        background: '#f8fafc',
+        items: [
+          { title: 'Thoughtful service', body: 'Describe your first core service and the value it creates.' },
+          { title: 'Clear communication', body: 'Explain another way you make the customer experience better.' },
+          { title: 'Reliable delivery', body: 'Show visitors what they can expect when they work with you.' },
+        ],
+      },
+      render: (props: any) => {
+        const cards = props.items?.length ? props.items : [
+          { title: props.itemOneTitle, body: props.itemOneBody },
+          { title: props.itemTwoTitle, body: props.itemTwoBody },
+          { title: props.itemThreeTitle, body: props.itemThreeBody },
+        ];
+        return (
+          <section className="avio-feature-section px-8 py-16 sm:px-14 sm:py-20" style={{ background: props.background || '#f8fafc' }}>
+            <div className="mx-auto max-w-6xl">
+              <h2 className="text-3xl font-semibold tracking-tight text-slate-950">{props.title}</h2>
+              {props.intro && <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">{props.intro}</p>}
+              <div className="avio-feature-grid mt-8 grid gap-4" style={{ '--avio-columns': props.columns || '3' } as React.CSSProperties}>
+                {cards.map((item: { title: string; body: string }, index: number) => (
+                  <article key={index} className="rounded-2xl border border-slate-200 bg-white p-6">
+                    <h3 className="text-lg font-semibold text-slate-950">{item.title}</h3>
+                    <p className="mt-3 text-sm leading-7 text-slate-600">{item.body}</p>
+                  </article>
+                ))}
+              </div>
             </div>
-          </div>
-        </section>
-      ),
+          </section>
+        );
+      },
     },
     CallToAction: {
       label: 'Call to action',
