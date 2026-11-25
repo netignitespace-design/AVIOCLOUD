@@ -200,7 +200,7 @@ export function PortalLayout({
     <PortalFrame>
       {/* Unified Compact Top Navigation Bar (h-14 across desktop & mobile) */}
       <PortalTopBar>
-        <div className="h-14 flex items-center justify-between">
+        <div className="h-16 flex items-center justify-between">
           {/* Mobile Left: Drawer Trigger + Wordmark */}
           <div className="flex lg:hidden items-center gap-2.5 px-4 min-w-0">
             <button
@@ -368,7 +368,8 @@ export function PortalLayout({
                 onClick={() => setUserMenuOpen((prev) => !prev)}
                 aria-expanded={userMenuOpen}
                 className={cn(
-                  'w-full flex items-center justify-between gap-2 p-2 rounded-lg border transition-colors cursor-pointer text-left',
+                  'w-full flex items-center gap-2 p-2 rounded-lg border transition-colors cursor-pointer text-left',
+                  sidebarCollapsed ? 'justify-center' : 'justify-between',
                   'bg-[var(--portal-surface)] border-[var(--portal-border)] hover:border-[var(--portal-border-strong)]',
                   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)]'
                 )}
@@ -396,7 +397,7 @@ export function PortalLayout({
               {userMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute bottom-full mb-2 left-0 w-full rounded-xl border border-[var(--portal-border)] bg-[var(--portal-surface)] shadow-lg p-1 z-50 flex flex-col gap-0.5"
+                  className={cn('absolute bottom-full mb-2 left-0 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-surface)] shadow-lg p-1 z-50 flex flex-col gap-0.5', sidebarCollapsed ? 'w-52' : 'w-full')}
                 >
                   <button
                     type="button"
