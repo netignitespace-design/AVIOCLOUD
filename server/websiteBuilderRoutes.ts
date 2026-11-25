@@ -19,6 +19,14 @@ const MAX_PAGE_BYTES = 80 * 1024;
 function fail(res: Response, status: number, error: string) {
   return res.status(status).json({ success: false, error });
 }
+function storageFailure(res: Response, context: string, error: any, fallback: string) {
+  const code = error?.code;
+  console.error('[WebsiteBuilder] ' + context + ':', error?.message || error);
+  if (code === '42P01' || code === '42883' || code === 'PGRST202' || code === 'PGRST205') {
+    return fail(res, 503, 'Website Studio storage is not installed or is out of date. No changes were saved. Contact AVIO support to complete the database setup.');
+  }
+  return fail(res, 500, fallback);
+}
 function isObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
@@ -68,8 +76,7 @@ export function registerWebsiteBuilderRoutes(
       if (error) throw error;
       return res.status(200).json({ success: true, sites: data || [] });
     } catch (error: any) {
-      console.error('[WebsiteBuilder] List sites failed:', error?.message || error);
-      return fail(res, 500, 'Unable to load Website Studio sites.');
+      return storageFailure(res, 'List sites failed', error, 'Unable to load Website Studio sites.');
     }
   });
 
@@ -128,8 +135,7 @@ export function registerWebsiteBuilderRoutes(
       }
       return res.status(201).json({ success: true, site, page });
     } catch (error: any) {
-      console.error('[WebsiteBuilder] Create site failed:', error?.message || error);
-      return fail(res, 500, 'Unable to create the Website Studio site.');
+      return storageFailure(res, 'Create site failed', error, 'Unable to create the Website Studio site.');
     }
   });
 
@@ -144,8 +150,7 @@ export function registerWebsiteBuilderRoutes(
       if (error) throw error;
       return res.status(200).json({ success: true, pages: data || [] });
     } catch (error: any) {
-      console.error('[WebsiteBuilder] List pages failed:', error?.message || error);
-      return fail(res, 500, 'Unable to load site pages.');
+      return storageFailure(res, 'List pages failed', error, 'Unable to load site pages.');
     }
   });
 
@@ -183,8 +188,7 @@ export function registerWebsiteBuilderRoutes(
       return res.status(201).json({ success: true, page });
     } catch (error: any) {
       if (error?.code === '23505') return fail(res, 409, 'A page with this URL slug already exists.');
-      console.error('[WebsiteBuilder] Create page failed:', error?.message || error);
-      return fail(res, 500, 'Unable to create the page.');
+      return storageFailure(res, 'Create page failed', error, 'Unable to create the page.');
     }
   });
 
@@ -200,8 +204,7 @@ export function registerWebsiteBuilderRoutes(
       if (!(await canAccessSite(supabase, data.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
       return res.status(200).json({ success: true, page: data });
     } catch (error: any) {
-      console.error('[WebsiteBuilder] Get page failed:', error?.message || error);
-      return fail(res, 500, 'Unable to load the page.');
+      return storageFailure(res, 'Get page failed', error, 'Unable to load the page.');
     }
   });
 
@@ -233,8 +236,7 @@ export function registerWebsiteBuilderRoutes(
       if (error) throw error;
       return res.status(200).json({ success: true, page: saved });
     } catch (error: any) {
-      console.error('[WebsiteBuilder] Save page failed:', error?.message || error);
-      return fail(res, 500, 'Unable to save the page.');
+      return storageFailure(res, 'Save page failed', error, 'Unable to save the page.');
     }
   });
 
@@ -252,8 +254,7 @@ export function registerWebsiteBuilderRoutes(
       if (error) throw error;
       return res.status(200).json({ success: true, revisions: data || [] });
     } catch (error: any) {
-      console.error('[WebsiteBuilder] Load revisions failed:', error?.message || error);
-      return fail(res, 500, 'Unable to load page history.');
+      return storageFailure(res, 'Load revisions failed', error, 'Unable to load page history.');
     }
   });
 
@@ -287,8 +288,7 @@ export function registerWebsiteBuilderRoutes(
       if (error) throw error;
       return res.status(200).json({ success: true, page: saved });
     } catch (error: any) {
-      console.error('[WebsiteBuilder] Restore revision failed:', error?.message || error);
-      return fail(res, 500, 'Unable to restore the selected revision.');
+      return storageFailure(res, 'Restore revision failed', error, 'Unable to restore the selected revision.');
     }
   });
 }
