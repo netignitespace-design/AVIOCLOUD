@@ -39,6 +39,18 @@ type ContactProps = {
 };
 
 export const websitePuckConfig: Config = {
+  categories: {
+    pageStructure: {
+      title: 'Page structure',
+      components: ['HeroSection', 'TextSection'],
+      defaultExpanded: true,
+    },
+    conversion: {
+      title: 'Conversion',
+      components: ['FeatureGrid', 'CallToAction', 'ContactSection'],
+      defaultExpanded: true,
+    },
+  },
   components: {
     HeroSection: {
       label: 'Hero section',
