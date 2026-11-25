@@ -8,6 +8,7 @@ import { captureReferralCode } from './lib/referral';
 import { PortalLoadingScreen } from './components/portal-ui';
 import { ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { Analytics } from '@vercel/analytics/react';
 
 const PortalApp = lazy(() => import('./portal/PortalApp').then((module) => ({ default: module.PortalApp })));
 const AffiliatePortalApp = lazy(() => import('./affiliate/AffiliatePortalApp').then((module) => ({ default: module.AffiliatePortalApp })));
@@ -170,6 +171,7 @@ export default function App() {
       <RouterProvider>
         <PortalAuthProvider>
           <AppContent />
+          <Analytics />
         </PortalAuthProvider>
       </RouterProvider>
     </ThemeProvider>
