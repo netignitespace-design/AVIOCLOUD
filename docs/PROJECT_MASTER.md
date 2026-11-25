@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.14 — PR #66 merged and deployed; recurring billing code released with explicit customer consent; production schema verified  
+**Version:** 3.15 — website platform beta foundation in progress; no provider or production database integration enabled  
 **Audit snapshot:** 25 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -2183,3 +2183,119 @@ Source implementation is complete on `feat/portal-header-and-collapsible-sidebar
 Owner-approved follow-up to the deployed portal header/sidebar work: remove the permanent toggle from inside the sidebar and place a minimal chevron control in the desktop topbar brand area. It appears on hover and keyboard focus. The brand area and sidebar width transition together; expanded state shows AVIOCLOUD plus the existing role badge, collapsed state shows only “A”. The collapsed preference is shared and persisted in browser local storage across Admin, Client and Affiliate layouts. Navigation remains icon-only with accessible tooltips in the compact state; the mobile drawer is unchanged.
 
 Implementation branch: feat/portal-sidebar-hover-toggle, based on current main commit 42932b400501ef6ca69b7201b92f7404047b3f67. Front-end only. No production deployment, Vercel configuration, Supabase/database, auth, permissions, payment, customer email, secrets or backup changes are authorised by this task. Exact-head CI and visual review are required before merge; production deployment remains a separate approval gate.
+
+
+---
+
+## 27. Website platform beta foundation — 25 November 2026
+
+**Workstream:** WEB-01 — Client Domains, Hosting and Website Builder  
+**Implementation branch:** `feat/website-platform-beta-foundation`  
+**Base main SHA:** `2f74496195fe35ec7cdcc08021691074f4dc16b0`  
+**Scope:** Client portal visual beta and architecture specification only. No provider integration, database migration, customer data write, Vercel configuration or deployment.
+
+### Current verified baseline
+
+- The live source already contains a client `/portal/website` view and an Admin Websites workspace.
+- Client website records are currently derived from `management_services`; this table represents service/subscription state and must not become the domain registry or website-project registry.
+- The live Supabase schema has no dedicated domain, DNS, website project, website page, page revision or deployment inventory tables.
+- Puck is not installed in the current AVIO CLOUD package manifest.
+- The current Vercel project `aviocloud` is the control-plane application (Vite). It is not the dedicated customer website runtime.
+- Git auto-deploy remains disabled. No Vercel setting or deployment is changed by WEB-01.
+- Vercel Hobby is restricted to personal/non-commercial use under the current terms. Commercial client hosting requires an eligible paid plan. No plan upgrade is authorised by WEB-01.
+
+### Product decisions
+
+1. Keep the existing AVIO CLOUD application as the control plane: client/admin portals, identity, CRM, services, billing, payments and support.
+2. Build a separate website runtime Vercel project. Do not publish customer websites from the AVIO CLOUD control-plane project.
+3. Use a shared multi-tenant runtime for Puck builder sites. Each tenant has isolated content and verified domain mappings, but shares the same runtime deployment.
+4. Use GitHub for runtime, templates and component source versioning. Store Puck content as versioned JSON in Supabase; do not create a GitHub repository or Vercel project for every Puck edit.
+5. Support a second mode for bespoke code websites: dedicated GitHub repository and Vercel project with PR previews and explicit production releases.
+6. HostAfrica is the intended initial domain reseller, subject to account/API/pricing verification. Domain purchase, hosting and website builder remain independent products that can be bundled.
+7. Register domains with the client's own registrant details. AVIO manages the service but does not become the beneficial owner.
+8. Payment settlement, registrar registration, DNS verification, Vercel domain assignment, SSL issuance and website publication are separate state transitions. Never infer one from another.
+9. Puck is the preferred editor candidate, wrapped in AVIO's own templates and approved component library. The current beta editor is a local-state visual prototype, not Puck, not persistent and not publishable.
+10. Do not apply a database migration, connect HostAfrica credentials, create Vercel projects/domains, enable auto-deploy or deploy a preview until the relevant integration, commercial-plan and release gates are approved.
+
+### Beta implementation
+
+- Added `docs/WEBSITE_PLATFORM_BETA_PLAN.md` with architecture, domain lifecycle, data model proposal, Puck strategy, Vercel publishing modes, security controls and delivery phases.
+- Added a beta entry point from the existing client My Website page.
+- Added a client-facing website-platform workspace with Overview, Domains and Website Builder sections.
+- Added a local-state Website Studio visual prototype with selectable/addable content blocks, editable text and desktop/mobile preview.
+- The domain lookup explicitly states that HostAfrica is not connected and no availability request is sent.
+- Publishing is disabled. The prototype states that edits are temporary and are not saved or published.
+- Existing website/service APIs and data structures are not modified.
+- No Supabase migration, production data write, secret, payment, customer email, invitation, DNS change, Vercel setting or deployment was performed.
+
+### Architecture and delivery phases
+
+1. Complete the UI beta and review the client journey.
+2. Integrate Puck in the existing client portal and generate/commit the correct Bun lockfile; add AVIO component configuration and templates.
+3. Add a separate Next.js multi-tenant website runtime with hostname-to-tenant resolution, SSR, draft previews, published revisions and cache invalidation.
+4. Design and review additive Supabase tables for website projects, domains, orders, registrant contacts, DNS records, pages, revisions, assets and deployments. Apply only after separate migration approval and reconciliation of the legacy migration-ledger constraints.
+5. Implement HostAfrica server adapter, price/availability, invoice settlement, idempotent registration, reconciliation and renewals.
+6. Implement Vercel domain assignment, DNS verification and SSL status.
+7. Add custom-coded website provisioning through GitHub repositories and Vercel projects.
+8. Approve commercial Vercel plan and cost model before client-facing production hosting.
+
+### Release gates and known blockers
+
+- Vercel Hobby commercial-use restriction blocks commercial client hosting on the current plan.
+- The HostAfrica reseller account, current API schema, actual reseller pricing and account restrictions must be verified before live domain integration.
+- The current production migration-ledger history gap 0001–0013 remains deferred; no migration repair or bulk CLI operation is permitted.
+- Backups remain paused. No backups or restore drills may be started.
+- No Vercel preview/production deployment is authorised by WEB-01. Existing auto-deploy and ignored-build-step controls must remain unchanged.
+- The beta must pass exact-head TypeScript, regression and production-build CI. A READY build alone is not proof of browser acceptance.
+
+
+### Post-implementation evidence — PR #72
+
+- Draft PR: https://github.com/netignitespace-design/AVIOCLOUD/pull/72.
+- Exact source head: `67ff42d3a9fe48cb0af19a921f0e1ba17f0b8f1d`.
+- GitHub Actions CI run **#395** passed on the exact head: dependency installation, TypeScript validation, regression tests and production build.
+- Backup workflow run **#195** completed its validation job successfully; the encrypted backup/restore job was skipped. No backup was created.
+- PR remains a draft. No Vercel preview was requested or created because the current plan is Hobby, commercial hosting is restricted, and the project’s existing manual deployment controls remain in force.
+- No browser visual acceptance has been performed. The UI is implemented in source but not yet previewed in a browser.
+- No Supabase schema/data/RLS/auth/storage change, provider credential, HostAfrica request, Paystack transaction, customer email/invitation, DNS action, Vercel project/domain/setting change or deployment occurred.
+
+
+## 28. Website platform architecture decision and implementation update — 25 November 2026
+
+**Workstream:** WEB-01 — AVIO Website Studio and customer website hosting  
+**Implementation branch:** `feat/website-platform-beta-foundation`  
+**Current PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/72  
+**Scope:** Client portal UI and architecture documentation only.
+
+### Owner-selected architecture (supersedes earlier Vercel/shared-runtime proposal)
+
+- Keep AVIO CLOUD as the control plane: existing client/admin portals, authentication, CRM, billing, support and provider orchestration.
+- Use Puck as the embedded visual editing engine, wrapped in AVIO's own components, templates and client experience.
+- Each client website receives its own private GitHub repository and independently deployable Cloudflare target.
+- Save creates a draft/revision in AVIO. Explicit Publish validates and commits the approved site state to that client's repository.
+- Cloudflare builds and deploys that repository. AVIO records commit/deployment identifiers and displays real status in the client portal.
+- Clients never need GitHub or Cloudflare accounts. AVIO owns the integration and support experience.
+- A failed deployment must not replace the last successful live deployment. Rollback must select a known-good revision.
+- Cloudflare project/Worker/build/hostname quotas and unit costs must be tested before scaling; do not assume Workers for Platforms is equivalent to independent static-site builds.
+
+### Current implementation in PR #72
+
+- Refined the Website Platform workspace into Overview, Website Builder, Domains and Hosting areas.
+- The overview explains the intended save → GitHub version → Cloudflare build/deploy flow and labels integrations as pending.
+- Refined Website Studio into a three-column workspace: pages/sections and approved components, responsive website canvas, and selected-element properties.
+- Added local-only section add/select/edit/remove interactions and desktop/mobile canvas controls.
+- Save draft and Publish remain disabled; no changes persist and no GitHub or Cloudflare action is triggered.
+- Existing client portal routes, authentication, website/service APIs and data structures remain unchanged.
+- Updated `docs/WEBSITE_PLATFORM_BETA_PLAN.md` to replace the earlier Vercel/shared-runtime proposal with the selected Cloudflare/per-client-repository architecture.
+
+### Verified package baseline
+
+- The current AVIO CLOUD `package.json` does not include `@puckeditor/core`. The upstream Puck GitHub repository exists, but Puck is not yet installed or integrated into this application.
+- Confirm the actual package manager and lockfile workflow before installing dependencies. Do not hand-edit lockfiles.
+
+### Boundaries and remaining work
+
+- This update does not install Puck, persist editor content, provision repositories, configure Cloudflare, connect HostAfrica, change DNS, apply Supabase migrations or modify provider credentials.
+- No production deployment, merge, backup, payment, customer email or Vercel setting change is authorised.
+- Next steps: confirm package manager and Puck compatibility; implement real Puck config; design and review website project/page/revision schema; implement draft persistence and RLS; provision repositories through a least-privilege GitHub App; prove Cloudflare deployment on a non-customer test site; validate custom-domain quotas and unit costs.
+- PR #72 remains a draft pending exact-head CI and owner visual review.
