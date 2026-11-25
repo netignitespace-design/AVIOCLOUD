@@ -20,7 +20,7 @@ create index if not exists idx_website_sites_client_updated
 create table if not exists public.website_pages (
   id uuid primary key default gen_random_uuid(),
   site_id uuid not null references public.website_sites(id) on delete cascade,
-  slug text not null check (slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$'),
+  slug text not null check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   title text not null check (char_length(btrim(title)) between 1 and 160),
   is_homepage boolean not null default false,
   draft_data jsonb not null default '{"content":[],"root":{"props":{}}}'::jsonb
