@@ -605,7 +605,7 @@
 /* Shared widget wrapper and responsive visibility controls. */
 .avio-widget-shell { box-sizing: border-box; width: 100%; min-width: 0; }
 .avio-widget-shell > * { min-width: 0; }
-.avio-hide-desktop { display: none !important; }
+@media (min-width: 1081px) { .avio-hide-desktop { display: none !important; } }
 @media (min-width: 761px) and (max-width: 1080px) {
   .avio-hide-tablet { display: none !important; }
 }
@@ -613,8 +613,5 @@
   .avio-hide-mobile { display: none !important; }
   .avio-gallery > div { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .avio-feature-grid { grid-template-columns: repeat(1, minmax(0, 1fr)) !important; }
-}
-@media (min-width: 1081px) {
-  .avio-hide-tablet { display: none !important; }
 }
 .avio-fields .avio-widget-shell { overflow: hidden; }
