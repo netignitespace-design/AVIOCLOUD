@@ -659,3 +659,34 @@
 .avio-page-root { min-height: 100%; width: 100%; color: inherit; }
 .avio-page-root__content { min-height: 100%; width: 100%; }
 .avio-page-root a:not([class*="text-white"]):not([class*="text-slate-950"]) { color: var(--avio-link-color, #e65a25); }
+
+.avio-site-navigation { position: relative; z-index: 10; width: 100%; border-bottom: 1px solid rgba(100,116,139,.14); }
+.avio-site-navigation.is-sticky { position: sticky; top: 0; }
+.avio-site-navigation__inner { display: flex; min-height: 76px; max-width: 1440px; margin: 0 auto; padding: 0 28px; align-items: center; justify-content: space-between; gap: 24px; }
+.avio-site-navigation__brand { color: inherit !important; font-size: 17px; font-weight: 750; letter-spacing: -.035em; text-decoration: none; }
+.avio-site-navigation nav { display: flex; align-items: center; gap: 26px; }
+.avio-site-navigation nav a { color: inherit; font-size: 12px; font-weight: 600; text-decoration: none; }
+.avio-site-navigation nav a:hover { opacity: .68; }
+.avio-site-navigation nav .avio-site-navigation__cta { padding: 11px 17px; border-radius: 999px; background: #172438; color: #fff !important; }
+.avio-site-navigation__toggle { display: none; width: 38px; height: 38px; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 1px solid rgba(100,116,139,.2); border-radius: 8px; background: transparent; cursor: pointer; }
+.avio-site-navigation__toggle span { width: 16px; height: 1.5px; border-radius: 2px; background: currentColor; }
+.avio-site-footer { width: 100%; padding: 54px 28px 18px; }
+.avio-site-footer__inner { display: flex; max-width: 1280px; margin: 0 auto; align-items: flex-start; justify-content: space-between; gap: 36px; }
+.avio-site-footer__intro { max-width: 420px; }
+.avio-site-footer__intro strong { font-size: 18px; font-weight: 750; letter-spacing: -.03em; }
+.avio-site-footer__intro p { margin: 12px 0 0; max-width: 360px; color: inherit; font-size: 12px; line-height: 1.8; opacity: .68; }
+.avio-site-footer__links { display: flex; flex-wrap: wrap; gap: 12px 22px; }
+.avio-site-footer__links a { color: inherit !important; font-size: 11px; text-decoration: none; opacity: .78; }
+.avio-site-footer__bottom { max-width: 1280px; margin: 36px auto 0; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.14); color: inherit; font-size: 10px; opacity: .6; }
+@media (max-width: 760px) {
+  .avio-site-navigation__inner { min-height: 64px; padding: 0 18px; flex-wrap: wrap; }
+  .avio-site-navigation__toggle { display: flex; }
+  .avio-site-navigation nav { display: none; width: 100%; padding: 4px 0 16px; flex-direction: column; align-items: stretch; gap: 0; }
+  .avio-site-navigation nav.is-open { display: flex; }
+  .avio-site-navigation nav a { padding: 11px 2px; }
+  .avio-site-navigation nav .avio-site-navigation__cta { margin-top: 8px; text-align: center; }
+  .avio-site-footer { padding: 38px 20px 16px; }
+  .avio-site-footer__inner { flex-direction: column; gap: 25px; }
+  .avio-site-footer__links { gap: 14px 18px; }
+  .avio-site-footer__bottom { margin-top: 25px; }
+}
