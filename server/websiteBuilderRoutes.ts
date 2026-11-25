@@ -22,7 +22,7 @@ function fail(res: Response, status: number, error: string) {
 function storageFailure(res: Response, context: string, error: any, fallback: string) {
   const code = error?.code;
   console.error('[WebsiteBuilder] ' + context + ':', error?.message || error);
-  if (code === '42P01' || code === '42883' || code === 'PGRST202' || code === 'PGRST205') {
+  if (code === '42P01' || code === '42883' || code === 'PGRST202' || code === 'PGRST205' || code === '42703') {
     return fail(res, 503, 'Website Studio storage is not installed or is out of date. No changes were saved. Contact AVIO support to complete the database setup.');
   }
   return fail(res, 500, fallback);
@@ -267,16 +267,18 @@ export function registerWebsiteBuilderRoutes(
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
       const actor = actorId(req);
       if (!actor) return fail(res, 401, 'Your administrator identity could not be verified.');
-      const [{ data: page, error: pageError }, { data: snapshot, error: snapshotError }] = await Promise.all([
-        supabase.from('website_pages').select('id, revision').eq('id', req.params.pageId).maybeSingle(),
-        supabase.from('website_page_revisions').select('data').eq('page_id', req.params.pageId).eq('revision', revision).maybeSingle(),
-      ]);
+      const { data: page, error: pageError } = await supabase.from('website_pages')
+        .select('id, revision, site_id').eq('id', req.params.pageId).maybeSingle();
       if (pageError) throw pageError;
+      if (!page) return fail(res, 404, 'Page not found.');
+      if (!(await canAccessSite(supabase, page.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+
+      // Check ownership before reading the immutable snapshot. This avoids
+      // disclosing revision existence to callers who do not own the site.
+      const { data: snapshot, error: snapshotError } = await supabase.from('website_page_revisions')
+        .select('data').eq('page_id', req.params.pageId).eq('revision', revision).maybeSingle();
       if (snapshotError) throw snapshotError;
-      if (!page || !snapshot) return fail(res, 404, 'The requested revision was not found.');
-      const { data: pageOwner, error: ownerError } = await supabase.from('website_pages').select('site_id').eq('id', req.params.pageId).maybeSingle();
-      if (ownerError) throw ownerError;
-      if (!pageOwner || !(await canAccessSite(supabase, pageOwner.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+      if (!snapshot) return fail(res, 404, 'The requested revision was not found.');
       const { data: saved, error } = await supabase.rpc('save_website_page_revision', {
         p_page_id: req.params.pageId,
         p_expected_revision: page.revision,
