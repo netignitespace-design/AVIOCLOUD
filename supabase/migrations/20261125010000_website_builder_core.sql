@@ -105,7 +105,7 @@ as $$
 declare
   saved_page public.website_pages;
 begin
-  if p_data is null or jsonb_typeof(p_data) <> 'object' then
+  if p_data is null or jsonb_typeof(p_data) <> 'object' or octet_length(p_data::text) > 81920 then
     raise exception 'invalid_page_data' using errcode = '22023';
   end if;
 
