@@ -583,3 +583,21 @@
 .avio-studio-empty-state p { max-width: 480px; margin: 0 0 8px; color: #7d8999; font-size: 13px; line-height: 1.7; }
 .avio-studio-error, .avio-studio-error-banner { color: #b42318 !important; }
 .avio-studio-error-banner { padding: 9px 16px; border-bottom: 1px solid #f4c7c3; background: #fff4f2; font-size: 12px; }
+
+.avio-pages-panel { min-width: 0; }
+.avio-new-page-form { display: flex; gap: 6px; margin: 0 0 13px; }
+.avio-new-page-form input { min-width: 0; flex: 1; height: 34px; padding: 0 10px; border: 1px solid #e2e7ee; border-radius: 7px; outline: none; color: #34445a; font-size: 11px; }
+.avio-new-page-form input:focus { border-color: #e98a66; box-shadow: 0 0 0 2px rgba(230,90,37,.1); }
+.avio-new-page-form button { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; border: 0; border-radius: 7px; background: #172438; color: #fff; cursor: pointer; }
+.avio-new-page-form button:disabled { opacity: .35; cursor: not-allowed; }
+.avio-new-page-form svg { width: 15px; height: 15px; }
+.avio-page-list { display: flex; flex-direction: column; gap: 4px; }
+.avio-page-list > button { display: flex; min-width: 0; align-items: center; gap: 9px; padding: 9px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; }
+.avio-page-list > button:hover { background: #f7f8fa; }
+.avio-page-list > button.is-active { border-color: #f5d7ca; background: #fff6f2; }
+.avio-page-list-icon { display: flex; width: 28px; height: 28px; flex: 0 0 28px; align-items: center; justify-content: center; border-radius: 7px; background: #f1f3f6; color: #748195; }
+.avio-page-list-icon svg { width: 14px; height: 14px; }
+.avio-page-list-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }
+.avio-page-list-copy strong { overflow: hidden; color: #34445a; font-size: 11px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.avio-page-list-copy small { overflow: hidden; color: #9aa4b2; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.avio-home-tag { color: #d45b2d; font-size: 8px; font-weight: 800; letter-spacing: .08em; }
