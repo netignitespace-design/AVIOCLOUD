@@ -525,6 +525,20 @@ export const initialWebsiteData = {
   root: { props: {} },
   content: [
     {
+      type: 'Navigation',
+      props: {
+        id: 'navigation-home',
+        brand: 'Your brand',
+        logoUrl: '/',
+        links: [{ label: 'Home', url: '/' }, { label: 'Services', url: '#services-home' }, { label: 'About', url: '#intro-home' }, { label: 'Contact', url: '#contact' }],
+        buttonLabel: 'Get in touch',
+        buttonUrl: '#contact',
+        background: '#ffffff',
+        textColor: '#172438',
+        sticky: false,
+      },
+    },
+    {
       type: 'HeroSection',
       props: {
         id: 'hero-home',
@@ -577,8 +591,19 @@ export const initialWebsiteData = {
         location: 'Your city',
       },
     },
-  ],
-};
+    {
+      type: 'FooterSection',
+      props: {
+        id: 'footer-home',
+        brand: 'Your brand',
+        description: 'A short description of your business and what you stand for.',
+        links: [{ label: 'Privacy policy', url: '#' }, { label: 'Terms', url: '#' }, { label: 'Contact', url: '#contact' }],
+        copyright: '© Your business. All rights reserved.',
+        background: '#101827',
+        textColor: '#ffffff',
+      },
+    },
+
 
 export const websitePageTemplates = [
   {
