@@ -2176,3 +2176,10 @@ No production deployment, Vercel configuration change, database migration, backu
 ### Validation update — PR #68
 
 Source implementation is complete on `feat/portal-header-and-collapsible-sidebar`, head `0b79407616ef056dfb4daa6fb3baa0750049cd7d`. PR #68 is open as a draft. Exact-head CI run #45529075099 passed dependency installation, TypeScript validation, regression tests and production build. Backup workflow run #45529075153 executed only the PR validation job; its production backup/restore job was skipped. No backup was created. No Vercel preview or production deployment was created, and no browser visual acceptance was performed. Keep the PR unmerged until the owner reviews the visual result. Auto-deploy remains disabled.
+
+
+## 26. Portal sidebar hover-toggle refinement — 25 November 2026
+
+Owner-approved follow-up to the deployed portal header/sidebar work: remove the permanent toggle from inside the sidebar and place a minimal chevron control in the desktop topbar brand area. It appears on hover and keyboard focus. The brand area and sidebar width transition together; expanded state shows AVIOCLOUD plus the existing role badge, collapsed state shows only “A”. The collapsed preference is shared and persisted in browser local storage across Admin, Client and Affiliate layouts. Navigation remains icon-only with accessible tooltips in the compact state; the mobile drawer is unchanged.
+
+Implementation branch: feat/portal-sidebar-hover-toggle, based on current main commit 42932b400501ef6ca69b7201b92f7404047b3f67. Front-end only. No production deployment, Vercel configuration, Supabase/database, auth, permissions, payment, customer email, secrets or backup changes are authorised by this task. Exact-head CI and visual review are required before merge; production deployment remains a separate approval gate.
