@@ -628,8 +628,8 @@ select:focus-visible {
   --portal-text-secondary: #526174;
   --portal-text-muted: #718096;
   --portal-btn-primary-bg: #3984FF;
-  --portal-btn-primary-hover: #2F70DF;
-  --portal-btn-primary-text: #FFFFFF;
+  --portal-btn-primary-hover: #5A98FF;
+  --portal-btn-primary-text: #071426;
   --portal-accent: #3984FF;
   --portal-accent-soft: rgba(57, 132, 255, 0.10);
   --portal-accent-border: rgba(57, 132, 255, 0.30);
@@ -654,7 +654,7 @@ select:focus-visible {
   --portal-text-muted: #8492A5;
   --portal-btn-primary-bg: #3984FF;
   --portal-btn-primary-hover: #5A98FF;
-  --portal-btn-primary-text: #FFFFFF;
+  --portal-btn-primary-text: #071426;
   --portal-accent: #3984FF;
   --portal-accent-soft: rgba(57, 132, 255, 0.14);
   --portal-accent-border: rgba(92, 157, 255, 0.34);
@@ -801,23 +801,23 @@ select:focus-visible {
   border: 1px solid #3984FF !important;
   border-radius: 0.625rem !important;
   box-shadow: none !important;
-  color: #FFFFFF !important;
+  color: #071426 !important;
 }
 .auth-page .auth-card .btn-mirage-primary:hover {
-  background: #2F70DF !important;
-  border-color: #2F70DF !important;
-  color: #FFFFFF !important;
+  background: #5A98FF !important;
+  border-color: #5A98FF !important;
+  color: #071426 !important;
   transform: translateY(-1px);
 }
 .dark .auth-page .auth-card .btn-mirage-primary {
-  background: #F4F4F5 !important;
-  border-color: #F4F4F5 !important;
-  color: #FFFFFF !important;
+  background: #3984FF !important;
+  border-color: #3984FF !important;
+  color: #071426 !important;
 }
 .dark .auth-page .auth-card .btn-mirage-primary:hover {
-  background: #E4E4E7 !important;
-  border-color: #E4E4E7 !important;
-  color: #FFFFFF !important;
+  background: #5A98FF !important;
+  border-color: #5A98FF !important;
+  color: #071426 !important;
 }
 .auth-page .auth-card .btn-mirage-secondary {
   background: transparent !important;
