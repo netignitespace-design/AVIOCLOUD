@@ -18,7 +18,8 @@ function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puc
   const [activeTab, setActiveTab] = useState<StudioTab>('add');
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('content');
   const [leftOpen, setLeftOpen] = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);\n  const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [rightOpen, setRightOpen] = useState(true);
+  const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const selectedItem = usePuck((state) => state.selectedItem);
   const selected = Boolean(selectedItem);
 
