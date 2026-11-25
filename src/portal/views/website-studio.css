@@ -702,3 +702,6 @@
 @media (max-width: 760px) {
   .avio-zoom-controls { display: none; }
 }
+
+button.avio-canvas-page { padding: 0; border: 0; background: transparent; cursor: pointer; text-align: left; }
+button.avio-canvas-page:hover { color: #e65a25; }
