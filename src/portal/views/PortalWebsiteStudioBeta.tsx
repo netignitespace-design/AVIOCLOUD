@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Puck, createUsePuck } from '@puckeditor/core';
 import {
   ArrowLeft, ChevronDown, Cloud, Layers3, LibraryBig, PanelLeftClose,
-  PanelRightClose, Plus, Save, UploadCloud, WandSparkles,
+  PanelRightClose, Plus, Save, UploadCloud, WandSparkles, Monitor, Tablet, Smartphone,
 } from 'lucide-react';
 import { useRouter } from '../../router/RouterContext';
 import { Badge, Button, PortalLoadingScreen } from '../../components/portal-ui';
@@ -18,7 +18,7 @@ function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puc
   const [activeTab, setActiveTab] = useState<StudioTab>('add');
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('content');
   const [leftOpen, setLeftOpen] = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);
+  const [rightOpen, setRightOpen] = useState(true);\n  const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const selectedItem = usePuck((state) => state.selectedItem);
   const selected = Boolean(selectedItem);
 
@@ -92,11 +92,20 @@ function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puc
         <div className="avio-canvas-toolbar">
           <div className="avio-canvas-page"><span className="avio-page-dot" /><span>Home</span><ChevronDown /></div>
           <div className="avio-canvas-hint">Select an element to edit its content</div>
+          <div className="avio-viewport-switcher" role="group" aria-label="Preview device">
+            <button type="button" className={viewport === 'desktop' ? 'is-active' : ''} onClick={() => setViewport('desktop')} aria-pressed={viewport === 'desktop'} title="Desktop preview"><Monitor /></button>
+            <button type="button" className={viewport === 'tablet' ? 'is-active' : ''} onClick={() => setViewport('tablet')} aria-pressed={viewport === 'tablet'} title="Tablet preview"><Tablet /></button>
+            <button type="button" className={viewport === 'mobile' ? 'is-active' : ''} onClick={() => setViewport('mobile')} aria-pressed={viewport === 'mobile'} title="Mobile preview"><Smartphone /></button>
+          </div>
           <button type="button" className="avio-icon-button" onClick={() => setRightOpen((value) => !value)} aria-label={rightOpen ? 'Hide properties' : 'Show properties'} title={rightOpen ? 'Hide properties' : 'Show properties'}>
             <PanelRightClose />
           </button>
         </div>
-        <div className="avio-preview-stage"><Puck.Preview /></div>
+        <div className={`avio-preview-stage avio-preview-${viewport}`}>
+          <div className="avio-preview-frame" style={{ width: viewport === 'desktop' ? '100%' : viewport === 'tablet' ? '768px' : '390px', maxWidth: viewport === 'desktop' ? '100%' : 'none' }}>
+            <Puck.Preview />
+          </div>
+        </div>
       </main>
 
       {rightOpen && (
@@ -150,7 +159,7 @@ export function PortalWebsiteStudioBeta() {
         </div>
       </header>
       <div className="avio-studio-editor-frame">
-        <Puck config={websitePuckConfig} data={initialWebsiteData} onChange={() => setHasChanges(true)} headerTitle=" " height="100%" viewports={[{ width: 1440, height: 900, label: 'Desktop' }, { width: 768, height: 1024, label: 'Tablet' }, { width: 390, height: 844, label: 'Mobile' }]}>
+        <Puck config={websitePuckConfig} data={initialWebsiteData} onChange={() => setHasChanges(true)} headerTitle=" " height="100%" dnd={{ behavior: 'fluid', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
           <StudioWorkspace Puck={Puck} />
         </Puck>
       </div>
