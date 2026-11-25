@@ -96,7 +96,7 @@ export function registerWebsiteBuilderRoutes(
       if (!UUID_RE.test(clientId) || name.length < 1 || name.length > 160) {
         return fail(res, 400, 'Select a valid client and enter a site name.');
       }
-      if (primaryDomain && (primaryDomain.length > 253 || !/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$/i.test(primaryDomain))) {
+      if (primaryDomain && (primaryDomain.length > 253 || !/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i.test(primaryDomain))) {
         return fail(res, 400, 'Enter a valid primary domain name.');
       }
       const { data: client, error: clientError } = await supabase
