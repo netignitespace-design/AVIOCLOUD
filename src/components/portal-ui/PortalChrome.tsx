@@ -93,6 +93,7 @@ export function PortalNavItem({
       type="button"
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
+      title={collapsed ? label : undefined}
       className={cn(
         'relative w-full flex items-center gap-2.5 py-2 rounded-lg text-xs transition-colors duration-150 cursor-pointer text-left',
         collapsed ? 'justify-center px-2' : 'justify-between px-3',
