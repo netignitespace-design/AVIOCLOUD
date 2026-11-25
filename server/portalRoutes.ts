@@ -118,6 +118,7 @@ import { paystackConfigService } from './paystackConfigService.js';
 import { paystackPaymentGateway } from './paystackPaymentGateway.js';
 import { queueAndAttemptTransactionalEmail, escapeEmailHtml } from './emailService.js';
 import { registerProjectWorkspaceRoutes } from './projectWorkspaceRoutes.js';
+import { registerWebsiteBuilderRoutes } from './websiteBuilderRoutes.js';
 
 export const portalRouter = Router();
 
@@ -4989,3 +4990,5 @@ registerProjectWorkspaceRoutes(portalRouter, {
   requireActiveClientAuth,
   requireAdminAuth,
 });
+
+registerWebsiteBuilderRoutes(portalRouter, { requirePortalAuth, requireAdminAuth });
