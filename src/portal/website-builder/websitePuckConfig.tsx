@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { FieldGroup, FieldLabel, type Config } from '@puckeditor/core';
+import { FieldGroup, type Config } from '@puckeditor/core';
 
 type HeroProps = {
   eyebrow: string;
@@ -74,13 +74,13 @@ const colorField = (label: string) => ({
     const textValue = typeof value === 'string' ? value : '';
     const pickerValue = /^#[0-9a-fA-F]{6}$/.test(textValue) ? textValue : '#ffffff';
     return (
-      <div className="avio-color-field">
-        <FieldLabel label={label} htmlFor={name + '-text'} />
+      <label className="avio-color-field">
+        <span>{label}</span>
         <div className="avio-color-field__controls">
           <input aria-label={label + ' picker'} type="color" value={pickerValue} onChange={(event) => onChange(event.currentTarget.value)} />
           <input id={name + '-text'} type="text" value={textValue} placeholder="#ffffff or CSS colour" onChange={(event) => onChange(event.currentTarget.value)} />
         </div>
-      </div>
+      </label>
     );
   },
 });
