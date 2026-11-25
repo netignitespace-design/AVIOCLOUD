@@ -280,6 +280,7 @@ export function PortalWebsiteStudioBeta() {
         body: JSON.stringify({ name: 'My Website', homepageData: initialWebsiteData }),
       });
       setSite(created.site);
+      setPages([created.page]);
       setPage(created.page);
       setEditorData(created.page.draft_data || initialWebsiteData);
       setHasChanges(false);
