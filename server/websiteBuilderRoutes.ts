@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from './supabase.js';
 type PortalRequest = Request & {
   clientUser?: {
     id: string;
+    clientId?: string;
     authUserId?: string;
     fullName?: string;
     role?: string;
@@ -22,10 +23,10 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
 function actorId(req: PortalRequest): string | null {
-  const id = req.clientUser?.authUserId || req.clientUser?.id;
+  const id = req.clientUser?.authUserId;
   return id && UUID_RE.test(id) ? id : null;
 }
-function getDb() {
+function clientProfileId(req: PortalRequest): string | null {\n  return req.clientUser?.clientId || req.clientUser?.id || null;\n}\nfunction getDb() {
   return getSupabaseAdmin();
 }
 function isAdmin(req: PortalRequest): boolean {
@@ -39,7 +40,7 @@ async function canAccessSite(supabase: any, siteId: string, req: PortalRequest):
   if (!isClient(req) || !req.clientUser?.id) return false;
   const { data, error } = await supabase.from('website_sites').select('client_id').eq('id', siteId).maybeSingle();
   if (error) throw error;
-  return Boolean(data && data.client_id === req.clientUser.id);
+  return Boolean(data && data.client_id === ownerId);
 }
 
 export function registerWebsiteBuilderRoutes(
@@ -76,10 +77,10 @@ export function registerWebsiteBuilderRoutes(
       const body = req.body || {};
       const clientId = isAdmin(req)
         ? (typeof body.clientId === 'string' ? body.clientId.trim() : '')
-        : (req.clientUser?.id || '');
+        : (clientProfileId(req) || '');
       const name = typeof body.name === 'string' ? body.name.trim() : '';
       const primaryDomain = typeof body.primaryDomain === 'string' ? body.primaryDomain.trim().toLowerCase() : null;
-      if (!actor) return fail(res, 401, 'Your administrator identity could not be verified. Sign in again.');
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified. Sign in again.');
       if (!UUID_RE.test(clientId) || name.length < 1 || name.length > 160) {
         return fail(res, 400, 'Select a valid client and enter a site name.');
       }
