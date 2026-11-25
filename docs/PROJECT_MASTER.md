@@ -2162,3 +2162,17 @@ This is a front-end-only design refresh. Do not change Supabase schema/data/RLS/
 - A Vercel preview deployment was requested for the exact branch head but was cancelled by the project's existing Ignored Build Step (`exit 0`). No Vercel setting was changed; Git auto-deploy remains disabled. No production deployment or alias change occurred.
 - Because no preview was built, visual browser acceptance of authenticated portal routes, desktop/tablet/mobile layouts and dark/light rendering remains pending. Do not bypass the ignored build step or change Vercel settings without separate approval.
 - No Supabase/database, authentication policy, payment, email, invitation, customer data, secret, backup or production deployment action was performed.
+
+
+## 25. Owner-approved portal header and sidebar refinement — 25 November 2026
+
+**Status: implementation in progress on isolated branch** feat/portal-header-and-collapsible-sidebar.
+
+Owner approved a focused front-end change to all three portals: replace the visible breadcrumb/path in the global header with the active page title and description in that exact slot, immediately to the right of the AVIO CLOUD wordmark and on the same horizontal row; remove the duplicate title block from the page body; and add a desktop collapsible sidebar with an icon-only compact state. The mobile drawer remains unchanged. Existing navigation, routes, auth, permissions, data and business logic must remain intact. Graphite Glass styling, light/dark themes and the sticky header are preserved.
+
+No production deployment, Vercel configuration change, database migration, backup, payment, customer email or secret change is authorised by this task. Browser visual acceptance and exact-head CI are required before merge. The current main baseline verified for this task is 42489da31d5cbd3c2ae0ab6334f7a380b1a304a7; the earlier documentation in this file contains stale/conflicting release snapshots and must be reconciled separately before any release decision.
+
+
+### Validation update — PR #68
+
+Source implementation is complete on `feat/portal-header-and-collapsible-sidebar`, head `0b79407616ef056dfb4daa6fb3baa0750049cd7d`. PR #68 is open as a draft. Exact-head CI run #45529075099 passed dependency installation, TypeScript validation, regression tests and production build. Backup workflow run #45529075153 executed only the PR validation job; its production backup/restore job was skipped. No backup was created. No Vercel preview or production deployment was created, and no browser visual acceptance was performed. Keep the PR unmerged until the owner reviews the visual result. Auto-deploy remains disabled.

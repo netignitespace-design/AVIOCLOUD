@@ -50,14 +50,17 @@ export function PortalTopBar({
 export function PortalSidebar({
   className,
   children,
+  collapsed = false,
 }: {
   className?: string;
   children: React.ReactNode;
+  collapsed?: boolean;
 }) {
   return (
     <aside
       className={cn(
-        'hidden lg:flex flex-col w-60 shrink-0 border-r border-[var(--portal-border)] bg-[var(--portal-sidebar)] portal-glass-sidebar sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto select-none transition-colors',
+        'hidden lg:flex flex-col shrink-0 border-r border-[var(--portal-border)] bg-[var(--portal-sidebar)] portal-glass-sidebar sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto select-none transition-[width] duration-200 ease-out',
+        collapsed ? 'w-[4.5rem]' : 'w-60',
         className
       )}
     >
@@ -73,6 +76,7 @@ export interface PortalNavItemProps {
   onClick: () => void;
   badge?: React.ReactNode;
   className?: string;
+  collapsed?: boolean;
 }
 
 export function PortalNavItem({
@@ -82,14 +86,17 @@ export function PortalNavItem({
   onClick,
   badge,
   className,
+  collapsed = false,
 }: PortalNavItemProps) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
+      title={collapsed ? label : undefined}
       className={cn(
-        'relative w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors duration-150 cursor-pointer text-left',
+        'relative w-full flex items-center gap-2.5 py-2 rounded-lg text-xs transition-colors duration-150 cursor-pointer text-left',
+        collapsed ? 'justify-center px-2' : 'justify-between px-3',
         'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--portal-accent)]',
         active
           ? 'bg-[var(--portal-accent-soft)] text-[var(--portal-accent-text)] font-semibold border border-[var(--portal-accent-border)] shadow-sm'
@@ -103,16 +110,16 @@ export function PortalNavItem({
           aria-hidden="true"
         />
       )}
-      <span className="flex items-center gap-2.5 min-w-0">
+      <span className={cn('flex items-center min-w-0', collapsed ? 'justify-center' : 'gap-2.5')}>
         <Icon
           className={cn(
             'w-4 h-4 shrink-0',
             active ? 'text-[var(--portal-accent-text)]' : 'text-[var(--portal-text-muted)]'
           )}
         />
-        <span className="truncate">{label}</span>
+        <span className={cn('truncate', collapsed && 'sr-only')}>{label}</span>
       </span>
-      {badge && <span className="shrink-0">{badge}</span>}
+      {!collapsed && badge && <span className="shrink-0">{badge}</span>}
     </button>
   );
 }
@@ -120,10 +127,13 @@ export function PortalNavItem({
 export function PortalSidebarSectionLabel({
   children,
   className,
+  collapsed = false,
 }: {
   children: React.ReactNode;
   className?: string;
+  collapsed?: boolean;
 }) {
+  if (collapsed) return null;
   return (
     <div
       className={cn(

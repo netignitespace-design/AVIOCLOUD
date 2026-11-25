@@ -122,3 +122,21 @@ Front-end only. No Supabase/database, RLS, Auth, Storage, payment, email, invita
 ### Accessibility contrast checks
 
 The primary blue button uses dark text (`#071426`) on `#3984FF`, yielding approximately 5.20:1 contrast; hover blue `#5A98FF` yields approximately 6.48:1. Light-mode muted text `#5F6E82` on `#F4F7FB` yields approximately 4.84:1. Accent text and dark-mode muted text also exceed 4.5:1 against their respective base backgrounds. These calculations cover the documented token pairings, not every individual screen state; full rendered contrast review remains pending.
+
+
+## 11. Global portal header and collapsible sidebar — source implementation complete; visual acceptance pending
+
+Owner-approved follow-up to the Graphite Glass portal release:
+
+- Remove visible breadcrumb/path text from the Admin, Client and Affiliate global headers.
+- Render the active page title and its existing description in the breadcrumb's former slot, immediately to the right of the AVIO CLOUD brand lockup. Keep both on the same horizontal header row; align the title vertically with the wordmark and place the description directly beneath the title.
+- Remove the duplicate page-title block from the main content area.
+- Keep the same page metadata supplied by each portal route; do not change route names, permissions, authentication or page content.
+- Add a desktop sidebar collapse/expand control consistently to all three portals. Expanded width remains 15rem; collapsed width is 4.5rem with centered icons, accessible labels/tooltips and hidden section captions. Keep the mobile navigation drawer behaviour unchanged.
+- Keep the Graphite Glass surfaces, blue accent, light/dark themes, sticky header and navigation behaviour.
+- Header and sidebar changes are front-end only. No Supabase, database, RLS, payment, email, secret, production setting or deployment changes are in scope.
+
+Acceptance checks: all portal routes show the correct page title/description; no breadcrumb or duplicate content heading remains; sidebar expands/collapses without hiding navigation access; collapsed navigation remains accessible by keyboard and assistive technology; desktop/tablet/mobile layouts and both themes are checked; existing regression suite, typecheck and production build pass. Browser visual acceptance is required before merge.
+
+
+**Validation record — 25 November 2026:** PR #68 head `0b79407616ef056dfb4daa6fb3baa0750049cd7d` passed GitHub Actions CI run #45529075099: dependency install, TypeScript validation, regression tests and production build. The backup workflow's PR validation run #45529075153 passed script/YAML checks; its encrypted backup and restore job was skipped, and no backup was created. No preview deployment or browser visual review was performed. PR #68 remains a draft pending visual acceptance; no merge or deployment was performed.
