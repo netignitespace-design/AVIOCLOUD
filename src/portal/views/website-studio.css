@@ -1,68 +1,103 @@
 @import "@puckeditor/core/puck.css";
 
-/*
- * AVIO Website Studio
- * Puck remains the editing engine; these scoped tokens bring its chrome into
- * the AVIO CLOUD Navy Mirage design system while keeping the page canvas clear.
- */
+/* Immersive AVIO shell: the client portal chrome steps away while editing. */
+.portal-root.avio-immersive-portal {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.portal-root.avio-immersive-portal > header {
+  display: none;
+}
+
+.portal-root.avio-immersive-portal > .flex-1 {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.portal-root.avio-immersive-portal > .flex-1 > aside {
+  display: none !important;
+}
+
+.portal-root.avio-immersive-portal > .flex-1 > main {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.portal-root.avio-immersive-portal > .flex-1 > main > div {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+}
+
+/* AVIO light workspace tokens. Keep the website canvas neutral and the
+   editing chrome quiet, legible and consistent with the client portal. */
 .avio-website-studio {
-  --puck-color-interactive: #ff5a1f;
-  --puck-color-interactive-hover: #e94b16;
-  --puck-color-interactive-active: #c83b0b;
-  --puck-color-interactive-subtle: rgba(255, 90, 31, 0.16);
-  --puck-color-interactive-soft: rgba(255, 90, 31, 0.09);
-  --puck-color-interactive-soft-hover: rgba(255, 90, 31, 0.18);
-  --puck-color-focus-ring: #ff5a1f;
-  --puck-color-selection-bg: rgba(255, 90, 31, 0.12);
-  --puck-color-selection-border: #ff5a1f;
+  --puck-color-interactive: #f15a24;
+  --puck-color-interactive-hover: #d94a18;
+  --puck-color-interactive-active: #bd3d12;
+  --puck-color-interactive-subtle: rgba(241, 90, 36, 0.12);
+  --puck-color-interactive-soft: rgba(241, 90, 36, 0.07);
+  --puck-color-interactive-soft-hover: rgba(241, 90, 36, 0.14);
+  --puck-color-focus-ring: #f15a24;
+  --puck-color-selection-bg: rgba(241, 90, 36, 0.1);
+  --puck-color-selection-border: #f15a24;
 
-  --puck-color-surface: #172438;
-  --puck-color-surface-muted: #e9edf3;
-  --puck-color-surface-subtle: #101827;
-  --puck-color-surface-inverse: #0c1421;
-  --puck-color-border: rgba(130, 151, 176, 0.24);
-  --puck-color-border-hover: rgba(255, 90, 31, 0.65);
-  --puck-color-border-muted: rgba(130, 151, 176, 0.15);
-  --puck-color-border-inverse: rgba(130, 151, 176, 0.3);
-  --puck-color-text: #f1f4f8;
-  --puck-color-text-secondary: #aab7c7;
-  --puck-color-text-muted: #7f91a8;
-  --puck-color-text-disabled: #7f91a8;
-  --puck-color-bg-disabled: #26364c;
-  --puck-color-overlay-backdrop: rgba(5, 10, 18, 0.78);
+  --puck-color-surface: #ffffff;
+  --puck-color-surface-muted: #f5f7fa;
+  --puck-color-surface-subtle: #f8fafc;
+  --puck-color-surface-inverse: #172438;
+  --puck-color-border: #e2e8f0;
+  --puck-color-border-hover: #cbd5e1;
+  --puck-color-border-muted: #edf1f5;
+  --puck-color-border-inverse: #334155;
+  --puck-color-text: #172438;
+  --puck-color-text-secondary: #52627a;
+  --puck-color-text-muted: #7b8798;
+  --puck-color-text-disabled: #a0aab8;
+  --puck-color-bg-disabled: #f1f4f8;
+  --puck-color-overlay-backdrop: rgba(15, 23, 42, 0.35);
 
-  --puck-sidebar-left-color-bg: #141e30;
-  --puck-sidebar-right-color-bg: #172438;
-  --puck-header-color-bg: #0c1421;
-  --puck-pluginbar-color-bg: #101827;
-  --puck-canvas-color-bg: #e9edf3;
+  --puck-sidebar-left-color-bg: #ffffff;
+  --puck-sidebar-right-color-bg: #ffffff;
+  --puck-header-color-bg: #ffffff;
+  --puck-pluginbar-color-bg: #ffffff;
+  --puck-canvas-color-bg: #f1f4f8;
   --puck-font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --puck-user-sidebar-left-width: clamp(208px, 18vw, 258px);
-  --puck-user-sidebar-right-width: clamp(250px, 21vw, 304px);
-  --puck-space-chrome-gutter: 14px;
-  --puck-radius-m: 7px;
-  --puck-radius-l: 10px;
+  --puck-user-sidebar-left-width: clamp(190px, 17vw, 238px);
+  --puck-user-sidebar-right-width: clamp(250px, 22vw, 310px);
+  --puck-space-chrome-gutter: 12px;
+  --puck-radius-m: 8px;
+  --puck-radius-l: 11px;
 
   display: flex;
   width: 100%;
-  height: clamp(620px, calc(100dvh - 172px), 1040px);
-  min-height: 620px;
+  height: 100%;
+  min-height: 0;
   flex-direction: column;
-  gap: 12px;
-  color: var(--portal-text);
+  overflow: hidden;
+  background: #f1f4f8;
+  color: #172438;
 }
 
 .avio-studio-toolbar {
+  position: relative;
+  z-index: 2;
   display: flex;
-  min-height: 64px;
+  min-height: 62px;
+  flex: 0 0 62px;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 10px 14px;
-  border: 1px solid var(--portal-border);
-  border-radius: 14px;
-  background: var(--card-surface);
-  box-shadow: 0 3px 12px rgba(12, 20, 33, 0.045);
+  padding: 0 22px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
 }
 
 .avio-studio-heading,
@@ -73,31 +108,55 @@
   gap: 12px;
 }
 
-.avio-studio-actions {
-  justify-content: flex-end;
+.avio-studio-heading h1 {
+  margin: 0;
+  color: #172438;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.avio-studio-heading p {
+  margin: 2px 0 0;
+  color: #7b8798;
+  font-size: 10px;
+}
+
+.avio-studio-brand-mark {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #f8fafc;
+  color: #172438;
+  font-size: 15px;
+  font-weight: 750;
 }
 
 .avio-studio-save-state {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--portal-text-muted);
+  gap: 7px;
+  color: #718096;
   font-size: 11px;
   white-space: nowrap;
 }
 
 .avio-studio-editor-frame {
   position: relative;
+  min-width: 0;
   min-height: 0;
   flex: 1;
   overflow: hidden;
-  border: 1px solid rgba(82, 105, 132, 0.38);
-  border-radius: 15px;
-  background: #101827;
-  box-shadow: 0 12px 34px rgba(12, 20, 33, 0.14);
+  background: #f1f4f8;
 }
 
 .avio-studio-editor-frame > div {
+  width: 100%;
   height: 100%;
   min-height: 0;
 }
@@ -107,45 +166,23 @@
   font-family: var(--font-sans);
 }
 
-.avio-puck-header-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border: 1px solid rgba(130, 151, 176, 0.2);
-  border-radius: 999px;
-  color: #aab7c7;
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.avio-puck-status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #ff8a57;
-  box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.12);
+.avio-studio-editor-frame button:focus-visible,
+.avio-studio-editor-frame input:focus-visible,
+.avio-studio-editor-frame textarea:focus-visible {
+  outline-color: #f15a24;
 }
 
 .avio-studio-loading {
   display: grid;
-  min-height: 100%;
+  width: 100%;
+  height: 100%;
   place-items: center;
-  background: #101827;
+  background: #f8fafc;
 }
 
-.avio-studio-footnote {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--portal-text-muted);
-  font-size: 10px;
-}
-
-@media (max-width: 1024px) {
-  .avio-website-studio {
-    height: calc(100dvh - 150px);
-    min-height: 600px;
+@media (max-width: 900px) {
+  .avio-studio-toolbar {
+    padding: 0 14px;
   }
 
   .avio-studio-save-state {
@@ -153,39 +190,39 @@
   }
 
   .avio-website-studio {
-    --puck-user-sidebar-left-width: 210px;
-    --puck-user-sidebar-right-width: 250px;
+    --puck-user-sidebar-left-width: 180px;
+    --puck-user-sidebar-right-width: 240px;
   }
 }
 
-@media (max-width: 700px) {
-  .avio-website-studio {
-    height: auto;
-    min-height: 0;
+@media (max-width: 640px) {
+  .avio-studio-toolbar {
+    min-height: 58px;
+    flex-basis: 58px;
+    gap: 8px;
   }
 
-  .avio-studio-toolbar {
-    align-items: flex-start;
-    flex-direction: column;
+  .avio-studio-heading {
+    gap: 7px;
+  }
+
+  .avio-studio-brand-mark,
+  .avio-studio-heading p,
+  .avio-studio-heading > button {
+    display: none;
   }
 
   .avio-studio-actions {
-    width: 100%;
-    justify-content: flex-end;
+    gap: 6px;
   }
 
-  .avio-studio-editor-frame {
-    height: 76dvh;
-    min-height: 560px;
-  }
-
-  .avio-studio-footnote {
-    flex-direction: column;
-    gap: 4px;
+  .avio-studio-actions button {
+    padding-left: 9px;
+    padding-right: 9px;
   }
 
   .avio-website-studio {
-    --puck-user-sidebar-left-width: 190px;
-    --puck-user-sidebar-right-width: 220px;
+    --puck-user-sidebar-left-width: 152px;
+    --puck-user-sidebar-right-width: 205px;
   }
 }
