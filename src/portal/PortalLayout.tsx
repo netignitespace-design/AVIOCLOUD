@@ -36,6 +36,7 @@ interface PortalLayoutProps {
   pageTitle: string;
   pageSubtitle?: string;
   breadcrumb?: string;
+  immersive?: boolean;
 }
 
 export function PortalLayout({
@@ -43,6 +44,7 @@ export function PortalLayout({
   activeTab,
   pageTitle,
   pageSubtitle,
+  immersive = false,
 }: PortalLayoutProps) {
   const { user, token, logout } = usePortalAuth();
   const { navigate } = useRouter();
@@ -211,7 +213,7 @@ export function PortalLayout({
   );
 
   return (
-    <PortalFrame>
+    <PortalFrame className={immersive ? 'avio-immersive-portal' : undefined}>
       {/* Unified Compact Top Navigation Bar (h-14 across desktop & mobile) */}
       <PortalTopBar>
         <div className="h-16 flex items-center justify-between">
