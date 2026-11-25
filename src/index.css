@@ -157,11 +157,6 @@ body {
 
 /* Legacy SVG grain/noise overlay removed: portal surfaces are intentionally smooth. */
 
-@media (prefers-reduced-motion: reduce) {
-  .dark body::before {
-    display: none;
-  }
-}
 
 /* Frosted glass header fallback for browsers without backdrop-filter */
 @supports not (backdrop-filter: blur(1px)) {
@@ -705,7 +700,6 @@ select:focus-visible {
 .portal-primary-button:active:not(:disabled) { transform: translateY(0); }
 .portal-root :is(a, button, input, textarea, select):focus-visible { outline: 2px solid var(--portal-accent); outline-offset: 2px; }
 .portal-root .surface-card,
-.portal-root .surface-subtle,
 .portal-root .surface-floating {
   background: var(--portal-glass-bg);
   border-color: var(--portal-glass-border);
@@ -740,7 +734,7 @@ select:focus-visible {
   --auth-bg: #FAFAFA;
   --auth-card: rgba(255, 255, 255, 0.94);
   --auth-border: #E4E4E7;
-  --auth-text: #3984FF;
+  --auth-text: #18181B;
   --auth-muted: #52525B;
   --auth-input: #FFFFFF;
   min-height: 75vh;

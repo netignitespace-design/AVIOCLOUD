@@ -123,7 +123,7 @@ export function AdminLogin() {
 
       <PortalFrame className="justify-between">
         {/* Compact Top Bar */}
-        <header className="w-full px-4 sm:px-8 h-16 flex items-center justify-between border-b border-[var(--portal-border)] bg-[var(--portal-surface)]/80 backdrop-blur-md">
+        <header className="w-full px-4 sm:px-8 h-16 flex items-center justify-between border-b border-[var(--portal-border)] bg-[var(--portal-header)] portal-glass-header">
           <div className="flex items-center gap-2.5">
             <span className="font-bold text-sm tracking-tight text-[var(--portal-text)]">
               AVIOCLOUD

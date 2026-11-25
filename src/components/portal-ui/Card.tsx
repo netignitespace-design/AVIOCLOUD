@@ -28,10 +28,10 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-xl border border-[var(--portal-border)] transition-colors duration-150',
+        'rounded-xl border border-[var(--portal-border)] transition-all duration-200',
         surface === 'subtle'
           ? 'bg-[var(--portal-surface-subtle)]'
-          : 'bg-[var(--portal-surface)]',
+          : 'bg-[var(--portal-surface)] portal-glass-panel',
         interactive &&
           'hover:border-[var(--portal-border-strong)] hover:bg-[var(--portal-surface-hover)]/40',
         PADDING_CLASSES[padding],
