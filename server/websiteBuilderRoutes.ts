@@ -37,7 +37,8 @@ function isClient(req: PortalRequest): boolean {
 }
 async function canAccessSite(supabase: any, siteId: string, req: PortalRequest): Promise<boolean> {
   if (isAdmin(req)) return true;
-  if (!isClient(req) || !req.clientUser?.id) return false;
+  const ownerId = clientProfileId(req);
+  if (!isClient(req) || !ownerId) return false;
   const { data, error } = await supabase.from('website_sites').select('client_id').eq('id', siteId).maybeSingle();
   if (error) throw error;
   return Boolean(data && data.client_id === ownerId);
