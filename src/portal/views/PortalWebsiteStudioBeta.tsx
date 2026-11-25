@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Puck, createUsePuck } from '@puckeditor/core';
 import {
   ArrowLeft, ChevronDown, Cloud, Layers3, LibraryBig, PanelLeftClose, History, LayoutTemplate,
-  PanelRightClose, Plus, Save, UploadCloud, WandSparkles, Monitor, Tablet, Smartphone, Undo2, Redo2,
+  PanelRightClose, Plus, Save, UploadCloud, WandSparkles, Monitor, Tablet, Smartphone, Undo2, Redo2, ZoomIn, ZoomOut, Maximize2,
 } from 'lucide-react';
 import { useRouter } from '../../router/RouterContext';
 import { Badge, Button, PortalLoadingScreen } from '../../components/portal-ui';
@@ -19,6 +19,7 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [zoom, setZoom] = useState(1);
   const [newPageTitle, setNewPageTitle] = useState('');
   const selectedItem = usePuck((state) => state.selectedItem);
   const history = usePuck((state) => state.history);
@@ -145,6 +146,12 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
             <button type="button" onClick={() => history.back()} disabled={!history.hasPast} title="Undo (Ctrl/Cmd + Z)" aria-label="Undo"><Undo2 /></button>
             <button type="button" onClick={() => history.forward()} disabled={!history.hasFuture} title="Redo (Ctrl/Cmd + Shift + Z)" aria-label="Redo"><Redo2 /></button>
           </div>
+          <div className="avio-zoom-controls" role="group" aria-label="Canvas zoom">
+            <button type="button" onClick={() => setZoom((value) => Math.max(0.5, Number((value - 0.1).toFixed(2))))} disabled={zoom <= 0.5} title="Zoom out" aria-label="Zoom out"><ZoomOut /></button>
+            <button type="button" className="avio-zoom-value" onClick={() => setZoom(1)} title="Reset zoom to 100%">{Math.round(zoom * 100)}%</button>
+            <button type="button" onClick={() => setZoom((value) => Math.min(1.25, Number((value + 0.1).toFixed(2))))} disabled={zoom >= 1.25} title="Zoom in" aria-label="Zoom in"><ZoomIn /></button>
+            <button type="button" onClick={() => setZoom(1)} title="Fit preview" aria-label="Fit preview"><Maximize2 /></button>
+          </div>
           <div className="avio-viewport-switcher" role="group" aria-label="Preview device">
             <button type="button" className={viewport === 'desktop' ? 'is-active' : ''} onClick={() => setViewport('desktop')} aria-pressed={viewport === 'desktop'} title="Desktop preview"><Monitor /></button>
             <button type="button" className={viewport === 'tablet' ? 'is-active' : ''} onClick={() => setViewport('tablet')} aria-pressed={viewport === 'tablet'} title="Tablet preview"><Tablet /></button>
@@ -155,7 +162,7 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
           </button>
         </div>
         <div className={`avio-preview-stage avio-preview-${viewport}`}>
-          <div className="avio-preview-frame" style={{ width: viewport === 'desktop' ? '100%' : viewport === 'tablet' ? '768px' : '390px', maxWidth: viewport === 'desktop' ? '100%' : 'none' }}>
+          <div className="avio-preview-frame" style={{ width: viewport === 'desktop' ? `calc(100% / ${zoom})` : viewport === 'tablet' ? '768px' : '390px', maxWidth: viewport === 'desktop' ? '100%' : 'none', transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
             <Puck.Preview />
           </div>
         </div>
