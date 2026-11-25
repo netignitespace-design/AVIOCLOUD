@@ -5,6 +5,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { AddressInfo } from 'node:net';
 import { createExpressApp } from '../server/app.js';
+import { calculateNextRenewalDate } from '../shared/billingDates.js';
 import { setSupabaseAdminOverrideForTests } from '../server/supabase.js';
 import {
   calculatePackageFinancials,
@@ -53,7 +54,18 @@ const CANONICAL_COLUMNS: Record<string, Set<string>> = {
     'vat_rate_bps', 'vat_enabled', 'tax_snapshot', 'supersedes_invoice_id', 'superseded_by_invoice_id',
     'vat_cents', 'total_cents', 'remaining_balance_cents', 'currency', 'status',
     'issue_date', 'due_date', 'paid_at', 'payment_method', 'banking_details',
-    'metadata', 'created_at', 'updated_at',
+    'metadata', 'service_id', 'billing_period', 'created_at', 'updated_at',
+  ]),
+  service_payment_authorizations: new Set([
+    'id', 'service_id', 'client_id', 'provider', 'authorization_code_encrypted', 'customer_code',
+    'customer_email', 'authorization_signature', 'card_brand', 'card_type', 'card_last4',
+    'exp_month', 'exp_year', 'authorized_amount_cents', 'currency', 'status', 'consented_at',
+    'consent_version', 'last_used_at', 'created_at', 'updated_at',
+  ]),
+  recurring_payment_attempts: new Set([
+    'id', 'service_id', 'invoice_id', 'authorization_id', 'attempt_number', 'idempotency_key',
+    'gateway_reference', 'amount_cents', 'currency', 'status', 'attempted_at', 'next_retry_at',
+    'completed_at', 'failure_code', 'failure_message', 'provider_response', 'created_at', 'updated_at',
   ]),
   invoice_items: new Set([
     'id', 'invoice_id', 'description', 'quantity', 'unit_price_cents', 'amount_cents', 'created_at',
@@ -266,6 +278,8 @@ function createCanonicalSupabaseMock() {
         client_id: existingClientId,
         order_id: null,
         invoice_number: 'INV-2026-0001',
+        service_id: null,
+        billing_period: null,
         subtotal_cents: 500000,
         vat_rate: 15,
         vat_cents: 75000,
@@ -280,6 +294,8 @@ function createCanonicalSupabaseMock() {
         updated_at: nowIso,
       },
     ],
+    service_payment_authorizations: [],
+    recurring_payment_attempts: [],
     invoice_items: [
       {
         id: crypto.randomUUID(),
@@ -1139,6 +1155,43 @@ async function runTests() {
           provJson.service?.agreedPriceCents === 35000 &&
           provJson.service?.packageId === 'hosting-essential',
         `Newly provisioned client service uses updated 35000 price (got ${provJson.service?.agreedPriceCents})`
+      );
+      check(
+        Boolean(provJson.service?.startDate && provJson.service?.nextRenewalDate) &&
+          provJson.service.nextRenewalDate === calculateNextRenewalDate(provJson.service.startDate, 'monthly'),
+        'New recurring service receives its first scheduled renewal date'
+      );
+
+      const servicesBeforeOnceOff = mock.state.management_services.length;
+      const onceOffRes = await originalFetch(`${baseUrl}/api/portal/admin/clients/${mock.existingClientId}/services`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ packageId: 'custom-build' }),
+      });
+      check(
+        onceOffRes.status === 400 && mock.state.management_services.length === servicesBeforeOnceOff,
+        'Once-off package is rejected by recurring subscription provisioning'
+      );
+
+      const statusRes = await originalFetch(`${baseUrl}/api/portal/admin/services/${provJson.service.id}/status`, {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer test_auth_admin', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ serviceStatus: 'suspended' }),
+      });
+      const statusJson = await statusRes.json();
+      check(
+        statusRes.status === 200 &&
+          statusJson.service?.serviceStatus === 'suspended' &&
+          mock.state.management_services.find((s) => s.id === provJson.service.id)?.service_status === 'suspended',
+        'Admin can suspend a managed service through the audited status endpoint'
+      );
+      check(
+        mock.state.audit_logs.some((entry) =>
+          entry.target_type === 'management_service' &&
+          entry.target_id === provJson.service.id &&
+          entry.action === 'SERVICE_STATUS_UPDATED'
+        ),
+        'Managed service status changes are written to the audit log'
       );
     }
 

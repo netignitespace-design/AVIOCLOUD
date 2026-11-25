@@ -130,6 +130,8 @@ export function AdminServicePricing() {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingLogs, setIsLoadingLogs] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [auditLogError, setAuditLogError] = useState<string | null>(null);
+  const [taxPolicyError, setTaxPolicyError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<PackageActionNotice | null>(null);
 
   // Filters
@@ -156,6 +158,9 @@ export function AdminServicePricing() {
     setIsLoading(true);
     setIsLoadingLogs(true);
     setLoadError(null);
+    setAuditLogError(null);
+    setTaxPolicyError(null);
+    setTaxPolicy(null);
 
     try {
       const [pkgRes, logRes, taxRes] = await Promise.all([
@@ -182,13 +187,18 @@ export function AdminServicePricing() {
         setAuditLogs(logJson.logs);
       } else {
         setAuditLogs([]);
+        setAuditLogError(logJson.error || 'Pricing audit history could not be loaded. Package data is available, but audit visibility is incomplete.');
       }
 
       if (taxRes && taxRes.ok) {
         const taxJson = await taxRes.json().catch(() => ({}));
         if (taxJson.success && taxJson.taxPolicy) {
           setTaxPolicy(taxJson.taxPolicy);
+        } else {
+          setTaxPolicyError(taxJson.error || 'Company tax policy is unavailable. Package changes are disabled until it can be verified.');
         }
+      } else {
+        setTaxPolicyError('Company tax policy could not be reached. Package changes are disabled until it can be verified.');
       }
     } catch (err: any) {
       setLoadError(err?.message || 'Failed to connect to authoritative pricing catalogue.');
@@ -242,6 +252,13 @@ export function AdminServicePricing() {
   );
 
   const openCreateModal = () => {
+    if (!taxPolicy) {
+      setActionNotice({
+        type: 'error',
+        text: taxPolicyError || 'Company tax policy is unavailable. Refresh the pricing page before creating a package.',
+      });
+      return;
+    }
     const maxOrder = packages.reduce((max, p) => Math.max(max, p.displayOrder || 0), 0);
     const defaultVat = taxPolicy?.vatActive ? String(taxPolicy.effectiveVatRatePercent) : '0';
     setModalMode('create');
@@ -298,6 +315,11 @@ export function AdminServicePricing() {
     e.preventDefault();
     if (!token || !modalMode) return;
     setFormError(null);
+
+    if (!taxPolicy) {
+      setFormError(taxPolicyError || 'Company tax policy is unavailable. Refresh the pricing page before saving package changes.');
+      return;
+    }
 
     const slug = formState.id.trim().toLowerCase();
     if (modalMode === 'create' && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
@@ -479,6 +501,8 @@ export function AdminServicePricing() {
           onDismiss={() => setActionNotice(null)}
         />
       )}
+      {taxPolicyError && <ErrorBanner title="Tax policy unavailable" message={taxPolicyError} />}
+      {auditLogError && <NoticeBanner tone="danger" message={auditLogError} />}
 
       {loadError && (
         <ErrorBanner
@@ -629,7 +653,7 @@ export function AdminServicePricing() {
                           <td className="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap text-[11px] text-[var(--portal-text)]">
                             <div>{refTotal} total</div>
                             <div className="text-[var(--portal-text-muted)]">
-                              {refs?.subscriptions ?? 0}s · {refs?.orders ?? 0}o · {refs?.invoices ?? 0}i
+                              {refs?.subscriptions ?? 0}s · {refs?.orders ?? 0}o · {refs?.invoices ?? 0}i · {refs?.checkoutSessions ?? 0}c
                             </div>
                           </td>
 
@@ -805,6 +829,17 @@ export function AdminServicePricing() {
 
         {isLoadingLogs ? (
           <SkeletonTable rows={3} columns={5} className="border-0 rounded-none" />
+        ) : auditLogError ? (
+          <EmptyState
+            icon={<History className="w-5 h-5" />}
+            title="Pricing audit history unavailable"
+            description="The package catalogue is available, but audit events could not be verified. Refresh to retry."
+            action={
+              <Button variant="secondary" size="md" onClick={loadPackagesAndLogs}>
+                Retry Audit History
+              </Button>
+            }
+          />
         ) : filteredAuditLogs.length === 0 ? (
           <EmptyState
             icon={<History className="w-5 h-5" />}
@@ -897,7 +932,7 @@ export function AdminServicePricing() {
               form="package-editor-form"
               variant="primary"
               isLoading={isSaving}
-              disabled={isSaving || !previewFinancials.valid}
+              disabled={isSaving || !previewFinancials.valid || !taxPolicy}
             >
               {modalMode === 'create' ? 'Create Package' : 'Save Changes'}
             </Button>

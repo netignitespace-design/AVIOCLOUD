@@ -3,6 +3,7 @@ import { usePortalAuth } from '../../context/PortalAuthContext';
 import {
   ClientInvoice,
   ClientRecord,
+  ClientManagementService,
   CompanySettings,
   EffectiveTaxPolicy,
   ServicePackage,
@@ -49,6 +50,8 @@ export function InvoiceBuilderModal({
   const [selectedClientId, setSelectedClientId] = useState(
     preselectedClientId || (clients[0]?.id || '')
   );
+  const [managedServices, setManagedServices] = useState<ClientManagementService[]>([]);
+  const [selectedServiceId, setSelectedServiceId] = useState('');
   const [invoiceNumber, setInvoiceNumber] = useState('Loading...');
   const [issueDate, setIssueDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [dueDate, setDueDate] = useState(() => {
@@ -83,7 +86,7 @@ export function InvoiceBuilderModal({
     if (!token) return;
     async function fetchBuilderBootstrap() {
       try {
-        const [numRes, pkgRes, settingsRes] = await Promise.all([
+        const [numRes, pkgRes, settingsRes, servicesRes] = await Promise.all([
           fetch('/api/portal/admin/invoices/next-number', {
             headers: { Authorization: `Bearer ${token}` },
           }),
@@ -93,6 +96,9 @@ export function InvoiceBuilderModal({
           fetch('/api/portal/admin/company-settings', {
             headers: { Authorization: `Bearer ${token}` },
           }),
+          fetch('/api/portal/admin/services', {
+            headers: { Authorization: `Bearer ${token}` },
+          }).catch(() => null),
         ]);
         const json = await numRes.json().catch(() => ({}));
         if (json.success && json.nextInvoiceNumber) {
@@ -106,6 +112,12 @@ export function InvoiceBuilderModal({
           setPackages(active);
           if (active.length > 0) {
             setSelectedQuickPkgId(active[0].id);
+          }
+        }
+        if (servicesRes?.ok) {
+          const servicesJson = await servicesRes.json().catch(() => ({}));
+          if (servicesJson.success && Array.isArray(servicesJson.services)) {
+            setManagedServices(servicesJson.services);
           }
         }
         const settingsJson = await settingsRes.json().catch(() => ({}));
@@ -132,6 +144,18 @@ export function InvoiceBuilderModal({
   }, [token]);
 
   useEffect(() => {
+    if (selectedServiceId) {
+      setSelectedServiceId('');
+      setItems([{
+        id: 'item_1',
+        description: 'Cloud Infrastructure & Managed Web Engineering: Milestone 1',
+        quantity: 1,
+        unitPriceRands: '7500.00',
+      }]);
+    }
+  }, [selectedClientId]);
+
+  useEffect(() => {
     const matched = clients.find(
       (c) => c.id === selectedClientId || c.userId === selectedClientId
     );
@@ -141,6 +165,7 @@ export function InvoiceBuilderModal({
   }, [selectedClientId, clients]);
 
   const handleAddItem = () => {
+    if (selectedServiceId) return;
     setItems((prev) => [
       ...prev,
       {
@@ -153,6 +178,7 @@ export function InvoiceBuilderModal({
   };
 
   const handleAddPackageItem = () => {
+    if (selectedServiceId) return;
     const pkg = packages.find((p) => p.id === selectedQuickPkgId);
     if (!pkg) return;
     const cycleSuffix =
@@ -228,6 +254,7 @@ export function InvoiceBuilderModal({
     );
     return {
       clientId: selectedClientId,
+      ...(selectedServiceId ? { serviceId: selectedServiceId } : {}),
       clientBusiness: selectedClient?.businessName || 'Client',
       clientContact: selectedClient?.contactName || '',
       invoiceNumber,
@@ -435,6 +462,47 @@ export function InvoiceBuilderModal({
             </Field>
           </div>
 
+          <Field label="Link to Managed Service (Optional)" htmlFor="inv-managed-service">
+            <Select
+              id="inv-managed-service"
+              value={selectedServiceId}
+              onChange={(e) => {
+                const serviceId = e.target.value;
+                setSelectedServiceId(serviceId);
+                const service = managedServices.find((row) => row.id === serviceId);
+                if (service) {
+                  const intervalLabel = service.billingInterval === 'annual'
+                    ? 'Annual'
+                    : service.billingInterval === 'quarterly'
+                      ? 'Quarterly'
+                      : service.billingInterval === 'once_off'
+                        ? 'Once-off'
+                        : 'Monthly';
+                  setItems([{
+                    id: `service_${service.id}`,
+                    description: `${service.serviceType} — ${intervalLabel} service`,
+                    quantity: 1,
+                    unitPriceRands: (service.agreedPriceCents / 100).toFixed(2),
+                  }]);
+                }
+              }}
+            >
+              <option value="">General invoice (not linked to a service)</option>
+              {managedServices
+                .filter((service) => service.clientId === selectedClientId && service.serviceStatus !== 'cancelled')
+                .map((service) => (
+                  <option key={service.id} value={service.id}>
+                    {service.serviceType} · R {(service.agreedPriceCents / 100).toFixed(2)} / {service.billingInterval}
+                  </option>
+                ))}
+            </Select>
+            {selectedServiceId && (
+              <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--portal-text-muted)]">
+                This invoice will be linked to the service. Its subtotal must match the agreed service price. The client can opt in to automatic card billing when paying it.
+              </p>
+            )}
+          </Field>
+
           {/* Dates & Payment Terms */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Field label="Issue Date" htmlFor="inv-issue-date">
@@ -508,6 +576,7 @@ export function InvoiceBuilderModal({
                       size="sm"
                       leftIcon={<Package className="w-3.5 h-3.5" />}
                       onClick={handleAddPackageItem}
+                      disabled={Boolean(selectedServiceId)}
                     >
                       Insert Package
                     </Button>
@@ -518,6 +587,7 @@ export function InvoiceBuilderModal({
                   size="sm"
                   leftIcon={<Plus className="w-3.5 h-3.5" />}
                   onClick={handleAddItem}
+                  disabled={Boolean(selectedServiceId)}
                 >
                   Add Line Item
                 </Button>
@@ -549,6 +619,7 @@ export function InvoiceBuilderModal({
                           min="1"
                           placeholder="Qty"
                           value={it.quantity}
+                          disabled={Boolean(selectedServiceId)}
                           onChange={(e) => handleItemChange(it.id, 'quantity', e.target.value)}
                           className="font-mono text-center tabular-nums"
                         />
@@ -561,6 +632,7 @@ export function InvoiceBuilderModal({
                           min="0"
                           placeholder="0.00"
                           value={it.unitPriceRands}
+                          disabled={Boolean(selectedServiceId)}
                           onChange={(e) =>
                             handleItemChange(it.id, 'unitPriceRands', e.target.value)
                           }
@@ -576,7 +648,7 @@ export function InvoiceBuilderModal({
                       <Button
                         variant="ghost"
                         size="icon"
-                        disabled={items.length <= 1}
+                        disabled={items.length <= 1 || Boolean(selectedServiceId)}
                         onClick={() => handleRemoveItem(it.id)}
                         aria-label="Remove line item"
                         className="hover:text-rose-500"

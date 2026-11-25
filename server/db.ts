@@ -603,6 +603,43 @@ export function decryptBankAccountNumber(encryptedString: string): string {
   }
 }
 
+// Generic server-only encryption for reusable payment credentials (never expose plaintext to clients).
+export function encryptSensitivePaymentCredential(value: string): string {
+  const clean = String(value || '').trim();
+  if (!clean) throw new Error('Payment credential cannot be empty.');
+  if (clean.startsWith('enc:')) return clean;
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', getEncryptionKey(), iv);
+  let encrypted = cipher.update(clean, 'utf8', 'hex');
+  encrypted += cipher.final('hex');
+  const authTag = cipher.getAuthTag().toString('hex');
+  return `enc:${iv.toString('hex')}:${authTag}:${encrypted}`;
+}
+
+export function decryptSensitivePaymentCredential(encryptedString: string): string {
+  const value = String(encryptedString || '');
+  if (!value.startsWith('enc:')) {
+    throw new Error('Stored payment credential is not encrypted.');
+  }
+  const parts = value.split(':');
+  if (parts.length !== 4) throw new Error('Stored payment credential has an invalid encryption envelope.');
+  try {
+    const iv = Buffer.from(parts[1], 'hex');
+    const authTag = Buffer.from(parts[2], 'hex');
+    if (iv.length !== 12 || authTag.length !== 16 || !parts[3]) {
+      throw new Error('Stored payment credential has invalid encryption metadata.');
+    }
+    const decipher = crypto.createDecipheriv('aes-256-gcm', getEncryptionKey(), iv);
+    decipher.setAuthTag(authTag);
+    let decrypted = decipher.update(parts[3], 'hex', 'utf8');
+    decrypted += decipher.final('utf8');
+    if (!decrypted) throw new Error('Stored payment credential decrypted to an empty value.');
+    return decrypted;
+  } catch {
+    throw new Error('Unable to decrypt stored payment credential. Check ENCRYPTION_SECRET configuration.');
+  }
+}
+
 export function maskBankAccountNumber(accountNumber: string): string {
   const plain = decryptBankAccountNumber(accountNumber);
   if (!plain) return '';

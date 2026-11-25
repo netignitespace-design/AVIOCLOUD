@@ -6,9 +6,13 @@
  */
 
 import { SupabaseClient } from '@supabase/supabase-js';
+import { calculateNextRenewalDate } from '../shared/billingDates.js';
 import crypto from 'crypto';
-import { maskBankAccountNumber } from './db.js';
+import { maskBankAccountNumber, encryptSensitivePaymentCredential, decryptSensitivePaymentCredential } from './db.js';
+import { paystackPaymentGateway } from './paystackPaymentGateway.js';
+import { AUTO_BILLING_CONSENT_VERSION, MAX_RECURRING_PAYMENT_ATTEMPTS, calculateRecurringRetryAt, isReusableCardAuthorization, isRecurringAmountAuthorized } from '../shared/recurringBilling.js';
 import { isUsablePaystackSecretKey, paystackConfigService } from './paystackConfigService.js';
+import { queueAndAttemptTransactionalEmail, escapeEmailHtml } from './emailService.js';
 import {
   createAutomatedFollowupInSupabase,
   hydrateFollowupRows,
@@ -97,6 +101,9 @@ export function toSupabaseInvoiceDTO(i: any) {
     clientId: i.client_id,
     orderId: i.order_id || undefined,
     serviceId: i.service_id || undefined,
+    serviceType: i.management_services?.service_type || undefined,
+    serviceBillingInterval: i.management_services?.billing_interval || undefined,
+    serviceStatus: i.management_services?.service_status || undefined,
     billingPeriod: i.billing_period || undefined,
     supersedesInvoiceId: i.supersedes_invoice_id || undefined,
     supersededByInvoiceId: supersededByInvoiceId || undefined,
@@ -2258,24 +2265,37 @@ export async function createClientServiceInSupabase(
     throw new ValidationError('Package price must be a non-negative integer in cents.');
   }
 
-  const defaultIntervalFromPkg =
-    resolvedPkg?.billingInterval === 'annual' ? 'annual' : 'monthly';
+  if (resolvedPkg?.billingInterval === 'once_off') {
+    throw new ValidationError(
+      'Once-off packages are project/order purchases and cannot be attached as recurring client subscriptions.'
+    );
+  }
+
+  const defaultIntervalFromPkg = resolvedPkg?.billingInterval || 'monthly';
   const rawInterval = String(serviceInput.billingInterval || defaultIntervalFromPkg)
     .toLowerCase()
     .trim();
-  const billingInterval = (['monthly', 'annual', 'quarterly'].includes(rawInterval)
-    ? rawInterval
-    : 'monthly') as 'monthly' | 'annual' | 'quarterly';
+  if (!['monthly', 'annual', 'quarterly'].includes(rawInterval)) {
+    throw new ValidationError('Recurring service billing must be monthly, quarterly, or annual.');
+  }
+  const billingInterval = rawInterval as 'monthly' | 'annual' | 'quarterly';
 
   let rawStatus = String(serviceInput.serviceStatus || 'active').toLowerCase().trim();
   if (rawStatus === 'pending_activation') rawStatus = 'pending';
-  const serviceStatus = (['active', 'suspended', 'cancelled', 'pending'].includes(rawStatus)
-    ? rawStatus
-    : 'active') as 'active' | 'suspended' | 'cancelled' | 'pending';
+  if (!['active', 'suspended', 'cancelled', 'pending'].includes(rawStatus)) {
+    throw new ValidationError('Service status must be active, pending, suspended, or cancelled.');
+  }
+  const serviceStatus = rawStatus as 'active' | 'suspended' | 'cancelled' | 'pending';
 
   const startDate = serviceInput.startDate
     ? String(serviceInput.startDate).split('T')[0]
     : new Date().toISOString().split('T')[0];
+  let nextRenewalDate: string;
+  try {
+    nextRenewalDate = calculateNextRenewalDate(startDate, billingInterval);
+  } catch (error: any) {
+    throw new ValidationError(error?.message || 'Unable to calculate the next service renewal date.');
+  }
 
   const resolvedServiceType = String(
     serviceInput.serviceType || resolvedPkg?.name || 'Managed Hosting'
@@ -2302,6 +2322,7 @@ export async function createClientServiceInSupabase(
       billing_frequency: billingInterval,
       domain: serviceInput.domain ? String(serviceInput.domain).trim() : null,
       start_date: startDate,
+      next_renewal_date: nextRenewalDate,
       metadata,
     })
     .select(CANONICAL_MANAGEMENT_SERVICE_COLUMNS)
@@ -2338,6 +2359,108 @@ export async function createClientServiceInSupabase(
     metadata: newSrv.metadata || {},
     createdAt: newSrv.created_at,
     updatedAt: newSrv.updated_at,
+  };
+}
+
+export async function updateClientServiceStatusInSupabase(
+  supabase: SupabaseClient,
+  serviceId: string,
+  rawStatus: string,
+  adminUser?: AdminActorInput | null,
+) {
+  if (!isValidUuid(serviceId)) {
+    throw new ValidationError('Invalid managed service ID.');
+  }
+
+  const serviceStatus = String(rawStatus || '').trim().toLowerCase();
+  if (!['active', 'pending', 'suspended', 'cancelled'].includes(serviceStatus)) {
+    throw new ValidationError('Service status must be active, pending, suspended, or cancelled.');
+  }
+
+  const { data: existing, error: readError } = await supabase
+    .from('management_services')
+    .select('id, client_id, service_type, service_status, billing_interval, agreed_price_cents')
+    .eq('id', serviceId)
+    .maybeSingle();
+  if (readError) throw readError;
+  if (!existing) throw new NotFoundError('Managed service was not found.');
+
+  const previousStatus = String(existing.service_status || 'active').toLowerCase();
+  if (previousStatus === serviceStatus) {
+    return {
+      id: existing.id,
+      clientId: existing.client_id,
+      serviceType: existing.service_type,
+      serviceStatus: previousStatus,
+      billingInterval: existing.billing_interval,
+      agreedPriceCents: Number(existing.agreed_price_cents) || 0,
+    };
+  }
+
+  const { data: updated, error: updateError } = await supabase
+    .from('management_services')
+    .update({ service_status: serviceStatus, updated_at: new Date().toISOString() })
+    .eq('id', serviceId)
+    .select(CANONICAL_MANAGEMENT_SERVICE_COLUMNS)
+    .single();
+  if (updateError) throw updateError;
+
+  if (serviceStatus === 'cancelled') {
+    try {
+      await setServiceAutoBillingAuthorizationStatusInSupabase(supabase, serviceId, 'revoked');
+    } catch (authorizationRevokeError) {
+      await supabase
+        .from('management_services')
+        .update({ service_status: previousStatus, updated_at: new Date().toISOString() })
+        .eq('id', serviceId);
+      throw authorizationRevokeError;
+    }
+  }
+
+  try {
+    await createLeadActivityInSupabase(supabase, {
+      targetType: 'management_service',
+      targetId: serviceId,
+      action: 'SERVICE_STATUS_UPDATED',
+      description: `Changed ${existing.service_type} status from ${previousStatus} to ${serviceStatus}.`,
+      category: 'crm',
+      metadata: {
+        serviceId,
+        clientId: existing.client_id,
+        previousStatus,
+        newStatus: serviceStatus,
+      },
+      actor: adminUser,
+    });
+  } catch (auditError) {
+    const { error: rollbackError } = await supabase
+      .from('management_services')
+      .update({ service_status: previousStatus, updated_at: new Date().toISOString() })
+      .eq('id', serviceId);
+    if (rollbackError) {
+      console.error('[Services] Failed to roll back status after audit logging failed:', rollbackError);
+    }
+    throw auditError;
+  }
+
+  return {
+    id: updated.id,
+    clientId: updated.client_id,
+    packageId: updated.package_id || null,
+    leadId: updated.metadata?.leadId || null,
+    serviceType: updated.service_type,
+    serviceStatus: updated.service_status,
+    agreedPriceCents: Number(updated.agreed_price_cents) || 0,
+    packagePriceCents: Number(updated.package_price_cents) || 0,
+    billingInterval: updated.billing_interval,
+    billingFrequency: updated.billing_frequency,
+    domain: updated.domain || null,
+    scopeNotes: updated.metadata?.scopeNotes || '',
+    startDate: updated.start_date,
+    nextRenewalDate: updated.next_renewal_date || null,
+    metadata: updated.metadata || {},
+    createdAt: updated.created_at,
+    updatedAt: updated.updated_at,
   };
 }
 
@@ -3196,6 +3319,45 @@ export async function createInvoiceInSupabase(
     throw new ValidationError('Invoice total must be greater than zero.');
   }
 
+  let linkedService: any = null;
+  let serviceBillingPeriod: string | null = null;
+  let serviceInvoiceKind: 'initial' | 'renewal' | 'once_off' | null = null;
+  if (data.serviceId) {
+    if (!isValidUuid(String(data.serviceId))) {
+      throw new ValidationError('Select a valid managed service to link to this invoice.');
+    }
+    const { data: service, error: serviceError } = await supabase
+      .from('management_services')
+      .select('id, client_id, service_type, service_status, billing_interval, agreed_price_cents, package_price_cents, next_renewal_date')
+      .eq('id', String(data.serviceId))
+      .eq('client_id', client.id)
+      .maybeSingle();
+    if (serviceError) throw serviceError;
+    if (!service) throw new NotFoundError('The selected managed service does not belong to this client.');
+    if (String(service.service_status || '').toLowerCase() === 'cancelled') {
+      throw new ValidationError('A cancelled managed service cannot receive a new invoice.');
+    }
+    linkedService = service;
+    const interval = String(service.billing_interval || '').toLowerCase();
+    if (['monthly', 'quarterly', 'annual'].includes(interval)) {
+      const agreedPriceCents = Math.max(0, Math.trunc(Number(service.agreed_price_cents || service.package_price_cents || 0)));
+      if (subtotalCents !== agreedPriceCents) {
+        throw new ValidationError(
+          `The invoice subtotal must match the agreed service price of R ${(agreedPriceCents / 100).toFixed(2)}. Update the service price separately before invoicing a new amount.`,
+        );
+      }
+      const nextRenewalDate = String(service.next_renewal_date || '').slice(0, 10);
+      if (nextRenewalDate && nextRenewalDate <= issueDate) {
+        serviceBillingPeriod = nextRenewalDate.slice(0, 7);
+        serviceInvoiceKind = 'renewal';
+      } else {
+        serviceInvoiceKind = 'initial';
+      }
+    } else {
+      serviceInvoiceKind = 'once_off';
+    }
+  }
+
   const rawStatus = String(data.status || 'draft').toLowerCase().trim();
   const dbStatus = rawStatus === 'sent' || rawStatus === 'issued' ? 'issued' : 'draft';
 
@@ -3211,6 +3373,12 @@ export async function createInvoiceInSupabase(
     notes: data.notes !== undefined ? String(data.notes) : companySettings.defaultInvoiceNotes || '',
     ...(dbStatus === 'issued' ? { sentAt: new Date().toISOString() } : {}),
     ...(data.internalNotes ? { internalNotes: String(data.internalNotes) } : {}),
+    ...(linkedService ? {
+      serviceId: linkedService.id,
+      serviceInvoiceKind,
+      serviceBillingInterval: linkedService.billing_interval,
+      serviceNextRenewalDateAtIssue: linkedService.next_renewal_date || null,
+    } : {}),
     ...(packageIds.size > 0
       ? {
           packageId: Array.from(packageIds)[0],
@@ -3231,6 +3399,8 @@ export async function createInvoiceInSupabase(
     .insert({
       invoice_number: nextNum,
       client_id: client.id,
+      service_id: linkedService?.id || null,
+      billing_period: serviceBillingPeriod,
       issue_date: issueDate,
       due_date: dueDate,
       currency: 'ZAR',
@@ -3246,7 +3416,7 @@ export async function createInvoiceInSupabase(
       banking_details: bankingDetails,
       metadata: invoiceMetadata,
     })
-    .select('*, client_profiles(business_name, contact_name, email)')
+    .select('*, client_profiles(business_name, contact_name, email), management_services(id, service_type, billing_interval, service_status)')
     .single();
 
   if (invErr) throw invErr;
@@ -3389,6 +3559,23 @@ export async function voidInvoiceInSupabase(
   return toSupabaseInvoiceDTO(data);
 }
 
+async function assertNoProcessingRecurringPaymentForInvoiceInSupabase(
+  supabase: SupabaseClient,
+  invoiceId: string,
+) {
+  const { data: processingAttempt, error } = await supabase
+    .from('recurring_payment_attempts')
+    .select('id, attempted_at')
+    .eq('invoice_id', invoiceId)
+    .eq('status', 'processing')
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  if (processingAttempt) {
+    throw new ConflictError('An automatic card payment for this invoice is still being verified. Wait for confirmation before recording another payment.');
+  }
+}
+
 export async function recordEftPaymentInSupabase(
   supabase: SupabaseClient,
   adminUser: { id: string; fullName: string },
@@ -3430,6 +3617,8 @@ export async function recordEftPaymentInSupabase(
       `Payment amount (R ${(amountCents / 100).toFixed(2)}) exceeds remaining invoice balance (R ${(currentRemaining / 100).toFixed(2)}).`
     );
   }
+
+  await assertNoProcessingRecurringPaymentForInvoiceInSupabase(supabase, invoice.id);
 
   const cleanRef =
     data.bankReference?.trim() || `EFT-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
@@ -3530,6 +3719,19 @@ export async function recordPaymentRefundOrDisputeInSupabase(
   ]);
 
   const payment = paymentRes?.data ? formatSupabasePaymentRecord(paymentRes.data) : null;
+
+  if (invoice?.serviceId) {
+    await setServiceAutoBillingAuthorizationStatusInSupabase(supabase, invoice.serviceId, 'needs_attention', invoice.clientId);
+    await createNotificationInSupabase(supabase, {
+      clientId: invoice.clientId,
+      role: 'client',
+      type: 'action_required',
+      title: 'Automatic Billing Paused',
+      message: `A payment on service invoice ${invoice.invoiceNumber} was ${params.targetStatus}. Automatic billing has been paused while the account is reviewed.`,
+      link: '/portal/billing',
+      idempotencyKey: `auto-billing-payment-${params.targetStatus}:${params.paymentId}`,
+    });
+  }
 
   try {
     await createNotificationInSupabase(supabase, {
@@ -4272,7 +4474,7 @@ export async function getClientWebsitesFromSupabase(supabase: SupabaseClient, cl
 export async function getClientInvoicesFromSupabase(supabase: SupabaseClient, clientId: string) {
   const { data, error } = await supabase
     .from('invoices')
-    .select('*, invoice_items(*), client_profiles(business_name, contact_name, email)')
+    .select('*, invoice_items(*), client_profiles(business_name, contact_name, email), management_services(id, service_type, billing_interval, service_status)')
     .eq('client_id', clientId)
     .order('created_at', { ascending: false });
 
@@ -4291,7 +4493,7 @@ export async function getInvoiceByIdFromSupabase(supabase: SupabaseClient, id: s
   if (isValidUuid(cleanId)) {
     const res = await supabase
       .from('invoices')
-      .select('*, invoice_items(*), client_profiles(business_name, contact_name, email)')
+      .select('*, invoice_items(*), client_profiles(business_name, contact_name, email), management_services(id, service_type, billing_interval, service_status)')
       .eq('id', cleanId)
       .maybeSingle();
     data = res.data;
@@ -4301,7 +4503,7 @@ export async function getInvoiceByIdFromSupabase(supabase: SupabaseClient, id: s
   if (!data) {
     const res = await supabase
       .from('invoices')
-      .select('*, invoice_items(*), client_profiles(business_name, contact_name, email)')
+      .select('*, invoice_items(*), client_profiles(business_name, contact_name, email), management_services(id, service_type, billing_interval, service_status)')
       .eq('invoice_number', cleanId)
       .maybeSingle();
     data = res.data;
@@ -4780,8 +4982,15 @@ export async function settlePaymentAtomicallyInSupabase(
     invoice_number: rpcRes.invoice_number,
   });
 
-  // Payment and invoice settlement are committed already. Provisioning is a
-  // separate atomic database operation and must also run for duplicate payments.
+  // Payment and invoice settlement are committed already. Renewal-date advancement
+  // is idempotent and is also retried by the daily renewal worker if this side effect fails.
+  try {
+    await advanceManagedServiceRenewalAfterPaidInvoiceInSupabase(supabase, data.invoiceId);
+  } catch (renewalError) {
+    console.error('[ManagedServiceBilling] Payment settled but renewal date advancement will be retried:', renewalError);
+  }
+
+  // Provisioning is a separate atomic database operation and must also run for duplicate payments.
   let fulfillmentRes: any = null;
   let fulfillmentPending = false;
   let awaitingFullPayment = false;
@@ -7048,9 +7257,852 @@ export async function processPendingDirectOrderFulfillments(
   };
 }
 
+
+export async function saveServicePaymentAuthorizationInSupabase(
+  supabase: SupabaseClient,
+  params: {
+    serviceId: string;
+    clientId: string;
+    authorizationCode: string;
+    reusable: boolean;
+    channel?: string;
+    customerCode?: string;
+    customerEmail: string;
+    signature?: string;
+    cardBrand?: string;
+    cardType?: string;
+    last4?: string;
+    expMonth?: string;
+    expYear?: string;
+    authorizedAmountCents: number;
+    currency?: string;
+    consentedAt?: string;
+    consentVersion?: string;
+  },
+) {
+  if (!isValidUuid(params.serviceId) || !isValidUuid(params.clientId)) {
+    throw new ValidationError('Automatic billing requires a valid client and managed service.');
+  }
+  if (!isReusableCardAuthorization({
+    authorizationCode: params.authorizationCode,
+    reusable: params.reusable,
+    channel: params.channel,
+  })) {
+    return { success: false, reason: 'Paystack did not return a reusable card authorization.' };
+  }
+  if (!Number.isSafeInteger(params.authorizedAmountCents) || params.authorizedAmountCents <= 0) {
+    throw new ValidationError('Automatic billing consent amount must be a positive integer in cents.');
+  }
+  const customerEmail = String(params.customerEmail || '').trim().toLowerCase();
+  if (!customerEmail || !customerEmail.includes('@')) {
+    throw new ValidationError('Paystack did not return a valid customer email for automatic billing.');
+  }
+
+  const encryptedAuthorization = encryptSensitivePaymentCredential(params.authorizationCode);
+  const consentedAt = params.consentedAt || new Date().toISOString();
+  const consentVersion = params.consentVersion || AUTO_BILLING_CONSENT_VERSION;
+  const { data, error } = await supabase
+    .from('service_payment_authorizations')
+    .upsert({
+      service_id: params.serviceId,
+      client_id: params.clientId,
+      provider: 'paystack',
+      authorization_code_encrypted: encryptedAuthorization,
+      customer_code: params.customerCode || null,
+      customer_email: customerEmail,
+      authorization_signature: params.signature || null,
+      card_brand: params.cardBrand || null,
+      card_type: params.cardType || null,
+      card_last4: params.last4 || null,
+      exp_month: params.expMonth || null,
+      exp_year: params.expYear || null,
+      authorized_amount_cents: params.authorizedAmountCents,
+      currency: String(params.currency || 'ZAR').toUpperCase(),
+      status: 'active',
+      consented_at: consentedAt,
+      consent_version: consentVersion,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'service_id' })
+    .select('id, service_id, client_id, status, card_brand, card_last4, exp_month, exp_year, authorized_amount_cents, currency, consented_at')
+    .single();
+  if (error) throw error;
+
+  await createNotificationInSupabase(supabase, {
+    clientId: params.clientId,
+    role: 'client',
+    type: 'payment',
+    title: 'Automatic Billing Enabled',
+    message: `Automatic card billing is enabled for this managed service at R ${(params.authorizedAmountCents / 100).toFixed(2)} per billing period. You can turn it off from Billing at any time.`,
+    link: '/portal/billing',
+    idempotencyKey: `auto-billing-enabled:${params.serviceId}:${params.authorizedAmountCents}:${consentVersion}`,
+  });
+
+  return { success: true, authorization: data };
+}
+
+export async function getServicePaymentAuthorizationForBillingInSupabase(
+  supabase: SupabaseClient,
+  serviceId: string,
+) {
+  const { data, error } = await supabase
+    .from('service_payment_authorizations')
+    .select('id, service_id, client_id, authorization_code_encrypted, customer_code, customer_email, authorized_amount_cents, currency, status, card_brand, card_last4, exp_month, exp_year')
+    .eq('service_id', serviceId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  return {
+    ...data,
+    authorizationCode: data.status === 'active'
+      ? decryptSensitivePaymentCredential(data.authorization_code_encrypted)
+      : '',
+  };
+}
+
+export async function getRecurringPaymentAttemptByReferenceInSupabase(
+  supabase: SupabaseClient,
+  reference: string,
+) {
+  const cleanReference = String(reference || '').trim();
+  if (!cleanReference) return null;
+  const { data, error } = await supabase
+    .from('recurring_payment_attempts')
+    .select('*')
+    .eq('gateway_reference', cleanReference)
+    .maybeSingle();
+  if (error) throw error;
+  return data || null;
+}
+
+export async function updateRecurringPaymentAttemptInSupabase(
+  supabase: SupabaseClient,
+  attemptId: string,
+  patch: Record<string, any>,
+) {
+  const { data, error } = await supabase
+    .from('recurring_payment_attempts')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', attemptId)
+    .select('*')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Recurring payment attempt could not be updated.');
+  return data;
+}
+
+export async function settleVerifiedRecurringPaymentAttemptInSupabase(
+  supabase: SupabaseClient,
+  params: {
+    attempt: any;
+    authorization: any;
+    invoice: any;
+    service: any;
+    reference: string;
+    amountCents: number;
+    currency: string;
+    source: string;
+    client?: any;
+    eventId?: string;
+    idempotencyKey?: string;
+  },
+) {
+  const invoiceId = String(params.invoice.id || params.invoice.invoiceId || '');
+  const remainingCents = Math.max(0, Math.trunc(Number(params.invoice.remaining_balance_cents ?? params.invoice.remainingBalanceCents ?? 0)));
+  const actualAmountCents = Math.round(Number(params.amountCents || 0));
+  const expectedCurrency = String(params.invoice.currency || 'ZAR').toUpperCase();
+  const actualCurrency = String(params.currency || '').toUpperCase();
+  const requestedAmountCents = Math.round(Number(params.attempt.amount_cents || remainingCents));
+  const attemptCurrency = String(params.attempt.currency || expectedCurrency).toUpperCase();
+
+  if (!actualAmountCents || actualAmountCents > remainingCents || actualAmountCents > requestedAmountCents ||
+      actualCurrency !== expectedCurrency || actualCurrency !== attemptCurrency) {
+    await updateRecurringPaymentAttemptInSupabase(supabase, params.attempt.id, {
+      status: 'failed',
+      completed_at: new Date().toISOString(),
+      failure_code: actualCurrency !== expectedCurrency ? 'CURRENCY_MISMATCH' : 'AMOUNT_OUTSIDE_INVOICE_BALANCE',
+      failure_message: 'Paystack reported an amount or currency that cannot be safely applied to this invoice.',
+      provider_response: { source: params.source, amountCents: actualAmountCents, currency: actualCurrency },
+    });
+    await setServiceAutoBillingAuthorizationStatusInSupabase(supabase, params.service.id, 'needs_attention', params.authorization.client_id);
+    await createNotificationInSupabase(supabase, {
+      clientId: params.authorization.client_id,
+      role: 'client',
+      type: 'action_required',
+      title: 'Automatic Payment Needs Review',
+      message: 'Your bank reported an unexpected amount for an automatic payment. We have paused automatic billing while the payment is reviewed.',
+      link: '/portal/billing',
+      idempotencyKey: `recurring-reconcile-required-client:${params.attempt.id}`,
+    });
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'payment',
+      title: 'Automatic Payment Requires Manual Reconciliation',
+      message: `Paystack returned an amount/currency that does not fit invoice ${params.invoice.invoice_number || invoiceId}. No automatic settlement was recorded.`,
+      link: '/admin/billing',
+      idempotencyKey: `recurring-reconcile-required:${params.attempt.id}`,
+    });
+    return { success: false, requiresManualReconciliation: true };
+  }
+
+  const settlement = await settlePaymentAtomicallyInSupabase(supabase, {
+    eventId: params.eventId || `auto_${params.reference}`,
+    invoiceId,
+    amountCents: actualAmountCents,
+    transactionId: params.reference,
+    gateway: 'paystack',
+    currency: actualCurrency,
+    sessionReference: params.reference,
+    idempotencyKey: params.idempotencyKey || `recurring-payment:${params.reference}`,
+    eventType: 'charge.success',
+    rawPayload: {
+      source: params.source,
+      serviceId: params.service.id,
+      invoiceId,
+      attemptId: params.attempt.id,
+      reference: params.reference,
+      verifiedAmountCents: actualAmountCents,
+      verifiedCurrency: actualCurrency,
+    },
+  });
+  if (!settlement.success) throw new Error(settlement.error || 'Verified automatic payment could not be reconciled.');
+
+  await updateRecurringPaymentAttemptInSupabase(supabase, params.attempt.id, {
+    status: 'succeeded',
+    completed_at: new Date().toISOString(),
+    next_retry_at: null,
+    failure_code: null,
+    failure_message: null,
+    provider_response: { source: params.source, verified: true, amountCents: actualAmountCents, currency: actualCurrency },
+  });
+  const { error: authUpdateError } = await supabase.from('service_payment_authorizations')
+    .update({ last_used_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .eq('id', params.authorization.id);
+  if (authUpdateError) throw authUpdateError;
+
+  if (actualAmountCents < remainingCents) {
+    await setServiceAutoBillingAuthorizationStatusInSupabase(supabase, params.service.id, 'needs_attention', params.authorization.client_id);
+    await createNotificationInSupabase(supabase, {
+      clientId: params.authorization.client_id,
+      role: 'client',
+      type: 'action_required',
+      title: 'Automatic Payment Was Partial',
+      message: `A partial automatic payment was applied to invoice ${params.invoice.invoice_number}. Please pay the remaining balance manually. Automatic billing is paused until you approve a new card payment.`,
+      link: '/portal/billing',
+      idempotencyKey: `recurring-partial-payment:${params.attempt.id}`,
+    });
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'payment',
+      title: 'Automatic Payment Was Partial',
+      message: `Paystack applied a partial payment to invoice ${params.invoice.invoice_number}. Manual reconciliation is required.`,
+      link: '/admin/billing',
+      idempotencyKey: `recurring-partial-payment-admin:${params.attempt.id}`,
+    });
+    await queueAutoBillingEmail(
+      supabase,
+      params.client || { id: params.authorization.client_id, email: params.authorization.customer_email || params.invoice.recipientEmail, business_name: params.invoice.clientBusiness },
+      `Partial payment on invoice ${params.invoice.invoice_number}`,
+      'Your automatic payment was partial',
+      `A partial automatic payment was applied to invoice ${params.invoice.invoice_number}. Please pay the remaining balance manually. Automatic billing is paused until you approve a new card payment.`,
+      `recurring-partial-payment-email:${params.attempt.id}`,
+    );
+  }
+
+  return { success: true, partial: actualAmountCents < remainingCents, payment: settlement.payment };
+}
+
+export async function getClientAutoBillingStatusesFromSupabase(
+  supabase: SupabaseClient,
+  clientId: string,
+) {
+  const { data: services, error: servicesError } = await supabase
+    .from('management_services')
+    .select('id, service_type, billing_interval, service_status')
+    .eq('client_id', clientId)
+    .order('created_at', { ascending: false });
+  if (servicesError) throw servicesError;
+  const serviceRows = services || [];
+  if (serviceRows.length === 0) return [];
+
+  const serviceIds = serviceRows.map((row: any) => row.id);
+  const { data: authorizations, error: authError } = await supabase
+    .from('service_payment_authorizations')
+    .select('service_id, status, card_brand, card_last4, exp_month, exp_year, authorized_amount_cents, currency, consented_at')
+    .in('service_id', serviceIds);
+  if (authError) throw authError;
+  const byService = new Map((authorizations || []).map((row: any) => [row.service_id, row]));
+
+  return serviceRows.map((service: any) => {
+    const auth: any = byService.get(service.id);
+    return {
+      serviceId: service.id,
+      serviceType: service.service_type,
+      billingInterval: service.billing_interval,
+      serviceStatus: service.service_status,
+      autoBillingStatus: auth?.status || 'not_enabled',
+      cardBrand: auth?.card_brand || null,
+      cardLast4: auth?.card_last4 || null,
+      cardExpiry: auth?.exp_month && auth?.exp_year ? `${auth.exp_month}/${auth.exp_year}` : null,
+      authorizedAmountCents: Number(auth?.authorized_amount_cents || 0),
+      currency: auth?.currency || 'ZAR',
+      consentedAt: auth?.consented_at || null,
+    };
+  });
+}
+
+async function setServiceAutoBillingAuthorizationStatusInSupabase(
+  supabase: SupabaseClient,
+  serviceId: string,
+  status: 'needs_attention' | 'revoked' | 'expired',
+  clientId?: string,
+) {
+  let query = supabase
+    .from('service_payment_authorizations')
+    .select('id, client_id, authorization_code_encrypted, status')
+    .eq('service_id', serviceId);
+  if (clientId) query = query.eq('client_id', clientId);
+  const { data: authorization, error: fetchError } = await query.maybeSingle();
+  if (fetchError) throw fetchError;
+  if (!authorization) return { updated: false, providerDeactivated: false, providerDeactivationError: null };
+  if (authorization.status === 'revoked' && status !== 'revoked') {
+    return { updated: false, providerDeactivated: false, providerDeactivationError: null };
+  }
+
+  // Disable locally first. A provider timeout must never leave our billing worker
+  // believing that a customer still has an active authorization.
+  const { error: updateError } = await supabase
+    .from('service_payment_authorizations')
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq('id', authorization.id);
+  if (updateError) throw updateError;
+
+  let providerDeactivated = false;
+  let providerDeactivationError: string | null = null;
+  if (authorization.authorization_code_encrypted && authorization.status !== 'revoked') {
+    try {
+      const authorizationCode = decryptSensitivePaymentCredential(authorization.authorization_code_encrypted);
+      const result = await paystackPaymentGateway.deactivateAuthorization(authorizationCode);
+      providerDeactivated = Boolean(result.success);
+    } catch (error: any) {
+      providerDeactivationError = String(error?.message || 'Provider deactivation could not be confirmed.');
+      console.warn('[ManagedServiceBilling] Paystack authorization deactivation was not confirmed:', providerDeactivationError);
+    }
+  }
+
+  if (providerDeactivationError) {
+    try {
+      await createNotificationInSupabase(supabase, {
+        role: 'admin',
+        type: 'action_required',
+        title: 'Paystack Authorization Deactivation Needs Review',
+        message: `AVIO CLOUD disabled automatic billing locally for managed service ${serviceId}, but Paystack did not confirm deactivation. Review the authorization in Paystack.`,
+        link: '/admin/billing',
+        idempotencyKey: `auto-billing-provider-deactivation:${serviceId}:${status}`,
+      });
+    } catch (notificationError: any) {
+      console.warn('[ManagedServiceBilling] Could not create provider deactivation alert:', notificationError?.message || 'Unknown error');
+    }
+  }
+
+  return { updated: true, providerDeactivated, providerDeactivationError };
+}
+
+export async function revokeClientAutoBillingInSupabase(
+  supabase: SupabaseClient,
+  clientId: string,
+  serviceId: string,
+) {
+  if (!isValidUuid(clientId) || !isValidUuid(serviceId)) {
+    throw new ValidationError('A valid client and service are required.');
+  }
+  const { data: service, error: serviceError } = await supabase
+    .from('management_services')
+    .select('id, service_type')
+    .eq('id', serviceId)
+    .eq('client_id', clientId)
+    .maybeSingle();
+  if (serviceError) throw serviceError;
+  if (!service) throw new NotFoundError('Managed service was not found for this client.');
+
+  const result = await setServiceAutoBillingAuthorizationStatusInSupabase(
+    supabase,
+    serviceId,
+    'revoked',
+    clientId,
+  );
+  if (!result.updated) return { success: true, alreadyInactive: true, providerDeactivated: false };
+
+  try {
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'payment',
+      title: 'Client Disabled Automatic Billing',
+      message: `A client disabled automatic card billing for managed service ${service.service_type}.`,
+      link: '/admin/websites',
+      idempotencyKey: `auto-billing-revoked:${serviceId}`,
+    });
+  } catch (notificationError: any) {
+    console.warn('[ManagedServiceBilling] Could not create admin opt-out notification:', notificationError?.message || 'Unknown error');
+  }
+  try {
+    await createNotificationInSupabase(supabase, {
+      clientId,
+      role: 'client',
+      type: 'success',
+      title: 'Automatic Billing Turned Off',
+      message: 'Automatic card payments are disabled in AVIO CLOUD. Future invoices will remain payable manually.',
+      link: '/portal/billing',
+      idempotencyKey: `auto-billing-revoked-client:${serviceId}`,
+    });
+  } catch (notificationError: any) {
+    console.warn('[ManagedServiceBilling] Could not create client opt-out notification:', notificationError?.message || 'Unknown error');
+  }
+  return {
+    success: true,
+    alreadyInactive: false,
+    providerDeactivated: result.providerDeactivated,
+    providerDeactivationPending: Boolean(result.providerDeactivationError),
+  };
+}
+
+export async function advanceManagedServiceRenewalAfterPaidInvoiceInSupabase(
+  supabase: SupabaseClient,
+  invoiceId: string,
+) {
+  const { data: invoice, error: invoiceError } = await supabase
+    .from('invoices')
+    .select('id, service_id, billing_period, status, remaining_balance_cents, metadata')
+    .eq('id', invoiceId)
+    .maybeSingle();
+  if (invoiceError) throw invoiceError;
+  if (!invoice?.service_id || String(invoice.status || '').toLowerCase() !== 'paid' || Number(invoice.remaining_balance_cents || 0) > 0) {
+    return { advanced: false, reason: 'invoice_not_fully_paid_or_not_a_service_invoice' };
+  }
+  if (invoice.metadata?.serviceInvoiceKind === 'initial' || invoice.metadata?.serviceInvoiceKind === 'once_off') {
+    return { advanced: false, reason: 'initial_or_once_off_service_invoice' };
+  }
+
+  const { data: service, error: serviceError } = await supabase
+    .from('management_services')
+    .select('id, service_status, billing_interval, next_renewal_date')
+    .eq('id', invoice.service_id)
+    .maybeSingle();
+  if (serviceError) throw serviceError;
+  if (!service || String(service.service_status || '').toLowerCase() !== 'active') {
+    return { advanced: false, reason: 'service_not_active' };
+  }
+
+  const currentRenewalDate = String(service.next_renewal_date || '').slice(0, 10);
+  if (!currentRenewalDate || String(invoice.billing_period || '') !== currentRenewalDate.slice(0, 7)) {
+    return { advanced: false, reason: 'invoice_period_already_advanced_or_not_current' };
+  }
+
+  const interval = String(service.billing_interval || '');
+  if (!['monthly', 'quarterly', 'annual'].includes(interval)) {
+    return { advanced: false, reason: 'service_is_not_recurring' };
+  }
+  const nextRenewalDate = calculateNextRenewalDate(currentRenewalDate, interval);
+  const { data: updated, error: updateError } = await supabase
+    .from('management_services')
+    .update({ next_renewal_date: nextRenewalDate, updated_at: new Date().toISOString() })
+    .eq('id', service.id)
+    .eq('next_renewal_date', currentRenewalDate)
+    .select('id, next_renewal_date')
+    .maybeSingle();
+  if (updateError) throw updateError;
+  if (updated) return { advanced: true, nextRenewalDate };
+
+  const { data: latest, error: latestError } = await supabase
+    .from('management_services')
+    .select('next_renewal_date')
+    .eq('id', service.id)
+    .maybeSingle();
+  if (latestError) throw latestError;
+  return {
+    advanced: String(latest?.next_renewal_date || '').slice(0, 10) === nextRenewalDate,
+    alreadyAdvanced: true,
+    nextRenewalDate: latest?.next_renewal_date || null,
+  };
+}
+
+async function queueAutoBillingEmail(
+  supabase: SupabaseClient,
+  client: any,
+  subject: string,
+  heading: string,
+  message: string,
+  idempotencyKey: string,
+) {
+  const to = String(client?.email || '').trim();
+  if (!to) return;
+  try {
+    await queueAndAttemptTransactionalEmail(supabase, {
+      to,
+      toName: client.contact_name || client.business_name || undefined,
+      subject,
+      text: message,
+      html: `<h2 style="margin:0 0 16px;font-size:22px;color:#172438;">${escapeEmailHtml(heading)}</h2><p>${escapeEmailHtml(message)}</p><p style="margin-top:24px;"><a href="https://aviocloud.space/portal/billing" style="display:inline-block;padding:12px 18px;background:#172438;color:#ffffff;text-decoration:none;border-radius:8px;">Open Billing</a></p>`,
+      type: 'billing',
+      idempotencyKey,
+    });
+  } catch (error: any) {
+    console.error('[ManagedServiceBilling] Could not queue automatic billing email:', error?.message || 'Unknown error');
+  }
+}
+
+async function updateFailedRecurringPaymentAttempt(
+  supabase: SupabaseClient,
+  params: { attempt: any; service: any; client: any; invoice: any; authorization: any; failureMessage: string; failureCode?: string },
+) {
+  const retryAt = calculateRecurringRetryAt(params.attempt.attempt_number, new Date());
+  await updateRecurringPaymentAttemptInSupabase(supabase, params.attempt.id, {
+    status: 'failed',
+    completed_at: new Date().toISOString(),
+    next_retry_at: retryAt,
+    failure_code: params.failureCode || 'PAYMENT_FAILED',
+    failure_message: params.failureMessage.slice(0, 500),
+  });
+  await createNotificationInSupabase(supabase, {
+    clientId: params.client.id,
+    role: 'client',
+    type: 'payment',
+    title: 'Automatic Payment Failed',
+    message: `We could not collect payment for invoice ${params.invoice.invoice_number}. Please pay the invoice manually or pay by card again to refresh your automatic billing authorisation.`,
+    link: '/portal/billing',
+    idempotencyKey: `recurring-payment-failed:${params.attempt.id}`,
+  });
+  await createNotificationInSupabase(supabase, {
+    role: 'admin',
+    type: 'payment',
+    title: 'Automatic Service Payment Failed',
+    message: `Paystack automatic payment attempt ${params.attempt.attempt_number} failed for ${params.client.business_name} — invoice ${params.invoice.invoice_number}.`,
+    link: '/admin/billing',
+    idempotencyKey: `recurring-payment-failed-admin:${params.attempt.id}`,
+  });
+
+  await queueAutoBillingEmail(
+    supabase,
+    params.client,
+    `Payment failed for invoice ${params.invoice.invoice_number}`,
+    'We could not collect your service payment',
+    `We could not collect payment for invoice ${params.invoice.invoice_number}. Please pay the invoice manually or pay by card again to refresh your automatic billing authorisation.`,
+    `recurring-payment-failed-email:${params.attempt.id}`,
+  );
+
+  if (!retryAt) {
+    await setServiceAutoBillingAuthorizationStatusInSupabase(supabase, params.service.id, 'needs_attention', params.authorization.client_id);
+    await createNotificationInSupabase(supabase, {
+      clientId: params.client.id,
+      role: 'client',
+      type: 'action_required',
+      title: 'Automatic Billing Needs Attention',
+      message: 'Automatic card collection has been paused after three unsuccessful attempts. Pay the outstanding invoice and complete a new card payment to restore automatic billing.',
+      link: '/portal/billing',
+      idempotencyKey: `recurring-payment-attention:${params.authorization.id}:${params.invoice.id}`,
+    });
+    await queueAutoBillingEmail(
+      supabase,
+      params.client,
+      'Automatic billing paused',
+      'Automatic billing needs attention',
+      'Automatic card collection has been paused after three unsuccessful attempts. Please pay the outstanding invoice and complete a new card payment to restore automatic billing.',
+      `recurring-payment-attention-email:${params.authorization.id}:${params.invoice.id}`,
+    );
+  }
+}
+
+async function processRecurringPaymentForInvoiceInSupabase(
+  supabase: SupabaseClient,
+  service: any,
+  invoice: any,
+  client: any,
+) {
+  let authorization: any = null;
+  try {
+    authorization = await getServicePaymentAuthorizationForBillingInSupabase(supabase, service.id);
+  } catch {
+    const { error } = await supabase.from('service_payment_authorizations')
+      .update({ status: 'needs_attention', updated_at: new Date().toISOString() })
+      .eq('service_id', service.id);
+    if (error) throw error;
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'action_required',
+      title: 'Automatic Billing Credential Could Not Be Decrypted',
+      message: `The saved Paystack authorisation for managed service ${service.id} could not be decrypted. No charge was attempted.`,
+      link: '/admin/billing',
+      idempotencyKey: `auto-billing-decryption-error:${service.id}`,
+    });
+    await createNotificationInSupabase(supabase, {
+      clientId: client.id,
+      role: 'client',
+      type: 'action_required',
+      title: 'Automatic Billing Needs Attention',
+      message: 'We could not securely access the saved card authorisation. No charge was attempted. Please pay the invoice manually and opt in again with your card.',
+      link: '/portal/billing',
+      idempotencyKey: `auto-billing-decryption-error-client:${service.id}`,
+    });
+    await queueAutoBillingEmail(
+      supabase,
+      client,
+      'Automatic billing needs attention',
+      'We could not access your saved card authorisation',
+      'No charge was attempted because we could not securely access the saved card authorisation. Please pay the invoice manually and opt in again with your card.',
+      `auto-billing-decryption-error-email:${service.id}`,
+    );
+    return { status: 'needs_attention' as const };
+  }
+  if (!authorization || authorization.status !== 'active') return { status: 'not_enabled' as const };
+
+  const totalCents = Math.round(Number(invoice.total_cents || 0));
+  const remainingCents = Math.round(Number(invoice.remaining_balance_cents ?? totalCents));
+  const paidCents = Math.max(0, totalCents - remainingCents);
+  if (paidCents > 0 || remainingCents !== totalCents) {
+    return { status: 'manual_balance_required' as const };
+  }
+
+  if (!isRecurringAmountAuthorized(
+    Number(authorization.authorized_amount_cents),
+    String(authorization.currency || 'ZAR'),
+    remainingCents,
+    String(invoice.currency || 'ZAR'),
+  )) {
+    await setServiceAutoBillingAuthorizationStatusInSupabase(supabase, service.id, 'needs_attention', client.id);
+    await createNotificationInSupabase(supabase, {
+      clientId: client.id,
+      role: 'client',
+      type: 'action_required',
+      title: 'Automatic Billing Requires Approval',
+      message: `The amount for ${service.service_type} has changed. We have not charged your card. Review and pay the new invoice, then opt in again to automatic billing.`,
+      link: '/portal/billing',
+      idempotencyKey: `recurring-amount-changed:${service.id}:${invoice.id}:${remainingCents}`,
+    });
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'payment',
+      title: 'Automatic Billing Paused — Amount Changed',
+      message: `No automatic charge was made for ${client.business_name}; the invoice amount differs from the customer's recorded consent.`,
+      link: '/admin/billing',
+      idempotencyKey: `recurring-amount-changed-admin:${service.id}:${invoice.id}:${remainingCents}`,
+    });
+    await queueAutoBillingEmail(
+      supabase,
+      client,
+      'Service price changed — approval required',
+      'Automatic billing is paused',
+      `The amount for ${service.service_type} has changed. We have not charged your card. Please review and pay the new invoice, then opt in again to automatic billing.`,
+      `recurring-amount-changed-email:${service.id}:${invoice.id}:${remainingCents}`,
+    );
+    return { status: 'needs_attention' as const };
+  }
+
+  const expMonth = Number(authorization.exp_month || 0);
+  const expYear = Number(authorization.exp_year || 0);
+  const now = new Date();
+  if (expMonth >= 1 && expMonth <= 12 && expYear > 0 &&
+      (expYear < now.getUTCFullYear() || (expYear === now.getUTCFullYear() && expMonth < now.getUTCMonth() + 1))) {
+    await setServiceAutoBillingAuthorizationStatusInSupabase(supabase, service.id, 'expired', client.id);
+    await createNotificationInSupabase(supabase, {
+      clientId: client.id,
+      role: 'client',
+      type: 'action_required',
+      title: 'Saved Card Has Expired',
+      message: 'Your saved card has expired. Pay the outstanding invoice with a current card and opt in again to restore automatic billing.',
+      link: '/portal/billing',
+      idempotencyKey: `recurring-card-expired:${authorization.id}`,
+    });
+    await queueAutoBillingEmail(
+      supabase,
+      client,
+      'Saved card expired',
+      'Please update your automatic billing card',
+      'Your saved card has expired. Please pay the outstanding invoice with a current card and opt in again to restore automatic billing.',
+      `recurring-card-expired-email:${authorization.id}`,
+    );
+    return { status: 'needs_attention' as const };
+  }
+
+  const credentials = paystackConfigService.getActiveCredentials();
+  if (!credentials.enabled || !isUsablePaystackSecretKey(credentials.secretKey)) {
+    return { status: 'gateway_unavailable' as const };
+  }
+
+  const { data: attempts, error: attemptsError } = await supabase
+    .from('recurring_payment_attempts')
+    .select('*')
+    .eq('invoice_id', invoice.id)
+    .order('attempt_number', { ascending: false })
+    .limit(1);
+  if (attemptsError) throw attemptsError;
+  let latest = (attempts || [])[0] || null;
+
+  if (latest?.status === 'succeeded') return { status: 'already_succeeded' as const };
+
+  if (latest?.status === 'processing') {
+    const ageMs = now.getTime() - new Date(latest.attempted_at).getTime();
+    if (ageMs < 60 * 60 * 1000) return { status: 'processing' as const };
+    const verification = await paystackPaymentGateway.verifyTransaction(latest.gateway_reference);
+    if (verification.valid) {
+      const reconciliation = await settleVerifiedRecurringPaymentAttemptInSupabase(supabase, {
+        attempt: latest,
+        authorization,
+        invoice,
+        service,
+        reference: latest.gateway_reference,
+        amountCents: Number(verification.amountCents || 0),
+        currency: String(verification.currency || ''),
+        source: 'recurring_billing_reconciliation',
+        client,
+      });
+      return {
+        status: reconciliation.success
+          ? (reconciliation.partial ? 'partial' : 'succeeded')
+          : 'needs_attention',
+      };
+    }
+
+    if (['failed', 'abandoned', 'reversed'].includes(String(verification.status || '').toLowerCase()) ||
+        (/not found/i.test(String(verification.reason || '')) && ageMs >= 60 * 60 * 1000)) {
+      await updateFailedRecurringPaymentAttempt(supabase, {
+        attempt: latest, service, client, invoice, authorization,
+        failureMessage: verification.reason || `Paystack transaction status: ${verification.status}`,
+        failureCode: String(verification.status || 'TRANSACTION_NOT_FOUND').toUpperCase(),
+      });
+      latest = { ...latest, status: 'failed', completed_at: now.toISOString(), next_retry_at: calculateRecurringRetryAt(latest.attempt_number, now) };
+    } else {
+      return { status: 'processing' as const };
+    }
+  }
+
+  if (latest?.status === 'failed') {
+    if (Number(latest.attempt_number) >= MAX_RECURRING_PAYMENT_ATTEMPTS) {
+      return { status: 'needs_attention' as const };
+    }
+    if (latest.next_retry_at && new Date(latest.next_retry_at).getTime() > now.getTime()) {
+      return { status: 'retry_scheduled' as const };
+    }
+  }
+
+  const { data: activeCheckoutRows, error: activeCheckoutError } = await supabase
+    .from('checkout_sessions')
+    .select('id')
+    .eq('invoice_id', invoice.id)
+    .eq('status', 'initialized')
+    .gt('expires_at', now.toISOString())
+    .limit(1);
+  if (activeCheckoutError) throw activeCheckoutError;
+  if (activeCheckoutRows?.length) return { status: 'checkout_active' as const };
+
+  const attemptNumber = latest ? Number(latest.attempt_number) + 1 : 1;
+  if (attemptNumber > MAX_RECURRING_PAYMENT_ATTEMPTS) return { status: 'needs_attention' as const };
+  const reference = `AVR_${crypto.randomBytes(12).toString('hex')}`;
+  const idempotencyKey = `managed-service-renewal:${service.id}:${invoice.id}:attempt:${attemptNumber}`;
+  const { data: attempt, error: insertError } = await supabase
+    .from('recurring_payment_attempts')
+    .insert({
+      service_id: service.id,
+      invoice_id: invoice.id,
+      authorization_id: authorization.id,
+      attempt_number: attemptNumber,
+      idempotency_key: idempotencyKey,
+      gateway_reference: reference,
+      amount_cents: remainingCents,
+      currency: String(invoice.currency || 'ZAR'),
+      status: 'processing',
+      attempted_at: now.toISOString(),
+      provider_response: { requestStatus: 'submitted' },
+    })
+    .select('*')
+    .single();
+  if (insertError) {
+    if (insertError.code === '23505') return { status: 'duplicate_attempt' as const };
+    throw insertError;
+  }
+
+  let charge: Awaited<ReturnType<typeof paystackPaymentGateway.chargeAuthorization>> | null = null;
+  try {
+    charge = await paystackPaymentGateway.chargeAuthorization({
+      authorizationCode: authorization.authorizationCode,
+      email: authorization.customer_email,
+      amountCents: remainingCents,
+      currency: String(invoice.currency || 'ZAR'),
+      reference,
+      metadata: {
+        invoiceId: invoice.id,
+        invoiceNumber: invoice.invoice_number,
+        serviceId: service.id,
+        recurringPaymentAttemptId: attempt.id,
+        billingPeriod: invoice.billing_period,
+        attemptNumber,
+      },
+    });
+  } catch (chargeError: any) {
+    // The request may have reached Paystack before a network timeout. Keep the
+    // reference in processing and verify it on the next worker run; never blindly retry.
+    await updateRecurringPaymentAttemptInSupabase(supabase, attempt.id, {
+      status: 'processing',
+      failure_code: 'PROVIDER_OUTCOME_UNKNOWN',
+      failure_message: 'Provider response was unavailable; transaction verification is pending.',
+      provider_response: { outcome: 'unknown' },
+    });
+    return { status: 'processing' as const };
+  }
+
+  if (charge.status === 'failed') {
+    await updateFailedRecurringPaymentAttempt(supabase, {
+      attempt, service, client, invoice, authorization,
+      failureMessage: charge.gatewayResponse || charge.message || 'Paystack declined the automatic payment.',
+      failureCode: 'PAYSTACK_DECLINED',
+    });
+    return { status: 'failed' as const };
+  }
+
+  await updateRecurringPaymentAttemptInSupabase(supabase, attempt.id, {
+    status: 'processing',
+    provider_response: {
+      status: charge.status,
+      providerId: charge.providerId || null,
+      gatewayResponse: charge.gatewayResponse || null,
+    },
+  });
+
+  if (charge.status === 'success') {
+    const verification = await paystackPaymentGateway.verifyTransaction(reference);
+    if (verification.valid) {
+      const reconciliation = await settleVerifiedRecurringPaymentAttemptInSupabase(supabase, {
+        attempt,
+        authorization,
+        invoice,
+        service,
+        reference,
+        amountCents: Number(verification.amountCents || 0),
+        currency: String(verification.currency || ''),
+        source: 'recurring_billing_worker',
+        client,
+      });
+      return {
+        status: reconciliation.success
+          ? (reconciliation.partial ? 'partial' : 'succeeded')
+          : 'needs_attention',
+      };
+    }
+
+    if (['failed', 'abandoned', 'reversed'].includes(String(verification.status || '').toLowerCase())) {
+      await updateFailedRecurringPaymentAttempt(supabase, {
+        attempt, service, client, invoice, authorization,
+        failureMessage: verification.reason || `Paystack transaction status: ${verification.status}`,
+        failureCode: String(verification.status || 'TRANSACTION_NOT_FOUND').toUpperCase(),
+      });
+      return { status: 'failed' as const };
+    }
+  }
+
+
+  return { status: 'processing' as const };
+}
+
 export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient) {
   const todayStr = new Date().toISOString().split('T')[0];
-  const currentYearMonth = todayStr.substring(0, 7); // YYYY-MM
 
   const [companySettings, servicesRes] = await Promise.all([
     getCompanySettingsFromSupabase(supabase),
@@ -7061,9 +8113,15 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
       .lte('next_renewal_date', todayStr),
   ]);
 
-  const services = servicesRes?.data || [];
+  if (servicesRes.error) throw servicesRes.error;
+  const services = servicesRes.data || [];
   if (services.length === 0) {
-    return { success: true, processedCount: 0, invoices: [] };
+    return {
+      success: true,
+      processedCount: 0,
+      invoices: [],
+      autoBilling: { attempts: 0, succeeded: 0, partial: 0, failed: 0, pending: 0, needsAttention: 0, notEnabled: 0 },
+    };
   }
 
   const taxPolicy = getEffectiveTaxPolicy(companySettings, todayStr);
@@ -7074,42 +8132,67 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
 
   let processedCount = 0;
   const generatedInvoices: any[] = [];
+  const autoBilling = { attempts: 0, succeeded: 0, partial: 0, failed: 0, pending: 0, needsAttention: 0, notEnabled: 0 };
 
   for (const service of services) {
     const client = service.client_profiles;
     if (!client) continue;
 
-    const billingPeriod = currentYearMonth; // e.g. "2026-11"
+    const billingInterval = String(service.billing_interval || 'monthly');
+    if (!['monthly', 'quarterly', 'annual'].includes(billingInterval)) {
+      throw new ValidationError(`Unsupported recurring billing interval "${billingInterval}" for service ${service.id}.`);
+    }
+    const renewalLabel = billingInterval === 'annual'
+      ? 'Annual'
+      : billingInterval === 'quarterly'
+        ? 'Quarterly'
+        : 'Monthly';
+
+    const billingPeriod = String(service.next_renewal_date || todayStr).slice(0, 7); // The period being billed, not the day the cron happened to run.
 
     // Deduplication check matching Migration 0013 uq_invoices_active_service_billing_period:
     // excludes cancelled, refunded, and superseded invoices.
-    const { data: existingInv } = await supabase
+    const { data: existingInv, error: existingInvErr } = await supabase
       .from('invoices')
-      .select('id')
+      .select('id, invoice_number, subtotal_cents, total_cents, remaining_balance_cents, amount_paid_cents, status, currency, billing_period')
       .eq('service_id', service.id)
       .eq('billing_period', billingPeriod)
       .not('status', 'in', '("cancelled","refunded")')
       .is('superseded_by_invoice_id', null)
       .maybeSingle();
+    if (existingInvErr) throw existingInvErr;
+
+    const currentSubtotalCents = Math.max(
+      0,
+      Math.trunc(Number(service.agreed_price_cents || service.package_price_cents || 20000)),
+    );
+    const currentVatCents = calculateVatCentsBigInt(currentSubtotalCents, vatBps);
+    const currentTotalCents = currentSubtotalCents + currentVatCents;
+
+    let invoiceRow: any = null;
+    let invoiceId = existingInv?.id || null;
+    let invoiceNum = existingInv?.invoice_number || '';
+    let invoiceSubtotalCents = existingInv
+      ? Math.max(0, Math.trunc(Number(existingInv.subtotal_cents) || 0))
+      : currentSubtotalCents;
+    let invoiceTotalCents = existingInv
+      ? Math.max(0, Math.trunc(Number(existingInv.total_cents) || 0))
+      : currentTotalCents;
 
     if (!existingInv) {
-      const subtotalCents = Math.max(0, Math.trunc(Number(service.agreed_price_cents || service.package_price_cents || 20000)));
-      const vatAmountCents = calculateVatCentsBigInt(subtotalCents, vatBps);
-      const totalAmountCents = subtotalCents + vatAmountCents;
-
       const { count } = await supabase.from('invoices').select('*', { count: 'exact', head: true });
-      const invoiceNum = `${prefix}-${new Date().getFullYear()}-${String((count || 0) + 1).padStart(4, '0')}`;
+      invoiceNum = `${prefix}-${new Date().getFullYear()}-${String((count || 0) + 1).padStart(4, '0')}`;
       const bankingDetails =
         Object.keys(baseBankSnapshot).length > 0
           ? { ...baseBankSnapshot, paymentReference: invoiceNum }
           : {};
       const taxSnapshot = toCompanyTaxSnapshot(companySettings, taxPolicy, {
-        subtotalCents,
-        vatCents: vatAmountCents,
-        totalCents: totalAmountCents,
+        subtotalCents: currentSubtotalCents,
+        vatCents: currentVatCents,
+        totalCents: currentTotalCents,
       });
 
-      const { data: invoiceRow, error: invErr } = await supabase
+      const { data: createdInvoice, error: invErr } = await supabase
         .from('invoices')
         .insert({
           invoice_number: invoiceNum,
@@ -7119,14 +8202,14 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
           issue_date: todayStr,
           due_date: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
           currency: 'ZAR',
-          subtotal_cents: subtotalCents,
+          subtotal_cents: currentSubtotalCents,
           vat_rate: vatRatePercent,
           vat_rate_bps: vatBps,
           vat_enabled: taxPolicy.vatActive && vatBps > 0,
           tax_snapshot: taxSnapshot,
-          vat_cents: vatAmountCents,
-          total_cents: totalAmountCents,
-          remaining_balance_cents: totalAmountCents,
+          vat_cents: currentVatCents,
+          total_cents: currentTotalCents,
+          remaining_balance_cents: currentTotalCents,
           status: 'issued',
           banking_details: bankingDetails,
           metadata: {
@@ -7141,60 +8224,102 @@ export async function processMonthlyRenewalsInSupabase(supabase: SupabaseClient)
         .single();
 
       if (invErr) {
-        if (invErr.code === '23505') {
-          continue;
-        }
+        if (invErr.code === '23505') continue;
         throw invErr;
       }
+      if (!createdInvoice) throw new Error('Renewal invoice was not returned after creation.');
 
-      if (invoiceRow) {
-        await supabase.from('invoice_items').insert({
-          invoice_id: invoiceRow.id,
-          description: `Monthly Managed Service Renewal — ${service.service_type} (${service.domain || 'Hosting'})`,
-          quantity: 1,
-          unit_price_cents: subtotalCents,
-          amount_cents: subtotalCents,
-        });
+      invoiceRow = createdInvoice;
+      invoiceId = createdInvoice.id;
+      invoiceSubtotalCents = currentSubtotalCents;
+      invoiceTotalCents = currentTotalCents;
+    }
 
-        // Advance next renewal date by 30 days
-        const newNextRenewal = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
-        await supabase
-          .from('management_services')
-          .update({
-            last_renewal_date: todayStr,
-            next_renewal_date: newNextRenewal,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', service.id);
+    if (!invoiceId) throw new Error(`Renewal invoice ID is missing for service ${service.id}.`);
 
-        const vatLabel = taxPolicy.vatActive && vatBps > 0 ? ' incl VAT' : '';
-        // Idempotent Persistent Notifications (NO AUTOMATIC CARD CHARGE)
-        await createNotificationInSupabase(supabase, {
-          clientId: client.id,
-          role: 'client',
-          type: 'invoice',
-          title: 'Monthly Hosting Invoice Ready',
-          message: `Your monthly invoice ${invoiceNum} for ${service.service_type} (R ${(totalAmountCents / 100).toFixed(2)}${vatLabel}) is ready for payment.`,
-          link: '/portal/billing',
-          idempotencyKey: `renewal-client:${service.id}:${billingPeriod}`,
-        });
+    // Repair a prior partial run that created the invoice but failed before adding its line item.
+    const { data: existingItems, error: existingItemsErr } = await supabase
+      .from('invoice_items')
+      .select('id')
+      .eq('invoice_id', invoiceId)
+      .limit(1);
+    if (existingItemsErr) throw existingItemsErr;
 
-        await createNotificationInSupabase(supabase, {
-          role: 'admin',
-          type: 'invoice',
-          title: 'Monthly Renewal Invoice Issued',
-          message: `Monthly invoice ${invoiceNum} issued for ${client.business_name} (${service.service_type}).`,
-          link: '/admin/billing',
-          idempotencyKey: `renewal-admin:${service.id}:${billingPeriod}`,
-        });
+    if (!existingItems || existingItems.length === 0) {
+      const { error: itemErr } = await supabase.from('invoice_items').insert({
+        invoice_id: invoiceId,
+        description: `${renewalLabel} Managed Service Renewal — ${service.service_type} (${service.domain || 'Managed Service'})`,
+        quantity: 1,
+        unit_price_cents: invoiceSubtotalCents,
+        amount_cents: invoiceSubtotalCents,
+      });
+      if (itemErr) throw itemErr;
+    }
 
-        processedCount++;
-        generatedInvoices.push(toSupabaseInvoiceDTO(invoiceRow));
-      }
+    const vatLabel = taxPolicy.vatActive && vatBps > 0 ? ' incl VAT' : '';
+    // Idempotency keys make retries safe if notification or renewal-date updates fail.
+    await createNotificationInSupabase(supabase, {
+      clientId: client.id,
+      role: 'client',
+      type: 'invoice',
+      title: 'Managed Service Invoice Ready',
+      message: `Your ${renewalLabel.toLowerCase()} invoice ${invoiceNum} for ${service.service_type} (R ${(invoiceTotalCents / 100).toFixed(2)}${vatLabel}) is ready for payment.`,
+      link: '/portal/billing',
+      idempotencyKey: `renewal-client:${service.id}:${billingPeriod}`,
+    });
+
+    await createNotificationInSupabase(supabase, {
+      role: 'admin',
+      type: 'invoice',
+      title: 'Managed Service Renewal Invoice Issued',
+      message: `${renewalLabel} invoice ${invoiceNum} issued for ${client.business_name} (${service.service_type}).`,
+      link: '/admin/billing',
+      idempotencyKey: `renewal-admin:${service.id}:${billingPeriod}`,
+    });
+
+    const invoiceForCharge = invoiceRow || existingInv;
+    const invoiceStatus = String(invoiceForCharge?.status || '').toLowerCase();
+    const invoiceRemainingCents = Math.max(
+      0,
+      Math.trunc(Number(invoiceForCharge?.remaining_balance_cents ?? invoiceTotalCents)),
+    );
+    if (invoiceStatus === 'paid' || invoiceRemainingCents === 0) {
+      await advanceManagedServiceRenewalAfterPaidInvoiceInSupabase(supabase, invoiceId);
+      continue;
+    }
+
+    // The renewal date is advanced only after a full payment is atomically settled.
+    // This keeps overdue invoices and retries attached to the same billing period.
+    const autoBillingResult = await processRecurringPaymentForInvoiceInSupabase(
+      supabase,
+      service,
+      {
+        id: invoiceId,
+        invoice_number: invoiceNum,
+        billing_period: billingPeriod,
+        currency: invoiceForCharge?.currency || 'ZAR',
+        total_cents: invoiceTotalCents,
+        remaining_balance_cents: invoiceRemainingCents,
+        amount_paid_cents: Math.max(0, invoiceTotalCents - invoiceRemainingCents),
+      },
+      client,
+    );
+    if (['succeeded', 'partial', 'failed', 'processing', 'duplicate_attempt'].includes(autoBillingResult.status)) {
+      autoBilling.attempts++;
+    }
+    if (autoBillingResult.status === 'succeeded') autoBilling.succeeded++;
+    if (autoBillingResult.status === 'partial') autoBilling.partial++;
+    if (autoBillingResult.status === 'failed') autoBilling.failed++;
+    if (autoBillingResult.status === 'processing' || autoBillingResult.status === 'retry_scheduled') autoBilling.pending++;
+    if (autoBillingResult.status === 'needs_attention') autoBilling.needsAttention++;
+    if (autoBillingResult.status === 'not_enabled') autoBilling.notEnabled++;
+    if (invoiceRow) {
+      processedCount++;
+      generatedInvoices.push(toSupabaseInvoiceDTO(invoiceRow));
     }
   }
 
-  return { success: true, processedCount, invoices: generatedInvoices };
+  return { success: true, processedCount, invoices: generatedInvoices, autoBilling };
 }
 
 export async function createFollowupInSupabase(

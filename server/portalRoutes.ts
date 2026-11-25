@@ -13,6 +13,7 @@ import {
   inviteManagementLeadInSupabase,
   updateManagementLeadServicesInSupabase,
   createClientServiceInSupabase,
+  updateClientServiceStatusInSupabase,
   getLeadActivitiesFromSupabase,
   createLeadActivityInSupabase,
   getAssignableAdminsFromSupabase,
@@ -48,6 +49,8 @@ import {
   getClientWebsitesFromSupabase,
   getClientManagementServicesFromSupabase,
   getClientInvoicesFromSupabase,
+  getClientAutoBillingStatusesFromSupabase,
+  revokeClientAutoBillingInSupabase,
   getClientPaymentsFromSupabase,
   getClientDocumentsFromSupabase,
   declineManagementLeadInSupabase,
@@ -1535,6 +1538,37 @@ portalRouter.get('/payments', requirePortalAuth, requireActiveClientAuth, async 
   }
 });
 
+portalRouter.get('/billing/auto-billing', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({ success: false, error: 'Automatic billing settings are unavailable because the secure database connection is missing.' });
+    }
+    const autoBilling = await getClientAutoBillingStatusesFromSupabase(supabase, getTargetClientId(req.clientUser!));
+    return res.status(200).json({ success: true, autoBilling });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message || 'Unable to load automatic billing settings.' });
+  }
+});
+
+portalRouter.post('/billing/auto-billing/:serviceId/revoke', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({ success: false, error: 'Automatic billing settings are unavailable because the secure database connection is missing.' });
+    }
+    const result = await revokeClientAutoBillingInSupabase(
+      supabase,
+      getTargetClientId(req.clientUser!),
+      String(req.params.serviceId || ''),
+    );
+    return res.status(200).json(result);
+  } catch (err: any) {
+    const status = err instanceof NotFoundError ? 404 : err instanceof ValidationError ? 400 : 500;
+    return res.status(status).json({ success: false, error: err.message || 'Unable to turn off automatic billing.' });
+  }
+});
+
 portalRouter.get('/documents', requirePortalAuth, requireActiveClientAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const supabase = getSupabaseAdmin();
@@ -2466,19 +2500,59 @@ portalRouter.post('/admin/clients/:id/services', requirePortalAuth, requireAdmin
   return handleAdminProvisionClientService(req, res, req.params.id);
 });
 
+portalRouter.patch('/admin/services/:id/status', requirePortalAuth, requireAdminAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database service unavailable: Supabase is not configured for managed service updates.',
+      });
+    }
+
+    const service = await updateClientServiceStatusInSupabase(
+      supabase,
+      req.params.id,
+      String(req.body?.serviceStatus || ''),
+      getAdminActorFromReq(req),
+    );
+    return res.status(200).json({ success: true, service });
+  } catch (err: any) {
+    return handleCrmRouteError(res, err, 'Error updating managed service status.');
+  }
+});
+
 portalRouter.get('/admin/services', requirePortalAuth, requireAdminAuth, async (_req: AuthenticatedRequest, res: Response) => {
   try {
     const supabase = getSupabaseAdmin();
     if (supabase) {
       const { data: rows, error: fetchErr } = await supabase
         .from('management_services')
-        .select(CANONICAL_MANAGEMENT_SERVICE_COLUMNS)
+        .select(`${CANONICAL_MANAGEMENT_SERVICE_COLUMNS}, client_profiles(business_name, contact_name, email)`)
         .order('created_at', { ascending: false });
 
       if (fetchErr) throw fetchErr;
-      const services = (rows || []).map((s: any) => ({
+      const serviceRows = rows || [];
+      const serviceIds = serviceRows.map((row: any) => row.id);
+      const { data: authorizationRows, error: authorizationError } = serviceIds.length
+        ? await supabase
+            .from('service_payment_authorizations')
+            .select('service_id, status, card_brand, card_last4, authorized_amount_cents')
+            .in('service_id', serviceIds)
+        : { data: [], error: null };
+      if (authorizationError) throw authorizationError;
+      const authorizationByService = new Map(
+        (authorizationRows || []).map((row: any) => [row.service_id, row]),
+      );
+
+      const services = serviceRows.map((s: any) => {
+        const autoBilling: any = authorizationByService.get(s.id);
+        return ({
         id: s.id,
         clientId: s.client_id,
+        clientBusiness: s.client_profiles?.business_name || '',
+        clientContact: s.client_profiles?.contact_name || '',
+        clientEmail: s.client_profiles?.email || '',
         packageId: s.package_id || null,
         leadId: s.metadata?.leadId || null,
         serviceType: s.service_type,
@@ -2494,7 +2568,12 @@ portalRouter.get('/admin/services', requirePortalAuth, requireAdminAuth, async (
         metadata: s.metadata || {},
         createdAt: s.created_at,
         updatedAt: s.updated_at,
-      }));
+        autoBillingStatus: autoBilling?.status || 'not_enabled',
+        autoBillingCardBrand: autoBilling?.card_brand || null,
+        autoBillingCardLast4: autoBilling?.card_last4 || null,
+        autoBillingAmountCents: Number(autoBilling?.authorized_amount_cents || 0),
+      });
+      });
       return res.status(200).json({ success: true, services });
     }
 

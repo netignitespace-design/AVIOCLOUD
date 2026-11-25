@@ -2431,6 +2431,60 @@ export function createExpressApp() {
   app.get('/api/cron/process-followup-reminders', handleCronFollowupReminders);
   app.post('/api/cron/process-followup-reminders', handleCronFollowupReminders);
 
+  // One daily worker keeps the Hobby deployment within its two-job, once-daily
+  // Cron allowance while running billing, email delivery and follow-up tasks.
+  const handleCronDailyOperations = async (req: express.Request, res: express.Response) => {
+    if (!verifyCronAuth(req, res)) return;
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return res.status(503).json({
+        success: false,
+        error: 'Daily operations require the Supabase service-role client.',
+      });
+    }
+
+    const results: Record<string, any> = {};
+    const failures: string[] = [];
+
+    try {
+      results.renewals = await processMonthlyRenewalsInSupabase(supabase);
+    } catch (error: any) {
+      failures.push('renewals');
+      console.error('[DailyOperationsCron] Renewal processing failed:', error?.message || 'Unknown error');
+    }
+
+    try {
+      results.emailOutbox = await processEmailOutbox(supabase, 10);
+    } catch (error: any) {
+      failures.push('email_outbox');
+      console.error('[DailyOperationsCron] Email outbox processing failed:', error?.message || 'Unknown error');
+    }
+
+    try {
+      results.directOrderFulfillment = await processPendingDirectOrderFulfillments(supabase, 5);
+    } catch (error: any) {
+      failures.push('direct_order_fulfillment');
+      console.error('[DailyOperationsCron] Direct-order fulfillment retry failed:', error?.message || 'Unknown error');
+    }
+
+    try {
+      results.followups = await runFollowupAutomationsAndReminders(supabase);
+    } catch (error: any) {
+      failures.push('followups');
+      console.error('[DailyOperationsCron] Follow-up processing failed:', error?.message || 'Unknown error');
+    }
+
+    return res.status(failures.length ? 500 : 200).json({
+      success: failures.length === 0,
+      executedAt: new Date().toISOString(),
+      results,
+      failures,
+    });
+  };
+
+  app.get('/api/cron/run-daily-operations', handleCronDailyOperations);
+  app.post('/api/cron/run-daily-operations', handleCronDailyOperations);
+
   // Local development fallback only. Production renewals are driven by the
   // authenticated Vercel Cron endpoint above; serverless timers are not reliable
   // and must never run the legacy JSON engine alongside Supabase.

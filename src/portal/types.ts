@@ -179,6 +179,10 @@ export interface InvoiceTaxSnapshot {
 export interface ClientInvoice {
   id: string;
   clientId: string;
+  serviceId?: string;
+  serviceType?: string;
+  serviceBillingInterval?: 'monthly' | 'quarterly' | 'annual' | 'once_off' | string;
+  serviceStatus?: string;
   clientBusiness: string;
   clientContact: string;
   recipientEmail: string;
@@ -426,12 +430,20 @@ export interface ClientManagementService {
   leadId?: string;
   serviceType: 'Managed Hosting' | 'Website Care' | 'Systems Management' | string;
   serviceStatus: 'pending_activation' | 'active' | 'suspended' | 'cancelled' | 'pending';
+  clientBusiness?: string;
+  clientContact?: string;
+  clientEmail?: string;
   agreedPriceCents: number;
   packagePriceCents?: number;
   billingInterval: 'monthly' | 'annual' | 'quarterly' | string;
   domain?: string;
   scopeNotes?: string;
   startDate?: string;
+  nextRenewalDate?: string | null;
+  autoBillingStatus?: 'not_enabled' | 'active' | 'needs_attention' | 'revoked' | 'expired' | string;
+  autoBillingCardBrand?: string | null;
+  autoBillingCardLast4?: string | null;
+  autoBillingAmountCents?: number;
   endDate?: string;
   createdAt: string;
   updatedAt: string;
@@ -457,6 +469,7 @@ export interface ServicePackageReferenceCounts {
   subscriptions: number;
   orders: number;
   invoices: number;
+  checkoutSessions: number;
   totalReferences: number;
 }
 

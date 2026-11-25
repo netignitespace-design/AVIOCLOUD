@@ -80,7 +80,29 @@ export interface PaystackVerificationResult {
   currency?: string;
   status?: string;
   customerEmail?: string;
+  customerCode?: string;
+  authorization?: {
+    authorizationCode?: string;
+    reusable: boolean;
+    channel?: string;
+    signature?: string;
+    last4?: string;
+    brand?: string;
+    cardType?: string;
+    expMonth?: string;
+    expYear?: string;
+  };
   metadata?: any;
+}
+
+export interface PaystackAuthorizationChargeResult {
+  reference: string;
+  status: 'success' | 'processing' | 'failed' | 'unknown';
+  amountCents?: number;
+  currency?: string;
+  message?: string;
+  gatewayResponse?: string;
+  providerId?: number;
 }
 
 class PaystackPaymentGateway {
@@ -98,6 +120,9 @@ class PaystackPaymentGateway {
       clientBusiness: string;
       recipientEmail: string;
       currency?: string;
+      serviceId?: string | null;
+      serviceBillingInterval?: string | null;
+      autoBillingConsent?: boolean;
     },
     clientOrigin: string
   ): Promise<PaystackCheckoutSession> {
@@ -141,7 +166,13 @@ class PaystackPaymentGateway {
               clientBusiness: invoice.clientBusiness,
               clientEmail: invoice.recipientEmail,
               sessionId,
+              ...(invoice.autoBillingConsent ? {
+                autoBillingConsent: true,
+                serviceId: invoice.serviceId || null,
+                serviceBillingInterval: invoice.serviceBillingInterval || null,
+              } : {}),
             },
+            ...(invoice.autoBillingConsent ? { channels: ['card'] } : {}),
           }),
         });
 
@@ -199,6 +230,35 @@ class PaystackPaymentGateway {
   }
 
   /**
+   * Deactivate a reusable Paystack authorization when a customer opts out,
+   * a service is cancelled, or an authorization must be paused for safety.
+   */
+  public async deactivateAuthorization(authorizationCode: string): Promise<{ success: boolean; message: string }> {
+    const creds = paystackConfigService.getActiveCredentials();
+    if (!isUsablePaystackSecretKey(creds.secretKey)) {
+      throw new Error('Paystack secret key is unavailable; the authorization cannot be deactivated with the provider.');
+    }
+    if (!/^AUTH_[A-Za-z0-9_-]{6,128}$/.test(String(authorizationCode || '').trim())) {
+      throw new Error('A valid Paystack authorization code is required for deactivation.');
+    }
+
+    const response = await fetch('https://api.paystack.co/customer/authorization/deactivate', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${creds.secretKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ authorization_code: authorizationCode }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload?.status !== true) {
+      throw new Error(String(payload?.message || `Paystack authorization deactivation failed (HTTP ${response.status}).`));
+    }
+    return { success: true, message: String(payload.message || 'Authorization deactivated successfully.') };
+  }
+
+  /**
    * Verify a transaction via Paystack Verify API
    * GET https://api.paystack.co/transaction/verify/:reference
    */
@@ -238,6 +298,18 @@ class PaystackPaymentGateway {
             currency: tx.currency,
             status: tx.status,
             customerEmail: tx.customer?.email,
+            customerCode: tx.customer?.customer_code,
+            authorization: tx.authorization ? {
+              authorizationCode: tx.authorization.authorization_code,
+              reusable: tx.authorization.reusable === true,
+              channel: tx.authorization.channel || undefined,
+              signature: tx.authorization.signature || undefined,
+              last4: tx.authorization.last4 || undefined,
+              brand: tx.authorization.brand || undefined,
+              cardType: tx.authorization.card_type || undefined,
+              expMonth: tx.authorization.exp_month || undefined,
+              expYear: tx.authorization.exp_year || undefined,
+            } : undefined,
             metadata: tx.metadata,
             reason: isSuccess ? undefined : `Paystack transaction status: ${tx.status}`,
           };
@@ -276,6 +348,62 @@ class PaystackPaymentGateway {
       valid: false,
       provider: 'paystack',
       reason: 'Transaction reference not found in active session memory (test mode).',
+    };
+  }
+
+  /**
+   * Charge a previously authorised reusable payment method.
+   * The caller must persist a unique reference before invoking this method.
+   */
+  public async chargeAuthorization(input: {
+    authorizationCode: string;
+    email: string;
+    amountCents: number;
+    currency?: string;
+    reference: string;
+    metadata: Record<string, any>;
+  }): Promise<PaystackAuthorizationChargeResult> {
+    const creds = paystackConfigService.getActiveCredentials();
+    if (!creds.enabled || !isUsablePaystackSecretKey(creds.secretKey)) {
+      throw new Error('Paystack automatic billing is unavailable: gateway credentials are not enabled.');
+    }
+    if (!input.authorizationCode || !input.email || !input.reference) {
+      throw new Error('Automatic payment requires an authorization, customer email and unique reference.');
+    }
+    if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) {
+      throw new Error('Automatic payment amount must be a positive integer in cents.');
+    }
+
+    const response = await fetch('https://api.paystack.co/transaction/charge_authorization', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${creds.secretKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        authorization_code: input.authorizationCode,
+        email: input.email,
+        amount: input.amountCents,
+        currency: input.currency || 'ZAR',
+        reference: input.reference,
+        metadata: input.metadata,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !payload?.status || !payload?.data) {
+      throw new Error(payload?.message || `Paystack automatic charge request failed (HTTP ${response.status}).`);
+    }
+
+    const status = String(payload.data.status || '').toLowerCase();
+    return {
+      reference: String(payload.data.reference || input.reference),
+      status: status === 'success' || status === 'processing' || status === 'failed' ? status : 'unknown',
+      amountCents: Number(payload.data.amount) || input.amountCents,
+      currency: String(payload.data.currency || input.currency || 'ZAR').toUpperCase(),
+      message: payload.message || undefined,
+      gatewayResponse: payload.data.gateway_response || undefined,
+      providerId: Number(payload.data.id) || undefined,
     };
   }
 

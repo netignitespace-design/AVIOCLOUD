@@ -85,6 +85,7 @@ export interface ServicePackageReferenceCounts {
   subscriptions: number;
   orders: number;
   invoices: number;
+  checkoutSessions: number;
   totalReferences: number;
 }
 
@@ -312,7 +313,7 @@ export function toServicePackageDTO(
 
   const dto: ServicePackageDTO = {
     id: String(row.id),
-    name: String(row.name || ''),
+    name: String(row.name || '').replace(/\s+/g, ' ').trim(),
     category: (VALID_PACKAGE_CATEGORIES.includes(row.category) ? row.category : 'hosting') as ServicePackageCategory,
     description: String(row.description || ''),
     subtotalCents,
@@ -521,17 +522,28 @@ export async function listAdminServicePackagesFromSupabase(
   const ensureCounts = (pkgId: string) => {
     let entry = refCountsMap.get(pkgId);
     if (!entry) {
-      entry = { subscriptions: 0, orders: 0, invoices: 0, totalReferences: 0 };
+      entry = { subscriptions: 0, orders: 0, invoices: 0, checkoutSessions: 0, totalReferences: 0 };
       refCountsMap.set(pkgId, entry);
     }
     return entry;
   };
 
-  const [{ data: srvRows }, { data: ordRows }, { data: invRows }] = await Promise.all([
+  const [
+    { data: srvRows, error: srvErr },
+    { data: ordRows, error: ordErr },
+    { data: invRows, error: invErr },
+    { data: sessionRows, error: sessionErr },
+  ] = await Promise.all([
     supabase.from('management_services').select('package_id'),
     supabase.from('direct_orders').select('package_id'),
     supabase.from('invoices').select('metadata'),
+    supabase.from('checkout_sessions').select('metadata'),
   ]);
+
+  if (srvErr) throw srvErr;
+  if (ordErr) throw ordErr;
+  if (invErr) throw invErr;
+  if (sessionErr) throw sessionErr;
 
   for (const srv of srvRows || []) {
     if (srv?.package_id) {
@@ -571,6 +583,13 @@ export async function listAdminServicePackagesFromSupabase(
       c.totalReferences += 1;
     }
   }
+  for (const session of sessionRows || []) {
+    for (const pid of extractMetaPkgIds(session?.metadata)) {
+      const c = ensureCounts(pid);
+      c.checkoutSessions += 1;
+      c.totalReferences += 1;
+    }
+  }
 
   return (data || []).map((row: any) =>
     toServicePackageDTO(
@@ -579,6 +598,7 @@ export async function listAdminServicePackagesFromSupabase(
         subscriptions: 0,
         orders: 0,
         invoices: 0,
+        checkoutSessions: 0,
         totalReferences: 0,
       },
       taxPolicy,
@@ -706,6 +726,7 @@ export async function createServicePackageInSupabase(
       subscriptions: 0,
       orders: 0,
       invoices: 0,
+      checkoutSessions: 0,
       totalReferences: 0,
     },
     taxPolicy

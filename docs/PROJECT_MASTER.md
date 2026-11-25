@@ -1,8 +1,8 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.10 — onboarding redesign deployed to production; browser and payment verification outstanding  
-**Audit snapshot:** 20 November 2026 (South Africa, Africa/Johannesburg)  
+**Version:** 3.12 — admin services/pricing hardening and recurring Paystack auto-billing implemented in PR #66; production authorization tables applied; not merged/deployed  
+**Audit snapshot:** 25 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
 **Production application release commit:** `50ce98936acedd3342934f825b9c5063250eef17` (AI Studio onboarding redesign plus release corrections; merged to `main`)  
@@ -17,6 +17,8 @@
 **Supabase project:** `pplamrgldcnslslmhdoo` (Avio Cloud, eu-north-1)  
 **Vercel project:** `aviocloud` (Hobby plan)  
 **Status (20 Nov 2026):** PR #57 (PM-12 workspace), PR #59 (embedded Paystack checkout) and PR #60 (onboarding release corrections and documentation) are merged. PR #60 squash merge commit `50ce98936acedd3342934f825b9c5063250eef17` is deployed to Vercel production as `dpl_8kdLEP5rwvNEPQB8ApkAemtbWTCe` (READY; target production; aliases `www.aviocloud.space`, `aviocloud.space` and `aviocloud.vercel.app`; aliasError null). PM-12 production schema is applied and verified; the legacy PM-02 migration-history gap for 0001–0013 remains deferred. PRs #54, #55 and #58 remain separate open drafts and must not be merged as part of this release. Google AI Studio's original onboarding commit `1f51c9ba8eead6e7de192845fa1bbfaa0a4370fc` was pushed directly to main; no separate onboarding PR existed. PR #60 restored `server/data/portal-db.json` to its pre-AI Studio blob, corrected the unsupported staging copy, and updated this master document and AGENTS.md. Exact-head GitHub CI #288 passed TypeScript validation, regression tests and production build. Vercel production build reached READY. No runtime logs or runtime errors were returned for the queried 15-minute window; this is not a substitute for browser testing. Authenticated portal, visual/mobile, and Paystack test-mode journeys remain unverified. Git auto-deploy remains disabled and Vercel Ignored Build Step is restored to `exit 0`. Backups remain paused; no new schema, data, RLS, grants, Auth, Storage, secrets, payment, customer-email or invitation action is included in this onboarding work.
+
+**Current status (25 Nov 2026):** PR #66 (fix/admin-services-subscriptions-audit-2026-11-25) is open and ready for review against main at base SHA a4f54ca349d8fbdbf9aaa6e4b10418300baea662. Exact-head GitHub Actions CI #370 passed TypeScript validation, regression tests and production build on source head 8e7fe14fd9679f6dbf4ba607d19dc1dc9b15b11d. Supabase migration 20261124232558_service_recurring_payment_authorizations was applied and verified in production: both new tables are empty, RLS is enabled and forced, anon/authenticated have no table access, and service_role has full access. No existing production rows were changed. No merge, Vercel action or deployment was performed. Backup workflow run #170 validated workflow scripts; encrypted backup/restore was skipped, so no backup was created. No real Paystack charge was attempted.
 
 > **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
 
@@ -838,6 +840,9 @@ This completes the branch comparison that was incomplete in PM-01. Future branch
 | R-014 | Old branches not all diffed | Complete branch-by-branch disposition and retain unresolved changes | Branch disposition register with SHA and diff summary |
 | R-015 | Stale `EMAIL_SMOKE_TEST_TOKEN` remains | Confirm endpoint removed and token unused/revoked; remove key if supported | No test endpoint; env key removed or formally accepted as inert |
 | R-016 | Missing FK index on `client_documents.uploaded_by` | RESOLVED by PM-09 migration `20261118034952`; index existence was verified in production. Advisor may still report it unused on a low-traffic database. | PM-09 post-check confirmed `idx_client_documents_uploaded_by` |
+| R-022 | Managed-service catalogue descriptions include operational claims (automated SSL, offsite backups, uptime monitoring and failover) that were not verified against live delivery integrations in this audit | Confirm actual operational controls and package inclusions before relying on those claims in sales or service fulfilment | Provider configuration, monitoring/backup evidence and a documented service runbook |
+| R-023 | Vercel Hobby permits only a daily cron schedule in the current configuration; the combined billing/outbox job processes billing once per day and email outbox in batches of 10 | Monitor job duration and outbox backlog; move to a more frequent supported scheduler or approved plan only when volume requires it | Production cron execution history, job duration and email outbox queue age | 
+| R-024 | No live Paystack recurring card charge/webhook journey has been executed; current verification uses mocked provider responses and source-level regression tests | Run one owner-approved Paystack test-mode transaction and confirm consent capture, reusable authorization, provider deactivation, webhook settlement and renewal invoice cycle before enabling customer auto-billing | Paystack test-mode card, signed webhook event, invoice/payment ledger and renewal date evidence |
 
 ### P2 — Improve after core release confidence
 
@@ -858,6 +863,8 @@ Status at baseline: **NOT STARTED** unless explicitly marked otherwise. “In so
 | Work ID | Phase / task | Priority | Owner | Status | Completion evidence |
 |---|---|---|---|---|---|
 | PM-00 | Adopt this project master as canonical agent entrypoint | P0 | Project Lead | COMMITTED ON DOCUMENTATION BRANCH — DRAFT PR | Owner review and merge of documentation-only PR |
+| OPS-03 | Audit and harden Admin Services & Subscriptions / Services Pricing; align renewal engine and service lifecycle | P1 | Project Lead + Developer | IMPLEMENTED IN PR #66; EXACT-HEAD CI PASSED; NOT MERGED | PR #66 CI #305 passed typecheck, regression suite and production build; owner merge/release decision pending |
+| PAY-05 | Implement consent-based recurring Paystack billing for monthly/quarterly/annual managed services | P1 | Project Lead + Developer | IMPLEMENTED IN PR #66; MIGRATION APPLIED; CI #370 PASSED; NOT MERGED/DEPLOYED | Perform approved Paystack test-mode lifecycle, browser-check client/admin billing and confirm production cron after authorised release |
 | PM-01 | Branch/PR inventory and branch-by-branch diff disposition | P1 | Project Lead + Developer | PARTIAL | All branch refs mapped to SHA, diff, merge/salvage/archive decision |
 | PM-02 | Map local migrations to live migration ledger and actual DB objects | P0 | Database Lead | BLOCKED | Full migration reconciliation matrix and safe tooling plan |
 | SEC-01 | Fix/restrict public SECURITY DEFINER views | P0 | Database Lead | OPEN | Approved public field list, migration, advisor + negative tests |
@@ -963,6 +970,11 @@ Status at baseline: **NOT STARTED** unless explicitly marked otherwise. “In so
 | DEC-010 | Skip staging for current release preparation | Active, risk acknowledged | Revisit only if a meaningful safety gap requires staging |
 | DEC-011 | Do not blindly merge draft branches | Active | Inspect commit/file diffs; salvage selectively |
 | DEC-012 | Owner authorised PR #52 merge, one preview and production deployment | PR #52 merged; preview and production deployments READY | Production deployment `dpl_73wjgfqyq7BVBFUomhHPaW2e7asD` serves the verified custom domains; no further deployment without new explicit approval |
+| DEC-013 | Services Pricing is the master service/package catalogue; Services & Subscriptions is the client-specific operational assignment and renewal ledger | Active | Do not duplicate catalogue pricing in subscription records; preserve agreed-price snapshots and historical invoices | 
+| DEC-014 | Once-off packages must not be attached as recurring subscriptions | Active | Route once-off work through project/order/invoice workflows; recurring service records must have a supported billing interval and scheduled renewal date |
+| DEC-015 | Automatic card billing is opt-in only; the client must explicitly consent during a full, service-linked Paystack card payment | Active | No preselected consent; only reusable card authorizations are stored encrypted; no PAN/CVV is stored | 
+| DEC-016 | Automatic charges must match the current agreed service amount and currency; price/VAT changes, partial charges, disputes, refunds or repeated failures pause billing and require review/re-consent | Active | Charge only after server verification; idempotent attempt ledger; full settlement advances renewal date; partial settlement does not | 
+| DEC-017 | Client opt-out and service cancellation must disable local recurring billing and request provider-side Paystack authorization deactivation | Active | Local disable occurs first; provider deactivation outcome is reported and admin is alerted if Paystack cannot confirm |
 
 ---
 
@@ -1518,6 +1530,8 @@ A live catalog inventory of legacy files 0001–0013 found all expected object n
 | 1.7 | 18 Nov 2026 | Recorded PM-05 source-level security review, merged checkout-resume and production tax fail-closed fixes (PR #39), fatal server error handling fix (PR #40), exact-SHA CI evidence and refreshed Vercel/Supabase state. |
 | 1.8 | 18 Nov 2026 | Rechecked Vercel Analytics/Speed Insights draft PRs, confirmed #1/#3 duplicate implementation, closed #3 without deleting its branch, retained #1/#2 as unmerged drafts, and updated the agent handoff. |
 | 1.9 | 18 Nov 2026 | Compared all 42 non-main branches with main, mapped every PR-linked branch to its PR disposition, identified Stage-env as the only orphan branch (133 commits behind), and completed PM-07 without deleting branches. |
+| 1.10 | 25 Nov 2026 | Audited admin services/subscriptions and pricing against live Supabase; fixed recurring renewal scheduling/cadence, service status management, client visibility, false environment status display, pricing error handling and package reference counts; exact-head CI #305 passed on PR #66; no merge or deployment. |
+| 1.11 | 25 Nov 2026 | Implemented consent-based Paystack recurring billing with encrypted reusable authorizations, card-only consent checkout, linked initial service invoices, monthly/quarterly/annual collection, idempotent retries/webhook settlement, provider-side authorization deactivation, client/admin status visibility and a single daily Vercel Hobby cron. Applied and verified Supabase migration 20261124232558; tables empty and RLS forced. Exact-head CI #370 passed on source head 8e7fe14; no live charge, merge or deployment. |
 | 2.0 | 18 Nov 2026 | Prepared fail-closed encrypted backup/isolated restore workflow, Auth and Storage export/restore helpers, Paystack key-pair consistency guard, public settings least-privilege SQL test, missing FK index test, and blanked the revoked Vercel smoke token. Recorded Free-plan leaked-password protection limitation and all unverified gates. |
 | 2.1 | 18 Nov 2026 | Merged PR #44 after exact-head CI passed TypeScript validation, regression tests, production build and backup workflow validation. Clarified that the production backup/restore job was skipped on PR and awaits required repository secrets. No deployment or production SQL change. |
 | 2.2 | 18 Nov 2026 | Corrected PM-08 evidence: PR validation covered JavaScript syntax and workflow YAML only; the isolated database restore and pending SQL patches had not run. |
@@ -1924,3 +1938,122 @@ No database/schema/RLS/grant/Auth/Storage changes, secrets or provider settings 
 - The preview requires the project's Vercel deployment protection/SSO. Automated browser inspection could not access the protected URL; owner visual review on desktop/mobile remains outstanding.
 - The Vercel Ignored Build Step was temporarily set to `exit 1` solely to allow this requested preview build and restored to `exit 0` immediately after build initiation. Git auto-deploy remains disabled.
 - No production deployment, merge, live payment, database change, secret change, customer email/invitation, backup or restore was performed.
+
+
+## 22. OPS-03 — Admin Services & Subscriptions / Services Pricing audit (25 November 2026)
+
+**Status: IMPLEMENTED IN SOURCE; COMMITTED ON ISOLATED BRANCH; EXACT-HEAD CI PASSED; PR #66 OPEN / READY FOR REVIEW; NOT MERGED OR DEPLOYED.**
+
+### Scope and source-of-truth findings
+
+- Repository: `netignitespace-design/AVIOCLOUD`.
+- Base: `main` SHA `a4f54ca349d8fbdbf9aaa6e4b10418300baea662`.
+- Branch: `fix/admin-services-subscriptions-audit-2026-11-25`.
+- PR: [#66 — Audit and harden admin services, subscriptions and pricing](https://github.com/netignitespace-design/AVIOCLOUD/pull/66).
+- Exact tested code head: `020e90975672eed16e6e4f25d946a3a75361c8ea`; after documentation updates the branch remains ahead of `main` with no behind commits; 11 files changed.
+- Services & Subscriptions is backed by `public.management_services`; Services Pricing is backed by `public.service_packages`. They are distinct responsibilities and should remain separate.
+- Live `management_services` currently contains **zero rows**. No existing subscription was modified. End-to-end live renewal behaviour therefore remains unverified against a real customer subscription.
+- The table has `next_renewal_date`, but no `last_renewal_date` column and no trigger that schedules it. The previous renewal path attempted to write the missing column, advanced all billing intervals by 30 days, and did not check key update errors.
+- Live RLS policies were inspected for `management_services`, `service_packages`, `audit_logs`, `company_settings`, `direct_orders` and `invoices`. No RLS, grant, schema or policy changes were made.
+
+### Live package catalogue
+
+The three active package names/prices match the owner's 21 November 2026 approval and remain before VAT:
+
+| Package | Current price | Billing |
+|---|---:|---|
+| Managed Hosting | R200 | Monthly |
+| Website Care | R1,000 | Monthly |
+| Systems Management | R5,000 | Monthly |
+
+- Live database row `hosting-essential` contains a double space in its name (`Managed  Hosting`); the DTO now normalizes whitespace for display without mutating the production row.
+- `stack-ultimate` is inactive and has one historical direct order and one invoice reference. Keep it inactive; do not delete it.
+- Live package counts: 0 subscriptions; direct-order and invoice references are preserved. Package audit history contains 8 entries.
+- Company VAT is currently disabled. The package DTO calculates the effective displayed total from the current tax policy (zero VAT while disabled). Legacy raw `total_cents` values still contain 15% calculations; no production data rewrite was performed.
+- Operational inclusions described in the package catalogue (automated SSL, offsite backups, uptime/health monitoring, automated failover and emergency support) were not verified against provider configuration or actual delivery processes. Track this as R-022; do not claim those controls were tested.
+
+### Source changes in PR #66
+
+**Services & Subscriptions**
+- New recurring service assignments calculate and persist the first renewal date from the service start date.
+- Month-end and leap-day dates are clamped safely; monthly, quarterly and annual cycles are preserved.
+- Once-off packages are excluded from the recurring subscription selector and rejected by the server-side provisioner.
+- Renewal processing no longer writes nonexistent `last_renewal_date`; it checks query, invoice-item and renewal-date update errors.
+- Renewal retries can recover an invoice created before a later step failed without duplicating the invoice line item or idempotent notifications.
+- Added admin-only status updates for Active, Pending, Suspended and Cancelled, with audit logging and rollback if audit logging fails.
+- Admin service rows show client business names and next renewal dates. MRR counts active recurring services only; pending services are counted under Pending Activation.
+- Removed the duplicate Managed Production Environments panel. It was derived from the same `management_services` rows and displayed hard-coded SSL/backup/runtime claims that were not stored or monitored by the database.
+
+**Services Pricing**
+- Tax-policy and audit-log failures are surfaced; package edits are blocked when authoritative tax policy cannot be verified.
+- Package listing now fails safely if reference-count queries fail rather than displaying false zero references.
+- Checkout-session metadata is included in package reference counts.
+- Package display names normalize whitespace without changing stored records.
+
+### Validation and scope controls
+
+- Exact-head GitHub Actions CI run **#305** passed: TypeScript validation, regression tests and production build. Final documentation-inclusive head `d19feb851e577329d3dd0fa8122d4e55484eeca5` also passed exact-head CI **#309** (TypeScript, regression suite and production build).
+- Regression tests now cover recurring date boundaries, once-off package rejection, first renewal-date creation, audited service status updates and package pricing reference behaviour.
+- Backup workflow run #164 completed the backup-script/workflow validation job; the encrypted backup/restore job was **skipped**. No backup was created.
+- Supabase migration 20261124232558_service_recurring_payment_authorizations was applied as the scoped additive schema required for PAY-05. It created two empty tables with RLS enabled/forced; anon and authenticated have no table privileges and service_role has full access. No existing production rows were changed; no other schema/data/RLS/grant changes were made.
+- PR #66 is open and ready for review; it has not been merged. A successful CI build is not browser verification or production verification.
+
+### Remaining acceptance gates
+
+1. Owner review and merge decision for PR #66.
+2. Browser review of both admin tabs at the approved source SHA after merge/preview is separately authorised.
+3. Controlled test subscription through monthly, quarterly and annual renewal paths; verify invoice, invoice item, idempotency, retry and next renewal date.
+4. Verify status transitions (pending → active, active → suspended/cancelled, and reactivation) against controlled test records.
+5. Finance can now link an initial invoice to a managed service; the client can opt in to auto-billing while paying it. Automatic invoice creation at service assignment remains a separate business decision and is not enabled.
+6. Confirm operational delivery for the package catalogue's SSL, backup, uptime monitoring and failover claims; update package wording or service runbooks only after evidence.
+7. Run an approved Paystack test-mode lifecycle before enabling customer recurring billing.
+8. No production deployment until a new explicit owner instruction. Keep Git auto-deploy and Vercel release controls unchanged.
+
+
+## 23. PAY-05 — Consent-based recurring Paystack billing (25 November 2026)
+
+**Status: IMPLEMENTED IN PR #66; PRODUCTION AUTHORIZATION TABLES APPLIED; NOT MERGED OR DEPLOYED; NO LIVE CHARGES.**
+
+### Product and billing behaviour
+
+- Recurring billing applies only to managed services with a supported recurring interval: monthly, quarterly or annual. Once-off services are excluded.
+- Finance can create an initial invoice and optionally link it to a managed service. The server verifies that the service belongs to the selected client and that the invoice subtotal matches the current agreed service price. Initial invoices are marked as initial and do not advance the renewal date when paid.
+- The client must explicitly tick an unchecked consent box during the initial full Paystack card payment. The checkout is restricted to card when consent is selected. Paying by EFT or card without consent does not create an auto-billing authorization.
+- Consent records the version and timestamp. AVIO CLOUD stores only an encrypted reusable Paystack authorization token and masked card details; it does not store card number or CVV. Authorization codes are encrypted with the existing Vercel ENCRYPTION_SECRET.
+- The first recurring charge occurs on the service's next scheduled renewal date. Monthly, quarterly and annual dates are calculated from the service interval with month-end/leap-year clamping.
+- The renewal worker creates the invoice for the current agreed service price and effective tax policy. It charges only when the saved authorization is active and the exact amount/currency matches the recorded consent. If price/VAT changes, the card is expired, an amount/currency mismatch occurs, a partial payment is returned, or a dispute/refund is recorded, automatic billing is paused and requires review/re-consent.
+- A fully settled invoice advances management_services.next_renewal_date; invoice creation or partial payment does not. This applies to verified Paystack settlement and approved manual EFT settlement.
+- Each automatic charge uses a private idempotent attempt ledger. Unknown/processing responses are verified before retry; retries are scheduled after 1 day and then 3 days, with auto-billing paused after three unsuccessful attempts. Webhooks and the daily worker use the same settlement path.
+- Clients can turn off auto-billing from Portal Billing. The application disables billing locally first and requests Paystack provider-side authorization deactivation. If provider deactivation cannot be confirmed, the client is still protected from further AVIO CLOUD charges and an admin alert is created. Service cancellation also disables local billing and requests provider deactivation; refunds/disputes and unsafe payment states pause authorization.
+- Admin Services & Subscriptions displays the auto-billing state and masked card details. Finance invoice builder can link an initial invoice to a managed service.
+
+### Production schema and security
+
+- Supabase migration 20261124232558_service_recurring_payment_authorizations was applied through the Supabase migration tool and appears in the remote migration ledger.
+- Created public.service_payment_authorizations and public.recurring_payment_attempts.
+- Verified both tables have RLS enabled and forced, zero policies, no anon/authenticated table privileges, and full service_role access.
+- Verified constraints: one authorization per service; encrypted token must begin with enc:; Paystack-only provider; ZAR-only currency; attempt number 1–3; unique invoice/attempt, gateway reference and idempotency key.
+- Both tables currently contain zero rows. There are zero managed services in production at the time of this audit. No customer payment authorization or payment attempt was created.
+- Production Vercel environment contains the required key names for Paystack public/secret credentials, encryption, cron authentication and Resend. Values were not read or copied.
+
+### Scheduling and platform constraints
+
+- Vercel Hobby configuration uses one daily cron at 06:00 UTC (08:00 SAST) at /api/cron/run-daily-operations. It combines renewal billing, email outbox, direct-order fulfillment and follow-up automation to stay within the current cron allowance.
+- Billing collection and retries are therefore processed once per day, not continuously. The email outbox batch is 10 per run. Monitor function duration and outbox backlog; higher volume or more frequent billing requires a separately approved scheduler/plan change.
+- The cron change is in source only and will not run until an explicitly approved production deployment. Git auto-deploy remains disabled.
+
+### Validation and remaining gates
+
+- Regression tests cover renewal date arithmetic, retry intervals, encrypted token round-trip, mocked Paystack charge authorization and deactivation endpoints, service-linked invoice constraints, client consent UI, idempotent settlement wiring, RLS migration constraints and the single daily cron.
+- Exact-head CI #370 passed TypeScript validation, the full regression suite and production build on source head 8e7fe14fd9679f6dbf4ba607d19dc1dc9b15b11d. The earlier synthetic authorization-token fixture issue was corrected.
+- No real Paystack charge, refund, payout or live webhook was triggered. The gateway was tested with mocked HTTP responses only. No customer email was sent by this work.
+- Backup workflow run #164 validated workflow scripts; encrypted backup/restore was skipped. No backup was created, consistent with the owner's instruction to keep backups paused.
+- PR #66 remains open and unmerged. No Vercel deployment or production cron execution has occurred.
+
+### Required acceptance before customer auto-billing is enabled
+
+1. Exact-head CI #370 has passed TypeScript, all regression tests and production build. Re-run CI if further source changes are made.
+2. Review both admin tabs, Finance invoice linking, client consent modal and client revoke flow in a browser preview after merge/preview is separately authorised.
+3. Run one controlled Paystack test-mode card payment with a reusable authorization. Verify consent capture, encrypted storage, provider deactivation, signed webhook settlement, invoice payment, attempt idempotency and next renewal date.
+4. Run controlled monthly, quarterly and annual test subscriptions and verify retry, partial-payment, price-change, refund/dispute and cancellation behaviour.
+5. Confirm production Vercel cron runs after an explicitly authorised deployment. Do not enable live customer auto-billing or deploy until the owner approves the release.

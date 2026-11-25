@@ -38,6 +38,21 @@ export function PortalBilling() {
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
 
   const [selectedInvoice, setSelectedInvoice] = useState<ClientInvoice | null>(null);
+  const [checkoutInvoice, setCheckoutInvoice] = useState<ClientInvoice | null>(null);
+  const [autoBillingConsent, setAutoBillingConsent] = useState(false);
+  const [autoBillingServices, setAutoBillingServices] = useState<Array<{
+    serviceId: string;
+    serviceType: string;
+    billingInterval: string;
+    serviceStatus: string;
+    autoBillingStatus: string;
+    cardBrand?: string | null;
+    cardLast4?: string | null;
+    cardExpiry?: string | null;
+    authorizedAmountCents: number;
+    currency: string;
+  }>>([]);
+  const [isRevokingAutoBilling, setIsRevokingAutoBilling] = useState<string | null>(null);
   const [selectedReceipt, setSelectedReceipt] = useState<PaymentRecord | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
@@ -64,10 +79,11 @@ export function PortalBilling() {
     try {
       setIsLoading(true);
       setBillingError(null);
-      const [invRes, docRes, payRes] = await Promise.all([
+      const [invRes, docRes, payRes, autoRes] = await Promise.all([
         fetch('/api/portal/invoices', { headers: { Authorization: `Bearer ${token}` } }),
         fetch('/api/portal/documents', { headers: { Authorization: `Bearer ${token}` } }),
         fetch('/api/portal/payments', { headers: { Authorization: `Bearer ${token}` } }),
+        fetch('/api/portal/billing/auto-billing', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
       ]);
 
       if (!invRes.ok || !docRes.ok || !payRes.ok) {
@@ -86,6 +102,10 @@ export function PortalBilling() {
       }
       if (payJson.success && Array.isArray(payJson.payments)) {
         setPayments(payJson.payments);
+      }
+      if (autoRes?.ok) {
+        const autoJson = await autoRes.json();
+        setAutoBillingServices(autoJson.success && Array.isArray(autoJson.autoBilling) ? autoJson.autoBilling : []);
       }
     } catch (err: any) {
       setBillingError(err.message || 'Unable to load your financial statements right now.');
@@ -178,7 +198,7 @@ export function PortalBilling() {
   }, [token, fetchBillingData]);
 
   // Initiate Online Paystack Gateway Payment Checkout
-  const handlePayOnline = async (invoice: ClientInvoice) => {
+  const handlePayOnline = async (invoice: ClientInvoice, enableAutoBilling: boolean) => {
     if (!token) return;
     try {
       setIsCheckingOut(invoice.id);
@@ -191,11 +211,11 @@ export function PortalBilling() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ invoiceId: invoice.id }),
+        body: JSON.stringify({ invoiceId: invoice.id, autoBillingConsent: enableAutoBilling }),
       });
 
-      // Backward-compatible fallback if needed
-      if (!res.ok && res.status === 404) {
+      // The legacy fallback does not support recurring-payment consent.
+      if (!enableAutoBilling && !res.ok && res.status === 404) {
         res = await fetch('/api/portal/payments/checkout-session', {
           method: 'POST',
           headers: {
@@ -307,11 +327,17 @@ export function PortalBilling() {
       if (res.ok && data.success && data.verified) {
         setCheckoutNotice({
           type: 'success',
-          message: data.duplicate
-            ? 'Payment verified. This transaction was already reconciled and recorded on your statement.'
-            : 'Payment verified successfully. Your invoice balance and receipt have been updated.',
+          message: autoBillingConsent
+            ? (data.autoBillingEnabled
+              ? 'Payment verified. Your invoice is paid and automatic card billing is enabled for this service.'
+              : 'Payment verified and recorded. Automatic billing could not be enabled for this card, so future invoices will remain payable manually.')
+            : data.duplicate
+              ? 'Payment verified. This transaction was already reconciled and recorded on your statement.'
+              : 'Payment verified successfully. Your invoice balance and receipt have been updated.',
         });
         setActiveCheckout(null);
+        setCheckoutInvoice(null);
+        setAutoBillingConsent(false);
         setCheckoutUiState('ready');
         await fetchBillingData();
       } else if (res.status === 400) {
@@ -340,6 +366,36 @@ export function PortalBilling() {
       });
     } finally {
       setIsVerifyingCheckout(false);
+    }
+  };
+
+  const handleRevokeAutoBilling = async (serviceId: string) => {
+    if (!token || isRevokingAutoBilling) return;
+    try {
+      setIsRevokingAutoBilling(serviceId);
+      const response = await fetch(`/api/portal/billing/auto-billing/${encodeURIComponent(serviceId)}/revoke`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Unable to turn off automatic billing.');
+      }
+      setCheckoutNotice({
+        type: 'success',
+        message: result.alreadyInactive
+          ? 'Automatic billing was already inactive for this service.'
+          : result.providerDeactivationPending
+            ? 'Automatic billing is disabled in AVIO CLOUD. Paystack did not confirm provider-side deactivation, so our system will not use this card again; our team has been alerted.'
+            : result.providerDeactivated
+              ? 'Automatic billing and the saved Paystack authorization have been deactivated. Future invoices will remain payable manually.'
+              : 'Automatic billing is disabled in AVIO CLOUD. Future invoices will remain payable manually.',
+      });
+      await fetchBillingData();
+    } catch (error: any) {
+      setCheckoutNotice({ type: 'error', message: error.message || 'Unable to turn off automatic billing.' });
+    } finally {
+      setIsRevokingAutoBilling(null);
     }
   };
 
@@ -442,6 +498,45 @@ export function PortalBilling() {
           icon={<ShieldCheck className="w-4 h-4" />}
         />
       </div>
+
+      {autoBillingServices.some((service) => service.autoBillingStatus !== 'not_enabled') && (
+        <Card padding="md" className="flex flex-col gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--portal-text)]">Automatic card billing</h3>
+            <p className="mt-1 text-xs text-[var(--portal-text-secondary)]">
+              Manage recurring card authorisations for your services. Turning this off does not cancel the service; future invoices must be paid manually.
+            </p>
+          </div>
+          <div className="flex flex-col divide-y divide-[var(--portal-border)]">
+            {autoBillingServices.filter((service) => service.autoBillingStatus !== 'not_enabled').map((service) => (
+              <div key={service.serviceId} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[var(--portal-text)]">{service.serviceType}</div>
+                  <div className="mt-1 text-[11px] text-[var(--portal-text-secondary)]">
+                    {service.cardBrand ? `${service.cardBrand} •••• ${service.cardLast4 || '••••'}` : 'Card details not available'}
+                    {service.cardExpiry ? ` · Expires ${service.cardExpiry}` : ''}
+                    {service.authorizedAmountCents > 0 ? ` · R${(service.authorizedAmountCents / 100).toFixed(2)} per period` : ''}
+                  </div>
+                  <div className="mt-1 text-[11px] text-[var(--portal-text-muted)]">
+                    {service.billingInterval === 'annual' ? 'Annual' : service.billingInterval === 'quarterly' ? 'Quarterly' : 'Monthly'} · {service.autoBillingStatus === 'active' ? 'Automatic payments active' : service.autoBillingStatus === 'needs_attention' ? 'Needs attention' : service.autoBillingStatus === 'expired' ? 'Saved card expired' : 'Automatic payments off'}
+                  </div>
+                </div>
+                {['active', 'needs_attention', 'expired'].includes(service.autoBillingStatus) && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    isLoading={isRevokingAutoBilling === service.serviceId}
+                    disabled={Boolean(isRevokingAutoBilling)}
+                    onClick={() => handleRevokeAutoBilling(service.serviceId)}
+                  >
+                    Turn off automatic billing
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* Navigation Tabs */}
       <Tabs
@@ -562,7 +657,13 @@ export function PortalBilling() {
                                 <Button
                                   variant="primary"
                                   size="sm"
-                                  onClick={() => handlePayOnline(inv)}
+                                  onClick={() => {
+                                    setCheckoutInvoice(inv);
+                                    setAutoBillingConsent(false);
+                                    setActiveCheckout(null);
+                                    setCheckoutUiState('ready');
+                                    setCheckoutNotice(null);
+                                  }}
                                   isLoading={isCheckingOut === inv.id}
                                   leftIcon={<CreditCard className="w-3.5 h-3.5" />}
                                   title="Pay invoice online securely via Paystack"
@@ -646,7 +747,13 @@ export function PortalBilling() {
                           <Button
                             variant="primary"
                             size="sm"
-                            onClick={() => handlePayOnline(inv)}
+                            onClick={() => {
+                              setCheckoutInvoice(inv);
+                              setAutoBillingConsent(false);
+                              setActiveCheckout(null);
+                              setCheckoutUiState('ready');
+                              setCheckoutNotice(null);
+                            }}
                             isLoading={isCheckingOut === inv.id}
                             leftIcon={<CreditCard className="w-3.5 h-3.5" />}
                           >
@@ -899,23 +1006,25 @@ export function PortalBilling() {
 
       {/* Embedded Paystack Checkout Modal */}
       <Modal
-        open={Boolean(activeCheckout)}
+        open={Boolean(checkoutInvoice || activeCheckout)}
         onClose={() => {
           setActiveCheckout(null);
+          setCheckoutInvoice(null);
+          setAutoBillingConsent(false);
           setCheckoutUiState('ready');
         }}
-        title="Complete your payment"
-        description="Review your invoice, then continue using Paystack’s secure payment window."
+        title={activeCheckout ? "Complete your payment" : "Review your payment"}
+        description={activeCheckout ? "Complete the secure Paystack payment to settle your invoice." : "Review the invoice and choose whether to enable automatic card payments for this service."}
         size="sm"
         preventClose={isVerifyingCheckout}
       >
-        {activeCheckout && (
+        {checkoutInvoice && (
           <div className="flex flex-col gap-4">
             <Card surface="subtle" padding="sm">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-[var(--portal-text-secondary)]">Invoice</span>
                 <span className="font-mono font-semibold text-[var(--portal-text)]">
-                  {activeCheckout.invoice.invoiceNumber}
+                  {checkoutInvoice.invoiceNumber}
                 </span>
               </div>
               <div className="mt-3 flex items-end justify-between gap-4">
@@ -925,7 +1034,7 @@ export function PortalBilling() {
                   </span>
                   <div className="mt-0.5 text-2xl font-bold tabular-nums text-[var(--portal-text)]">
                     R{' '}
-                    {(activeCheckout.amountCents / 100).toLocaleString('en-ZA', {
+                    {((activeCheckout?.amountCents ?? checkoutInvoice.remainingBalanceCents) / 100).toLocaleString('en-ZA', {
                       minimumFractionDigits: 2,
                       maximumFractionDigits: 2,
                     })}
@@ -936,6 +1045,26 @@ export function PortalBilling() {
                 </span>
               </div>
             </Card>
+
+            {checkoutInvoice.serviceId &&
+              ['monthly', 'quarterly', 'annual'].includes(String(checkoutInvoice.serviceBillingInterval || '').toLowerCase()) &&
+              Number(checkoutInvoice.amountPaidCents || 0) === 0 && (
+                <label className="flex items-start gap-3 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] p-3 text-xs leading-relaxed cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--portal-accent)]"
+                    checked={autoBillingConsent}
+                    disabled={Boolean(activeCheckout) || isVerifyingCheckout}
+                    onChange={(event) => setAutoBillingConsent(event.target.checked)}
+                  />
+                  <span>
+                    <span className="block font-semibold text-[var(--portal-text)]">Enable automatic card payments</span>
+                    <span className="mt-1 block text-[var(--portal-text-secondary)]">
+                      I authorise AVIO CLOUD to retain the reusable card authorisation from this Paystack payment and charge this card R{(checkoutInvoice.totalAmountCents / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {checkoutInvoice.serviceBillingInterval === 'annual' ? 'annually' : checkoutInvoice.serviceBillingInterval === 'quarterly' ? 'every quarter' : 'monthly'} for this service starting on the next scheduled renewal date until I turn it off. If the price or VAT changes, automatic billing will pause until I approve the new amount. AVIO CLOUD stores an encrypted Paystack authorisation, not my card number or CVV.
+                    </span>
+                  </span>
+                </label>
+              )}
 
             <div className="flex items-start gap-2.5 text-xs leading-relaxed text-[var(--portal-text-secondary)]">
               <ShieldCheck
@@ -960,39 +1089,56 @@ export function PortalBilling() {
             )}
 
             <div className="flex flex-col gap-2.5 pt-1">
-              <Button
-                variant="primary"
-                size="lg"
-                fullWidth
-                isLoading={checkoutUiState === 'authorizing'}
-                disabled={isVerifyingCheckout}
-                leftIcon={<CreditCard className="h-4 w-4" />}
-                onClick={openEmbeddedPaystackCheckout}
-              >
-                Continue to secure payment
-              </Button>
-
-              <Button
-                variant="secondary"
-                size="md"
-                fullWidth
-                isLoading={isVerifyingCheckout}
-                disabled={checkoutUiState === 'authorizing'}
-                leftIcon={<CheckCircle2 className="h-4 w-4" />}
-                onClick={() => verifyEmbeddedPaystackCheckout()}
-              >
-                I've completed payment — check status
-              </Button>
+              {!activeCheckout ? (
+                <Button
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  isLoading={isCheckingOut === checkoutInvoice.id}
+                  disabled={isVerifyingCheckout}
+                  leftIcon={<CreditCard className="h-4 w-4" />}
+                  onClick={() => handlePayOnline(checkoutInvoice, autoBillingConsent)}
+                >
+                  Continue to secure payment
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    fullWidth
+                    isLoading={checkoutUiState === 'authorizing'}
+                    disabled={isVerifyingCheckout}
+                    leftIcon={<CreditCard className="h-4 w-4" />}
+                    onClick={openEmbeddedPaystackCheckout}
+                  >
+                    Open Paystack checkout
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    fullWidth
+                    isLoading={isVerifyingCheckout}
+                    disabled={checkoutUiState === 'authorizing'}
+                    leftIcon={<CheckCircle2 className="h-4 w-4" />}
+                    onClick={() => verifyEmbeddedPaystackCheckout()}
+                  >
+                    I've completed payment — check status
+                  </Button>
+                </>
+              )}
             </div>
 
-            <div className="text-center space-y-1 pt-1">
-              <p className="text-[11px] text-[var(--portal-text-secondary)] leading-relaxed">
-                Keep this page open. Your invoice is only marked as paid after Paystack confirms the transaction with our server.
-              </p>
-              <div className="text-[10px] font-mono text-[var(--portal-text-muted)]">
-                REFERENCE · {activeCheckout.reference}
+            {activeCheckout && (
+              <div className="text-center space-y-1 pt-1">
+                <p className="text-[11px] text-[var(--portal-text-secondary)] leading-relaxed">
+                  Keep this page open. Your invoice is only marked as paid after Paystack confirms the transaction with our server.
+                </p>
+                <div className="text-[10px] font-mono text-[var(--portal-text-muted)]">
+                  REFERENCE · {activeCheckout.reference}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </Modal>
