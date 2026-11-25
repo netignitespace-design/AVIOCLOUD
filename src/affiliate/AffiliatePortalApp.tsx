@@ -21,6 +21,9 @@ const AffiliatePayoutsView = lazy(() =>
 const AffiliateBankingView = lazy(() =>
   import('./views/AffiliateBankingView').then((module) => ({ default: module.AffiliateBankingView }))
 );
+const AffiliateSettingsView = lazy(() =>
+  import('./views/AffiliateSettingsView').then((module) => ({ default: module.AffiliateSettingsView }))
+);
 
 export function AffiliatePortalApp() {
   const { path, navigate } = useRouter();
@@ -131,6 +134,17 @@ export function AffiliatePortalApp() {
       >
         <Suspense fallback={<PortalLoadingScreen fullScreen={false} label="Loading payout history..." />}>
           <AffiliatePayoutsView />
+        </Suspense>
+      </AffiliateLayout>
+    );
+  }
+
+  if (path === '/affiliate/settings') {
+    return (
+      <AffiliateLayout activeTab="settings" pageTitle="Account Settings"
+        pageSubtitle="Manage your personal details and account security." referralCode={user.affiliateCode}>
+        <Suspense fallback={<PortalLoadingScreen fullScreen={false} label="Loading account settings..." />}>
+          <AffiliateSettingsView />
         </Suspense>
       </AffiliateLayout>
     );
