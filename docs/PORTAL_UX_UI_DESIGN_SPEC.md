@@ -2,7 +2,7 @@
 
 **Document:** AVIO-UX-001  
 **Date:** 25 November 2026  
-**Status:** Source implementation on isolated branch; CI and visual acceptance pending.
+**Status:** Source implementation on isolated branch; exact-head CI passed; browser visual acceptance pending.
 
 ## 1. Approved design direction
 
@@ -104,3 +104,14 @@ Initial source implementation:
 ## 9. Release boundary
 
 Front-end only. No Supabase/database, RLS, Auth, Storage, payment, email, invitation, customer-data, secret or Vercel production-setting changes. No production deployment is authorised by this task. Keep automatic deployments disabled. Backups remain paused.
+
+
+## 10. Validation results — 25 November 2026
+
+- Pull request: [#67 — Redesign Admin, Client and Affiliate portals with Graphite Glass](https://github.com/netignitespace-design/AVIOCLOUD/pull/67), open and not merged.
+- Latest source head: `fee9281c250a87df9b826a75c91e2acda36f5a9b`.
+- GitHub Actions CI run #377 passed TypeScript validation, regression tests and production build on the exact latest head.
+- Vercel preview deployment attempt was cancelled by the existing Ignored Build Step (`exit 0`). No project setting was changed and no production deployment was created.
+- Desktop/mobile browser review and authenticated route visual acceptance remain pending because no preview deployment reached READY.
+- Backup workflow validation passed; encrypted backup/restore was skipped. No backup was created.
+- No production data, database, payment, email, invitation, secret or Vercel setting was changed.

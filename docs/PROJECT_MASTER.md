@@ -2098,7 +2098,7 @@ The three active package names/prices match the owner's 21 November 2026 approva
 
 ## 25. Portal UX/UI redesign — Graphite Glass (25 November 2026)
 
-**Status: SOURCE IMPLEMENTED ON ISOLATED BRANCH; EXACT-HEAD CI AND BROWSER ACCEPTANCE PENDING; NOT MERGED OR DEPLOYED.**
+**Status: SOURCE IMPLEMENTED ON ISOLATED BRANCH; EXACT-HEAD CI #377 PASSED; PREVIEW BUILD BLOCKED BY THE EXISTING IGNORED BUILD STEP; BROWSER VISUAL ACCEPTANCE PENDING; NOT MERGED OR DEPLOYED.**
 
 ### Owner-approved direction
 
@@ -2131,7 +2131,7 @@ The three active package names/prices match the owner's 21 November 2026 approva
 ### Source implementation on branch
 
 - Branch: `design/graphite-glass-portals`.
-- Initial implementation commit: `cddd9c8b69771ac4091243e4d2ac286f55327704`.
+- Initial implementation commit: `cddd9c8b69771ac4091243e4d2ac286f55327704`; latest source commit: `fee9281c250a87df9b826a75c91e2acda36f5a9b`.
 - Removed the SVG grain/noise overlay.
 - Added unified graphite/light palette, blue accent, glass material, shadow, focus, reduced-motion and browser fallback tokens.
 - Updated shared PortalChrome, Card, Button, FormControls, Modal, Tabs and Badge components.
@@ -2141,7 +2141,7 @@ The three active package names/prices match the owner's 21 November 2026 approva
 
 ### Remaining validation and release gates
 
-1. Run exact-head TypeScript, regression and production build CI on the final PR head.
+1. Exact-head CI #377 passed TypeScript validation, the full regression suite and production build on `fee9281c250a87df9b826a75c91e2acda36f5a9b`.
 2. Inspect generated CSS to confirm the Tailwind arbitrary-value classes compile and no portal focus states retain orange.
 3. Review every Admin, Client and Affiliate route at desktop, tablet and mobile sizes; check dense tables, charts, forms, modals, empty/loading/error states and navigation drawers.
 4. Verify dark and light contrast, keyboard focus, reduced-motion behaviour and backdrop-filter fallbacks.
@@ -2151,3 +2151,14 @@ The three active package names/prices match the owner's 21 November 2026 approva
 ### Release boundary
 
 This is a front-end-only design refresh. Do not change Supabase schema/data/RLS/grants/Auth/Storage, payment providers, Resend, Vercel environment values or production deployment controls. Do not initiate charges, refunds, payouts, customer emails or invitations. Backups remain paused.
+
+
+### Post-implementation evidence — 25 November 2026
+
+- PR #67: https://github.com/netignitespace-design/AVIOCLOUD/pull/67 — open, ready for review, not merged.
+- Latest source head: `fee9281c250a87df9b826a75c91e2acda36f5a9b`; base `main`: `64d495c116afba0cc99fbe8451353bf45e3289ef`.
+- GitHub Actions CI run **#377** passed on the exact latest source head: TypeScript validation, regression tests and production build.
+- Backup workflow run **#177** validated workflow scripts; the encrypted backup/restore job was skipped. No backup was created.
+- A Vercel preview deployment was requested for the exact branch head but was cancelled by the project's existing Ignored Build Step (`exit 0`). No Vercel setting was changed; Git auto-deploy remains disabled. No production deployment or alias change occurred.
+- Because no preview was built, visual browser acceptance of authenticated portal routes, desktop/tablet/mobile layouts and dark/light rendering remains pending. Do not bypass the ignored build step or change Vercel settings without separate approval.
+- No Supabase/database, authentication policy, payment, email, invitation, customer data, secret, backup or production deployment action was performed.
