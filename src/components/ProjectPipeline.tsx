@@ -125,7 +125,7 @@ export function ProjectPipeline({
                       isCompleted &&
                         'bg-[var(--portal-btn-primary-bg)] border-[var(--portal-btn-primary-bg)] text-[var(--portal-btn-primary-text)] font-semibold',
                       isCurrent &&
-                        'bg-[var(--portal-surface)] border-[#FF5A1F] text-[#FF5A1F] font-semibold ring-4 ring-[#FF5A1F]/12',
+                        'bg-[var(--portal-surface)] border-[var(--portal-accent)] text-[var(--portal-accent)] font-semibold ring-4 ring-[var(--portal-accent-soft)]',
                       !isCompleted &&
                         !isCurrent &&
                         'bg-[var(--portal-surface-subtle)] border-[var(--portal-border)] text-[var(--portal-text-muted)]'
