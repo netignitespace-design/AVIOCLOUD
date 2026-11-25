@@ -2,7 +2,7 @@ process.env.NODE_ENV = 'test';
 
 import http from 'http';
 import { createExpressApp } from '../server/app.js';
-import { normalizeAffiliateProfileUpdate } from '../server/portalRoutes.js';
+import { normalizeAffiliateProfileUpdate, resolvePortalDisplayName } from '../server/portalRoutes.js';
 
 function assert(condition: boolean, message: string) {
   if (!condition) {
@@ -14,6 +14,22 @@ function assert(condition: boolean, message: string) {
 
 async function runTests() {
   console.log('AFFILIATE SELF-SERVICE PROFILE VALIDATION');
+  assert(
+    resolvePortalDisplayName('affiliate', { admin: 'Thabo Admin', client: 'Thabo Client', affiliate: 'Kay Affiliate' }) === 'Kay Affiliate',
+    'Affiliate portal prefers the authenticated affiliate profile name over admin/client names'
+  );
+  assert(
+    resolvePortalDisplayName('client', { admin: 'Thabo Admin', client: 'Client Name', affiliate: 'Affiliate Name' }) === 'Client Name',
+    'Client portal retains its own profile name'
+  );
+  assert(
+    resolvePortalDisplayName('admin', { admin: 'Admin Name', client: 'Client Name', affiliate: 'Affiliate Name' }) === 'Admin Name',
+    'Admin portal retains its own profile name'
+  );
+  assert(
+    resolvePortalDisplayName('affiliate', { admin: 'Thabo Admin', client: 'Thabo Client', affiliate: '  ' , fallback: 'Auth Metadata' }) === 'Thabo Client',
+    'Affiliate display name falls back only when its own profile name is missing'
+  );
   const valid = normalizeAffiliateProfileUpdate({ fullName: '  Kay Example  ', phone: ' +27 82 123 4567 ' });
   assert(Boolean(valid.updates), 'Accepts permitted profile fields');
   assert(valid.updates?.full_name === 'Kay Example', 'Trims full name');
