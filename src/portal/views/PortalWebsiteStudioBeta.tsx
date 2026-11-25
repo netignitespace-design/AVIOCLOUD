@@ -1,18 +1,13 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { createUsePuck } from '@puckeditor/core';
 import {
-  ArrowLeft, ChevronDown, Cloud, Layers3, LibraryBig, Monitor, PanelLeftClose,
-  PanelRightClose, Plus, Save, Smartphone, Tablet, UploadCloud, WandSparkles,
+  ArrowLeft, ChevronDown, Cloud, Layers3, LibraryBig, PanelLeftClose,
+  PanelRightClose, Plus, Save, UploadCloud, WandSparkles,
 } from 'lucide-react';
 import { useRouter } from '../../router/RouterContext';
 import { Badge, Button, PortalLoadingScreen } from '../../components/portal-ui';
 import { initialWebsiteData, websitePuckConfig } from '../website-builder/websitePuckConfig';
 import './website-studio.css';
-
-const PuckEditor = lazy(async () => {
-  const module = await import('@puckeditor/core');
-  return { default: module.Puck };
-});
 
 const usePuck = createUsePuck();
 
