@@ -517,7 +517,7 @@ for (const component of Object.values(websitePuckConfig.components) as any[]) {
       borderWidth: Number(avioBorderWidth) > 0 ? Number(avioBorderWidth) : undefined,
       borderStyle: Number(avioBorderWidth) > 0 ? 'solid' : undefined,
     };
-    return <div id={typeof avioAnchorId === 'string' ? avioAnchorId || undefined : undefined} className={classes} style={style}>{originalRender(contentProps)}</div>;
+    return <div id={typeof avioAnchorId === 'string' && avioAnchorId ? avioAnchorId : typeof contentProps.id === 'string' ? contentProps.id : undefined} className={classes} style={style}>{originalRender(contentProps)}</div>;
   };
 }
 
