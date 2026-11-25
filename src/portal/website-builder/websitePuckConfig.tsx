@@ -604,6 +604,8 @@ export const initialWebsiteData = {
       },
     },
 
+  ],
+};
 
 export const websitePageTemplates = [
   {
