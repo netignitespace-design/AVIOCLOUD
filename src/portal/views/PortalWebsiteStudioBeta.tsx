@@ -44,9 +44,11 @@ function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puc
             </button>
           ))}
           <div className="avio-rail-spacer" />
-          <button type="button" className="avio-tool-button avio-rail-collapse" onClick={() => setLeftOpen((value) => !value)} aria-label={leftOpen ? 'Collapse tools panel' : 'Expand tools panel'} title={leftOpen ? 'Collapse panel' : 'Expand panel'}>
-            <PanelLeftClose />
-          </button>
+          {!leftOpen && (
+            <button type="button" className="avio-tool-button avio-rail-collapse" onClick={() => setLeftOpen(true)} aria-label="Expand tools panel" title="Expand tools panel">
+              <PanelLeftClose />
+            </button>
+          )}
         </div>
         {leftOpen && (
           <div className="avio-tool-panel">
