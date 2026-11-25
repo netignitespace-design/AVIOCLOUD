@@ -33,7 +33,8 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
     { id: 'add', label: 'Add', icon: <Plus /> },
     { id: 'layers', label: 'Layers', icon: <Layers3 /> },
     { id: 'pages', label: 'Pages', icon: <LibraryBig /> },
-    { id: 'assets', label: 'Assets', icon: <WandSparkles /> },\n    { id: 'history', label: 'History', icon: <History /> },
+    { id: 'assets', label: 'Assets', icon: <WandSparkles /> },
+    { id: 'history', label: 'History', icon: <History /> },
   ];
 
   return (
@@ -184,7 +185,9 @@ export function PortalWebsiteStudioBeta() {
   const [page, setPage] = useState<any>(null);
   const [editorData, setEditorData] = useState<any>(initialWebsiteData);
   const [errorMessage, setErrorMessage] = useState('');
-  const [saveMessage, setSaveMessage] = useState('Loading website workspace');\n  const [revisions, setRevisions] = useState<any[]>([]);\n  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('Loading website workspace');
+  const [revisions, setRevisions] = useState<any[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
   React.useEffect(() => {
     let active = true;
