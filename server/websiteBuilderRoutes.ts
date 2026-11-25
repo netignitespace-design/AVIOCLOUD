@@ -71,10 +71,12 @@ export function registerWebsiteBuilderRoutes(
     try {
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable. No local fallback was used.');
-      if (!isAdmin(req)) return fail(res, 403, 'Only an AVIO administrator can provision a website.');
+      if (!isAdmin(req) && !isClient(req)) return fail(res, 403, 'A verified client or AVIO administrator account is required.');
       const actor = actorId(req);
       const body = req.body || {};
-      const clientId = typeof body.clientId === 'string' ? body.clientId.trim() : '';
+      const clientId = isAdmin(req)
+        ? (typeof body.clientId === 'string' ? body.clientId.trim() : '')
+        : (req.clientUser?.id || '');
       const name = typeof body.name === 'string' ? body.name.trim() : '';
       const primaryDomain = typeof body.primaryDomain === 'string' ? body.primaryDomain.trim().toLowerCase() : null;
       if (!actor) return fail(res, 401, 'Your administrator identity could not be verified. Sign in again.');
