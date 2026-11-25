@@ -27,8 +27,8 @@ async function runTests() {
     'Admin portal retains its own profile name'
   );
   assert(
-    resolvePortalDisplayName('affiliate', { admin: 'Thabo Admin', client: 'Thabo Client', affiliate: '  ' , fallback: 'Auth Metadata' }) === 'Thabo Client',
-    'Affiliate display name falls back only when its own profile name is missing'
+    resolvePortalDisplayName('affiliate', { admin: 'Thabo Admin', client: 'Thabo Client', affiliate: '  ' , fallback: 'Auth Metadata' }) === 'Auth Metadata',
+    'Affiliate display name falls back to auth metadata, not another portal profile'
   );
   const valid = normalizeAffiliateProfileUpdate({ fullName: '  Kay Example  ', phone: ' +27 82 123 4567 ' });
   assert(Boolean(valid.updates), 'Accepts permitted profile fields');
