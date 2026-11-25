@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Puck, createUsePuck } from '@puckeditor/core';
 import {
   ArrowLeft, ChevronDown, Cloud, Layers3, LibraryBig, PanelLeftClose,
-  PanelRightClose, Plus, Save, UploadCloud, WandSparkles, Monitor, Tablet, Smartphone,
+  PanelRightClose, Plus, Save, UploadCloud, WandSparkles, Monitor, Tablet, Smartphone, Undo2, Redo2,
 } from 'lucide-react';
 import { useRouter } from '../../router/RouterContext';
 import { Badge, Button, PortalLoadingScreen } from '../../components/portal-ui';
@@ -20,7 +20,7 @@ function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puc
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
-  const selectedItem = usePuck((state) => state.selectedItem);
+  const selectedItem = usePuck((state) => state.selectedItem);\n  const history = usePuck((state) => state.history);
   const selected = Boolean(selectedItem);
 
   React.useEffect(() => {
@@ -93,6 +93,10 @@ function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puc
         <div className="avio-canvas-toolbar">
           <div className="avio-canvas-page"><span className="avio-page-dot" /><span>Home</span><ChevronDown /></div>
           <div className="avio-canvas-hint">Select an element to edit its content</div>
+          <div className="avio-history-controls" role="group" aria-label="Edit history">
+            <button type="button" onClick={() => history.back()} disabled={!history.hasPast} title="Undo (Ctrl/Cmd + Z)" aria-label="Undo"><Undo2 /></button>
+            <button type="button" onClick={() => history.forward()} disabled={!history.hasFuture} title="Redo (Ctrl/Cmd + Shift + Z)" aria-label="Redo"><Redo2 /></button>
+          </div>
           <div className="avio-viewport-switcher" role="group" aria-label="Preview device">
             <button type="button" className={viewport === 'desktop' ? 'is-active' : ''} onClick={() => setViewport('desktop')} aria-pressed={viewport === 'desktop'} title="Desktop preview"><Monitor /></button>
             <button type="button" className={viewport === 'tablet' ? 'is-active' : ''} onClick={() => setViewport('tablet')} aria-pressed={viewport === 'tablet'} title="Tablet preview"><Tablet /></button>
