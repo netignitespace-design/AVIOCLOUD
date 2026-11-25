@@ -243,7 +243,7 @@ export function registerWebsiteBuilderRoutes(
       if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
-      const { data: pageOwner, error: ownerError } = await supabase.from('website_pages').select('site_id').eq('id', req.params.pageId).maybeSingle();\n      if (ownerError) throw ownerError;\n      if (!pageOwner) return fail(res, 404, 'Page not found.');\n      if (!(await canAccessSite(supabase, pageOwner.site_id, req))) return fail(res, 403, 'You do not have access to this website.');\n      const { data: pageOwner, error: ownerError } = await supabase.from('website_pages').select('site_id').eq('id', req.params.pageId).maybeSingle();
+      const { data: pageOwner, error: ownerError } = await supabase.from('website_pages').select('site_id').eq('id', req.params.pageId).maybeSingle();
       if (ownerError) throw ownerError;
       if (!pageOwner) return fail(res, 404, 'Page not found.');
       if (!(await canAccessSite(supabase, pageOwner.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
