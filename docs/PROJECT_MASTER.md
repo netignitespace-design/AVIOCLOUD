@@ -1,11 +1,11 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.12 — admin services/pricing hardening and recurring Paystack auto-billing implemented in PR #66; production authorization tables applied; not merged/deployed  
+**Version:** 3.13 — PR #66 merged and deployed; recurring billing code released with explicit customer consent; production schema verified  
 **Audit snapshot:** 25 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
-**Production application release commit:** `50ce98936acedd3342934f825b9c5063250eef17` (AI Studio onboarding redesign plus release corrections; merged to `main`)  
+**Production application release commit:** `db20c2e8c5304cca60f6e75688b42957bf0e1747` (PR #66 admin services/pricing hardening and consent-based recurring billing; merged to `main`)  
 **Application code baseline at PM-05 audit:** `fe612be30d683cbf50ff1d1591cdf09e2f5471df`  
 **Repository HEAD at PM-06 audit:** `a81f52d2f33234e2eb01db486948abf6b5fcd7b6` (documentation-only commit after the application code baseline)  
 **Repository HEAD at PM-07 audit:** `c18759aab2eba43567c41b40bf065759c02e1fde` (documentation-only PM-06 merge)  
@@ -18,7 +18,7 @@
 **Vercel project:** `aviocloud` (Hobby plan)  
 **Status (20 Nov 2026):** PR #57 (PM-12 workspace), PR #59 (embedded Paystack checkout) and PR #60 (onboarding release corrections and documentation) are merged. PR #60 squash merge commit `50ce98936acedd3342934f825b9c5063250eef17` is deployed to Vercel production as `dpl_8kdLEP5rwvNEPQB8ApkAemtbWTCe` (READY; target production; aliases `www.aviocloud.space`, `aviocloud.space` and `aviocloud.vercel.app`; aliasError null). PM-12 production schema is applied and verified; the legacy PM-02 migration-history gap for 0001–0013 remains deferred. PRs #54, #55 and #58 remain separate open drafts and must not be merged as part of this release. Google AI Studio's original onboarding commit `1f51c9ba8eead6e7de192845fa1bbfaa0a4370fc` was pushed directly to main; no separate onboarding PR existed. PR #60 restored `server/data/portal-db.json` to its pre-AI Studio blob, corrected the unsupported staging copy, and updated this master document and AGENTS.md. Exact-head GitHub CI #288 passed TypeScript validation, regression tests and production build. Vercel production build reached READY. No runtime logs or runtime errors were returned for the queried 15-minute window; this is not a substitute for browser testing. Authenticated portal, visual/mobile, and Paystack test-mode journeys remain unverified. Git auto-deploy remains disabled and Vercel Ignored Build Step is restored to `exit 0`. Backups remain paused; no new schema, data, RLS, grants, Auth, Storage, secrets, payment, customer-email or invitation action is included in this onboarding work.
 
-**Current status (25 Nov 2026):** PR #66 (fix/admin-services-subscriptions-audit-2026-11-25) is open and ready for review against main at base SHA a4f54ca349d8fbdbf9aaa6e4b10418300baea662. Exact-head GitHub Actions CI #370 passed TypeScript validation, regression tests and production build on source head 8e7fe14fd9679f6dbf4ba607d19dc1dc9b15b11d. Supabase migration 20261124232558_service_recurring_payment_authorizations was applied and verified in production: both new tables are empty, RLS is enabled and forced, anon/authenticated have no table access, and service_role has full access. No existing production rows were changed. No merge, Vercel action or deployment was performed. Backup workflow run #170 validated workflow scripts; encrypted backup/restore was skipped, so no backup was created. No real Paystack charge was attempted.
+**Current status (25 Nov 2026):** PR #66 was squash-merged to main as db20c2e8c5304cca60f6e75688b42957bf0e1747 and deployed to Vercel production as dpl_2GmfJgWer5dtoQoCmN1y6rmZW2Nh (READY). Exact-head CI #375 passed TypeScript validation, regression tests and production build on source head dcd4c688d5b30d52cea1a24928956f0096431aa5. Supabase migrations 20261124232558_service_recurring_payment_authorizations and 20261125001333_add_recurring_payment_authorization_fk_index are applied and recorded. Both recurring-billing tables and management_services contain zero rows. RLS is enabled and forced; anon/authenticated cannot read authorization data and service_role can. Vercel production aliases www.aviocloud.space, aviocloud.space and aviocloud.vercel.app are assigned. The Ignored Build Step was restored to exit 0; Git auto-deploy remains disabled. No real Paystack charge, refund, payout, live webhook, customer email, invitation or backup/restore was performed. Controlled Paystack test-mode and browser acceptance remain outstanding.
 
 > **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
 
@@ -2057,3 +2057,40 @@ The three active package names/prices match the owner's 21 November 2026 approva
 3. Run one controlled Paystack test-mode card payment with a reusable authorization. Verify consent capture, encrypted storage, provider deactivation, signed webhook settlement, invoice payment, attempt idempotency and next renewal date.
 4. Run controlled monthly, quarterly and annual test subscriptions and verify retry, partial-payment, price-change, refund/dispute and cancellation behaviour.
 5. Confirm production Vercel cron runs after an explicitly authorised deployment. Do not enable live customer auto-billing or deploy until the owner approves the release.
+
+## 24. Latest production release — PR #66 (25 November 2026)
+
+### Merge and build evidence
+
+- PR #66, Audit and harden admin services, subscriptions and pricing, was squash-merged to main as db20c2e8c5304cca60f6e75688b42957bf0e1747.
+- The final PR head was dcd4c688d5b30d52cea1a24928956f0096431aa5. GitHub Actions CI run #375 passed TypeScript validation, the full regression suite and the production build.
+- PR #61 (branded card-only checkout) was already merged before this release and is included in the production code baseline.
+
+### Supabase production state
+
+- Migration 20261124232558_service_recurring_payment_authorizations was applied and recorded before the merge. It created service_payment_authorizations and recurring_payment_attempts.
+- The missing foreign-key index was added through migration 20261125001333_add_recurring_payment_authorization_fk_index; the migration ledger and live index were verified.
+- Both recurring-billing tables contain zero rows, and management_services contains zero rows. No existing customer records were changed and no payment authorization or attempt was created.
+- RLS is enabled and forced on the two new tables. The authorization table denies SELECT to anon and authenticated, while service_role retains access. The tables intentionally have no browser-facing RLS policies.
+
+### Vercel production state
+
+- Production deployment: dpl_2GmfJgWer5dtoQoCmN1y6rmZW2Nh — READY, target production, commit db20c2e8c5304cca60f6e75688b42957bf0e1747.
+- Verified deployment aliases: www.aviocloud.space, aviocloud.space, and aviocloud.vercel.app; Vercel reported no alias error.
+- Vercel Hobby uses one daily cron at 06:00 UTC (08:00 SAST) for renewals, email outbox, direct-order fulfillment and follow-up automation. The configuration is deployed; the first scheduled execution has not yet been observed.
+- The Ignored Build Step was temporarily changed to exit 1 for this explicitly authorised build and restored to exit 0 immediately after build initiation. Git auto-deploy remains disabled.
+- The first five-minute production runtime error/fatal scan returned no records. This is limited telemetry evidence, not proof of browser or end-to-end functionality.
+
+### Paystack and customer-billing safeguards
+
+- Vercel production contains the required Paystack public/secret key names, ENCRYPTION_SECRET, CRON_SECRET and Resend key names. Secret values were not read, copied or exposed. The Paystack key pair is treated as configured based on the owner's confirmation and presence of the environment key names; actual provider transaction behaviour was not tested against live credentials.
+- Recurring billing requires an explicit client opt-in during an eligible full, service-linked card payment; the checkbox is unchecked by default. Authorization tokens are encrypted; no PAN or CVV is stored.
+- No real charge, refund, payout or live webhook was triggered. No customer emails or invitations were sent. Controlled Paystack test-mode transaction and browser acceptance remain outstanding before treating the recurring-payment lifecycle as fully verified.
+- With zero managed services and zero saved authorizations in production, this deployment did not initiate or schedule any existing customer charge.
+
+### Deferred items and release boundaries
+
+- Backups and restore drills remain paused by owner instruction. No backup was created; the encrypted backup/restore job was skipped.
+- The PM-02 legacy migration-history gap for versions 0001–0013 remains deferred. Do not run history repair, db push, migration up, reset or replay legacy SQL.
+- PRs #54, #55 and #58 remain separate stale/draft workspace documentation/schema work and were not merged. PR #55 is a review-only PM-12 schema artifact for work already applied through the merged PM-12 implementation. PRs #1 and #2 remain old, unmergeable Vercel analytics drafts; rebase and review separately before deciding whether to use them.
+- Remaining acceptance: authenticated browser review of Admin Services, Services Pricing, Finance invoice linking, client billing consent and revoke flows; controlled Paystack test-mode payment/authorization/deactivation/webhook verification; first scheduled cron observation; and broader post-release client/affiliate/support/storage/email checks.
