@@ -212,6 +212,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
           setToken(null);
           try {
             localStorage.removeItem(TOKEN_KEY);
+            localStorage.removeItem(SELECTED_PORTAL_ROLE_KEY);
           } catch {
             // ignore
           }
@@ -406,12 +407,12 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
   };
 
   const switchRole = useCallback((newRole: 'client' | 'admin' | 'affiliate') => {
-    storePortalRole(newRole);
     setUser((prev) => {
       if (!prev) return null;
       if (prev.availableRoles && !prev.availableRoles.includes(newRole)) {
         return prev;
       }
+      storePortalRole(newRole);
       return {
         ...prev,
         role: newRole,
