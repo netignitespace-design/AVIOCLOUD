@@ -103,16 +103,16 @@ export function AffiliateLayout({
     navigate('/login');
   };
 
-  const renderNavSections = (onItemClick?: () => void) => (
+  const renderNavSections = (onItemClick?: () => void, collapsed = sidebarCollapsed) => (
     <nav className="flex flex-col gap-5" aria-label="Affiliate partner navigation">
       <div className="flex flex-col gap-1">
-        <PortalSidebarSectionLabel collapsed={sidebarCollapsed}>Partner Workspace</PortalSidebarSectionLabel>
+        <PortalSidebarSectionLabel collapsed={collapsed}>Partner Workspace</PortalSidebarSectionLabel>
         {workspaceNavItems.map((item) => (
           <PortalNavItem
             key={item.id}
             icon={item.icon}
             label={item.label}
-            collapsed={sidebarCollapsed}
+            collapsed={collapsed}
             active={activeTab === item.id}
             onClick={() => {
               onItemClick?.();
@@ -123,13 +123,13 @@ export function AffiliateLayout({
       </div>
 
       <div className="flex flex-col gap-1">
-        <PortalSidebarSectionLabel collapsed={sidebarCollapsed}>Settlements</PortalSidebarSectionLabel>
+        <PortalSidebarSectionLabel collapsed={collapsed}>Settlements</PortalSidebarSectionLabel>
         {settlementNavItems.map((item) => (
           <PortalNavItem
             key={item.id}
             icon={item.icon}
             label={item.label}
-            collapsed={sidebarCollapsed}
+            collapsed={collapsed}
             active={activeTab === item.id}
             onClick={() => {
               onItemClick?.();
@@ -351,7 +351,7 @@ export function AffiliateLayout({
               </div>
             </div>
           )}
-          {renderNavSections(() => setMobileMenuOpen(false))}
+          {renderNavSections(() => setMobileMenuOpen(false), false)}
         </PortalMobileDrawer>
 
         {/* Main Viewport */}
