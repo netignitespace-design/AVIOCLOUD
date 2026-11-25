@@ -159,6 +159,23 @@ export function getTargetAffiliateId(clientUser: UserProfile): string {
   throw new Error('Approved affiliate profile is missing its authoritative affiliate ID.');
 }
 
+export function resolvePortalDisplayName(
+  primaryRole: 'admin' | 'client' | 'affiliate' | undefined,
+  names: {
+    admin?: string | null;
+    client?: string | null;
+    affiliate?: string | null;
+    fallback?: string | null;
+  }
+): string {
+  const selectedName = primaryRole === 'affiliate' ? names.affiliate
+    : primaryRole === 'client' ? names.client
+      : primaryRole === 'admin' ? names.admin
+        : undefined;
+  return selectedName?.trim() || names.affiliate?.trim() || names.client?.trim() ||
+    names.admin?.trim() || names.fallback?.trim() || 'Account';
+}
+
 /**
  * Canonical authorized roles permitted by public.admin_users CHECK constraint
  * (supabase/migrations/0001_identity_and_crm.sql).
@@ -420,17 +437,12 @@ export async function resolvePortalUserProfile(
     primaryRole = 'affiliate';
   }
 
-  const fullName =
-    (primaryRole === 'affiliate' ? affRecord?.full_name || affLocal?.fullName
-      : primaryRole === 'client' ? clientProfile?.contact_name
-        : primaryRole === 'admin' ? adminRecord?.full_name
-          : undefined) ||
-    affRecord?.full_name ||
-    affLocal?.fullName ||
-    clientProfile?.contact_name ||
-    adminRecord?.full_name ||
-    (sbUser.user_metadata?.full_name as string) ||
-    cleanEmail.split('@')[0];
+  const fullName = resolvePortalDisplayName(primaryRole, {
+    admin: adminRecord?.full_name,
+    client: clientProfile?.contact_name,
+    affiliate: affRecord?.full_name || affLocal?.fullName,
+    fallback: (sbUser.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
+  });
 
   const businessName =
     (primaryRole === 'client' ? clientProfile?.business_name
