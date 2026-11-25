@@ -13,11 +13,9 @@ import './website-studio.css';
 const usePuck = createUsePuck();
 
 type StudioTab = 'add' | 'layers' | 'pages' | 'assets' | 'history';
-type InspectorTab = 'content' | 'style' | 'advanced';
 
 function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, onCreatePage, revisions, onLoadHistory, onRestoreRevision, loadingHistory, canRestoreHistory }: { Puck: typeof import('@puckeditor/core').Puck; pageTitle: string; pages: any[]; currentPageId: string; onSelectPage: (pageId: string) => void; onCreatePage: (title: string) => void; revisions: any[]; onLoadHistory: () => void; onRestoreRevision: (revision: number) => void; loadingHistory: boolean; canRestoreHistory: boolean }) {
   const [activeTab, setActiveTab] = useState<StudioTab>('add');
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('content');
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
@@ -150,26 +148,9 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
             <div><span className="avio-panel-eyebrow">PROPERTIES</span><h2>{selectedItem?.type ? selectedItem.type.replace(/([A-Z])/g, ' $1').trim() : 'Page settings'}</h2></div>
             <button type="button" className="avio-icon-button" onClick={() => setRightOpen(false)} aria-label="Close properties"><PanelRightClose /></button>
           </div>
-          {selected ? (
-            <>
-              <div className="avio-inspector-tabs" role="tablist" aria-label="Property groups">
-                {(['content', 'style', 'advanced'] as InspectorTab[]).map((tab) => <button key={tab} type="button" role="tab" aria-selected={inspectorTab === tab} className={inspectorTab === tab ? 'is-active' : ''} onClick={() => setInspectorTab(tab)}>{tab}</button>)}
-              </div>
-              {inspectorTab === 'content' ? <div className="avio-fields"><Puck.Fields /></div> : (
-                <div className="avio-panel-empty avio-inspector-empty">
-                  <WandSparkles />
-                  <h3>{inspectorTab === 'style' ? 'Design controls' : 'Advanced settings'}</h3>
-                  <p>{inspectorTab === 'style' ? 'Component-specific styling controls are being added without changing the published component data format.' : 'Responsive visibility and advanced layout controls will be enabled after their data model is in place.'}</p>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="avio-panel-empty avio-inspector-empty">
-              <WandSparkles />
-              <h3>Nothing selected</h3>
-              <p>Select a section on the canvas or choose one from Layers to edit its content.</p>
-            </div>
-          )}
+          <div className="avio-fields">
+            <Puck.Fields />
+          </div>
         </aside>
       )}
     </div>
