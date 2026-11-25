@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.13 — PR #66 merged and deployed; recurring billing code released with explicit customer consent; production schema verified  
+**Version:** 3.14 — PR #66 merged and deployed; recurring billing code released with explicit customer consent; production schema verified  
 **Audit snapshot:** 25 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -2094,3 +2094,60 @@ The three active package names/prices match the owner's 21 November 2026 approva
 - The PM-02 legacy migration-history gap for versions 0001–0013 remains deferred. Do not run history repair, db push, migration up, reset or replay legacy SQL.
 - PRs #54, #55 and #58 remain separate stale/draft workspace documentation/schema work and were not merged. PR #55 is a review-only PM-12 schema artifact for work already applied through the merged PM-12 implementation. PRs #1 and #2 remain old, unmergeable Vercel analytics drafts; rebase and review separately before deciding whether to use them.
 - Remaining acceptance: authenticated browser review of Admin Services, Services Pricing, Finance invoice linking, client billing consent and revoke flows; controlled Paystack test-mode payment/authorization/deactivation/webhook verification; first scheduled cron observation; and broader post-release client/affiliate/support/storage/email checks.
+
+
+## 25. Portal UX/UI redesign — Graphite Glass (25 November 2026)
+
+**Status: SOURCE IMPLEMENTED ON ISOLATED BRANCH; EXACT-HEAD CI AND BROWSER ACCEPTANCE PENDING; NOT MERGED OR DEPLOYED.**
+
+### Owner-approved direction
+
+- One consistent visual identity across Admin, Client and Affiliate portals.
+- Refined futuristic with selective expressive details.
+- Graphite foundation, electric-blue accent, selective glass surfaces, moderate corner radius and subtle motion.
+- Remove grain/noise and rough matte effects entirely.
+- Keep both dark and light themes as first-class experiences.
+- Preserve portal navigation, routes, business logic, authentication, permissions, database schema and public marketing identity.
+
+### Initial source audit
+
+- `src/index.css` contained a fixed SVG `feTurbulence` noise layer on dark mode (`body::before`), which is the source of the visible grain.
+- Portal-specific tokens used orange accents and a monochrome primary button, while shared/global styles also contained the older orange brand palette.
+- Shared portal chrome used a frosted top bar, but the shared Card and Modal components were primarily solid; active navigation and focus states used hard-coded orange.
+- The multi-role portal selector used separate indigo, emerald and cyan accents, so the three portal entry points did not share one identity.
+- The existing ThemeContext already persisted dark/light selection. It was retained.
+
+### Design tokens and behaviour
+
+- Dark background: `#101318`; dark panel: `rgba(28, 35, 45, 0.82)`.
+- Light background: `#F4F7FB`; light panel: `rgba(255, 255, 255, 0.86)`.
+- Electric blue: `#3984FF`; hover: `#2F70DF`; focus/soft states use low-opacity blue.
+- Graphite borders are low-contrast and become slightly stronger on hover/focus.
+- Glass is reserved for shared cards, navigation, selected floating surfaces and modal panels. Use blur conservatively with solid fallbacks.
+- Keep green, amber and red for semantic success, warning and danger states.
+- Motion is limited to short hover/focus/transition feedback and respects `prefers-reduced-motion`.
+- Public marketing pages retain their existing orange brand palette; portal-specific styles are scoped to portal surfaces and authentication.
+
+### Source implementation on branch
+
+- Branch: `design/graphite-glass-portals`.
+- Initial implementation commit: `cddd9c8b69771ac4091243e4d2ac286f55327704`.
+- Removed the SVG grain/noise overlay.
+- Added unified graphite/light palette, blue accent, glass material, shadow, focus, reduced-motion and browser fallback tokens.
+- Updated shared PortalChrome, Card, Button, FormControls, Modal, Tabs and Badge components.
+- Updated Admin, Client and Affiliate layouts, theme toggle, admin/affiliate login surfaces, client login accent and multi-role portal selector.
+- Standardised the multi-role selector's role cards and icon accents.
+- No database, RLS, Supabase, payment, email, invitation, customer-data, secret or Vercel setting changes were made.
+
+### Remaining validation and release gates
+
+1. Run exact-head TypeScript, regression and production build CI on the final PR head.
+2. Inspect generated CSS to confirm the Tailwind arbitrary-value classes compile and no portal focus states retain orange.
+3. Review every Admin, Client and Affiliate route at desktop, tablet and mobile sizes; check dense tables, charts, forms, modals, empty/loading/error states and navigation drawers.
+4. Verify dark and light contrast, keyboard focus, reduced-motion behaviour and backdrop-filter fallbacks.
+5. Resolve all visual or functional regressions and repeat CI.
+6. Owner visual acceptance of the preview is required before merge/release. No production deployment is authorised by this design task; keep Git auto-deploy disabled and Vercel's ignored build step unchanged.
+
+### Release boundary
+
+This is a front-end-only design refresh. Do not change Supabase schema/data/RLS/grants/Auth/Storage, payment providers, Resend, Vercel environment values or production deployment controls. Do not initiate charges, refunds, payouts, customer emails or invitations. Backups remain paused.
