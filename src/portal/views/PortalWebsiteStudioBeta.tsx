@@ -3,7 +3,7 @@ import { useRouter } from '../../router/RouterContext';
 import { Badge, Button, Card } from '../../components/portal-ui';
 import {
   ArrowLeft, Eye, Monitor, Plus, Smartphone, Type, Image as ImageIcon,
-  LayoutGrid, MessageSquare, Settings2, Sparkles, Trash2, Layers3,
+  LayoutGrid, MessageSquare, Sparkles, Trash2, Layers3,
   Globe, ChevronDown, Undo2, Redo2, PanelLeft, PanelRight,
 } from 'lucide-react';
 
