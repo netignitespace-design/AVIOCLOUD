@@ -123,7 +123,7 @@ export function AdminLogin() {
 
       <PortalFrame className="justify-between">
         {/* Compact Top Bar */}
-        <header className="w-full px-4 sm:px-8 h-16 flex items-center justify-between border-b border-[var(--portal-border)] bg-[var(--portal-surface)]/80 backdrop-blur-md">
+        <header className="w-full px-4 sm:px-8 h-16 flex items-center justify-between border-b border-[var(--portal-border)] bg-[var(--portal-header)] portal-glass-header">
           <div className="flex items-center gap-2.5">
             <span className="font-bold text-sm tracking-tight text-[var(--portal-text)]">
               AVIOCLOUD
@@ -185,7 +185,7 @@ export function AdminLogin() {
                     }}
                     required
                     placeholder="Enter password"
-                    className="w-full min-h-[38px] px-3 py-2 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-xs sm:text-sm text-[var(--portal-text)] placeholder-[var(--portal-text-muted)] hover:border-[var(--portal-border-strong)] focus:outline-none focus:border-[#FF5A1F] focus:ring-2 focus:ring-[#FF5A1F]/15 transition-colors disabled:opacity-55"
+                    className="w-full min-h-[38px] px-3 py-2 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-xs sm:text-sm text-[var(--portal-text)] placeholder-[var(--portal-text-muted)] hover:border-[var(--portal-border-strong)] focus:outline-none focus:border-[var(--portal-accent)] focus:ring-2 focus:ring-[var(--portal-accent-soft)] transition-colors disabled:opacity-55"
                   />
                 </Field>
 

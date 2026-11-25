@@ -134,7 +134,7 @@ export function AffiliateLayout({
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open menu"
-              className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] hover:border-[var(--portal-border-strong)] transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]"
+              className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text)] hover:border-[var(--portal-border-strong)] transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)]"
             >
               <Menu className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -209,7 +209,7 @@ export function AffiliateLayout({
                 className={cn(
                   'w-full flex items-center justify-between gap-2 p-2 rounded-lg border transition-colors cursor-pointer text-left',
                   'bg-[var(--portal-surface)] border-[var(--portal-border)] hover:border-[var(--portal-border-strong)]',
-                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]'
+                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)]'
                 )}
               >
                 <div className="flex items-center gap-2.5 min-w-0">

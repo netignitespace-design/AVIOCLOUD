@@ -265,7 +265,7 @@ export function PortalOverview() {
         <Card surface="subtle" padding="md">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--portal-border)]">
             <div>
-              <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[#FF5A1F] block">
+              <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[var(--portal-accent)] block">
                 Workspace Orientation
               </span>
               <h2 className="text-sm font-semibold text-[var(--portal-text)] mt-0.5">

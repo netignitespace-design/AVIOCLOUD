@@ -155,24 +155,8 @@ body {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-/* Navy Mirage moderate grain texture overlay on dark mode */
-.dark body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  pointer-events: none;
-  z-index: 99999;
-  opacity: 0.032;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
-}
+/* Legacy SVG grain/noise overlay removed: portal surfaces are intentionally smooth. */
 
-@media (prefers-reduced-motion: reduce) {
-  .dark body::before {
-    display: none;
-  }
-}
 
 /* Frosted glass header fallback for browsers without backdrop-filter */
 @supports not (backdrop-filter: blur(1px)) {
@@ -628,74 +612,119 @@ select:focus-visible {
 }
 
 /* =========================================================================
-   AVIO CLOUD — Monochrome SaaS Portal Design System (Step 0 Foundation)
-   Scoped via --portal-* variables & .portal-root so public marketing pages
-   remain completely preserved.
+   AVIO CLOUD — Graphite Glass Portal Design System
+   Scoped to portal surfaces; public marketing brand styles remain unchanged.
    ========================================================================= */
-
 :root {
-  /* Light mode — soft white, neutral grey, charcoal & subtle 1px hairlines */
-  --portal-bg: #FAFAFA;
-  --portal-sidebar: #F4F4F5;
-  --portal-header: rgba(255, 255, 255, 0.92);
-  --portal-surface: #FFFFFF;
-  --portal-surface-subtle: #F4F4F5;
-  --portal-surface-hover: #EFEFF1;
-
-  --portal-border: #E4E4E7;
-  --portal-border-strong: #D4D4D8;
-
-  --portal-text: #18181B;
-  --portal-text-secondary: #52525B;
-  --portal-text-muted: #71717A;
-
-  --portal-btn-primary-bg: #18181B;
-  --portal-btn-primary-hover: #27272A;
-  --portal-btn-primary-text: #FFFFFF;
-
-  --portal-accent: #FF5A1F;
-  --portal-accent-soft: rgba(255, 90, 31, 0.08);
-  --portal-accent-border: rgba(255, 90, 31, 0.25);
-  --portal-accent-text: #C83B0B;
+  --portal-bg: #F4F7FB;
+  --portal-sidebar: rgba(247, 249, 252, 0.88);
+  --portal-header: rgba(248, 250, 253, 0.78);
+  --portal-surface: rgba(255, 255, 255, 0.86);
+  --portal-surface-subtle: #EEF2F7;
+  --portal-surface-hover: #E7EDF6;
+  --portal-border: rgba(100, 116, 139, 0.22);
+  --portal-border-strong: rgba(71, 85, 105, 0.34);
+  --portal-text: #17202D;
+  --portal-text-secondary: #526174;
+  --portal-text-muted: #5F6E82;
+  --portal-btn-primary-bg: #3984FF;
+  --portal-btn-primary-hover: #5A98FF;
+  --portal-btn-primary-text: #071426;
+  --portal-accent: #3984FF;
+  --portal-accent-soft: rgba(57, 132, 255, 0.10);
+  --portal-accent-border: rgba(57, 132, 255, 0.30);
+  --portal-accent-text: #2466C7;
+  --portal-glass-bg: rgba(255, 255, 255, 0.76);
+  --portal-glass-border: rgba(148, 163, 184, 0.24);
+  --portal-glass-shadow: 0 18px 48px -32px rgba(15, 23, 42, 0.28);
+  --portal-glass-blur: 14px;
+  --portal-accent-glow: rgba(57, 132, 255, 0.22);
 }
-
 .dark {
-  /* Dark mode — deep graphite, charcoal & soft-white typography */
-  --portal-bg: #0B0C0E;
-  --portal-sidebar: #0F1115;
-  --portal-header: rgba(15, 17, 21, 0.92);
-  --portal-surface: #14161A;
-  --portal-surface-subtle: #1B1E24;
-  --portal-surface-hover: #21252D;
-
-  --portal-border: #262A33;
-  --portal-border-strong: #363B47;
-
-  --portal-text: #F4F4F5;
-  --portal-text-secondary: #A1A1AA;
-  --portal-text-muted: #71717A;
-
-  --portal-btn-primary-bg: #F4F4F5;
-  --portal-btn-primary-hover: #E4E4E7;
-  --portal-btn-primary-text: #09090B;
-
-  --portal-accent: #FF5A1F;
-  --portal-accent-soft: rgba(255, 90, 31, 0.12);
-  --portal-accent-border: rgba(255, 90, 31, 0.30);
-  --portal-accent-text: #FF7A47;
+  --portal-bg: #101318;
+  --portal-sidebar: rgba(19, 24, 32, 0.88);
+  --portal-header: rgba(16, 20, 27, 0.78);
+  --portal-surface: rgba(28, 35, 45, 0.82);
+  --portal-surface-subtle: #1A222D;
+  --portal-surface-hover: #242E3B;
+  --portal-border: rgba(148, 163, 184, 0.15);
+  --portal-border-strong: rgba(148, 163, 184, 0.28);
+  --portal-text: #F2F6FC;
+  --portal-text-secondary: #AAB6C6;
+  --portal-text-muted: #8492A5;
+  --portal-btn-primary-bg: #3984FF;
+  --portal-btn-primary-hover: #5A98FF;
+  --portal-btn-primary-text: #071426;
+  --portal-accent: #3984FF;
+  --portal-accent-soft: rgba(57, 132, 255, 0.14);
+  --portal-accent-border: rgba(92, 157, 255, 0.34);
+  --portal-accent-text: #8DBAFF;
+  --portal-glass-bg: rgba(28, 35, 45, 0.72);
+  --portal-glass-border: rgba(148, 163, 184, 0.16);
+  --portal-glass-shadow: 0 22px 58px -34px rgba(0, 0, 0, 0.72);
+  --portal-glass-blur: 16px;
+  --portal-accent-glow: rgba(57, 132, 255, 0.28);
 }
-
 .portal-root {
+  min-height: 100vh;
   background-color: var(--portal-bg);
+  background-image: radial-gradient(ellipse at 82% 0%, rgba(57, 132, 255, 0.055), transparent 36%);
   color: var(--portal-text);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  isolation: isolate;
 }
-
-.portal-root ::selection {
-  background-color: rgba(255, 90, 31, 0.22);
-  color: var(--portal-text);
+.portal-root ::selection { background-color: var(--portal-accent-soft); color: var(--portal-text); }
+.portal-glass-panel {
+  background: var(--portal-glass-bg);
+  border: 1px solid var(--portal-glass-border);
+  box-shadow: var(--portal-glass-shadow);
+  -webkit-backdrop-filter: blur(var(--portal-glass-blur)) saturate(140%);
+  backdrop-filter: blur(var(--portal-glass-blur)) saturate(140%);
 }
-
+.portal-glass-header {
+  background: var(--portal-header);
+  border-color: var(--portal-border);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  backdrop-filter: blur(18px) saturate(155%);
+}
+.portal-glass-sidebar {
+  background: var(--portal-sidebar);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  backdrop-filter: blur(12px) saturate(135%);
+}
+.portal-primary-button {
+  box-shadow: 0 8px 22px -13px var(--portal-accent-glow);
+  transition: transform 180ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 180ms ease, background-color 180ms ease;
+}
+.portal-primary-button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 12px 26px -12px var(--portal-accent-glow); }
+.portal-primary-button:active:not(:disabled) { transform: translateY(0); }
+.portal-root :is(a, button, input, textarea, select):focus-visible { outline: 2px solid var(--portal-accent); outline-offset: 2px; }
+.portal-root .surface-card,
+.portal-root .surface-floating {
+  background: var(--portal-glass-bg);
+  border-color: var(--portal-glass-border);
+  box-shadow: var(--portal-glass-shadow);
+  -webkit-backdrop-filter: blur(var(--portal-glass-blur)) saturate(140%);
+  backdrop-filter: blur(var(--portal-glass-blur)) saturate(140%);
+}
+.portal-root .surface-floating-hover:hover {
+  border-color: var(--portal-accent-border);
+  box-shadow: 0 14px 36px -18px var(--portal-accent-glow);
+}
+.portal-root [class*="focus:border-[#FF5A1F]"]:focus { border-color: var(--portal-accent) !important; }
+.portal-root [class*="focus:ring-[#FF5A1F]"]:focus { --tw-ring-color: var(--portal-accent-soft) !important; }
+.portal-root [class~="text-[#FF5A1F]"] { color: var(--portal-accent) !important; }
+.portal-root [class~="bg-[#FF5A1F]"] { background-color: var(--portal-accent) !important; }
+.portal-root [class~="border-[#FF5A1F]"] { border-color: var(--portal-accent) !important; }
+@supports not (backdrop-filter: blur(1px)) {
+  .portal-glass-panel { background: var(--portal-surface); }
+  .portal-glass-header { background: var(--portal-header); }
+  .portal-glass-sidebar { background: var(--portal-sidebar); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-primary-button { transition: none; }
+  .portal-primary-button:hover:not(:disabled) { transform: none; }
+}
 
 /* =========================================================================
    AVIO CLOUD — Authentication surfaces
@@ -710,7 +739,7 @@ select:focus-visible {
   --auth-input: #FFFFFF;
   min-height: 75vh;
   background:
-    radial-gradient(ellipse at 50% 12%, rgba(255, 90, 31, 0.055), transparent 42%),
+    radial-gradient(ellipse at 50% 12%, rgba(57, 132, 255, 0.055), transparent 42%),
     linear-gradient(180deg, #F4F4F5 0%, #FAFAFA 48%, #FFFFFF 100%) !important;
   color: var(--auth-text) !important;
 }
@@ -722,11 +751,11 @@ select:focus-visible {
   --auth-muted: #A1A1AA;
   --auth-input: #0F1115;
   background:
-    radial-gradient(ellipse at 50% 12%, rgba(255, 90, 31, 0.075), transparent 42%),
+    radial-gradient(ellipse at 50% 12%, rgba(57, 132, 255, 0.075), transparent 42%),
     linear-gradient(180deg, #0F1115 0%, #0B0C0E 55%, #090A0C 100%) !important;
 }
 .auth-page > div.absolute {
-  background-color: rgba(255, 90, 31, 0.09) !important;
+  background-color: rgba(57, 132, 255, 0.09) !important;
   opacity: 0.55;
 }
 .auth-page .auth-card {
@@ -763,32 +792,32 @@ select:focus-visible {
   box-shadow: none !important;
 }
 .auth-page .auth-card input:not([type="checkbox"]):focus {
-  border-color: #FF5A1F !important;
-  outline: 2px solid rgba(255, 90, 31, 0.16);
+  border-color: #3984FF !important;
+  outline: 2px solid rgba(57, 132, 255, 0.16);
   outline-offset: 1px;
 }
 .auth-page .auth-card .btn-mirage-primary {
-  background: #18181B !important;
-  border: 1px solid #18181B !important;
+  background: #3984FF !important;
+  border: 1px solid #3984FF !important;
   border-radius: 0.625rem !important;
   box-shadow: none !important;
-  color: #FFFFFF !important;
+  color: #071426 !important;
 }
 .auth-page .auth-card .btn-mirage-primary:hover {
-  background: #27272A !important;
-  border-color: #27272A !important;
-  color: #FFFFFF !important;
+  background: #5A98FF !important;
+  border-color: #5A98FF !important;
+  color: #071426 !important;
   transform: translateY(-1px);
 }
 .dark .auth-page .auth-card .btn-mirage-primary {
-  background: #F4F4F5 !important;
-  border-color: #F4F4F5 !important;
-  color: #09090B !important;
+  background: #3984FF !important;
+  border-color: #3984FF !important;
+  color: #071426 !important;
 }
 .dark .auth-page .auth-card .btn-mirage-primary:hover {
-  background: #E4E4E7 !important;
-  border-color: #E4E4E7 !important;
-  color: #09090B !important;
+  background: #5A98FF !important;
+  border-color: #5A98FF !important;
+  color: #071426 !important;
 }
 .auth-page .auth-card .btn-mirage-secondary {
   background: transparent !important;
@@ -798,8 +827,8 @@ select:focus-visible {
   color: var(--auth-text) !important;
 }
 .auth-page .auth-card .btn-mirage-secondary:hover {
-  background: rgba(255, 90, 31, 0.07) !important;
-  border-color: rgba(255, 90, 31, 0.45) !important;
+  background: rgba(57, 132, 255, 0.07) !important;
+  border-color: rgba(57, 132, 255, 0.45) !important;
   color: var(--auth-text) !important;
   transform: none;
 }

@@ -130,7 +130,7 @@ export function PortalSettings() {
   };
 
   const portalPasswordInputClass =
-    'w-full rounded-lg border text-xs sm:text-sm min-h-[38px] px-3 py-2 text-[var(--portal-text)] placeholder-[var(--portal-text-muted)] bg-[var(--portal-surface)] border-[var(--portal-border)] hover:border-[var(--portal-border-strong)] focus:outline-none focus:border-[#FF5A1F] focus:ring-2 focus:ring-[#FF5A1F]/15 transition-colors duration-150';
+    'w-full rounded-lg border text-xs sm:text-sm min-h-[38px] px-3 py-2 text-[var(--portal-text)] placeholder-[var(--portal-text-muted)] bg-[var(--portal-surface)] border-[var(--portal-border)] hover:border-[var(--portal-border-strong)] focus:outline-none focus:border-[var(--portal-accent)] focus:ring-2 focus:ring-[var(--portal-accent-soft)] transition-colors duration-150';
 
   const notificationOptions = [
     {

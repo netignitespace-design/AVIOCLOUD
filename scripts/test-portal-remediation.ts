@@ -60,7 +60,7 @@ assert.match(adminLayout, /if \(!response\.ok \|\| !data\?\.success\)/);
 assert.match(adminLayout, /void loadNotifications\(\)/);
 
 assert.match(portalApp, /breadcrumb="Explore Services"/);
-assert.match(passwordInput, /focus-visible:ring-\[#FF5A1F\]/);
+assert.match(passwordInput, /focus-visible:ring-\[var\(--portal-accent\)\]/);
 assert.doesNotMatch(followupPanel, /key=\{fol\.id \|\| idx\}\s*onClick=/);
 
 assert.match(authStyles, /\.auth-page\s*\{/);

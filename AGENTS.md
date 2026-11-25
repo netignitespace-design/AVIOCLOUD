@@ -159,3 +159,11 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Production Vercel environment key names for Paystack, ENCRYPTION_SECRET, CRON_SECRET and Resend are present; secret values were not read. No real Paystack charge, refund, payout or live webhook was triggered. The recurring billing UI requires explicit client consent and is unchecked by default. Complete controlled Paystack test-mode and browser acceptance before treating live auto-billing as fully verified.
 - No customer emails or invitations were sent. Backup/restore remained skipped and no backup was created. Legacy PM-02 migration history repair remains deferred.
 - PRs #54, #55 and #58 remain separate stale/draft workspace documentation/schema work; do not merge them as part of this release. PR #55 is a review-only PM-12 schema artifact for work already applied through the merged PM-12 implementation. PRs #1 and #2 are old, unmergeable analytics drafts and must be rebased/reviewed separately before any decision.
+
+
+## Current source-only work — portal UX/UI design refresh (25 November 2026)
+
+- Owner approved a unified Graphite Glass design for Admin, Client and Affiliate portals: graphite, electric blue, selective glass, moderate rounding and subtle motion; remove all grain/noise effects.
+- Branch: `design/graphite-glass-portals`; latest source head `69615b0af14dcf86d0cbb6ef98649a58058c3d44` based on main `64d495c116afba0cc99fbe8451353bf45e3289ef`; PR #67 is open and not merged.
+- Scope is front-end only. Preserve routes, functionality, authentication, permissions and business logic. Public marketing orange brand remains unchanged.
+- PR #67 is open and ready for review. Exact-head GitHub Actions CI #384 passed TypeScript validation, regression tests and production build on `69615b0af14dcf86d0cbb6ef98649a58058c3d44`. A Vercel preview was cancelled by the existing Ignored Build Step (`exit 0`); no Vercel settings were changed. The remaining hard-coded orange accents in all 47 portal TSX files and the shared project pipeline were migrated to the blue token. Authenticated browser visual acceptance remains pending. The work is not merged or deployed. Do not deploy/promote/rollback or alter Vercel settings; keep Git auto-deploy disabled. No Supabase, payment, email, invitation, secret or customer-data changes. Backups remain paused.

@@ -234,7 +234,7 @@ export function AffiliateOverviewView() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--portal-text)]">
-              <Link2 className="w-3.5 h-3.5 text-[#FF5A1F]" aria-hidden="true" />
+              <Link2 className="w-3.5 h-3.5 text-[var(--portal-accent)]" aria-hidden="true" />
               <span>Your Unique Referral Link</span>
             </span>
             <Badge tone="accent" size="sm">

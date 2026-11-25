@@ -16,7 +16,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[var(--portal-btn-primary-bg)] text-[var(--portal-btn-primary-text)] border border-transparent hover:bg-[var(--portal-btn-primary-hover)]',
+    'bg-[var(--portal-btn-primary-bg)] text-[var(--portal-btn-primary-text)] border border-transparent hover:bg-[var(--portal-btn-primary-hover)] portal-primary-button',
   secondary:
     'bg-[var(--portal-surface)] text-[var(--portal-text)] border border-[var(--portal-border)] hover:bg-[var(--portal-surface-hover)] hover:border-[var(--portal-border-strong)]',
   subtle:
@@ -60,7 +60,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={isDisabled}
         className={cn(
           'inline-flex items-center justify-center font-semibold tracking-tight transition-colors duration-150 select-none whitespace-nowrap cursor-pointer',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)]',
           'disabled:opacity-50 disabled:cursor-not-allowed',
           VARIANT_CLASSES[variant],
           SIZE_CLASSES[size],

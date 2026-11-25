@@ -250,9 +250,9 @@ export function AdminSupport() {
                   onClick={() => setSelectedTicket(t)}
                   className={cn(
                     'w-full text-left p-3.5 rounded-lg border text-xs cursor-pointer transition-colors flex flex-col gap-1.5',
-                    'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF5A1F]',
+                    'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--portal-accent)]',
                     isSelected
-                      ? 'bg-[var(--portal-surface-subtle)] border-[var(--portal-border-strong)] border-l-2 border-l-[#FF5A1F]'
+                      ? 'bg-[var(--portal-surface-subtle)] border-[var(--portal-border-strong)] border-l-2 border-l-[var(--portal-accent)]'
                       : 'bg-[var(--portal-surface)] border-[var(--portal-border)] hover:bg-[var(--portal-surface-hover)]/45'
                   )}
                 >

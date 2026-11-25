@@ -18,7 +18,7 @@ export function ThemeToggle({ className = '', showLabel = false, variant = 'publ
         onClick={toggleTheme}
         aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
         title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-        className={`inline-flex items-center justify-center gap-2 h-9 px-2.5 rounded-lg border transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F] bg-[var(--portal-surface)] border-[var(--portal-border)] text-[var(--portal-text-secondary)] hover:text-[var(--portal-text)] hover:border-[var(--portal-border-strong)] hover:bg-[var(--portal-surface-hover)] ${className}`}
+        className={`inline-flex items-center justify-center gap-2 h-9 px-2.5 rounded-lg border transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)] bg-[var(--portal-surface)] portal-glass-panel border-[var(--portal-border)] text-[var(--portal-text-secondary)] hover:text-[var(--portal-text)] hover:border-[var(--portal-border-strong)] hover:bg-[var(--portal-surface-hover)] ${className}`}
       >
         {isDark ? (
           <Sun className="w-4 h-4 transition-transform duration-150" aria-hidden="true" />

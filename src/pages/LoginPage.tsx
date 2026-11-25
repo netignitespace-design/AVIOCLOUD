@@ -495,7 +495,7 @@ export function LoginPage() {
                     Need access assistance? Contact{' '}
                     <a
                       href="mailto:hello@aviocloud.space"
-                      className="font-mono text-[#171717] dark:text-[#F1F4F8] hover:text-[#FF5A1F] transition-colors"
+                      className="font-mono text-[#171717] dark:text-[#F1F4F8] hover:text-[#3984FF] transition-colors"
                     >
                       hello@aviocloud.space
                     </a>

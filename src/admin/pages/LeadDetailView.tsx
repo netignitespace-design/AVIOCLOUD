@@ -1090,9 +1090,9 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
                   onClick={() => handleStageRequest(stage.value)}
                   className={cn(
                     'px-3 py-2 rounded-lg border text-left transition-colors cursor-pointer disabled:opacity-60',
-                    'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FF5A1F]',
+                    'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--portal-accent)]',
                     isActive
-                      ? 'bg-[var(--portal-accent-soft)] border-[#FF5A1F] text-[var(--portal-text)]'
+                      ? 'bg-[var(--portal-accent-soft)] border-[var(--portal-accent)] text-[var(--portal-text)]'
                       : isCompleted
                       ? 'bg-emerald-500/8 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
                       : 'bg-[var(--portal-surface-subtle)] border-[var(--portal-border)] text-[var(--portal-text-secondary)] hover:border-[var(--portal-border-strong)]'
@@ -1104,7 +1104,7 @@ export function LeadDetailView({ leadId, onBack }: LeadDetailViewProps) {
                     </span>
                     {isCompleted && <Check className="w-3 h-3 shrink-0" />}
                     {isActive && (
-                      <span className="w-1.5 h-1.5 rounded-xs bg-[#FF5A1F] shrink-0" />
+                      <span className="w-1.5 h-1.5 rounded-xs bg-[var(--portal-accent)] shrink-0" />
                     )}
                   </div>
                   <div className="text-xs font-semibold mt-0.5 truncate">{stage.label}</div>

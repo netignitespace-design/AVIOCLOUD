@@ -377,7 +377,7 @@ export function AffiliateBankingView() {
                     onClick={() => setAccountType(type)}
                     className={cn(
                       'min-h-[40px] py-2 px-3 rounded-lg border text-xs font-medium transition-colors cursor-pointer',
-                      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]',
+                      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)]',
                       'disabled:opacity-55 disabled:cursor-not-allowed',
                       selected
                         ? 'bg-[var(--portal-btn-primary-bg)] text-[var(--portal-btn-primary-text)] border-[var(--portal-btn-primary-bg)] font-semibold'

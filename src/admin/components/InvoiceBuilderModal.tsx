@@ -539,7 +539,7 @@ export function InvoiceBuilderModal({
                       className={cn(
                         'px-2.5 py-1.5 rounded-md text-[11px] font-mono border transition-colors cursor-pointer',
                         active
-                          ? 'border-[#FF5A1F] bg-[var(--portal-accent-soft)] text-[var(--portal-accent-text)] font-semibold'
+                          ? 'border-[var(--portal-accent)] bg-[var(--portal-accent-soft)] text-[var(--portal-accent-text)] font-semibold'
                           : 'border-[var(--portal-border)] text-[var(--portal-text-secondary)] hover:border-[var(--portal-border-strong)]'
                       )}
                     >

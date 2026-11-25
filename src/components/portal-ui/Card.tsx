@@ -28,10 +28,10 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-xl border border-[var(--portal-border)] transition-colors duration-150',
+        'rounded-xl border border-[var(--portal-border)] transition-all duration-200',
         surface === 'subtle'
           ? 'bg-[var(--portal-surface-subtle)]'
-          : 'bg-[var(--portal-surface)]',
+          : 'bg-[var(--portal-surface)] portal-glass-panel',
         interactive &&
           'hover:border-[var(--portal-border-strong)] hover:bg-[var(--portal-surface-hover)]/40',
         PADDING_CLASSES[padding],
@@ -187,9 +187,9 @@ export function MetricCard({
         type="button"
         onClick={onClick}
         className={cn(
-          'w-full p-4 sm:p-5 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-surface)] text-left transition-colors duration-150 cursor-pointer',
+          'w-full p-4 sm:p-5 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-surface)] portal-glass-panel text-left transition-all duration-200 cursor-pointer',
           'hover:border-[var(--portal-border-strong)] hover:bg-[var(--portal-surface-hover)]/40',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)]',
           className
         )}
       >
