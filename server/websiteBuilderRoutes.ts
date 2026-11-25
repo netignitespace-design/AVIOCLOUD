@@ -13,7 +13,7 @@ type PortalRequest = Request & {
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const MAX_PAGE_BYTES = 2 * 1024 * 1024;
+const MAX_PAGE_BYTES = 80 * 1024;
 
 function fail(res: Response, status: number, error: string) {
   return res.status(status).json({ success: false, error });
@@ -29,10 +29,10 @@ function getDb() {
   return getSupabaseAdmin();
 }
 function isAdmin(req: PortalRequest): boolean {
-  return req.clientUser?.role === 'admin' || Boolean(req.clientUser?.availableRoles?.includes('admin') && req.clientUser?.portalAccess?.admin);
+  return req.clientUser?.portalAccess?.admin === true && (req.clientUser?.role === 'admin' || Boolean(req.clientUser?.availableRoles?.includes('admin')));
 }
 function isClient(req: PortalRequest): boolean {
-  return req.clientUser?.role === 'client' || Boolean(req.clientUser?.availableRoles?.includes('client') && req.clientUser?.portalAccess?.client);
+  return req.clientUser?.portalAccess?.client === true && (req.clientUser?.role === 'client' || Boolean(req.clientUser?.availableRoles?.includes('client')));
 }
 async function canAccessSite(supabase: any, siteId: string, req: PortalRequest): Promise<boolean> {
   if (isAdmin(req)) return true;
@@ -44,9 +44,9 @@ async function canAccessSite(supabase: any, siteId: string, req: PortalRequest):
 
 export function registerWebsiteBuilderRoutes(
   router: Router,
-  middleware: { requirePortalAuth: any; requireAdminAuth: any }
+  middleware: { requirePortalAuth: any }
 ) {
-  const { requirePortalAuth, requireAdminAuth } = middleware;
+  const { requirePortalAuth } = middleware;
   const authenticated = [requirePortalAuth] as const;
 
   router.get('/website-builder/sites', ...authenticated, async (_req: PortalRequest, res: Response) => {
