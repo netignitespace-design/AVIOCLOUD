@@ -26,6 +26,8 @@ import {
   LogOut,
   Menu,
   ChevronDown,
+  PanelLeftClose,
+  PanelLeftOpen,
   Share2,
   Clock,
   Bell,
@@ -66,11 +68,11 @@ export function AdminLayout({
   activeTab,
   pageTitle,
   pageSubtitle,
-  breadcrumb,
 }: AdminLayoutProps) {
   const { user, token, logout } = usePortalAuth();
   const { path, navigate } = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
@@ -207,7 +209,7 @@ export function AdminLayout({
     <nav className="flex flex-col gap-5" aria-label="Admin portal navigation">
       {navSections.map((sec) => (
         <div key={sec.title} className="flex flex-col gap-1">
-          <PortalSidebarSectionLabel>{sec.title}</PortalSidebarSectionLabel>
+          <PortalSidebarSectionLabel collapsed={sidebarCollapsed}>{sec.title}</PortalSidebarSectionLabel>
           {sec.items.map((item) => {
             const isActive =
               activeTab === item.id || Boolean(item.aliases && item.aliases.includes(activeTab));
@@ -216,6 +218,7 @@ export function AdminLayout({
                 key={item.id}
                 icon={item.icon}
                 label={item.label}
+            collapsed={sidebarCollapsed}
                 active={isActive}
                 onClick={() => {
                   onItemClick?.();
@@ -252,6 +255,12 @@ export function AdminLayout({
                 Admin
               </Badge>
             </div>
+            <div className="flex lg:hidden flex-col justify-center gap-0.5 min-w-0 flex-1 pr-2">
+              <h1 className="text-xs font-semibold leading-tight text-[var(--portal-text)] truncate">{pageTitle}</h1>
+              {pageSubtitle && (
+                <p className="text-[10px] leading-tight text-[var(--portal-text-secondary)] truncate">{pageSubtitle}</p>
+              )}
+            </div>
           </div>
 
           {/* Desktop Left Brand Lockup aligned to w-60 sidebar */}
@@ -265,24 +274,16 @@ export function AdminLayout({
                   Admin
                 </Badge>
               </div>
-              <span className="text-[11px] truncate text-[var(--portal-text-muted)]">
-                Operations Console
-              </span>
             </div>
           </div>
 
           {/* Desktop Breadcrumb + Right Controls */}
           <div className="flex-1 flex items-center justify-between px-4 lg:px-8 min-w-0">
-            <div className="hidden lg:flex items-center gap-2 text-xs min-w-0">
-              <span className="text-[var(--portal-text-muted)] whitespace-nowrap">
-                Admin Console
-              </span>
-              <span className="text-[var(--portal-border-strong)]" aria-hidden="true">
-                /
-              </span>
-              <span className="font-medium text-[var(--portal-text)] truncate">
-                {breadcrumb || pageTitle}
-              </span>
+            <div className="hidden lg:flex flex-col justify-center gap-0.5 min-w-0 flex-1 pr-4">
+              <h1 className="text-sm font-semibold leading-tight text-[var(--portal-text)] truncate">{pageTitle}</h1>
+              {pageSubtitle && (
+                <p className="text-[11px] leading-tight text-[var(--portal-text-secondary)] truncate">{pageSubtitle}</p>
+              )}
             </div>
 
             <div className="flex items-center gap-2 ml-auto shrink-0">
@@ -381,8 +382,20 @@ export function AdminLayout({
       {/* Main Body */}
       <div className="flex-1 flex w-full">
         {/* Desktop Sticky Sidebar */}
-        <PortalSidebar>
-          <div className="flex-1 px-3 py-5 overflow-y-auto">{renderNavSections()}</div>
+        <PortalSidebar collapsed={sidebarCollapsed}>
+          <div className="flex-1 px-3 py-5 overflow-y-auto">
+            <div className={cn('flex mb-4', sidebarCollapsed ? 'justify-center' : 'justify-end')}>
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed((current) => !current)}
+                aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                aria-pressed={sidebarCollapsed}
+                title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] text-[var(--portal-text-secondary)] hover:text-[var(--portal-text)] hover:border-[var(--portal-border-strong)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent)]"
+              >
+                {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" aria-hidden="true" /> : <PanelLeftClose className="w-4 h-4" aria-hidden="true" />}
+              </button>
+            </div>{renderNavSections()}</div>
 
           {/* Sidebar Account Footer */}
           <div className="p-3 border-t border-[var(--portal-border)]">
@@ -399,7 +412,7 @@ export function AdminLayout({
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <PortalAvatar initials={user?.avatarInitials || 'AD'} />
-                  <div className="flex flex-col min-w-0">
+                  <div className={cn('flex flex-col min-w-0', sidebarCollapsed && 'hidden')}>
                     <span className="text-xs font-semibold truncate text-[var(--portal-text)] leading-tight">
                       {user?.fullName || 'Administrator'}
                     </span>
@@ -408,13 +421,13 @@ export function AdminLayout({
                     </span>
                   </div>
                 </div>
-                <ChevronDown
+                {!sidebarCollapsed && <ChevronDown
                   className={cn(
                     'w-3.5 h-3.5 shrink-0 text-[var(--portal-text-muted)] transition-transform duration-150',
                     userMenuOpen && 'rotate-180'
                   )}
                   aria-hidden="true"
-                />
+                />}
               </button>
 
               {userMenuOpen && (
@@ -467,9 +480,6 @@ export function AdminLayout({
                   Admin
                 </Badge>
               </div>
-              <span className="text-[11px] truncate text-[var(--portal-text-muted)]">
-                Operations Console
-              </span>
             </div>
           }
           footer={
@@ -505,17 +515,6 @@ export function AdminLayout({
         {/* Main Viewport */}
         <main className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
           <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6 sm:gap-7">
-            <header className="flex flex-col gap-1 pb-5 border-b border-[var(--portal-border)]">
-              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--portal-text)]">
-                {pageTitle}
-              </h1>
-              {pageSubtitle && (
-                <p className="text-xs sm:text-sm text-[var(--portal-text-secondary)] max-w-2xl leading-relaxed">
-                  {pageSubtitle}
-                </p>
-              )}
-            </header>
-
             <AdminErrorBoundary
               resetKey={path}
               onNavigatePipeline={() => navigate('/admin/crm')}
