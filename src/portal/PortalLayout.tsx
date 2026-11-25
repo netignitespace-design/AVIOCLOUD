@@ -172,16 +172,16 @@ export function PortalLayout({
     if (next) loadNotifications();
   };
 
-  const renderNavSections = (onItemClick?: () => void) => (
+  const renderNavSections = (onItemClick?: () => void, collapsed = sidebarCollapsed) => (
     <nav className="flex flex-col gap-5" aria-label="Client portal navigation">
       <div className="flex flex-col gap-1">
-        <PortalSidebarSectionLabel collapsed={sidebarCollapsed}>Workspace</PortalSidebarSectionLabel>
+        <PortalSidebarSectionLabel collapsed={collapsed}>Workspace</PortalSidebarSectionLabel>
         {workspaceNavItems.map((item) => (
           <PortalNavItem
             key={item.id}
             icon={item.icon}
             label={item.label}
-            collapsed={sidebarCollapsed}
+            collapsed={collapsed}
             active={activeTab === item.id}
             onClick={() => {
               onItemClick?.();
@@ -192,13 +192,13 @@ export function PortalLayout({
       </div>
 
       <div className="flex flex-col gap-1">
-        <PortalSidebarSectionLabel collapsed={sidebarCollapsed}>Account & Billing</PortalSidebarSectionLabel>
+        <PortalSidebarSectionLabel collapsed={collapsed}>Account & Billing</PortalSidebarSectionLabel>
         {accountNavItems.map((item) => (
           <PortalNavItem
             key={item.id}
             icon={item.icon}
             label={item.label}
-            collapsed={sidebarCollapsed}
+            collapsed={collapsed}
             active={activeTab === item.id}
             onClick={() => {
               onItemClick?.();
@@ -485,7 +485,7 @@ export function PortalLayout({
             </div>
           }
         >
-          {renderNavSections(() => setMobileMenuOpen(false))}
+          {renderNavSections(() => setMobileMenuOpen(false), false)}
         </PortalMobileDrawer>
 
         {/* Main Viewport with Clear Page Heading & Contextual Description */}
