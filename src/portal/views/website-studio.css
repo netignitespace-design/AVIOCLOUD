@@ -615,3 +615,22 @@
   .avio-feature-grid { grid-template-columns: repeat(1, minmax(0, 1fr)) !important; }
 }
 .avio-fields .avio-widget-shell { overflow: hidden; }
+
+.avio-history-panel { display: flex; min-width: 0; flex-direction: column; gap: 10px; }
+.avio-history-refresh {
+  width: 100%; padding: 9px 11px; border: 1px solid #e1e6ed; border-radius: 8px;
+  background: #fff; color: #34445a; font-size: 11px; font-weight: 650; cursor: pointer;
+}
+.avio-history-refresh:hover:not(:disabled) { background: #f7f8fa; }
+.avio-history-refresh:disabled { cursor: wait; opacity: .6; }
+.avio-history-notice { margin: 0; color: #a66b31; font-size: 10px; line-height: 1.5; }
+.avio-history-empty { padding: 18px 10px; color: #8994a3; font-size: 11px; text-align: center; }
+.avio-revision-list { display: flex; flex-direction: column; gap: 9px; }
+.avio-revision-item { padding: 11px; border: 1px solid #e7ebf0; border-radius: 9px; background: #fff; }
+.avio-revision-meta { display: flex; flex-direction: column; gap: 4px; }
+.avio-revision-meta strong { color: #34445a; font-size: 11px; }
+.avio-revision-meta time { color: #98a2af; font-size: 9px; }
+.avio-revision-item p { margin: 8px 0 10px; color: #7b8797; font-size: 10px; line-height: 1.45; }
+.avio-revision-item button { width: 100%; padding: 7px 9px; border: 1px solid #e1e6ed; border-radius: 6px; background: #f8fafc; color: #46566b; font-size: 10px; font-weight: 650; cursor: pointer; }
+.avio-revision-item button:hover:not(:disabled) { border-color: #f2a17f; color: #d95c2e; }
+.avio-revision-item button:disabled { cursor: not-allowed; opacity: .45; }
