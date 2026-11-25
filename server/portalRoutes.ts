@@ -440,27 +440,24 @@ export async function resolvePortalUserProfile(
     admin: adminRecord?.full_name,
     client: clientProfile?.contact_name,
     affiliate: affRecord?.full_name || affLocal?.fullName,
-    fallback: (sbUser.user_metadata?.full_name as string) || cleanEmail.split('@')[0],
+    fallback: cleanEmail.split('@')[0],
   });
 
-  const businessName =
-    (primaryRole === 'client' ? clientProfile?.business_name
-      : primaryRole === 'affiliate' ? affRecord?.banking_details?.promotionalPlatform || affLocal?.businessName
-        : undefined) ||
-    clientProfile?.business_name ||
-    affRecord?.banking_details?.promotionalPlatform ||
-    affLocal?.businessName ||
-    (isActiveAdmin ? 'AVIO CLOUD Engineering' : 'Management Account');
+  const businessName = primaryRole === 'affiliate'
+    ? affRecord?.banking_details?.promotionalPlatform || affLocal?.businessName || 'Partner Network'
+    : primaryRole === 'client'
+      ? clientProfile?.business_name || 'Management Account'
+      : primaryRole === 'admin'
+        ? 'AVIO CLOUD Engineering'
+        : clientProfile?.business_name || affRecord?.banking_details?.promotionalPlatform || affLocal?.businessName || 'Management Account';
 
-  const phone =
-    (primaryRole === 'affiliate' ? affRecord?.phone || affLocal?.whatsapp
-      : primaryRole === 'client' ? clientProfile?.phone
-        : primaryRole === 'admin' ? undefined
-          : undefined) ||
-    clientProfile?.phone ||
-    affRecord?.phone ||
-    affLocal?.whatsapp ||
-    '';
+  const phone = primaryRole === 'affiliate'
+    ? affRecord?.phone || affLocal?.whatsapp || ''
+    : primaryRole === 'client'
+      ? clientProfile?.phone || ''
+      : primaryRole === 'admin'
+        ? ''
+        : clientProfile?.phone || affRecord?.phone || affLocal?.whatsapp || '';
 
   const rawAffiliateStatus = String(affRecord?.archived_at ? 'Archived' : affRecord?.status || affLocal?.status || '').toLowerCase();
   const affiliateStatus: UserProfile['affiliateStatus'] =
