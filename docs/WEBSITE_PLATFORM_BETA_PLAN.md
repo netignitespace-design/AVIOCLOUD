@@ -33,32 +33,28 @@ The beta must be visually demonstrable before real registrar, payment, DNS, data
 - Registrar and Vercel provider orchestration through server-only APIs.
 - Website project and publishing administration.
 
-**Website runtime — separate Vercel project**
-- A dedicated multi-tenant rendering application, separate from the AVIO CLOUD portal project.
-- One shared codebase serves many builder websites using the request hostname to resolve the published website and tenant.
-- Start with a Next.js runtime so Puck's React renderer, server rendering, metadata and dynamic routing can be handled cleanly.
-- Use a wildcard AVIO preview domain for draft previews after the hosting plan and domain setup are approved.
-- Add customer custom domains to the runtime through Vercel's domain APIs, verify DNS, and wait for Vercel's domain/SSL status before marking the website live.
-- Do not deploy customer content as a new Vercel build for every Puck edit.
+**Customer website runtime — Cloudflare**
+- AVIO CLOUD remains the control plane; customer website hosting is separate from the portal deployment.
+- Each client website receives an independent GitHub repository and independently deployable Cloudflare target.
+- The client edits structured page data in Puck. AVIO validates it against the approved component schema and commits the approved website state to that client's repository on explicit Publish.
+- Cloudflare builds and deploys that repository. AVIO records commit and deployment identifiers and displays real status in the client portal.
+- Draft saving and publishing are separate operations. Queue and serialize deployments per site, coalesce rapid edits, use idempotency keys and preserve the last successful live deployment if a new build fails.
+- Custom domains are attached only after the Cloudflare custom-hostname model, quotas, pricing, DNS verification and SSL lifecycle have been proven.
 
-### 3.2 Two publishing modes
+### 3.2 Publishing modes
 
-**Mode A — AVIO Website Builder (Puck / shared runtime)**
-- One shared runtime deployment serves all builder websites.
-- Puck page data is structured JSON stored in Supabase, not source code committed to a per-client GitHub repository.
-- Each save creates a draft revision; publish creates an immutable published revision and switches the runtime to it.
-- GitHub versions the builder/runtime source, shared components, templates and release code.
-- Supabase stores tenant page content, settings, assets metadata, revisions, domain mappings and publish state.
-- Use server-side rendering and tenant isolation. Never trust a client-supplied tenant ID when the hostname can be resolved server-side.
+**Mode A — AVIO Website Studio (Puck + per-client repository)**
+- Puck is the editing engine, not the website host or deployment source of truth.
+- Supabase stores AVIO control-plane records: site ownership, drafts, immutable revisions, repository identifiers, domain mappings and deployment metadata.
+- The approved published revision is committed to the client's private GitHub repository. That repository is the version-controlled source for the deployed website.
+- Cloudflare builds and deploys the existing target for that client; edits do not provision a new target.
 
-**Mode B — Custom-coded AVIO Websites**
-- A client project can have a dedicated GitHub repository and Vercel project.
-- Git branches and pull requests provide code review and preview deployments.
-- Production deployments are explicit release actions; client portal shows deployment status and published URL.
-- This mode is for bespoke React/Next/Astro/static websites that need code-level freedom or isolation.
-- Do not force every Puck website into a dedicated repository or Vercel project.
+**Mode B — Bespoke custom-coded websites**
+- Custom-coded client sites also receive an individual GitHub repository and independently deployable Cloudflare target.
+- AVIO engineers retain code-level control, review changes and trigger explicit releases. Clients do not receive GitHub or Cloudflare access.
+- The same portal displays deployment status and support information; the visual editor can be omitted for sites that are not builder-managed.
 
-This hybrid approach gives AVIO a low-cost path for repeatable builder sites while retaining the existing GitHub-to-Vercel workflow for custom builds.
+This is the owner's selected architecture. It replaces the earlier shared-runtime/Vercel proposal.
 
 ## 4. Domain registration and management flow
 
@@ -70,7 +66,7 @@ This hybrid approach gives AVIO a low-cost path for repeatable builder sites whi
 6. Only after authoritative settlement does a server worker submit the HostAfrica registration request.
 7. The worker stores the registrar order/domain references, result, nameservers and renewal date; uncertain outcomes are reconciled with HostAfrica before retrying.
 8. The client sees the domain only as active after registrar confirmation.
-9. DNS connection to Vercel is a separate operation: add the domain to the correct Vercel runtime/project, present required DNS records, verify domain ownership, and confirm SSL issuance.
+9. DNS connection to the correct Cloudflare customer-site target is a separate operation. Present required DNS records, verify hostname ownership and confirm SSL issuance.
 10. Renewals, transfers, registrant contact changes, DNS edits and expiry notices are tracked independently from hosting and builder subscriptions.
 
 A paid invoice is not proof of successful registration. A registered domain is not proof that DNS is connected. A connected domain is not proof that a website is published.
@@ -108,7 +104,7 @@ Use additive, owner-scoped records. Proposed tables:
 
 Reuse existing `client_profiles`, `invoices`, `invoice_items`, `payments`, `service_packages`, `management_services`, `audit_logs` and `notifications` where their existing semantics fit. Do not overload `management_services.domain` as the domain registry.
 
-All exposed tables require RLS with client ownership predicates and admin policy boundaries. Provider credentials remain server-only in Vercel environment variables. Do not put registrar or Vercel tokens in Supabase rows or browser code.
+All exposed tables require RLS with client ownership predicates and admin policy boundaries. GitHub App, Cloudflare and registrar credentials remain server-only in the AVIO backend secret store. Do not put provider tokens in Supabase rows, client repositories or browser code.
 
 ## 7. Beta scope and non-goals
 
@@ -129,30 +125,28 @@ All exposed tables require RLS with client ownership predicates and admin policy
 - No customer website publication.
 - No Puck package integration until its dependency and lockfile can be installed and validated in CI.
 
-## 8. Vercel plan and commercial gate
+## 8. Cloudflare platform and commercial gate
 
-Vercel's Hobby plan is restricted to personal/non-commercial use. Commercial client hosting requires a Pro or Enterprise plan. The current Vercel project is on Hobby per the project baseline. The platform can be developed as source and a local beta prototype, but commercial client sites must not be launched on Hobby. The owner has previously deferred plan upgrades until launch; no upgrade is authorised by this task.
+Cloudflare is the selected hosting direction for customer websites. The existing AVIO CLOUD control-plane application remains on its current Vercel setup; this work does not move or redeploy that application.
 
-Before commercial beta:
-- Confirm Pro/Enterprise eligibility and the actual billing owner.
-- Review current Vercel for Platforms product requirements and pricing.
-- Create a separate runtime project, domain strategy and usage alerts.
-- Establish per-client cost allocation and margins.
-- Test domain verification and SSL issuance end-to-end.
+Before production provisioning, verify against current Cloudflare documentation and the actual AVIO account: Workers Builds support for repository-per-client provisioning; the selected Pages/Workers Static Assets deployment model; Worker/project/build/API/concurrency quotas; Cloudflare for SaaS custom-hostname eligibility and limits; SSL lifecycle; and pricing at 100, 500 and 1,000 sites. Model build usage, assets, requests, CPU, logs and per-client margins.
+
+Do not assume Workers for Platforms is a drop-in replacement for independent static-site builds. Verify its execution and deployment model before selecting it. No Cloudflare plan upgrade or paid add-on is authorised by this task.
 
 ## 9. Delivery phases
 
 1. **Foundation and UX beta:** client portal entry, domain storefront concept, Studio prototype, architecture and admin workflow specification.
 2. **Puck integration:** install Puck, AVIO component config, template system, page JSON storage, draft autosave and immutable revisions.
-3. **Website runtime:** separate multi-tenant runtime, tenant/hostname resolution, SSR, preview domains, published revision lookup and cache invalidation.
-4. **Domain integration:** HostAfrica API adapter, price/availability, order state machine, invoice/Paystack integration, registrar reconciliation and renewal jobs.
-5. **Vercel domain integration:** custom-domain creation, DNS instructions/verification, SSL status and production mapping.
-6. **Custom-code deployments:** GitHub repo/project provisioning, PR previews, manual production release and client-visible status.
-7. **Commercial launch:** Vercel plan and cost model approval, legal/domain terms, monitoring, support and controlled client onboarding.
+3. **Draft persistence:** owner-scoped website projects/pages/revisions, RLS, asset handling, autosave, immutable revisions and preview access; review migrations separately before applying.
+4. **GitHub orchestration:** least-privilege GitHub App, private repository provisioning, validated content commits, commit history and safe rollback.
+5. **Cloudflare deployment adapter:** prove repository-to-build-to-deployment on a non-customer test site; add queueing, per-site serialization, retries, idempotency, status reconciliation and last-good deployment protection.
+6. **Domain integration:** HostAfrica API adapter, price/availability, order state machine, invoice/Paystack integration, registrar reconciliation and renewal jobs.
+7. **Cloudflare custom domains:** custom-hostname creation, DNS verification, SSL status and production mapping.
+8. **Admin operations and commercial launch:** site inventory, deployment logs, usage/cost alerts, support and controlled client onboarding after quotas and unit economics are proven.
 
 ## 10. Security, reliability and release gates
 
-- All registrar and Vercel actions execute server-side.
+- All registrar, GitHub and Cloudflare actions execute server-side.
 - Use idempotency keys and explicit operation states for registration/renewal/transfer.
 - Verify invoice settlement server-side before domain registration.
 - Reconcile provider outcomes after timeouts; never blindly retry an uncertain registrar order.
@@ -162,7 +156,7 @@ Before commercial beta:
 - Maintain draft and published revisions separately; support rollback to a prior published revision.
 - Publish only after the domain is verified and the target revision passes validation.
 - Record domain, DNS, publish, deployment and billing events in an auditable history.
-- Keep all Vercel auto-deploy controls unchanged. No production deployment or database migration is included in the beta foundation.
+- Keep AVIO CLOUD's Vercel auto-deploy controls unchanged. No customer Cloudflare deployment or production database migration is included in the UI beta.
 
 ## 11. Acceptance criteria for this foundation
 
@@ -173,3 +167,12 @@ Before commercial beta:
 - Publish is disabled and the interface clearly states that edits are temporary and not persisted.
 - Existing client website/service views and portal navigation continue to work.
 - No production data, schema, credentials, provider settings, payments, customer communications or deployments are changed.
+
+
+## 12. Owner decision update — 25 November 2026
+
+The initial shared-runtime/Vercel recommendation is superseded. The owner selected an independent private GitHub repository and independently deployable Cloudflare target for each client website. Clients interact only with AVIO CLOUD.
+
+Client journey: open Website in the client portal; edit approved AVIO components in Puck; save a draft/revision in AVIO; explicitly Publish; AVIO validates and commits the approved site state to that client's repository; Cloudflare builds/deploys; AVIO records the actual provider state and shows it in the portal. Failed builds must leave the last successful deployment live. Rollback selects a known-good revision.
+
+The current AVIO CLOUD package manifest does not include Puck. The upstream Puck GitHub repository being available does not mean it is integrated. Confirm the package manager and regenerate the correct lockfile through the normal install workflow; never hand-edit lockfiles. No Puck install, database migration, repository provisioning, Cloudflare target, custom hostname, DNS write or provider secret is included in this UI milestone.
