@@ -60,8 +60,9 @@ export function registerWebsiteBuilderRoutes(
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable. No local fallback was used.');
       let query = supabase.from('website_sites').select('*, client_profiles(business_name, email)');
       if (!isAdmin(_req)) {
-        if (!isClient(_req) || !_req.clientUser?.id) return fail(res, 403, 'Client website access is required.');
-        query = query.eq('client_id', _req.clientUser.id);
+        const ownerId = clientProfileId(_req);
+        if (!isClient(_req) || !ownerId) return fail(res, 403, 'Client website access is required.');
+        query = query.eq('client_id', ownerId);
       }
       const { data, error } = await query.order('updated_at', { ascending: false });
       if (error) throw error;
