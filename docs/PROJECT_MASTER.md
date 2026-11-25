@@ -2040,23 +2040,23 @@ The three active package names/prices match the owner's 21 November 2026 approva
 
 - Vercel Hobby configuration uses one daily cron at 06:00 UTC (08:00 SAST) at /api/cron/run-daily-operations. It combines renewal billing, email outbox, direct-order fulfillment and follow-up automation to stay within the current cron allowance.
 - Billing collection and retries are therefore processed once per day, not continuously. The email outbox batch is 10 per run. Monitor function duration and outbox backlog; higher volume or more frequent billing requires a separately approved scheduler/plan change.
-- The cron change is in source only and will not run until an explicitly approved production deployment. Git auto-deploy remains disabled.
+- The daily cron configuration is deployed in Vercel; the first scheduled production execution has not yet been observed. Git auto-deploy remains disabled.
 
 ### Validation and remaining gates
 
 - Regression tests cover renewal date arithmetic, retry intervals, encrypted token round-trip, mocked Paystack charge authorization and deactivation endpoints, service-linked invoice constraints, client consent UI, idempotent settlement wiring, RLS migration constraints and the single daily cron.
-- Exact-head CI #370 passed TypeScript validation, the full regression suite and production build on source head 8e7fe14fd9679f6dbf4ba607d19dc1dc9b15b11d. The earlier synthetic authorization-token fixture issue was corrected.
+- Final exact-head CI #375 passed TypeScript validation, the full regression suite and production build on source head dcd4c688d5b30d52cea1a24928956f0096431aa5. The earlier synthetic authorization-token fixture issue was corrected.
 - No real Paystack charge, refund, payout or live webhook was triggered. The gateway was tested with mocked HTTP responses only. No customer email was sent by this work.
 - Backup workflow run #164 validated workflow scripts; encrypted backup/restore was skipped. No backup was created, consistent with the owner's instruction to keep backups paused.
-- PR #66 remains open and unmerged. No Vercel deployment or production cron execution has occurred.
+- PR #66 was squash-merged as db20c2e8c5304cca60f6e75688b42957bf0e1747 and deployed as dpl_2GmfJgWer5dtoQoCmN1y6rmZW2Nh (READY). The first production cron execution has not yet been observed.
 
 ### Required acceptance before customer auto-billing is enabled
 
-1. Exact-head CI #370 has passed TypeScript, all regression tests and production build. Re-run CI if further source changes are made.
-2. Review both admin tabs, Finance invoice linking, client consent modal and client revoke flow in a browser preview after merge/preview is separately authorised.
+1. Final exact-head CI #375 passed TypeScript, all regression tests and production build on source head dcd4c688d5b30d52cea1a24928956f0096431aa5.
+2. Complete authenticated browser review of both admin tabs, Finance invoice linking, client consent modal and client revoke flow on the deployed production release.
 3. Run one controlled Paystack test-mode card payment with a reusable authorization. Verify consent capture, encrypted storage, provider deactivation, signed webhook settlement, invoice payment, attempt idempotency and next renewal date.
 4. Run controlled monthly, quarterly and annual test subscriptions and verify retry, partial-payment, price-change, refund/dispute and cancellation behaviour.
-5. Confirm production Vercel cron runs after an explicitly authorised deployment. Do not enable live customer auto-billing or deploy until the owner approves the release.
+5. Observe the first scheduled production cron run. Complete a controlled Paystack test-mode card transaction and full webhook/deactivation lifecycle before treating live auto-billing as fully verified; do not run a real charge during this acceptance work.
 
 ## 24. Latest production release — PR #66 (25 November 2026)
 
