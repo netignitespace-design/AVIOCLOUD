@@ -31,9 +31,9 @@ export function registerWebsiteBuilderRoutes(
   middleware: { requirePortalAuth: any; requireAdminAuth: any }
 ) {
   const { requirePortalAuth, requireAdminAuth } = middleware;
-  const adminOnly = [requirePortalAuth, requireAdminAuth] as const;
+  const authenticated = [requirePortalAuth] as const;
 
-  router.get('/website-builder/sites', ...adminOnly, async (_req: PortalRequest, res: Response) => {
+  router.get('/website-builder/sites', ...authenticated, async (_req: PortalRequest, res: Response) => {
     try {
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable. No local fallback was used.');
@@ -209,7 +209,7 @@ export function registerWebsiteBuilderRoutes(
       if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
-      const { data, error } = await supabase.from('website_page_revisions').select('id, page_id, revision, change_note, created_by, created_at')
+      const { data: pageOwner, error: ownerError } = await supabase.from('website_pages').select('site_id').eq('id', req.params.pageId).maybeSingle();\n      if (ownerError) throw ownerError;\n      if (!pageOwner) return fail(res, 404, 'Page not found.');\n      if (!(await canAccessSite(supabase, pageOwner.site_id, req))) return fail(res, 403, 'You do not have access to this website.');\n      const { data, error } = await supabase.from('website_page_revisions').select('id, page_id, revision, change_note, created_by, created_at')
         .eq('page_id', req.params.pageId).order('revision', { ascending: false }).limit(100);
       if (error) throw error;
       return res.status(200).json({ success: true, revisions: data || [] });
