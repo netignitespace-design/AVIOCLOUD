@@ -140,3 +140,17 @@ Acceptance checks: all portal routes show the correct page title/description; no
 
 
 **Validation record — 25 November 2026:** PR #68 head `0b79407616ef056dfb4daa6fb3baa0750049cd7d` passed GitHub Actions CI run #45529075099: dependency install, TypeScript validation, regression tests and production build. The backup workflow's PR validation run #45529075153 passed script/YAML checks; its encrypted backup and restore job was skipped, and no backup was created. No preview deployment or browser visual review was performed. PR #68 remains a draft pending visual acceptance; no merge or deployment was performed.
+
+
+## 12. Portal sidebar toggle refinement — 25 November 2026
+
+The owner reviewed the first collapsible-sidebar implementation and rejected the permanent toggle button inside the sidebar. The approved refinement is:
+
+- Move the desktop collapse/expand control into the topbar brand lockup, aligned with the sidebar's left edge.
+- Reveal a small chevron only while the brand area is hovered or keyboard-focused. Use a left-pointing chevron while expanded and a right-pointing chevron while collapsed.
+- Animate the topbar brand area and sidebar together between 15rem and 4.5rem widths.
+- Expanded brand: AVIOCLOUD wordmark and existing portal role badge. Collapsed brand: only the letter **A**, with the role badge hidden.
+- Preserve centered icon-only navigation, accessible labels/tooltips, hidden section captions, account footer, Graphite Glass styling, themes and mobile drawer behaviour.
+- Persist the collapsed/expanded preference in browser local storage, shared across the three portal layouts.
+
+Acceptance: hover and keyboard focus reveal the control; click toggles both widths in sync; the title/description region follows the brand width without overlap; collapsed logo displays only “A”; navigation remains accessible; preference survives route changes and reloads; mobile drawer is unchanged. No routes, auth, permissions, data, business logic, Supabase, payment, email, Vercel settings or deployment changes are in scope.
