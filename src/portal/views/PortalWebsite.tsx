@@ -91,6 +91,7 @@ export function PortalWebsite() {
   if (!hasAnyData) {
     return (
       <div className="flex flex-col gap-6">
+        <WebsitePlatformBetaCard />
         <Card padding="none">
           <EmptyState
             icon={<Server className="w-5 h-5" />}
@@ -114,6 +115,7 @@ export function PortalWebsite() {
 
   return (
     <div className="flex flex-col gap-7">
+      <WebsitePlatformBetaCard />
       {/* Operational Overview Notice */}
       <NoticeBanner
         tone="info"
@@ -388,6 +390,29 @@ export function PortalWebsite() {
       {/* Request Another Service */}
       <ServiceRequestPanel />
     </div>
+  );
+}
+
+function WebsitePlatformBetaCard() {
+  const { navigate } = useRouter();
+
+  return (
+    <Card padding="md" className="border-[var(--portal-accent)]/30">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-semibold text-[var(--portal-text)]">AVIO Website Platform</h2>
+            <Badge tone="info" size="sm">Beta preview</Badge>
+          </div>
+          <p className="text-xs text-[var(--portal-text-secondary)]">
+            Explore the planned domain store, hosting overview and visual website builder.
+          </p>
+        </div>
+        <Button variant="primary" size="sm" onClick={() => navigate('/portal/website/platform')}>
+          Explore platform
+        </Button>
+      </div>
+    </Card>
   );
 }
 
