@@ -30,6 +30,9 @@ function storageFailure(res: Response, context: string, error: any, fallback: st
 function isObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
+function jsonByteLength(value: unknown): number {
+  return Buffer.byteLength(JSON.stringify(value), 'utf8');
+}
 function actorId(req: PortalRequest): string | null {
   const id = req.clientUser?.authUserId;
   return id && UUID_RE.test(id) ? id : null;
@@ -111,7 +114,7 @@ export function registerWebsiteBuilderRoutes(
       if (siteError) throw siteError;
 
       const homepageData = isObject(body.homepageData) ? body.homepageData : { root: { props: {} }, content: [] };
-      if (JSON.stringify(homepageData).length > MAX_PAGE_BYTES) {
+      if (jsonByteLength(homepageData) > MAX_PAGE_BYTES) {
         await supabase.from('website_sites').delete().eq('id', site.id);
         return fail(res, 413, 'The initial page content is too large.');
       }
@@ -166,7 +169,7 @@ export function registerWebsiteBuilderRoutes(
       const slug = typeof body.slug === 'string' ? body.slug.trim().toLowerCase() : '';
       const data = isObject(body.data) ? body.data : { root: { props: {} }, content: [] };
       if (!actor) return fail(res, 401, 'Your administrator identity could not be verified.');
-      if (!title || title.length > 160 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || JSON.stringify(data).length > MAX_PAGE_BYTES) {
+      if (!title || title.length > 160 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || jsonByteLength(data) > MAX_PAGE_BYTES) {
         return fail(res, 400, 'Enter a valid page title, URL slug and page document.');
       }
       const { data: site, error: siteError } = await supabase.from('website_sites').select('id').eq('id', req.params.siteId).maybeSingle();
@@ -222,7 +225,7 @@ export function registerWebsiteBuilderRoutes(
       const expectedRevision = Number(body.expectedRevision);
       const data = body.data;
       if (!actor) return fail(res, 401, 'Your administrator identity could not be verified.');
-      if (!Number.isInteger(expectedRevision) || expectedRevision < 1 || !isObject(data) || JSON.stringify(data).length > MAX_PAGE_BYTES) {
+      if (!Number.isInteger(expectedRevision) || expectedRevision < 1 || !isObject(data) || jsonByteLength(data) > MAX_PAGE_BYTES) {
         return fail(res, 400, 'The page document or revision number is invalid.');
       }
       const { data: saved, error } = await supabase.rpc('save_website_page_revision', {
