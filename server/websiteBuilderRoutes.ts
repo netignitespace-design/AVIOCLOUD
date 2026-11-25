@@ -26,7 +26,10 @@ function actorId(req: PortalRequest): string | null {
   const id = req.clientUser?.authUserId;
   return id && UUID_RE.test(id) ? id : null;
 }
-function clientProfileId(req: PortalRequest): string | null {\n  return req.clientUser?.clientId || req.clientUser?.id || null;\n}\nfunction getDb() {
+function clientProfileId(req: PortalRequest): string | null {
+  return req.clientUser?.clientId || req.clientUser?.id || null;
+}
+function getDb() {
   return getSupabaseAdmin();
 }
 function isAdmin(req: PortalRequest): boolean {
