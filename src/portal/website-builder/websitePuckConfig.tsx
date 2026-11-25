@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { FieldGroup, type Config } from '@puckeditor/core';
+import { FieldGroup, FieldLabel, type Config } from '@puckeditor/core';
 
 type HeroProps = {
   eyebrow: string;
@@ -67,14 +67,32 @@ function FooterWidget(props: any) {
   );
 }
 
+const colorField = (label: string) => ({
+  type: 'custom' as const,
+  label,
+  render: ({ name, value, onChange }: { name: string; value: unknown; onChange: (nextValue: string) => void }) => {
+    const textValue = typeof value === 'string' ? value : '';
+    const pickerValue = /^#[0-9a-fA-F]{6}$/.test(textValue) ? textValue : '#ffffff';
+    return (
+      <div className="avio-color-field">
+        <FieldLabel label={label} htmlFor={name + '-text'} />
+        <div className="avio-color-field__controls">
+          <input aria-label={label + ' picker'} type="color" value={pickerValue} onChange={(event) => onChange(event.currentTarget.value)} />
+          <input id={name + '-text'} type="text" value={textValue} placeholder="#ffffff or CSS colour" onChange={(event) => onChange(event.currentTarget.value)} />
+        </div>
+      </div>
+    );
+  },
+});
+
 export const websitePuckConfig: Config = {
   root: {
     fields: {
       pageTitle: { type: 'text', label: 'Page title' },
       seoDescription: { type: 'textarea', label: 'SEO description' },
-      pageBackground: { type: 'text', label: 'Page background' },
-      pageTextColor: { type: 'text', label: 'Default text colour' },
-      pageLinkColor: { type: 'text', label: 'Link colour' },
+      pageBackground: colorField('Page background'),
+      pageTextColor: colorField('Default text colour'),
+      pageLinkColor: colorField('Link colour'),
       pageFont: { type: 'select', label: 'Typography', options: [{ label: 'Modern sans', value: 'Inter, ui-sans-serif, system-ui, sans-serif' }, { label: 'Classic sans', value: 'Arial, Helvetica, sans-serif' }, { label: 'Editorial serif', value: 'Georgia, serif' }] },
       pageContentWidth: { type: 'select', label: 'Content width', options: [{ label: 'Full width', value: '100%' }, { label: 'Wide', value: '1440px' }, { label: 'Standard', value: '1200px' }, { label: 'Narrow', value: '960px' }] },
     },
@@ -431,13 +449,13 @@ export const websitePuckConfig: Config = {
  * This is stored in the Puck document, so drafts and revisions preserve it.
  */
 const avioDesignFields = {
-  avioBackgroundColor: { type: 'text' as const, label: 'Background colour' },
-  avioTextColor: { type: 'text' as const, label: 'Text colour' },
+  avioBackgroundColor: colorField('Background colour'),
+  avioTextColor: colorField('Text colour'),
   avioPaddingTop: { type: 'number' as const, label: 'Top spacing (px)', min: 0, max: 240 },
   avioPaddingBottom: { type: 'number' as const, label: 'Bottom spacing (px)', min: 0, max: 240 },
   avioPaddingInline: { type: 'number' as const, label: 'Side spacing (px)', min: 0, max: 120 },
   avioBorderRadius: { type: 'number' as const, label: 'Corner radius (px)', min: 0, max: 64 },
-  avioBorderColor: { type: 'text' as const, label: 'Border colour' },
+  avioBorderColor: colorField('Border colour'),
   avioBorderWidth: { type: 'number' as const, label: 'Border width (px)', min: 0, max: 12 },
   avioAnchorId: { type: 'text' as const, label: 'HTML anchor ID' },
   avioCustomClass: { type: 'text' as const, label: 'Custom CSS class' },
