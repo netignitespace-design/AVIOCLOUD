@@ -9,6 +9,11 @@ import { Badge, Button, PortalLoadingScreen } from '../../components/portal-ui';
 import { initialWebsiteData, websitePuckConfig } from '../website-builder/websitePuckConfig';
 import './website-studio.css';
 
+const PuckEditor = lazy(async () => {
+  const module = await import('@puckeditor/core');
+  return { default: module.Puck };
+});
+
 const usePuck = createUsePuck();
 
 type StudioTab = 'add' | 'layers' | 'pages' | 'assets';
