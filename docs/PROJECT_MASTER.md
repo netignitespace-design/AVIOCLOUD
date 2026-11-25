@@ -2258,3 +2258,44 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 - PR remains a draft. No Vercel preview was requested or created because the current plan is Hobby, commercial hosting is restricted, and the project’s existing manual deployment controls remain in force.
 - No browser visual acceptance has been performed. The UI is implemented in source but not yet previewed in a browser.
 - No Supabase schema/data/RLS/auth/storage change, provider credential, HostAfrica request, Paystack transaction, customer email/invitation, DNS action, Vercel project/domain/setting change or deployment occurred.
+
+
+## 28. Website platform architecture decision and implementation update — 25 November 2026
+
+**Workstream:** WEB-01 — AVIO Website Studio and customer website hosting  
+**Implementation branch:** `feat/website-platform-beta-foundation`  
+**Current PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/72  
+**Scope:** Client portal UI and architecture documentation only.
+
+### Owner-selected architecture (supersedes earlier Vercel/shared-runtime proposal)
+
+- Keep AVIO CLOUD as the control plane: existing client/admin portals, authentication, CRM, billing, support and provider orchestration.
+- Use Puck as the embedded visual editing engine, wrapped in AVIO's own components, templates and client experience.
+- Each client website receives its own private GitHub repository and independently deployable Cloudflare target.
+- Save creates a draft/revision in AVIO. Explicit Publish validates and commits the approved site state to that client's repository.
+- Cloudflare builds and deploys that repository. AVIO records commit/deployment identifiers and displays real status in the client portal.
+- Clients never need GitHub or Cloudflare accounts. AVIO owns the integration and support experience.
+- A failed deployment must not replace the last successful live deployment. Rollback must select a known-good revision.
+- Cloudflare project/Worker/build/hostname quotas and unit costs must be tested before scaling; do not assume Workers for Platforms is equivalent to independent static-site builds.
+
+### Current implementation in PR #72
+
+- Refined the Website Platform workspace into Overview, Website Builder, Domains and Hosting areas.
+- The overview explains the intended save → GitHub version → Cloudflare build/deploy flow and labels integrations as pending.
+- Refined Website Studio into a three-column workspace: pages/sections and approved components, responsive website canvas, and selected-element properties.
+- Added local-only section add/select/edit/remove interactions and desktop/mobile canvas controls.
+- Save draft and Publish remain disabled; no changes persist and no GitHub or Cloudflare action is triggered.
+- Existing client portal routes, authentication, website/service APIs and data structures remain unchanged.
+- Updated `docs/WEBSITE_PLATFORM_BETA_PLAN.md` to replace the earlier Vercel/shared-runtime proposal with the selected Cloudflare/per-client-repository architecture.
+
+### Verified package baseline
+
+- The current AVIO CLOUD `package.json` does not include `@puckeditor/core`. The upstream Puck GitHub repository exists, but Puck is not yet installed or integrated into this application.
+- Confirm the actual package manager and lockfile workflow before installing dependencies. Do not hand-edit lockfiles.
+
+### Boundaries and remaining work
+
+- This update does not install Puck, persist editor content, provision repositories, configure Cloudflare, connect HostAfrica, change DNS, apply Supabase migrations or modify provider credentials.
+- No production deployment, merge, backup, payment, customer email or Vercel setting change is authorised.
+- Next steps: confirm package manager and Puck compatibility; implement real Puck config; design and review website project/page/revision schema; implement draft persistence and RLS; provision repositories through a least-privilege GitHub App; prove Cloudflare deployment on a non-customer test site; validate custom-domain quotas and unit costs.
+- PR #72 remains a draft pending exact-head CI and owner visual review.
