@@ -327,7 +327,7 @@ export function PortalSupport() {
                     }}
                     className={cn(
                       'relative w-full text-left px-4 py-3.5 flex flex-col gap-1.5 transition-colors cursor-pointer',
-                      'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#FF5A1F]',
+                      'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--portal-accent)]',
                       isSelected
                         ? 'bg-[var(--portal-surface-subtle)]'
                         : 'hover:bg-[var(--portal-surface-hover)]/50'
@@ -335,7 +335,7 @@ export function PortalSupport() {
                   >
                     {isSelected && (
                       <span
-                        className="absolute left-0 top-2 bottom-2 w-[2.5px] rounded-r bg-[#FF5A1F]"
+                        className="absolute left-0 top-2 bottom-2 w-[2.5px] rounded-r bg-[var(--portal-accent)]"
                         aria-hidden="true"
                       />
                     )}

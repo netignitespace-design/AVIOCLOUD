@@ -159,7 +159,7 @@ export function RecordEftModal({ invoice, onClose, onSuccess }: RecordEftModalPr
               className={cn(
                 'p-3 rounded-lg border text-left flex flex-col gap-0.5 transition-colors cursor-pointer',
                 paymentType === 'full'
-                  ? 'border-[#FF5A1F] bg-[var(--portal-accent-soft)] text-[var(--portal-text)] font-semibold'
+                  ? 'border-[var(--portal-accent)] bg-[var(--portal-accent-soft)] text-[var(--portal-text)] font-semibold'
                   : 'border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] text-[var(--portal-text-secondary)] hover:border-[var(--portal-border-strong)]'
               )}
             >
@@ -175,7 +175,7 @@ export function RecordEftModal({ invoice, onClose, onSuccess }: RecordEftModalPr
               className={cn(
                 'p-3 rounded-lg border text-left flex flex-col gap-0.5 transition-colors cursor-pointer',
                 paymentType === 'partial'
-                  ? 'border-[#FF5A1F] bg-[var(--portal-accent-soft)] text-[var(--portal-text)] font-semibold'
+                  ? 'border-[var(--portal-accent)] bg-[var(--portal-accent-soft)] text-[var(--portal-text)] font-semibold'
                   : 'border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] text-[var(--portal-text-secondary)] hover:border-[var(--portal-border-strong)]'
               )}
             >

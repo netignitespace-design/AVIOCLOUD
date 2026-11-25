@@ -357,7 +357,7 @@ export function AdminSettingsHub() {
                     type="checkbox"
                     checked={vatEnabled}
                     onChange={(e) => setVatEnabled(e.target.checked)}
-                    className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
+                    className="w-4 h-4 cursor-pointer accent-[var(--portal-accent)]"
                   />
                 </label>
 
@@ -620,7 +620,7 @@ export function AdminSettingsHub() {
                   type="checkbox"
                   checked={notifyNewLeads}
                   onChange={(e) => setNotifyNewLeads(e.target.checked)}
-                  className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
+                  className="w-4 h-4 cursor-pointer accent-[var(--portal-accent)]"
                 />
               </label>
 
@@ -637,7 +637,7 @@ export function AdminSettingsHub() {
                   type="checkbox"
                   checked={notifyInvoices}
                   onChange={(e) => setNotifyInvoices(e.target.checked)}
-                  className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
+                  className="w-4 h-4 cursor-pointer accent-[var(--portal-accent)]"
                 />
               </label>
 
@@ -652,7 +652,7 @@ export function AdminSettingsHub() {
                   type="checkbox"
                   checked={notifyTickets}
                   onChange={(e) => setNotifyTickets(e.target.checked)}
-                  className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
+                  className="w-4 h-4 cursor-pointer accent-[var(--portal-accent)]"
                 />
               </label>
 
@@ -669,7 +669,7 @@ export function AdminSettingsHub() {
                   type="checkbox"
                   checked={notifyAffiliates}
                   onChange={(e) => setNotifyAffiliates(e.target.checked)}
-                  className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
+                  className="w-4 h-4 cursor-pointer accent-[var(--portal-accent)]"
                 />
               </label>
             </div>
@@ -726,7 +726,7 @@ export function AdminSettingsHub() {
                   type="checkbox"
                   checked={twoFactorRequired}
                   onChange={(e) => setTwoFactorRequired(e.target.checked)}
-                  className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
+                  className="w-4 h-4 cursor-pointer accent-[var(--portal-accent)]"
                 />
               </label>
 
@@ -741,7 +741,7 @@ export function AdminSettingsHub() {
                   type="checkbox"
                   checked={ipRestrictionEnabled}
                   onChange={(e) => setIpRestrictionEnabled(e.target.checked)}
-                  className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
+                  className="w-4 h-4 cursor-pointer accent-[var(--portal-accent)]"
                 />
               </label>
 

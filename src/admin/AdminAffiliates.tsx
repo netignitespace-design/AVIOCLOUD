@@ -1822,7 +1822,7 @@ export function AdminAffiliates() {
                         className={cn(
                           'w-full text-left p-3 rounded-lg border text-xs flex items-center justify-between cursor-pointer transition-colors',
                           isSelected
-                            ? 'bg-[var(--portal-surface-subtle)] border-[var(--portal-border-strong)] border-l-2 border-l-[#FF5A1F]'
+                            ? 'bg-[var(--portal-surface-subtle)] border-[var(--portal-border-strong)] border-l-2 border-l-[var(--portal-accent)]'
                             : 'bg-[var(--portal-surface)] border-[var(--portal-border)] hover:bg-[var(--portal-surface-hover)]/45'
                         )}
                       >
@@ -1962,7 +1962,7 @@ export function AdminAffiliates() {
                     onChange={(e) =>
                       setSettings({ ...settings, programmeEnabled: e.target.checked })
                     }
-                    className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
+                    className="w-4 h-4 cursor-pointer accent-[var(--portal-accent)]"
                   />
                 </label>
 

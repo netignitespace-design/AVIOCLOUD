@@ -1140,7 +1140,7 @@ export function AdminServicePricing() {
               type="checkbox"
               checked={formState.isActive}
               onChange={(e) => setFormState((p) => ({ ...p, isActive: e.target.checked }))}
-              className="w-4 h-4 cursor-pointer accent-[#FF5A1F]"
+              className="w-4 h-4 cursor-pointer accent-[var(--portal-accent)]"
             />
             <span className="font-medium">
               Active — make this package selectable on public pages, onboarding checkout, and invoice builders

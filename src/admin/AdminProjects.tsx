@@ -333,7 +333,7 @@ export function AdminProjects() {
                 padding="md"
                 className={cn(
                   'flex flex-col gap-4',
-                  isHighlighted && 'border-[#FF5A1F]/60 ring-1 ring-[#FF5A1F]/25'
+                  isHighlighted && 'border-[var(--portal-accent)]/60 ring-1 ring-[var(--portal-accent-soft)]'
                 )}
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-[var(--portal-border)]">

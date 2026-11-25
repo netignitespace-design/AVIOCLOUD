@@ -1293,7 +1293,7 @@ export function AdminBilling() {
                   type="checkbox"
                   checked={reversalReopenInvoice}
                   onChange={(e) => setReversalReopenInvoice(e.target.checked)}
-                  className="mt-0.5 accent-[#FF5A1F]"
+                  className="mt-0.5 accent-[var(--portal-accent)]"
                 />
                 <span className="text-[11px] leading-relaxed">
                   Reopen invoice balance for a replacement payment instead of closing invoice as Refunded (recommended: leave unchecked and use Reissue Replacement Invoice for a clean audit trail).

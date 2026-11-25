@@ -272,7 +272,7 @@ export function AdminFollowups() {
           setActiveView(targetView);
           setPage(1);
         }}
-        className={cn(isSelected && 'border-[#FF5A1F] ring-1 ring-[#FF5A1F]/25')}
+        className={cn(isSelected && 'border-[var(--portal-accent)] ring-1 ring-[var(--portal-accent-soft)]')}
       />
     );
   };

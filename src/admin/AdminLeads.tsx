@@ -466,7 +466,7 @@ export function AdminLeads() {
               type="checkbox"
               checked={showLostLeads}
               onChange={(e) => setShowLostLeads(e.target.checked)}
-              className="accent-[#FF5A1F] rounded cursor-pointer"
+              className="accent-[var(--portal-accent)] rounded cursor-pointer"
             />
             <span>Show Lost</span>
           </label>
@@ -609,7 +609,7 @@ export function AdminLeads() {
             >
               <span>Filters</span>
               {activeFilterCount > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.5 rounded-sm bg-[#FF5A1F] text-white text-[10px] font-mono font-bold tabular-nums leading-none">
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-sm bg-[var(--portal-accent)] text-white text-[10px] font-mono font-bold tabular-nums leading-none">
                   {activeFilterCount}
                 </span>
               )}
@@ -844,7 +844,7 @@ export function AdminLeads() {
                       stage.columnAccentClass,
                       stage.value === mobileStage ? 'flex' : 'hidden md:flex',
                       isDropTarget
-                        ? 'border-[#FF5A1F] bg-[var(--portal-accent-soft)]'
+                        ? 'border-[var(--portal-accent)] bg-[var(--portal-accent-soft)]'
                         : 'bg-[var(--portal-surface-subtle)] border-[var(--portal-border)]'
                     )}
                   >
@@ -999,7 +999,7 @@ export function AdminLeads() {
                                       e.target.value as CanonicalPipelineStage
                                     )
                                   }
-                                  className="w-full px-2 py-1 rounded-md border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] text-[var(--portal-text-secondary)] text-[11px] font-medium cursor-pointer focus:outline-none focus:border-[#FF5A1F]"
+                                  className="w-full px-2 py-1 rounded-md border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] text-[var(--portal-text-secondary)] text-[11px] font-medium cursor-pointer focus:outline-none focus:border-[var(--portal-accent)]"
                                 >
                                   {CANONICAL_PIPELINE_STAGES.map((opt) => (
                                     <option key={opt.value} value={opt.value}>
