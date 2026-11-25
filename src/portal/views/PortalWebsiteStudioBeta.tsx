@@ -7,6 +7,7 @@ import {
 import { useRouter } from '../../router/RouterContext';
 import { Badge, Button, PortalLoadingScreen } from '../../components/portal-ui';
 import { initialWebsiteData, websitePuckConfig } from '../website-builder/websitePuckConfig';
+import { supabase } from '../../lib/supabase';
 import './website-studio.css';
 
 const usePuck = createUsePuck();
@@ -146,9 +147,143 @@ function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puc
   );
 }
 
+async function websiteBuilderRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (!supabase) throw new Error('Your AVIO account connection is unavailable. Please sign in again.');
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session?.access_token) throw new Error('Your session has expired. Sign in again to continue.');
+  const response = await fetch('/api/portal' + path, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + data.session.access_token,
+      ...(options.headers || {}),
+    },
+  });
+  const result = await response.json();
+  if (!response.ok || !result?.success) throw new Error(result?.error || 'Website Studio request failed.');
+  return result as T;
+}
+
 export function PortalWebsiteStudioBeta() {
   const { navigate } = useRouter();
   const [hasChanges, setHasChanges] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [site, setSite] = useState<any>(null);
+  const [page, setPage] = useState<any>(null);
+  const [editorData, setEditorData] = useState<any>(initialWebsiteData);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [saveMessage, setSaveMessage] = useState('Loading website workspace');
+
+  React.useEffect(() => {
+    let active = true;
+    const loadWorkspace = async () => {
+      try {
+        const result = await websiteBuilderRequest<{ sites: any[] }>('/website-builder/sites');
+        if (!active) return;
+        const selectedSite = result.sites?.[0] || null;
+        setSite(selectedSite);
+        if (!selectedSite) {
+          setSaveMessage('No website has been created yet');
+          return;
+        }
+        const pagesResult = await websiteBuilderRequest<{ pages: any[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
+        if (!active) return;
+        let selectedPage = pagesResult.pages?.find((item) => item.is_homepage) || pagesResult.pages?.[0] || null;
+        if (!selectedPage) {
+          const created = await websiteBuilderRequest<{ page: any }>('/website-builder/sites/' + selectedSite.id + '/pages', {
+            method: 'POST',
+            body: JSON.stringify({ title: 'Home', slug: 'home', data: initialWebsiteData }),
+          });
+          selectedPage = created.page;
+        } else {
+          const loaded = await websiteBuilderRequest<{ page: any }>('/website-builder/pages/' + selectedPage.id);
+          selectedPage = loaded.page;
+        }
+        if (!active) return;
+        setPage(selectedPage);
+        setEditorData(selectedPage.draft_data || initialWebsiteData);
+        setSaveMessage('All changes saved');
+      } catch (error: any) {
+        if (active) {
+          setErrorMessage(error?.message || 'Unable to load the website workspace.');
+          setSaveMessage('Connection issue');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadWorkspace();
+    return () => { active = false; };
+  }, []);
+
+  const createWebsite = async () => {
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      const created = await websiteBuilderRequest<{ site: any; page: any }>('/website-builder/sites', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'My Website', homepageData: initialWebsiteData }),
+      });
+      setSite(created.site);
+      setPage(created.page);
+      setEditorData(created.page.draft_data || initialWebsiteData);
+      setHasChanges(false);
+      setSaveMessage('Website created');
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Unable to create your website.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveDraft = async () => {
+    if (!page?.id || !hasChanges || saving) return;
+    setSaving(true);
+    setErrorMessage('');
+    setSaveMessage('Saving changes…');
+    try {
+      const result = await websiteBuilderRequest<{ page: any }>('/website-builder/pages/' + page.id, {
+        method: 'PUT',
+        body: JSON.stringify({
+          expectedRevision: page.revision,
+          data: editorData,
+          changeNote: 'Saved from AVIO Website Studio',
+        }),
+      });
+      setPage(result.page);
+      setHasChanges(false);
+      setSaveMessage('All changes saved');
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Unable to save your changes.');
+      setSaveMessage('Save failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <PortalLoadingScreen />;
+
+  if (!site || !page) {
+    return (
+      <section className="avio-website-studio" aria-label="AVIO Website Studio">
+        <header className="avio-studio-toolbar">
+          <div className="avio-studio-heading">
+            <Button variant="ghost" size="sm" leftIcon={<ArrowLeft className="h-4 w-4" />} onClick={() => navigate('/portal/website/platform')}>Exit editor</Button>
+            <span className="avio-studio-brand-mark" aria-hidden="true">A</span>
+            <div className="min-w-0"><div className="flex items-center gap-2"><h1>Website Studio</h1><Badge tone="warning" size="sm">Beta</Badge></div><p>Set up your website workspace</p></div>
+          </div>
+        </header>
+        <div className="avio-studio-empty-state">
+          <div className="avio-studio-empty-icon"><WandSparkles /></div>
+          <h2>Your website workspace is ready to be created.</h2>
+          <p>Start with a structured homepage, then add your own sections, images, services and content in the visual editor.</p>
+          {errorMessage && <p className="avio-studio-error" role="alert">{errorMessage}</p>}
+          <Button variant="primary" size="md" onClick={createWebsite} disabled={saving}>{saving ? 'Creating website…' : 'Create my website'}</Button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="avio-website-studio" aria-label="AVIO Website Studio">
@@ -156,16 +291,17 @@ export function PortalWebsiteStudioBeta() {
         <div className="avio-studio-heading">
           <Button variant="ghost" size="sm" leftIcon={<ArrowLeft className="h-4 w-4" />} onClick={() => navigate('/portal/website/platform')}>Exit editor</Button>
           <span className="avio-studio-brand-mark" aria-hidden="true">A</span>
-          <div className="min-w-0"><div className="flex items-center gap-2"><h1>Website Studio</h1><Badge tone="warning" size="sm">Beta</Badge></div><p>Build and edit your website</p></div>
+          <div className="min-w-0"><div className="flex items-center gap-2"><h1>Website Studio</h1><Badge tone="warning" size="sm">Beta</Badge></div><p>{site.name} · {page.title}</p></div>
         </div>
         <div className="avio-studio-actions">
-          <span className="avio-studio-save-state" aria-live="polite"><Cloud className="h-3.5 w-3.5" />{hasChanges ? 'Unsaved changes · local only' : 'All changes are local'}</span>
-          <Button variant="secondary" size="sm" disabled title="Draft storage is not connected yet"><Save className="mr-1.5 h-3.5 w-3.5" />Save</Button>
-          <Button variant="primary" size="sm" disabled title="Publishing will be enabled after the publishing workflow is ready"><UploadCloud className="mr-1.5 h-3.5 w-3.5" />Publish</Button>
+          <span className="avio-studio-save-state" aria-live="polite"><Cloud className="h-3.5 w-3.5" />{saving ? 'Saving…' : hasChanges ? 'Unsaved changes' : saveMessage}</span>
+          <Button variant="secondary" size="sm" disabled={!hasChanges || saving} onClick={saveDraft}><Save className="mr-1.5 h-3.5 w-3.5" />{saving ? 'Saving' : 'Save'}</Button>
+          <Button variant="primary" size="sm" disabled title="Publishing will be enabled after the deployment workflow is complete"><UploadCloud className="mr-1.5 h-3.5 w-3.5" />Publish</Button>
         </div>
       </header>
+      {errorMessage && <div className="avio-studio-error-banner" role="alert">{errorMessage}</div>}
       <div className="avio-studio-editor-frame">
-        <Puck config={websitePuckConfig} data={initialWebsiteData} onChange={() => setHasChanges(true)} headerTitle=" " height="100%" dnd={{ behavior: 'fluid', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
+        <Puck key={page.id} config={websitePuckConfig} data={editorData} onChange={(data) => { setEditorData(data); setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'fluid', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
           <StudioWorkspace Puck={Puck} />
         </Puck>
       </div>
