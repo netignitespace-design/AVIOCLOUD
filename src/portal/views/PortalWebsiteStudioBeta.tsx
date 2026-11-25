@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Puck, createUsePuck } from '@puckeditor/core';
 import {
-  ArrowLeft, ChevronDown, Cloud, Layers3, LibraryBig, PanelLeftClose,
+  ArrowLeft, ChevronDown, Cloud, Layers3, LibraryBig, PanelLeftClose, History,
   PanelRightClose, Plus, Save, UploadCloud, WandSparkles, Monitor, Tablet, Smartphone, Undo2, Redo2,
 } from 'lucide-react';
 import { useRouter } from '../../router/RouterContext';
@@ -12,10 +12,10 @@ import './website-studio.css';
 
 const usePuck = createUsePuck();
 
-type StudioTab = 'add' | 'layers' | 'pages' | 'assets';
+type StudioTab = 'add' | 'layers' | 'pages' | 'assets' | 'history';
 type InspectorTab = 'content' | 'style' | 'advanced';
 
-function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, onCreatePage }: { Puck: typeof import('@puckeditor/core').Puck; pageTitle: string; pages: any[]; currentPageId: string; onSelectPage: (pageId: string) => void; onCreatePage: (title: string) => void }) {
+function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, onCreatePage, revisions, onLoadHistory, onRestoreRevision, loadingHistory, canRestoreHistory }: { Puck: typeof import('@puckeditor/core').Puck; pageTitle: string; pages: any[]; currentPageId: string; onSelectPage: (pageId: string) => void; onCreatePage: (title: string) => void; revisions: any[]; onLoadHistory: () => void; onRestoreRevision: (revision: number) => void; loadingHistory: boolean; canRestoreHistory: boolean }) {
   const [activeTab, setActiveTab] = useState<StudioTab>('add');
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('content');
   const [leftOpen, setLeftOpen] = useState(true);
@@ -35,7 +35,7 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
     { id: 'add', label: 'Add', icon: <Plus /> },
     { id: 'layers', label: 'Layers', icon: <Layers3 /> },
     { id: 'pages', label: 'Pages', icon: <LibraryBig /> },
-    { id: 'assets', label: 'Assets', icon: <WandSparkles /> },
+    { id: 'assets', label: 'Assets', icon: <WandSparkles /> },\n    { id: 'history', label: 'History', icon: <History /> },
   ];
 
   return (
@@ -96,6 +96,24 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
                 <h3>Media library</h3>
                 <p>Images and files will appear here when the AVIO asset library is connected. For now, use the media fields in the inspector where available.</p>
                 <span className="avio-feature-state">ASSET LIBRARY NOT CONNECTED</span>
+              </div>
+            )}
+            {activeTab === 'history' && (
+              <div className="avio-history-panel">
+                <p className="avio-panel-description">Saved versions of this page. Restore a previous version if you need to undo an earlier save.</p>
+                <button type="button" className="avio-history-refresh" onClick={onLoadHistory} disabled={loadingHistory}>{loadingHistory ? 'Loading history…' : 'Refresh history'}</button>
+                {!canRestoreHistory && <p className="avio-history-notice">Save or discard your current edits before restoring an older version.</p>}
+                {revisions.length === 0 && !loadingHistory ? <div className="avio-history-empty">No saved versions found yet.</div> : (
+                  <div className="avio-revision-list">
+                    {revisions.map((revision) => (
+                      <article key={revision.id || revision.revision} className="avio-revision-item">
+                        <div className="avio-revision-meta"><strong>Version {revision.revision}</strong><time>{revision.created_at ? new Date(revision.created_at).toLocaleString() : 'Saved version'}</time></div>
+                        <p>{revision.change_note || 'Page update'}</p>
+                        <button type="button" onClick={() => onRestoreRevision(Number(revision.revision))} disabled={!canRestoreHistory || loadingHistory}>Restore this version</button>
+                      </article>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -185,7 +203,7 @@ export function PortalWebsiteStudioBeta() {
   const [page, setPage] = useState<any>(null);
   const [editorData, setEditorData] = useState<any>(initialWebsiteData);
   const [errorMessage, setErrorMessage] = useState('');
-  const [saveMessage, setSaveMessage] = useState('Loading website workspace');
+  const [saveMessage, setSaveMessage] = useState('Loading website workspace');\n  const [revisions, setRevisions] = useState<any[]>([]);\n  const [loadingHistory, setLoadingHistory] = useState(false);
 
   React.useEffect(() => {
     let active = true;
@@ -292,6 +310,41 @@ export function PortalWebsiteStudioBeta() {
     }
   };
 
+  const loadHistory = async () => {
+    if (!page?.id || loadingHistory) return;
+    setLoadingHistory(true);
+    try {
+      const result = await websiteBuilderRequest<{ revisions: any[] }>('/website-builder/pages/' + page.id + '/revisions');
+      setRevisions(result.revisions || []);
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Unable to load page history.');
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  const restoreRevision = async (revision: number) => {
+    if (!page?.id || hasChanges || saving || !Number.isInteger(revision) || revision < 1) return;
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      const result = await websiteBuilderRequest<{ page: any }>('/website-builder/pages/' + page.id + '/restore/' + revision, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setPage(result.page);
+      setEditorData(result.page.draft_data || initialWebsiteData);
+      setHasChanges(false);
+      setSaveMessage('Restored version ' + revision);
+      const historyResult = await websiteBuilderRequest<{ revisions: any[] }>('/website-builder/pages/' + page.id + '/revisions');
+      setRevisions(historyResult.revisions || []);
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Unable to restore this version.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const saveDraft = async () => {
     if (!page?.id || !hasChanges || saving) return;
     setSaving(true);
@@ -357,7 +410,7 @@ export function PortalWebsiteStudioBeta() {
       {errorMessage && <div className="avio-studio-error-banner" role="alert">{errorMessage}</div>}
       <div className="avio-studio-editor-frame">
         <Puck key={page.id} config={websitePuckConfig} data={editorData} onChange={(data) => { setEditorData(data); setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'fluid', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
-          <StudioWorkspace Puck={Puck} pageTitle={page.title} pages={pages} currentPageId={page.id} onSelectPage={selectPage} onCreatePage={createPage} />
+          <StudioWorkspace Puck={Puck} pageTitle={page.title} pages={pages} currentPageId={page.id} onSelectPage={selectPage} onCreatePage={createPage} revisions={revisions} onLoadHistory={loadHistory} onRestoreRevision={restoreRevision} loadingHistory={loadingHistory} canRestoreHistory={!hasChanges && !saving} />
         </Puck>
       </div>
     </section>
