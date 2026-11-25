@@ -10,6 +10,8 @@ const PortalProjects = lazy(() => import('./views/PortalProjects').then((module)
 const PortalSupport = lazy(() => import('./views/PortalSupport').then((module) => ({ default: module.PortalSupport })));
 const PortalServices = lazy(() => import('./views/PortalServices').then((module) => ({ default: module.PortalServices })));
 const PortalWebsite = lazy(() => import('./views/PortalWebsite').then((module) => ({ default: module.PortalWebsite })));
+const PortalWebsitePlatformBeta = lazy(() => import('./views/PortalWebsitePlatformBeta').then((module) => ({ default: module.PortalWebsitePlatformBeta })));
+const PortalWebsiteStudioBeta = lazy(() => import('./views/PortalWebsiteStudioBeta').then((module) => ({ default: module.PortalWebsiteStudioBeta })));
 const PortalBilling = lazy(() => import('./views/PortalBilling').then((module) => ({ default: module.PortalBilling })));
 const PortalSettings = lazy(() => import('./views/PortalSettings').then((module) => ({ default: module.PortalSettings })));
 
@@ -126,6 +128,30 @@ function PortalAppContent() {
         breadcrumb="Explore Services"
       >
         <PortalServices />
+      </PortalLayout>
+    );
+  }
+
+  if (path === '/portal/website/platform') {
+    return (
+      <PortalLayout
+        activeTab="website"
+        pageTitle="Websites & Domains"
+        pageSubtitle="Explore the AVIO CLOUD website platform beta."
+      >
+        <PortalWebsitePlatformBeta />
+      </PortalLayout>
+    );
+  }
+
+  if (path === '/portal/website/studio') {
+    return (
+      <PortalLayout
+        activeTab="website"
+        pageTitle="Website Studio"
+        pageSubtitle="Explore the visual website editing experience."
+      >
+        <PortalWebsiteStudioBeta />
       </PortalLayout>
     );
   }
