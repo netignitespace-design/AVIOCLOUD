@@ -7,7 +7,7 @@ import { getAvioComponent } from './registry';
 import { AvioSiteRenderer } from './AvioSiteRenderer';
 import { AvioPageRenderer } from './AvioPageRenderer';
 import { createAvioTemplateSubtree, getAvioTemplates, type AvioTemplateCategory } from './templates';
-import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest } from './site';
+import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validateAvioSiteManifest } from './site';
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from './document';
 import type { AvioAsset, AvioNode, AvioPageDocument, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
 import { validateAvioAsset, validateAvioAssetFile } from './assets';
