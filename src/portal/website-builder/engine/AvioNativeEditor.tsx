@@ -28,6 +28,7 @@ export type AvioNativeEditorProps = {
   onSelectPage?: (pageId: string) => void;
   onCreatePage?: (title: string) => void | Promise<void>;
   onExit?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
   initialSiteManifest?: AvioSiteManifest;
   onSave?: (document: AvioPageDocument, site: AvioSiteManifest) => Promise<void> | void;
   saving?: boolean;
@@ -115,6 +116,7 @@ export function AvioNativeEditor({
   onSelectPage,
   onCreatePage,
   onExit,
+  onDirtyChange,
   onSave,
   saving = false,
   saveStatus,
@@ -166,6 +168,7 @@ export function AvioNativeEditor({
 
   const currentHistory = historyRef.current!.getState();
   const isDirty = JSON.stringify({ document, siteManifest }) !== savedSnapshot;
+  React.useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
   const selectedNode = selectedId ? document.nodes[selectedId] : null;
   const selectedDefinition = selectedNode ? getAvioComponent(selectedNode.type) : undefined;
 
