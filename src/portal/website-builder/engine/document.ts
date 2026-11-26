@@ -145,12 +145,20 @@ export function validateAvioPageDocument(
     addIssue(issues, 'invalid_page_settings', '$.settings', 'Page settings must be a JSON object.');
   }
   try {
-    if (JSON.stringify(input).length > MAX_DOCUMENT_BYTES) {
-      addIssue(issues, 'document_too_large', '
+    const serialized = JSON.stringify(input);
+    if (typeof serialized !== 'string') {
+      addIssue(issues, 'non_serializable_document', '$', 'A page document must contain serializable JSON data.');
+    } else if (new TextEncoder().encode(serialized).length > MAX_DOCUMENT_BYTES) {
+      addIssue(issues, 'document_too_large', '$', 'A page document cannot exceed ' + MAX_DOCUMENT_BYTES + ' bytes.');
+    }
+  } catch {
+    addIssue(issues, 'non_serializable_document', '$', 'A page document must contain only serializable JSON data.');
+  }
+
+  if (!isRecord(input.nodes)) {
     addIssue(issues, 'invalid_nodes', '$.nodes', 'Nodes must be an object keyed by stable node IDs.');
     return { valid: false, issues };
   }
-
   const entries = Object.entries(input.nodes);
   if (entries.length === 0 || entries.length > MAX_NODES) {
     addIssue(issues, 'invalid_node_count', '$.nodes', `A page must contain between 1 and ${MAX_NODES} nodes.`);
