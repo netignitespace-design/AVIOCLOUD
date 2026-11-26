@@ -35,7 +35,7 @@ export const DEFAULT_AVIO_SITE_THEME: AvioSiteTheme = {
   },
 };
 
-const DANGEROUS_CSS = /[;{}<>\u0000-\u001f\u007f]|url\s*\(|expression\s*\(|javascript\s*:|@import|<\/style/i;{}<>\\\\\\u0000-\\u001f\\u007f]|url\s*\(|expression\s*\(|javascript\s*:|@import|<\/style/i;
+const DANGEROUS_CSS = /[;{}<>\u0000-\u001f\u007f]|url\s*\(|expression\s*\(|javascript\s*:|@import|<\/style/i;
 
 function safeToken(value: string | number): boolean {
   if (typeof value === 'number') return Number.isFinite(value) && value >= 0 && value <= 100000;
