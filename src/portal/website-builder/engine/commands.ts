@@ -52,7 +52,7 @@ function assertSafePathSegment(segment: string) {
 }
 
 function requireNode(document: AvioPageDocument, nodeId: string): AvioNode {
-  const node = document.nodes[nodeId];
+  const node = Object.prototype.hasOwnProperty.call(document.nodes, nodeId) ? document.nodes[nodeId] : undefined;
   if (!node) throw new AvioCommandError(`Node "${nodeId}" does not exist.`, 'node_not_found');
   return node;
 }
@@ -147,7 +147,7 @@ function applyOne(
 ): AvioCommandResult {
   switch (command.type) {
     case 'insert-node': {
-      if (document.nodes[command.node.id]) throw new AvioCommandError('A node with this ID already exists.', 'duplicate_node_id');
+      if (Object.prototype.hasOwnProperty.call(document.nodes, command.node.id)) throw new AvioCommandError('A node with this ID already exists.', 'duplicate_node_id');
       const parent = assertInsertTarget(document, command.parentId, command.slot, command.node);
       const children = parent.slots[command.slot] ?? [];
       assertIndex(command.index, children.length);
@@ -239,7 +239,7 @@ function applyOne(
       const children = parent.slots[command.slot] ?? [];
       assertIndex(command.index, children.length);
       for (const id of Object.keys(command.nodes)) {
-        if (document.nodes[id]) throw new AvioCommandError(`Node ID "${id}" is already in use.`, 'duplicate_node_id');
+        if (Object.prototype.hasOwnProperty.call(document.nodes, id)) throw new AvioCommandError(`Node ID "${id}" is already in use.`, 'duplicate_node_id');
       }
       const nextChildren = [...children];
       nextChildren.splice(command.index, 0, root.id);
