@@ -142,3 +142,18 @@ export type AvioSiteManifest = {
   globalParts: Partial<Record<AvioGlobalPartKind, AvioGlobalPart>>;
   settings: JsonObject;
 };
+
+
+export type AvioAsset = {
+  id: string;
+  siteId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  storageKey: string;
+  url: string;
+  altText: string;
+  width?: number;
+  height?: number;
+  createdAt?: string;
+};
