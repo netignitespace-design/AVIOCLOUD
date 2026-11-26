@@ -33,3 +33,5 @@
 .avio-native-button--primary{background:var(--avio-color-primary,#172438);color:var(--avio-color-on-primary,#ffffff)}
 .avio-native-button--secondary{background:var(--avio-color-surface,#edf2f7);color:var(--avio-color-text,#172438)}
 .avio-native-image-placeholder{background:var(--avio-color-surface,#edf0f4)}
+
+.avio-native-design-group{border-top:1px solid #edf0f4;padding-top:5px;margin-top:18px}.avio-native-design-group h3{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:#8a94a2;margin:13px 0 8px}
