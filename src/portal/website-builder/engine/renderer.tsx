@@ -50,7 +50,9 @@ function cssName(property: string) {
 
 function cssValue(property: AvioStyleProperty, value: AvioStyleValue) {
   if (typeof value === 'number') return UNIT_LESS.has(property) ? String(value) : value + 'px';
-  return value.trim();
+  const normalized = value.trim();
+  if (/[;{}<>\\\\\\u0000-\\u001f\\u007f]/.test(normalized) || /url\\s*\\(|expression\\s*\\(|javascript\\s*:|@import|<\\/style/i.test(normalized)) return 'initial';
+  return normalized;
 }
 
 function propStyles(node: AvioNode): AvioStyleProperties {
@@ -179,7 +181,7 @@ function renderNode(node: AvioNode, context: RenderContext): ReactNode {
     case 'PageRoot':
       return <main {...attributes} data-avio-page={context.document.pageId}>{children}</main>;
     case 'Section': {
-      const contentWidth = typeof props.contentWidth === 'string' ? props.contentWidth : '1200px';
+      const contentWidth = typeof props.contentWidth === 'string' && cssValue('maxWidth', props.contentWidth) !== 'initial' ? props.contentWidth : '1200px';
       return <section {...attributes}><div style={{ width: '100%', maxWidth: contentWidth, marginInline: 'auto' }}>{children}</div></section>;
     }
     case 'Container':
