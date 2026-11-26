@@ -66,6 +66,7 @@ const sitePartDefinitions = sitePartSource.split('];')[0] || '';
 assert.equal((sitePartDefinitions.match(/kind: 'header'/g) || []).length, 10, 'The design library must contain ten header presets');
 assert.equal((sitePartDefinitions.match(/kind: 'footer'/g) || []).length, 10, 'The design library must contain ten footer presets');
 assert.match(studio, /applySitePart/, 'Site part cards must apply a selected design to the current page');
+assert.match(studio, /variant: template\.variant/, 'Applying a site part must preserve its selected layout variant');
 assert.match(studioCss, /avio-site-navigation--centered/, 'Header presets must have distinct responsive layout styling');
 assert.match(studioCss, /avio-site-footer--sitemap/, 'Footer presets must have distinct responsive layout styling');
 
