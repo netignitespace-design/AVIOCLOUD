@@ -81,3 +81,5 @@
 .avio-native-editor-setup__content p[role="alert"]{color:#b42318}
 .avio-native-editor-setup__content>button{margin-top:8px;border:0;border-radius:8px;background:#172438;padding:11px 18px;color:#fff;font-size:12px;font-weight:650}
 .avio-native-editor-setup__content>button:disabled{opacity:.5}
+
+.avio-native-page-row{display:flex;align-items:center;gap:4px}.avio-native-page-row>button:first-child{flex:1;min-width:0}.avio-native-page-delete{flex:0 0 24px;width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:#9b5b55;font-size:16px}.avio-native-page-delete:hover{background:#fff1ef}
