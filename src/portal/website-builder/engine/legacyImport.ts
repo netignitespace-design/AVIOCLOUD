@@ -247,12 +247,17 @@ export function importLegacyPuckPage(
         const parsed = new URL(rawUrl);
         if (parsed.hostname === 'youtu.be') url = 'https://www.youtube.com/embed/' + parsed.pathname.slice(1);
         else if ((parsed.hostname === 'www.youtube.com' || parsed.hostname === 'youtube.com') && parsed.pathname === '/watch') url = 'https://www.youtube.com/embed/' + (parsed.searchParams.get('v') ?? '');
-        else if (parsed.hostname === 'vimeo.com' && /^\\/\\d+$/.test(parsed.pathname)) url = 'https://player.vimeo.com/video/' + parsed.pathname.slice(1);
+        else if ((parsed.hostname === 'vimeo.com' || parsed.hostname === 'www.vimeo.com') && /^\\/\\d+$/.test(parsed.pathname)) url = 'https://player.vimeo.com/video/' + parsed.pathname.slice(1);
       } catch { warnings.push('A video URL could not be parsed and needs review.'); }
+      const safeVideo = /^https:\\/\\/(www\\.)?youtube\\.com\\/embed\\/[A-Za-z0-9_-]+/.test(url) || /^https:\\/\\/player\\.vimeo\\.com\\/video\\/\\d+/.test(url);
+      if (!safeVideo) { warnings.push('A video embed was replaced with a placeholder because its source was not an approved YouTube or Vimeo URL.'); return paragraph('Video embed needs a valid YouTube or Vimeo URL.'); }
       return addNode('VideoEmbed', { url, title: text(props.title, 'Video') }, styles, {}, 'Video');
     }
     if (type === 'MapEmbed') {
-      return addNode('MapEmbed', { embedUrl: text(props.embedUrl), title: text(props.title, 'Map'), height: Math.min(800, Math.max(180, numeric(props.height, 360))) }, styles, {}, 'Map');
+      const embedUrl = text(props.embedUrl);
+      const safeMap = /^https:\\/\\/(www\\.)?google\\.com\\/maps(?:\\/embed)?(?:[?#]|$)/.test(embedUrl) || /^https:\\/\\/maps\\.google\\.com\\/maps(?:[?#]|$)/.test(embedUrl);
+      if (!safeMap || (!embedUrl.includes('/embed') && !/[?&]output=embed/.test(embedUrl))) { warnings.push('A map embed was replaced with a placeholder because its source was not an approved Google Maps URL.'); return paragraph('Map embed needs a valid Google Maps embed URL.'); }
+      return addNode('MapEmbed', { embedUrl, title: text(props.title, 'Map'), height: Math.min(800, Math.max(180, numeric(props.height, 360))) }, styles, {}, 'Map');
     }
     if (type === 'ImageGallery') {
       const items = Array.isArray(props.items) ? props.items : Array.isArray(props.images) ? props.images : [];
@@ -318,6 +323,8 @@ export function importLegacyPuckPage(
       childIds.push(gridId);
     }
 
+    childIds.push(...nestedContent);
+
     const buttonLabel = text(props.buttonLabel, text(props.ctaLabel));
     const buttonUrl = text(props.buttonUrl, text(props.ctaUrl, '#contact'));
     if (buttonLabel) childIds.push(button(buttonLabel, buttonUrl));
@@ -377,5 +384,19 @@ export function importLegacyPuckPage(
   };
   const validation = validateAvioPageDocument(document);
   if (!validation.valid) throw new Error('Legacy page conversion produced an invalid native document: ' + validation.issues.map((issue) => issue.message).join(' '));
-  return { document, warnings, sourceComponentCount: Array.isArray(legacy.content) ? legacy.content.length : 0 };
+  const countComponents = (value: unknown, seen = new Set<object>()): number => {
+    if (Array.isArray(value)) return value.reduce((total, item) => total + countComponents(item, seen), 0);
+    if (!value || typeof value !== 'object' || seen.has(value as object)) return 0;
+    seen.add(value as object);
+    const record = value as Record<string, unknown>;
+    const props = record.props && typeof record.props === 'object' ? record.props as Record<string, unknown> : {};
+    const isComponent = typeof record.type === 'string';
+    return (isComponent ? 1 : 0)
+      + countComponents(record.content, seen)
+      + countComponents(props.content, seen)
+      + countComponents(props.leftColumn, seen)
+      + countComponents(props.middleColumn, seen)
+      + countComponents(props.rightColumn, seen);
+  };
+  return { document, warnings, sourceComponentCount: countComponents(legacy.content) };
 }
