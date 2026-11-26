@@ -481,6 +481,12 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     expect(savedHeading?.styles?.mobile?.fontSize).toBeUndefined();
     expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.site + '/manifest')).toBeFalsy();
 
+    await page.getByRole('button', { name: 'Pages' }).click();
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.getByRole('button', { name: 'Delete page Contact' }).click();
+    await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
+    expect(requests.some((item) => item.method === 'DELETE' && item.path === '/website-builder/pages/' + ids.contact)).toBeTruthy();
+
     const pageSaveCount = requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).length;
     await page.getByRole('button', { name: 'Design' }).click();
     await page.getByRole('textbox', { name: 'Primary', exact: true }).fill('#123456');
@@ -489,11 +495,6 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     expect(requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.site + '/manifest')).toHaveLength(1);
     expect(requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toHaveLength(pageSaveCount);
 
-    await page.getByRole('button', { name: 'Pages' }).click();
-    page.once('dialog', (dialog) => dialog.accept());
-    await page.getByRole('button', { name: 'Delete page Contact' }).click();
-    await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
-    expect(requests.some((item) => item.method === 'DELETE' && item.path === '/website-builder/pages/' + ids.contact)).toBeTruthy();
   });
 
 });
