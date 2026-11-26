@@ -42,8 +42,9 @@ assert.match(studio, /setEditorInstanceVersion\(\(version\) => version \+ 1\)/, 
 assert.match(studio, /key=\{page\.id \+ ':' \+ editorInstanceVersion\}/, 'Puck must remount only when the page or explicit restore version changes');
 
 assert.match(studio, /const appStateData = usePuck\(\(state\) => state\.appState\.data\)/, 'History navigation must read the current Puck document');
-assert.match(studio, /previousHistoryIndex\.current = historyIndex;\s*onSyncEditorData\(appStateData\)/, 'Undo and redo must sync the current document into the save snapshot');
-assert.match(studio, /dispatch\(\{ type: 'setData', data: \{ \.\.\.appStateData \}, recordHistory: false \}\)/, 'History navigation must refresh Puck preview data without recording a new history entry');
+assert.match(studio, /previousHistoryIndex\.current = historyIndex;\s*onSyncEditorHistory\(\{ data: appStateData, histories: history\.histories, index: historyIndex \}\)/, 'Undo and redo must sync the complete Puck history state');
+assert.match(studio, /initialHistory=\{editorInitialHistory \|\| undefined\}/, 'History navigation must rehydrate the editor from the preserved history stack');
+assert.match(studio, /appendData: false/, 'History rehydration must not append a duplicate state');
 assert.match(studio, /<Puck\.Preview \/>/, 'The preview must remain mounted while Puck owns undo and redo history');
 
 console.log('Website Studio persistence/security contract checks passed.');
