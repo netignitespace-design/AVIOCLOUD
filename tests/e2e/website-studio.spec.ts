@@ -283,8 +283,10 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: 'Pages' }).click();
     await page.getByRole('button', { name: /Home/ }).click();
     await page.getByRole('button', { name: 'Add' }).click();
-    // Confirm the component library is populated, then edit an existing component.
+    // Inspect the native Puck drawer markup to select its draggable item reliably.
+    const library = page.locator('.avio-puck-list');
     await expect(page.getByText('Heading', { exact: true }).last()).toBeVisible();
+    console.log('Puck component drawer DOM:', (await library.innerHTML()).slice(0, 12000));
     await page.getByRole('button', { name: 'Layers' }).click();
     await page.getByText('Hero section', { exact: true }).last().click();
     await expect(page.locator('.avio-inspector-heading h2')).toHaveText('Hero Section');
