@@ -13,6 +13,7 @@ import { importLegacyPuckPage } from '../src/portal/website-builder/engine/legac
 import { createAvioTemplateSubtree, getAvioTemplates } from '../src/portal/website-builder/engine/templates';
 import { composeAvioPageWithGlobalParts, createAvioGlobalPartFromTemplate, validateAvioSiteManifest } from '../src/portal/website-builder/engine/site';
 import { DEFAULT_AVIO_SITE_THEME, createAvioThemeCssVariables, mergeAvioSiteTheme, validateAvioSiteTheme } from '../src/portal/website-builder/engine/theme';
+import { validateAvioAsset, validateAvioAssetFile } from '../src/portal/website-builder/engine/assets';
 import type { AvioNode } from '../src/portal/website-builder/engine/types';
 
 let nextId = 0;
@@ -474,3 +475,26 @@ assert.equal(applyAvioCommand(pageSettingResult.document, pageSettingResult.inve
 assert.throws(() => applyAvioCommand(commandDocument, { type: 'set-page-setting', key: '__proto__', value: 'unsafe' }), (error) => error instanceof AvioCommandError && error.code === 'invalid_prop_path');
 
 console.log('AVIO native page metadata command checks passed.');
+
+
+const validAsset = {
+  id: 'asset-hero-1',
+  siteId: 'site-demo',
+  fileName: 'hero.webp',
+  mimeType: 'image/webp',
+  sizeBytes: 1024 * 1024,
+  storageKey: 'site-demo/hero.webp',
+  url: 'https://cdn.example.com/site-demo/hero.webp',
+  altText: 'A team working together',
+  width: 1600,
+  height: 900,
+};
+assert.equal(validateAvioAsset(validAsset).valid, true);
+assert.equal(validateAvioAsset({ ...validAsset, mimeType: 'image/svg+xml' }).valid, false);
+assert.equal(validateAvioAsset({ ...validAsset, url: '//untrusted.example/image.webp' }).valid, false);
+assert.equal(validateAvioAsset({ ...validAsset, storageKey: 'site-demo/../private.webp' }).valid, false);
+assert.equal(validateAvioAssetFile({ name: 'image.png', type: 'image/png', size: 1024 }).valid, true);
+assert.equal(validateAvioAssetFile({ name: 'image.svg', type: 'image/svg+xml', size: 1024 }).valid, false);
+assert.equal(validateAvioAssetFile({ name: 'large.png', type: 'image/png', size: 25 * 1024 * 1024 }).valid, false);
+
+console.log('AVIO native asset validation checks passed.');
