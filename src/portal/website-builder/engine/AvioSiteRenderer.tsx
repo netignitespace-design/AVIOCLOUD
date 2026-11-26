@@ -15,5 +15,5 @@ export function AvioSiteRenderer({ page, site, ...rendererProps }: AvioSiteRende
     () => composeAvioPageWithGlobalParts(page, site),
     [page, site],
   );
-  return <AvioPageRenderer document={composedDocument} {...rendererProps} />;
+  return <AvioPageRenderer document={composedDocument} theme={site.theme} {...rendererProps} />;
 }
