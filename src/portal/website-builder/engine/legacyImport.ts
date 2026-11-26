@@ -67,7 +67,7 @@ export type LegacyImportResult = {
   sourceComponentCount: number;
 };
 
-export function importLegacyPuckPage(
+export function importLegacyWebsitePage(
   input: unknown,
   pageId: string,
   createId: IdFactory,
@@ -400,7 +400,7 @@ export function importLegacyPuckPage(
       title: text(rootProps.pageTitle, 'Home'),
       seoDescription: text(rootProps.seoDescription),
       linkColor: text(rootProps.pageLinkColor, '#e65a25'),
-      importedFrom: 'puck-legacy',
+      importedFrom: 'legacy-website-builder',
     },
     nodes,
   };
