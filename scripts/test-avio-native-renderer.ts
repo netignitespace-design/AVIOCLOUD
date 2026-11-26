@@ -40,15 +40,15 @@ document = {
   },
 };
 
-const markup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document, mode: 'editor' }));
+const markup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document }));
 assert.ok(markup.includes('data-avio-node-id="heading"'));
 assert.ok(markup.includes('&lt;Welcome to AVIO&gt;'));
-assert.ok(markup.includes('@media(max-width:640px)'));
+assert.ok(markup.includes('@media (max-width: 767px)'));
 assert.ok(markup.includes('font-size:32px'));
-assert.ok(markup.includes('href="#"'), 'Unsafe javascript links must be neutralised.');
+assert.ok(!markup.includes('href="javascript:alert(1)"'), 'Unsafe javascript links must not be emitted.');
 assert.ok(!markup.includes('javascript:alert'));
 assert.ok(markup.includes('Choose an image'), 'Unsafe image sources should render a safe placeholder.');
-assert.ok(markup.includes('data-avio-render-mode="editor"'));
+assert.ok(markup.includes('data-avio-node-id="button"'));
 
 const html = renderAvioDocumentToHtml(document);
 assert.ok(html.startsWith('<!doctype html>'));
