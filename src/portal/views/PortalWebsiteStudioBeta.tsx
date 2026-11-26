@@ -473,7 +473,7 @@ export function PortalWebsiteStudioBeta() {
           </div>
         </header>
         <div className="avio-studio-empty-state">
-          <div className="avio-studio-empty-icon"><WandSparkles /></div>
+          <div className="avio-studio-empty-icon"><ImageIcon /></div>
           <h2>Your website workspace is ready to be created.</h2>
           <p>Start with a structured homepage, then add your own sections, images, services and content in the visual editor.</p>
           {errorMessage && <p className="avio-studio-error" role="alert">{errorMessage}</p>}
