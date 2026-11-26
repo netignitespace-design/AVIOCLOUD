@@ -133,6 +133,9 @@ export function validateAvioPageDocument(
   if (!isString(input.rootNodeId) || input.rootNodeId.length < 1) {
     addIssue(issues, 'invalid_root_id', '$.rootNodeId', 'A root node ID is required.');
   }
+  if (input.settings !== undefined && !isRecord(input.settings)) {
+    addIssue(issues, 'invalid_page_settings', '$.settings', 'Page settings must be a JSON object.');
+  }
   if (!isRecord(input.nodes)) {
     addIssue(issues, 'invalid_nodes', '$.nodes', 'Nodes must be an object keyed by stable node IDs.');
     return { valid: false, issues };
@@ -240,6 +243,7 @@ export function createEmptyAvioPageDocument(pageId: string, createId: () => stri
     schemaVersion: AVIO_DOCUMENT_SCHEMA_VERSION,
     pageId,
     rootNodeId,
+    settings: {},
     nodes: {
       [rootNodeId]: {
         id: rootNodeId,
