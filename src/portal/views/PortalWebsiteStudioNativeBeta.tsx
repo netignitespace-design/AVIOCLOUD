@@ -235,6 +235,42 @@ export function PortalWebsiteStudioNativeBeta() {
     }
   };
 
+  const deletePage = async (pageId: string) => {
+    if (!site || saving) return;
+    if (hasChanges) {
+      setErrorMessage('Save your current page before deleting another page.');
+      return;
+    }
+    const target = pages.find((item) => item.id === pageId);
+    if (!target || target.is_homepage) {
+      setErrorMessage('The homepage cannot be deleted. Set another page as the homepage first.');
+      return;
+    }
+    if (pages.length <= 1) {
+      setErrorMessage('A website must keep at least one page.');
+      return;
+    }
+    if (typeof window !== 'undefined' && !window.confirm('Delete "' + target.title + '"? This cannot be undone.')) return;
+
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      await websiteBuilderRequest('/website-builder/pages/' + pageId, { method: 'DELETE' });
+      const remaining = pages.filter((item) => item.id !== pageId);
+      setPages(remaining);
+      if (page?.id === pageId) {
+        const nextPage = remaining.find((item) => item.is_homepage) ?? remaining[0];
+        const loaded = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + nextPage.id);
+        installPage(loaded.page, site);
+      }
+      setSaveMessage('Page deleted');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to delete this page.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const saveWorkspace = async (nextDocument: AvioPageDocument, nextManifest: AvioSiteManifest) => {
     if (!site || !page) throw new Error('The website or page is no longer selected.');
     setSaving(true);
@@ -352,6 +388,7 @@ export function PortalWebsiteStudioNativeBeta() {
       currentPageId={page.id}
       onSelectPage={(pageId) => void selectPage(pageId)}
       onCreatePage={createPage}
+      onDeletePage={deletePage}
       onExit={() => navigate('/portal/website/platform')}
       onDirtyChange={handleDirtyChange}
       onSave={saveWorkspace}
