@@ -431,7 +431,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(inlineEditor).toBeVisible();
     await inlineEditor.fill('A stronger AVIO-native headline');
     await inlineEditor.press('Enter');
-    await expect(page.getByText('A stronger AVIO-native headline', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'A stronger AVIO-native headline', exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('All changes saved', { exact: true })).toBeVisible();
