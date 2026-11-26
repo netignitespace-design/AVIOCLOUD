@@ -556,6 +556,14 @@ test('native inspector exposes editable properties for layout and content compon
   await page.getByLabel('Progress label').fill('Project completion');
   await page.getByLabel('Progress value (%)').fill('60');
   await page.getByLabel('Progress colour').fill('#123456');
+
+  await addBlock('Video');
+  await expect(page.getByLabel('YouTube or Vimeo embed URL')).toHaveValue('');
+  await page.getByLabel('YouTube or Vimeo embed URL').fill('https://www.youtube.com/embed/dQw4w9WgXcQ');
+
+  await addBlock('Map');
+  await expect(page.getByLabel('Google Maps embed URL')).toHaveValue('');
+  await page.getByLabel('Google Maps embed URL').fill('https://www.google.com/maps?q=Johannesburg&output=embed');
 });
 
 test('native AVIO workspace manages pages, global parts, design tokens and media library', async ({ page }) => {
