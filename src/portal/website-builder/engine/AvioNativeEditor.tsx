@@ -15,6 +15,7 @@ import './native-editor.css';
 
 type NativePanel = 'add' | 'layers' | 'pages' | 'site' | 'templates' | 'assets' | 'design';
 type NativeViewport = 'desktop' | 'tablet' | 'mobile';
+const EMPTY_ASSETS: AvioAsset[] = [];
 
 export type AvioNativeEditorProps = {
   initialDocument?: AvioPageDocument;
@@ -106,7 +107,7 @@ export function AvioNativeEditor({
   saving = false,
   saveStatus,
   resolveAsset,
-  assets = [],
+  assets = EMPTY_ASSETS,
   onUploadAsset,
   onDeleteAsset,
 }: AvioNativeEditorProps) {
