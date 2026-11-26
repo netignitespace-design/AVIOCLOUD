@@ -17,6 +17,8 @@ export type AvioCommand =
   | { type: 'unset-prop'; nodeId: string; path: string[] }
   | { type: 'set-styles'; nodeId: string; breakpoint: 'base' | 'tablet' | 'mobile'; styles: Record<string, string | number> | null }
   | { type: 'set-meta'; nodeId: string; patch: { label?: string | null; locked?: boolean | null; hidden?: boolean | null } }
+  | { type: 'set-page-setting'; key: string; value: JsonValue }
+  | { type: 'unset-page-setting'; key: string }
   | { type: 'restore-subtree'; parentId: string; slot: string; index: number; nodes: Record<string, AvioNode> }
   | { type: 'batch'; commands: AvioCommand[] };
 
@@ -352,6 +354,30 @@ function applyOne(
       return {
         document: { ...document, nodes: { ...document.nodes, [node.id]: { ...node, styles } } },
         inverse: { ...command, styles: oldStyles },
+        normalized: clone(command),
+      };
+    }
+    case 'set-page-setting': {
+      assertSafePathSegment(command.key);
+      const oldValue = document.settings?.[command.key];
+      const settings = { ...(document.settings ?? {}), [command.key]: clone(command.value) };
+      return {
+        document: { ...document, settings },
+        inverse: oldValue === undefined
+          ? { type: 'unset-page-setting', key: command.key }
+          : { type: 'set-page-setting', key: command.key, value: clone(oldValue) },
+        normalized: clone(command),
+      };
+    }
+    case 'unset-page-setting': {
+      assertSafePathSegment(command.key);
+      const oldValue = document.settings?.[command.key];
+      if (oldValue === undefined) throw new AvioCommandError('The page setting does not exist.', 'unknown_page_setting');
+      const settings = { ...(document.settings ?? {}) };
+      delete settings[command.key];
+      return {
+        document: { ...document, settings },
+        inverse: { type: 'set-page-setting', key: command.key, value: clone(oldValue) },
         normalized: clone(command),
       };
     }
