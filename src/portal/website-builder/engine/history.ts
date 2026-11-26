@@ -1,4 +1,4 @@
-import { applyAvioCommand, type AvioCommand, type AvioCommandResult } from './commands';
+import { applyAvioCommand, type AvioCommand, type AvioCommandOptions, type AvioCommandResult } from './commands';
 import type { AvioPageDocument } from './types';
 
 export type AvioHistoryEntry = {
@@ -39,8 +39,8 @@ export class AvioDocumentHistory {
     return this.state;
   }
 
-  execute(command: AvioCommand, options: { label?: string; mergeKey?: string } = {}): AvioCommandResult {
-    const result = applyAvioCommand(this.state.document, command);
+  execute(command: AvioCommand, options: { label?: string; mergeKey?: string; createId?: AvioCommandOptions['createId'] } = {}): AvioCommandResult {
+    const result = applyAvioCommand(this.state.document, command, { createId: options.createId });
     const entry: AvioHistoryEntry = {
       label: options.label ?? command.type,
       undo: result.inverse,
