@@ -209,6 +209,7 @@ export function PortalWebsiteStudioBeta() {
   const [pages, setPages] = useState<any[]>([]);
   const [page, setPage] = useState<any>(null);
   const [editorData, setEditorData] = useState<any>(initialWebsiteData);
+  const [editorInstanceVersion, setEditorInstanceVersion] = useState(0);
   const editorDataRef = React.useRef<any>(initialWebsiteData);
   const [errorMessage, setErrorMessage] = useState('');
   const [saveMessage, setSaveMessage] = useState('Loading website workspace');
@@ -357,6 +358,9 @@ export function PortalWebsiteStudioBeta() {
       setEditorData(nextData);
       setHasChanges(false);
       setSaveMessage('Restored version ' + revision);
+      // Puck keeps its own internal document state after mount. Recreate it only
+      // after an explicit revision restore so the preview and inspector show the snapshot.
+      setEditorInstanceVersion((version) => version + 1);
       const historyResult = await websiteBuilderRequest<{ revisions: any[] }>('/website-builder/pages/' + page.id + '/revisions');
       setRevisions(historyResult.revisions || []);
     } catch (error: any) {
@@ -443,7 +447,7 @@ export function PortalWebsiteStudioBeta() {
       </header>
       {errorMessage && <div className="avio-studio-error-banner" role="alert">{errorMessage}</div>}
       <div className="avio-studio-editor-frame">
-        <Puck key={page.id} config={websitePuckConfig} data={editorData} onChange={(data) => { editorDataRef.current = data; setEditorData(data); setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'fluid', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
+        <Puck key={page.id + ':' + editorInstanceVersion} config={websitePuckConfig} data={editorData} onChange={(data) => { editorDataRef.current = data; setEditorData(data); setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'fluid', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
           <StudioWorkspace Puck={Puck} pageTitle={page.title} pages={pages} currentPageId={page.id} onSelectPage={selectPage} onCreatePage={createPage} revisions={revisions} onLoadHistory={loadHistory} onRestoreRevision={restoreRevision} loadingHistory={loadingHistory} canRestoreHistory={!hasChanges && !saving} />
         </Puck>
       </div>
