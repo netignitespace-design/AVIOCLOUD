@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { AvioNativeEditor } from '../website-builder/engine/AvioNativeEditor';
+import { AvioNativeSiteWorkspace } from '../website-builder/engine/AvioNativeSiteWorkspace';
 import { importLegacyPuckPage } from '../website-builder/engine/legacyImport';
 
 let previewId = 0;
@@ -102,11 +102,9 @@ const previewDocument = importLegacyPuckPage({
 export function PortalWebsiteStudioNativeLab() {
   return (
     <div className="h-full min-h-0">
-      <AvioNativeEditor
-        initialDocument={previewDocument}
+      <AvioNativeSiteWorkspace
+        initialPages={[previewDocument]}
         siteName="Northstar Demo"
-        pageTitle="Home"
-        saveStatus="Sandbox · changes are not saved"
       />
     </div>
   );
