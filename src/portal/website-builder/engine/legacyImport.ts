@@ -249,7 +249,7 @@ export function importLegacyPuckPage(
         if (parsed.protocol === 'https:' && host === 'youtu.be') url = 'https://www.youtube.com/embed/' + parsed.pathname.slice(1);
         else if (parsed.protocol === 'https:' && (host === 'www.youtube.com' || host === 'youtube.com') && parsed.pathname === '/watch') url = 'https://www.youtube.com/embed/' + (parsed.searchParams.get('v') ?? '');
         else if (parsed.protocol === 'https:' && (host === 'vimeo.com' || host === 'www.vimeo.com')) {
-          const videoId = parsed.pathname.replace(/^\\//, '');
+          const videoId = parsed.pathname.startsWith('/') ? parsed.pathname.slice(1) : parsed.pathname;
           if (videoId && Number.isInteger(Number(videoId))) url = 'https://player.vimeo.com/video/' + videoId;
         }
       } catch { warnings.push('A video URL could not be parsed and needs review.'); }
