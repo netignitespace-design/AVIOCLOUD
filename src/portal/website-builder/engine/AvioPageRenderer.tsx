@@ -79,8 +79,8 @@ const safeUrl = (value: unknown): string | undefined => {
   if (typeof value !== 'string' || value.trim() === '') return undefined;
   const url = value.trim();
   if (/[\u0000-\u001f\u007f]/.test(url) || url.startsWith('//') || url.includes(String.fromCharCode(92))) return undefined;
+  if (/^(https?:\/\/|mailto:|tel:|\/|#)/i.test(url)) return url;
   return /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url) ? undefined : url;
-  return undefined;
 };
 
 const stringProp = (node: AvioNode, key: string, fallback = ''): string => {
