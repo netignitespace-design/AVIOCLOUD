@@ -279,13 +279,13 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.frameLocator('#avio-website-preview iframe').getByText('A better space for your business.', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Pages' }).click();
-    const aboutRow = page.locator('.avio-native-page-row').filter({ hasText: 'About' });
+    const aboutRow = page.locator('.avio-page-list > button').filter({ hasText: 'About' });
     await expect(aboutRow).toBeVisible();
     await aboutRow.locator('button').first().click();
     await expect(page.frameLocator('#avio-website-preview iframe').getByText('About this test site', { exact: true })).toBeVisible();
     // Puck remounts when the page ID changes, so the workspace tab resets to Add.
     await page.getByRole('button', { name: 'Pages' }).click();
-    await page.getByRole('button', { name: /Home/ }).click();
+    await page.locator('.avio-page-list > button').filter({ hasText: 'Home' }).click();
     await expect(page.frameLocator('#avio-website-preview iframe').getByText('A better space for your business.', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Pages' }).click();
@@ -295,7 +295,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     expect(requests.some((item) => item.method === 'POST' && item.path === '/website-builder/sites/' + ids.site + '/pages')).toBeTruthy();
 
     await page.getByRole('button', { name: 'Pages' }).click();
-    await page.getByRole('button', { name: /Home/ }).click();
+    await page.getByRole('button', { name: 'Open page Home' }).click();
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     // Use the real Puck drawer item and pointer input; Playwright's dragTo helper
     // does not reliably reproduce the pointer lifecycle used by Puck's DnD sensor.
@@ -423,8 +423,8 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.getByText('A better space for your business.', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Pages' }).click();
-    await expect(page.getByRole('button', { name: /About/ })).toBeVisible();
-    await page.getByRole('button', { name: /About/ }).click();
+    await expect(page.getByRole('button', { name: 'Open page About' })).toBeVisible();
+    await page.getByRole('button', { name: 'Open page About' }).click();
     await expect(page.getByText('About this test site', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Pages' }).click();
