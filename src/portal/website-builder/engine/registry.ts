@@ -165,7 +165,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     label: 'Navigation',
     category: 'site',
     description: 'A site navigation bar with brand, links and an optional call to action.',
-    defaultProps: { brand: 'Your brand', logoUrl: '/', links: [], buttonLabel: 'Contact', buttonUrl: '#contact', background: '#ffffff', textColor: '#172438', sticky: false },
+    defaultProps: { brand: 'Your brand', logoUrl: '/', links: [], buttonLabel: 'Contact', buttonUrl: '#contact', background: '#ffffff', textColor: '#172438', sticky: false, layout: 'split' },
     slots: noSlots,
     validateProps: (props) => {
       const issues = propsValidator(['brand'], {
@@ -175,6 +175,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
         background: isString,
         textColor: isString,
         sticky: (value) => typeof value === 'boolean',
+        layout: (value) => isOneOf(value, ['split', 'centered', 'minimal', 'pill']),
       })(props);
       if (props.links !== undefined && (!Array.isArray(props.links) || props.links.some((link) => !link || typeof link !== 'object' || typeof (link as Record<string, unknown>).label !== 'string' || typeof (link as Record<string, unknown>).url !== 'string'))) {
         issues.push('"links" must be an array of label/url objects.');
@@ -188,7 +189,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     label: 'Footer',
     category: 'site',
     description: 'A site footer with brand information and useful links.',
-    defaultProps: { brand: 'Your brand', description: '', links: [], copyright: '', background: '#101827', textColor: '#ffffff' },
+    defaultProps: { brand: 'Your brand', description: '', links: [], copyright: '', background: '#101827', textColor: '#ffffff', layout: 'columns' },
     slots: noSlots,
     validateProps: (props) => {
       const issues = propsValidator(['brand'], {
@@ -196,6 +197,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
         copyright: isString,
         background: isString,
         textColor: isString,
+        layout: (value) => isOneOf(value, ['columns', 'minimal', 'split', 'centered']),
       })(props);
       if (props.links !== undefined && (!Array.isArray(props.links) || props.links.some((link) => !link || typeof link !== 'object' || typeof (link as Record<string, unknown>).label !== 'string' || typeof (link as Record<string, unknown>).url !== 'string'))) {
         issues.push('"links" must be an array of label/url objects.');
