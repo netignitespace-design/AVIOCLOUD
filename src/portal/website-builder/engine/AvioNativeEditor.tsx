@@ -8,11 +8,12 @@ import { AvioSiteRenderer } from './AvioSiteRenderer';
 import { createAvioTemplateSubtree, getAvioTemplates, type AvioTemplateCategory } from './templates';
 import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest } from './site';
 import { createEmptyAvioPageDocument } from './document';
-import type { AvioNode, AvioPageDocument, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty } from './types';
+import type { AvioAsset, AvioNode, AvioPageDocument, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty } from './types';
+import { validateAvioAsset, validateAvioAssetFile } from './assets';
 import { validateAvioSiteTheme } from './theme';
 import './native-editor.css';
 
-type NativePanel = 'add' | 'layers' | 'pages' | 'site' | 'templates' | 'design';
+type NativePanel = 'add' | 'layers' | 'pages' | 'site' | 'templates' | 'assets' | 'design';
 type NativeViewport = 'desktop' | 'tablet' | 'mobile';
 
 export type AvioNativeEditorProps = {
@@ -24,6 +25,9 @@ export type AvioNativeEditorProps = {
   saving?: boolean;
   saveStatus?: string;
   resolveAsset?: (assetId: string) => string | undefined;
+  assets?: AvioAsset[];
+  onUploadAsset?: (file: File) => Promise<AvioAsset>;
+  onDeleteAsset?: (assetId: string) => Promise<void> | void;
 };
 
 const makeId = () => typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -102,6 +106,9 @@ export function AvioNativeEditor({
   saving = false,
   saveStatus,
   resolveAsset,
+  assets = [],
+  onUploadAsset,
+  onDeleteAsset,
 }: AvioNativeEditorProps) {
   const [document, setDocument] = React.useState<AvioPageDocument>(() => initialDocument ?? createEmptyAvioPageDocument('native-page', makeId));
   const [siteManifest, setSiteManifest] = React.useState<AvioSiteManifest>(() => initialSiteManifest ?? createEmptyAvioSiteManifest((siteName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'avio-site').slice(0, 100), document.pageId));
@@ -120,7 +127,13 @@ export function AvioNativeEditor({
   const [templateCategory, setTemplateCategory] = React.useState<AvioTemplateCategory>('section');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
   const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
+  const [assetLibrary, setAssetLibrary] = React.useState<AvioAsset[]>(assets);
+  const [assetSearch, setAssetSearch] = React.useState('');
+  const [uploadingAsset, setUploadingAsset] = React.useState(false);
+  const assetInputRef = React.useRef<HTMLInputElement | null>(null);
   const inlineEditRef = React.useRef<{ nodeId: string; property: string; value: string } | null>(null);
+
+  React.useEffect(() => { setAssetLibrary(assets); }, [assets]);
 
   React.useEffect(() => {
     const nextDocument = initialDocument ?? document;
@@ -280,6 +293,76 @@ export function AvioNativeEditor({
     if (!destination) return;
     const result = commit({ type: 'insert-node', node, ...destination }, 'Add ' + (node.meta?.label ?? type));
     if (result) setSelectedId(node.id);
+  };
+
+  const selectAsset = (asset: AvioAsset) => {
+    const validation = validateAvioAsset(asset);
+    if (!validation.valid) {
+      setSaveError(validation.issues.join(' '));
+      return;
+    }
+    if (selectedNode?.type === 'Image') {
+      commit({
+        type: 'batch',
+        commands: [
+          { type: 'set-prop', nodeId: selectedNode.id, path: ['assetId'], value: asset.id },
+          { type: 'set-prop', nodeId: selectedNode.id, path: ['src'], value: asset.url },
+          { type: 'set-prop', nodeId: selectedNode.id, path: ['alt'], value: asset.altText },
+        ],
+      }, 'Choose image asset');
+      setActivePanel('layers');
+      return;
+    }
+    const node = defaultNode('Image');
+    if (!node) return;
+    node.props = { ...node.props, assetId: asset.id, src: asset.url, alt: asset.altText };
+    const target = findInsertionTarget(document, selectedId, 'Image');
+    if (!target) {
+      setSaveError('Select a section or container that can accept an image.');
+      return;
+    }
+    const result = commit({ type: 'insert-node', node, ...target }, 'Insert image');
+    if (result) {
+      setSelectedId(node.id);
+      setActivePanel('layers');
+    }
+  };
+
+  const uploadAsset = async (file?: File) => {
+    if (!file) return;
+    const validation = validateAvioAssetFile(file);
+    if (!validation.valid) {
+      setSaveError(validation.issues.join(' '));
+      return;
+    }
+    if (!onUploadAsset) {
+      setSaveError('Media uploads are not connected to storage yet.');
+      return;
+    }
+    setUploadingAsset(true);
+    setSaveError('');
+    try {
+      const asset = await onUploadAsset(file);
+      const assetValidation = validateAvioAsset(asset);
+      if (!assetValidation.valid) throw new Error(assetValidation.issues.join(' '));
+      setAssetLibrary((current) => [asset, ...current.filter((item) => item.id !== asset.id)]);
+      setStatus('Unsaved changes');
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'The image could not be uploaded.');
+    } finally {
+      setUploadingAsset(false);
+      if (assetInputRef.current) assetInputRef.current.value = '';
+    }
+  };
+
+  const deleteAsset = async (assetId: string) => {
+    if (!onDeleteAsset) return;
+    try {
+      await onDeleteAsset(assetId);
+      setAssetLibrary((current) => current.filter((asset) => asset.id !== assetId));
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'The image could not be removed.');
+    }
   };
 
   const addTemplate = (templateId: string) => {
@@ -485,6 +568,7 @@ export function AvioNativeEditor({
               ['pages', '▤', 'Pages'],
               ['site', '▥', 'Site parts'],
               ['templates', '▦', 'Templates'],
+              ['assets', '▧', 'Assets'],
               ['design', '◈', 'Design'],
             ] as const).map(([id, icon, label]) => (
               <button key={id} type="button" className={activePanel === id ? 'is-active' : ''} onClick={() => setActivePanel(id)} aria-label={label} title={label}>{icon}</button>
@@ -542,6 +626,29 @@ export function AvioNativeEditor({
                 </div>
               </>
             )}
+            {activePanel === 'assets' && (
+              <>
+                <p className="avio-native-panel-copy">Choose an image already stored for this website, or upload a new one when storage is connected.</p>
+                <div className="avio-native-asset-toolbar">
+                  <input value={assetSearch} onChange={(event) => setAssetSearch(event.target.value)} placeholder="Search images…" aria-label="Search media assets" />
+                  <button type="button" onClick={() => assetInputRef.current?.click()} disabled={!onUploadAsset || uploadingAsset}>{uploadingAsset ? 'Uploading…' : 'Upload'}</button>
+                  <input ref={assetInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" hidden onChange={(event) => void uploadAsset(event.target.files?.[0])} />
+                </div>
+                <div className="avio-native-asset-grid">
+                  {assetLibrary.filter((asset) => asset.fileName.toLowerCase().includes(assetSearch.toLowerCase())).map((asset) => (
+                    <article key={asset.id} className="avio-native-asset-card">
+                      <button type="button" className="avio-native-asset-select" onClick={() => selectAsset(asset)} title={'Use ' + asset.fileName}>
+                        <img src={asset.url} alt={asset.altText} loading="lazy" />
+                        <span>{asset.fileName}</span>
+                      </button>
+                      {onDeleteAsset && <button type="button" className="avio-native-asset-delete" onClick={() => void deleteAsset(asset.id)} aria-label={'Delete ' + asset.fileName}>×</button>}
+                    </article>
+                  ))}
+                </div>
+                {assetLibrary.length === 0 && <div className="avio-native-coming-soon"><strong>No images yet</strong><p>Your website image library will appear here once storage is connected.</p></div>}
+                {assetLibrary.length > 0 && assetLibrary.filter((asset) => asset.fileName.toLowerCase().includes(assetSearch.toLowerCase())).length === 0 && <div className="avio-native-coming-soon">No images match this search.</div>}
+              </>
+            )}
             {activePanel === 'design' && (
               <>
                 <p className="avio-native-panel-copy">These design tokens apply across the site wherever components inherit the global theme.</p>
@@ -581,7 +688,7 @@ export function AvioNativeEditor({
           </div>
           <div className={`avio-native-canvas-scroll avio-native-canvas-scroll--${viewport}`}>
             <div className="avio-native-canvas-frame" style={{ width: viewportWidth, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
-              <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={setSelectedId} resolveAsset={resolveAsset} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} />
+              <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={setSelectedId} resolveAsset={resolveAsset} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />
             </div>
           </div>
         </main>
@@ -617,7 +724,7 @@ export function AvioNativeEditor({
               {selectedNode.type === 'Heading' && <label className="avio-native-field"><span>Heading text</span><textarea value={String(selectedNode.props.text ?? '')} onChange={(event) => updateProp('text', event.target.value)} rows={3} /></label>}
               {selectedNode.type === 'RichText' && <label className="avio-native-field"><span>Text content</span><textarea value={String(selectedNode.props.content ?? '')} onChange={(event) => updateProp('content', event.target.value)} rows={5} /></label>}
               {selectedNode.type === 'Button' && <><label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.label ?? '')} onChange={(event) => updateProp('label', event.target.value)} /></label><label className="avio-native-field"><span>Link URL</span><input value={String(selectedNode.props.url ?? '')} onChange={(event) => updateProp('url', event.target.value)} /></label></>}
-              {selectedNode.type === 'Image' && <><label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} /></label><label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} /></label></>}
+              {selectedNode.type === 'Image' && <><button type="button" className="avio-native-site-part" onClick={() => setActivePanel('assets')}>Choose from media library</button><label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} /></label><label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} /></label></>}
               {selectedNode.type === 'Navigation' && <label className="avio-native-field"><span>Brand name</span><input value={String(selectedNode.props.brand ?? '')} onChange={(event) => updateProp('brand', event.target.value)} /></label>}
               {selectedNode.type === 'Footer' && <><label className="avio-native-field"><span>Brand name</span><input value={String(selectedNode.props.brand ?? '')} onChange={(event) => updateProp('brand', event.target.value)} /></label><label className="avio-native-field"><span>Description</span><textarea value={String(selectedNode.props.description ?? '')} onChange={(event) => updateProp('description', event.target.value)} rows={3} /></label></>}
               <div className="avio-native-inspector-section"><h3>Style · {activeBreakpoint === 'base' ? 'Desktop' : activeBreakpoint === 'tablet' ? 'Tablet' : 'Mobile'}</h3>
