@@ -1,7 +1,7 @@
 import type { AvioComponentDefinition, AvioComponentRegistry, JsonObject } from './types';
 
 const noSlots = {} as const;
-const anyContent = ['Section', 'Container', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Spacer', 'Divider'] as const;
+const anyContent = ['Section', 'Container', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer'] as const;
 
 const isString = (value: unknown): value is string => typeof value === 'string';
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
