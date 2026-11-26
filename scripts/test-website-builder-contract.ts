@@ -5,6 +5,7 @@ const read = (path: string) => readFileSync(path, 'utf8');
 const routes = read('server/websiteBuilderRoutes.ts');
 const studio = read('src/portal/views/PortalWebsiteStudioBeta.tsx');
 const builderConfig = read('src/portal/website-builder/websitePuckConfig.tsx');
+const studioCss = read('src/portal/views/website-studio.css');
 const migration = read('supabase/migrations/20261126010146_website_builder_core.sql');
 
 for (const table of ['website_sites', 'website_pages', 'website_page_revisions', 'website_assets']) {
@@ -56,5 +57,14 @@ assert.match(builderConfig, /HeroSection: \['eyebrow', 'title', 'description', '
 assert.match(builderConfig, /Heading: \['text'\]/, 'Standalone heading blocks must be inline editable');
 assert.match(builderConfig, /Paragraph: \['text'\]/, 'Paragraph blocks must be inline editable');
 
+
+
+assert.match(builderConfig, /siteParts: \{\s*title: 'Site parts'/, 'The Add library must group navigation and footer components as site parts');
+assert.match(builderConfig, /title: 'Sections'/, 'The component library must present reusable sections as a primary category');
+assert.equal((builderConfig.match(/id: 'header-/g) || []).length, 10, 'The design library must contain ten header presets');
+assert.equal((builderConfig.match(/id: 'footer-/g) || []).length, 10, 'The design library must contain ten footer presets');
+assert.match(studio, /applySitePart/, 'Site part cards must apply a selected design to the current page');
+assert.match(studioCss, /avio-site-navigation--centered/, 'Header presets must have distinct responsive layout styling');
+assert.match(studioCss, /avio-site-footer--sitemap/, 'Footer presets must have distinct responsive layout styling');
 
 console.log('Website builder contract checks passed.');
