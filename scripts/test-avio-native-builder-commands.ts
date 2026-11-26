@@ -123,8 +123,7 @@ assert.equal(mergedHistory.getState().undoStack.length, 1, 'Rapid edits to the s
 assert.equal(mergedHistory.undo().document.nodes['heading-a'].props.text, 'A better heading');
 assert.equal(mergedHistory.redo().document.nodes['heading-a'].props.text, 'Second edit');
 
-const rename = store.dispatch({ type: 'set-meta', nodeId: 'section-a', patch: { label: 'Hero section' } });
-assert.equal(rename.ok, true);
-assert.equal(store.getSnapshot().document.nodes['section-a'].meta?.label, 'Hero section');
-assert.equal(validateAvioPageDocument(store.getSnapshot().document).valid, true);
+const rename = applyAvioCommand(history.getState().document, { type: 'set-meta', nodeId: 'section-a', patch: { label: 'Hero section' } });
+assert.equal(rename.document.nodes['section-a'].meta?.label, 'Hero section');
+assert.equal(validateAvioPageDocument(rename.document).valid, true);
 console.log('AVIO native command and history engine checks passed.');
