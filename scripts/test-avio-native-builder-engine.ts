@@ -179,7 +179,10 @@ assert.equal(duplicateResult.document.nodes['copy-1'].slots.content[0], 'copy-2'
 assert.equal(validateAvioPageDocument(duplicateResult.document).valid, true);
 const duplicateRedo = applyAvioCommand(commandDocument, duplicateResult.normalized);
 assert.equal(validateAvioPageDocument(duplicateRedo.document).valid, true);
-assert.deepEqual(Object.keys(duplicateResult.normalized.nodes).sort(), Object.keys(duplicateRedo.document.nodes).filter((id) => id.startsWith('copy-')).sort(), 'Redo must replay the exact generated IDs.');
+assert.equal(duplicateResult.normalized.type, 'restore-subtree');
+if (duplicateResult.normalized.type === 'restore-subtree') {
+  assert.deepEqual(Object.keys(duplicateResult.normalized.nodes).sort(), Object.keys(duplicateRedo.document.nodes).filter((id) => id.startsWith('copy-')).sort(), 'Redo must replay the exact generated IDs.');
+}
 
 const history = new AvioDocumentHistory(commandDocument, { now: () => 100 });
 history.execute({ type: 'set-prop', nodeId: 'heading-1', path: ['text'], value: 'First edit' }, { label: 'Edit heading', mergeKey: 'heading-1:text' });
