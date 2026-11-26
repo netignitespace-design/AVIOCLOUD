@@ -1,9 +1,10 @@
 import { validateAvioPageDocument } from './document';
 import type { AvioNode, AvioPageDocument, AvioResponsiveStyles, JsonObject, JsonValue } from './types';
 
+type LegacyComponentData = { type?: string; props?: Record<string, unknown>; content?: LegacyComponentData[]; [key: string]: unknown };
 type LegacyPageData = {
   root?: { props?: Record<string, unknown> };
-  content?: Array<{ type?: string; props?: Record<string, unknown> }>;
+  content?: LegacyComponentData[];
 };
 
 type IdFactory = () => string;
@@ -111,11 +112,17 @@ export function importLegacyPuckPage(
   };
   const contentIds: string[] = [];
 
-  const importComponent = (component: { type?: string; props?: Record<string, unknown> }): string => {
+  const importComponent = (component: LegacyComponentData): string => {
     const type = text(component.type, 'Unknown');
     const props = component.props ?? {};
     const styles = stylesFromLegacy(props);
     const componentLabel = type.replace(/([A-Z])/g, ' $1').trim();
+    const importChildren = (value: unknown): string[] => Array.isArray(value)
+      ? value.filter((item): item is LegacyComponentData => !!item && typeof item === 'object').map((item) => importComponent(item))
+      : value && typeof value === 'object' && Array.isArray((value as Record<string, unknown>).content)
+        ? importChildren((value as Record<string, unknown>).content)
+        : [];
+    const nestedContent = importChildren(component.content ?? props.content);
 
     if (type === 'Navigation') {
       return addNode('Navigation', {
@@ -127,6 +134,7 @@ export function importLegacyPuckPage(
         background: text(props.background, '#ffffff'),
         textColor: text(props.textColor, '#172438'),
         sticky: props.sticky === true,
+        layout: ['centered'].includes(text(props.variant)) ? 'centered' : ['minimal', 'compact', 'mobile-first'].includes(text(props.variant)) ? 'minimal' : text(props.variant) === 'pill' ? 'pill' : 'split',
       }, styles, {}, 'Navigation');
     }
 
@@ -138,6 +146,7 @@ export function importLegacyPuckPage(
         copyright: text(props.copyright),
         background: text(props.background, '#101827'),
         textColor: text(props.textColor, '#ffffff'),
+        layout: ['minimal', 'compact'].includes(text(props.variant)) ? 'minimal' : text(props.variant) === 'centered' ? 'centered' : text(props.variant) === 'agency' ? 'split' : 'columns',
       }, styles, {}, 'Footer');
     }
 
@@ -147,8 +156,137 @@ export function importLegacyPuckPage(
     if (type === 'Image') return addNode('Image', { src: text(props.src, text(props.url)), assetId: text(props.assetId), alt: text(props.alt, text(props.caption, '')) }, styles, {}, 'Image');
     if (type === 'Spacer') return addNode('Spacer', { size: numeric(props.size, 32) }, styles, {}, 'Spacer');
     if (type === 'Divider') return addNode('Divider', { color: text(props.color, '#e2e8f0'), thickness: numeric(props.thickness, 1) }, styles, {}, 'Divider');
-    if (type === 'Container') return addNode('Container', { maxWidth: text(props.maxWidth, '1200px') }, styles, { content: [] }, 'Container');
-    if (type === 'Columns') return addNode('Grid', { columns: Math.min(6, Math.max(1, numeric(props.columns, 2))), gap: text(props.gap, '24px') }, styles, { items: [] }, 'Columns');
+    if (type === 'Container') {
+      const layout = text(props.layout, 'column');
+      const childIds = nestedContent;
+      const layoutNode = layout === 'grid'
+        ? addNode('Grid', { columns: Math.min(6, Math.max(1, numeric(props.columns, 2))), gap: numeric(props.gap, 24) + 'px' }, {}, { items: childIds }, 'Container grid')
+        : layout === 'row'
+          ? addNode('Flex', { direction: 'row', gap: numeric(props.gap, 24) + 'px', wrap: true, align: text(props.alignment, 'stretch') === 'center' ? 'center' : 'stretch', justify: 'start' }, {}, { items: childIds }, 'Container row')
+          : addNode('Stack', { direction: 'column', gap: numeric(props.gap, 24) + 'px', align: 'stretch' }, {}, { items: childIds }, 'Container stack');
+      return addNode('Container', { maxWidth: text(props.maxWidth, '1200px') }, styles, { content: [layoutNode] }, 'Container');
+    }
+    if (type === 'Columns') {
+      const count = text(props.columnCount, '2') === '3' ? 3 : 2;
+      const columns = [
+        importChildren(props.leftColumn ?? component.leftColumn),
+        ...(count === 3 ? [importChildren(props.middleColumn ?? component.middleColumn)] : []),
+        importChildren(props.rightColumn ?? component.rightColumn),
+      ];
+      const columnNodes = columns.map((items, index) => addNode('Stack', { direction: 'column', gap: numeric(props.gap, 24) + 'px', align: 'stretch' }, {}, { items }, 'Column ' + (index + 1)));
+      return addNode('Grid', { columns: count, gap: numeric(props.gap, 24) + 'px' }, styles, { items: columnNodes }, 'Columns');
+    }
+    if (type === 'StatsBar') {
+      const items = Array.isArray(props.items) ? props.items : [];
+      const cards = items.slice(0, 6).map((item, index) => {
+        const record = item && typeof item === 'object' ? item as Record<string, unknown> : {};
+        const value = heading(text(record.value, '100+'), 'h2');
+        const label = paragraph(text(record.label, 'Statistic'));
+        return addNode('Stack', { direction: 'column', gap: '6px', align: 'center' }, {}, { items: [value, label] }, 'Statistic ' + (index + 1));
+      });
+      const grid = addNode('Grid', { columns: Math.max(1, cards.length), gap: '24px' }, {}, { items: cards }, 'Statistics');
+      return addNode('Section', {}, styles, { content: [grid] }, 'Statistics');
+    }
+    if (type === 'Testimonials') {
+      const cards = (Array.isArray(props.items) ? props.items : []).slice(0, 9).map((item, index) => {
+        const record = item && typeof item === 'object' ? item as Record<string, unknown> : {};
+        const quote = paragraph(text(record.quote, 'Add a customer quote.'));
+        const name = heading(text(record.name, 'Client name'), 'h4');
+        const role = paragraph(text(record.role, ''));
+        return addNode('Stack', { direction: 'column', gap: '12px', align: 'stretch' }, { base: { padding: '24px', border: '1px solid #e2e8f0', borderRadius: '14px', backgroundColor: '#ffffff' } }, { items: [quote, name, role] }, 'Testimonial ' + (index + 1));
+      });
+      const title = heading(text(props.title, 'What our clients say'));
+      const grid = addNode('Grid', { columns: Math.min(3, Math.max(1, cards.length)), gap: '18px' }, {}, { items: cards }, 'Testimonials');
+      const stack = addNode('Stack', { direction: 'column', gap: '24px', align: 'stretch' }, {}, { items: [title, grid] }, 'Testimonials content');
+      return addNode('Section', {}, styles, { content: [stack] }, 'Testimonials');
+    }
+    if (type === 'FaqSection') {
+      const items = (Array.isArray(props.items) ? props.items : []).slice(0, 20);
+      const children = [heading(text(props.title, 'Frequently asked questions'))];
+      items.forEach((item, index) => {
+        const record = item && typeof item === 'object' ? item as Record<string, unknown> : {};
+        children.push(heading(text(record.question, 'Question ' + (index + 1)), 'h3'));
+        children.push(paragraph(text(record.answer, 'Add an answer to this question.')));
+      });
+      const stack = addNode('Stack', { direction: 'column', gap: '14px', align: 'stretch' }, {}, { items: children }, 'FAQ list');
+      return addNode('Section', {}, styles, { content: [stack] }, 'FAQ');
+    }
+    if (type === 'PricingTable') {
+      const plans = (Array.isArray(props.items) ? props.items : []).slice(0, 4).map((item, index) => {
+        const record = item && typeof item === 'object' ? item as Record<string, unknown> : {};
+        const features = text(record.features).split('\\n').map((line) => line.trim()).filter(Boolean).map((line) => paragraph('✓ ' + line));
+        const items = [
+          heading(text(record.name, 'Plan ' + (index + 1)), 'h3'),
+          heading(text(props.currency, 'R') + text(record.price, '0') + (record.period ? ' / ' + text(record.period) : ''), 'h2'),
+          paragraph(text(record.description)),
+          ...features,
+          button(text(record.buttonLabel, 'Choose plan'), text(record.buttonUrl, '#contact')),
+        ];
+        return addNode('Stack', { direction: 'column', gap: '12px', align: 'stretch' }, { base: { padding: '26px', border: record.featured === true ? '2px solid #172438' : '1px solid #e2e8f0', borderRadius: '16px', backgroundColor: '#ffffff' } }, { items }, 'Pricing plan ' + (index + 1));
+      });
+      const title = heading(text(props.title, 'Simple, transparent pricing'));
+      const grid = addNode('Grid', { columns: Math.min(3, Math.max(1, plans.length)), gap: '18px' }, {}, { items: plans }, 'Pricing plans');
+      const stack = addNode('Stack', { direction: 'column', gap: '24px', align: 'stretch' }, {}, { items: [title, grid] }, 'Pricing content');
+      return addNode('Section', {}, styles, { content: [stack] }, 'Pricing');
+    }
+    if (type === 'ContactSection') {
+      const items = [heading(text(props.title, 'Contact us'))];
+      if (text(props.email)) items.push(paragraph('Email · ' + text(props.email)));
+      if (text(props.phone)) items.push(paragraph('Phone · ' + text(props.phone)));
+      if (text(props.location)) items.push(paragraph('Location · ' + text(props.location)));
+      const stack = addNode('Stack', { direction: 'column', gap: '14px', align: 'stretch' }, {}, { items }, 'Contact details');
+      return addNode('Section', {}, styles, { content: [stack] }, 'Contact');
+    }
+    if (type === 'ProgressBar') {
+      return addNode('Progress', { label: text(props.title, 'Progress'), value: Math.min(100, Math.max(0, numeric(props.value, 0))), color: text(props.color, '#e65a25'), height: 8 }, styles, {}, 'Progress bar');
+    }
+    if (type === 'VideoEmbed') {
+      const rawUrl = text(props.url);
+      let url = rawUrl;
+      try {
+        const parsed = new URL(rawUrl);
+        if (parsed.hostname === 'youtu.be') url = 'https://www.youtube.com/embed/' + parsed.pathname.slice(1);
+        else if ((parsed.hostname === 'www.youtube.com' || parsed.hostname === 'youtube.com') && parsed.pathname === '/watch') url = 'https://www.youtube.com/embed/' + (parsed.searchParams.get('v') ?? '');
+        else if (parsed.hostname === 'vimeo.com' && /^\\/\\d+$/.test(parsed.pathname)) url = 'https://player.vimeo.com/video/' + parsed.pathname.slice(1);
+      } catch { warnings.push('A video URL could not be parsed and needs review.'); }
+      return addNode('VideoEmbed', { url, title: text(props.title, 'Video') }, styles, {}, 'Video');
+    }
+    if (type === 'MapEmbed') {
+      return addNode('MapEmbed', { embedUrl: text(props.embedUrl), title: text(props.title, 'Map'), height: Math.min(800, Math.max(180, numeric(props.height, 360))) }, styles, {}, 'Map');
+    }
+    if (type === 'ImageGallery') {
+      const items = Array.isArray(props.items) ? props.items : Array.isArray(props.images) ? props.images : [];
+      const cards = items.slice(0, 24).map((item, index) => {
+        const record = item && typeof item === 'object' ? item as Record<string, unknown> : { src: item };
+        const image = addNode('Image', { src: text(record.src, text(record.url)), alt: text(record.alt) }, {}, {}, 'Gallery image');
+        const caption = text(record.caption);
+        const children = caption ? [image, paragraph(caption)] : [image];
+        return addNode('Stack', { direction: 'column', gap: '6px', align: 'stretch' }, {}, { items: children }, 'Gallery item ' + (index + 1));
+      });
+      return addNode('Grid', { columns: Math.min(4, Math.max(1, numeric(props.columns, 3))), gap: '16px' }, styles, { items: cards }, 'Image gallery');
+    }
+    if (type === 'IconList') {
+      const cards = (Array.isArray(props.items) ? props.items : []).slice(0, 16).map((item, index) => {
+        const record = item && typeof item === 'object' ? item as Record<string, unknown> : {};
+        const icon = paragraph(text(record.icon, '✓'));
+        const title = heading(text(record.title, 'Feature'), 'h3');
+        const body = paragraph(text(record.body));
+        return addNode('Stack', { direction: 'column', gap: '8px', align: 'stretch' }, {}, { items: [icon, title, body] }, 'Feature ' + (index + 1));
+      });
+      const title = heading(text(props.title, 'What you can expect'));
+      const grid = addNode('Grid', { columns: 2, gap: '18px' }, {}, { items: cards }, 'Feature list');
+      const stack = addNode('Stack', { direction: 'column', gap: '20px', align: 'stretch' }, {}, { items: [title, grid] }, 'Icon list content');
+      return addNode('Section', {}, styles, { content: [stack] }, 'Icon list');
+    }
+    if (type === 'SocialLinks') {
+      const links = (Array.isArray(props.items) ? props.items : []).slice(0, 12).flatMap((item) => {
+        const record = item && typeof item === 'object' ? item as Record<string, unknown> : {};
+        const url = text(record.url);
+        return url ? [button(text(record.network, 'Social profile'), url)] : [];
+      });
+      const stack = addNode('Flex', { direction: 'row', gap: '10px', wrap: true, align: 'center', justify: 'start' }, {}, { items: links }, 'Social links');
+      return addNode('Section', {}, styles, { content: [stack] }, text(props.title, 'Social links'));
+    }
 
     const childIds: string[] = [];
     const eyebrow = text(props.eyebrow);
