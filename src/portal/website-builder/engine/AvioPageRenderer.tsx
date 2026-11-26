@@ -63,6 +63,10 @@ const CSS_PROPERTY_NAMES: Record<AvioStyleProperty, string> = {
   letterSpacing: 'letter-spacing',
   textAlign: 'text-align',
   border: 'border',
+  borderTop: 'border-top',
+  borderBottom: 'border-bottom',
+  borderLeft: 'border-left',
+  borderRight: 'border-right',
   borderRadius: 'border-radius',
   boxShadow: 'box-shadow',
   overflow: 'overflow',
@@ -109,8 +113,9 @@ function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, numb
       const values = Object.entries(styles).map(([property, value]) => {
         const cssProperty = CSS_PROPERTY_NAMES[property as AvioStyleProperty];
         if (!cssProperty) return '';
-        const cssValue = String(value).replace(/[;{}]/g, '');
-        return cssValue ? `${cssProperty}:${cssValue}` : '';
+        const cssValue = String(value).trim();
+        if (/[;{}<>\\\\\\u0000-\\u001f\\u007f]/.test(cssValue) || /url\\s*\\(|expression\\s*\\(|javascript\\s*:|@import|<\\/style/i.test(cssValue)) return '';
+        return cssValue ? `${cssProperty}:${cssValue} !important` : '';
       }).filter(Boolean);
       if (values.length) declarations.push(`[data-avio-node-index="${index}"]{${values.join(';')};}`);
     }
