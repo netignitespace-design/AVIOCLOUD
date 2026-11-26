@@ -150,20 +150,20 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     case 'PageRoot':
       return <div {...common} className="avio-native-page-root">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
     case 'Section':
-      return <section {...common} className="avio-native-section">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel })}</section>;
+      return <section {...common} className="avio-native-section">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</section>;
     case 'Container':
-      return <div {...common} className="avio-native-container">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel })}</div>;
+      return <div {...common} className="avio-native-container">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
     case 'Stack': {
       const direction = stringProp(node, 'direction', 'column');
       const gap = node.props.gap ?? '16px';
       const align = stringProp(node, 'align', 'stretch');
       const alignItems = align === 'start' ? 'flex-start' : align === 'end' ? 'flex-end' : align === 'center' ? 'center' : 'stretch';
-      return <div {...common} className="avio-native-stack" style={{ ...baseStyle(node), display: 'flex', flexDirection: direction as CSSProperties['flexDirection'], gap: gap as CSSProperties['gap'], alignItems }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel })}</div>;
+      return <div {...common} className="avio-native-stack" style={{ ...baseStyle(node), display: 'flex', flexDirection: direction as CSSProperties['flexDirection'], gap: gap as CSSProperties['gap'], alignItems }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
     }
     case 'Grid': {
       const columns = Math.min(6, Math.max(1, Math.round(numberProp(node, 'columns', 3))));
       const gap = node.props.gap ?? '24px';
-      return <div {...common} className="avio-native-grid" style={{ ...baseStyle(node), display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: gap as CSSProperties['gap'] }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel })}</div>;
+      return <div {...common} className="avio-native-grid" style={{ ...baseStyle(node), display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: gap as CSSProperties['gap'] }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
     }
     case 'Flex': {
       const direction = stringProp(node, 'direction', 'row');
@@ -172,7 +172,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const justify = stringProp(node, 'justify', 'start');
       const alignItems = align === 'start' ? 'flex-start' : align === 'end' ? 'flex-end' : align === 'center' ? 'center' : 'stretch';
       const justifyContent = justify === 'between' ? 'space-between' : justify === 'around' ? 'space-around' : justify === 'center' ? 'center' : justify === 'end' ? 'flex-end' : 'flex-start';
-      return <div {...common} className="avio-native-flex" style={{ ...baseStyle(node), display: 'flex', flexDirection: direction as CSSProperties['flexDirection'], flexWrap: node.props.wrap === false ? 'nowrap' : 'wrap', gap: gap as CSSProperties['gap'], alignItems, justifyContent }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel })}</div>;
+      return <div {...common} className="avio-native-flex" style={{ ...baseStyle(node), display: 'flex', flexDirection: direction as CSSProperties['flexDirection'], flexWrap: node.props.wrap === false ? 'nowrap' : 'wrap', gap: gap as CSSProperties['gap'], alignItems, justifyContent }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
     }
     case 'Heading': {
       if (editing?.nodeId === node.id && editing.property === 'text') return <textarea {...common} autoFocus className="avio-native-inline-editor" value={editing.value} onChange={(event) => onInlineEditChange?.(event.target.value)} onBlur={() => onInlineEditCommit?.()} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onInlineEditCancel?.(); } else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); onInlineEditCommit?.(); } }} rows={2} />;
