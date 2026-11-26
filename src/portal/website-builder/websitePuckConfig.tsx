@@ -120,7 +120,7 @@ export const websitePuckConfig: Config = {
   categories: {
     pageStructure: {
       title: 'Page structure',
-      components: ['HeroSection', 'TextSection', 'FeatureGrid', 'Heading', 'Paragraph', 'Image', 'ImageGallery', 'IconList', 'ProgressBar', 'Spacer', 'Divider'],
+      components: ['Navigation', 'HeroSection', 'TextSection', 'FeatureGrid', 'Heading', 'Paragraph', 'Image', 'ImageGallery', 'IconList', 'ProgressBar', 'Spacer', 'Divider', 'Container', 'Columns', 'FooterSection'],
       defaultExpanded: true,
     },
     conversion: {
