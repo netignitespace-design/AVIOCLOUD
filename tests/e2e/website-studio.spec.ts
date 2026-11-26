@@ -307,6 +307,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.frameLocator('iframe').getByText('Your heading goes here', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Layers' }).click();
+    console.log('Puck outline DOM:', (await page.locator('.avio-outline').innerHTML()).slice(0, 10000));
     await page.getByText('Hero section', { exact: true }).last().click();
     await expect(page.locator('.avio-inspector-heading h2')).toHaveText('Hero Section');
     await page.locator('.avio-fields').getByRole('button', { name: 'Content' }).click();
