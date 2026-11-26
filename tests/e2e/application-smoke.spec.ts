@@ -20,4 +20,10 @@ test.describe('AVIO CLOUD public application smoke tests', () => {
 
     expect(dimensions.documentWidth).toBeLessThanOrEqual(dimensions.viewportWidth + 1);
   });
+
+  test('protects the Website Studio route behind portal authentication', async ({ page }) => {
+    await page.goto('/portal/website/studio');
+    await expect(page).toHaveURL(/\\/login\\?redirect=/);
+    await expect(page.locator('body')).not.toBeEmpty();
+  });
 });
