@@ -27,6 +27,7 @@ export class AvioDocumentHistory {
   private readonly maxEntries: number;
   private readonly now: () => number;
   private readonly mergeWindowMs: number;
+  private mergeBarrier = false;
 
   constructor(document: AvioPageDocument, options: AvioHistoryOptions = {}) {
     this.state = { document, undoStack: [], redoStack: [], revision: 0 };
@@ -50,7 +51,7 @@ export class AvioDocumentHistory {
     };
     const undoStack = [...this.state.undoStack];
     const previous = undoStack[undoStack.length - 1];
-    if (entry.mergeKey && previous?.mergeKey === entry.mergeKey && entry.timestamp - previous.timestamp <= this.mergeWindowMs) {
+    if (!this.mergeBarrier && entry.mergeKey && previous?.mergeKey === entry.mergeKey && entry.timestamp - previous.timestamp <= this.mergeWindowMs) {
       undoStack[undoStack.length - 1] = {
         ...entry,
         undo: previous.undo,
@@ -59,6 +60,7 @@ export class AvioDocumentHistory {
       undoStack.push(entry);
       if (undoStack.length > this.maxEntries) undoStack.splice(0, undoStack.length - this.maxEntries);
     }
+    this.mergeBarrier = false;
     this.state = {
       document: result.document,
       undoStack,
@@ -72,6 +74,7 @@ export class AvioDocumentHistory {
     const entry = this.state.undoStack[this.state.undoStack.length - 1];
     if (!entry) return this.state;
     const result = applyAvioCommand(this.state.document, entry.undo);
+    this.mergeBarrier = true;
     this.state = {
       document: result.document,
       undoStack: this.state.undoStack.slice(0, -1),
@@ -85,6 +88,7 @@ export class AvioDocumentHistory {
     const entry = this.state.redoStack[this.state.redoStack.length - 1];
     if (!entry) return this.state;
     const result = applyAvioCommand(this.state.document, entry.redo);
+    this.mergeBarrier = true;
     this.state = {
       document: result.document,
       undoStack: [...this.state.undoStack, entry],
@@ -103,6 +107,7 @@ export class AvioDocumentHistory {
   }
 
   clear(document = this.state.document): AvioHistoryState {
+    this.mergeBarrier = true;
     this.state = { document, undoStack: [], redoStack: [], revision: this.state.revision + 1 };
     return this.state;
   }
