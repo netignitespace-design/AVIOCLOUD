@@ -229,6 +229,7 @@ export function PortalWebsiteStudioBeta() {
         }
         const pagesResult = await websiteBuilderRequest<{ pages: any[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
         if (!active) return;
+        setPages(pagesResult.pages || []);
         let selectedPage = pagesResult.pages?.find((item) => item.is_homepage) || pagesResult.pages?.[0] || null;
         if (!selectedPage) {
           const created = await websiteBuilderRequest<{ page: any }>('/website-builder/sites/' + selectedSite.id + '/pages', {
@@ -380,6 +381,17 @@ export function PortalWebsiteStudioBeta() {
     }
   };
 
+  React.useEffect(() => {
+    const handleSaveShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        if (hasChanges && !saving) void saveDraft();
+      }
+    };
+    window.addEventListener('keydown', handleSaveShortcut);
+    return () => window.removeEventListener('keydown', handleSaveShortcut);
+  }, [hasChanges, saving, saveDraft]);
+
   if (loading) return <PortalLoadingScreen />;
 
   if (!site || !page) {
@@ -402,17 +414,6 @@ export function PortalWebsiteStudioBeta() {
       </section>
     );
   }
-
-  React.useEffect(() => {
-    const handleSaveShortcut = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
-        event.preventDefault();
-        if (hasChanges && !saving) void saveDraft();
-      }
-    };
-    window.addEventListener('keydown', handleSaveShortcut);
-    return () => window.removeEventListener('keydown', handleSaveShortcut);
-  }, [hasChanges, saving, saveDraft]);
 
   return (
     <section className="avio-website-studio" aria-label="AVIO Website Studio">
