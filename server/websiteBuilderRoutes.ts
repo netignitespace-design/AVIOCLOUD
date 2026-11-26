@@ -201,8 +201,13 @@ export function registerWebsiteBuilderRoutes(
       if (error) throw error;
       const assets = rows || [];
       if (assets.length === 0) return res.status(200).json({ success: true, assets: [] });
-      const result = assets.map((asset: any) => {
-        const { data: publicUrl } = supabase.storage.from('website-assets').getPublicUrl(asset.storage_path);
+      // The website-assets bucket is private. Issue short-lived read URLs for
+      // the authenticated editor; never assume public bucket access.
+      const result = await Promise.all(assets.map(async (asset: any) => {
+        const { data: signed, error: signedError } = await supabase.storage
+          .from('website-assets').createSignedUrl(asset.storage_path, 60 * 60);
+        if (signedError) throw signedError;
+        if (!signed?.signedUrl) throw new Error('Unable to create a secure image preview URL.');
         return {
           id: asset.id,
           siteId: asset.site_id,
@@ -210,11 +215,11 @@ export function registerWebsiteBuilderRoutes(
           mimeType: asset.mime_type,
           sizeBytes: Number(asset.size_bytes),
           storageKey: asset.storage_path,
-          url: publicUrl.publicUrl,
+          url: signed.signedUrl,
           altText: asset.alt_text || '',
           createdAt: asset.created_at,
         };
-      });
+      }));
       return res.status(200).json({ success: true, assets: result });
     } catch (error: any) {
       return storageFailure(res, 'List assets failed', error, 'Unable to load website images.');
@@ -286,7 +291,12 @@ export function registerWebsiteBuilderRoutes(
       if (metadata.size !== undefined && Number(metadata.size) !== sizeBytes) return fail(res, 400, 'The uploaded image size does not match the upload request.');
       if (metadata.mimetype && metadata.mimetype !== mimeType) return fail(res, 415, 'The uploaded image format does not match the upload request.');
 
-      const { data: publicUrl } = supabase.storage.from('website-assets').getPublicUrl(storageKey);
+      // Asset metadata is durable; the URL is only a short-lived editor
+      // preview. It must never be treated as a public storage URL.
+      const { data: signed, error: signedError } = await supabase.storage
+        .from('website-assets').createSignedUrl(storageKey, 60 * 60);
+      if (signedError) throw signedError;
+      if (!signed?.signedUrl) throw new Error('Unable to create a secure image preview URL.');
       const assetCandidate = {
         id: randomUUID(),
         siteId: req.params.siteId,
@@ -294,7 +304,7 @@ export function registerWebsiteBuilderRoutes(
         mimeType,
         sizeBytes,
         storageKey,
-        url: publicUrl.publicUrl,
+        url: signed.signedUrl,
         altText,
       };
       const validation = validateAvioAsset(assetCandidate);
