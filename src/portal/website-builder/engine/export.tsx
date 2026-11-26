@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AvioSiteRenderer } from './AvioSiteRenderer';
 import { validateAvioPageDocument } from './document';
-import { AVIO_ASSET_ALLOWED_MIME_TYPES, AVIO_ASSET_MAX_BYTES } from './assets';
+import { AVIO_ASSET_ALLOWED_MIME_TYPES, AVIO_ASSET_MAX_BYTES, hasValidAvioImageSignature } from './assets';
 import { validateAvioSiteManifest } from './site';
 import type { AvioPageDocument, AvioSiteManifest } from './types';
 import { AVIO_PUBLISHED_STYLES } from './publishedStyles';
@@ -73,6 +73,7 @@ function safeAssetPath(asset: AvioExportAsset) {
   if (!safeName || safeName === '.' || safeName === '..') throw new Error('Invalid asset filename in website export.');
   if (!AVIO_ASSET_ALLOWED_MIME_TYPES.includes(asset.mimeType as typeof AVIO_ASSET_ALLOWED_MIME_TYPES[number])) throw new Error('Unsupported asset MIME type in website export: ' + asset.mimeType);
   if (!(asset.content instanceof Uint8Array) || asset.content.byteLength < 1 || asset.content.byteLength > AVIO_ASSET_MAX_BYTES) throw new Error('Asset content must be valid image bytes within the supported size limit.');
+  if (!hasValidAvioImageSignature(asset.content, asset.mimeType)) throw new Error('Asset bytes do not match the declared image format.');
   return 'assets/' + asset.id + '/' + safeName;
 }
 
