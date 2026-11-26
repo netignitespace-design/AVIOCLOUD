@@ -14,10 +14,19 @@ export type AvioExportPage = {
   document: AvioPageDocument;
 };
 
+export type AvioExportAsset = {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  content: Uint8Array;
+};
+
 export type AvioSiteExportOptions = {
   generatedAt?: string;
   /** Resolve asset IDs to durable public URLs for the target deployment. Never pass expiring editor preview URLs. */
   resolveAsset?: (assetId: string) => string | undefined;
+  /** Binary asset bytes fetched from private storage by the trusted publishing service. */
+  assets?: readonly AvioExportAsset[];
 };
 
 export type AvioSiteExport = {
@@ -26,7 +35,7 @@ export type AvioSiteExport = {
   generatedAt: string;
   pageCount: number;
   totalBytes: number;
-  files: Record<string, string>;
+  files: Record<string, string | Uint8Array>;
 };
 
 
@@ -54,6 +63,29 @@ function safeCanonicalBase(value: unknown) {
   const trimmed = value.trim().replace(/\/+$/, '');
   if (!/^https:\/\/[a-z0-9.-]+(?::\d{2,5})?$/i.test(trimmed)) return undefined;
   return trimmed;
+}
+
+function safeAssetPath(asset: AvioExportAsset) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(asset.id)) throw new Error('Invalid asset ID in website export.');
+  const basename = asset.fileName.split(/[\\/]/).pop() || 'asset';
+  const safeName = basename.replace(/[^A-Za-z0-9._-]/g, '-').replace(/^\.+/, '').slice(0, 120);
+  if (!safeName || safeName === '.' || safeName === '..') throw new Error('Invalid asset filename in website export.');
+  if (!/^image\/(?:avif|gif|jpeg|png|webp|svg\+xml)$/.test(asset.mimeType)) throw new Error('Unsupported asset MIME type in website export: ' + asset.mimeType);
+  if (!(asset.content instanceof Uint8Array)) throw new Error('Asset content must be binary data.');
+  return 'assets/' + asset.id + '/' + safeName;
+}
+
+function collectReferencedAssetIds(site: AvioSiteManifest, pages: readonly AvioExportPage[]) {
+  const ids = new Set<string>();
+  const collect = (nodes: Record<string, { props: Record<string, unknown> }>) => {
+    for (const node of Object.values(nodes)) {
+      const assetId = node.props?.assetId;
+      if (typeof assetId === 'string' && assetId.trim()) ids.add(assetId);
+    }
+  };
+  pages.forEach((page) => collect(page.document.nodes));
+  for (const part of Object.values(site.globalParts)) if (part?.nodes) collect(part.nodes);
+  return ids;
 }
 
 function renderPage(page: AvioExportPage, site: AvioSiteManifest, canonicalBase?: string, resolveAsset?: (assetId: string) => string | undefined) {
@@ -117,12 +149,28 @@ export function exportAvioSite(
   ];
   const homepage = homePages[0] ?? ordered[0];
   const canonicalBase = safeCanonicalBase(site.settings.domain);
-  const files: Record<string, string> = {};
+  const files: Record<string, string | Uint8Array> = {};
+  const assetPaths = new Map<string, string>();
+  for (const asset of options.assets ?? []) {
+    if (assetPaths.has(asset.id)) throw new Error('Duplicate website asset ID: ' + asset.id);
+    const path = safeAssetPath(asset);
+    assetPaths.set(asset.id, path);
+    files[path] = asset.content;
+  }
+  const referencedAssetIds = collectReferencedAssetIds(site, ordered);
+  for (const assetId of referencedAssetIds) {
+    if (!assetPaths.has(assetId) && !options.resolveAsset) throw new Error('Missing asset "' + assetId + '" required by this website.');
+    if (options.resolveAsset && !options.resolveAsset(assetId) && !assetPaths.has(assetId)) throw new Error('Unable to resolve asset "' + assetId + '" for this website.');
+  }
+  const resolveAsset = options.resolveAsset ?? ((assetId: string) => {
+    const path = assetPaths.get(assetId);
+    return path ? '/' + path : undefined;
+  });
 
   for (const page of ordered) {
     const isHomepage = page.id === homepage.id;
     const targetPath = isHomepage ? 'index.html' : page.slug + '/index.html';
-    files[targetPath] = renderPage({ ...page, isHomepage }, site, canonicalBase, options.resolveAsset);
+    files[targetPath] = renderPage({ ...page, isHomepage }, site, canonicalBase, resolveAsset);
   }
 
   files['404.html'] = '<!doctype html><html lang="' + escapeHtml(safeLanguage(site.settings.language)) + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found</title></head><body><main><h1>Page not found</h1><p>The page you are looking for could not be found.</p><a href="/">Return home</a></main></body></html>';
@@ -136,7 +184,7 @@ export function exportAvioSite(
     files['robots.txt'] = 'User-agent: *\nAllow: /\nSitemap: ' + canonicalBase + '/sitemap.xml\n';
   }
 
-  const totalBytes = Object.values(files).reduce((total, file) => total + new TextEncoder().encode(file).length, 0);
+  const totalBytes = Object.values(files).reduce((total, file) => total + (typeof file === 'string' ? new TextEncoder().encode(file).length : file.byteLength), 0);
   return {
     schemaVersion: 1,
     siteId: site.siteId,
