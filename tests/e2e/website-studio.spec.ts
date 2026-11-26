@@ -310,14 +310,33 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     const outlineRows = page.locator('.avio-outline li[data-puck-layer-tree-id]');
     await expect(outlineRows).toHaveCount(2);
     const headingLayer = page.locator('.avio-outline li[data-puck-layer-tree-id^="Heading"] [aria-roledescription="draggable"]');
+    const heroLayer = page.locator('.avio-outline li[data-puck-layer-tree-id="hero-home"] [aria-roledescription="draggable"]');
     await expect(headingLayer).toBeVisible();
-    await headingLayer.focus();
-    await page.keyboard.press('Space');
-    await expect(headingLayer).toHaveAttribute('aria-pressed', 'true');
-    await page.keyboard.press('ArrowUp');
-    await page.keyboard.press('Space');
+    await expect(heroLayer).toBeVisible();
+    // Start from the draggable row's own top padding, avoiding its nested action buttons.
+    const dragStart = await headingLayer.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      for (let y = rect.top + 1; y < rect.bottom - 1; y += 2) {
+        for (let x = rect.left + 1; x < rect.right - 1; x += 2) {
+          const hit = document.elementFromPoint(x, y);
+          if (hit && (hit === element || element.contains(hit)) &&
+              !hit.closest('button, a[href], input, select, textarea, [contenteditable="true"]')) {
+            return { x, y };
+          }
+        }
+      }
+      return null;
+    });
+    const heroBox = await heroLayer.boundingBox();
+    expect(dragStart).not.toBeNull();
+    expect(heroBox).not.toBeNull();
+    await page.mouse.move(dragStart!.x, dragStart!.y);
+    await page.mouse.down();
+    await page.mouse.move(dragStart!.x + 8, dragStart!.y + 4, { steps: 4 });
+    await page.mouse.move(heroBox!.x + heroBox!.width / 2, heroBox!.y + 4, { steps: 18 });
+    await page.mouse.up();
     await expect.poll(async () => outlineRows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-puck-layer-tree-id'))))
-      .toEqual(expect.arrayContaining([expect.stringMatching(/^Heading-/), 'hero-home']));
+      .toEqual([expect.stringMatching(/^Heading-/), 'hero-home']);
     const reorderedIds = await outlineRows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-puck-layer-tree-id')));
     expect(reorderedIds[0]).toMatch(/^Heading-/);
     expect(reorderedIds[1]).toBe('hero-home');
