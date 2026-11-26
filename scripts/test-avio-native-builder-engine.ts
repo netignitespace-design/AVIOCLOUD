@@ -363,7 +363,8 @@ const inlineMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, 
 }));
 assert.ok(inlineMarkup.includes('avio-native-inline-editor'));
 assert.ok(inlineMarkup.includes('Edit directly on the canvas'));
-assert.ok(inlineMarkup.includes('draggable="true"'));
+const dragMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: legacyImport.document, interactive: true }));
+assert.ok(dragMarkup.includes('draggable="true"'));
 
 console.log('AVIO native inline editing and drag affordance checks passed.');
 
