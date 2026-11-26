@@ -14,8 +14,9 @@ export type AvioCommand =
   | { type: 'duplicate-node'; nodeId: string; parentId: string; slot: string; index: number }
   | { type: 'move-node'; nodeId: string; parentId: string; slot: string; index: number }
   | { type: 'set-prop'; nodeId: string; path: string[]; value: JsonValue }
+  | { type: 'unset-prop'; nodeId: string; path: string[] }
   | { type: 'set-styles'; nodeId: string; breakpoint: 'base' | 'tablet' | 'mobile'; styles: Record<string, string | number> | null }
-  | { type: 'set-meta'; nodeId: string; patch: { label?: string; locked?: boolean; hidden?: boolean } }
+  | { type: 'set-meta'; nodeId: string; patch: { label?: string | null; locked?: boolean | null; hidden?: boolean | null } }
   | { type: 'restore-subtree'; parentId: string; slot: string; index: number; nodes: Record<string, AvioNode> }
   | { type: 'batch'; commands: AvioCommand[] };
 
@@ -282,13 +283,35 @@ function applyOne(
         if (value === null || typeof value !== 'object') return undefined;
         return (value as Record<string, unknown>)[key];
       }, node.props);
-      if (oldValue === undefined) {
-        throw new AvioCommandError('The property does not exist; use a component-specific command to add supported properties.', 'unknown_prop');
-      }
       const props = setPath(node.props, command.path, command.value);
       return {
         document: { ...document, nodes: { ...document.nodes, [node.id]: { ...node, props } } },
-        inverse: { ...command, value: clone(oldValue) as JsonValue },
+        inverse: oldValue === undefined
+          ? { type: 'unset-prop', nodeId: node.id, path: [...command.path] }
+          : { ...command, value: clone(oldValue) as JsonValue },
+        normalized: clone(command),
+      };
+    }
+    case 'unset-prop': {
+      const node = requireNode(document, command.nodeId);
+      if (node.meta?.locked) throw new AvioCommandError('This node is locked.', 'node_locked');
+      if (command.path.length === 0) throw new AvioCommandError('A property path cannot be empty.', 'invalid_prop_path');
+      const nextProps = clone(node.props);
+      let cursor: Record<string, JsonValue> = nextProps;
+      for (const segment of command.path.slice(0, -1)) {
+        const current = cursor[segment];
+        if (current === null || typeof current !== 'object' || Array.isArray(current)) {
+          throw new AvioCommandError('The property path does not exist.', 'unknown_prop');
+        }
+        cursor = current as Record<string, JsonValue>;
+      }
+      const last = command.path[command.path.length - 1];
+      if (!(last in cursor)) throw new AvioCommandError('The property does not exist.', 'unknown_prop');
+      const previous = clone(cursor[last]);
+      delete cursor[last];
+      return {
+        document: { ...document, nodes: { ...document.nodes, [node.id]: { ...node, props: nextProps } } },
+        inverse: { type: 'set-prop', nodeId: node.id, path: [...command.path], value: previous },
         normalized: clone(command),
       };
     }
@@ -308,14 +331,19 @@ function applyOne(
     case 'set-meta': {
       const node = requireNode(document, command.nodeId);
       const oldMeta = node.meta ?? {};
-      const nextMeta = { ...oldMeta, ...command.patch };
+      const nextMeta = { ...oldMeta };
+      const inversePatch: { label?: string | null; locked?: boolean | null; hidden?: boolean | null } = {};
+      for (const key of ['label', 'locked', 'hidden'] as const) {
+        const value = command.patch[key];
+        if (value === undefined) continue;
+        const previous = oldMeta[key];
+        (inversePatch as Record<string, unknown>)[key] = previous ?? null;
+        if (value === null) delete nextMeta[key];
+        else (nextMeta as Record<string, unknown>)[key] = value;
+      }
       return {
-        document: { ...document, nodes: { ...document.nodes, [node.id]: { ...node, meta: nextMeta } } },
-        inverse: { type: 'set-meta', nodeId: node.id, patch: {
-          ...(command.patch.label !== undefined ? { label: oldMeta.label ?? '' } : {}),
-          ...(command.patch.locked !== undefined ? { locked: oldMeta.locked ?? false } : {}),
-          ...(command.patch.hidden !== undefined ? { hidden: oldMeta.hidden ?? false } : {}),
-        } },
+        document: { ...document, nodes: { ...document.nodes, [node.id]: { ...node, meta: Object.keys(nextMeta).length ? nextMeta : undefined } } },
+        inverse: { type: 'set-meta', nodeId: node.id, patch: inversePatch },
         normalized: clone(command),
       };
     }
