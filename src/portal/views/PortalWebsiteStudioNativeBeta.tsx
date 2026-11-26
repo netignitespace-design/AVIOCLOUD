@@ -257,6 +257,7 @@ export function PortalWebsiteStudioNativeBeta() {
     );
     setPages((current) => current.map((item) => item.id === result.page.id ? result.page : item));
     installPage(result.page, site);
+    setSaveMessage('Restored version ' + revision);
     return toNativeDocument(result.page.draft_data, result.page.id, result.page.title);
   }, [page, site, installPage]);
 
