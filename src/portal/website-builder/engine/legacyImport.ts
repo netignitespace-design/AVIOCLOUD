@@ -245,18 +245,36 @@ export function importLegacyPuckPage(
       let url = rawUrl;
       try {
         const parsed = new URL(rawUrl);
-        if (parsed.hostname === 'youtu.be') url = 'https://www.youtube.com/embed/' + parsed.pathname.slice(1);
-        else if ((parsed.hostname === 'www.youtube.com' || parsed.hostname === 'youtube.com') && parsed.pathname === '/watch') url = 'https://www.youtube.com/embed/' + (parsed.searchParams.get('v') ?? '');
-        else if ((parsed.hostname === 'vimeo.com' || parsed.hostname === 'www.vimeo.com') && /^\\/\\d+$/.test(parsed.pathname)) url = 'https://player.vimeo.com/video/' + parsed.pathname.slice(1);
+        const host = parsed.hostname.toLowerCase();
+        if (parsed.protocol === 'https:' && host === 'youtu.be') url = 'https://www.youtube.com/embed/' + parsed.pathname.slice(1);
+        else if (parsed.protocol === 'https:' && (host === 'www.youtube.com' || host === 'youtube.com') && parsed.pathname === '/watch') url = 'https://www.youtube.com/embed/' + (parsed.searchParams.get('v') ?? '');
+        else if (parsed.protocol === 'https:' && (host === 'vimeo.com' || host === 'www.vimeo.com')) {
+          const videoId = parsed.pathname.replace(/^\\//, '');
+          if (videoId && Number.isInteger(Number(videoId))) url = 'https://player.vimeo.com/video/' + videoId;
+        }
       } catch { warnings.push('A video URL could not be parsed and needs review.'); }
-      const safeVideo = /^https:\\/\\/(www\\.)?youtube\\.com\\/embed\\/[A-Za-z0-9_-]+/.test(url) || /^https:\\/\\/player\\.vimeo\\.com\\/video\\/\\d+/.test(url);
+      let safeVideo = false;
+      try {
+        const parsed = new URL(url);
+        const host = parsed.hostname.toLowerCase();
+        safeVideo = parsed.protocol === 'https:' && (
+          ((host === 'www.youtube.com' || host === 'youtube.com') && parsed.pathname.startsWith('/embed/')) ||
+          (host === 'player.vimeo.com' && parsed.pathname.startsWith('/video/'))
+        );
+      } catch { safeVideo = false; }
       if (!safeVideo) { warnings.push('A video embed was replaced with a placeholder because its source was not an approved YouTube or Vimeo URL.'); return paragraph('Video embed needs a valid YouTube or Vimeo URL.'); }
       return addNode('VideoEmbed', { url, title: text(props.title, 'Video') }, styles, {}, 'Video');
     }
     if (type === 'MapEmbed') {
       const embedUrl = text(props.embedUrl);
-      const safeMap = /^https:\\/\\/(www\\.)?google\\.com\\/maps(?:\\/embed)?(?:[?#]|$)/.test(embedUrl) || /^https:\\/\\/maps\\.google\\.com\\/maps(?:[?#]|$)/.test(embedUrl);
-      if (!safeMap || (!embedUrl.includes('/embed') && !/[?&]output=embed/.test(embedUrl))) { warnings.push('A map embed was replaced with a placeholder because its source was not an approved Google Maps URL.'); return paragraph('Map embed needs a valid Google Maps embed URL.'); }
+      let safeMap = false;
+      try {
+        const parsed = new URL(embedUrl);
+        const host = parsed.hostname.toLowerCase();
+        const validHost = host === 'www.google.com' || host === 'google.com' || host === 'maps.google.com';
+        safeMap = parsed.protocol === 'https:' && validHost && parsed.pathname.startsWith('/maps') && (parsed.pathname.includes('/embed') || parsed.searchParams.get('output') === 'embed');
+      } catch { safeMap = false; }
+      if (!safeMap) { warnings.push('A map embed was replaced with a placeholder because its source was not an approved Google Maps URL.'); return paragraph('Map embed needs a valid Google Maps embed URL.'); }
       return addNode('MapEmbed', { embedUrl, title: text(props.title, 'Map'), height: Math.min(800, Math.max(180, numeric(props.height, 360))) }, styles, {}, 'Map');
     }
     if (type === 'ImageGallery') {
