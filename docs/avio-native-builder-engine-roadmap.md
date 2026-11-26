@@ -256,8 +256,8 @@ The existing production schema does not yet include the native site-manifest rev
 
 **PR:** [#86 — AVIO-native website editor engine](https://github.com/netignitespace-design/AVIOCLOUD/pull/86)  
 **Branch:** `feat/avio-native-builder-engine-foundation`  
-**Source head at update:** `027290201f92f6bfd5ccfb2ceadb5348458e8976`
-**Latest source CI:** #761 validating; prior exact-head CI #759 passed all stages.
+**Source head at update:** `a6b4a6c8b80a71ec827e7b73c5289b4b7dc9f330`
+**Latest source CI:** #772 validating; prior exact-head CI #759 passed all stages.
 **Documentation checkpoint:** `a15ee4e4bcbea551982597c26e5d12000098ae67`; CI #754 passed on that documentation-updated revision.
 
 ### Delivered in this batch
@@ -273,6 +273,8 @@ The existing production schema does not yet include the native site-manifest rev
 - Private website media now uses short-lived signed read URLs for authenticated editor previews; AVIO page documents persist asset IDs, not expiring signed URLs.
 - The renderer prioritises fresh asset-resolver URLs and will not fall back to stale signed URLs when an asset ID is present.
 - Inspector controls now cover Section, Container, Spacer, Divider and Progress; Progress is available in the Add library. Browser acceptance exercises these controls.
+- Tablet/mobile workspace drawers expose the tool panel and inspector without removing editing access at narrow viewport widths; browser acceptance covers open/close and layer-to-inspector flows.
+- Video and Map blocks can now be inserted as empty placeholders and configured in the inspector; secure provider-specific URL validation remains mandatory for non-empty embed URLs.
 
 ### Current validation
 
@@ -288,7 +290,7 @@ The production core Website Studio page/revision schema is installed. The native
 ### Next work
 
 1. Complete exact-head CI and browser acceptance.
-2. Add robust pointer/touch canvas interactions, slot-aware movement and context actions; make all editor panels and inspector controls usable on tablet and mobile.
+2. Add pointer/touch canvas interactions and slot-aware movement; mobile now has reachable panels, inspector drawers and layer move controls, but true pointer-based drag is still outstanding.
 3. Expand layout inspector controls, colour pickers, spacing presets and responsive diagnostics.
 4. Review site-manifest and asset-storage migrations in isolation; no production application is authorised here.
 5. Implement/test the internal GitHub-per-client-repository → Cloudflare publishing adapter, with known-good rollback and no customer access to provider accounts.
