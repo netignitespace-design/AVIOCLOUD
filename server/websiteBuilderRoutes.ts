@@ -1,8 +1,8 @@
 import type { Router, Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { getSupabaseAdmin } from './supabase.js';
-import { validateAvioSiteManifest } from '../src/portal/website-builder/engine/site';
-import { AVIO_ASSET_ALLOWED_MIME_TYPES, AVIO_ASSET_MAX_BYTES, hasValidAvioImageSignature, validateAvioAsset } from '../src/portal/website-builder/engine/assets';
+import { validateAvioSiteManifest } from '../src/portal/website-builder/engine/site.js';
+import { AVIO_ASSET_ALLOWED_MIME_TYPES, AVIO_ASSET_MAX_BYTES, hasValidAvioImageSignature, validateAvioAsset } from '../src/portal/website-builder/engine/assets.js';
 
 type PortalRequest = Request & {
   clientUser?: {

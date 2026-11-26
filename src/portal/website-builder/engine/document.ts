@@ -7,8 +7,8 @@ import {
   type AvioPageDocument,
   type AvioResponsiveStyles,
   type AvioStyleProperty,
-} from './types';
-import { avioComponentRegistry } from './registry';
+} from './types.js';
+import { avioComponentRegistry } from './registry.js';
 
 const STYLE_PROPERTIES = new Set<AvioStyleProperty>([
   'display', 'position', 'width', 'minWidth', 'maxWidth', 'height', 'minHeight', 'maxHeight',
