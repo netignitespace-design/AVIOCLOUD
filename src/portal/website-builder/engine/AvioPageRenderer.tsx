@@ -128,9 +128,9 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     case 'PageRoot':
       return <div {...common} className="avio-native-page-root">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset)}</div>;
     case 'Section':
-      return <section {...common} className="avio-native-section">{childNodes(node, document, 'content')}</section>;
+      return <section {...common} className="avio-native-section">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset)}</section>;
     case 'Container':
-      return <div {...common} className="avio-native-container">{childNodes(node, document, 'content')}</div>;
+      return <div {...common} className="avio-native-container">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset)}</div>;
     case 'Stack': {
       const direction = stringProp(node, 'direction', 'column');
       const gap = node.props.gap ?? '16px';
@@ -141,7 +141,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     case 'Grid': {
       const columns = Math.min(6, Math.max(1, Math.round(numberProp(node, 'columns', 3))));
       const gap = node.props.gap ?? '24px';
-      return <div {...common} className="avio-native-grid" style={{ ...baseStyle(node), display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: gap as CSSProperties['gap'] }}>{childNodes(node, document, 'items')}</div>;
+      return <div {...common} className="avio-native-grid" style={{ ...baseStyle(node), display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: gap as CSSProperties['gap'] }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset)}</div>;
     }
     case 'Flex': {
       const direction = stringProp(node, 'direction', 'row');
@@ -220,6 +220,7 @@ export function AvioPageRenderer({
           const element = target?.closest<HTMLElement>('[data-avio-node-id]');
           const nodeId = element?.dataset.avioNodeId;
           if (nodeId) {
+            event.preventDefault();
             event.stopPropagation();
             onSelectNode?.(nodeId);
           }
