@@ -19,6 +19,7 @@ export type AvioPageRendererProps = {
   onInlineEditCancel?: () => void;
   onMoveNode?: (sourceId: string, targetId: string, position: 'inside' | 'before' | 'after') => void;
   onInsertComponent?: (type: string, targetId: string, position: 'inside' | 'before' | 'after') => void;
+  externalDragType?: string | null;
   className?: string;
 };
 
@@ -269,6 +270,7 @@ export function AvioPageRenderer({
   onInlineEditCancel,
   onMoveNode,
   onInsertComponent,
+  externalDragType,
   className,
 }: AvioPageRendererProps) {
   const validation = React.useMemo(() => validateAvioPageDocument(document), [document]);
@@ -317,7 +319,7 @@ export function AvioPageRenderer({
           const element = target?.closest<HTMLElement>('[data-avio-node-id]');
           const targetId = element?.dataset.avioNodeId;
           const sourceId = draggingNodeRef.current || event.dataTransfer.getData('application/x-avio-node');
-          const componentType = event.dataTransfer.getData('application/x-avio-component');
+          const componentType = externalDragType || event.dataTransfer.getData('application/x-avio-component');
           const sourceType = sourceId ? document.nodes[sourceId]?.type : componentType;
           if ((!sourceId && !componentType) || !targetId || sourceId === targetId) { setDropTarget(null); return; }
           const targetNode = document.nodes[targetId];
