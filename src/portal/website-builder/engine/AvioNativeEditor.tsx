@@ -28,6 +28,7 @@ export type AvioNativeEditorProps = {
   currentPageId?: string;
   onSelectPage?: (pageId: string) => void;
   onCreatePage?: (title: string) => void | Promise<void>;
+  onDeletePage?: (pageId: string) => void | Promise<void>;
   onDocumentChange?: (document: AvioPageDocument, site: AvioSiteManifest) => void;
   onExit?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -118,6 +119,7 @@ export function AvioNativeEditor({
   currentPageId,
   onSelectPage,
   onCreatePage,
+  onDeletePage,
   onDocumentChange,
   onExit,
   onDirtyChange,
@@ -644,11 +646,14 @@ export function AvioNativeEditor({
                 )}
                 <div className="avio-native-page-list">
                   {pages.map((item) => (
-                    <button key={item.id} type="button" className={item.id === (currentPageId ?? document.pageId) ? 'is-active' : ''} onClick={() => onSelectPage?.(item.id)} disabled={!onSelectPage || item.id === (currentPageId ?? document.pageId)}>
-                      <span className="avio-native-page-icon">▤</span>
-                      <span className="avio-native-page-copy"><strong>{item.title}</strong><small>/{item.slug}</small></span>
-                      {item.is_homepage && <span className="avio-native-home-tag">HOME</span>}
-                    </button>
+                    <div key={item.id} className="avio-native-page-row">
+                      <button type="button" className={item.id === (currentPageId ?? document.pageId) ? 'is-active' : ''} onClick={() => onSelectPage?.(item.id)} disabled={!onSelectPage || item.id === (currentPageId ?? document.pageId)}>
+                        <span className="avio-native-page-icon">▤</span>
+                        <span className="avio-native-page-copy"><strong>{item.title}</strong><small>/{item.slug}</small></span>
+                        {item.is_homepage && <span className="avio-native-home-tag">HOME</span>}
+                      </button>
+                      {onDeletePage && pages.length > 1 && <button type="button" className="avio-native-page-delete" onClick={() => void onDeletePage(item.id)} aria-label={'Delete page ' + item.title} title="Delete page">×</button>}
+                    </div>
                   ))}
                   {pages.length === 0 && <div className="avio-native-coming-soon">No pages have been created yet.</div>}
                 </div>
@@ -778,6 +783,7 @@ export function AvioNativeEditor({
               {selectedNode.type === 'PageRoot' && (
                 <>
                   <label className="avio-native-field"><span>Page title</span><input value={String(document.settings?.title ?? pageTitle)} onChange={(event) => updatePageSetting('title', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Page slug</span><input value={String(document.settings?.slug ?? document.pageId)} onChange={(event) => updatePageSetting('slug', event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, ''))} /></label>
                   <label className="avio-native-field"><span>SEO description</span><textarea value={String(document.settings?.seoDescription ?? '')} onChange={(event) => updatePageSetting('seoDescription', event.target.value)} rows={3} /></label>
                   <label className="avio-native-field"><span>Link colour</span><input value={String(document.settings?.linkColor ?? '')} placeholder="#e65a25" onChange={(event) => updatePageSetting('linkColor', event.target.value)} /></label>
                 </>
