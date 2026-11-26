@@ -15,5 +15,16 @@ export function AvioSiteRenderer({ page, site, ...rendererProps }: AvioSiteRende
     () => composeAvioPageWithGlobalParts(page, site),
     [page, site],
   );
-  return <AvioPageRenderer document={composedDocument} theme={site.theme} {...rendererProps} />;
+  const isGlobalNode = (nodeId: string) => nodeId.startsWith('global_');
+  return (
+    <AvioPageRenderer
+      document={composedDocument}
+      theme={site.theme}
+      {...rendererProps}
+      onSelectNode={(nodeId) => { if (!isGlobalNode(nodeId)) rendererProps.onSelectNode?.(nodeId); }}
+      onInlineEdit={(nodeId, property, value) => { if (!isGlobalNode(nodeId)) rendererProps.onInlineEdit?.(nodeId, property, value); }}
+      onMoveNode={(sourceId, targetId, position) => { if (!isGlobalNode(sourceId) && !isGlobalNode(targetId)) rendererProps.onMoveNode?.(sourceId, targetId, position); }}
+      onInsertComponent={(type, targetId, position) => { if (!isGlobalNode(targetId)) rendererProps.onInsertComponent?.(type, targetId, position); }}
+    />
+  );
 }
