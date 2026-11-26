@@ -2398,7 +2398,7 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 **Architecture baseline:** [Native Builder Roadmap](avio-native-builder-engine-roadmap.md)  
 **Implementation PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/86  
 **Implementation branch:** `feat/avio-native-builder-engine-foundation`  
-**Current source head at this update:** `ab182b26948b7c666c0467cfaf8c1d20dbe52cb6`  
+**Current source head at this update:** `252f201585200cd975e49b1173f2891545b32be8`  
 **PR status:** Open, draft; not merged.
 
 ### Current repository and production baseline
@@ -2426,12 +2426,19 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 3. Fixed a persistence bug where a page-order-only difference was treated as a site-manifest content change. Ordinary page edits now compare manifest content without derived `pageOrder`, so a page-only save does not call the not-yet-installed manifest revision endpoint.
 4. Reordered the save sequence so a genuine site-manifest change is attempted before page persistence. If the manifest schema is unavailable, the operation fails before saving the page rather than leaving a misleading partial page save.
 5. Added browser regression coverage asserting a page-only save does not call the site-manifest endpoint.
+6. Added native subtree copy/paste with fresh IDs for every copied node, plus Ctrl/Cmd+C and Ctrl/Cmd+V shortcuts.
+7. Fixed undo/redo selection continuity: undoing a pasted node selects its former parent; redoing a recreated node selects the restored node.
+8. Added responsive inspector inheritance states and reset controls. Tablet inherits desktop, mobile inherits tablet then desktop, and reset removes only the active breakpoint override.
+9. Added a fail-closed browser test proving unavailable site-manifest storage returns an actionable error before any page write is attempted.
 
 ### CI and validation status
 
-- Earlier PR #86 CI run #736 failed in browser tests: two selector/accessibility failures; TypeScript and regression tests passed, production build was skipped because browser tests failed.
-- CI run #737 passed TypeScript and regression tests but still exposed legacy/native page-selector mismatches; six of seven browser tests passed on the subsequent run after the save fix.
-- The latest source head above has CI run #739 queued/in progress at the time of this update. Do not record it as passed until the exact-head run finishes.
+- CI run #739 passed TypeScript, regression tests, browser smoke tests and production build after the page-navigation and page-only-save fixes.
+- CI run #741 passed all stages on the documentation-updated branch revision.
+- CI run #746 initially exposed a selection-state issue after undoing a pasted node. Undo/redo selection recovery was fixed.
+- CI run #748 passed all stages with native subtree copy/paste and responsive inheritance/reset controls.
+- CI run #749 exposed a strict-mode test selector ambiguity and a test-order issue after deliberately creating unsaved global design changes. The colour-field selector was made exact and page deletion was moved before the intentional manifest-save failure.
+- **CI run #751 passed all stages on exact source head `252f201585200cd975e49b1173f2891545b32be8`**: TypeScript validation, full regression suite, browser smoke tests and production build.
 - The encrypted-backup workflow's validation-only job passed on the preceding branch update; the encrypted backup/isolated restore job was **skipped**. No backup or restore point was created. Backups remain paused under owner instruction.
 - No authenticated customer browser session, production data migration, production Storage change, customer repository provisioning, Cloudflare deployment, domain/DNS change, customer email, payment, secret or Vercel setting change was performed.
 
@@ -2447,8 +2454,8 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 
 1. Finish exact-head browser CI and fix any remaining failures; then run the production build on the same exact head.
 2. Complete browser acceptance for legacy import, native page navigation, page create/delete, inline editing, page-only save/reload, revision restore and stale-write handling.
-3. Improve native canvas interaction beyond HTML5 drag/drop: pointer/touch handling, keyboard alternatives, slot-aware movement, copy/paste and context actions.
-4. Complete schema-driven layout/style inspector controls and responsive inheritance/reset behaviour.
+3. Improve native canvas interaction beyond HTML5 drag/drop: pointer/touch handling, slot-aware movement and context actions. Keep touch alternatives available through layer selection and move controls.
+4. Expand the schema-driven inspector with component-specific controls, colour pickers, spacing presets and better responsive diagnostics.
 5. Review and test the site-manifest and asset-storage migrations in an isolated environment before requesting any production approval.
 6. Build the provider-neutral publishing adapter and test GitHub-per-client-repository → Cloudflare deployment on a non-customer test target. Keep customer publishing disabled until quotas, costs, rollback and domain handling are proven.
 7. Keep Puck isolated until conversion fixtures and customer-document compatibility are proven; only then plan its removal.
