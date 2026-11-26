@@ -64,3 +64,5 @@
 .avio-native-page-copy small{color:#8994a3;font-size:9px}
 .avio-native-home-tag{font-size:8px;font-weight:750;letter-spacing:.08em;color:#66809f}
 @media(max-width:760px){.avio-native-topbar{padding:0 10px}.avio-native-exit{width:26px;height:26px}.avio-native-page-create input{font-size:16px}}
+
+.avio-native-section{padding-block:var(--avio-space-section,72px)}.avio-native-container{width:100%;max-width:var(--avio-width-default,1200px);margin-inline:auto}.avio-native-button{border-radius:var(--avio-radius-button,8px)}.avio-native-button--outline{border-color:var(--avio-color-primary,#172438);color:var(--avio-color-primary,#172438)}.avio-native-rich-text a{color:var(--avio-color-secondary,#e65a25)}
