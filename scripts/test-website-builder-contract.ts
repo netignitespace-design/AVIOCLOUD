@@ -18,6 +18,7 @@ const repository = read('server/githubWebsiteRepository.ts');
 const packageJson = JSON.parse(read('package.json'));
 const bunLock = read('bun.lock');
 const migration = read('supabase/migrations/20261126010146_website_builder_core.sql');
+const nativeExtensions = read('supabase/migrations/20261126010200_website_builder_native_extensions.sql');
 
 for (const table of ['website_sites', 'website_pages', 'website_page_revisions', 'website_assets']) {
   assert.match(migration, new RegExp('create table if not exists public\\.' + table));
@@ -40,6 +41,10 @@ assert.ok(routes.includes("router.post('/website-builder/sites'"));
 assert.ok(routes.includes("router.post('/website-builder/sites/:siteId/pages'"));
 assert.ok(routes.includes("router.delete('/website-builder/pages/:pageId'"));
 assert.ok(routes.includes("router.post('/website-builder/pages/:pageId/restore/:revision'"));
+assert.ok(routes.includes("router.patch('/website-builder/pages/:pageId/metadata'"));
+assert.ok(routes.includes("router.post('/website-builder/pages/:pageId/duplicate'"));
+assert.ok(routes.includes("router.post('/website-builder/pages/:pageId/homepage'"));
+assert.ok(routes.includes("router.post('/website-builder/sites/:siteId/pages/reorder'"));
 assert.ok(routes.includes("router.put('/website-builder/sites/:siteId/manifest'"));
 
 const restoreStart = routes.indexOf("router.post('/website-builder/pages/:pageId/restore/:revision'");
@@ -58,6 +63,10 @@ assert.ok(nativeStudio.includes('selectSite'));
 assert.ok(nativeStudio.includes('AvioNativeEditor'));
 assert.ok(nativeStudio.includes('onCreatePage={createPage}'));
 assert.ok(nativeStudio.includes('onDeletePage={deletePage}'));
+assert.ok(nativeStudio.includes('onRenamePage={renamePage}'));
+assert.ok(nativeStudio.includes('onDuplicatePage={duplicatePage}'));
+assert.ok(nativeStudio.includes('onSetHomepage={setHomepage}'));
+assert.ok(nativeStudio.includes('onMovePage={movePage}'));
 assert.ok(nativeStudio.includes('onLoadHistory={loadHistory}'));
 assert.ok(nativeStudio.includes('uploadToSignedUrl'));
 assert.ok(nativeStudio.includes('onUploadAsset={uploadAsset}'));
@@ -71,6 +80,10 @@ assert.ok(!portalApp.includes('studio-legacy'));
 assert.ok(!portalApp.includes('PortalWebsiteStudioLegacy'));
 assert.ok(nativeEditor.includes('undo'));
 assert.ok(nativeEditor.includes('redo'));
+assert.ok(nativeEditor.includes('onRenamePage'));
+assert.ok(nativeEditor.includes('onDuplicatePage'));
+assert.ok(nativeEditor.includes('onSetHomepage'));
+assert.ok(nativeEditor.includes('onMovePage'));
 assert.ok(nativeWorkspace.includes('onCreatePage'));
 assert.ok(nativeWorkspace.includes('onDeletePage'));
 
@@ -111,5 +124,15 @@ assert.ok(publisher.includes('workers/assets/upload'));
 assert.ok(publisher.includes('/versions'));
 assert.ok(publisher.includes('/deployments'));
 assert.ok(publisher.includes('rollback'));
+assert.ok(nativeExtensions.includes('save_website_site_manifest'));
+assert.ok(nativeExtensions.includes('set_website_homepage'));
+assert.ok(nativeExtensions.includes('reorder_website_pages'));
+assert.ok(nativeExtensions.includes("'website-assets'"));
+assert.ok(nativeExtensions.includes("false"));
+for (const table of ['website_site_repositories', 'website_releases', 'website_deployments', 'website_site_domains']) {
+  assert.ok(nativeExtensions.includes('create table if not exists public.' + table));
+  assert.ok(nativeExtensions.includes('alter table public.' + table + ' force row level security'));
+  assert.ok(nativeExtensions.includes('grant all on table public.' + table + ' to service_role'));
+}
 
 console.log('AVIO Website Builder persistence, security, native-runtime and publishing-contract checks passed.');
