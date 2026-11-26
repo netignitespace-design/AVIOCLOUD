@@ -167,3 +167,14 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Branch: `design/graphite-glass-portals`; latest source head `69615b0af14dcf86d0cbb6ef98649a58058c3d44` based on main `64d495c116afba0cc99fbe8451353bf45e3289ef`; PR #67 is open and not merged.
 - Scope is front-end only. Preserve routes, functionality, authentication, permissions and business logic. Public marketing orange brand remains unchanged.
 - PR #67 is open and ready for review. Exact-head GitHub Actions CI #384 passed TypeScript validation, regression tests and production build on `69615b0af14dcf86d0cbb6ef98649a58058c3d44`. A Vercel preview was cancelled by the existing Ignored Build Step (`exit 0`); no Vercel settings were changed. The remaining hard-coded orange accents in all 47 portal TSX files and the shared project pipeline were migrated to the blue token. Authenticated browser visual acceptance remains pending. The work is not merged or deployed. Do not deploy/promote/rollback or alter Vercel settings; keep Git auto-deploy disabled. No Supabase, payment, email, invitation, secret or customer-data changes. Backups remain paused.
+
+
+## Current Website Builder workstream — 26 November 2026
+
+- WEB-02 is active in PR #86: `feat/avio-native-builder-engine-foundation`. Read the final sections of `docs/PROJECT_MASTER.md` and `docs/avio-native-builder-engine-roadmap.md` before continuing.
+- Current main is `5c53e7b2811028f4c7446b760c3fa56030db7b8f`; production deployment `dpl_53zKXBjL9NG9wXRPxNHd1b8BTRDN` is READY from that commit. PR #86 is not merged/deployed.
+- AVIO-native editor is the target runtime. Puck is only a legacy route/import format until compatibility gates pass.
+- Do not apply the native site-manifest migration, create the private website-assets bucket, provision customer GitHub repositories, configure Cloudflare, publish customer websites or create Vercel deployments without the required separate approval.
+- The core Website Studio page/revision migration is already applied to production. The native manifest RPC and asset Storage bucket are not installed; page-only saves must not call the manifest endpoint.
+- Latest PR #86 source head at this update: `ab182b26948b7c666c0467cfaf8c1d20dbe52cb6`; CI run #739 is queued/in progress. Verify exact-head CI before claiming acceptance.
+- Backups remain paused. Backup validation jobs may run as CI checks, but the encrypted backup/restore job must remain skipped unless the owner re-authorises backup work.
