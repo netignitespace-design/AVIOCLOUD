@@ -17,3 +17,5 @@
 .avio-native-render-error,.avio-native-unsupported{padding:18px;background:#fff4f1;color:#9a3d32;font-size:12px}
 @media(max-width:1100px){.avio-native-workspace{grid-template-columns:270px minmax(0,1fr)}.avio-native-inspector{display:none}}
 @media(max-width:720px){.avio-native-editor{min-height:650px}.avio-native-topbar{padding:0 10px}.avio-native-brand small{max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.avio-native-save-state{display:none}.avio-native-workspace{grid-template-columns:54px minmax(0,1fr)}.avio-native-left-panel{width:54px}.avio-native-panel-content{display:none}.avio-native-rail{border-right:0}.avio-native-inspector{display:none}.avio-native-canvas-scroll{padding:18px 10px 50px}.avio-native-zoom{right:6px}.avio-native-viewport-switch button{padding-inline:7px}}
+
+.avio-native-canvas--interactive [draggable="true"]{cursor:grab}.avio-native-canvas--interactive [draggable="true"]:active{cursor:grabbing}
