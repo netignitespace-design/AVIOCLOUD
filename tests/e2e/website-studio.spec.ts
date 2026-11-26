@@ -346,6 +346,8 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     const headingField = page.locator('.avio-fields textarea').first();
     await expect(headingField).toBeVisible();
     await headingField.fill('Automated Studio Test Heading');
+    // Puck commits history entries with a 300ms debounce; wait for that transaction before Undo.
+    await page.waitForTimeout(400);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.frameLocator('#avio-website-preview iframe').getByText('A better space for your business.', { exact: true })).toBeVisible();
     await expect(page.frameLocator('#avio-website-preview iframe').getByText('Automated Studio Test Heading', { exact: true })).toHaveCount(0);
