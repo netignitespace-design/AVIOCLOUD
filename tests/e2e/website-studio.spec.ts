@@ -282,7 +282,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 
     await page.getByRole('button', { name: 'Pages' }).click();
     await page.getByRole('button', { name: /Home/ }).click();
-    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     // Use the real Puck drawer item and pointer input; Playwright's dragTo helper
     // does not reliably reproduce the pointer lifecycle used by Puck's DnD sensor.
     const headingDrawerItem = page.locator('[data-testid="drawer-item:Heading"]');
