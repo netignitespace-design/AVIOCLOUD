@@ -76,10 +76,18 @@ result = applyAvioCommand(document, {
 document = result.document;
 assert.equal(document.nodes['section-a'].slots.content[0], copiedHeading);
 
+result = applyAvioCommand(document, {
+  type: 'insert-node',
+  node: makeNode('Section', 'nested-section'),
+  parentId: 'section-a',
+  slot: 'content',
+  index: 1,
+});
+document = result.document;
 assert.throws(() => applyAvioCommand(document, {
   type: 'move-node',
   nodeId: 'section-a',
-  parentId: copiedSection,
+  parentId: 'nested-section',
   slot: 'content',
   index: 0,
 }), (error) => error instanceof AvioCommandError && error.code === 'document_cycle');
