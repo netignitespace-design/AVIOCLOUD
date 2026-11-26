@@ -11,6 +11,7 @@ import type {
 export type AvioCommand =
   | { type: 'insert-node'; node: AvioNode; parentId: string; slot: string; index: number }
   | { type: 'remove-node'; nodeId: string }
+  | { type: 'duplicate-node'; nodeId: string; parentId: string; slot: string; index: number }
   | { type: 'move-node'; nodeId: string; parentId: string; slot: string; index: number }
   | { type: 'set-prop'; nodeId: string; path: string[]; value: JsonValue }
   | { type: 'set-styles'; nodeId: string; breakpoint: 'base' | 'tablet' | 'mobile'; styles: Record<string, string | number> | null }
@@ -151,6 +152,55 @@ function applyOne(
         },
       };
       return { document: next, inverse: { type: 'remove-node', nodeId: node.id }, normalized: { ...command, node } };
+    }
+    case 'duplicate-node': {
+      if (!options.createId) throw new AvioCommandError('Duplicating a node requires an ID generator.', 'id_generator_required');
+      const source = requireNode(document, command.nodeId);
+      if (source.id === document.rootNodeId) throw new AvioCommandError('The page root cannot be duplicated.', 'root_operation');
+      const parent = assertInsertTarget(document, command.parentId, command.slot, source);
+      const children = parent.slots[command.slot] ?? [];
+      assertIndex(command.index, children.length);
+      const sourceTree = collectSubtree(document, source.id);
+      const idMap = new Map<string, string>();
+      for (const oldId of Object.keys(sourceTree)) {
+        const nextId = options.createId();
+        if (!nextId || document.nodes[nextId] || [...idMap.values()].includes(nextId)) {
+          throw new AvioCommandError('The ID generator returned an empty or duplicate ID.', 'duplicate_node_id');
+        }
+        idMap.set(oldId, nextId);
+      }
+      const duplicatedNodes: Record<string, AvioNode> = {};
+      for (const [oldId, original] of Object.entries(sourceTree)) {
+        const nextId = idMap.get(oldId)!;
+        const slots = Object.fromEntries(
+          Object.entries(original.slots).map(([slotName, childIds]) => [
+            slotName,
+            childIds.map((childId) => idMap.get(childId)!),
+          ]),
+        );
+        duplicatedNodes[nextId] = { ...clone(original), id: nextId, slots, meta: original.meta ? { ...original.meta } : undefined };
+      }
+      const rootId = idMap.get(source.id)!;
+      const nextChildren = [...children];
+      nextChildren.splice(command.index, 0, rootId);
+      return {
+        document: {
+          ...document,
+          nodes: {
+            ...document.nodes,
+            ...duplicatedNodes,
+            [parent.id]: { ...parent, slots: { ...parent.slots, [command.slot]: nextChildren } },
+          },
+        },
+        inverse: { type: 'remove-node', nodeId: rootId },
+        normalized: {
+          type: 'restore-subtree',
+          parentId: command.parentId,
+          slot: command.slot,
+          index: command.index,
+          nodes: duplicatedNodes,
+        },
+      };
     }
     case 'remove-node': {
       const removed = removeSubtree(document, command.nodeId);
