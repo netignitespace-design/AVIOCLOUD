@@ -232,8 +232,16 @@ export function AvioNativeEditor({
   };
 
   const redo = () => {
+    const redoStack = historyRef.current!.getState().redoStack;
+    const redoCommand = redoStack[redoStack.length - 1]?.redo;
+    const restoredId = redoCommand?.type === 'restore-subtree'
+      ? Object.keys(redoCommand.nodes)[0]
+      : redoCommand?.type === 'insert-node'
+        ? redoCommand.node.id
+        : undefined;
     const next = historyRef.current!.redo();
     setDocument(next.document);
+    if (restoredId && next.document.nodes[restoredId]) setSelectedId(restoredId);
     setStatus('Unsaved changes');
     setSaveError('');
   };
