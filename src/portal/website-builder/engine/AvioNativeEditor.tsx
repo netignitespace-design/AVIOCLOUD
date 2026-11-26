@@ -29,6 +29,7 @@ export type AvioNativeEditorProps = {
   onCreatePage?: (title: string) => void | Promise<void>;
   onExit?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  externalError?: string;
   initialSiteManifest?: AvioSiteManifest;
   onSave?: (document: AvioPageDocument, site: AvioSiteManifest) => Promise<void> | void;
   saving?: boolean;
@@ -117,6 +118,7 @@ export function AvioNativeEditor({
   onCreatePage,
   onExit,
   onDirtyChange,
+  externalError,
   onSave,
   saving = false,
   saveStatus,
@@ -576,7 +578,7 @@ export function AvioNativeEditor({
           <button type="button" className="avio-native-save" onClick={() => void save()} disabled={!isDirty || saving || !onSave || Boolean(inlineEdit)}>{saving ? 'Saving' : 'Save'}</button>
         </div>
       </header>
-      {saveError && <div className="avio-native-error" role="alert">{saveError}</div>}
+      {(saveError || externalError) && <div className="avio-native-error" role="alert">{saveError || externalError}</div>}
       <div className="avio-native-workspace">
         <aside className="avio-native-left-panel">
           <nav className="avio-native-rail" aria-label="Builder tools">
