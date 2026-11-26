@@ -157,7 +157,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const justify = stringProp(node, 'justify', 'start');
       const alignItems = align === 'start' ? 'flex-start' : align === 'end' ? 'flex-end' : align === 'center' ? 'center' : 'stretch';
       const justifyContent = justify === 'between' ? 'space-between' : justify === 'around' ? 'space-around' : justify === 'center' ? 'center' : justify === 'end' ? 'flex-end' : 'flex-start';
-      return <div {...common} className="avio-native-flex" style={{ ...baseStyle(node), display: 'flex', flexDirection: direction as CSSProperties['flexDirection'], flexWrap: node.props.wrap === false ? 'nowrap' : 'wrap', gap: gap as CSSProperties['gap'], alignItems, justifyContent }}>{childNodes(node, document, 'items')}</div>;
+      return <div {...common} className="avio-native-flex" style={{ ...baseStyle(node), display: 'flex', flexDirection: direction as CSSProperties['flexDirection'], flexWrap: node.props.wrap === false ? 'nowrap' : 'wrap', gap: gap as CSSProperties['gap'], alignItems, justifyContent }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset)}</div>;
     }
     case 'Heading': {
       const level = stringProp(node, 'level', 'h2');
