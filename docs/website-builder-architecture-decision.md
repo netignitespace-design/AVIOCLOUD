@@ -1,16 +1,14 @@
 # AVIO Website Builder — Architecture Decision
 
-**Status:** Accepted direction for the next development phases  
+**Status:** Superseded by [AVIO Native Builder Engine Roadmap](./avio-native-builder-engine-roadmap.md)  
 **Date:** 2026-11-26  
 **Scope:** Website Studio editor architecture; no production database migration in this decision
 
-## Decision
+## Historical decision — superseded
 
-Build the AVIO Website Builder as an AVIO-owned product and user experience. Keep Puck as the current editing engine behind an adapter while the AVIO component library, document contracts, persistence, templates, global site parts, responsive rules and publishing model become independently owned.
+This document records the earlier hybrid recommendation for context only. The accepted direction has changed: AVIO is now building its own native document engine, renderer, canvas interactions, history and editor UX. Puck is not the active editor and must not be introduced into the native runtime. It remains temporarily isolated for legacy page import and rollback verification only.
 
-Do not fork or rewrite the entire Puck engine now. Revisit a maintained Puck fork or a fully AVIO-owned canvas engine only when a measured product requirement cannot be implemented cleanly through Puck's supported composition, field, transform, viewport and history APIs.
-
-The distinction matters: AVIO should own the product and architecture immediately; it does not need to own every low-level pointer and drag algorithm immediately.
+The current implementation plan, phase gates and runtime boundaries are defined in [AVIO Native Builder Engine Roadmap](./avio-native-builder-engine-roadmap.md).
 
 ## Evidence and options
 
