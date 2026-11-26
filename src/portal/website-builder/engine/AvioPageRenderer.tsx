@@ -212,6 +212,38 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       if (!src) return <div {...common} className="avio-native-image-placeholder" role="img" aria-label={stringProp(node, 'alt', 'Image placeholder')}>Image</div>;
       return <img {...common} src={src} alt={stringProp(node, 'alt')} loading="lazy" />;
     }
+    case 'Progress': {
+      const value = Math.min(100, Math.max(0, numberProp(node, 'value', 0)));
+      const height = Math.min(40, Math.max(2, numberProp(node, 'height', 8)));
+      const color = stringProp(node, 'color', '#e65a25');
+      const label = stringProp(node, 'label', 'Progress');
+      return (
+        <div {...common} className="avio-native-progress" style={baseStyle(node)}>
+          <div className="avio-native-progress__label"><span>{label}</span><span>{value}%</span></div>
+          <div className="avio-native-progress__track" style={{ height }} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
+            <span style={{ width: value + '%', backgroundColor: color }} />
+          </div>
+        </div>
+      );
+    }
+    case 'VideoEmbed': {
+      const url = safeUrl(node.props.url);
+      if (!url) return <div {...common} className="avio-native-embed-placeholder">Video source unavailable</div>;
+      return (
+        <div {...common} className="avio-native-video">
+          <iframe src={url} title={stringProp(node, 'title', 'Video')} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation" />
+        </div>
+      );
+    }
+    case 'MapEmbed': {
+      const url = safeUrl(node.props.embedUrl);
+      if (!url) return <div {...common} className="avio-native-embed-placeholder">Map source unavailable</div>;
+      return (
+        <div {...common} className="avio-native-map" style={baseStyle(node)}>
+          <iframe src={url} title={stringProp(node, 'title', 'Map')} loading="lazy" height={numberProp(node, 'height', 360)} referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups" />
+        </div>
+      );
+    }
     case 'Navigation': {
       const links = linkListProp(node, 'links');
       const brandUrl = safeUrl(node.props.logoUrl) ?? '/';
