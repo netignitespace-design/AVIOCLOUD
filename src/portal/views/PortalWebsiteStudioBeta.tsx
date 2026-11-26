@@ -244,7 +244,9 @@ export function PortalWebsiteStudioBeta() {
         }
         if (!active) return;
         setPage(selectedPage);
-        setEditorData(selectedPage.draft_data || initialWebsiteData);
+        const nextData = selectedPage.draft_data || initialWebsiteData;
+        editorDataRef.current = nextData;
+        setEditorData(nextData);
         setSaveMessage('All changes saved');
       } catch (error: any) {
         if (active) {
