@@ -366,3 +366,27 @@ assert.ok(inlineMarkup.includes('Edit directly on the canvas'));
 assert.ok(inlineMarkup.includes('draggable="true"'));
 
 console.log('AVIO native inline editing and drag affordance checks passed.');
+
+
+assert.throws(
+  () => applyAvioCommand(commandDocument, { type: 'set-prop', nodeId: 'heading-1', path: ['text', 'nested'], value: 'bad' }),
+  (error) => error instanceof AvioCommandError && error.code === 'invalid_prop_path',
+);
+assert.throws(
+  () => applyAvioCommand(commandDocument, { type: 'set-prop', nodeId: 'heading-1', path: ['__proto__', 'polluted'], value: true }),
+  (error) => error instanceof AvioCommandError && error.code === 'invalid_prop_path',
+);
+
+const unsafeIdentifier = {
+  ...commandDocument,
+  pageId: '__proto__',
+};
+assert.ok(validateAvioPageDocument(unsafeIdentifier).issues.some((issue) => issue.code === 'invalid_page_id'));
+
+const oversizedDocument = {
+  ...commandDocument,
+  settings: { note: 'x'.repeat(90 * 1024) },
+};
+assert.ok(validateAvioPageDocument(oversizedDocument).issues.some((issue) => issue.code === 'document_too_large'));
+
+console.log('AVIO native command path and document-boundary security checks passed.');
