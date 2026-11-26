@@ -265,6 +265,9 @@ The existing production schema does not yet include the native site-manifest rev
 - Corrected page-only save behaviour so a derived page-order difference does not trigger a site-manifest write.
 - Site-manifest changes are attempted before page changes so a missing manifest schema fails before a page-only partial save.
 - Added a browser assertion that page-only edits do not call the manifest endpoint.
+- Added AVIO-native subtree copy/paste with fresh IDs and keyboard shortcuts; browser-tested copy, paste, undo, redo and selection continuity.
+- Added responsive inspector inheritance states and reset controls; browser-tested tablet inheritance, mobile overrides and reset-to-inherited behaviour.
+- Added a fail-closed browser test that forces site-manifest persistence to return 503 and confirms page persistence is not attempted after the failure.
 
 ### Current validation
 
