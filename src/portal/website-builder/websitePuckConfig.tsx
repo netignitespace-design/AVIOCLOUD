@@ -42,7 +42,7 @@ type ContactProps = {
 function NavigationWidget(props: any) {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
-    <header className={`avio-site-navigation ${props.sticky ? 'is-sticky' : ''}`} style={{ background: props.background || '#ffffff', color: props.textColor || '#172438' }}>
+    <header className={`avio-site-navigation avio-site-navigation--${props.variant || 'minimal'} ${props.sticky ? 'is-sticky' : ''}`} style={{ background: props.background || '#ffffff', color: props.textColor || '#172438' }}>
       <div className="avio-site-navigation__inner">
         <a href={props.logoUrl || '/'} className="avio-site-navigation__brand">{props.brand || 'Your brand'}</a>
         <button type="button" className="avio-site-navigation__toggle" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><span /><span /><span /></button>
@@ -57,7 +57,7 @@ function NavigationWidget(props: any) {
 
 function FooterWidget(props: any) {
   return (
-    <footer className="avio-site-footer" style={{ background: props.background || '#101827', color: props.textColor || '#ffffff' }}>
+    <footer className={`avio-site-footer avio-site-footer--${props.variant || 'minimal'}`} style={{ background: props.background || '#101827', color: props.textColor || '#ffffff' }}>
       <div className="avio-site-footer__inner">
         <div className="avio-site-footer__intro"><strong>{props.brand || 'Your brand'}</strong><p>{props.description}</p></div>
         <div className="avio-site-footer__links">{(props.links || []).map((item: { label: string; url: string }, index: number) => <a key={index} href={item.url || '#'}>{item.label}</a>)}</div>
@@ -361,6 +361,7 @@ export const websitePuckConfig: Config = {
       label: 'Site navigation',
       fields: {
         brand: { type: 'text', label: 'Brand name' },
+        variant: { type: 'select', label: 'Header layout', options: [{ label: 'Minimal', value: 'minimal' }, { label: 'Centered', value: 'centered' }, { label: 'Split navigation', value: 'split' }, { label: 'Transparent overlay', value: 'transparent' }, { label: 'Dark premium', value: 'dark' }, { label: 'Corporate', value: 'corporate' }, { label: 'E-commerce', value: 'ecommerce' }, { label: 'Agency', value: 'agency' }, { label: 'Compact', value: 'compact' }, { label: 'Mobile-first', value: 'mobile-first' }] },
         logoUrl: { type: 'text', label: 'Brand link' },
         links: { type: 'array', label: 'Navigation links', arrayFields: { label: { type: 'text', label: 'Link label' }, url: { type: 'text', label: 'Link URL' } }, defaultItemProps: { label: 'New page', url: '#' }, getItemSummary: (item) => item.label || 'Navigation link', min: 1, max: 8 },
         buttonLabel: { type: 'text', label: 'CTA label' },
@@ -369,20 +370,21 @@ export const websitePuckConfig: Config = {
         textColor: { type: 'text', label: 'Text colour' },
         sticky: { type: 'checkbox', label: 'Sticky navigation' },
       },
-      defaultProps: { brand: 'Your brand', logoUrl: '/', links: [{ label: 'Home', url: '/' }, { label: 'Services', url: '#services' }, { label: 'About', url: '#about' }, { label: 'Contact', url: '#contact' }], buttonLabel: 'Get in touch', buttonUrl: '#contact', background: '#ffffff', textColor: '#172438', sticky: false },
+      defaultProps: { brand: 'Your brand', variant: 'minimal', logoUrl: '/', links: [{ label: 'Home', url: '/' }, { label: 'Services', url: '#services' }, { label: 'About', url: '#about' }, { label: 'Contact', url: '#contact' }], buttonLabel: 'Get in touch', buttonUrl: '#contact', background: '#ffffff', textColor: '#172438', sticky: false },
       render: (props: any) => <NavigationWidget {...props} />,
     },
     FooterSection: {
       label: 'Site footer',
       fields: {
         brand: { type: 'text', label: 'Brand name' },
+        variant: { type: 'select', label: 'Footer layout', options: [{ label: 'Minimal', value: 'minimal' }, { label: 'Multi-column', value: 'columns' }, { label: 'Agency', value: 'agency' }, { label: 'Contact-focused', value: 'contact' }, { label: 'Dark premium', value: 'dark' }, { label: 'E-commerce', value: 'ecommerce' }, { label: 'Social links', value: 'social' }, { label: 'Centered', value: 'centered' }, { label: 'Sitemap', value: 'sitemap' }, { label: 'Compact', value: 'compact' }] },
         description: { type: 'textarea', label: 'Description' },
         links: { type: 'array', label: 'Footer links', arrayFields: { label: { type: 'text', label: 'Link label' }, url: { type: 'text', label: 'Link URL' } }, defaultItemProps: { label: 'Privacy policy', url: '#' }, getItemSummary: (item) => item.label || 'Footer link', min: 1, max: 12 },
         copyright: { type: 'text', label: 'Copyright text' },
         background: { type: 'text', label: 'Background colour' },
         textColor: { type: 'text', label: 'Text colour' },
       },
-      defaultProps: { brand: 'Your brand', description: 'A short description of your business and what you stand for.', links: [{ label: 'Privacy policy', url: '#' }, { label: 'Terms', url: '#' }, { label: 'Contact', url: '#contact' }], copyright: '© Your business. All rights reserved.', background: '#101827', textColor: '#ffffff' },
+      defaultProps: { brand: 'Your brand', variant: 'minimal', description: 'A short description of your business and what you stand for.', links: [{ label: 'Privacy policy', url: '#' }, { label: 'Terms', url: '#' }, { label: 'Contact', url: '#contact' }], copyright: '© Your business. All rights reserved.', background: '#101827', textColor: '#ffffff' },
       render: (props: any) => <FooterWidget {...props} />,
     },
     Container: {
@@ -703,4 +705,40 @@ export const websitePageTemplates = [
       ],
     },
   },
+];
+
+const sitePartLinks = [
+  { label: 'Home', url: '/' },
+  { label: 'About', url: '#about' },
+  { label: 'Services', url: '#services' },
+  { label: 'Contact', url: '#contact' },
+];
+
+const sitePartFooterLinks = [
+  { label: 'Privacy', url: '/privacy' },
+  { label: 'Terms', url: '/terms' },
+  { label: 'Contact', url: '#contact' },
+];
+
+export const websiteSitePartTemplates = [
+  { id: 'header-minimal', kind: 'header', name: 'Minimal', description: 'A clean logo-left navigation with a simple call to action.', componentType: 'Navigation', variant: 'minimal', props: { brand: 'Your brand', logoUrl: '/', links: sitePartLinks, buttonLabel: 'Get in touch', buttonUrl: '#contact', background: '#ffffff', textColor: '#172438', sticky: false } },
+  { id: 'header-centered', kind: 'header', name: 'Centered', description: 'Centered brand with navigation beneath for an editorial feel.', componentType: 'Navigation', variant: 'centered', props: { brand: 'YOUR BRAND', logoUrl: '/', links: sitePartLinks, buttonLabel: 'Explore', buttonUrl: '#services', background: '#ffffff', textColor: '#172438', sticky: false } },
+  { id: 'header-split', kind: 'header', name: 'Split navigation', description: 'Brand on the left, navigation in the middle and CTA on the right.', componentType: 'Navigation', variant: 'split', props: { brand: 'Your brand', logoUrl: '/', links: sitePartLinks, buttonLabel: 'Book a call', buttonUrl: '#contact', background: '#f8fafc', textColor: '#172438', sticky: true } },
+  { id: 'header-transparent', kind: 'header', name: 'Transparent overlay', description: 'A transparent header designed to sit over a dark hero image.', componentType: 'Navigation', variant: 'transparent', props: { brand: 'Your brand', logoUrl: '/', links: sitePartLinks, buttonLabel: 'Discover', buttonUrl: '#services', background: 'transparent', textColor: '#ffffff', sticky: false } },
+  { id: 'header-dark', kind: 'header', name: 'Dark premium', description: 'A refined dark navigation for premium brands and studios.', componentType: 'Navigation', variant: 'dark', props: { brand: 'ATELIER', logoUrl: '/', links: sitePartLinks, buttonLabel: 'Enquire', buttonUrl: '#contact', background: '#101827', textColor: '#ffffff', sticky: false } },
+  { id: 'header-corporate', kind: 'header', name: 'Corporate', description: 'A restrained business header with clear navigation and contact action.', componentType: 'Navigation', variant: 'corporate', props: { brand: 'Company name', logoUrl: '/', links: sitePartLinks, buttonLabel: 'Contact sales', buttonUrl: '#contact', background: '#ffffff', textColor: '#183153', sticky: true } },
+  { id: 'header-ecommerce', kind: 'header', name: 'E-commerce', description: 'A storefront-friendly header with compact navigation and a strong action.', componentType: 'Navigation', variant: 'ecommerce', props: { brand: 'STORE', logoUrl: '/', links: [{ label: 'Shop', url: '#shop' }, { label: 'Collections', url: '#collections' }, { label: 'About', url: '#about' }], buttonLabel: 'View basket', buttonUrl: '#cart', background: '#ffffff', textColor: '#111827', sticky: true } },
+  { id: 'header-agency', kind: 'header', name: 'Agency', description: 'A bold studio-style header with confident typography and contrast.', componentType: 'Navigation', variant: 'agency', props: { brand: 'STUDIO / 01', logoUrl: '/', links: sitePartLinks, buttonLabel: 'Start a project', buttonUrl: '#contact', background: '#111827', textColor: '#ffffff', sticky: false } },
+  { id: 'header-compact', kind: 'header', name: 'Compact', description: 'A low-profile sticky navigation for content-heavy websites.', componentType: 'Navigation', variant: 'compact', props: { brand: 'Your brand', logoUrl: '/', links: sitePartLinks, buttonLabel: 'Contact', buttonUrl: '#contact', background: '#ffffff', textColor: '#172438', sticky: true } },
+  { id: 'header-mobile-first', kind: 'header', name: 'Mobile-first', description: 'A simplified navigation that prioritises the mobile menu pattern.', componentType: 'Navigation', variant: 'mobile-first', props: { brand: 'Your brand', logoUrl: '/', links: sitePartLinks, buttonLabel: 'Get started', buttonUrl: '#contact', background: '#f8fafc', textColor: '#172438', sticky: true } },
+  { id: 'footer-minimal', kind: 'footer', name: 'Minimal', description: 'A simple brand signature with essential links and copyright.', componentType: 'FooterSection', variant: 'minimal', props: { brand: 'Your brand', description: 'A short description of your business and what you stand for.', links: sitePartFooterLinks, copyright: '© Your business. All rights reserved.', background: '#ffffff', textColor: '#334155' } },
+  { id: 'footer-columns', kind: 'footer', name: 'Multi-column', description: 'A spacious footer with a clear brand area and grouped links.', componentType: 'FooterSection', variant: 'columns', props: { brand: 'Your brand', description: 'Useful information for customers and partners.', links: [{ label: 'Company', url: '#about' }, { label: 'Services', url: '#services' }, { label: 'Resources', url: '#resources' }, { label: 'Contact', url: '#contact' }], copyright: '© Your business. All rights reserved.', background: '#f8fafc', textColor: '#172438' } },
+  { id: 'footer-agency', kind: 'footer', name: 'Agency', description: 'A bold studio footer with oversized brand treatment.', componentType: 'FooterSection', variant: 'agency', props: { brand: 'STUDIO / 01', description: 'Independent thinking. Thoughtful digital work.', links: sitePartFooterLinks, copyright: '© Studio. All rights reserved.', background: '#111827', textColor: '#ffffff' } },
+  { id: 'footer-contact', kind: 'footer', name: 'Contact-focused', description: 'A practical footer that puts the next conversation first.', componentType: 'FooterSection', variant: 'contact', props: { brand: 'Let’s talk.', description: 'Have a question or a project in mind? Get in touch and we’ll help you find the right next step.', links: [{ label: 'Email us', url: 'mailto:hello@example.com' }, { label: 'Call us', url: 'tel:+27000000000' }, { label: 'Contact form', url: '#contact' }], copyright: '© Your business. All rights reserved.', background: '#172438', textColor: '#ffffff' } },
+  { id: 'footer-dark', kind: 'footer', name: 'Dark premium', description: 'A restrained dark footer for premium and professional brands.', componentType: 'FooterSection', variant: 'dark', props: { brand: 'Your brand', description: 'A concise statement of what your business stands for.', links: sitePartFooterLinks, copyright: '© Your business. All rights reserved.', background: '#0b1220', textColor: '#f8fafc' } },
+  { id: 'footer-ecommerce', kind: 'footer', name: 'E-commerce', description: 'A storefront footer with quick links to customer information.', componentType: 'FooterSection', variant: 'ecommerce', props: { brand: 'STORE', description: 'Helpful information for a confident shopping experience.', links: [{ label: 'Shipping', url: '#shipping' }, { label: 'Returns', url: '#returns' }, { label: 'Support', url: '#support' }, { label: 'Contact', url: '#contact' }], copyright: '© Store. All rights reserved.', background: '#ffffff', textColor: '#111827' } },
+  { id: 'footer-social', kind: 'footer', name: 'Social links', description: 'A compact social-first footer with a short brand statement.', componentType: 'FooterSection', variant: 'social', props: { brand: 'Your brand', description: 'Follow along for updates, news and new work.', links: [{ label: 'Instagram', url: '#' }, { label: 'Facebook', url: '#' }, { label: 'LinkedIn', url: '#' }, { label: 'YouTube', url: '#' }], copyright: '© Your business. All rights reserved.', background: '#f1f5f9', textColor: '#172438' } },
+  { id: 'footer-centered', kind: 'footer', name: 'Centered', description: 'A centered, balanced footer for simple landing pages.', componentType: 'FooterSection', variant: 'centered', props: { brand: 'Your brand', description: 'A short line about your business.', links: sitePartFooterLinks, copyright: '© Your business. All rights reserved.', background: '#ffffff', textColor: '#334155' } },
+  { id: 'footer-sitemap', kind: 'footer', name: 'Sitemap', description: 'A link-rich footer for larger websites with more destinations.', componentType: 'FooterSection', variant: 'sitemap', props: { brand: 'Your brand', description: 'Explore the website and find the information you need.', links: [{ label: 'Home', url: '/' }, { label: 'About', url: '#about' }, { label: 'Services', url: '#services' }, { label: 'Portfolio', url: '#portfolio' }, { label: 'Resources', url: '#resources' }, { label: 'FAQ', url: '#faq' }, { label: 'Privacy', url: '/privacy' }, { label: 'Contact', url: '#contact' }], copyright: '© Your business. All rights reserved.', background: '#101827', textColor: '#ffffff' } },
+  { id: 'footer-compact', kind: 'footer', name: 'Compact', description: 'A small, low-profile footer for short pages and landing sites.', componentType: 'FooterSection', variant: 'compact', props: { brand: 'Your brand', description: '', links: sitePartFooterLinks, copyright: '© Your business.', background: '#f8fafc', textColor: '#334155' } },
 ];
