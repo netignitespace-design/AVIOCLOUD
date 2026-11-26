@@ -144,7 +144,7 @@ assert.ok(restoredResult.document.nodes['heading-1']);
 const movedResult = applyAvioCommand(commandDocument, {
   type: 'move-node', nodeId: 'button-1', parentId: rootId, slot: 'content', index: 0,
 });
-assert.deepEqual(movedResult.document.nodes[rootId].slots.content, ['button-1']);
+assert.deepEqual(movedResult.document.nodes[rootId].slots.content, ['button-1', 'section-1']);
 assert.deepEqual(movedResult.document.nodes['section-1'].slots.content, ['heading-1', 'text-1']);
 assert.equal(validateAvioPageDocument(applyAvioCommand(movedResult.document, movedResult.inverse).document).valid, true);
 
