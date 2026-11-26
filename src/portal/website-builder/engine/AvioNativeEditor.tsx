@@ -898,7 +898,7 @@ export function AvioNativeEditor({
               )}
               {selectedNode.type === 'Footer' && (
                 <>
-                  <label className="avio-native-field"><span>Brand name</span><input value={String(selectedNode.props.brand ?? '')} onChange={(event) => updateProp('brand', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Brand name</span><input aria-label={selectedNode.type === 'Navigation' ? 'Navigation brand name' : 'Footer brand name'} value={String(selectedNode.props.brand ?? '')} onChange={(event) => updateProp('brand', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Description</span><textarea rows={3} value={String(selectedNode.props.description ?? '')} onChange={(event) => updateProp('description', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Copyright</span><input value={String(selectedNode.props.copyright ?? '')} onChange={(event) => updateProp('copyright', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Background</span><input value={String(selectedNode.props.background ?? '')} onChange={(event) => updateProp('background', event.target.value)} /></label>
