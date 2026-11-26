@@ -204,7 +204,7 @@ export function PortalWebsiteStudioNativeBeta() {
       if (isAdmin && !selectedClientId) throw new Error('Select a client before creating a website.');
       const created = await websiteBuilderRequest<{ site: SiteRecord; page: PageRecord }>('/website-builder/sites', {
         method: 'POST',
-        body: JSON.stringify({ name: 'My Website', homepageData: EMPTY_LEGACY_PAGE, ...(isAdmin ? { clientId: selectedClientId } : {}) }),
+        body: JSON.stringify({ name: isAdmin ? ((adminClients.find((client) => client.id === selectedClientId)?.businessName || adminClients.find((client) => client.id === selectedClientId)?.business_name || 'Client') + ' Website') : 'My Website', homepageData: EMPTY_LEGACY_PAGE, ...(isAdmin ? { clientId: selectedClientId } : {}) }),
       });
       const nativeDocument = toNativeDocument(created.page.draft_data, created.page.id, created.page.title);
       const saved = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + created.page.id, {
@@ -474,7 +474,7 @@ export function PortalWebsiteStudioNativeBeta() {
     return (
       <section className="avio-native-editor-setup">
         <div className="avio-native-editor-setup__header">
-          <button type="button" onClick={() => navigate('/portal/website/platform')}>← Back to websites</button>
+          <button type="button" onClick={() => navigate(isAdmin ? '/admin/websites' : '/portal/website/platform')}>← Back to websites</button>
           <div><strong>AVIO Website Studio</strong><span>Native editor beta</span></div>
         </div>
         <div className="avio-native-editor-setup__content">
@@ -506,7 +506,7 @@ export function PortalWebsiteStudioNativeBeta() {
             </select>
           </label>
           <label>Website
-            <select aria-label="Select website" value={site.id} onChange={(event) => void selectSite(event.target.value)}>
+            <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
               {allSites.filter((item) => item.client_id === selectedClientId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>
