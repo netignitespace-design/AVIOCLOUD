@@ -58,7 +58,11 @@ function buildHtmlDocument(markup: string, page: AvioPageDocument, site?: AvioSi
   return '<!doctype html><html lang="' + escapeHtml(language) + '"><head>' + head + '</head><body>' + markup + '</body></html>';
 }
 
-export function renderAvioDocumentToHtml(document: AvioPageDocument, theme?: AvioSiteTheme) {
+export function renderAvioDocumentToHtml(
+  document: AvioPageDocument,
+  theme?: AvioSiteTheme,
+  resolveAsset?: (assetId: string) => string | undefined,
+) {
   const validation = validateAvioPageDocument(document);
   if (!validation.valid) {
     throw new Error('Cannot render invalid AVIO page: ' + validation.issues.map((issue) => issue.message).join(' '));
@@ -67,16 +71,16 @@ export function renderAvioDocumentToHtml(document: AvioPageDocument, theme?: Avi
     const themeValidation = validateAvioSiteTheme(theme);
     if (!themeValidation.valid) throw new Error('Cannot render invalid AVIO theme: ' + themeValidation.issues.join(' '));
   }
-  const markup = renderToStaticMarkup(<AvioPageRenderer document={document} theme={theme} />);
+  const markup = renderToStaticMarkup(<AvioPageRenderer document={document} theme={theme} resolveAsset={resolveAsset} />);
   return buildHtmlDocument(markup, document);
 }
 
-export function renderAvioSiteToHtml(page: AvioPageDocument, site: AvioSiteManifest) {
+export function renderAvioSiteToHtml(page: AvioPageDocument, site: AvioSiteManifest, resolveAsset?: (assetId: string) => string | undefined) {
   const composed = composeAvioPageWithGlobalParts(page, site);
   const validation = validateAvioPageDocument(composed);
   if (!validation.valid) {
     throw new Error('Cannot render invalid AVIO site page: ' + validation.issues.map((issue) => issue.message).join(' '));
   }
-  const markup = renderToStaticMarkup(<AvioPageRenderer document={composed} theme={site.theme} />);
+  const markup = renderToStaticMarkup(<AvioPageRenderer document={composed} theme={site.theme} resolveAsset={resolveAsset} />);
   return buildHtmlDocument(markup, page, site);
 }
