@@ -216,7 +216,10 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const resolved = assetId ? resolveAsset?.(assetId) : undefined;
       const src = safeUrl(node.props.src) ?? safeUrl(resolved);
       if (!src) return <div {...common} className="avio-native-image-placeholder" role="img" aria-label={stringProp(node, 'alt', 'Image placeholder')}>Image</div>;
-      return <img {...common} src={src} alt={stringProp(node, 'alt')} loading="lazy" />;
+      const alt = stringProp(node, 'alt');
+      const caption = stringProp(node, 'caption');
+      if (caption) return <figure {...common} className="avio-native-image-figure"><img src={src} alt={alt} loading="lazy" /><figcaption>{caption}</figcaption></figure>;
+      return <img {...common} className="avio-native-image" src={src} alt={alt} loading="lazy" />;
     }
     case 'Progress': {
       const value = Math.min(100, Math.max(0, numberProp(node, 'value', 0)));
