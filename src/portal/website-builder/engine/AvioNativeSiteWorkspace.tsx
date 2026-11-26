@@ -44,10 +44,13 @@ export function AvioNativeSiteWorkspace({
 }: AvioNativeSiteWorkspaceProps) {
   const [pages, setPages] = React.useState<AvioPageDocument[]>(() => initialPages.length ? initialPages : [createEmptyAvioPageDocument('home', makeId)]);
   const [currentPageId, setCurrentPageId] = React.useState(() => initialPages[0]?.pageId ?? 'home');
-  const [site, setSite] = React.useState<AvioSiteManifest>(() => initialSiteManifest ?? createEmptyAvioSiteManifest(
-    (siteName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'avio-site').slice(0, 100),
-    initialPages[0]?.pageId ?? 'home',
-  ));
+  const [site, setSite] = React.useState<AvioSiteManifest>(() => initialSiteManifest ?? {
+    ...createEmptyAvioSiteManifest(
+      (siteName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'avio-site').slice(0, 100),
+      initialPages[0]?.pageId ?? 'home',
+    ),
+    pageOrder: (initialPages.length ? initialPages : [createEmptyAvioPageDocument('home', makeId)]).map((page) => page.pageId),
+  });
 
   const activePage = pages.find((page) => page.pageId === currentPageId) ?? pages[0];
   const pageOptions: AvioNativePageOption[] = pages.map((page, index) => ({
