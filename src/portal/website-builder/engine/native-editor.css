@@ -154,3 +154,27 @@
   line-height: 1.45;
   margin: -4px 0 10px;
 }
+
+/* Tablet and mobile workspace drawers keep every editor tool reachable. */
+.avio-native-panel-heading{position:relative;padding-right:28px}
+.avio-native-panel-close{display:none;position:absolute;right:0;top:0;width:26px;height:26px;border:1px solid #e4e8ef;border-radius:7px;background:#fff;color:#64748b;font-size:17px;line-height:1}
+.avio-native-inspector-toggle{display:none}
+@media(max-width:1100px){
+  .avio-native-inspector{display:none;position:fixed;z-index:80;top:64px;right:0;bottom:0;width:min(320px,calc(100vw - 64px));overflow:auto;border-left:1px solid #e4e8ef;box-shadow:-16px 0 40px #17243820}
+  .avio-native-inspector.is-open{display:block}
+  .avio-native-inspector-toggle{display:inline-flex!important;align-items:center;justify-content:center;padding:0 10px;border:1px solid #e2e7ee;border-radius:7px;background:#fff;color:#344054;font-size:10px}
+}
+@media(max-width:720px){
+  .avio-native-workspace{grid-template-columns:54px minmax(0,1fr)}
+  .avio-native-left-panel{position:relative;width:54px;overflow:visible;z-index:70}
+  .avio-native-panel-content{display:block;position:fixed;z-index:75;top:64px;left:54px;bottom:0;width:min(270px,calc(100vw - 54px));overflow:auto;background:#fff;border-right:1px solid #e4e8ef;box-shadow:16px 0 40px #17243820;transform:translateX(calc(-100% - 56px));transition:transform 180ms ease}
+  .avio-native-left-panel.is-open .avio-native-panel-content{transform:translateX(0)}
+  .avio-native-panel-close{display:block}
+  .avio-native-inspector{width:min(320px,calc(100vw - 54px));top:64px}
+  .avio-native-canvas-toolbar{padding-inline:8px}
+  .avio-native-zoom{gap:4px}
+  .avio-native-inspector-toggle{min-height:30px}
+}
+@media(prefers-reduced-motion:reduce){
+  .avio-native-panel-content{transition:none}
+}
