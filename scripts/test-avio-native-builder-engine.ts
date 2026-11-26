@@ -11,6 +11,7 @@ import { applyAvioCommand, AvioCommandError } from '../src/portal/website-builde
 import { AvioDocumentHistory } from '../src/portal/website-builder/engine/history';
 import { importLegacyPuckPage } from '../src/portal/website-builder/engine/legacyImport';
 import { createAvioTemplateSubtree, getAvioTemplates } from '../src/portal/website-builder/engine/templates';
+import { composeAvioPageWithGlobalParts, createAvioGlobalPartFromTemplate, validateAvioSiteManifest } from '../src/portal/website-builder/engine/site';
 import type { AvioNode } from '../src/portal/website-builder/engine/types';
 
 let nextId = 0;
@@ -414,3 +415,36 @@ assert.equal(validateAvioPageDocument(templateDocument).valid, true);
 assert.equal(templateDocument.nodes[templateDocument.rootNodeId].slots.content.length, getAvioTemplates().length);
 
 console.log('AVIO native header footer and section template checks passed.');
+
+
+let globalPartId = 0;
+const siteManifest = {
+  schemaVersion: 1 as const,
+  siteId: 'site-demo',
+  pageOrder: ['page-imported'],
+  theme: { colors: {}, typography: {}, spacing: {} },
+  globalParts: {
+    header: createAvioGlobalPartFromTemplate('header', 'header-clean-split', 'global-header', 'Main header', () => 'site-node-' + (++globalPartId)),
+    footer: createAvioGlobalPartFromTemplate('footer', 'footer-columns', 'global-footer', 'Main footer', () => 'site-node-' + (++globalPartId)),
+  },
+  settings: {},
+};
+assert.equal(validateAvioSiteManifest(siteManifest).valid, true);
+const composedSitePage = composeAvioPageWithGlobalParts(legacyImport.document, siteManifest);
+const composedRoot = composedSitePage.nodes[composedSitePage.rootNodeId];
+assert.equal(composedSitePage.nodes[composedRoot.slots.content[0]].type, 'Navigation');
+assert.equal(composedSitePage.nodes[composedRoot.slots.content[composedRoot.slots.content.length - 1]].type, 'Footer');
+assert.equal(composedRoot.slots.content.filter((id) => composedSitePage.nodes[id].type === 'Navigation').length, 1);
+assert.equal(composedRoot.slots.content.filter((id) => composedSitePage.nodes[id].type === 'Footer').length, 1);
+assert.equal(validateAvioPageDocument(composedSitePage).valid, true);
+
+const invalidGlobalSite = {
+  ...siteManifest,
+  globalParts: {
+    ...siteManifest.globalParts,
+    header: { ...siteManifest.globalParts.header, rootId: 'missing-global-root' },
+  },
+};
+assert.equal(validateAvioSiteManifest(invalidGlobalSite).valid, false);
+
+console.log('AVIO native site manifest and global-part composition checks passed.');
