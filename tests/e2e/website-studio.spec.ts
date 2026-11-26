@@ -284,8 +284,12 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: /Home/ }).click();
     await page.getByRole('button', { name: 'Add' }).click();
     const headingDragHandle = page.locator('.avio-puck-list [class*="DragIcon"]').last();
+    const previewDropSurface = page.locator('[data-puck-preview]').first();
     await expect(headingDragHandle).toBeVisible();
-    await headingDragHandle.dragTo(page.locator('.avio-preview-frame iframe'), { targetPosition: { x: 180, y: 160 } });
+    console.log('Puck preview drop surfaces:', await page.locator('[data-puck-preview]').count());
+    console.log('Puck preview drop surface HTML:', await previewDropSurface.evaluate((element) => element.outerHTML.slice(0, 1200)).catch(() => 'not found'));
+    console.log('Puck iframe body HTML:', await page.frameLocator('iframe').locator('body').evaluate((element) => element.innerHTML.slice(0, 1800)));
+    await headingDragHandle.dragTo(previewDropSurface, { targetPosition: { x: 180, y: 160 } });
     await expect(page.frameLocator('iframe').getByText('Your heading goes here', { exact: true })).toBeVisible();
 
     await page.frameLocator('iframe').getByText('Your heading goes here', { exact: true }).click();
