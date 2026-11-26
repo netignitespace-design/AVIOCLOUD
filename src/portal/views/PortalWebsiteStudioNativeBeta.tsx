@@ -72,6 +72,11 @@ function toNativeDocument(data: unknown, pageId: string, fallbackTitle = 'Home')
   return imported;
 }
 
+function manifestContentKey(manifest: AvioSiteManifest): string {
+  const { pageOrder: _pageOrder, ...siteContent } = manifest;
+  return JSON.stringify(siteContent);
+}
+
 function toNativeManifest(site: SiteRecord, pageId: string): AvioSiteManifest {
   const stored = site.manifest;
   if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
@@ -282,6 +287,24 @@ export function PortalWebsiteStudioNativeBeta() {
       if (!manifestValidation.valid) throw new Error(manifestValidation.issues.map((item) => item.message).join(' '));
 
       const currentPage = page;
+      const baselineManifest = JSON.parse(manifestBaseline) as AvioSiteManifest;
+      const manifestChanged = manifestContentKey(nextManifest) !== manifestContentKey(baselineManifest);
+
+      // Save site-wide data first. If its schema is unavailable, fail before
+      // persisting the page so the user never receives a misleading partial save.
+      if (manifestChanged) {
+        const saved = await websiteBuilderRequest<{ site: SiteRecord }>('/website-builder/sites/' + site.id + '/manifest', {
+          method: 'PUT',
+          body: JSON.stringify({
+            expectedRevision: site.manifest_revision ?? 0,
+            manifest: nextManifest,
+            changeNote: 'Updated global site design',
+          }),
+        });
+        setSite(saved.site);
+        setManifestBaseline(JSON.stringify(saved.site.manifest));
+      }
+
       if (JSON.stringify(currentPage.draft_data) !== JSON.stringify(nextDocument)) {
         const saved = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + currentPage.id, {
           method: 'PUT',
@@ -293,19 +316,6 @@ export function PortalWebsiteStudioNativeBeta() {
         });
         setPage(saved.page);
         setPages((current) => current.map((item) => item.id === saved.page.id ? saved.page : item));
-      }
-
-      if (JSON.stringify(nextManifest) !== manifestBaseline) {
-        const saved = await websiteBuilderRequest<{ site: SiteRecord }>('/website-builder/sites/' + site.id + '/manifest', {
-          method: 'PUT',
-          body: JSON.stringify({
-            expectedRevision: site.manifest_revision ?? 0,
-            manifest: nextManifest,
-            changeNote: 'Updated global site design',
-          }),
-        });
-        setSite(saved.site);
-        setManifestBaseline(JSON.stringify(saved.site.manifest));
       }
       setSaveMessage('All changes saved');
     } finally {
