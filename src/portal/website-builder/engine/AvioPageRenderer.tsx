@@ -109,7 +109,7 @@ const numberProp = (node: AvioNode, key: string, fallback: number): number => {
 };
 
 function baseStyle(node: AvioNode): CSSProperties {
-  return (node.styles?.base ?? {}) as CSSProperties;
+  return { ...(node.styles?.base ?? {}), ...(node.meta?.hidden ? { display: 'none' } : {}) } as CSSProperties;
 }
 
 function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, number>): string {
