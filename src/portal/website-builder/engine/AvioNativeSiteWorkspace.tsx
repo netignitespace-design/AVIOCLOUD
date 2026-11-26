@@ -85,6 +85,7 @@ export function AvioNativeSiteWorkspace({
 
   const handleDeletePage = React.useCallback((pageId: string) => {
     if (pages.length <= 1) return;
+    if (pages[0]?.pageId === pageId) return;
     const page = pages.find((item) => item.pageId === pageId);
     if (!page) return;
     if (typeof window !== 'undefined' && !window.confirm('Delete "' + (page.settings?.title ?? 'this page') + '"? This removes it from the current site draft.')) return;
