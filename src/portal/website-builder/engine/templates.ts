@@ -1,5 +1,5 @@
 import type { AvioNode, AvioResponsiveStyles } from './types';
-import { getAvioComponent } from './registry';
+import { getAvioComponent } from './registry.js';
 
 export type AvioTemplateCategory = 'header' | 'footer' | 'section';
 
