@@ -290,7 +290,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     slots: noSlots,
     validateProps: (props) => {
       const issues: string[] = [];
-      if (typeof props.url !== 'string' || !isSafeVideoEmbedUrl(props.url)) issues.push('"url" must be a secure YouTube or Vimeo embed URL.');
+      if (typeof props.url !== 'string' || (props.url !== '' && !isSafeVideoEmbedUrl(props.url))) issues.push('"url" must be a secure YouTube or Vimeo embed URL.');
       if (typeof props.title !== 'string' || props.title.trim().length === 0) issues.push('"title" must be a non-empty string.');
       return issues;
     },
@@ -305,7 +305,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     slots: noSlots,
     validateProps: (props) => {
       const issues: string[] = [];
-      if (typeof props.embedUrl !== 'string' || !isSafeMapEmbedUrl(props.embedUrl)) issues.push('"embedUrl" must be a secure Google Maps embed URL.');
+      if (typeof props.embedUrl !== 'string' || (props.embedUrl !== '' && !isSafeMapEmbedUrl(props.embedUrl))) issues.push('"embedUrl" must be a secure Google Maps embed URL.');
       if (typeof props.title !== 'string' || props.title.trim().length === 0) issues.push('"title" must be a non-empty string.');
       if (props.height !== undefined && (!isNumber(props.height) || props.height < 180 || props.height > 800)) issues.push('"height" must be between 180 and 800.');
       return issues;
