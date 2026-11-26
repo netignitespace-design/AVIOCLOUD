@@ -4,9 +4,10 @@ import { PortalLoadingScreen } from '../../components/portal-ui';
 import { supabase } from '../../lib/supabase';
 import { AvioNativeEditor } from '../website-builder/engine/AvioNativeEditor';
 import { createEmptyAvioSiteManifest, validateAvioSiteManifest } from '../website-builder/engine/site';
-import { createEmptyAvioPageDocument, validateAvioPageDocument } from '../website-builder/engine/document';
+import { validateAvioPageDocument } from '../website-builder/engine/document';
+import { validateAvioAssetFile } from '../website-builder/engine/assets';
 import { importLegacyPuckPage } from '../website-builder/engine/legacyImport';
-import type { AvioPageDocument, AvioSiteManifest } from '../website-builder/engine/types';
+import type { AvioAsset, AvioPageDocument, AvioSiteManifest } from '../website-builder/engine/types';
 
 type SiteRecord = {
   id: string;
@@ -86,6 +87,7 @@ export function PortalWebsiteStudioNativeBeta() {
   const [document, setDocument] = React.useState<AvioPageDocument | null>(null);
   const [manifest, setManifest] = React.useState<AvioSiteManifest | null>(null);
   const [manifestBaseline, setManifestBaseline] = React.useState<string>('');
+  const [assets, setAssets] = React.useState<AvioAsset[]>([]);
   const [hasChanges, setHasChanges] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState('');
   const [saveMessage, setSaveMessage] = React.useState('Loading native editor');
@@ -115,6 +117,9 @@ export function PortalWebsiteStudioNativeBeta() {
           return;
         }
         setSite(selectedSite);
+        const assetResult = await websiteBuilderRequest<{ assets: AvioAsset[] }>('/website-builder/sites/' + selectedSite.id + '/assets').catch(() => ({ assets: [] }));
+        if (!active) return;
+        setAssets(assetResult.assets || []);
         const pagesResult = await websiteBuilderRequest<{ pages: PageRecord[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
         if (!active) return;
         const loadedPages = pagesResult.pages || [];
@@ -265,6 +270,46 @@ export function PortalWebsiteStudioNativeBeta() {
     }
   };
 
+  const uploadAsset = async (file: File): Promise<AvioAsset> => {
+    const validation = validateAvioAssetFile(file);
+    if (!validation.valid) throw new Error(validation.issues.join(' '));
+    if (!supabase) throw new Error('Your AVIO account connection is unavailable.');
+    if (!site) throw new Error('No website is selected.');
+
+    const prepared = await websiteBuilderRequest<{
+      upload: { storageKey: string; token: string; fileName: string; mimeType: string; sizeBytes: number };
+    }>('/website-builder/sites/' + site.id + '/assets/upload-url', {
+      method: 'POST',
+      body: JSON.stringify({ fileName: file.name, mimeType: file.type, sizeBytes: file.size }),
+    });
+    const { error: uploadError } = await supabase.storage.from('website-assets').uploadToSignedUrl(
+      prepared.upload.storageKey,
+      prepared.upload.token,
+      file,
+      { contentType: file.type, upsert: false },
+    );
+    if (uploadError) throw new Error(uploadError.message || 'The image upload failed.');
+
+    const finalised = await websiteBuilderRequest<{ asset: AvioAsset }>('/website-builder/sites/' + site.id + '/assets', {
+      method: 'POST',
+      body: JSON.stringify({
+        storageKey: prepared.upload.storageKey,
+        fileName: prepared.upload.fileName,
+        mimeType: prepared.upload.mimeType,
+        sizeBytes: prepared.upload.sizeBytes,
+        altText: '',
+      }),
+    });
+    setAssets((current) => [finalised.asset, ...current.filter((item) => item.id !== finalised.asset.id)]);
+    return finalised.asset;
+  };
+
+  const deleteAsset = async (assetId: string) => {
+    if (!site) throw new Error('No website is selected.');
+    await websiteBuilderRequest('/website-builder/sites/' + site.id + '/assets/' + assetId, { method: 'DELETE' });
+    setAssets((current) => current.filter((asset) => asset.id !== assetId));
+  };
+
   const handleDirtyChange = React.useCallback((dirty: boolean) => setHasChanges(dirty), []);
 
   if (loading) return <PortalLoadingScreen />;
@@ -300,6 +345,9 @@ export function PortalWebsiteStudioNativeBeta() {
       onExit={() => navigate('/portal/website/platform')}
       onDirtyChange={handleDirtyChange}
       onSave={saveWorkspace}
+      assets={assets}
+      onUploadAsset={uploadAsset}
+      onDeleteAsset={deleteAsset}
       saving={saving}
       saveStatus={hasChanges ? 'Unsaved changes' : saveMessage}
       externalError={errorMessage}
