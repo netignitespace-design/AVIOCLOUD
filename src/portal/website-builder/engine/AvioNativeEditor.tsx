@@ -113,7 +113,7 @@ function NodeTree({
           {node.meta?.hidden && <span className="avio-native-layer-state">Hidden</span>}
           {node.meta?.locked && <span className="avio-native-layer-state">Locked</span>}
         </button>
-        <button type="button" className="avio-native-layer-toggle" onClick={() => onToggleHidden(nodeId, !node.meta?.hidden)} aria-label={(node.meta?.hidden ? 'Show' : 'Hide') + ' layer ' + (node.meta?.label || definition?.label || node.type)} title={node.meta?.hidden ? 'Show layer' : 'Hide layer'}>{node.meta?.hidden ? '◉' : '◎'}</button>
+        <button type="button" className="avio-native-layer-toggle" onClick={() => onToggleHidden(nodeId, !node.meta?.hidden)} aria-label={(node.meta?.hidden ? 'Show' : 'Hide') + ' layer ' + (node.meta?.label || definition?.label || node.type)} title={node.meta?.hidden ? 'Show layer' : 'Hide layer'} disabled={Boolean(node.meta?.locked)}>{node.meta?.hidden ? '◉' : '◎'}</button>
         <button type="button" className="avio-native-layer-toggle" onClick={() => onToggleLocked(nodeId, !node.meta?.locked)} aria-label={(node.meta?.locked ? 'Unlock' : 'Lock') + ' layer ' + (node.meta?.label || definition?.label || node.type)} title={node.meta?.locked ? 'Unlock layer' : 'Lock layer'}>{node.meta?.locked ? '🔒' : '⌑'}</button>
       </div>
       {childIds.map((childId) => <NodeTree key={childId} nodeId={childId} document={document} selectedId={selectedId} onSelect={onSelect} onToggleHidden={onToggleHidden} onToggleLocked={onToggleLocked} depth={depth + 1} />)}
