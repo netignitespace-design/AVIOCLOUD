@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.16 — Website Studio editor and persistence foundation integrated; main release pending conflict resolution; production database unchanged  
+**Version:** 3.17 — Website Studio editor and persistence foundation deployed to Vercel production; Supabase migration intentionally unapplied  
 **Audit snapshot:** 26 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -2331,18 +2331,21 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 - Migration is source-only and has **not** been applied to production. Website Studio persistence endpoints must fail closed with an actionable 503 until the schema is separately tested and installed. No browser/local-storage persistence fallback is allowed.
 - No Storage bucket, upload/download API, customer GitHub repository provisioning, Cloudflare deployment integration, custom-domain setup, payment, customer email, secrets or production database changes were performed.
 
-### Main-branch release status
+### Main-branch release and production deployment
 
-- PR #78 was opened to promote the integration branch to `main`.
-- GitHub reported merge conflicts because `main` received a separate Puck integration commit after the integration branch diverged.
-- A squash merge attempt was rejected by GitHub with HTTP 405 (merge conflicts); no main-branch code was changed by that attempt.
-- PR #78 remains open. Production source branch `main` has not yet received this Website Studio foundation.
-- The owner authorised merging and production deployment on 26 November 2026. That authorisation does not waive the need to resolve conflicts without overwriting the existing main-branch Puck integration or to report the missing database migration accurately.
+- PR #78 was the first promotion attempt. GitHub rejected its squash merge with HTTP 405 because the integration branch conflicted with a separate Puck integration commit on `main`. No production source was overwritten.
+- To preserve the existing main-branch Puck work, a clean release branch was created from the then-current `main` and the Website Studio files were integrated without force-pushing.
+- PR #79 (https://github.com/netignitespace-design/AVIOCLOUD/pull/79) was conflict-free and squash-merged to `main` on 26 November 2026.
+- Production source commit: `feee4697520e7429d4e33fd115ec02a4ea6f3be9`.
+- Vercel production deployment: `dpl_EEidwBNaJnLocT9r4Wdc35XuuFuY` — **READY**, target `production`, aliases `www.aviocloud.space`, `aviocloud.space` and `aviocloud.vercel.app`, `aliasError: null`.
+- The exact production build ran `tsc --noEmit && vite build`; Bun dependency installation completed with no lockfile changes, TypeScript passed and Vite built successfully. Vite emitted a non-blocking warning that the main JavaScript chunk is larger than 500 kB.
+- PR #78 is now an obsolete conflicted promotion attempt and should be closed; PR #79 is the successful release PR.
+- Git auto-deploy remains disabled; the production deployment was explicitly triggered for the merged `main` commit. No Vercel project settings were changed.
 
-### Next actions
+### Remaining verification and limitations
 
-1. Resolve the overlapping Puck/editor files against current `main`, preserving the newer editor improvements and the correct dependency lockfile.
-2. Run the repository regression suite, TypeScript check and production build on the exact release head; add/run route-level security and persistence tests where feasible without a paid Supabase branch.
-3. Re-check PR #78 mergeability and CI; merge only after the conflict-free diff is verified.
-4. Trigger and verify the authorised Vercel production deployment after the main merge. Git auto-deploy remains disabled; do not change that setting.
+1. The full repository regression suite and the new Website Studio contract test were not run. No GitHub Actions workflow runs were returned for the release head.
+2. Browser visual acceptance and authenticated end-to-end journeys have not been performed.
+3. Supabase production still has no Website Studio tables or migration-history record. The migration remains in source only. Website Studio persistence endpoints are expected to return an actionable 503 until the schema is separately tested and installed.
+4. No paid Supabase branch was created. No Storage bucket, upload endpoints, GitHub customer repository provisioning, Cloudflare publishing, customer domains, payments, customer emails or secrets were changed.
 5. Keep database migration, Storage, Cloudflare publishing and customer website hosting disabled until separately tested and approved.
