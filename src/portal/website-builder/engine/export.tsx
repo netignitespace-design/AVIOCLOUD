@@ -132,7 +132,7 @@ export function exportAvioSite(
     files['robots.txt'] = 'User-agent: *\nAllow: /\nSitemap: ' + canonicalBase + '/sitemap.xml\n';
   }
 
-  const totalBytes = Object.values(files).reduce((total, file) => total + Buffer.byteLength(file, 'utf8'), 0);
+  const totalBytes = Object.values(files).reduce((total, file) => total + new TextEncoder().encode(file).length, 0);
   return {
     schemaVersion: 1,
     siteId: site.siteId,
