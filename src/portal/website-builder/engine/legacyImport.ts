@@ -117,6 +117,8 @@ export function importLegacyPuckPage(
     const props = component.props ?? {};
     const styles = stylesFromLegacy(props);
     const componentLabel = type.replace(/([A-Z])/g, ' $1').trim();
+    const knownLegacyTypes = new Set(['Navigation', 'FooterSection', 'Heading', 'Paragraph', 'Button', 'Image', 'Spacer', 'Divider', 'Container', 'Columns', 'StatsBar', 'Testimonials', 'FaqSection', 'PricingTable', 'ContactSection', 'ProgressBar', 'VideoEmbed', 'MapEmbed', 'ImageGallery', 'IconList', 'SocialLinks', 'HeroSection', 'TextSection', 'FeatureGrid', 'CallToAction']);
+    if (!knownLegacyTypes.has(type)) warnings.push('Unsupported legacy component "' + type + '" was converted to an editable text and layout placeholder.');
     const importChildren = (value: unknown): string[] => Array.isArray(value)
       ? value.filter((item): item is LegacyComponentData => !!item && typeof item === 'object').map((item) => importComponent(item))
       : value && typeof value === 'object' && Array.isArray((value as Record<string, unknown>).content)
