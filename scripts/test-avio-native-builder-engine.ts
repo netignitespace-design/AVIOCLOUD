@@ -6,6 +6,7 @@ import {
 import { avioComponentRegistry } from '../src/portal/website-builder/engine/registry';
 import { applyAvioCommand, AvioCommandError } from '../src/portal/website-builder/engine/commands';
 import { AvioDocumentHistory } from '../src/portal/website-builder/engine/history';
+import { importLegacyPuckPage } from '../src/portal/website-builder/engine/legacyImport';
 import type { AvioNode } from '../src/portal/website-builder/engine/types';
 
 let nextId = 0;
@@ -230,3 +231,27 @@ timedHistory.undo();
 assert.equal(timedHistory.getState().document.nodes['heading-1'].props.text, 'Edit one');
 
 console.log('AVIO native property metadata and history-window checks passed.');
+
+
+let legacyId = 0;
+const legacyImport = importLegacyPuckPage({
+  root: { props: { pageTitle: 'Imported home', seoDescription: 'Legacy SEO description', pageBackground: '#fafafa', pageTextColor: '#101010', pageFont: 'Arial, sans-serif', pageContentWidth: '1200px' } },
+  content: [
+    { type: 'Navigation', props: { brand: 'Legacy brand', links: [{ label: 'Home', url: '/' }], buttonLabel: 'Contact', buttonUrl: '#contact' } },
+    { type: 'HeroSection', props: { eyebrow: 'WELCOME', title: 'A legacy hero', description: 'Imported content', buttonLabel: 'Get started', buttonUrl: '#contact' } },
+    { type: 'FeatureGrid', props: { title: 'Services', itemOneTitle: 'Design', itemOneBody: 'Build websites', itemTwoTitle: 'Development', itemTwoBody: 'Build systems' } },
+    { type: 'Image', props: { src: '/assets/hero.webp', alt: 'Business team' } },
+    { type: 'FooterSection', props: { brand: 'Legacy brand', description: 'Footer content', links: [{ label: 'Privacy', url: '/privacy' }], copyright: 'Copyright' } },
+  ],
+}, 'page-imported', () => 'legacy-' + (++legacyId));
+assert.equal(legacyImport.sourceComponentCount, 5);
+assert.equal(legacyImport.document.settings?.title, 'Imported home');
+assert.equal(validateAvioPageDocument(legacyImport.document).valid, true);
+const importedTypes = Object.values(legacyImport.document.nodes).map((node) => node.type);
+assert.ok(importedTypes.includes('Navigation'));
+assert.ok(importedTypes.includes('Footer'));
+assert.ok(importedTypes.includes('Grid'));
+assert.ok(importedTypes.includes('Image'));
+assert.ok(importedTypes.includes('Button'));
+
+console.log('AVIO native legacy-import compatibility checks passed.');
