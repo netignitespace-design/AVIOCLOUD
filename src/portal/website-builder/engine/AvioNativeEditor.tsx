@@ -3,7 +3,7 @@
 import React from 'react';
 import { AvioDocumentHistory } from './history';
 import { applyAvioCommand, type AvioCommand } from './commands';
-import { getAvioComponent, avioComponentRegistry } from './registry';
+import { getAvioComponent } from './registry';
 import { AvioPageRenderer } from './AvioPageRenderer';
 import { createEmptyAvioPageDocument } from './document';
 import type { AvioNode, AvioPageDocument, AvioStyleProperty } from './types';
@@ -123,14 +123,16 @@ export function AvioNativeEditor({
   const selectedNode = selectedId ? document.nodes[selectedId] : null;
   const selectedDefinition = selectedNode ? getAvioComponent(selectedNode.type) : undefined;
 
-  const commit = React.useCallback((command: AvioCommand, label?: string, mergeKey?: string) => {
+  const commit = React.useCallback((command: AvioCommand, label?: string, mergeKey?: string, createId?: () => string) => {
     try {
-      const result = historyRef.current!.execute(command, { label, mergeKey });
+      const result = historyRef.current!.execute(command, { label, mergeKey, createId });
       setDocument(result.document);
       setStatus('Unsaved changes');
       setSaveError('');
+      return result;
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'This edit could not be applied.');
+      return undefined;
     }
   }, []);
 
@@ -220,17 +222,14 @@ export function AvioNativeEditor({
     if (!selectedNode || selectedNode.id === document.rootNodeId) return;
     const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedNode.id)));
     if (!parent) return;
-    const definition = getAvioComponent(parent.type);
     const slot = Object.entries(parent.slots).find(([, ids]) => ids.includes(selectedNode.id))?.[0];
-    if (!definition || !slot) return;
+    if (!slot) return;
     const index = parent.slots[slot].indexOf(selectedNode.id);
-    const newId = makeId();
-    const generatedIds = [newId];
-    commit({ type: 'duplicate-node', nodeId: selectedNode.id, parentId: parent.id, slot, index: index + 1 }, 'Duplicate element');
-    // The command engine owns the generated subtree IDs; selection moves to the duplicated root after the document changes.
-    const latest = historyRef.current!.getState().document;
-    const added = Object.values(latest.nodes).find((node) => node.id !== selectedNode.id && node.meta?.label === selectedNode.meta?.label && !document.nodes[node.id]);
-    if (added) setSelectedId(added.id);
+    const result = commit({ type: 'duplicate-node', nodeId: selectedNode.id, parentId: parent.id, slot, index: index + 1 }, 'Duplicate element', undefined, makeId);
+    if (result?.normalized.type === 'restore-subtree') {
+      const duplicatedRoot = Object.values(result.normalized.nodes)[0];
+      if (duplicatedRoot) setSelectedId(duplicatedRoot.id);
+    }
   };
 
   const selectedStyle = selectedNode?.styles.base ?? {};
