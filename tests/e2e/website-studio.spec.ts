@@ -449,6 +449,11 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.keyboard.press('Control+z');
     await expect(page.getByRole('heading', { name: 'A stronger AVIO-native headline', exact: true })).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Copy selected element' })).toBeVisible();
+    await page.keyboard.press('Control+y');
+    await expect(page.getByRole('heading', { name: 'A stronger AVIO-native headline', exact: true })).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Copy selected element' })).toBeVisible();
+    await page.keyboard.press('Control+z');
+    await expect(page.getByRole('heading', { name: 'A stronger AVIO-native headline', exact: true })).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Paste copied element' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Save', exact: true }).click();
