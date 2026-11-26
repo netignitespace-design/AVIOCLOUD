@@ -215,7 +215,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const assetId = stringProp(node, 'assetId');
       const resolved = assetId ? resolveAsset?.(assetId) : undefined;
       const src = safeUrl(node.props.src) ?? safeUrl(resolved);
-      if (!src) return <div {...common} className="avio-native-image-placeholder" role="img" aria-label={stringProp(node, 'alt', 'Image placeholder')}>Image</div>;
+      if (!src) return <div {...common} className="avio-native-image-placeholder" role="img" aria-label={stringProp(node, 'alt', 'Image placeholder')}>Choose an image</div>;
       const alt = stringProp(node, 'alt');
       const caption = stringProp(node, 'caption');
       if (caption) return <figure {...common} className="avio-native-image-figure"><img src={src} alt={alt} loading="lazy" /><figcaption>{caption}</figcaption></figure>;
