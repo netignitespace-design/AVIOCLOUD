@@ -64,7 +64,7 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
             </div>
             {activeTab === 'add' && (
               <>
-                <p className="avio-panel-description">Drag a section onto your page, or select it to add.</p>
+                <p className="avio-panel-description">Drag a section onto the page. Use the Layers panel to select, reorder or duplicate existing sections.</p>
                 <div className="avio-puck-list"><Puck.Components /></div>
               </>
             )}
@@ -141,7 +141,7 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
       <main className="avio-canvas-column">
         <div className="avio-canvas-toolbar">
           <button type="button" className="avio-canvas-page" onClick={() => { setActiveTab('pages'); setLeftOpen(true); }} title="Open page list"><span className="avio-page-dot" /><span>{pageTitle}</span><ChevronDown /></button>
-          <div className="avio-canvas-hint">Select an element to edit its content</div>
+          <div className="avio-canvas-hint">Drag sections here · Select any element to edit</div>
           <div className="avio-history-controls" role="group" aria-label="Edit history">
             <button type="button" onClick={() => history.back()} disabled={!history.hasPast} title="Undo (Ctrl/Cmd + Z)" aria-label="Undo"><Undo2 /></button>
             <button type="button" onClick={() => history.forward()} disabled={!history.hasFuture} title="Redo (Ctrl/Cmd + Shift + Z)" aria-label="Redo"><Redo2 /></button>
@@ -447,7 +447,7 @@ export function PortalWebsiteStudioBeta() {
       </header>
       {errorMessage && <div className="avio-studio-error-banner" role="alert">{errorMessage}</div>}
       <div className="avio-studio-editor-frame">
-        <Puck key={page.id + ':' + editorInstanceVersion} config={websitePuckConfig} data={editorData} onChange={(data) => { editorDataRef.current = data; setEditorData(data); setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'fluid', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
+        <Puck key={page.id + ':' + editorInstanceVersion} config={websitePuckConfig} data={editorData} onChange={(data) => { editorDataRef.current = data; setEditorData(data); setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'auto', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
           <StudioWorkspace Puck={Puck} pageTitle={page.title} pages={pages} currentPageId={page.id} onSelectPage={selectPage} onCreatePage={createPage} revisions={revisions} onLoadHistory={loadHistory} onRestoreRevision={restoreRevision} loadingHistory={loadingHistory} canRestoreHistory={!hasChanges && !saving} />
         </Puck>
       </div>
