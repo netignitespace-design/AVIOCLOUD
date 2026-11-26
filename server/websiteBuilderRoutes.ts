@@ -1,5 +1,6 @@
 import type { Router, Request, Response } from 'express';
 import { getSupabaseAdmin } from './supabase.js';
+import { validateAvioSiteManifest } from '../src/portal/website-builder/engine/site';
 
 type PortalRequest = Request & {
   clientUser?: {
@@ -139,6 +140,44 @@ export function registerWebsiteBuilderRoutes(
       return res.status(201).json({ success: true, site, page });
     } catch (error: any) {
       return storageFailure(res, 'Create site failed', error, 'Unable to create the Website Studio site.');
+    }
+  });
+
+  router.put('/website-builder/sites/:siteId/manifest', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const actor = actorId(req);
+      const body = req.body || {};
+      const expectedRevision = body.expectedRevision;
+      const manifest = body.manifest;
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+      if (!Number.isInteger(expectedRevision) || expectedRevision < 0 || !isObject(manifest)) {
+        return fail(res, 400, 'A valid expected revision and site manifest are required.');
+      }
+      if (manifest.siteId !== req.params.siteId) return fail(res, 400, 'The site manifest does not belong to this website.');
+      const validation = validateAvioSiteManifest(manifest);
+      if (!validation.valid) return fail(res, 400, validation.issues.map((item) => item.message).join(' '));
+      if (jsonByteLength(manifest) > 256 * 1024) return fail(res, 413, 'The site manifest exceeds the 256 KB limit.');
+
+      const { data: saved, error } = await supabase.rpc('save_website_site_manifest', {
+        p_site_id: req.params.siteId,
+        p_expected_revision: expectedRevision,
+        p_manifest: manifest,
+        p_change_note: typeof body.changeNote === 'string' ? body.changeNote.slice(0, 240) : 'Updated site design',
+        p_actor_id: actor,
+      });
+      if (error) {
+        if (error.code === '40001') return fail(res, 409, 'This website design was changed in another session. Reload the site before saving again.');
+        if (error.code === '22001') return fail(res, 413, 'The site manifest exceeds the 256 KB limit.');
+        if (error.code === '22023') return fail(res, 400, 'The site manifest is invalid.');
+        throw error;
+      }
+      return res.status(200).json({ success: true, site: saved });
+    } catch (error: any) {
+      return storageFailure(res, 'Save site manifest failed', error, 'Unable to save the website design.');
     }
   });
 
