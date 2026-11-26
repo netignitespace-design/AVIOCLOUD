@@ -760,7 +760,7 @@ export function AvioNativeEditor({
                 <div className="avio-native-page-list">
                   {pages.map((item) => (
                     <div key={item.id} className="avio-native-page-row">
-                      <button type="button" className={item.id === (currentPageId ?? document.pageId) ? 'is-active' : ''} onClick={() => onSelectPage?.(item.id)} disabled={!onSelectPage || item.id === (currentPageId ?? document.pageId)}>
+                      <button type="button" className={item.id === (currentPageId ?? document.pageId) ? 'is-active' : ''} onClick={() => onSelectPage?.(item.id)} disabled={!onSelectPage || item.id === (currentPageId ?? document.pageId)} aria-label={'Open page ' + item.title}>
                         <span className="avio-native-page-icon">▤</span>
                         <span className="avio-native-page-copy"><strong>{item.title}</strong><small>/{item.slug}</small></span>
                         {item.is_homepage && <span className="avio-native-home-tag">HOME</span>}
