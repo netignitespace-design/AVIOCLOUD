@@ -16,6 +16,7 @@ import './native-editor.css';
 type NativePanel = 'add' | 'layers' | 'pages' | 'site' | 'templates' | 'assets' | 'design';
 type NativeViewport = 'desktop' | 'tablet' | 'mobile';
 const EMPTY_ASSETS: AvioAsset[] = [];
+const EMPTY_PAGES: AvioNativePageOption[] = [];
 
 export type AvioNativePageOption = { id: string; title: string; slug: string; is_homepage?: boolean };
 
@@ -27,6 +28,7 @@ export type AvioNativeEditorProps = {
   currentPageId?: string;
   onSelectPage?: (pageId: string) => void;
   onCreatePage?: (title: string) => void | Promise<void>;
+  onDocumentChange?: (document: AvioPageDocument, site: AvioSiteManifest) => void;
   onExit?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
   externalError?: string;
@@ -112,10 +114,11 @@ export function AvioNativeEditor({
   initialSiteManifest,
   pageTitle = 'Home',
   siteName = 'My website',
-  pages = [],
+  pages = EMPTY_PAGES,
   currentPageId,
   onSelectPage,
   onCreatePage,
+  onDocumentChange,
   onExit,
   onDirtyChange,
   externalError,
@@ -155,7 +158,8 @@ export function AvioNativeEditor({
 
   React.useEffect(() => {
     const nextDocument = initialDocument ?? document;
-    if (initialDocument) {
+    const pageChanged = !!initialDocument && initialDocument.pageId !== document.pageId;
+    if (pageChanged) {
       historyRef.current?.replaceDocument(initialDocument);
       setDocument(initialDocument);
       setSelectedId(initialDocument.rootNodeId);
@@ -164,9 +168,15 @@ export function AvioNativeEditor({
       (siteName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'avio-site').slice(0, 100),
       nextDocument.pageId,
     );
-    setSiteManifest(nextSite);
-    setSavedSnapshot(JSON.stringify({ document: nextDocument, siteManifest: nextSite }));
-  }, [initialDocument, initialSiteManifest, siteName]);
+    if (nextSite.siteId !== siteManifest.siteId) setSiteManifest(nextSite);
+    const snapshotDocument = pageChanged ? nextDocument : document;
+    const snapshotSite = nextSite.siteId !== siteManifest.siteId ? nextSite : siteManifest;
+    setSavedSnapshot(JSON.stringify({ document: snapshotDocument, siteManifest: snapshotSite }));
+  }, [initialDocument?.pageId, initialSiteManifest?.siteId, siteName]);
+
+  React.useEffect(() => {
+    onDocumentChange?.(document, siteManifest);
+  }, [document, siteManifest, onDocumentChange]);
 
   const currentHistory = historyRef.current!.getState();
   const isDirty = JSON.stringify({ document, siteManifest }) !== savedSnapshot;
@@ -205,8 +215,10 @@ export function AvioNativeEditor({
     if (!onSave || !isDirty || saving) return;
     setSaveError('');
     try {
-      await onSave(document, siteManifest);
-      setSavedSnapshot(JSON.stringify({ document, siteManifest }));
+      const nextSite = { ...siteManifest, pageOrder: pages.length > 0 ? pages.map((page) => page.id) : [document.pageId] };
+      setSiteManifest(nextSite);
+      await onSave(document, nextSite);
+      setSavedSnapshot(JSON.stringify({ document, siteManifest: nextSite }));
       setStatus('All changes saved');
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Unable to save this page.');
