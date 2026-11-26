@@ -2541,3 +2541,16 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 7. Complete security and browser acceptance, merge PR #86, then perform the explicitly authorised Builder production release.
 
 **Status:** Puck runtime removal is implemented on the PR #86 feature branch, not yet merged or deployed. The native Builder foundation is in progress; it is not yet a complete production publishing platform.
+
+
+## 31.2. Admin Website Studio and passing native Builder validation — 26 November 2026
+
+- Added admin route `/admin/website-studio` that mounts the same AVIO-native editor as the client portal.
+- Admin Studio loads the admin client list, selects a client, scopes the website list to that client, allows switching websites and sends the selected `clientId` when creating a website. Admin → Websites/Services now links to the Studio.
+- The website-builder request helper explicitly sends the selected portal role header based on the admin/client route so multi-role sessions do not accidentally use the wrong server role.
+- Updated `scripts/test-website-builder-contract.ts` to test the native editor, Puck removal, admin route and client-selection contract instead of reading deleted Puck files.
+- Latest validated source head: `e27293e05cf6599b3897f44dbd73779d818c0683`. GitHub CI run #824 (`45813900467`) passed TypeScript, regression, Playwright browser smoke tests and production build.
+- Created Vercel preview `dpl_Fo7yXpkartEMrLJeYb1a59hTRCkh`, state READY. URL: https://aviocloud-2e25457uq-netignitespace-designs-projects.vercel.app. The preview is protected by Vercel SSO; an unauthenticated inspection reached the Vercel login page, so owner manual review is still outstanding.
+- The preview did not change production aliases. Main remains `5c53e7b2811028f4c7446b760c3fa56030db7b8f`; production deployment remains `dpl_53zKXBjL9NG9wXRPxNHd1b8BTRDN`.
+- PR #86 remains open/draft and has not been merged. The user authorized a Builder production release after release gates, but not production database migrations or Storage changes.
+- Remaining work: page rename/duplicate/slug/reorder/homepage actions; manual admin workflow review; manifest/asset migrations and private bucket policy review; GitHub repository provisioning endpoint/auth validation; Cloudflare release API integration and immutable release history; preview/publish/rollback UI; domains, SSL, SEO, redirects and form destinations.
