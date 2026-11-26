@@ -2,11 +2,11 @@
 
 import React from 'react';
 import { AvioNativeSiteWorkspace } from '../website-builder/engine/AvioNativeSiteWorkspace';
-import { importLegacyPuckPage } from '../website-builder/engine/legacyImport';
+import { importLegacyWebsitePage } from '../website-builder/engine/legacyImport';
 
 let previewId = 0;
 
-const previewDocument = importLegacyPuckPage({
+const previewDocument = importLegacyWebsitePage({
   root: {
     props: {
       pageTitle: 'Home',
