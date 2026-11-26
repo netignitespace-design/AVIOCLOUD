@@ -55,3 +55,6 @@ assert.match(builderConfig, /contentEditable = true/, 'Core website text fields 
 assert.match(builderConfig, /HeroSection: \['eyebrow', 'title', 'description', 'buttonLabel'\]/, 'Hero copy and CTA labels must be inline editable');
 assert.match(builderConfig, /Heading: \['text'\]/, 'Standalone heading blocks must be inline editable');
 assert.match(builderConfig, /Paragraph: \['text'\]/, 'Paragraph blocks must be inline editable');
+
+
+console.log('Website builder contract checks passed.');
