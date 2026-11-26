@@ -359,9 +359,10 @@ export function AvioNativeEditor({
     return result;
   };
 
+  const selectedDescendants = selectedNode ? getDescendantIds(selectedNode.id) : new Set<string>();
   const moveTargetOptions = selectedNode && selectedNode.id !== document.rootNodeId
     ? Object.values(document.nodes)
-      .filter((candidate) => !candidate.meta?.locked && !getDescendantIds(selectedNode.id).has(candidate.id))
+      .filter((candidate) => candidate.id !== selectedNode.id && !candidate.meta?.locked && !selectedDescendants.has(candidate.id))
       .flatMap((candidate) => {
         const definition = getAvioComponent(candidate.type);
         return definition ? Object.entries(definition.slots)
