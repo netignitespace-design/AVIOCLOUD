@@ -231,5 +231,5 @@ export const avioComponentRegistry: AvioComponentRegistry = {
 };
 
 export function getAvioComponent(type: string): AvioComponentDefinition | undefined {
-  return avioComponentRegistry[type];
+  return Object.prototype.hasOwnProperty.call(avioComponentRegistry, type) ? avioComponentRegistry[type] : undefined;
 }
