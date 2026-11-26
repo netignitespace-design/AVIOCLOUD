@@ -261,7 +261,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
   test('loads pages, creates a page, edits a component, saves, reloads and restores a revision', async ({ page }) => {
     const { requests } = await installWebsiteStudioMocks(page);
 
-    await page.goto('/portal/website/studio');
+    await page.goto('/portal/website/studio-legacy');
     await expect(page.getByRole('heading', { name: 'Website Studio' })).toBeVisible();
     await expect(page.frameLocator('#avio-website-preview iframe').getByText('A better space for your business.', { exact: true })).toBeVisible();
 
@@ -398,6 +398,43 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await agencyFooter.getByRole('button', { name: 'Apply footer' }).click();
     await expect(page.frameLocator('#avio-website-preview iframe').locator('footer.avio-site-footer--agency')).toBeVisible();
     await expect(page.frameLocator('#avio-website-preview iframe').locator('header.avio-site-navigation--centered')).toBeVisible();
+  });
+
+
+  test('opens the AVIO-native editor, imports legacy pages, edits inline and saves the native document', async ({ page }) => {
+    const { requests } = await installWebsiteStudioMocks(page);
+
+    await page.goto('/portal/website/studio');
+    await expect(page.getByText('AVIO Website Studio', { exact: true })).toBeVisible();
+    await expect(page.getByText('A better space for your business.', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Pages' }).click();
+    await expect(page.getByRole('button', { name: /About/ })).toBeVisible();
+    await page.getByRole('button', { name: /About/ }).click();
+    await expect(page.getByText('About this test site', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Pages' }).click();
+    await page.getByLabel('New page name').fill('Contact');
+    await page.locator('.avio-native-page-create button').click();
+    await expect(page.getByText('Studio Test Site / Contact')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Pages' }).click();
+    await page.getByRole('button', { name: /Home/ }).click();
+    const heading = page.getByText('A better space for your business.', { exact: true });
+    await expect(heading).toBeVisible();
+    await heading.dblclick();
+    const inlineEditor = page.locator('.avio-native-inline-editor');
+    await expect(inlineEditor).toBeVisible();
+    await inlineEditor.fill('A stronger AVIO-native headline');
+    await inlineEditor.press('Enter');
+    await expect(page.getByText('A stronger AVIO-native headline', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('All changes saved', { exact: true })).toBeVisible();
+    const nativeSave = requests.find((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home);
+    expect(nativeSave?.body?.data?.schemaVersion).toBe(1);
+    expect(nativeSave?.body?.data?.rootNodeId).toBeTruthy();
+    expect(Object.keys(nativeSave?.body?.data?.nodes ?? {}).length).toBeGreaterThan(1);
   });
 
 });
