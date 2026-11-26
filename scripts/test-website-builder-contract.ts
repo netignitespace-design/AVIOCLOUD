@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const routes = read('server/websiteBuilderRoutes.ts');
-const migration = read('supabase/migrations/20261125010000_website_builder_core.sql');
+const studio = read('src/portal/views/PortalWebsiteStudioBeta.tsx');
+const migration = read('supabase/migrations/20261126010146_website_builder_core.sql');
 
 for (const table of ['website_sites', 'website_pages', 'website_page_revisions', 'website_assets']) {
   assert.match(migration, new RegExp('create table if not exists public\\.' + table));
@@ -31,5 +32,9 @@ const ownershipCheck = restoreRoute.indexOf('canAccessSite(supabase, page.site_i
 const snapshotRead = restoreRoute.indexOf("from('website_page_revisions')");
 assert.ok(ownershipCheck >= 0 && snapshotRead > ownershipCheck,
   'Restore must verify site ownership before reading the revision snapshot');
+
+assert.match(studio, /setPages\(pagesResult\.pages \|\| \[\]\)/, 'Existing pages must populate the page navigator on workspace load');
+assert.match(studio, /editorDataRef\.current !== dataToSave/, 'Edits made during an in-flight save must remain marked unsaved');
+assert.match(studio, /setPages\(\(current\) => \[\.\.\.current, result\.page\]\)/, 'Newly created pages must appear in the page navigator');
 
 console.log('Website Studio persistence/security contract checks passed.');
