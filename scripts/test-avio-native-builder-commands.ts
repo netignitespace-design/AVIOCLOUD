@@ -123,6 +123,15 @@ assert.equal(mergedHistory.getState().undoStack.length, 1, 'Rapid edits to the s
 assert.equal(mergedHistory.undo().document.nodes['heading-a'].props.text, 'A better heading');
 assert.equal(mergedHistory.redo().document.nodes['heading-a'].props.text, 'Second edit');
 
+const barrierHistory = new AvioDocumentHistory(document, { maxEntries: 10, mergeWindowMs: 1000, now: () => time++ });
+barrierHistory.execute({ type: 'set-prop', nodeId: 'heading-a', path: ['text'], value: 'First heading edit' }, { mergeKey: 'heading-a:text' });
+barrierHistory.execute({ type: 'set-meta', nodeId: 'section-a', patch: { label: 'Temporary label' } }, { mergeKey: 'section-a:label' });
+barrierHistory.undo();
+barrierHistory.execute({ type: 'set-prop', nodeId: 'heading-a', path: ['text'], value: 'Second heading edit' }, { mergeKey: 'heading-a:text' });
+assert.equal(barrierHistory.getState().undoStack.length, 2, 'Undo must close the previous merge group.');
+assert.equal(barrierHistory.undo().document.nodes['heading-a'].props.text, 'First heading edit');
+assert.equal(barrierHistory.undo().document.nodes['heading-a'].props.text, 'A better heading');
+
 const rename = applyAvioCommand(history.getState().document, { type: 'set-meta', nodeId: 'section-a', patch: { label: 'Hero section' } });
 assert.equal(rename.document.nodes['section-a'].meta?.label, 'Hero section');
 assert.equal(validateAvioPageDocument(rename.document).valid, true);
