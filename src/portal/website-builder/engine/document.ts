@@ -75,33 +75,44 @@ function validateNodeShape(value: unknown, key: string, path: string, issues: Av
     addIssue(issues, 'invalid_node', path, 'Each node must be an object.');
     return false;
   }
+  let structurallyValid = true;
   if (!isString(value.id) || value.id.length < 1 || value.id.length > 128 || value.id !== key) {
     addIssue(issues, 'invalid_node_id', path + '.id', 'Node ID must be a non-empty stable ID matching its map key.');
+    structurallyValid = false;
   }
   if (!isString(value.type) || value.type.length < 1 || value.type.length > 80) {
     addIssue(issues, 'invalid_node_type', path + '.type', 'Node type must be a non-empty string.');
+    structurallyValid = false;
   }
   if (typeof value.componentVersion !== 'number' || !Number.isInteger(value.componentVersion) || value.componentVersion < 1) {
     addIssue(issues, 'invalid_component_version', path + '.componentVersion', 'Component version must be a positive integer.');
+    structurallyValid = false;
   }
-  if (!isJsonObject(value.props)) addIssue(issues, 'invalid_props', path + '.props', 'Component props must be a JSON object.');
+  if (!isJsonObject(value.props)) {
+    addIssue(issues, 'invalid_props', path + '.props', 'Component props must be a JSON object.');
+    structurallyValid = false;
+  }
   if (!isRecord(value.slots)) {
     addIssue(issues, 'invalid_slots', path + '.slots', 'Node slots must be an object.');
+    structurallyValid = false;
   } else {
     for (const [slotName, children] of Object.entries(value.slots)) {
       if (!/^[a-z][a-zA-Z0-9_-]{0,63}$/.test(slotName)) {
         addIssue(issues, 'invalid_slot_name', path + '.slots.' + slotName, 'Slot names must be stable identifiers.');
+        structurallyValid = false;
       }
       if (!Array.isArray(children) || children.some((child) => !isString(child))) {
         addIssue(issues, 'invalid_slot_children', path + '.slots.' + slotName, 'Slot children must be an array of node IDs.');
+        structurallyValid = false;
       }
     }
   }
   if (value.styles !== undefined) validateStyles(value.styles, path + '.styles', issues);
   if (value.meta !== undefined && !isRecord(value.meta)) {
     addIssue(issues, 'invalid_node_meta', path + '.meta', 'Node metadata must be an object.');
+    structurallyValid = false;
   }
-  return true;
+  return structurallyValid;
 }
 
 export function validateAvioPageDocument(
