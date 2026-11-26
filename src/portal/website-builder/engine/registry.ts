@@ -13,7 +13,7 @@ const isSafeCssValue = (value: unknown): boolean =>
 const isSafeUrl = (value: unknown): boolean => {
   if (typeof value !== 'string' || value.trim() === '' || /[\u0000-\u001f\u007f]/.test(value)) return false;
   const url = value.trim();
-  if (url.startsWith('//')) return false;
+  if (url.startsWith('//') || url.includes('\\\\')) return false;
   if (/^(https?:\/\/|mailto:|tel:|\/|#)/i.test(url)) return true;
   return !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url);
 };
@@ -181,6 +181,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     slots: noSlots,
     inlineEditableProps: ['label'],
     validateProps: propsValidator(['label', 'url'], {
+      url: isSafeUrl,
       variant: (value) => isOneOf(value, ['primary', 'secondary', 'outline', 'text']),
     }),
   }),
@@ -218,7 +219,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
         sticky: (value) => typeof value === 'boolean',
         layout: (value) => isOneOf(value, ['split', 'centered', 'minimal', 'pill']),
       })(props);
-      if (props.links !== undefined && (!Array.isArray(props.links) || props.links.some((link) => !link || typeof link !== 'object' || typeof (link as Record<string, unknown>).label !== 'string' || typeof (link as Record<string, unknown>).url !== 'string'))) {
+      if (props.links !== undefined && (!Array.isArray(props.links) || props.links.some((link) => !link || typeof link !== 'object' || typeof (link as Record<string, unknown>).label !== 'string' || !isSafeUrl((link as Record<string, unknown>).url)))) {
         issues.push('"links" must be an array of label/url objects.');
       }
       return issues;
