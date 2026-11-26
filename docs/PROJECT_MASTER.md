@@ -2398,8 +2398,8 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 **Architecture baseline:** [Native Builder Roadmap](avio-native-builder-engine-roadmap.md)  
 **Implementation PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/86  
 **Implementation branch:** `feat/avio-native-builder-engine-foundation`  
-**Current source head at this update:** `8f3496cee0eda2858c0643d359aee648deff0168`  
-**Latest source CI:** #783 is validating this exact head; CI #781 passed all stages on the preceding native revision-history implementation.  
+**Current source head at this update:** `b8e624da312f139476416dc3c93ee05ed42f5be4`  
+**Latest source CI:** #798 is validating this exact head; CI #790 passed all stages on the preceding static-asset resolver implementation.  
 **Documentation checkpoint:** `a15ee4e4bcbea551982597c26e5d12000098ae67`; CI #754 passed on that documentation-updated revision.  
 **PR status:** Open, draft; not merged.
 
@@ -2442,6 +2442,9 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 17. Connected native restore to the server restore endpoint; restoring a version creates a new revision and leaves later history intact.
 18. Added browser acceptance for native revision listing and restoring version 1. CI #781 passed TypeScript, regression, browser smoke tests and production build on the history implementation.
 19. Added a stale-write browser scenario that forces a 409 revision conflict and verifies the user's unsaved edits remain in the editor; CI #783 is validating it.
+20. Static site export now resolves asset IDs to durable deployment URLs or packages validated private image bytes under `/assets/{assetId}/{filename}`; missing referenced assets fail the export.
+21. Server-side media finalisation downloads the uploaded private object and validates its actual image signature, size and declared MIME type before registering it.
+22. Export tests verify binary asset packaging, stable URL resolution, missing-asset failure and MIME-signature mismatch rejection.
 
 ### CI and validation status
 
@@ -2456,7 +2459,9 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 - CI #770 is validating the responsive workspace drawers, mobile inspector access and component-specific inspector browser coverage on the corrected test setup.
 - CI #772 failed only because the mobile inspector close-control fix had not yet landed; the corrected close-control implementation passed CI #777.
 - **CI #781 passed all stages** on the native revision-history implementation: TypeScript, full regression suite, browser smoke tests and production build.
-- CI #783 is validating a new native stale-write test that confirms HTTP 409 conflicts do not discard unsaved editor changes.
+- **CI #783 passed all stages** on the native revision-history and stale-write implementation; HTTP 409 conflicts preserve unsaved editor changes.
+- **CI #790 passed all stages** on the static asset resolver implementation: TypeScript, regression, browser smoke tests and production build.
+- CI #798 is validating private binary asset packaging, actual image signature checks and export fail-closed tests on the current source head.
 - The encrypted-backup workflow's validation-only job passed on the preceding branch update; the encrypted backup/isolated restore job was **skipped**. No backup or restore point was created. Backups remain paused under owner instruction.
 - No authenticated customer browser session, production data migration, production Storage change, customer repository provisioning, Cloudflare deployment, domain/DNS change, customer email, payment, secret or Vercel setting change was performed.
 
