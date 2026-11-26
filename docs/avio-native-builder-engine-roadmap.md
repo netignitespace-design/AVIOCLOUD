@@ -257,6 +257,7 @@ The existing production schema does not yet include the native site-manifest rev
 **PR:** [#86 — AVIO-native website editor engine](https://github.com/netignitespace-design/AVIOCLOUD/pull/86)  
 **Branch:** `feat/avio-native-builder-engine-foundation`  
 **Source head at update:** `252f201585200cd975e49b1173f2891545b32be8`
+**Documentation checkpoint:** `a15ee4e4bcbea551982597c26e5d12000098ae67`; CI #754 passed on that documentation-updated revision.
 
 ### Delivered in this batch
 
