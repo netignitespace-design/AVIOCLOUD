@@ -868,7 +868,7 @@ export function AvioNativeEditor({
             )}
             {activePanel === 'layers' && (
               <div className="avio-native-layer-list">
-                <NodeTree nodeId={document.rootNodeId} document={document} selectedId={selectedId} onSelect={(nodeId) => { if (!globalPartEditingKind || nodeId !== document.rootNodeId) setSelectedId(nodeId); }} onToggleHidden={(nodeId, hidden) => commit({ type: 'set-meta', nodeId, patch: { hidden } }, hidden ? 'Hide layer' : 'Show layer')} onToggleLocked={(nodeId, locked) => commit({ type: 'set-meta', nodeId, patch: { locked } }, locked ? 'Lock layer' : 'Unlock layer')} />
+                <NodeTree nodeId={document.rootNodeId} document={document} selectedId={selectedId} onSelect={(nodeId) => { if (!globalPartEditingKind || nodeId !== document.rootNodeId) { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); } }} onToggleHidden={(nodeId, hidden) => commit({ type: 'set-meta', nodeId, patch: { hidden } }, hidden ? 'Hide layer' : 'Show layer')} onToggleLocked={(nodeId, locked) => commit({ type: 'set-meta', nodeId, patch: { locked } }, locked ? 'Lock layer' : 'Unlock layer')} />
               </div>
             )}
             {activePanel === 'pages' && (
