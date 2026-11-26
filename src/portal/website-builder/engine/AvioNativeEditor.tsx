@@ -104,7 +104,7 @@ export function AvioNativeEditor({
   resolveAsset,
 }: AvioNativeEditorProps) {
   const [document, setDocument] = React.useState<AvioPageDocument>(() => initialDocument ?? createEmptyAvioPageDocument('native-page', makeId));
-  const [siteManifest, setSiteManifest] = React.useState<AvioSiteManifest>(() => initialSiteManifest ?? createEmptyAvioSiteManifest((siteName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'avio-site').slice(0, 100), document.pageId));
+  const [siteManifest, setSiteManifest] = React.useState<AvioSiteManifest>(() => initialSiteManifest ?? createEmptyAvioSiteManifest((siteName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'avio-site').slice(0, 100), document.pageId));
   const theme = siteManifest.theme;
   const historyRef = React.useRef<AvioDocumentHistory | null>(null);
   if (!historyRef.current) historyRef.current = new AvioDocumentHistory(document);
@@ -345,7 +345,7 @@ export function AvioNativeEditor({
       const validation = validateAvioSiteTheme(next);
       if (!validation.valid) {
         setSaveError(validation.issues.join(' '));
-        return current;
+        return currentSite;
       }
       setSaveError('');
       setStatus('Unsaved changes');
