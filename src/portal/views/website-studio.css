@@ -755,3 +755,130 @@ button.avio-canvas-page:hover { color: #e65a25; }
 .avio-color-field__controls input[type="text"]:focus { border-color: #e98a62; box-shadow: 0 0 0 2px rgba(230,90,37,.1); }
 
 .avio-color-field > span { color: #59677a; font-size: 10px; font-weight: 650; }
+
+
+/* AVIO builder: icon-first tool rail and editable site-part library */
+.avio-tool-rail {
+  width: 58px;
+  flex-basis: 58px;
+  gap: 7px;
+  padding: 14px 7px;
+  background: #fbfcfd;
+}
+.avio-tool-button {
+  position: relative;
+  width: 42px;
+  min-height: 42px;
+  border-radius: 11px;
+  gap: 0;
+  color: #788596;
+}
+.avio-tool-button svg { width: 19px; height: 19px; stroke-width: 1.75; }
+.avio-tool-button.is-active {
+  background: #eef2f7;
+  color: #172438;
+  box-shadow: inset 2px 0 0 #e65a25;
+}
+.avio-tool-button:hover { background: #f0f3f7; color: #172438; }
+.avio-tool-button[title]:hover::after,
+.avio-tool-button[title]:focus-visible::after {
+  position: absolute;
+  z-index: 80;
+  left: calc(100% + 10px);
+  top: 50%;
+  padding: 7px 9px;
+  border: 1px solid #27364a;
+  border-radius: 7px;
+  background: #172438;
+  color: #fff;
+  content: attr(title);
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  box-shadow: 0 6px 18px rgba(15,23,42,.16);
+  pointer-events: none;
+}
+.avio-site-parts-panel { display: flex; min-width: 0; flex-direction: column; gap: 11px; }
+.avio-site-part-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border: 1px solid #e5e9ef; border-radius: 9px; background: #f5f7fa; }
+.avio-site-part-switch button { display: flex; min-height: 30px; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 6px; background: transparent; color: #7a8797; font-size: 10px; font-weight: 650; cursor: pointer; }
+.avio-site-part-switch button span { display: inline-flex; min-width: 17px; height: 17px; align-items: center; justify-content: center; border-radius: 99px; background: #e9edf2; color: #667487; font-size: 9px; }
+.avio-site-part-switch button.is-active { background: #fff; color: #172438; box-shadow: 0 1px 3px rgba(15,23,42,.09); }
+.avio-site-part-list { display: flex; flex-direction: column; gap: 9px; }
+.avio-site-part-card { overflow: hidden; border: 1px solid #e5e9ef; border-radius: 10px; background: #fff; transition: border-color 140ms ease, box-shadow 140ms ease; }
+.avio-site-part-card:hover { border-color: #d5dce6; box-shadow: 0 4px 14px rgba(15,23,42,.06); }
+.avio-site-part-preview { display: flex; height: 52px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; background: #f8fafc; color: #172438; }
+.avio-site-part-preview strong { font-size: 8px; font-weight: 800; letter-spacing: .05em; }
+.avio-site-part-preview span { width: 42%; height: 3px; border-radius: 4px; background: currentColor; opacity: .32; }
+.avio-site-part-preview i { width: 23px; height: 9px; border-radius: 99px; background: #e65a25; }
+.avio-site-part-preview--centered { flex-direction: column; justify-content: center; gap: 5px; }
+.avio-site-part-preview--centered span { width: 65%; }
+.avio-site-part-preview--split { justify-content: space-between; }
+.avio-site-part-preview--transparent { background: linear-gradient(110deg,#27364a,#718096); color: #fff; }
+.avio-site-part-preview--dark,
+.avio-site-part-preview--agency { background: #111827; color: #fff; }
+.avio-site-part-preview--corporate { background: #fff; border-bottom: 2px solid #dbe3ec; }
+.avio-site-part-preview--ecommerce { background: #fff; color: #111827; }
+.avio-site-part-preview--agency strong { letter-spacing: .18em; }
+.avio-site-part-preview--compact { height: 42px; }
+.avio-site-part-preview--mobile-first { justify-content: space-between; }
+.avio-site-part-preview--mobile-first i { width: 15px; height: 13px; border: 1px solid currentColor; border-radius: 3px; background: transparent; }
+.avio-site-part-preview--footer { height: 62px; align-items: flex-start; padding-top: 13px; }
+.avio-site-part-preview--columns { display: grid; grid-template-columns: 1fr 1.4fr; }
+.avio-site-part-preview--contact { background: #172438; color: #fff; }
+.avio-site-part-preview--social { justify-content: center; background: #f1f5f9; }
+.avio-site-part-preview--sitemap { background: #101827; color: #fff; }
+.avio-site-part-preview--compact { height: 40px; }
+.avio-site-part-card__copy { padding: 9px 10px 7px; }
+.avio-site-part-card__copy h3 { margin: 0; color: #26364b; font-size: 10px; font-weight: 750; }
+.avio-site-part-card__copy p { margin: 4px 0 0; color: #8591a1; font-size: 9px; line-height: 1.45; }
+.avio-site-part-card > button { width: calc(100% - 20px); margin: 0 10px 10px; padding: 7px 9px; border: 1px solid #e2e7ed; border-radius: 7px; background: #f8fafc; color: #46566b; font-size: 9px; font-weight: 700; cursor: pointer; }
+.avio-site-part-card > button:hover { border-color: #f0a080; background: #fff8f4; color: #d95c2e; }
+
+/* Ten editable navigation patterns share one AVIO component and one responsive menu system. */
+.avio-site-navigation--centered .avio-site-navigation__inner { min-height: 92px; flex-direction: column; justify-content: center; gap: 12px; padding-top: 13px; padding-bottom: 13px; }
+.avio-site-navigation--centered .avio-site-navigation__brand { font-size: 19px; }
+.avio-site-navigation--centered nav { gap: 22px; }
+.avio-site-navigation--split .avio-site-navigation__inner { display: grid; grid-template-columns: 1fr auto 1fr; }
+.avio-site-navigation--split nav { justify-content: center; }
+.avio-site-navigation--split nav .avio-site-navigation__cta { justify-self: end; }
+.avio-site-navigation--transparent { position: absolute; top: 0; left: 0; border-bottom-color: rgba(255,255,255,.2); }
+.avio-site-navigation--dark,
+.avio-site-navigation--agency { border-bottom-color: rgba(255,255,255,.1); }
+.avio-site-navigation--corporate { border-bottom: 2px solid #e2e8f0; }
+.avio-site-navigation--corporate .avio-site-navigation__inner { min-height: 82px; }
+.avio-site-navigation--ecommerce nav { gap: 19px; }
+.avio-site-navigation--ecommerce nav a { font-size: 11px; }
+.avio-site-navigation--agency .avio-site-navigation__brand { font-size: 15px; letter-spacing: .12em; }
+.avio-site-navigation--agency nav a { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.avio-site-navigation--compact .avio-site-navigation__inner { min-height: 56px; }
+.avio-site-navigation--compact .avio-site-navigation__brand { font-size: 15px; }
+.avio-site-navigation--mobile-first .avio-site-navigation__toggle { display: flex; }
+.avio-site-navigation--mobile-first nav { display: none; width: 100%; padding: 4px 0 16px; flex-direction: column; align-items: stretch; }
+.avio-site-navigation--mobile-first nav.is-open { display: flex; }
+.avio-site-navigation--mobile-first .avio-site-navigation__inner { flex-wrap: wrap; }
+
+/* Ten footer patterns, still backed by the same editable content fields. */
+.avio-site-footer--columns .avio-site-footer__inner { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); }
+.avio-site-footer--columns .avio-site-footer__links { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.avio-site-footer--agency .avio-site-footer__intro strong { font-size: 27px; letter-spacing: -.06em; }
+.avio-site-footer--agency .avio-site-footer__inner { align-items: flex-end; }
+.avio-site-footer--contact .avio-site-footer__intro { max-width: 560px; }
+.avio-site-footer--dark { border-top: 1px solid rgba(255,255,255,.08); }
+.avio-site-footer--ecommerce { border-top: 1px solid #e2e8f0; }
+.avio-site-footer--social .avio-site-footer__inner,
+.avio-site-footer--centered .avio-site-footer__inner { align-items: center; flex-direction: column; text-align: center; }
+.avio-site-footer--social .avio-site-footer__links,
+.avio-site-footer--centered .avio-site-footer__links { justify-content: center; }
+.avio-site-footer--sitemap .avio-site-footer__inner { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2fr); }
+.avio-site-footer--sitemap .avio-site-footer__links { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
+.avio-site-footer--compact { padding-top: 24px; }
+.avio-site-footer--compact .avio-site-footer__intro p { display: none; }
+.avio-site-footer--compact .avio-site-footer__bottom { margin-top: 18px; }
+@media (max-width: 760px) {
+  .avio-site-navigation--split .avio-site-navigation__inner { display: flex; }
+  .avio-site-navigation--centered .avio-site-navigation__inner { align-items: center; }
+  .avio-site-footer--columns .avio-site-footer__inner,
+  .avio-site-footer--sitemap .avio-site-footer__inner { display: flex; flex-direction: column; }
+  .avio-site-footer--sitemap .avio-site-footer__links { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
