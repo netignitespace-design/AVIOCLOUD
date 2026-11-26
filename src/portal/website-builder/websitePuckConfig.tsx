@@ -444,6 +444,34 @@ export const websitePuckConfig: Config = {
 
 
 /**
+ * Enable Puck's native inline text editing for the highest-value page content.
+ * This keeps the same field data as the inspector while letting customers edit
+ * headings, copy and CTA labels directly on the canvas.
+ */
+const inlineEditableFieldMap: Record<string, string[]> = {
+  HeroSection: ['eyebrow', 'title', 'description', 'buttonLabel'],
+  TextSection: ['eyebrow', 'title', 'body'],
+  FeatureGrid: ['title', 'intro'],
+  CallToAction: ['title', 'body', 'buttonLabel'],
+  ContactSection: ['title'],
+  Heading: ['text'],
+  Paragraph: ['text'],
+  Button: ['label'],
+  Navigation: ['brand', 'buttonLabel'],
+  FooterSection: ['brand', 'description', 'copyright'],
+};
+
+for (const [componentName, fieldNames] of Object.entries(inlineEditableFieldMap)) {
+  const fields = (websitePuckConfig.components as any)[componentName]?.fields;
+  for (const fieldName of fieldNames) {
+    const field = fields?.[fieldName];
+    if (field && ['text', 'textarea', 'richtext'].includes(field.type)) {
+      field.contentEditable = true;
+    }
+  }
+}
+
+/**
  * AVIO-wide design controls. Each widget keeps its own content fields while
  * sharing consistent spacing, surface, border, and responsive visibility.
  * This is stored in the Puck document, so drafts and revisions preserve it.

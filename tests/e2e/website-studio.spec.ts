@@ -305,6 +305,12 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.mouse.move(endX, endY, { steps: 28 });
     await page.mouse.up();
     await expect(page.frameLocator('#avio-website-preview iframe').getByText('Your heading goes here', { exact: true })).toBeVisible();
+    const inlineHeading = page.frameLocator('#avio-website-preview iframe').getByText('Your heading goes here', { exact: true });
+    await inlineHeading.hover();
+    await expect(inlineHeading).toHaveAttribute('contenteditable', 'plaintext-only');
+    await inlineHeading.fill('Inline canvas edit heading');
+    await expect(page.frameLocator('#avio-website-preview iframe').getByText('Inline canvas edit heading', { exact: true })).toBeVisible();
+    await page.waitForTimeout(400);
 
     await page.getByRole('button', { name: 'Layers' }).click();
     const outlineRows = page.locator('.avio-outline li[data-puck-layer-tree-id]');
@@ -362,8 +368,8 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     const reloadedPreview = page.frameLocator('#avio-website-preview iframe').locator('body');
     await expect(reloadedPreview.getByText('Automated Studio Test Heading', { exact: true })).toBeVisible();
     const reloadedText = await reloadedPreview.innerText();
-    expect(reloadedText.indexOf('Your heading goes here')).toBeGreaterThanOrEqual(0);
-    expect(reloadedText.indexOf('Your heading goes here')).toBeLessThan(reloadedText.indexOf('Automated Studio Test Heading'));
+    expect(reloadedText.indexOf('Inline canvas edit heading')).toBeGreaterThanOrEqual(0);
+    expect(reloadedText.indexOf('Inline canvas edit heading')).toBeLessThan(reloadedText.indexOf('Automated Studio Test Heading'));
 
     await page.getByRole('button', { name: 'History' }).click();
     await page.getByRole('button', { name: 'Refresh history' }).click();
