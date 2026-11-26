@@ -283,7 +283,8 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: 'Pages' }).click();
     await page.getByRole('button', { name: /Home/ }).click();
     await page.getByRole('button', { name: 'Add' }).click();
-    await page.getByText('Heading', { exact: true }).last().click();
+    const headingComponent = page.getByText('Heading', { exact: true }).last();
+    await headingComponent.dragTo(page.frameLocator('iframe').locator('body'));
     await expect(page.frameLocator('iframe').getByText('Your heading goes here', { exact: true })).toBeVisible();
 
     await page.frameLocator('iframe').getByText('Your heading goes here', { exact: true }).click();
