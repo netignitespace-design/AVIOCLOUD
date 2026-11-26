@@ -78,6 +78,7 @@ export type AvioPageDocument = {
   pageId: string;
   rootNodeId: string;
   nodes: Record<string, AvioNode>;
+  settings?: JsonObject;
 };
 
 export type AvioSiteTheme = {
