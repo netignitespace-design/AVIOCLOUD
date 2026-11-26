@@ -115,13 +115,16 @@ as $$
 declare
   expected_count integer;
   supplied_count integer;
+  unique_count integer;
   changed_count integer;
 begin
   if p_page_ids is null or cardinality(p_page_ids) = 0 then
     raise exception 'empty_page_order' using errcode = '22023';
   end if;
 
-  if cardinality(p_page_ids) <> (select count(distinct item) from unnest(p_page_ids) as item) then
+  select count(distinct ids.page_id) into unique_count
+    from unnest(p_page_ids) as ids(page_id);
+  if cardinality(p_page_ids) <> unique_count then
     raise exception 'duplicate_page_id' using errcode = '22023';
   end if;
 
