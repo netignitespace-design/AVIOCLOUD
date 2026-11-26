@@ -500,6 +500,28 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 });
 
 
+test('native workspace keeps tool panels and inspector reachable on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/portal/website/studio/native-lab');
+  await expect(page.locator('.avio-native-editor')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Pages', exact: true }).click();
+  await expect(page.locator('.avio-native-left-panel')).toHaveClass(/is-open/);
+  await expect(page.getByRole('button', { name: 'Close builder panel' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close builder panel' }).click();
+  await expect(page.locator('.avio-native-left-panel')).not.toHaveClass(/is-open/);
+
+  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  await expect(page.locator('.avio-native-left-panel')).toHaveClass(/is-open/);
+  await page.locator('.avio-native-layer').nth(1).click();
+  await expect(page.locator('.avio-native-inspector.is-open')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+  await expect(page.locator('.avio-native-inspector')).not.toHaveClass(/is-open/);
+  await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+  await expect(page.locator('.avio-native-inspector')).toHaveClass(/is-open/);
+});
+
 test('native inspector exposes editable properties for layout and content components', async ({ page }) => {
   await page.goto('/portal/website/studio/native-lab');
   await expect(page.locator('.avio-native-editor')).toBeVisible();
