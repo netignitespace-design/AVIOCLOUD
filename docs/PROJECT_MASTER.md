@@ -1,8 +1,8 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.15 — website platform beta foundation in progress; no provider or production database integration enabled  
-**Audit snapshot:** 25 November 2026 (South Africa, Africa/Johannesburg)  
+**Version:** 3.16 — Website Studio editor and persistence foundation integrated; main release pending conflict resolution; production database unchanged  
+**Audit snapshot:** 26 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
 **Production application release commit:** `db20c2e8c5304cca60f6e75688b42957bf0e1747` (PR #66 admin services/pricing hardening and consent-based recurring billing; merged to `main`)  
@@ -2298,4 +2298,51 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 - This update does not install Puck, persist editor content, provision repositories, configure Cloudflare, connect HostAfrica, change DNS, apply Supabase migrations or modify provider credentials.
 - No production deployment, merge, backup, payment, customer email or Vercel setting change is authorised.
 - Next steps: confirm package manager and Puck compatibility; implement real Puck config; design and review website project/page/revision schema; implement draft persistence and RLS; provision repositories through a least-privilege GitHub App; prove Cloudflare deployment on a non-customer test site; validate custom-domain quotas and unit costs.
-- PR #72 remains a draft pending exact-head CI and owner visual review.
+- PR #72 was merged to `main` on 25 November 2026 as commit `e408b429de79cd2d4d528b15ab99762ba30c3747`; it remains a UI/architecture milestone with save and publish disabled.
+
+
+---
+
+## 29. Website Studio editor and persistence foundation — 26 November 2026
+
+**Workstream:** WEB-02 — Elementor-style AVIO Website Studio  
+**Implementation PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/77  
+**Production integration PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/78  
+**Implementation branch:** `fix/avio-studio-editor-layout`  
+**Integration branch:** `feat/avio-website-studio-complete-workspace`
+
+### Implementation status
+
+- PR #77 was marked ready and squash-merged into the integration branch on 26 November 2026.
+- Merge commit: `f005d7ae1305c1eb33dae5a71061d274708ab261`.
+- PR #77 adds the expanded Puck editor workspace, responsive dock/panel layout, contextual inspector, device previews, zoom, undo/redo, save shortcut, component library, page settings, templates, revision history UI and authenticated Website Studio API routes.
+- API hardening includes revision ownership checks before snapshot reads, optimistic concurrency, UTF-8 byte-size enforcement (80 KiB), improved schema-drift errors and domain validation.
+- Added `scripts/test-website-builder-contract.ts` and chained it into the repository test script.
+- Added `docs/website-builder-persistence-and-publishing.md` and migration `supabase/migrations/20261125010000_website_builder_core.sql`.
+
+### Verification evidence and limitations
+
+- Preview deployment for source head `f849f9da2535fecc9c130c472e2568119a4ebe3f` reached Vercel **READY** at https://aviocloud-pnwg9yraw-netignitespace-designs-projects.vercel.app.
+- TypeScript validation and Vite production build passed for that preview.
+- Full repository test suite, new contract test execution, route-level security tests and browser visual acceptance have **not** been completed.
+- No GitHub Actions workflow runs were returned for the implementation or integration commits at the time of this update.
+- Production Supabase audit previously confirmed the Website Studio tables and migration-history record were absent.
+- Owner declined a paid Supabase development branch. No paid branch or other new paid Supabase resource was created.
+- Migration is source-only and has **not** been applied to production. Website Studio persistence endpoints must fail closed with an actionable 503 until the schema is separately tested and installed. No browser/local-storage persistence fallback is allowed.
+- No Storage bucket, upload/download API, customer GitHub repository provisioning, Cloudflare deployment integration, custom-domain setup, payment, customer email, secrets or production database changes were performed.
+
+### Main-branch release status
+
+- PR #78 was opened to promote the integration branch to `main`.
+- GitHub reported merge conflicts because `main` received a separate Puck integration commit after the integration branch diverged.
+- A squash merge attempt was rejected by GitHub with HTTP 405 (merge conflicts); no main-branch code was changed by that attempt.
+- PR #78 remains open. Production source branch `main` has not yet received this Website Studio foundation.
+- The owner authorised merging and production deployment on 26 November 2026. That authorisation does not waive the need to resolve conflicts without overwriting the existing main-branch Puck integration or to report the missing database migration accurately.
+
+### Next actions
+
+1. Resolve the overlapping Puck/editor files against current `main`, preserving the newer editor improvements and the correct dependency lockfile.
+2. Run the repository regression suite, TypeScript check and production build on the exact release head; add/run route-level security and persistence tests where feasible without a paid Supabase branch.
+3. Re-check PR #78 mergeability and CI; merge only after the conflict-free diff is verified.
+4. Trigger and verify the authorised Vercel production deployment after the main merge. Git auto-deploy remains disabled; do not change that setting.
+5. Keep database migration, Storage, Cloudflare publishing and customer website hosting disabled until separately tested and approved.
