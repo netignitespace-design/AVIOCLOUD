@@ -7,14 +7,14 @@ const isString = (value: unknown): value is string => typeof value === 'string';
 const isSafeCssValue = (value: unknown): boolean =>
   typeof value === 'string' &&
   value.length <= 256 &&
-  !value.includes('\\\\') &&
-  !/[;{}<>\\u0000-\\u001f\\u007f]/.test(value) &&
-  !/url\\s*\\(|expression\\s*\\(|javascript\\s*:|@import|<\\/style/i.test(value);
+  !value.includes('\\') &&
+  !/[;{}<>\u0000-\u001f\u007f]/.test(value) &&
+  !/url\s*\(|expression\s*\(|javascript\s*:|@import|<\/style/i.test(value);
 const isSafeUrl = (value: unknown): boolean => {
-  if (typeof value !== 'string' || value.trim() === '' || /[\\u0000-\\u001f\\u007f]/.test(value)) return false;
+  if (typeof value !== 'string' || value.trim() === '' || /[\u0000-\u001f\u007f]/.test(value)) return false;
   const url = value.trim();
   if (url.startsWith('//')) return false;
-  if (/^(https?:\\/\\/|mailto:|tel:|\\/|#)/i.test(url)) return true;
+  if (/^(https?:\/\/|mailto:|tel:|\/|#)/i.test(url)) return true;
   return !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url);
 };
 
