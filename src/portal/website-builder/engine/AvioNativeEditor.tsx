@@ -909,7 +909,7 @@ export function AvioNativeEditor({
               )}
               {selectedNode.type === 'PageRoot' && !globalPartEditingKind && (
                 <>
-                  <label className="avio-native-field"><span>Page title</span><input value={String(document.settings?.title ?? pageTitle)} onChange={(event) => updatePageSetting('title', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>SEO title</span><input value={String(document.settings?.title ?? pageTitle)} onChange={(event) => updatePageSetting('title', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Page slug</span><input value={String(document.settings?.slug ?? document.pageId)} onChange={(event) => updatePageSetting('slug', event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, ''))} /></label>
                   <label className="avio-native-field"><span>SEO description</span><textarea value={String(document.settings?.seoDescription ?? '')} onChange={(event) => updatePageSetting('seoDescription', event.target.value)} rows={3} /></label>
                   <label className="avio-native-field"><span>Link colour</span><input value={String(document.settings?.linkColor ?? '')} placeholder="#e65a25" onChange={(event) => updatePageSetting('linkColor', event.target.value)} /></label>
