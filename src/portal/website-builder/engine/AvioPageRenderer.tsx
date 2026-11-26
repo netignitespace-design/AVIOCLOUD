@@ -72,6 +72,12 @@ const stringProp = (node: AvioNode, key: string, fallback = ''): string => {
   return typeof value === 'string' ? value : fallback;
 };
 
+const linkListProp = (node: AvioNode, key: string): Array<{ label: string; url: string }> => {
+  const value = node.props[key];
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is { label: string; url: string } => Boolean(item) && typeof item === 'object' && !Array.isArray(item) && typeof (item as Record<string, unknown>).label === 'string' && typeof (item as Record<string, unknown>).url === 'string') as Array<{ label: string; url: string }>;
+};
+
 const numberProp = (node: AvioNode, key: string, fallback: number): number => {
   const value = node.props[key];
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
@@ -182,6 +188,44 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const src = safeUrl(node.props.src) ?? safeUrl(resolved);
       if (!src) return <div {...common} className="avio-native-image-placeholder" role="img" aria-label={stringProp(node, 'alt', 'Image placeholder')}>Image</div>;
       return <img {...common} src={src} alt={stringProp(node, 'alt')} loading="lazy" />;
+    }
+    case 'Navigation': {
+      const links = linkListProp(node, 'links');
+      const brandUrl = safeUrl(node.props.logoUrl) ?? '/';
+      const style = { ...baseStyle(node), backgroundColor: stringProp(node, 'background', '#ffffff'), color: stringProp(node, 'textColor', '#172438') };
+      return (
+        <header {...common} className="avio-native-navigation" style={style}>
+          <a className="avio-native-navigation__brand" href={brandUrl}>{stringProp(node, 'brand', 'Your brand')}</a>
+          <nav aria-label="Main navigation">
+            {links.map((link, index) => {
+              const href = safeUrl(link.url);
+              return href ? <a key={index} href={href}>{link.label}</a> : null;
+            })}
+          </nav>
+          {stringProp(node, 'buttonLabel') && safeUrl(node.props.buttonUrl) && (
+            <a className="avio-native-button avio-native-button--primary" href={safeUrl(node.props.buttonUrl)}>{stringProp(node, 'buttonLabel')}</a>
+          )}
+        </header>
+      );
+    }
+    case 'Footer': {
+      const links = linkListProp(node, 'links');
+      const style = { ...baseStyle(node), backgroundColor: stringProp(node, 'background', '#101827'), color: stringProp(node, 'textColor', '#ffffff') };
+      return (
+        <footer {...common} className="avio-native-footer" style={style}>
+          <div className="avio-native-footer__brand">
+            <strong>{stringProp(node, 'brand', 'Your brand')}</strong>
+            {stringProp(node, 'description') && <p>{stringProp(node, 'description')}</p>}
+          </div>
+          <nav aria-label="Footer navigation">
+            {links.map((link, index) => {
+              const href = safeUrl(link.url);
+              return href ? <a key={index} href={href}>{link.label}</a> : null;
+            })}
+          </nav>
+          {stringProp(node, 'copyright') && <small>{stringProp(node, 'copyright')}</small>}
+        </footer>
+      );
     }
     case 'Spacer':
       return <div {...common} aria-hidden="true" style={{ ...baseStyle(node), height: numberProp(node, 'size', 32) }} />;
