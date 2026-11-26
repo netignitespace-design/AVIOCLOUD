@@ -5,13 +5,16 @@ import {
 } from '../server/cloudflareStaticAssetsPublisher';
 
 const accountId = 'a8eacd2c2de2a535a64488bbc08a80b4';
-const versionId = '123e4567-e89b-42d3-a456-426614174000';
+const versionOne = '123e4567-e89b-42d3-a456-426614174000';
+const versionTwo = '223e4567-e89b-42d3-a456-426614174001';
 const calls: Array<{ method: string; path: string; authorization?: string }> = [];
-let workerUploaded = false;
+const versions: Array<{ id: string; number: number }> = [];
+const deployments: Array<{ id: string; created_on: string; versions: Array<{ version_id: string; percentage: number }> }> = [];
+const metadataUploads: Array<Record<string, any>> = [];
+const scriptUploadMethods: string[] = [];
 let uploadedManifest: Record<string, { hash: string; size: number }> | undefined;
-let workerMetadata: Record<string, any> | undefined;
 let uploadedFields: string[] = [];
-const deploymentBodies: Array<Record<string, any>> = [];
+let sessionCount = 0;
 
 const json = (result: unknown, status = 200) => new Response(JSON.stringify({ success: true, errors: [], result }), {
   status,
@@ -24,8 +27,10 @@ const fetcher: typeof fetch = async (input, init = {}) => {
   calls.push({ method, path: url.pathname + url.search, authorization: new Headers(init.headers).get('Authorization') || undefined });
 
   if (url.pathname.endsWith('/assets-upload-session') && method === 'POST') {
+    sessionCount += 1;
     const body = JSON.parse(String(init.body));
     uploadedManifest = body.manifest;
+    if (sessionCount === 2) return json({ jwt: 'already-complete-jwt', buckets: [] });
     return json({ jwt: 'upload-session-jwt', buckets: [Object.values(body.manifest).map((item: any) => item.hash)] });
   }
 
@@ -43,26 +48,49 @@ const fetcher: typeof fetch = async (input, init = {}) => {
   }
 
   if (/\/workers\/scripts\/[^/]+\/versions$/.test(url.pathname) && method === 'GET') {
-    return json({ items: workerUploaded ? [{ id: versionId, number: 1 }] : [] });
+    return json({ items: versions });
   }
 
   if (/\/workers\/scripts\/[^/]+\/deployments$/.test(url.pathname) && method === 'GET') {
-    return json({ deployments: [] });
+    return json({ deployments });
+  }
+
+  if (/\/workers\/scripts\/[^/]+\/versions$/.test(url.pathname) && method === 'POST') {
+    const form = init.body as FormData;
+    const metadataPart = form.get('metadata');
+    assert.ok(metadataPart instanceof Blob);
+    const metadata = JSON.parse(await metadataPart.text());
+    metadataUploads.push(metadata);
+    const workerPart = form.get('worker.js');
+    assert.ok(workerPart instanceof Blob);
+    assert.match(await workerPart.text(), /env\.ASSETS\.fetch\(request\)/);
+    scriptUploadMethods.push('POST');
+    versions.unshift({ id: versionTwo, number: 2 });
+    return json({ id: versionTwo });
   }
 
   if (/\/workers\/scripts\/[^/]+$/.test(url.pathname) && method === 'PUT') {
     const form = init.body as FormData;
     const metadataPart = form.get('metadata');
     assert.ok(metadataPart instanceof Blob);
-    workerMetadata = JSON.parse(await metadataPart.text());
-    workerUploaded = true;
+    const metadata = JSON.parse(await metadataPart.text());
+    metadataUploads.push(metadata);
+    const workerPart = form.get('worker.js');
+    assert.ok(workerPart instanceof Blob);
+    assert.match(await workerPart.text(), /env\.ASSETS\.fetch\(request\)/);
+    scriptUploadMethods.push('PUT');
+    versions.unshift({ id: versionOne, number: 1 });
     return json({ id: 'avio-site-test' });
   }
 
   if (/\/workers\/scripts\/[^/]+\/deployments$/.test(url.pathname) && method === 'POST') {
     const body = JSON.parse(String(init.body));
-    deploymentBodies.push(body);
-    return json({ id: 'deployment-' + deploymentBodies.length });
+    deployments.unshift({
+      id: 'deployment-' + (deployments.length + 1),
+      created_on: new Date(Date.now() + deployments.length * 1000).toISOString(),
+      versions: body.versions,
+    });
+    return json({ id: deployments[0].id });
   }
 
   throw new Error('Unexpected mocked Cloudflare request: ' + method + ' ' + url.pathname);
@@ -72,43 +100,63 @@ const publisher = new CloudflareStaticAssetsPublisher({ accountId, apiToken: 'te
 const workerName = getAvioCloudflareWorkerName('ABC-123-site');
 assert.equal(workerName, 'avio-site-abc123site');
 
-const result = await publisher.deploy({
+const files = {
+  'index.html': '<!doctype html><title>AVIO</title>',
+  '404.html': '<h1>Not found</h1>',
+  'assets/hero.png': Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+};
+const first = await publisher.deploy({
   workerName,
   releaseId: 'release-001',
   commitSha: 'a'.repeat(40),
-  files: {
-    'index.html': '<!doctype html><title>AVIO</title>',
-    '404.html': '<h1>Not found</h1>',
-    'assets/hero.png': Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  },
+  files,
 });
 
-assert.equal(result.workerName, workerName);
-assert.equal(result.releaseId, 'release-001');
-assert.equal(result.versionId, versionId);
-assert.equal(result.deploymentId, 'deployment-1');
-assert.equal(result.uploadedFileCount, 4, 'The release marker must be included in every deployment.');
-assert.ok(result.totalBytes > 0);
+assert.equal(first.workerName, workerName);
+assert.equal(first.releaseId, 'release-001');
+assert.equal(first.versionId, versionOne);
+assert.equal(first.deploymentId, 'deployment-1');
+assert.equal(first.previousVersionId, undefined);
+assert.equal(first.uploadedFileCount, 4, 'The release marker must be included in every deployment.');
+assert.ok(first.totalBytes > 0);
 assert.ok(uploadedManifest);
 assert.ok(uploadedManifest['/index.html']);
 assert.ok(uploadedManifest['/assets/hero.png']);
 assert.ok(uploadedManifest['/_avio/release.json']);
 assert.equal(uploadedFields.length, 4);
 assert.ok(calls.some((call) => call.path.endsWith('/workers/assets/upload?base64=true') && call.authorization === 'Bearer upload-session-jwt'));
-assert.ok(workerMetadata);
-assert.equal(workerMetadata.assets.jwt, 'completed-assets-jwt');
-assert.equal(workerMetadata.assets.config.html_handling, 'auto-trailing-slash');
-assert.equal(workerMetadata.assets.config.not_found_handling, '404-page');
-assert.equal(workerMetadata.annotations['workers/commit_sha'], 'a'.repeat(40));
-assert.deepEqual(deploymentBodies[0].versions, [{ version_id: versionId, percentage: 100 }]);
+assert.equal(metadataUploads[0].main_module, 'worker.js');
+assert.deepEqual(metadataUploads[0].bindings, [{ name: 'ASSETS', type: 'assets' }]);
+assert.equal(metadataUploads[0].assets.jwt, 'completed-assets-jwt');
+assert.equal(metadataUploads[0].assets.config.html_handling, 'auto-trailing-slash');
+assert.equal(metadataUploads[0].assets.config.not_found_handling, '404-page');
+assert.equal(metadataUploads[0].annotations['workers/commit_sha'], 'a'.repeat(40));
+assert.deepEqual(deployments[0].versions, [{ version_id: versionOne, percentage: 100 }]);
 
-const rollback = await publisher.rollback(workerName, versionId, 'Restore previous release');
-assert.equal(rollback.deploymentId, 'deployment-2');
-assert.deepEqual(deploymentBodies[1].versions, [{ version_id: versionId, percentage: 100 }]);
+const second = await publisher.deploy({
+  workerName,
+  releaseId: 'release-002',
+  files,
+});
+assert.equal(second.versionId, versionTwo);
+assert.equal(second.previousVersionId, versionOne);
+assert.equal(second.deploymentId, 'deployment-2');
+assert.equal(scriptUploadMethods.join(','), 'PUT,POST', 'Only the first release creates the Worker; later releases upload an undeployed version.');
+assert.equal(metadataUploads[1].assets.jwt, 'already-complete-jwt', 'An empty asset bucket list returns the completion token directly.');
+assert.equal(calls.filter((call) => call.path.endsWith('/workers/assets/upload?base64=true')).length, 1, 'Unchanged assets must not be uploaded twice.');
+assert.deepEqual(deployments[0].versions, [{ version_id: versionTwo, percentage: 100 }]);
+
+const rollback = await publisher.rollback(workerName, versionOne, 'Restore previous release');
+assert.equal(rollback.deploymentId, 'deployment-3');
+assert.deepEqual(deployments[0].versions, [{ version_id: versionOne, percentage: 100 }]);
 
 await assert.rejects(
   () => publisher.deploy({ workerName, files: { '../escape.html': 'bad' } }),
   /unsafe file path/,
+);
+await assert.rejects(
+  () => publisher.deploy({ workerName, files: { 'index.html': 'missing 404' } }),
+  /index.html and 404.html/,
 );
 await assert.rejects(
   () => publisher.rollback(workerName, 'not-a-version'),
