@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { AvioPageRenderer } from '../src/portal/website-builder/engine/AvioPageRenderer';
 import {
   createEmptyAvioPageDocument,
   validateAvioPageDocument,
@@ -283,3 +286,35 @@ assert.throws(
 );
 
 console.log('AVIO native history duplication and lock protections passed.');
+
+
+const renderableDocument = {
+  ...legacyImport.document,
+  nodes: Object.fromEntries(Object.entries(legacyImport.document.nodes).map(([id, node]) => [
+    id,
+    node.type === 'Heading' ? { ...node, styles: { ...node.styles, tablet: { fontSize: '34px' }, mobile: { fontSize: '28px' } } } : node,
+  ])),
+};
+const renderedHtml = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: renderableDocument,
+  interactive: true,
+  selectedNodeId: Object.values(renderableDocument.nodes).find((node) => node.type === 'Heading')?.id,
+}));
+assert.ok(renderedHtml.includes('A legacy hero'));
+assert.ok(renderedHtml.includes('@media (max-width: 1024px)'));
+assert.ok(renderedHtml.includes('@media (max-width: 767px)'));
+assert.ok(renderedHtml.includes('data-avio-selected="true"'));
+assert.ok(renderedHtml.includes('avio-native-navigation'));
+assert.ok(renderedHtml.includes('avio-native-footer'));
+
+const unsafeLinkDocument = {
+  ...commandDocument,
+  nodes: {
+    ...commandDocument.nodes,
+    'button-1': { ...commandDocument.nodes['button-1'], props: { label: 'Unsafe', url: 'javascript:alert(1)', variant: 'primary' } },
+  },
+};
+const safeMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: unsafeLinkDocument }));
+assert.ok(!safeMarkup.includes('href="javascript:alert(1)"'));
+
+console.log('AVIO native renderer and responsive output checks passed.');
