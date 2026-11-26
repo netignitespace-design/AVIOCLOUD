@@ -1,6 +1,8 @@
 import type { Router, Request, Response } from 'express';
+import { randomUUID } from 'node:crypto';
 import { getSupabaseAdmin } from './supabase.js';
 import { validateAvioSiteManifest } from '../src/portal/website-builder/engine/site';
+import { AVIO_ASSET_ALLOWED_MIME_TYPES, AVIO_ASSET_MAX_BYTES, validateAvioAsset } from '../src/portal/website-builder/engine/assets';
 
 type PortalRequest = Request & {
   clientUser?: {
@@ -23,7 +25,7 @@ function fail(res: Response, status: number, error: string) {
 function storageFailure(res: Response, context: string, error: any, fallback: string) {
   const code = error?.code;
   console.error('[WebsiteBuilder] ' + context + ':', error?.message || error);
-  if (code === '42P01' || code === '42883' || code === 'PGRST202' || code === 'PGRST205' || code === '42703') {
+  if (code === '42P01' || code === '42883' || code === 'PGRST202' || code === 'PGRST205' || code === '42703' || code === 'NoSuchBucket') {
     return fail(res, 503, 'Website Studio storage is not installed or is out of date. No changes were saved. Contact AVIO support to complete the database setup.');
   }
   return fail(res, 500, fallback);
@@ -178,6 +180,158 @@ export function registerWebsiteBuilderRoutes(
       return res.status(200).json({ success: true, site: saved });
     } catch (error: any) {
       return storageFailure(res, 'Save site manifest failed', error, 'Unable to save the website design.');
+    }
+  });
+
+  router.get('/website-builder/sites/:siteId/assets', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const { data: rows, error } = await supabase.from('website_assets')
+        .select('*').eq('site_id', req.params.siteId).order('created_at', { ascending: false }).limit(250);
+      if (error) throw error;
+      const assets = rows || [];
+      if (assets.length === 0) return res.status(200).json({ success: true, assets: [] });
+      const { data: signed, error: signedError } = await supabase.storage.from('website-assets')
+        .createSignedUrls(assets.map((asset: any) => asset.storage_path), 3600);
+      if (signedError) throw signedError;
+      const signedByPath = new Map((signed || []).map((item: any) => [item.path, item.signedUrl]));
+      const result = assets.map((asset: any) => ({
+        id: asset.id,
+        siteId: asset.site_id,
+        fileName: asset.file_name,
+        mimeType: asset.mime_type,
+        sizeBytes: Number(asset.size_bytes),
+        storageKey: asset.storage_path,
+        url: signedByPath.get(asset.storage_path),
+        altText: asset.alt_text || '',
+        createdAt: asset.created_at,
+      }));
+      return res.status(200).json({ success: true, assets: result });
+    } catch (error: any) {
+      return storageFailure(res, 'List assets failed', error, 'Unable to load website images.');
+    }
+  });
+
+  router.post('/website-builder/sites/:siteId/assets/upload-url', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const body = req.body || {};
+      const mimeType = typeof body.mimeType === 'string' ? body.mimeType : '';
+      const sizeBytes = body.sizeBytes;
+      const fileName = typeof body.fileName === 'string'
+        ? body.fileName.trim().replace(/[\/\\\u0000-\u001f\u007f]/g, '_').slice(0, 255)
+        : '';
+      if (!(AVIO_ASSET_ALLOWED_MIME_TYPES as readonly string[]).includes(mimeType)) return fail(res, 415, 'Use a JPEG, PNG, WebP, AVIF or GIF image.');
+      if (!Number.isInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > AVIO_ASSET_MAX_BYTES) return fail(res, 413, 'Images must be smaller than 20 MB.');
+      if (!fileName) return fail(res, 400, 'A valid filename is required.');
+      const extensionByMime: Record<string, string> = {
+        'image/jpeg': 'jpg',
+        'image/png': 'png',
+        'image/webp': 'webp',
+        'image/avif': 'avif',
+        'image/gif': 'gif',
+      };
+      const storageKey = req.params.siteId + '/' + randomUUID() + '.' + extensionByMime[mimeType];
+      const { data, error } = await supabase.storage.from('website-assets')
+        .createSignedUploadUrl(storageKey, { upsert: false });
+      if (error) throw error;
+      return res.status(200).json({
+        success: true,
+        upload: { storageKey, token: data.token, signedUrl: data.signedUrl, fileName, mimeType, sizeBytes },
+      });
+    } catch (error: any) {
+      return storageFailure(res, 'Create asset upload URL failed', error, 'Unable to prepare the image upload.');
+    }
+  });
+
+  router.post('/website-builder/sites/:siteId/assets', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const actor = actorId(req);
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+      const body = req.body || {};
+      const storageKey = typeof body.storageKey === 'string' ? body.storageKey : '';
+      const fileName = typeof body.fileName === 'string' ? body.fileName.trim().slice(0, 255) : '';
+      const mimeType = typeof body.mimeType === 'string' ? body.mimeType : '';
+      const sizeBytes = body.sizeBytes;
+      const altText = typeof body.altText === 'string' ? body.altText.trim().slice(0, 500) : '';
+      if (!storageKey.startsWith(req.params.siteId + '/') || storageKey.split('/').length !== 2 || storageKey.includes('..')) {
+        return fail(res, 400, 'The uploaded image does not belong to this website.');
+      }
+      if (!(AVIO_ASSET_ALLOWED_MIME_TYPES as readonly string[]).includes(mimeType) || !Number.isInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > AVIO_ASSET_MAX_BYTES || !fileName) {
+        return fail(res, 400, 'The uploaded image metadata is invalid.');
+      }
+      const folder = storageKey.split('/')[0];
+      const objectName = storageKey.split('/')[1];
+      const { data: objects, error: listError } = await supabase.storage.from('website-assets').list(folder, { search: objectName, limit: 10 });
+      if (listError) throw listError;
+      const uploaded = (objects || []).find((item: any) => item.name === objectName);
+      if (!uploaded) return fail(res, 409, 'The image upload has not completed. Try uploading it again.');
+      const metadata = uploaded.metadata || {};
+      if (metadata.size !== undefined && Number(metadata.size) !== sizeBytes) return fail(res, 400, 'The uploaded image size does not match the upload request.');
+      if (metadata.mimetype && metadata.mimetype !== mimeType) return fail(res, 415, 'The uploaded image format does not match the upload request.');
+
+      const { data: signed, error: signedError } = await supabase.storage.from('website-assets').createSignedUrl(storageKey, 3600);
+      if (signedError) throw signedError;
+      const assetCandidate = {
+        id: randomUUID(),
+        siteId: req.params.siteId,
+        fileName,
+        mimeType,
+        sizeBytes,
+        storageKey,
+        url: signed.signedUrl,
+        altText,
+      };
+      const validation = validateAvioAsset(assetCandidate);
+      if (!validation.valid) return fail(res, 400, validation.issues.join(' '));
+
+      const { data: inserted, error } = await supabase.from('website_assets').insert({
+        id: assetCandidate.id,
+        site_id: req.params.siteId,
+        storage_path: storageKey,
+        file_name: fileName,
+        mime_type: mimeType,
+        size_bytes: sizeBytes,
+        alt_text: altText,
+        created_by: actor,
+      }).select('*').single();
+      if (error) {
+        await supabase.storage.from('website-assets').remove([storageKey]);
+        throw error;
+      }
+      return res.status(201).json({ success: true, asset: { ...assetCandidate, createdAt: inserted.created_at } });
+    } catch (error: any) {
+      return storageFailure(res, 'Finalise asset upload failed', error, 'Unable to save the uploaded image.');
+    }
+  });
+
+  router.delete('/website-builder/sites/:siteId/assets/:assetId', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId) || !UUID_RE.test(req.params.assetId)) return fail(res, 400, 'Invalid asset identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const { data: asset, error: lookupError } = await supabase.from('website_assets')
+        .select('id,storage_path').eq('id', req.params.assetId).eq('site_id', req.params.siteId).maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!asset) return fail(res, 404, 'Image not found.');
+      const { error: removeError } = await supabase.storage.from('website-assets').remove([asset.storage_path]);
+      if (removeError) throw removeError;
+      const { error } = await supabase.from('website_assets').delete().eq('id', req.params.assetId).eq('site_id', req.params.siteId);
+      if (error) throw error;
+      return res.status(200).json({ success: true });
+    } catch (error: any) {
+      return storageFailure(res, 'Delete asset failed', error, 'Unable to delete the image.');
     }
   });
 
