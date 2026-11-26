@@ -18,6 +18,7 @@ export type AvioHistoryState = {
 
 export type AvioHistoryOptions = {
   maxEntries?: number;
+  mergeWindowMs?: number;
   now?: () => number;
 };
 
@@ -25,10 +26,12 @@ export class AvioDocumentHistory {
   private state: AvioHistoryState;
   private readonly maxEntries: number;
   private readonly now: () => number;
+  private readonly mergeWindowMs: number;
 
   constructor(document: AvioPageDocument, options: AvioHistoryOptions = {}) {
     this.state = { document, undoStack: [], redoStack: [], revision: 0 };
     this.maxEntries = Math.max(1, options.maxEntries ?? 100);
+    this.mergeWindowMs = Math.max(0, options.mergeWindowMs ?? 750);
     this.now = options.now ?? Date.now;
   }
 
@@ -47,7 +50,7 @@ export class AvioDocumentHistory {
     };
     const undoStack = [...this.state.undoStack];
     const previous = undoStack[undoStack.length - 1];
-    if (entry.mergeKey && previous?.mergeKey === entry.mergeKey) {
+    if (entry.mergeKey && previous?.mergeKey === entry.mergeKey && entry.timestamp - previous.timestamp <= this.mergeWindowMs) {
       undoStack[undoStack.length - 1] = {
         ...entry,
         undo: previous.undo,
