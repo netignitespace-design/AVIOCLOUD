@@ -275,7 +275,7 @@ export function registerWebsiteBuilderRoutes(
       if (listError) throw listError;
       const uploaded = (objects || []).find((item: any) => item.name === objectName);
       if (!uploaded) return fail(res, 409, 'The image upload has not completed. Try uploading it again.');
-      const metadata = uploaded.metadata || {};
+      const metadata = (uploaded.metadata || {}) as Record<string, unknown>;
       if (metadata.size !== undefined && Number(metadata.size) !== sizeBytes) return fail(res, 400, 'The uploaded image size does not match the upload request.');
       if (metadata.mimetype && metadata.mimetype !== mimeType) return fail(res, 415, 'The uploaded image format does not match the upload request.');
 
