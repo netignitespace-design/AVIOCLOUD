@@ -15,7 +15,7 @@ export type AvioAssetValidation = {
 };
 
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
-const SAFE_STORAGE_KEY = /^[A-Za-z0-9/_-]{1,512}$/;
+const SAFE_STORAGE_KEY = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,511}$/;
 
 export function validateAvioAsset(value: unknown): AvioAssetValidation {
   const issues: string[] = [];
