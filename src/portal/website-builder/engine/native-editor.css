@@ -21,3 +21,6 @@
 .avio-native-canvas--interactive [draggable="true"]{cursor:grab}.avio-native-canvas--interactive [draggable="true"]:active{cursor:grabbing}
 
 .avio-native-add-groups>button[draggable="true"]{cursor:grab}.avio-native-add-groups>button[draggable="true"]:active{cursor:grabbing}
+
+.avio-native-navigation--centered{flex-direction:column;justify-content:center;text-align:center;gap:14px}.avio-native-navigation--centered nav{justify-content:center}.avio-native-navigation--minimal{padding-block:14px}.avio-native-navigation--pill nav a{padding:8px 13px;border-radius:999px;background:#f1f4f8}.avio-native-navigation--pill{border-radius:16px;margin:12px auto;width:calc(100% - 32px);box-shadow:0 4px 18px #1724380c}
+.avio-native-footer--minimal{align-items:center;padding-block:24px}.avio-native-footer--minimal .avio-native-footer__brand p{display:none}.avio-native-footer--centered{flex-direction:column;align-items:center;text-align:center}.avio-native-footer--centered nav{justify-content:center}.avio-native-footer--split{align-items:center}.avio-native-footer--split .avio-native-footer__brand{margin-right:auto}
