@@ -302,30 +302,6 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
         </footer>
       );
     }
-    case 'Progress': {
-      const value = Math.min(100, Math.max(0, numberProp(node, 'value', 75)));
-      const height = Math.min(40, Math.max(2, numberProp(node, 'height', 8)));
-      const color = stringProp(node, 'color', '#e65a25');
-      return (
-        <div {...common} className="avio-native-progress">
-          <div className="avio-native-progress__label"><span>{stringProp(node, 'label', 'Progress')}</span><span>{value}%</span></div>
-          <div className="avio-native-progress__track" role="progressbar" aria-label={stringProp(node, 'label', 'Progress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} style={{ height, backgroundColor: '#e8edf3' }}>
-            <div className="avio-native-progress__value" style={{ width: value + '%', height: '100%', backgroundColor: color, borderRadius: 'inherit' }} />
-          </div>
-        </div>
-      );
-    }
-    case 'VideoEmbed': {
-      const url = safeEmbedUrl(node.props.url, ['youtube.com', 'www.youtube.com', 'youtube-nocookie.com', 'www.youtube-nocookie.com', 'player.vimeo.com']);
-      if (!url) return <div {...common} className="avio-native-embed-placeholder">Add a secure YouTube or Vimeo embed URL</div>;
-      return <div {...common} className="avio-native-embed avio-native-embed--video"><iframe src={url} title={stringProp(node, 'title', 'Video')} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation" /></div>;
-    }
-    case 'MapEmbed': {
-      const url = safeEmbedUrl(node.props.embedUrl, ['google.com', 'www.google.com', 'maps.google.com']);
-      if (!url) return <div {...common} className="avio-native-embed-placeholder">Add a secure Google Maps embed URL</div>;
-      const height = Math.min(800, Math.max(180, numberProp(node, 'height', 360)));
-      return <div {...common} className="avio-native-embed avio-native-embed--map"><iframe src={url} title={stringProp(node, 'title', 'Map')} loading="lazy" height={height} referrerPolicy="no-referrer-when-downgrade" sandbox="allow-scripts allow-same-origin allow-popups" /></div>;
-    }
     case 'Spacer':
       return <div {...common} aria-hidden="true" style={{ ...baseStyle(node), height: numberProp(node, 'size', 32) }} />;
     case 'Divider':
