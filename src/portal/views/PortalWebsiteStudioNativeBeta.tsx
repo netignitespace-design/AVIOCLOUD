@@ -227,40 +227,42 @@ export function PortalWebsiteStudioNativeBeta() {
     if (!site || !page) throw new Error('The website or page is no longer selected.');
     setSaving(true);
     setErrorMessage('');
-    const documentValidation = validateAvioPageDocument(nextDocument);
-    if (!documentValidation.valid) throw new Error(documentValidation.issues.map((item) => item.message).join(' '));
-    const manifestValidation = validateAvioSiteManifest(nextManifest);
-    if (!manifestValidation.valid) throw new Error(manifestValidation.issues.map((item) => item.message).join(' '));
+    try {
+      const documentValidation = validateAvioPageDocument(nextDocument);
+      if (!documentValidation.valid) throw new Error(documentValidation.issues.map((item) => item.message).join(' '));
+      const manifestValidation = validateAvioSiteManifest(nextManifest);
+      if (!manifestValidation.valid) throw new Error(manifestValidation.issues.map((item) => item.message).join(' '));
 
-    let latestPage = page;
-    if (JSON.stringify(latestPage.draft_data) !== JSON.stringify(nextDocument)) {
-      const saved = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + latestPage.id, {
-        method: 'PUT',
-        body: JSON.stringify({
-          expectedRevision: latestPage.revision,
-          data: nextDocument,
-          changeNote: 'Saved from AVIO Native Website Studio',
-        }),
-      });
-      latestPage = saved.page;
-      setPage(saved.page);
-      setPages((current) => current.map((item) => item.id === saved.page.id ? saved.page : item));
-    }
+      const currentPage = page;
+      if (JSON.stringify(currentPage.draft_data) !== JSON.stringify(nextDocument)) {
+        const saved = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + currentPage.id, {
+          method: 'PUT',
+          body: JSON.stringify({
+            expectedRevision: currentPage.revision,
+            data: nextDocument,
+            changeNote: 'Saved from AVIO Native Website Studio',
+          }),
+        });
+        setPage(saved.page);
+        setPages((current) => current.map((item) => item.id === saved.page.id ? saved.page : item));
+      }
 
-    if (JSON.stringify(nextManifest) !== manifestBaseline) {
-      const saved = await websiteBuilderRequest<{ site: SiteRecord }>('/website-builder/sites/' + site.id + '/manifest', {
-        method: 'PUT',
-        body: JSON.stringify({
-          expectedRevision: site.manifest_revision ?? 0,
-          manifest: nextManifest,
-          changeNote: 'Updated global site design',
-        }),
-      });
-      setSite(saved.site);
-      setManifestBaseline(JSON.stringify(saved.site.manifest));
+      if (JSON.stringify(nextManifest) !== manifestBaseline) {
+        const saved = await websiteBuilderRequest<{ site: SiteRecord }>('/website-builder/sites/' + site.id + '/manifest', {
+          method: 'PUT',
+          body: JSON.stringify({
+            expectedRevision: site.manifest_revision ?? 0,
+            manifest: nextManifest,
+            changeNote: 'Updated global site design',
+          }),
+        });
+        setSite(saved.site);
+        setManifestBaseline(JSON.stringify(saved.site.manifest));
+      }
+      setSaveMessage('All changes saved');
+    } finally {
+      setSaving(false);
     }
-    setSaveMessage('All changes saved');
-    setSaving(false);
   };
 
   const handleDirtyChange = React.useCallback((dirty: boolean) => setHasChanges(dirty), []);
