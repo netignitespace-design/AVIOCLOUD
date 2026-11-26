@@ -287,7 +287,8 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.getByText('Heading', { exact: true }).last()).toBeVisible();
     await page.getByRole('button', { name: 'Layers' }).click();
     await page.getByText('Hero section', { exact: true }).last().click();
-    const headingField = page.getByLabel('Main heading');
+    await expect(page.locator('.avio-inspector-heading h2')).toHaveText('Hero Section');
+    const headingField = page.locator('.avio-fields textarea').first();
     await expect(headingField).toBeVisible();
     await headingField.fill('Automated Studio Test Heading');
 
