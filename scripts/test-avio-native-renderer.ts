@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import React from 'react';
 import { createEmptyAvioPageDocument } from '../src/portal/website-builder/engine/document';
-import { AvioPageRenderer, renderAvioDocumentToHtml } from '../src/portal/website-builder/engine/renderer';
+import { AvioPageRenderer, renderAvioDocumentToHtml, renderAvioSiteToHtml } from '../src/portal/website-builder/engine/renderer';
+import { createEmptyAvioSiteManifest } from '../src/portal/website-builder/engine/site';
 import { getAvioComponent } from '../src/portal/website-builder/engine/registry';
 import type { AvioNode } from '../src/portal/website-builder/engine/types';
 
@@ -68,6 +69,20 @@ const html = renderAvioDocumentToHtml(document);
 assert.ok(html.startsWith('<!doctype html>'));
 assert.ok(html.includes('Get started'));
 
+const publishedAssetDocument = {
+  ...document,
+  nodes: {
+    ...document.nodes,
+    image: { ...image, props: { ...image.props, assetId: 'asset-published-1', src: '' } },
+  },
+};
+const publishedSite = createEmptyAvioSiteManifest('renderer-site', publishedAssetDocument.pageId);
+const publishedAssetHtml = renderAvioSiteToHtml(
+  publishedAssetDocument as any,
+  publishedSite,
+  (assetId) => assetId === 'asset-published-1' ? 'https://cdn.example.test/assets/hero.webp' : undefined,
+);
+assert.ok(publishedAssetHtml.includes('src="https://cdn.example.test/assets/hero.webp"'), 'Static publishing must resolve durable asset URLs supplied by the publish pipeline.');
 const unsafeStyle = {
   ...document,
   nodes: {
