@@ -339,7 +339,7 @@ export function AvioPageRenderer({
           const element = target?.closest<HTMLElement>('[data-avio-node-id]');
           const targetId = element?.dataset.avioNodeId;
           const sourceId = event.dataTransfer.getData('application/x-avio-node') || draggingNodeRef.current;
-          const componentType = event.dataTransfer.getData('application/x-avio-component');
+          const componentType = externalDragType || event.dataTransfer.getData('application/x-avio-component');
           if (sourceId && targetId && sourceId !== targetId && dropTarget?.nodeId === targetId) {
             onMoveNode?.(sourceId, targetId, dropTarget.position);
           } else if (componentType && targetId && dropTarget?.nodeId === targetId) {
