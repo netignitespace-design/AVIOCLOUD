@@ -2520,7 +2520,7 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 - Page creation/selection/deletion are present; complete page rename, duplicate, reorder, slug editing, homepage assignment and site-level navigation management.
 - SEO metadata, favicon/social image settings, forms/enquiry routing, redirects, 404 handling, custom-domain onboarding and deployment status/rollback UI remain to be completed.
 - Asset UI/API code exists, but production upload cannot be considered active without the private Storage bucket, RLS/storage policy review, ownership tests, quotas and signed-URL lifecycle verification.
-- The publisher currently targets Cloudflare Workers Static Assets. The product decision is Cloudflare Pages for conventional static/business websites and Workers for advanced apps. Align the provider adapter with that decision and test against an AVIO-owned non-customer target before enabling customer publishing.
+- The publisher currently targets Cloudflare Workers Static Assets, which current Cloudflare guidance recommends for new static websites and apps. Keep the publishing interface provider-neutral so existing Pages deployments can be maintained or deliberately supported. Test against an AVIO-owned non-customer target before enabling customer publishing.
 - GitHub repositories and Cloudflare projects must be owned/managed by AVIO; customers should interact only with AVIO CLOUD. No customer repository, Cloudflare project, live deployment or DNS change was created in this audit.
 
 ### Validation and release state
