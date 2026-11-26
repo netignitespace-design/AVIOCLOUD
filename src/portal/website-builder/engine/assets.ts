@@ -44,6 +44,25 @@ export function validateAvioAsset(value: unknown): AvioAssetValidation {
   return { valid: issues.length === 0, issues };
 }
 
+export function hasValidAvioImageSignature(bytes: Uint8Array, mimeType: string): boolean {
+  if (!(bytes instanceof Uint8Array) || bytes.byteLength < 8) return false;
+  const ascii = (start: number, end: number) => String.fromCharCode(...bytes.slice(start, end));
+  switch (mimeType) {
+    case 'image/jpeg':
+      return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    case 'image/png':
+      return bytes[0] === 0x89 && ascii(1, 4) === 'PNG' && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+    case 'image/gif':
+      return ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a';
+    case 'image/webp':
+      return ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP';
+    case 'image/avif':
+      return ascii(4, 8) === 'ftyp' && ['avif', 'avis'].includes(ascii(8, 12));
+    default:
+      return false;
+  }
+}
+
 export function validateAvioAssetFile(file: Pick<File, 'type' | 'size' | 'name'>): AvioAssetValidation {
   const issues: string[] = [];
   if (!AVIO_ASSET_ALLOWED_MIME_TYPES.includes(file.type as typeof AVIO_ASSET_ALLOWED_MIME_TYPES[number])) {
