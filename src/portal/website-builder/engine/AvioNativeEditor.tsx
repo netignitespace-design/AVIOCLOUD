@@ -111,6 +111,7 @@ export function AvioNativeEditor({
   const [savedSnapshot, setSavedSnapshot] = React.useState(() => JSON.stringify(document));
   const [sitePartKind, setSitePartKind] = React.useState<'header' | 'footer'>('header');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
+  const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
   const inlineEditRef = React.useRef<{ nodeId: string; property: string; value: string } | null>(null);
 
   React.useEffect(() => {
@@ -243,6 +244,29 @@ export function AvioNativeEditor({
     return () => window.removeEventListener('keydown', handleKeys);
   });
 
+  const handleInsertComponent = (type: string, targetId: string, position: 'inside' | 'before' | 'after') => {
+    const node = defaultNode(type);
+    const target = document.nodes[targetId];
+    if (!node || !target) return;
+    let destination: { parentId: string; slot: string; index: number } | null = null;
+    if (position === 'inside') {
+      const definition = getAvioComponent(target.type);
+      const accepted = definition && Object.entries(definition.slots).find(([, slot]) => slot.accepts.includes(type));
+      if (accepted) destination = { parentId: target.id, slot: accepted[0], index: target.slots[accepted[0]]?.length ?? 0 };
+    }
+    if (!destination) {
+      const parent = Object.values(document.nodes).find((item) => Object.values(item.slots).some((ids) => ids.includes(targetId)));
+      const slot = parent && Object.entries(parent.slots).find(([, ids]) => ids.includes(targetId))?.[0];
+      if (parent && slot) {
+        const targetIndex = parent.slots[slot].indexOf(targetId);
+        destination = { parentId: parent.id, slot, index: targetIndex + (position === 'after' ? 1 : 0) };
+      }
+    }
+    if (!destination) return;
+    const result = commit({ type: 'insert-node', node, ...destination }, 'Add ' + (node.meta?.label ?? type));
+    if (result) setSelectedId(node.id);
+  };
+
   const addComponent = (type: string) => {
     const node = defaultNode(type);
     if (!node) return;
@@ -362,12 +386,12 @@ export function AvioNativeEditor({
             <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2></div>
             {activePanel === 'add' && (
               <>
-                <p className="avio-native-panel-copy">Add building blocks to the selected area. Select a section or container before adding content.</p>
+                <p className="avio-native-panel-copy">Drag a block onto the canvas, or select a suitable area and click + to insert it.</p>
                 <div className="avio-native-add-groups">
                   <h3>Structure</h3>
-                  {['Section', 'Container', 'Stack', 'Grid', 'Flex', 'Spacer', 'Divider'].map((type) => <button key={type} type="button" onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  {['Section', 'Container', 'Stack', 'Grid', 'Flex', 'Spacer', 'Divider'].map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
                   <h3>Content</h3>
-                  {['Heading', 'RichText', 'Button', 'Image'].map((type) => <button key={type} type="button" onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  {['Heading', 'RichText', 'Button', 'Image'].map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
                 </div>
               </>
             )}
@@ -396,7 +420,7 @@ export function AvioNativeEditor({
           </div>
           <div className={`avio-native-canvas-scroll avio-native-canvas-scroll--${viewport}`}>
             <div className="avio-native-canvas-frame" style={{ width: viewportWidth, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
-              <AvioPageRenderer document={document} interactive selectedNodeId={selectedId} onSelectNode={setSelectedId} resolveAsset={resolveAsset} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} />
+              <AvioPageRenderer document={document} interactive selectedNodeId={selectedId} onSelectNode={setSelectedId} resolveAsset={resolveAsset} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} />
             </div>
           </div>
         </main>
