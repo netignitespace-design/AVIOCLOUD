@@ -348,6 +348,14 @@ assert.ok(renderedHtml.includes('data-avio-selected="true"'));
 assert.ok(renderedHtml.includes('avio-native-navigation'));
 assert.ok(renderedHtml.includes('avio-native-footer'));
 
+const componentCoverageMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: legacyCoverage.document,
+}));
+assert.ok(componentCoverageMarkup.includes('role="progressbar"'));
+assert.ok(componentCoverageMarkup.includes('youtube'));
+assert.ok(componentCoverageMarkup.includes('maps.google.com'));
+assert.equal(componentCoverageMarkup.includes('This element is not yet supported'), false);
+
 const unsafeLinkDocument = {
   ...commandDocument,
   nodes: {
