@@ -26,7 +26,16 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
   const appStateData = usePuck((state) => state.appState.data);
   const historyIndex = usePuck((state) => state.history.index);
   const previousHistoryIndex = React.useRef(historyIndex);
+  const pendingHistoryNavigation = React.useRef(false);
   const dispatch = usePuck((state) => state.dispatch);
+
+  const navigateHistory = (direction: 'back' | 'forward') => {
+    if (direction === 'back' && !history.hasPast) return;
+    if (direction === 'forward' && !history.hasFuture) return;
+    pendingHistoryNavigation.current = true;
+    if (direction === 'back') history.back();
+    else history.forward();
+  };
   const selected = Boolean(selectedItem);
 
   React.useEffect(() => {
@@ -34,12 +43,14 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
     else setRightOpen(false);
   }, [selected]);
 
-  // Puck history navigation does not consistently emit onChange, and its iframe
-  // preview can retain stale content after Redo. Rehydrate the editor from Puck's
-  // complete history stack so the preview refreshes without losing redo availability.
+  // Only explicit undo/redo navigation needs a history rehydration. Normal edits,
+  // inserts and drag reorders also advance Puck's history index; remounting on those
+  // changes would interrupt an active drag and leave its placeholder in the canvas.
   React.useEffect(() => {
     if (historyIndex === previousHistoryIndex.current) return;
     previousHistoryIndex.current = historyIndex;
+    if (!pendingHistoryNavigation.current) return;
+    pendingHistoryNavigation.current = false;
     onSyncEditorHistory({ data: appStateData, histories: history.histories, index: historyIndex });
   }, [historyIndex, appStateData, history.histories, onSyncEditorHistory]);
 
@@ -158,8 +169,8 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
           <button type="button" className="avio-canvas-page" onClick={() => { setActiveTab('pages'); setLeftOpen(true); }} title="Open page list"><span className="avio-page-dot" /><span>{pageTitle}</span><ChevronDown /></button>
           <div className="avio-canvas-hint">Drag sections here · Select any element to edit</div>
           <div className="avio-history-controls" role="group" aria-label="Edit history">
-            <button type="button" onClick={() => history.back()} disabled={!history.hasPast} title="Undo (Ctrl/Cmd + Z)" aria-label="Undo"><Undo2 /></button>
-            <button type="button" onClick={() => history.forward()} disabled={!history.hasFuture} title="Redo (Ctrl/Cmd + Shift + Z)" aria-label="Redo"><Redo2 /></button>
+            <button type="button" onClick={() => navigateHistory('back')} disabled={!history.hasPast} title="Undo (Ctrl/Cmd + Z)" aria-label="Undo"><Undo2 /></button>
+            <button type="button" onClick={() => navigateHistory('forward')} disabled={!history.hasFuture} title="Redo (Ctrl/Cmd + Shift + Z)" aria-label="Redo"><Redo2 /></button>
           </div>
           <div className="avio-zoom-controls" role="group" aria-label="Canvas zoom">
             <button type="button" onClick={() => setZoom((value) => Math.max(0.5, Number((value - 0.1).toFixed(2))))} disabled={zoom <= 0.5} title="Zoom out" aria-label="Zoom out"><ZoomOut /></button>
