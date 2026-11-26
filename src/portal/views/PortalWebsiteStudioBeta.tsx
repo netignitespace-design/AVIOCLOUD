@@ -46,7 +46,7 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
     const id = typeof crypto !== 'undefined' && crypto.randomUUID
       ? crypto.randomUUID()
       : String(Date.now());
-    const replacement = { type: componentType, props: { ...template.props, id: componentType + '-' + id } };
+    const replacement = { type: componentType, props: { ...template.props, variant: template.variant, id: componentType + '-' + id } };
     const existingIndex = content.findIndex((item: any) => item.type === componentType);
     if (existingIndex >= 0) content[existingIndex] = replacement as any;
     else if (template.kind === 'header') content.unshift(replacement as any);
