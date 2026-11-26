@@ -208,7 +208,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const style = { ...baseStyle(node), backgroundColor: stringProp(node, 'background', '#ffffff'), color: stringProp(node, 'textColor', '#172438') };
       return (
         <header {...common} className="avio-native-navigation" style={style}>
-          <a className="avio-native-navigation__brand" href={brandUrl}>{stringProp(node, 'brand', 'Your brand')}</a>
+          <a className="avio-native-navigation__brand" href={brandUrl}>{editing?.nodeId === node.id && editing.property === 'brand' ? <input autoFocus className="avio-native-inline-editor" value={editing.value} onChange={(event) => onInlineEditChange?.(event.target.value)} onBlur={() => onInlineEditCommit?.()} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onInlineEditCancel?.(); } else if (event.key === 'Enter') { event.preventDefault(); onInlineEditCommit?.(); } }} aria-label="Edit brand name" /> : stringProp(node, 'brand', 'Your brand')}</a>
           <nav aria-label="Main navigation">
             {links.map((link, index) => {
               const href = safeUrl(link.url);
@@ -227,7 +227,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       return (
         <footer {...common} className="avio-native-footer" style={style}>
           <div className="avio-native-footer__brand">
-            <strong>{stringProp(node, 'brand', 'Your brand')}</strong>
+            <strong>{editing?.nodeId === node.id && editing.property === 'brand' ? <input autoFocus className="avio-native-inline-editor" value={editing.value} onChange={(event) => onInlineEditChange?.(event.target.value)} onBlur={() => onInlineEditCommit?.()} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onInlineEditCancel?.(); } else if (event.key === 'Enter') { event.preventDefault(); onInlineEditCommit?.(); } }} aria-label="Edit brand name" /> : stringProp(node, 'brand', 'Your brand')}</strong>
             {stringProp(node, 'description') && <p>{stringProp(node, 'description')}</p>}
           </div>
           <nav aria-label="Footer navigation">
