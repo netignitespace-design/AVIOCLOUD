@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.17 — Website Studio editor and persistence foundation deployed to Vercel production; Supabase migration intentionally unapplied  
+**Version:** 3.18 — Website Studio core schema applied to live Supabase with server-only grants, forced RLS and restricted RPC; production app deployed  
 **Audit snapshot:** 26 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -20,7 +20,7 @@
 
 **Current status (25 Nov 2026):** PR #66 was squash-merged to main as db20c2e8c5304cca60f6e75688b42957bf0e1747 and deployed to Vercel production as dpl_2GmfJgWer5dtoQoCmN1y6rmZW2Nh (READY). Exact-head CI #375 passed TypeScript validation, regression tests and production build on source head dcd4c688d5b30d52cea1a24928956f0096431aa5. Supabase migrations 20261124232558_service_recurring_payment_authorizations and 20261125001333_add_recurring_payment_authorization_fk_index are applied and recorded. Both recurring-billing tables and management_services contain zero rows. RLS is enabled and forced; anon/authenticated cannot read authorization data and service_role can. Vercel production aliases www.aviocloud.space, aviocloud.space and aviocloud.vercel.app are assigned. The Ignored Build Step was restored to exit 0; Git auto-deploy remains disabled. No real Paystack charge, refund, payout, live webhook, customer email, invitation or backup/restore was performed. Controlled Paystack test-mode and browser acceptance remain outstanding.
 
-**Current status (26 Nov 2026):** Website Studio implementation PR #77 was squash-merged into its integration branch, then conflict-free PR #79 was squash-merged to `main` as `feee4697520e7429d4e33fd115ec02a4ea6f3be9`. Vercel production deployment `dpl_EEidwBNaJnLocT9r4Wdc35XuuFuY` is READY with production aliases `www.aviocloud.space`, `aviocloud.space` and `aviocloud.vercel.app`; aliasError is null. TypeScript and Vite production build passed. The full regression suite, Website Studio contract test and browser visual acceptance remain outstanding. The Website Studio Supabase migration remains unapplied; no paid Supabase branch was created and no production database, Storage, payment, email, secret, DNS or Cloudflare customer-hosting change occurred. Vercel runtime log query for the first 15 minutes after deployment returned no records; this is not proof of full browser acceptance.
+**Current status (26 Nov 2026):** Website Studio implementation PR #77 was squash-merged into its integration branch, then conflict-free PR #79 was squash-merged to `main` as `feee4697520e7429d4e33fd115ec02a4ea6f3be9`. Vercel production deployment `dpl_EEidwBNaJnLocT9r4Wdc35XuuFuY` is READY with production aliases `www.aviocloud.space`, `aviocloud.space` and `aviocloud.vercel.app`; aliasError is null. TypeScript and Vite production build passed. On 26 Nov 2026 the Website Studio core migration was applied to live Supabase project `pplamrgldcnslslmhdoo` and recorded as migration version `20261126010146` (`website_builder_core`). All four new tables have RLS enabled and forced, no policies, and no table privileges for `anon` or `authenticated`; only `service_role` has table access. The revision RPC is SECURITY INVOKER, has a pinned search_path, and EXECUTE is restricted to `service_role`. Smoke checks verified revision creation, stale-write rejection, 80 KiB document rejection and no leftover test rows. The migration file was renamed to match the live ledger version. No paid branch was created. The full repository regression suite, contract test execution and browser visual acceptance remain outstanding. No Storage bucket, customer publishing, payment, email, secret, DNS or Cloudflare customer-hosting change occurred. Vercel runtime log query for the first 15 minutes after deployment returned no records; this is not proof of full browser acceptance.
 
 > **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
 
@@ -2330,7 +2330,7 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 - No GitHub Actions workflow runs were returned for the implementation or integration commits at the time of this update.
 - Production Supabase audit previously confirmed the Website Studio tables and migration-history record were absent.
 - Owner declined a paid Supabase development branch. No paid branch or other new paid Supabase resource was created.
-- Migration is source-only and has **not** been applied to production. Website Studio persistence endpoints must fail closed with an actionable 503 until the schema is separately tested and installed. No browser/local-storage persistence fallback is allowed.
+- Migration `20261126010146_website_builder_core.sql` was applied to live Supabase on 26 November 2026 and is recorded in the production migration ledger as version `20261126010146`, name `website_builder_core`. The original filename `20261125010000_website_builder_core.sql` was removed so the repository migration version matches the live ledger.
 - No Storage bucket, upload/download API, customer GitHub repository provisioning, Cloudflare deployment integration, custom-domain setup, payment, customer email, secrets or production database changes were performed.
 
 ### Main-branch release and production deployment
@@ -2343,6 +2343,21 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 - The exact production build ran `tsc --noEmit && vite build`; Bun dependency installation completed with no lockfile changes, TypeScript passed and Vite built successfully. Vite emitted a non-blocking warning that the main JavaScript chunk is larger than 500 kB.
 - PR #78 was an obsolete conflicted promotion attempt and was closed on 26 November 2026; PR #79 is the successful release PR.
 - Git auto-deploy remains disabled; the production deployment was explicitly triggered for the merged `main` commit. No Vercel project settings were changed.
+
+### Live Supabase migration and security verification — 26 November 2026
+
+- **Project:** Avio Cloud, `pplamrgldcnslslmhdoo`, region `eu-north-1`, Postgres `17.11.0.003`, project state `ACTIVE_HEALTHY`.
+- **Migration:** `20261126010146_website_builder_core` — applied successfully through Supabase migration tooling and confirmed in `list_migrations`.
+- Created `public.website_sites`, `public.website_pages`, `public.website_page_revisions`, and `public.website_assets`; all were absent before application.
+- All four tables have both `relrowsecurity=true` and `relforcerowsecurity=true`.
+- No RLS policies were created intentionally. This is a server-only data model: verified grants show `anon` and `authenticated` have no SELECT or INSERT privileges, while `service_role` has the required table access. The Data API cannot use these tables with public or signed-in client roles.
+- `public.save_website_page_revision(uuid, integer, jsonb, text, uuid)` is `SECURITY INVOKER` (not SECURITY DEFINER), has `search_path=public, pg_temp`, and has EXECUTE denied to `PUBLIC`, `anon` and `authenticated`; only `service_role` can execute it.
+- The application API is mounted behind `requirePortalAuth`; admin/client portal role checks and site ownership checks remain in the server route. The service-role key must remain server-side and must never be sent to the browser.
+- Production smoke tests: initial page revision plus save to revision 2 passed; stale revision write returned the expected conflict; oversized 82 KB JSON was rejected; temporary test site rows were deleted and a follow-up query confirmed zero leftover smoke-test sites.
+- Security advisor now reports the four new RLS-enabled/no-policy tables as INFO findings (expected for this server-only design). It also reports pre-existing server-only tables with the same lint, four existing SECURITY DEFINER RPCs executable by authenticated users, and leaked-password protection disabled. Those unrelated Auth/RPC findings were not changed in this migration and require a separate review.
+- Performance advisor identifies six unindexed `created_by`/`updated_by` foreign keys on the new tables. These are non-security performance advisories; add indexes in a separate tracked migration if/when needed.
+- No existing AVIO table, client row, payment, invoice, CRM, affiliate or Auth record was altered by this additive migration. No Storage bucket was created and no asset upload is enabled yet.
+- The master file previously recorded backups as paused. No new backup or restore point was created or verified as part of this migration; the change is additive and the smoke-test data was removed. Do not claim a fresh backup exists.
 
 ### Remaining verification and limitations
 
