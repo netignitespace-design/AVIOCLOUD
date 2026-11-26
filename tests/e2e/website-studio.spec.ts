@@ -263,16 +263,16 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 
     await page.goto('/portal/website/studio');
     await expect(page.getByRole('heading', { name: 'Website Studio' })).toBeVisible();
-    await expect(page.frameLocator('iframe#avio-website-preview').getByText('A better space for your business.', { exact: true })).toBeVisible();
+    await expect(page.frameLocator('#avio-website-preview iframe').getByText('A better space for your business.', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Pages' }).click();
     await expect(page.getByRole('button', { name: /About/ })).toBeVisible();
     await page.getByRole('button', { name: /About/ }).click();
-    await expect(page.frameLocator('iframe#avio-website-preview').getByText('About this test site', { exact: true })).toBeVisible();
+    await expect(page.frameLocator('#avio-website-preview iframe').getByText('About this test site', { exact: true })).toBeVisible();
     // Puck remounts when the page ID changes, so the workspace tab resets to Add.
     await page.getByRole('button', { name: 'Pages' }).click();
     await page.getByRole('button', { name: /Home/ }).click();
-    await expect(page.frameLocator('iframe#avio-website-preview').getByText('A better space for your business.', { exact: true })).toBeVisible();
+    await expect(page.frameLocator('#avio-website-preview iframe').getByText('A better space for your business.', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Pages' }).click();
     await page.getByLabel('New page name').fill('Contact');
@@ -286,7 +286,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     // Use the real Puck drawer item and pointer input; Playwright's dragTo helper
     // does not reliably reproduce the pointer lifecycle used by Puck's DnD sensor.
     const headingDrawerItem = page.locator('[data-testid="drawer-item:Heading"]');
-    const rootDropZone = page.frameLocator('iframe#avio-website-preview').locator('[data-puck-dropzone="root:default-zone"]');
+    const rootDropZone = page.frameLocator('#avio-website-preview iframe').locator('[data-puck-dropzone="root:default-zone"]');
     await expect(headingDrawerItem).toBeVisible();
     await expect(rootDropZone).toBeVisible();
     const sourceBox = await headingDrawerItem.boundingBox();
@@ -304,7 +304,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.mouse.move(startX + 8, startY + 4, { steps: 4 });
     await page.mouse.move(endX, endY, { steps: 28 });
     await page.mouse.up();
-    await expect(page.frameLocator('iframe#avio-website-preview').getByText('Your heading goes here', { exact: true })).toBeVisible();
+    await expect(page.frameLocator('#avio-website-preview iframe').getByText('Your heading goes here', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Layers' }).click();
     const outlineRows = page.locator('.avio-outline li[data-puck-layer-tree-id]');
@@ -347,17 +347,17 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(headingField).toBeVisible();
     await headingField.fill('Automated Studio Test Heading');
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(page.frameLocator('iframe#avio-website-preview').getByText('A better space for your business.', { exact: true })).toBeVisible();
-    await expect(page.frameLocator('iframe#avio-website-preview').getByText('Automated Studio Test Heading', { exact: true })).toHaveCount(0);
+    await expect(page.frameLocator('#avio-website-preview iframe').getByText('A better space for your business.', { exact: true })).toBeVisible();
+    await expect(page.frameLocator('#avio-website-preview iframe').getByText('Automated Studio Test Heading', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Redo' }).click();
-    await expect(page.frameLocator('iframe#avio-website-preview').getByText('Automated Studio Test Heading', { exact: true })).toBeVisible();
+    await expect(page.frameLocator('#avio-website-preview iframe').getByText('Automated Studio Test Heading', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('All changes saved')).toBeVisible();
     expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toBeTruthy();
 
     await page.reload();
-    const reloadedPreview = page.frameLocator('iframe#avio-website-preview').locator('body');
+    const reloadedPreview = page.frameLocator('#avio-website-preview iframe').locator('body');
     await expect(reloadedPreview.getByText('Automated Studio Test Heading', { exact: true })).toBeVisible();
     const reloadedText = await reloadedPreview.innerText();
     expect(reloadedText.indexOf('Your heading goes here')).toBeGreaterThanOrEqual(0);
@@ -369,7 +369,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(originalRevision).toBeVisible();
     await originalRevision.getByRole('button', { name: 'Restore this version' }).click();
     await expect(page.getByText('Restored version 1')).toBeVisible();
-    await expect(page.frameLocator('iframe#avio-website-preview').getByText('A better space for your business.', { exact: true })).toBeVisible();
+    await expect(page.frameLocator('#avio-website-preview iframe').getByText('A better space for your business.', { exact: true })).toBeVisible();
     expect(requests.some((item) => item.method === 'POST' && item.path === '/website-builder/pages/' + ids.home + '/restore/1')).toBeTruthy();
   });
 });
