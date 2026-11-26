@@ -176,5 +176,5 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - AVIO-native editor is the target runtime. Puck is only a legacy route/import format until compatibility gates pass.
 - Do not apply the native site-manifest migration, create the private website-assets bucket, provision customer GitHub repositories, configure Cloudflare, publish customer websites or create Vercel deployments without the required separate approval.
 - The core Website Studio page/revision migration is already applied to production. The native manifest RPC and asset Storage bucket are not installed; page-only saves must not call the manifest endpoint.
-- Latest PR #86 source head at this update: `252f201585200cd975e49b1173f2891545b32be8`; CI run #751 passed TypeScript, regression, browser smoke tests and production build. PR #86 remains draft and not deployed.
+- Latest PR #86 source head at this update: `027290201f92f6bfd5ccfb2ceadb5348458e8976`; CI #759 passed the private-media changes and CI #761 is validating the latest inspector expansion. PR #86 remains draft and not deployed.
 - Backups remain paused. Backup validation jobs may run as CI checks, but the encrypted backup/restore job must remain skipped unless the owner re-authorises backup work.
