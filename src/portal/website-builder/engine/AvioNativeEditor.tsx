@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { AvioDocumentHistory } from './history';
-import { applyAvioCommand, type AvioCommand } from './commands';
+import type { AvioCommand } from './commands';
 import { getAvioComponent } from './registry';
 import { AvioPageRenderer } from './AvioPageRenderer';
 import { createEmptyAvioPageDocument } from './document';
@@ -109,6 +109,8 @@ export function AvioNativeEditor({
   const [saveError, setSaveError] = React.useState('');
   const [savedSnapshot, setSavedSnapshot] = React.useState(() => JSON.stringify(document));
   const [sitePartKind, setSitePartKind] = React.useState<'header' | 'footer'>('header');
+  const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
+  const inlineEditRef = React.useRef<{ nodeId: string; property: string; value: string } | null>(null);
 
   React.useEffect(() => {
     if (!initialDocument) return;
@@ -162,6 +164,43 @@ export function AvioNativeEditor({
     }
   };
 
+  const beginInlineEdit = (nodeId: string, property: string, value: string) => {
+    const next = { nodeId, property, value };
+    inlineEditRef.current = next;
+    setInlineEdit(next);
+  };
+
+  const changeInlineEdit = (value: string) => {
+    if (!inlineEditRef.current) return;
+    const next = { ...inlineEditRef.current, value };
+    inlineEditRef.current = next;
+    setInlineEdit(next);
+  };
+
+  const commitInlineEdit = () => {
+    const current = inlineEditRef.current;
+    if (!current) return;
+    inlineEditRef.current = null;
+    setInlineEdit(null);
+    commit({ type: 'set-prop', nodeId: current.nodeId, path: [current.property], value: current.value }, 'Edit text');
+  };
+
+  const cancelInlineEdit = () => {
+    inlineEditRef.current = null;
+    setInlineEdit(null);
+  };
+
+  const moveSelected = (direction: -1 | 1) => {
+    if (!selectedNode || selectedNode.id === document.rootNodeId) return;
+    const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedNode.id)));
+    const slot = parent && Object.entries(parent.slots).find(([, ids]) => ids.includes(selectedNode.id))?.[0];
+    if (!parent || !slot) return;
+    const index = parent.slots[slot].indexOf(selectedNode.id);
+    const nextIndex = index + direction;
+    if (nextIndex < 0 || nextIndex >= parent.slots[slot].length) return;
+    commit({ type: 'move-node', nodeId: selectedNode.id, parentId: parent.id, slot, index: nextIndex }, direction < 0 ? 'Move element up' : 'Move element down');
+  };
+
   React.useEffect(() => {
     const handleKeys = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -175,11 +214,29 @@ export function AvioNativeEditor({
         event.preventDefault();
         redo();
       }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'd' && !typing) {
+        event.preventDefault();
+        duplicateSelected();
+      }
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        if (!typing) { event.preventDefault(); removeSelected(); }
+      }
+      if (event.altKey && event.key === 'ArrowUp' && !typing) {
+        event.preventDefault();
+        moveSelected(-1);
+      }
+      if (event.altKey && event.key === 'ArrowDown' && !typing) {
+        event.preventDefault();
+        moveSelected(1);
+      }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
         void save();
       }
-      if (event.key === 'Escape') setSelectedId(document.rootNodeId);
+      if (event.key === 'Escape') {
+        if (inlineEditRef.current) cancelInlineEdit();
+        else setSelectedId(document.rootNodeId);
+      }
     };
     window.addEventListener('keydown', handleKeys);
     return () => window.removeEventListener('keydown', handleKeys);
@@ -246,7 +303,7 @@ export function AvioNativeEditor({
           <button type="button" onClick={undo} disabled={!currentHistory.undoStack.length} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
           <button type="button" onClick={redo} disabled={!currentHistory.redoStack.length} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
           <span className="avio-native-save-state">{saving ? 'Saving…' : saveStatus || status}</span>
-          <button type="button" className="avio-native-save" onClick={() => void save()} disabled={!isDirty || saving || !onSave}>{saving ? 'Saving' : 'Save'}</button>
+          <button type="button" className="avio-native-save" onClick={() => void save()} disabled={!isDirty || saving || !onSave || Boolean(inlineEdit)}>{saving ? 'Saving' : 'Save'}</button>
         </div>
       </header>
       {saveError && <div className="avio-native-error" role="alert">{saveError}</div>}
@@ -301,7 +358,7 @@ export function AvioNativeEditor({
           </div>
           <div className={`avio-native-canvas-scroll avio-native-canvas-scroll--${viewport}`}>
             <div className="avio-native-canvas-frame" style={{ width: viewportWidth, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
-              <AvioPageRenderer document={document} interactive selectedNodeId={selectedId} onSelectNode={setSelectedId} resolveAsset={resolveAsset} />
+              <AvioPageRenderer document={document} interactive selectedNodeId={selectedId} onSelectNode={setSelectedId} resolveAsset={resolveAsset} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} />
             </div>
           </div>
         </main>
@@ -310,8 +367,12 @@ export function AvioNativeEditor({
           {selectedNode ? (
             <>
               <div className="avio-native-inspector-actions">
-                <button type="button" onClick={duplicateSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked}>Duplicate</button>
-                <button type="button" onClick={removeSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked}>Delete</button>
+                <button type="button" onClick={() => moveSelected(-1)} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Move up (Alt+ArrowUp)">Move up</button>
+                <button type="button" onClick={() => moveSelected(1)} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Move down (Alt+ArrowDown)">Move down</button>
+              </div>
+              <div className="avio-native-inspector-actions">
+                <button type="button" onClick={duplicateSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Duplicate (Ctrl+D)">Duplicate</button>
+                <button type="button" onClick={removeSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Delete">Delete</button>
               </div>
               <label className="avio-native-field"><span>Layer name</span><input value={selectedNode.meta?.label ?? ''} onChange={(event) => commit({ type: 'set-meta', nodeId: selectedNode.id, patch: { label: event.target.value } }, 'Rename layer', selectedNode.id + ':meta:label')} /></label>
               {selectedNode.type === 'Heading' && <label className="avio-native-field"><span>Heading text</span><textarea value={String(selectedNode.props.text ?? '')} onChange={(event) => updateProp('text', event.target.value)} rows={3} /></label>}
