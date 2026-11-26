@@ -263,14 +263,14 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 
     await page.goto('/portal/website/studio');
     await expect(page.getByRole('heading', { name: 'Website Studio' })).toBeVisible();
-    await expect(page.getByText('A better space for your business.', { exact: true })).toBeVisible();
+    await expect(page.frameLocator('iframe').getByText('A better space for your business.', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Pages' }).click();
     await expect(page.getByRole('button', { name: /About/ })).toBeVisible();
     await page.getByRole('button', { name: /About/ }).click();
-    await expect(page.getByText('About this test site', { exact: true })).toBeVisible();
+    await expect(page.frameLocator('iframe').getByText('About this test site', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /Home/ }).click();
-    await expect(page.getByText('A better space for your business.', { exact: true })).toBeVisible();
+    await expect(page.frameLocator('iframe').getByText('A better space for your business.', { exact: true })).toBeVisible();
 
     await page.getByLabel('New page name').fill('Contact');
     await page.getByRole('button', { name: 'Add page' }).click();
@@ -281,9 +281,9 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: /Home/ }).click();
     await page.getByRole('button', { name: 'Add' }).click();
     await page.getByText('Heading', { exact: true }).last().click();
-    await expect(page.getByText('Your heading goes here', { exact: true })).toBeVisible();
+    await expect(page.frameLocator('iframe').getByText('Your heading goes here', { exact: true })).toBeVisible();
 
-    await page.getByText('Your heading goes here', { exact: true }).click();
+    await page.frameLocator('iframe').getByText('Your heading goes here', { exact: true }).click();
     const headingField = page.getByLabel('Heading text');
     await expect(headingField).toBeVisible();
     await headingField.fill('Automated Studio Test Heading');
@@ -293,7 +293,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toBeTruthy();
 
     await page.reload();
-    await expect(page.getByText('Automated Studio Test Heading', { exact: true })).toBeVisible();
+    await expect(page.frameLocator('iframe').getByText('Automated Studio Test Heading', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'History' }).click();
     await page.getByRole('button', { name: 'Refresh history' }).click();
