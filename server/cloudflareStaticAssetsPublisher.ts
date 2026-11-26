@@ -180,9 +180,10 @@ export class CloudflareStaticAssetsPublisher {
     const uploadJwt = session.data.result?.jwt;
     const buckets = session.data.result?.buckets || [];
     if (!uploadJwt) throw new Error('Cloudflare did not return an asset upload session token.');
-    if (buckets.length === 0) throw new Error('Cloudflare returned no asset upload batches; the completion token cannot be verified.');
 
-    let completionJwt: string | undefined;
+    // Cloudflare returns a completion token in the session JWT when every
+    // asset hash is already present from a previous Worker version.
+    let completionJwt: string | undefined = buckets.length === 0 ? uploadJwt : undefined;
     for (const bucket of buckets) {
       const form = new FormData();
       for (const hash of bucket) {
@@ -201,6 +202,8 @@ export class CloudflareStaticAssetsPublisher {
     if (!completionJwt) throw new Error('Cloudflare did not confirm completion of the static asset upload.');
 
     const metadata = {
+      main_module: 'worker.js',
+      compatibility_date: '2026-11-26',
       assets: {
         jwt: completionJwt,
         config: {
@@ -208,6 +211,7 @@ export class CloudflareStaticAssetsPublisher {
           not_found_handling: '404-page',
         },
       },
+      bindings: [{ name: 'ASSETS', type: 'assets' }],
       annotations: {
         'workers/message': 'AVIO website release ' + releaseId,
         ...(input.commitSha ? { 'workers/commit_sha': input.commitSha } : {}),
@@ -215,7 +219,16 @@ export class CloudflareStaticAssetsPublisher {
     };
     const workerForm = new FormData();
     workerForm.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-    await this.request(basePath, { method: 'PUT', body: workerForm });
+    workerForm.append('worker.js', new Blob([
+      'export default { async fetch(request, env) { return env.ASSETS.fetch(request); } };',
+    ], { type: 'application/javascript+module' }), 'worker.js');
+
+    // The first version creates the assets-only Worker. Later releases use
+    // the versions endpoint so the existing live deployment is not replaced
+    // until the explicit 100% deployment request below.
+    const versionPath = previousVersions.length === 0 ? basePath : basePath + '/versions';
+    const versionMethod = previousVersions.length === 0 ? 'PUT' : 'POST';
+    await this.request(versionPath, { method: versionMethod, body: workerForm });
 
     const versions = await this.listVersions(input.workerName);
     const newVersion = versions.find((version) => !previousIds.has(version.id));
