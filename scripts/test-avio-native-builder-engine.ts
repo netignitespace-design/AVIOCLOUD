@@ -10,6 +10,7 @@ import { avioComponentRegistry } from '../src/portal/website-builder/engine/regi
 import { applyAvioCommand, AvioCommandError } from '../src/portal/website-builder/engine/commands';
 import { AvioDocumentHistory } from '../src/portal/website-builder/engine/history';
 import { importLegacyPuckPage } from '../src/portal/website-builder/engine/legacyImport';
+import { createAvioTemplateSubtree, getAvioTemplates } from '../src/portal/website-builder/engine/templates';
 import type { AvioNode } from '../src/portal/website-builder/engine/types';
 
 let nextId = 0;
@@ -391,3 +392,25 @@ const oversizedDocument = {
 assert.ok(validateAvioPageDocument(oversizedDocument).issues.some((issue) => issue.code === 'document_too_large'));
 
 console.log('AVIO native command path and document-boundary security checks passed.');
+
+
+assert.equal(getAvioTemplates('header').length, 10);
+assert.equal(getAvioTemplates('footer').length, 10);
+assert.ok(getAvioTemplates('section').length >= 10);
+let templateId = 0;
+let templateDocument = createEmptyAvioPageDocument('template-test', () => 'template-root-' + (++templateId));
+for (const template of getAvioTemplates()) {
+  const subtree = createAvioTemplateSubtree(template.id, () => 'template-node-' + (++templateId));
+  const root = templateDocument.nodes[templateDocument.rootNodeId];
+  templateDocument = applyAvioCommand(templateDocument, {
+    type: 'restore-subtree',
+    parentId: root.id,
+    slot: 'content',
+    index: root.slots.content.length,
+    nodes: subtree.nodes,
+  }).document;
+}
+assert.equal(validateAvioPageDocument(templateDocument).valid, true);
+assert.equal(templateDocument.nodes[templateDocument.rootNodeId].slots.content.length, getAvioTemplates().length);
+
+console.log('AVIO native header footer and section template checks passed.');
