@@ -2398,7 +2398,8 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 **Architecture baseline:** [Native Builder Roadmap](avio-native-builder-engine-roadmap.md)  
 **Implementation PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/86  
 **Implementation branch:** `feat/avio-native-builder-engine-foundation`  
-**Current source head at this update:** `252f201585200cd975e49b1173f2891545b32be8`  
+**Current source head at this update:** `027290201f92f6bfd5ccfb2ceadb5348458e8976`  
+**Latest source CI:** #761 is validating this exact head; prior exact-head CI #759 passed all stages.  
 **Documentation checkpoint:** `a15ee4e4bcbea551982597c26e5d12000098ae67`; CI #754 passed on that documentation-updated revision.  
 **PR status:** Open, draft; not merged.
 
@@ -2431,6 +2432,10 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 7. Fixed undo/redo selection continuity: undoing a pasted node selects its former parent; redoing a recreated node selects the restored node.
 8. Added responsive inspector inheritance states and reset controls. Tablet inherits desktop, mobile inherits tablet then desktop, and reset removes only the active breakpoint override.
 9. Added a fail-closed browser test proving unavailable site-manifest storage returns an actionable error before any page write is attempted.
+10. Corrected private media access: authenticated asset listing and upload finalisation now issue one-hour signed read URLs instead of public bucket URLs.
+11. AVIO page documents now store the asset ID and alt text, not the expiring signed preview URL; the editor resolves the current signed URL at render time and refuses stale URL fallback when an asset resolver is present.
+12. Expanded the component inspector for Section, Container, Spacer, Divider and Progress, including constrained numeric controls and colour pickers. Added Progress to the Add library.
+13. Added browser acceptance coverage for the new component-specific inspector controls.
 
 ### CI and validation status
 
@@ -2440,6 +2445,8 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 - CI run #748 passed all stages with native subtree copy/paste and responsive inheritance/reset controls.
 - CI run #749 exposed a strict-mode test selector ambiguity and a test-order issue after deliberately creating unsaved global design changes. The colour-field selector was made exact and page deletion was moved before the intentional manifest-save failure.
 - **CI run #751 passed all stages on exact source head `252f201585200cd975e49b1173f2891545b32be8`**: TypeScript validation, full regression suite, browser smoke tests and production build.
+- **CI run #759 passed all stages on exact source head `85534ce7edf5dd25aa0868f9c0901f00ddca61bc`** after the private-asset signed URL change: TypeScript, full regression suite, browser smoke tests and production build.
+- CI run #761 is validating the expanded component inspector and its new browser acceptance test on source head `027290201f92f6bfd5ccfb2ceadb5348458e8976`; do not mark it passed until exact-head completion.
 - The encrypted-backup workflow's validation-only job passed on the preceding branch update; the encrypted backup/isolated restore job was **skipped**. No backup or restore point was created. Backups remain paused under owner instruction.
 - No authenticated customer browser session, production data migration, production Storage change, customer repository provisioning, Cloudflare deployment, domain/DNS change, customer email, payment, secret or Vercel setting change was performed.
 
@@ -2456,7 +2463,7 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 1. Complete authenticated manual acceptance on an explicitly approved preview, including page reload, revision restore and legacy conversion; keep merge and deployment gated.
 2. Complete browser acceptance for legacy import, native page navigation, page create/delete, inline editing, page-only save/reload, revision restore and stale-write handling.
 3. Improve native canvas interaction beyond HTML5 drag/drop: pointer/touch handling, slot-aware movement and context actions. Keep touch alternatives available through layer selection and move controls.
-4. Expand the schema-driven inspector with component-specific controls, colour pickers, spacing presets and better responsive diagnostics.
+4. Expand the inspector further with richer typography, spacing presets, component-specific layout controls and better responsive diagnostics.
 5. Review and test the site-manifest and asset-storage migrations in an isolated environment before requesting any production approval.
 6. Build the provider-neutral publishing adapter and test GitHub-per-client-repository → Cloudflare deployment on a non-customer test target. Keep customer publishing disabled until quotas, costs, rollback and domain handling are proven.
 7. Keep Puck isolated until conversion fixtures and customer-document compatibility are proven; only then plan its removal.
