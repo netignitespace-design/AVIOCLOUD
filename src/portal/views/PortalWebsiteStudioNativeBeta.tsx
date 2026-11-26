@@ -626,16 +626,16 @@ export function PortalWebsiteStudioNativeBeta() {
       onDeletePage={deletePage}
       onRenamePage={renamePage}
       onDuplicatePage={duplicatePage}
-      onSetHomepage={setHomepage}
-      onMovePage={movePage}
+      onSetHomepage={site.manifest_revision !== undefined ? setHomepage : undefined}
+      onMovePage={site.manifest_revision !== undefined ? movePage : undefined}
       onLoadHistory={loadHistory}
       onRestoreRevision={restoreHistoryRevision}
       onExit={() => navigate(isAdmin ? '/admin/websites' : '/portal/website/platform')}
       onDirtyChange={handleDirtyChange}
       onSave={saveWorkspace}
       assets={assets}
-      onUploadAsset={uploadAsset}
-      onDeleteAsset={deleteAsset}
+      onUploadAsset={site.manifest_revision !== undefined ? uploadAsset : undefined}
+      onDeleteAsset={site.manifest_revision !== undefined ? deleteAsset : undefined}
       saving={saving}
       saveStatus={saving ? 'Saving…' : saveMessage}
       externalError={errorMessage}
