@@ -78,6 +78,7 @@ const CSS_PROPERTY_NAMES: Record<AvioStyleProperty, string> = {
 const safeUrl = (value: unknown): string | undefined => {
   if (typeof value !== 'string' || value.trim() === '') return undefined;
   const url = value.trim();
+  if (/[\u0000-\u001f\u007f]/.test(url) || url.startsWith('//')) return undefined;
   if (/^(https?:\/\/|mailto:|tel:|\/|#)/i.test(url)) return url;
   return undefined;
 };
@@ -114,7 +115,7 @@ function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, numb
         const cssProperty = CSS_PROPERTY_NAMES[property as AvioStyleProperty];
         if (!cssProperty) return '';
         const cssValue = String(value).trim();
-        if (/[;{}<>\\\\\\u0000-\\u001f\\u007f]/.test(cssValue) || /url\\s*\\(|expression\\s*\\(|javascript\\s*:|@import|<\\/style/i.test(cssValue)) return '';
+        if (cssValue.includes('\\') || /[;{}<>\u0000-\u001f\u007f]/.test(cssValue) || /url\s*\(|expression\s*\(|javascript\s*:|@import|<\/style/i.test(cssValue)) return '';
         return cssValue ? `${cssProperty}:${cssValue} !important` : '';
       }).filter(Boolean);
       if (values.length) declarations.push(`[data-avio-node-index="${index}"]{${values.join(';')};}`);
