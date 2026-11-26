@@ -94,12 +94,12 @@ assert.match(portalApp, /PortalWebsiteStudioNativeBeta/, 'The primary Website St
 assert.match(portalApp, /studio-legacy/, 'The old editor remains available only on a separate legacy route during migration.');
 
 assert.match(assetStorageMigration, /insert into storage\.buckets/i);
-assert.match(assetStorageMigration, /'website-assets',[\s\S]*false[\s\S]*20971520/);
+assert.match(assetStorageMigration, /'website-assets',[\s\S]*true[\s\S]*20971520/);
 assert.match(assetStorageMigration, /image\/jpeg[\s\S]*image\/png[\s\S]*image\/webp[\s\S]*image\/avif[\s\S]*image\/gif/);
 assert.match(routes, /router\.get\('\/website-builder\/sites\/:siteId\/assets'/);
 assert.match(routes, /router\.post\('\/website-builder\/sites\/:siteId\/assets\/upload-url'/);
 assert.match(routes, /createSignedUploadUrl/);
-assert.match(routes, /createSignedUrls/);
+assert.match(routes, /getPublicUrl/);
 assert.match(routes, /router\.delete\('\/website-builder\/sites\/:siteId\/assets\/:assetId'/);
 assert.match(nativeStudio, /uploadToSignedUrl/);
 assert.match(nativeStudio, /onUploadAsset=\{uploadAsset\}/);
