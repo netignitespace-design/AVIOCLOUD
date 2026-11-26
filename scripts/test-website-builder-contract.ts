@@ -41,12 +41,11 @@ assert.match(studio, /setPages\(\(current\) => \[\.\.\.current, result\.page\]\)
 assert.match(studio, /setEditorInstanceVersion\(\(version\) => version \+ 1\)/, 'Restoring a revision must recreate Puck with the restored document');
 assert.match(studio, /key=\{page\.id \+ ':' \+ editorInstanceVersion\}/, 'Puck must remount only when the page or explicit restore version changes');
 
-assert.match(studio, /const appStateData = usePuck\(\(state\) => state\.appState\.data\)/, 'History navigation must read the current Puck document');
-assert.match(studio, /previousHistoryIndex\.current = historyIndex;\s*if \(!pendingHistoryNavigation\.current\) return;\s*pendingHistoryNavigation\.current = false;\s*onSyncEditorHistory\(\{ data: appStateData, histories: history\.histories, index: historyIndex \}\)/, 'Only explicit undo/redo navigation may rehydrate the editor; inserts and reorders must not interrupt an active drag');
-assert.match(studio, /pendingHistoryNavigation\.current = true;\s*if \(direction === 'back'\) history\.back\(\);\s*else history\.forward\(\);/, 'Undo and redo controls must mark intentional history navigation before changing the index');
-assert.match(studio, /initialHistory=\{editorInitialHistory \|\| undefined\}/, 'History navigation must rehydrate the editor from the preserved history stack');
-assert.match(studio, /appendData: false/, 'History rehydration must not append a duplicate state');
-assert.match(studio, /<Puck\.Preview id="avio-website-preview" \/>/, 'The preview must remain mounted with a stable wrapper identifier while Puck owns undo and redo history');
+assert.match(studio, /history\.back\(\)/, 'Undo must use Puck native history navigation');
+assert.match(studio, /history\.forward\(\)/, 'Redo must use Puck native history navigation');
+assert.doesNotMatch(studio, /onSyncEditorHistory|pendingHistoryNavigation|editorInitialHistory/, 'History navigation must not remount Puck; native history updates the existing editor instance');
+assert.match(studio, /key=\{page\.id \+ ':' \+ editorInstanceVersion\}/, 'Puck may remount only for page changes or explicit revision restore');
+assert.match(studio, /<Puck\.Preview id="avio-website-preview" \/>/, 'The preview must remain mounted with a stable wrapper identifier');
 assert.match(studio, /transform: `scale\(\$\{zoom\}\)`/, 'Canvas zoom must use CSS transforms so Puck drag-and-drop coordinates remain consistent');
 
 console.log('Website Studio persistence/security contract checks passed.');
