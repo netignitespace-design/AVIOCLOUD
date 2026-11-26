@@ -304,7 +304,12 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.mouse.move(startX + 8, startY + 4, { steps: 4 });
     await page.mouse.move(endX, endY, { steps: 28 });
     await page.mouse.up();
-    await expect(page.frameLocator('#avio-website-preview iframe').getByText('Your heading goes here', { exact: true })).toBeVisible();
+    await expect(page.frameLocator('#avio-website-preview iframe').getByText('Inline canvas edit heading', { exact: true })).toBeVisible();
+    const inlineHeading = page.frameLocator('#avio-website-preview iframe').locator('[contenteditable="true"]').filter({ hasText: 'Your heading goes here' }).first();
+    await expect(inlineHeading).toBeVisible();
+    await inlineHeading.fill('Inline canvas edit heading');
+    await expect(page.frameLocator('#avio-website-preview iframe').getByText('Inline canvas edit heading', { exact: true })).toBeVisible();
+    await page.waitForTimeout(400);
 
     await page.getByRole('button', { name: 'Layers' }).click();
     const outlineRows = page.locator('.avio-outline li[data-puck-layer-tree-id]');
