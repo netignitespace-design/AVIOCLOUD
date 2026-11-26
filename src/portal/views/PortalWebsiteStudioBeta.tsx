@@ -1,25 +1,29 @@
 import React, { useState } from 'react';
 import { Puck, createUsePuck } from '@puckeditor/core';
 import {
-  ArrowLeft, ChevronDown, Cloud, Layers3, LibraryBig, PanelLeftClose,
-  PanelRightClose, Plus, Save, UploadCloud, WandSparkles,
+  ArrowLeft, ChevronDown, Cloud, Layers3, LibraryBig, PanelLeftClose, History, LayoutTemplate,
+  PanelRightClose, Plus, Save, UploadCloud, WandSparkles, Monitor, Tablet, Smartphone, Undo2, Redo2, ZoomIn, ZoomOut, Maximize2,
 } from 'lucide-react';
 import { useRouter } from '../../router/RouterContext';
 import { Badge, Button, PortalLoadingScreen } from '../../components/portal-ui';
-import { initialWebsiteData, websitePuckConfig } from '../website-builder/websitePuckConfig';
+import { initialWebsiteData, websitePuckConfig, websitePageTemplates } from '../website-builder/websitePuckConfig';
+import { supabase } from '../../lib/supabase';
 import './website-studio.css';
 
 const usePuck = createUsePuck();
 
-type StudioTab = 'add' | 'layers' | 'pages' | 'assets';
-type InspectorTab = 'content' | 'style' | 'advanced';
+type StudioTab = 'add' | 'layers' | 'pages' | 'assets' | 'history' | 'templates';
 
-function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puck }) {
+function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, onCreatePage, revisions, onLoadHistory, onRestoreRevision, loadingHistory, canRestoreHistory }: { Puck: typeof import('@puckeditor/core').Puck; pageTitle: string; pages: any[]; currentPageId: string; onSelectPage: (pageId: string) => void; onCreatePage: (title: string) => void; revisions: any[]; onLoadHistory: () => void; onRestoreRevision: (revision: number) => void; loadingHistory: boolean; canRestoreHistory: boolean }) {
   const [activeTab, setActiveTab] = useState<StudioTab>('add');
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('content');
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
+  const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [zoom, setZoom] = useState(1);
+  const [newPageTitle, setNewPageTitle] = useState('');
   const selectedItem = usePuck((state) => state.selectedItem);
+  const history = usePuck((state) => state.history);
+  const dispatch = usePuck((state) => state.dispatch);
   const selected = Boolean(selectedItem);
 
   React.useEffect(() => {
@@ -32,6 +36,8 @@ function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puc
     { id: 'layers', label: 'Layers', icon: <Layers3 /> },
     { id: 'pages', label: 'Pages', icon: <LibraryBig /> },
     { id: 'assets', label: 'Assets', icon: <WandSparkles /> },
+    { id: 'history', label: 'History', icon: <History /> },
+    { id: 'templates', label: 'Templates', icon: <LayoutTemplate /> },
   ];
 
   return (
@@ -44,9 +50,11 @@ function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puc
             </button>
           ))}
           <div className="avio-rail-spacer" />
-          <button type="button" className="avio-tool-button avio-rail-collapse" onClick={() => setLeftOpen((value) => !value)} aria-label={leftOpen ? 'Collapse tools panel' : 'Expand tools panel'} title={leftOpen ? 'Collapse panel' : 'Expand panel'}>
-            <PanelLeftClose />
-          </button>
+          {!leftOpen && (
+            <button type="button" className="avio-tool-button avio-rail-collapse" onClick={() => setLeftOpen(true)} aria-label="Expand tools panel" title="Expand tools panel">
+              <PanelLeftClose />
+            </button>
+          )}
         </div>
         {leftOpen && (
           <div className="avio-tool-panel">
@@ -67,11 +75,21 @@ function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puc
               </>
             )}
             {activeTab === 'pages' && (
-              <div className="avio-panel-empty">
-                <LibraryBig />
-                <h3>Page management</h3>
-                <p>This workspace currently edits the Home page. Multi-page management is the next connected capability.</p>
-                <span className="avio-feature-state">HOME · CURRENT PAGE</span>
+              <div className="avio-pages-panel">
+                <p className="avio-panel-description">Manage the pages that make up this website.</p>
+                <form className="avio-new-page-form" onSubmit={(event) => { event.preventDefault(); const title = newPageTitle.trim(); if (title) { onCreatePage(title); setNewPageTitle(''); } }}>
+                  <input value={newPageTitle} onChange={(event) => setNewPageTitle(event.target.value)} placeholder="New page name" aria-label="New page name" maxLength={80} />
+                  <button type="submit" disabled={!newPageTitle.trim()} title="Add page"><Plus /></button>
+                </form>
+                <div className="avio-page-list">
+                  {pages.map((item) => (
+                    <button key={item.id} type="button" className={item.id === currentPageId ? 'is-active' : ''} onClick={() => onSelectPage(item.id)}>
+                      <span className="avio-page-list-icon"><LibraryBig /></span>
+                      <span className="avio-page-list-copy"><strong>{item.title}</strong><small>/{item.slug}</small></span>
+                      {item.is_homepage && <span className="avio-home-tag">HOME</span>}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             {activeTab === 'assets' && (
@@ -82,19 +100,72 @@ function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puc
                 <span className="avio-feature-state">ASSET LIBRARY NOT CONNECTED</span>
               </div>
             )}
+            {activeTab === 'templates' && (
+              <div className="avio-template-panel">
+                <p className="avio-panel-description">Start with a professionally structured page. Applying a template replaces the current page content; you can undo the change or save it as a new revision.</p>
+                {websitePageTemplates.map((template) => (
+                  <article key={template.id} className="avio-template-card">
+                    <div className="avio-template-card__preview"><LayoutTemplate /></div>
+                    <div className="avio-template-card__copy"><h3>{template.name}</h3><p>{template.description}</p></div>
+                    <button type="button" onClick={() => {
+                      if (window.confirm('Replace the current page with the ' + template.name + ' template? You can undo this change before saving.')) {
+                        dispatch({ type: 'setData', data: template.data as any });
+                      }
+                    }}>Use template</button>
+                  </article>
+                ))}
+              </div>
+            )}
+            {activeTab === 'history' && (
+              <div className="avio-history-panel">
+                <p className="avio-panel-description">Saved versions of this page. Restore a previous version if you need to undo an earlier save.</p>
+                <button type="button" className="avio-history-refresh" onClick={onLoadHistory} disabled={loadingHistory}>{loadingHistory ? 'Loading history…' : 'Refresh history'}</button>
+                {!canRestoreHistory && <p className="avio-history-notice">Save or discard your current edits before restoring an older version.</p>}
+                {revisions.length === 0 && !loadingHistory ? <div className="avio-history-empty">No saved versions found yet.</div> : (
+                  <div className="avio-revision-list">
+                    {revisions.map((revision) => (
+                      <article key={revision.id || revision.revision} className="avio-revision-item">
+                        <div className="avio-revision-meta"><strong>Version {revision.revision}</strong><time>{revision.created_at ? new Date(revision.created_at).toLocaleString() : 'Saved version'}</time></div>
+                        <p>{revision.change_note || 'Page update'}</p>
+                        <button type="button" onClick={() => onRestoreRevision(Number(revision.revision))} disabled={!canRestoreHistory || loadingHistory}>Restore this version</button>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </aside>
 
       <main className="avio-canvas-column">
         <div className="avio-canvas-toolbar">
-          <div className="avio-canvas-page"><span className="avio-page-dot" /><span>Home</span><ChevronDown /></div>
+          <button type="button" className="avio-canvas-page" onClick={() => { setActiveTab('pages'); setLeftOpen(true); }} title="Open page list"><span className="avio-page-dot" /><span>{pageTitle}</span><ChevronDown /></button>
           <div className="avio-canvas-hint">Select an element to edit its content</div>
+          <div className="avio-history-controls" role="group" aria-label="Edit history">
+            <button type="button" onClick={() => history.back()} disabled={!history.hasPast} title="Undo (Ctrl/Cmd + Z)" aria-label="Undo"><Undo2 /></button>
+            <button type="button" onClick={() => history.forward()} disabled={!history.hasFuture} title="Redo (Ctrl/Cmd + Shift + Z)" aria-label="Redo"><Redo2 /></button>
+          </div>
+          <div className="avio-zoom-controls" role="group" aria-label="Canvas zoom">
+            <button type="button" onClick={() => setZoom((value) => Math.max(0.5, Number((value - 0.1).toFixed(2))))} disabled={zoom <= 0.5} title="Zoom out" aria-label="Zoom out"><ZoomOut /></button>
+            <button type="button" className="avio-zoom-value" onClick={() => setZoom(1)} title="Reset zoom to 100%">{Math.round(zoom * 100)}%</button>
+            <button type="button" onClick={() => setZoom((value) => Math.min(1.25, Number((value + 0.1).toFixed(2))))} disabled={zoom >= 1.25} title="Zoom in" aria-label="Zoom in"><ZoomIn /></button>
+            <button type="button" onClick={() => setZoom(1)} title="Fit preview" aria-label="Fit preview"><Maximize2 /></button>
+          </div>
+          <div className="avio-viewport-switcher" role="group" aria-label="Preview device">
+            <button type="button" className={viewport === 'desktop' ? 'is-active' : ''} onClick={() => setViewport('desktop')} aria-pressed={viewport === 'desktop'} title="Desktop preview"><Monitor /></button>
+            <button type="button" className={viewport === 'tablet' ? 'is-active' : ''} onClick={() => setViewport('tablet')} aria-pressed={viewport === 'tablet'} title="Tablet preview"><Tablet /></button>
+            <button type="button" className={viewport === 'mobile' ? 'is-active' : ''} onClick={() => setViewport('mobile')} aria-pressed={viewport === 'mobile'} title="Mobile preview"><Smartphone /></button>
+          </div>
           <button type="button" className="avio-icon-button" onClick={() => setRightOpen((value) => !value)} aria-label={rightOpen ? 'Hide properties' : 'Show properties'} title={rightOpen ? 'Hide properties' : 'Show properties'}>
             <PanelRightClose />
           </button>
         </div>
-        <div className="avio-preview-stage"><Puck.Preview /></div>
+        <div className={`avio-preview-stage avio-preview-${viewport}`}>
+          <div className="avio-preview-frame" style={{ width: viewport === 'desktop' ? `calc(100% / ${zoom})` : viewport === 'tablet' ? '768px' : '390px', maxWidth: viewport === 'desktop' ? '100%' : 'none', transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
+            <Puck.Preview />
+          </div>
+        </div>
       </main>
 
       {rightOpen && (
@@ -103,35 +174,245 @@ function StudioWorkspace({ Puck }: { Puck: typeof import('@puckeditor/core').Puc
             <div><span className="avio-panel-eyebrow">PROPERTIES</span><h2>{selectedItem?.type ? selectedItem.type.replace(/([A-Z])/g, ' $1').trim() : 'Page settings'}</h2></div>
             <button type="button" className="avio-icon-button" onClick={() => setRightOpen(false)} aria-label="Close properties"><PanelRightClose /></button>
           </div>
-          {selected ? (
-            <>
-              <div className="avio-inspector-tabs" role="tablist" aria-label="Property groups">
-                {(['content', 'style', 'advanced'] as InspectorTab[]).map((tab) => <button key={tab} type="button" role="tab" aria-selected={inspectorTab === tab} className={inspectorTab === tab ? 'is-active' : ''} onClick={() => setInspectorTab(tab)}>{tab}</button>)}
-              </div>
-              {inspectorTab === 'content' ? <div className="avio-fields"><Puck.Fields /></div> : (
-                <div className="avio-panel-empty avio-inspector-empty">
-                  <WandSparkles />
-                  <h3>{inspectorTab === 'style' ? 'Design controls' : 'Advanced settings'}</h3>
-                  <p>{inspectorTab === 'style' ? 'Component-specific styling controls are being added without changing the published component data format.' : 'Responsive visibility and advanced layout controls will be enabled after their data model is in place.'}</p>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="avio-panel-empty avio-inspector-empty">
-              <WandSparkles />
-              <h3>Nothing selected</h3>
-              <p>Select a section on the canvas or choose one from Layers to edit its content.</p>
-            </div>
-          )}
+          <div className="avio-fields">
+            <Puck.Fields />
+          </div>
         </aside>
       )}
     </div>
   );
 }
 
+async function websiteBuilderRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (!supabase) throw new Error('Your AVIO account connection is unavailable. Please sign in again.');
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session?.access_token) throw new Error('Your session has expired. Sign in again to continue.');
+  const response = await fetch('/api/portal' + path, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + data.session.access_token,
+      ...(options.headers || {}),
+    },
+  });
+  const result = await response.json();
+  if (!response.ok || !result?.success) throw new Error(result?.error || 'Website Studio request failed.');
+  return result as T;
+}
+
 export function PortalWebsiteStudioBeta() {
   const { navigate } = useRouter();
   const [hasChanges, setHasChanges] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [site, setSite] = useState<any>(null);
+  const [pages, setPages] = useState<any[]>([]);
+  const [page, setPage] = useState<any>(null);
+  const [editorData, setEditorData] = useState<any>(initialWebsiteData);
+  const [editorVersion, setEditorVersion] = useState(0);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [saveMessage, setSaveMessage] = useState('Loading website workspace');
+  const [revisions, setRevisions] = useState<any[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+    const loadWorkspace = async () => {
+      try {
+        const result = await websiteBuilderRequest<{ sites: any[] }>('/website-builder/sites');
+        if (!active) return;
+        const selectedSite = result.sites?.[0] || null;
+        setSite(selectedSite);
+        if (!selectedSite) {
+          setSaveMessage('No website has been created yet');
+          return;
+        }
+        const pagesResult = await websiteBuilderRequest<{ pages: any[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
+        if (!active) return;
+        let selectedPage = pagesResult.pages?.find((item) => item.is_homepage) || pagesResult.pages?.[0] || null;
+        if (!selectedPage) {
+          const created = await websiteBuilderRequest<{ page: any }>('/website-builder/sites/' + selectedSite.id + '/pages', {
+            method: 'POST',
+            body: JSON.stringify({ title: 'Home', slug: 'home', data: initialWebsiteData }),
+          });
+          selectedPage = created.page;
+          setPages([created.page]);
+        } else {
+          const loaded = await websiteBuilderRequest<{ page: any }>('/website-builder/pages/' + selectedPage.id);
+          selectedPage = loaded.page;
+        }
+        if (!active) return;
+        setPage(selectedPage);
+        setEditorData(selectedPage.draft_data || initialWebsiteData);
+        setSaveMessage('All changes saved');
+      } catch (error: any) {
+        if (active) {
+          setErrorMessage(error?.message || 'Unable to load the website workspace.');
+          setSaveMessage('Connection issue');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadWorkspace();
+    return () => { active = false; };
+  }, []);
+
+  const selectPage = async (pageId: string) => {
+    if (hasChanges) {
+      setErrorMessage('Save your current page before switching to another page.');
+      return;
+    }
+    if (pageId === page?.id) return;
+    setErrorMessage('');
+    try {
+      const result = await websiteBuilderRequest<{ page: any }>('/website-builder/pages/' + pageId);
+      setPage(result.page);
+      setEditorData(result.page.draft_data || initialWebsiteData);
+      setHasChanges(false);
+      setSaveMessage('All changes saved');
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Unable to open this page.');
+    }
+  };
+
+  const createPage = async (title: string) => {
+    if (hasChanges) {
+      setErrorMessage('Save your current page before creating another page.');
+      return;
+    }
+    const slug = title.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!slug) return;
+    try {
+      setErrorMessage('');
+      const result = await websiteBuilderRequest<{ page: any }>('/website-builder/sites/' + site.id + '/pages', {
+        method: 'POST',
+        body: JSON.stringify({ title, slug, data: initialWebsiteData, sortOrder: pages.length }),
+      });
+      setPages((current) => [...current, result.page]);
+      setPage(result.page);
+      setEditorData(result.page.draft_data || initialWebsiteData);
+      setHasChanges(false);
+      setSaveMessage('New page created');
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Unable to create this page.');
+    }
+  };
+
+  const createWebsite = async () => {
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      const created = await websiteBuilderRequest<{ site: any; page: any }>('/website-builder/sites', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'My Website', homepageData: initialWebsiteData }),
+      });
+      setSite(created.site);
+      setPages([created.page]);
+      setPage(created.page);
+      setEditorData(created.page.draft_data || initialWebsiteData);
+      setHasChanges(false);
+      setSaveMessage('Website created');
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Unable to create your website.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const loadHistory = async () => {
+    if (!page?.id || loadingHistory) return;
+    setLoadingHistory(true);
+    try {
+      const result = await websiteBuilderRequest<{ revisions: any[] }>('/website-builder/pages/' + page.id + '/revisions');
+      setRevisions(result.revisions || []);
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Unable to load page history.');
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  const restoreRevision = async (revision: number) => {
+    if (!page?.id || hasChanges || saving || !Number.isInteger(revision) || revision < 1) return;
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      const result = await websiteBuilderRequest<{ page: any }>('/website-builder/pages/' + page.id + '/restore/' + revision, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setPage(result.page);
+      setEditorData(result.page.draft_data || initialWebsiteData);
+      setHasChanges(false);
+      setSaveMessage('Restored version ' + revision);
+      const historyResult = await websiteBuilderRequest<{ revisions: any[] }>('/website-builder/pages/' + page.id + '/revisions');
+      setRevisions(historyResult.revisions || []);
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Unable to restore this version.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveDraft = async () => {
+    if (!page?.id || !hasChanges || saving) return;
+    setSaving(true);
+    setErrorMessage('');
+    setSaveMessage('Saving changes…');
+    try {
+      const result = await websiteBuilderRequest<{ page: any }>('/website-builder/pages/' + page.id, {
+        method: 'PUT',
+        body: JSON.stringify({
+          expectedRevision: page.revision,
+          data: editorData,
+          changeNote: 'Saved from AVIO Website Studio',
+        }),
+      });
+      setPage(result.page);
+      setHasChanges(false);
+      setSaveMessage('All changes saved');
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Unable to save your changes.');
+      setSaveMessage('Save failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <PortalLoadingScreen />;
+
+  if (!site || !page) {
+    return (
+      <section className="avio-website-studio" aria-label="AVIO Website Studio">
+        <header className="avio-studio-toolbar">
+          <div className="avio-studio-heading">
+            <Button variant="ghost" size="sm" leftIcon={<ArrowLeft className="h-4 w-4" />} onClick={() => navigate('/portal/website/platform')}>Exit editor</Button>
+            <span className="avio-studio-brand-mark" aria-hidden="true">A</span>
+            <div className="min-w-0"><div className="flex items-center gap-2"><h1>Website Studio</h1><Badge tone="warning" size="sm">Beta</Badge></div><p>Set up your website workspace</p></div>
+          </div>
+        </header>
+        <div className="avio-studio-empty-state">
+          <div className="avio-studio-empty-icon"><WandSparkles /></div>
+          <h2>Your website workspace is ready to be created.</h2>
+          <p>Start with a structured homepage, then add your own sections, images, services and content in the visual editor.</p>
+          {errorMessage && <p className="avio-studio-error" role="alert">{errorMessage}</p>}
+          <Button variant="primary" size="md" onClick={createWebsite} disabled={saving}>{saving ? 'Creating website…' : 'Create my website'}</Button>
+        </div>
+      </section>
+    );
+  }
+
+  React.useEffect(() => {
+    const handleSaveShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        if (hasChanges && !saving) void saveDraft();
+      }
+    };
+    window.addEventListener('keydown', handleSaveShortcut);
+    return () => window.removeEventListener('keydown', handleSaveShortcut);
+  }, [hasChanges, saving, saveDraft]);
 
   return (
     <section className="avio-website-studio" aria-label="AVIO Website Studio">
@@ -139,17 +420,18 @@ export function PortalWebsiteStudioBeta() {
         <div className="avio-studio-heading">
           <Button variant="ghost" size="sm" leftIcon={<ArrowLeft className="h-4 w-4" />} onClick={() => navigate('/portal/website/platform')}>Exit editor</Button>
           <span className="avio-studio-brand-mark" aria-hidden="true">A</span>
-          <div className="min-w-0"><div className="flex items-center gap-2"><h1>Website Studio</h1><Badge tone="warning" size="sm">Beta</Badge></div><p>Build and edit your website</p></div>
+          <div className="min-w-0"><div className="flex items-center gap-2"><h1>Website Studio</h1><Badge tone="warning" size="sm">Beta</Badge></div><p>{site.name} · {page.title}</p></div>
         </div>
         <div className="avio-studio-actions">
-          <span className="avio-studio-save-state" aria-live="polite"><Cloud className="h-3.5 w-3.5" />{hasChanges ? 'Unsaved changes · local only' : 'All changes are local'}</span>
-          <Button variant="secondary" size="sm" disabled title="Draft storage is not connected yet"><Save className="mr-1.5 h-3.5 w-3.5" />Save</Button>
-          <Button variant="primary" size="sm" disabled title="Publishing will be enabled after the publishing workflow is ready"><UploadCloud className="mr-1.5 h-3.5 w-3.5" />Publish</Button>
+          <span className="avio-studio-save-state" aria-live="polite"><Cloud className="h-3.5 w-3.5" />{saving ? 'Saving…' : hasChanges ? 'Unsaved changes' : saveMessage}</span>
+          <Button variant="secondary" size="sm" disabled={!hasChanges || saving} onClick={saveDraft}><Save className="mr-1.5 h-3.5 w-3.5" />{saving ? 'Saving' : 'Save'}</Button>
+          <Button variant="primary" size="sm" disabled title="Publishing will be enabled after the deployment workflow is complete"><UploadCloud className="mr-1.5 h-3.5 w-3.5" />Publish</Button>
         </div>
       </header>
+      {errorMessage && <div className="avio-studio-error-banner" role="alert">{errorMessage}</div>}
       <div className="avio-studio-editor-frame">
-        <Puck config={websitePuckConfig} data={initialWebsiteData} onChange={() => setHasChanges(true)} headerTitle=" " height="100%" viewports={[{ width: 1440, height: 900, label: 'Desktop' }, { width: 768, height: 1024, label: 'Tablet' }, { width: 390, height: 844, label: 'Mobile' }]}>
-          <StudioWorkspace Puck={Puck} />
+        <Puck key={page.id + '-' + editorVersion} config={websitePuckConfig} data={editorData} onChange={(data) => { setEditorData(data); setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'fluid', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
+          <StudioWorkspace Puck={Puck} pageTitle={page.title} pages={pages} currentPageId={page.id} onSelectPage={selectPage} onCreatePage={createPage} revisions={revisions} onLoadHistory={loadHistory} onRestoreRevision={restoreRevision} loadingHistory={loadingHistory} canRestoreHistory={!hasChanges && !saving} />
         </Puck>
       </div>
     </section>
