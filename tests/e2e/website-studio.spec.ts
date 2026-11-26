@@ -284,7 +284,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: /Home/ }).click();
     await page.getByRole('button', { name: 'Add' }).click();
     // Confirm the component library is populated, then edit an existing component.
-    await expect(page.getByText('Heading', { exact: true })).toBeVisible();
+    await expect(page.getByText('Heading', { exact: true }).last()).toBeVisible();
     await page.frameLocator('iframe').getByText('A better space for your business.', { exact: true }).click();
     const headingField = page.getByLabel('Main heading');
     await expect(headingField).toBeVisible();
