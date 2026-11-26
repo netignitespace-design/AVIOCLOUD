@@ -62,7 +62,7 @@ const unsafeStyle = {
   },
 };
 const rejected = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: unsafeStyle as any }));
-assert.ok(rejected.includes('document is invalid'));
+assert.ok(rejected.includes('document structure is invalid'));
 assert.throws(() => renderAvioDocumentToHtml(unsafeStyle as any));
 
 console.log('AVIO native renderer and responsive security checks passed.');
