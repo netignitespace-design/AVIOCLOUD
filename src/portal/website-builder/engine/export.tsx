@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AvioSiteRenderer } from './AvioSiteRenderer';
 import { validateAvioPageDocument } from './document';
+import { AVIO_ASSET_ALLOWED_MIME_TYPES, AVIO_ASSET_MAX_BYTES } from './assets';
 import { validateAvioSiteManifest } from './site';
 import type { AvioPageDocument, AvioSiteManifest } from './types';
 import { AVIO_PUBLISHED_STYLES } from './publishedStyles';
@@ -70,8 +71,8 @@ function safeAssetPath(asset: AvioExportAsset) {
   const basename = asset.fileName.split(/[\\/]/).pop() || 'asset';
   const safeName = basename.replace(/[^A-Za-z0-9._-]/g, '-').replace(/^\.+/, '').slice(0, 120);
   if (!safeName || safeName === '.' || safeName === '..') throw new Error('Invalid asset filename in website export.');
-  if (!/^image\/(?:avif|gif|jpeg|png|webp|svg\+xml)$/.test(asset.mimeType)) throw new Error('Unsupported asset MIME type in website export: ' + asset.mimeType);
-  if (!(asset.content instanceof Uint8Array)) throw new Error('Asset content must be binary data.');
+  if (!AVIO_ASSET_ALLOWED_MIME_TYPES.includes(asset.mimeType as typeof AVIO_ASSET_ALLOWED_MIME_TYPES[number])) throw new Error('Unsupported asset MIME type in website export: ' + asset.mimeType);
+  if (!(asset.content instanceof Uint8Array) || asset.content.byteLength < 1 || asset.content.byteLength > AVIO_ASSET_MAX_BYTES) throw new Error('Asset content must be valid image bytes within the supported size limit.');
   return 'assets/' + asset.id + '/' + safeName;
 }
 
@@ -162,10 +163,12 @@ export function exportAvioSite(
     if (!assetPaths.has(assetId) && !options.resolveAsset) throw new Error('Missing asset "' + assetId + '" required by this website.');
     if (options.resolveAsset && !options.resolveAsset(assetId) && !assetPaths.has(assetId)) throw new Error('Unable to resolve asset "' + assetId + '" for this website.');
   }
-  const resolveAsset = options.resolveAsset ?? ((assetId: string) => {
+  const resolveAsset = (assetId: string) => {
+    const resolved = options.resolveAsset?.(assetId);
+    if (resolved) return resolved;
     const path = assetPaths.get(assetId);
     return path ? '/' + path : undefined;
-  });
+  };
 
   for (const page of ordered) {
     const isHomepage = page.id === homepage.id;
