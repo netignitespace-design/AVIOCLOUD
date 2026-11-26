@@ -245,6 +245,10 @@ async function installWebsiteStudioMocks(page: Page) {
       return jsonResponse(route, 200, { success: true, revisions: items });
     }
 
+    if (path === '/website-builder/sites/' + ids.site + '/manifest' && method === 'PUT') {
+      return jsonResponse(route, 503, { success: false, error: 'Site manifest storage is not installed.' });
+    }
+
     const restoreMatch = path.match(/^\/website-builder\/pages\/([0-9a-f-]+)\/restore\/(\d+)$/i);
     if (restoreMatch && method === 'POST') {
       const found = pages.find((item) => item.id === restoreMatch[1]);
@@ -476,6 +480,14 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     expect(savedHeading?.styles?.tablet?.fontSize).toBe('40px');
     expect(savedHeading?.styles?.mobile?.fontSize).toBeUndefined();
     expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.site + '/manifest')).toBeFalsy();
+
+    const pageSaveCount = requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).length;
+    await page.getByRole('button', { name: 'Design' }).click();
+    await page.getByLabel('Primary').fill('#123456');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('Site manifest storage is not installed');
+    expect(requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.site + '/manifest')).toHaveLength(1);
+    expect(requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toHaveLength(pageSaveCount);
 
     await page.getByRole('button', { name: 'Pages' }).click();
     page.once('dialog', (dialog) => dialog.accept());
