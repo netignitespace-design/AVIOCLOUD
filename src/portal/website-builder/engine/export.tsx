@@ -37,7 +37,7 @@ function escapeHtml(value: string) {
 
 function safeSlug(value: string) {
   const slug = value.trim().toLowerCase();
-  if (!slug || slug === 'index' || slug === '404' || slug.startsWith('/') || slug.includes('..')) return false;
+  if (!slug || ['index', '404', 'assets', 'api', 'sitemap', 'robots', '.well-known'].includes(slug) || slug.startsWith('/') || slug.includes('..')) return false;
   return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
 }
 
@@ -106,7 +106,7 @@ export function exportAvioSite(
 
   const homePages = pages.filter((page) => page.isHomepage);
   if (homePages.length > 1) throw new Error('A website can have only one homepage.');
-  const orderedIds = site.pageOrder.filter((id) => ids.has(id));
+  const orderedIds = [...new Set(site.pageOrder.filter((id) => ids.has(id)))];
   const ordered = [
     ...orderedIds.map((id) => pages.find((page) => page.id === id)!),
     ...pages.filter((page) => !orderedIds.includes(page.id)),
