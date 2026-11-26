@@ -35,8 +35,8 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
   }, [selected]);
 
   // Puck's history API changes appState.data without consistently emitting onChange.
-  // Keep the controlled editor snapshot in sync so redo is reflected in the preview
-  // and the next save cannot accidentally persist the pre-redo document.
+  // Sync the save snapshot without feeding the data back through Puck's controlled
+  // prop (which can reset the redo stack). The Preview itself is keyed by history index.
   React.useEffect(() => {
     if (historyIndex === previousHistoryIndex.current) return;
     previousHistoryIndex.current = historyIndex;
@@ -178,7 +178,7 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
         </div>
         <div className={`avio-preview-stage avio-preview-${viewport}`}>
           <div className="avio-preview-frame" style={{ width: viewport === 'desktop' ? `calc(100% / ${zoom})` : viewport === 'tablet' ? '768px' : '390px', maxWidth: viewport === 'desktop' ? '100%' : 'none', zoom }}>
-            <Puck.Preview />
+            <Puck.Preview key={history.index} />
           </div>
         </div>
       </main>
@@ -463,7 +463,7 @@ export function PortalWebsiteStudioBeta() {
       {errorMessage && <div className="avio-studio-error-banner" role="alert">{errorMessage}</div>}
       <div className="avio-studio-editor-frame">
         <Puck key={page.id + ':' + editorInstanceVersion} config={websitePuckConfig} data={editorData} onChange={(data) => { editorDataRef.current = data; setEditorData(data); setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'auto', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
-          <StudioWorkspace Puck={Puck} pageTitle={page.title} pages={pages} currentPageId={page.id} onSelectPage={selectPage} onCreatePage={createPage} revisions={revisions} onLoadHistory={loadHistory} onRestoreRevision={restoreRevision} onSyncEditorData={(data) => { editorDataRef.current = data; setEditorData(data); setHasChanges(true); setSaveMessage('Unsaved changes'); }} loadingHistory={loadingHistory} canRestoreHistory={!hasChanges && !saving} />
+          <StudioWorkspace Puck={Puck} pageTitle={page.title} pages={pages} currentPageId={page.id} onSelectPage={selectPage} onCreatePage={createPage} revisions={revisions} onLoadHistory={loadHistory} onRestoreRevision={restoreRevision} onSyncEditorData={(data) => { editorDataRef.current = data; setHasChanges(true); setSaveMessage('Unsaved changes'); }} loadingHistory={loadingHistory} canRestoreHistory={!hasChanges && !saving} />
         </Puck>
       </div>
     </section>
