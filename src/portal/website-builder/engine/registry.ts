@@ -158,6 +158,50 @@ export const avioComponentRegistry: AvioComponentRegistry = {
       fit: (value) => isOneOf(value, ['cover', 'contain']),
     }),
   }),
+  Navigation: component({
+    type: 'Navigation',
+    version: 1,
+    label: 'Navigation',
+    category: 'site',
+    description: 'A site navigation bar with brand, links and an optional call to action.',
+    defaultProps: { brand: 'Your brand', logoUrl: '/', links: [], buttonLabel: 'Contact', buttonUrl: '#contact', background: '#ffffff', textColor: '#172438', sticky: false },
+    slots: noSlots,
+    validateProps: (props) => {
+      const issues = propsValidator(['brand'], {
+        logoUrl: isString,
+        buttonLabel: isString,
+        buttonUrl: isString,
+        background: isString,
+        textColor: isString,
+        sticky: (value) => typeof value === 'boolean',
+      })(props);
+      if (props.links !== undefined && (!Array.isArray(props.links) || props.links.some((link) => !link || typeof link !== 'object' || typeof (link as Record<string, unknown>).label !== 'string' || typeof (link as Record<string, unknown>).url !== 'string'))) {
+        issues.push('"links" must be an array of label/url objects.');
+      }
+      return issues;
+    },
+  }),
+  Footer: component({
+    type: 'Footer',
+    version: 1,
+    label: 'Footer',
+    category: 'site',
+    description: 'A site footer with brand information and useful links.',
+    defaultProps: { brand: 'Your brand', description: '', links: [], copyright: '', background: '#101827', textColor: '#ffffff' },
+    slots: noSlots,
+    validateProps: (props) => {
+      const issues = propsValidator(['brand'], {
+        description: isString,
+        copyright: isString,
+        background: isString,
+        textColor: isString,
+      })(props);
+      if (props.links !== undefined && (!Array.isArray(props.links) || props.links.some((link) => !link || typeof link !== 'object' || typeof (link as Record<string, unknown>).label !== 'string' || typeof (link as Record<string, unknown>).url !== 'string'))) {
+        issues.push('"links" must be an array of label/url objects.');
+      }
+      return issues;
+    },
+  }),
   Spacer: component({
     type: 'Spacer',
     version: 1,
