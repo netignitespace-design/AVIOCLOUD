@@ -25,7 +25,7 @@ const MAX_DEPTH = 60;
 const MAX_TEXT_VALUE = 2048;
 const MAX_DOCUMENT_BYTES = 80 * 1024;
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
-const RESERVED_IDS = new Set(['__proto__', 'prototype', 'constructor']);
+const RESERVED_IDS = new Set(['__proto__', 'prototype', 'constructor', 'toString', 'toLocaleString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf', 'propertyIsEnumerable', '__defineGetter__', '__defineSetter__', '__lookupGetter__', '__lookupSetter__']);
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -100,7 +100,7 @@ function validateNodeShape(value: unknown, key: string, path: string, issues: Av
     structurallyValid = false;
   } else {
     for (const [slotName, children] of Object.entries(value.slots)) {
-      if (!/^[a-z][a-zA-Z0-9_-]{0,63}$/.test(slotName)) {
+      if (!/^[a-z][a-zA-Z0-9_-]{0,63}$/.test(slotName) || RESERVED_IDS.has(slotName)) {
         addIssue(issues, 'invalid_slot_name', path + '.slots.' + slotName, 'Slot names must be stable identifiers.');
         structurallyValid = false;
       }
@@ -170,7 +170,7 @@ export function validateAvioPageDocument(
 
   const parentByChild = new Map<string, string>();
   for (const [nodeId, node] of Object.entries(nodes)) {
-    const definition = registry[node.type];
+    const definition = Object.prototype.hasOwnProperty.call(registry, node.type) ? registry[node.type] : undefined;
     if (!definition) {
       addIssue(issues, 'unknown_component', '$.nodes.' + nodeId + '.type', `Component "${node.type}" is not registered.`);
       continue;
