@@ -64,7 +64,7 @@ The following facts were confirmed against the repository tree and source at the
 | Contract test | `scripts/test-website-builder-contract.ts` | Replace Puck-specific assertions with native engine contracts; retain API/security checks |
 | Browser tests | `tests/e2e/website-studio.spec.ts` | Expand into native editor acceptance suite |
 | Architecture docs | `docs/website-builder-architecture-decision.md`, `docs/website-builder-persistence-and-publishing.md` | This programme supersedes the Puck-retention decision |
-| Current branch work | PR #84 tool rail and site parts; still open and unmerged | Do not merge as a Puck-based product direction; carry forward design requirements, not engine coupling |
+| Current branch work | PR #84 merged to main as `5c53e7b` after exact-head CI passed; production deployment remains on `416085d` | Treat rail and site-part UI as existing source work; do not deploy it automatically or extend Puck coupling |
 
 ### Existing capabilities worth retaining
 
@@ -1394,7 +1394,7 @@ These references are implementation guidance, not dependencies selected by defau
 ## 22. Immediate next actions
 
 1. Review this programme against the actual current main branch and existing PR #84.
-2. Keep PR #84 unmerged; its exact-head CI passed, but it is still Puck-coupled and is not the native engine.
+2. PR #84 is already merged to main; its exact-head CI passed, but it remains Puck-coupled and is not the native engine. Do not assume it is deployed.
 3. Complete the Phase 0 Puck dependency and document inventory.
 4. Create the native engine module boundary and canonical schema.
 5. Build the first vertical slice using synthetic documents.
@@ -1402,3 +1402,5 @@ These references are implementation guidance, not dependencies selected by defau
 7. Revisit the existing architecture decision and master tracker once this programme is accepted.
 
 **No production code, database schema, customer data, provider configuration or deployment is changed by this architecture plan.**
+
+**State note (26 November 2026):** PR #84 was merged to main as `5c53e7b2811028f4c7446b760c3fa56030db7b8f` after CI passed on `f27fd37663fb014ed3f1853216fb0e5c397ff930`. The verified production deployment remains READY from `416085de1e23a514c1b9a011512d1ee54b3f1fb3`; PR #84 has not been included in that deployment.
