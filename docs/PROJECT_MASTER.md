@@ -2398,8 +2398,8 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 **Architecture baseline:** [Native Builder Roadmap](avio-native-builder-engine-roadmap.md)  
 **Implementation PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/86  
 **Implementation branch:** `feat/avio-native-builder-engine-foundation`  
-**Current source head at this update:** `027290201f92f6bfd5ccfb2ceadb5348458e8976`  
-**Latest source CI:** #761 is validating this exact head; prior exact-head CI #759 passed all stages.  
+**Current source head at this update:** `a6b4a6c8b80a71ec827e7b73c5289b4b7dc9f330`  
+**Latest source CI:** #772 is validating this exact head; prior exact-head CI #759 passed all stages.  
 **Documentation checkpoint:** `a15ee4e4bcbea551982597c26e5d12000098ae67`; CI #754 passed on that documentation-updated revision.  
 **PR status:** Open, draft; not merged.
 
@@ -2436,6 +2436,8 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 11. AVIO page documents now store the asset ID and alt text, not the expiring signed preview URL; the editor resolves the current signed URL at render time and refuses stale URL fallback when an asset resolver is present.
 12. Expanded the component inspector for Section, Container, Spacer, Divider and Progress, including constrained numeric controls and colour pickers. Added Progress to the Add library.
 13. Added browser acceptance coverage for the new component-specific inspector controls.
+14. Added tablet/mobile workspace drawers: tool panels open from the compact rail, canvas selection opens the inspector, and a toolbar toggle controls inspector visibility.
+15. Added Video and Map to the Add library. Empty embed placeholders are permitted, while non-empty URLs remain restricted to secure YouTube/Vimeo and Google Maps embed hosts.
 
 ### CI and validation status
 
@@ -2446,7 +2448,9 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 - CI run #749 exposed a strict-mode test selector ambiguity and a test-order issue after deliberately creating unsaved global design changes. The colour-field selector was made exact and page deletion was moved before the intentional manifest-save failure.
 - **CI run #751 passed all stages on exact source head `252f201585200cd975e49b1173f2891545b32be8`**: TypeScript validation, full regression suite, browser smoke tests and production build.
 - **CI run #759 passed all stages on exact source head `85534ce7edf5dd25aa0868f9c0901f00ddca61bc`** after the private-asset signed URL change: TypeScript, full regression suite, browser smoke tests and production build.
-- CI run #761 is validating the expanded component inspector and its new browser acceptance test on source head `027290201f92f6bfd5ccfb2ceadb5348458e8976`; do not mark it passed until exact-head completion.
+- CI #761 failed only in browser smoke tests because two new native-lab tests did not initialise the required authenticated test mocks; TypeScript and regression tests passed. The test setup was corrected before CI #770.
+- CI #770 is validating the responsive workspace drawers, mobile inspector access and component-specific inspector browser coverage on the corrected test setup.
+- CI #772 is validating addable Video/Map placeholders with restricted embed URL validation and the new browser coverage.
 - The encrypted-backup workflow's validation-only job passed on the preceding branch update; the encrypted backup/isolated restore job was **skipped**. No backup or restore point was created. Backups remain paused under owner instruction.
 - No authenticated customer browser session, production data migration, production Storage change, customer repository provisioning, Cloudflare deployment, domain/DNS change, customer email, payment, secret or Vercel setting change was performed.
 
