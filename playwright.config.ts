@@ -23,6 +23,10 @@ export default defineConfig({
         timeout: 120_000,
         env: {
           ...process.env,
+          // Isolated, non-secret Supabase configuration used only by the local Playwright server.
+          // Tests seed a synthetic browser session and intercept every portal API request.
+          VITE_SUPABASE_URL: 'https://avio-playwright.supabase.co',
+          VITE_SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjQwMDAwMDAwMDB9.test-signature',
           PORT: '3000',
           DEFAULT_APP_PORT: '3000',
         },
