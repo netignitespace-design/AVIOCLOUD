@@ -103,6 +103,13 @@ const unsafeStyle = {
 };
 assert.ok(validateAvioPageDocument(unsafeStyle).issues.some((issue) => issue.code === 'unsafe_style_value'));
 
+const malformedNode = {
+  ...populated,
+  nodes: { ...populated.nodes, 'heading-1': { ...heading, slots: null } },
+};
+assert.doesNotThrow(() => validateAvioPageDocument(malformedNode), 'Malformed input must return validation issues rather than throw.');
+assert.equal(validateAvioPageDocument(malformedNode).valid, false);
+
 assert.ok(avioComponentRegistry.Heading.inlineEditableProps?.includes('text'));
 assert.ok(avioComponentRegistry.Button.inlineEditableProps?.includes('label'));
 assert.equal(avioComponentRegistry.Section.slots.content.accepts.includes('Heading'), true);
