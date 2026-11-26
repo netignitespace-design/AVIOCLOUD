@@ -17,10 +17,17 @@ type NativePanel = 'add' | 'layers' | 'pages' | 'site' | 'templates' | 'assets' 
 type NativeViewport = 'desktop' | 'tablet' | 'mobile';
 const EMPTY_ASSETS: AvioAsset[] = [];
 
+export type AvioNativePageOption = { id: string; title: string; slug: string; is_homepage?: boolean };
+
 export type AvioNativeEditorProps = {
   initialDocument?: AvioPageDocument;
   pageTitle?: string;
   siteName?: string;
+  pages?: AvioNativePageOption[];
+  currentPageId?: string;
+  onSelectPage?: (pageId: string) => void;
+  onCreatePage?: (title: string) => void | Promise<void>;
+  onExit?: () => void;
   initialSiteManifest?: AvioSiteManifest;
   onSave?: (document: AvioPageDocument, site: AvioSiteManifest) => Promise<void> | void;
   saving?: boolean;
@@ -103,6 +110,11 @@ export function AvioNativeEditor({
   initialSiteManifest,
   pageTitle = 'Home',
   siteName = 'My website',
+  pages = [],
+  currentPageId,
+  onSelectPage,
+  onCreatePage,
+  onExit,
   onSave,
   saving = false,
   saveStatus,
@@ -125,6 +137,7 @@ export function AvioNativeEditor({
   const [saveError, setSaveError] = React.useState('');
   const [savedSnapshot, setSavedSnapshot] = React.useState(() => JSON.stringify({ document, siteManifest }));
   const [sitePartKind, setSitePartKind] = React.useState<'header' | 'footer'>('header');
+  const [newPageTitle, setNewPageTitle] = React.useState('');
   const [templateCategory, setTemplateCategory] = React.useState<AvioTemplateCategory>('section');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
   const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
@@ -549,6 +562,7 @@ export function AvioNativeEditor({
     <section className="avio-native-editor" aria-label="AVIO Native Website Builder">
       <header className="avio-native-topbar">
         <div className="avio-native-brand">
+          {onExit && <button type="button" className="avio-native-exit" onClick={onExit} aria-label="Exit Website Studio" title="Exit Website Studio">←</button>}
           <span className="avio-native-mark">A</span>
           <div><strong>AVIO Website Studio</strong><small>{siteName} / {pageTitle}</small></div>
         </div>
@@ -593,7 +607,33 @@ export function AvioNativeEditor({
                 <NodeTree nodeId={document.rootNodeId} document={document} selectedId={selectedId} onSelect={setSelectedId} />
               </div>
             )}
-            {activePanel === 'pages' && <div className="avio-native-coming-soon"><strong>Page manager</strong><p>Multi-page navigation will connect here after the native editor foundation is complete.</p></div>}
+            {activePanel === 'pages' && (
+              <div className="avio-native-pages-panel">
+                <p className="avio-native-panel-copy">Manage the pages that make up this website. Changes are saved independently for each page.</p>
+                {onCreatePage && (
+                  <form className="avio-native-page-create" onSubmit={(event) => {
+                    event.preventDefault();
+                    const title = newPageTitle.trim();
+                    if (!title) return;
+                    void onCreatePage(title);
+                    setNewPageTitle('');
+                  }}>
+                    <input value={newPageTitle} onChange={(event) => setNewPageTitle(event.target.value)} placeholder="New page name" aria-label="New page name" maxLength={80} />
+                    <button type="submit" disabled={!newPageTitle.trim()}>＋</button>
+                  </form>
+                )}
+                <div className="avio-native-page-list">
+                  {pages.map((item) => (
+                    <button key={item.id} type="button" className={item.id === (currentPageId ?? document.pageId) ? 'is-active' : ''} onClick={() => onSelectPage?.(item.id)} disabled={!onSelectPage || item.id === (currentPageId ?? document.pageId)}>
+                      <span className="avio-native-page-icon">▤</span>
+                      <span className="avio-native-page-copy"><strong>{item.title}</strong><small>/{item.slug}</small></span>
+                      {item.is_homepage && <span className="avio-native-home-tag">HOME</span>}
+                    </button>
+                  ))}
+                  {pages.length === 0 && <div className="avio-native-coming-soon">No pages have been created yet.</div>}
+                </div>
+              </div>
+            )}
             {activePanel === 'site' && (
               <>
                 <p className="avio-native-panel-copy">These parts are shared across pages using this site manifest.</p>
