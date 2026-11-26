@@ -283,10 +283,29 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: 'Pages' }).click();
     await page.getByRole('button', { name: /Home/ }).click();
     await page.getByRole('button', { name: 'Add' }).click();
-    // Inspect the native Puck drawer markup to select its draggable item reliably.
-    const library = page.locator('.avio-puck-list');
-    await expect(page.getByText('Heading', { exact: true }).last()).toBeVisible();
-    console.log('Puck component drawer DOM:', (await library.innerHTML()).slice(0, 12000));
+    // Use the real Puck drawer item and pointer input; Playwright's dragTo helper
+    // does not reliably reproduce the pointer lifecycle used by Puck's DnD sensor.
+    const headingDrawerItem = page.locator('[data-testid="drawer-item:Heading"]');
+    const rootDropZone = page.frameLocator('iframe').locator('[data-puck-dropzone="root:default-zone"]');
+    await expect(headingDrawerItem).toBeVisible();
+    await expect(rootDropZone).toBeVisible();
+    const sourceBox = await headingDrawerItem.boundingBox();
+    const targetBox = await rootDropZone.boundingBox();
+    const previewBox = await page.locator('iframe').boundingBox();
+    expect(sourceBox).not.toBeNull();
+    expect(targetBox).not.toBeNull();
+    expect(previewBox).not.toBeNull();
+    const startX = sourceBox!.x + sourceBox!.width * 0.72;
+    const startY = sourceBox!.y + sourceBox!.height * 0.5;
+    const endX = targetBox!.x + targetBox!.width * 0.5;
+    const endY = Math.min(targetBox!.y + targetBox!.height - 24, previewBox!.y + previewBox!.height - 24);
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX + 8, startY + 4, { steps: 4 });
+    await page.mouse.move(endX, endY, { steps: 28 });
+    await page.mouse.up();
+    await expect(page.frameLocator('iframe').getByText('Your heading goes here', { exact: true })).toBeVisible();
+
     await page.getByRole('button', { name: 'Layers' }).click();
     await page.getByText('Hero section', { exact: true }).last().click();
     await expect(page.locator('.avio-inspector-heading h2')).toHaveText('Hero Section');
