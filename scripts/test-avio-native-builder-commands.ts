@@ -52,7 +52,7 @@ assert.equal(result.ok, true);
 if (!result.ok) throw new Error(result.error);
 document = result.document;
 assert.equal(document.nodes[copiedSection], undefined);
-assert.equal(document.nodes[copiedHeading], undefined);
+assert.ok(document.nodes[copiedHeading], 'The moved child must survive deletion of its former parent.');
 
 const atomic = applyAvioCommands(document, [
   { type: 'set-meta', nodeId: 'section-a', patch: { locked: true } },
