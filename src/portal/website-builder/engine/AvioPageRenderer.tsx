@@ -223,7 +223,12 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     case 'Image': {
       const assetId = stringProp(node, 'assetId');
       const resolved = assetId ? resolveAsset?.(assetId) : undefined;
-      const src = safeUrl(node.props.src) ?? safeUrl(resolved);
+      // A fresh private-bucket URL from the asset library takes precedence
+      // over any URL left in an older document. When an asset ID is present
+      // and a resolver is supplied, never fall back to an expired signed URL.
+      const src = assetId && resolveAsset
+        ? safeUrl(resolved)
+        : safeUrl(node.props.src) ?? safeUrl(resolved);
       if (!src) return <div {...common} className="avio-native-image-placeholder" role="img" aria-label={stringProp(node, 'alt', 'Image placeholder')}>Choose an image</div>;
       const alt = stringProp(node, 'alt');
       const caption = stringProp(node, 'caption');
