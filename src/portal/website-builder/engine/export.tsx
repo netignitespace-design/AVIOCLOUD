@@ -16,6 +16,8 @@ export type AvioExportPage = {
 
 export type AvioSiteExportOptions = {
   generatedAt?: string;
+  /** Resolve asset IDs to durable public URLs for the target deployment. Never pass expiring editor preview URLs. */
+  resolveAsset?: (assetId: string) => string | undefined;
 };
 
 export type AvioSiteExport = {
@@ -54,7 +56,7 @@ function safeCanonicalBase(value: unknown) {
   return trimmed;
 }
 
-function renderPage(page: AvioExportPage, site: AvioSiteManifest, canonicalBase?: string) {
+function renderPage(page: AvioExportPage, site: AvioSiteManifest, canonicalBase?: string, resolveAsset?: (assetId: string) => string | undefined) {
   const title = typeof page.document.settings?.title === 'string' && page.document.settings.title.trim()
     ? page.document.settings.title.trim()
     : page.title;
@@ -74,7 +76,7 @@ function renderPage(page: AvioExportPage, site: AvioSiteManifest, canonicalBase?
     description ? '<meta property="og:description" content="' + escapeHtml(description) + '">' : '',
   ].join('');
   const body = renderToStaticMarkup(
-    <AvioSiteRenderer page={page.document} site={site} interactive={false} />,
+    <AvioSiteRenderer page={page.document} site={site} interactive={false} resolveAsset={resolveAsset} />,
   );
   return '<!doctype html><html lang="' + escapeHtml(language) + '"><head>' +
     '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' + AVIO_PUBLISHED_STYLES + '</style>' +
@@ -120,7 +122,7 @@ export function exportAvioSite(
   for (const page of ordered) {
     const isHomepage = page.id === homepage.id;
     const targetPath = isHomepage ? 'index.html' : page.slug + '/index.html';
-    files[targetPath] = renderPage({ ...page, isHomepage }, site, canonicalBase);
+    files[targetPath] = renderPage({ ...page, isHomepage }, site, canonicalBase, options.resolveAsset);
   }
 
   files['404.html'] = '<!doctype html><html lang="' + escapeHtml(safeLanguage(site.settings.language)) + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found</title></head><body><main><h1>Page not found</h1><p>The page you are looking for could not be found.</p><a href="/">Return home</a></main></body></html>';
