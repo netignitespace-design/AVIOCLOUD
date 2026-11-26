@@ -82,6 +82,8 @@ function cssValue(value: string | number): string {
 
 export function createAvioThemeCssVariables(theme?: Partial<AvioSiteTheme> | null): Record<string, string> {
   const resolved = mergeAvioSiteTheme(theme);
+  const validation = validateAvioSiteTheme(resolved);
+  if (!validation.valid) throw new Error('Invalid AVIO site theme: ' + validation.issues.join(' '));
   const variables: Record<string, string> = {};
   for (const [key, value] of Object.entries(resolved.colors)) variables['--avio-color-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = cssValue(value);
   for (const [key, value] of Object.entries(resolved.typography)) variables['--avio-font-' + key] = cssValue(value);
