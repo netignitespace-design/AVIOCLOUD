@@ -152,6 +152,7 @@ async function installWebsiteStudioMocks(page: Page) {
     },
   ];
   const requests: Array<{ method: string; path: string; body?: any }> = [];
+  let forceConflictForPageId: string | null = null;
 
   await page.route('**/api/portal/**', async (route) => {
     const request = route.request();
@@ -219,6 +220,10 @@ async function installWebsiteStudioMocks(page: Page) {
     if (pageMatch && method === 'PUT') {
       const found = pages.find((item) => item.id === pageMatch[1]);
       if (!found) return jsonResponse(route, 404, { success: false, error: 'Page not found' });
+      if (forceConflictForPageId === pageMatch[1]) {
+        forceConflictForPageId = null;
+        return jsonResponse(route, 409, { success: false, error: 'Revision conflict in mock API' });
+      }
       if (body.expectedRevision !== found.revision) {
         return jsonResponse(route, 409, { success: false, error: 'Revision conflict in mock API' });
       }
@@ -271,7 +276,7 @@ async function installWebsiteStudioMocks(page: Page) {
     return route.continue();
   });
 
-  return { requests };
+  return { requests, forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; } };
 }
 
 test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
@@ -506,6 +511,29 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 
 });
 
+
+test('native page save keeps edits unsaved when another session wins the revision race', async ({ page }) => {
+  const { requests, forceNextPageSaveConflict } = await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  await expect(page.getByRole('heading', { name: 'A better space for your business.', exact: true })).toBeVisible();
+
+  const heading = page.getByRole('heading', { name: 'A better space for your business.', exact: true });
+  await heading.dblclick();
+  const editor = page.locator('.avio-native-inline-editor');
+  await expect(editor).toBeVisible();
+  await editor.fill('An edit from a stale session');
+  await editor.press('Enter');
+
+  forceNextPageSaveConflict(ids.home);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Revision conflict in mock API');
+  await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible();
+  expect(requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toHaveLength(1);
+
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await expect(page.getByText('Version 1', { exact: true })).toBeVisible();
+  await expect(page.getByText('Version 2', { exact: true })).toHaveCount(0);
+});
 
 test('native workspace keeps tool panels and inspector reachable on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
