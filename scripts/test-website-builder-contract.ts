@@ -76,20 +76,19 @@ console.log('Website builder contract checks passed.');
 
 // Site manifest and media storage schema extensions are deferred until separately approved.
 // Runtime routes remain fail-closed when those extensions are not installed.
-assert.match(routes, /router\\.put\\('\/website-builder\/sites\/:siteId\/manifest'/);
-assert.match(routes, /validateAvioSiteManifest\\(manifest\\)/);
-assert.match(routes, /save_website_site_manifest/);
-assert.match(routes, /storage is not installed or is out of date/i);
-assert.match(nativeStudio, /importLegacyPuckPage/, 'Native Studio imports legacy page data through a compatibility adapter.');
-assert.match(nativeStudio, /AvioNativeEditor/, 'The native route uses the AVIO-owned editor.');
-assert.doesNotMatch(nativeStudio, /@puckeditor\\/core|from ['"]\\.\\/websitePuckConfig/, 'The native Studio route must not import Puck.');
-assert.match(portalApp, /PortalWebsiteStudioNativeBeta/, 'The primary Website Studio route must load the native editor.');
-assert.match(portalApp, /studio-legacy/, 'The old editor remains isolated on a separate legacy route.');
-
-assert.match(routes, /router\\.get\\('\/website-builder\/sites\/:siteId\/assets'/);
-assert.match(routes, /router\\.post\\('\/website-builder\/sites\/:siteId\/assets\/upload-url'/);
-assert.match(routes, /createSignedUploadUrl/);
-assert.match(routes, /getPublicUrl/);
-assert.match(routes, /router\\.delete\\('\/website-builder\/sites\/:siteId\/assets\/:assetId'/);
-assert.match(nativeStudio, /uploadToSignedUrl/);
-assert.match(nativeStudio, /onUploadAsset=\\{uploadAsset\\}/);
+assert.ok(routes.includes("router.put('/website-builder/sites/:siteId/manifest'"));
+assert.ok(routes.includes('validateAvioSiteManifest(manifest)'));
+assert.ok(routes.includes('save_website_site_manifest'));
+assert.ok(routes.includes('storage is not installed or is out of date'));
+assert.ok(nativeStudio.includes('importLegacyPuckPage'));
+assert.ok(nativeStudio.includes('AvioNativeEditor'));
+assert.ok(!nativeStudio.includes('@puckeditor/core') && !nativeStudio.includes('websitePuckConfig'));
+assert.ok(portalApp.includes('PortalWebsiteStudioNativeBeta'));
+assert.ok(portalApp.includes('studio-legacy'));
+assert.ok(routes.includes("router.get('/website-builder/sites/:siteId/assets'"));
+assert.ok(routes.includes("router.post('/website-builder/sites/:siteId/assets/upload-url'"));
+assert.ok(routes.includes('createSignedUploadUrl'));
+assert.ok(routes.includes('getPublicUrl'));
+assert.ok(routes.includes("router.delete('/website-builder/sites/:siteId/assets/:assetId'"));
+assert.ok(nativeStudio.includes('uploadToSignedUrl'));
+assert.ok(nativeStudio.includes('onUploadAsset={uploadAsset}'));
