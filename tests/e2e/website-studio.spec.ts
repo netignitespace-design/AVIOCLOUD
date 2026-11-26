@@ -502,6 +502,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 
 test('native workspace keeps tool panels and inspector reachable on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
   await expect(page.locator('.avio-native-editor')).toBeVisible();
 
@@ -523,6 +524,7 @@ test('native workspace keeps tool panels and inspector reachable on mobile', asy
 });
 
 test('native inspector exposes editable properties for layout and content components', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
   await expect(page.locator('.avio-native-editor')).toBeVisible();
 
