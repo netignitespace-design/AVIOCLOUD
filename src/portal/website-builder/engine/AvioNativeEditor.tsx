@@ -14,12 +14,13 @@ import { validateAvioAsset, validateAvioAssetFile } from './assets';
 import { validateAvioSiteTheme } from './theme';
 import './native-editor.css';
 
-type NativePanel = 'add' | 'layers' | 'pages' | 'site' | 'templates' | 'assets' | 'design';
+type NativePanel = 'add' | 'layers' | 'pages' | 'history' | 'site' | 'templates' | 'assets' | 'design';
 type NativeViewport = 'desktop' | 'tablet' | 'mobile';
 const EMPTY_ASSETS: AvioAsset[] = [];
 const EMPTY_PAGES: AvioNativePageOption[] = [];
 
 export type AvioNativePageOption = { id: string; title: string; slug: string; is_homepage?: boolean };
+export type AvioNativeRevisionOption = { id: string; revision: number; change_note?: string | null; created_at?: string; created_by?: string | null };
 
 export type AvioNativeEditorProps = {
   initialDocument?: AvioPageDocument;
@@ -30,6 +31,8 @@ export type AvioNativeEditorProps = {
   onSelectPage?: (pageId: string) => void;
   onCreatePage?: (title: string) => void | Promise<void>;
   onDeletePage?: (pageId: string) => void | Promise<void>;
+  onLoadHistory?: () => Promise<AvioNativeRevisionOption[]>;
+  onRestoreRevision?: (revision: number) => Promise<AvioPageDocument>;
   onDocumentChange?: (document: AvioPageDocument, site: AvioSiteManifest) => void;
   externalDirty?: boolean;
   onExit?: () => void;
@@ -131,6 +134,8 @@ export function AvioNativeEditor({
   onSelectPage,
   onCreatePage,
   onDeletePage,
+  onLoadHistory,
+  onRestoreRevision,
   onDocumentChange,
   externalDirty = false,
   onExit,
@@ -173,6 +178,9 @@ export function AvioNativeEditor({
   const inlineEditRef = React.useRef<{ nodeId: string; property: string; value: string } | null>(null);
   const clipboardRef = React.useRef<{ rootId: string; nodes: Record<string, AvioNode> } | null>(null);
   const [hasClipboard, setHasClipboard] = React.useState(false);
+  const [historyItems, setHistoryItems] = React.useState<AvioNativeRevisionOption[]>([]);
+  const [historyLoading, setHistoryLoading] = React.useState(false);
+  const [restoringRevision, setRestoringRevision] = React.useState<number | null>(null);
 
   React.useEffect(() => { setAssetLibrary(assets); }, [assets]);
 
@@ -259,6 +267,47 @@ export function AvioNativeEditor({
       setStatus('All changes saved');
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Unable to save this page.');
+    }
+  };
+
+  const refreshHistory = React.useCallback(async () => {
+    if (!onLoadHistory) return;
+    setHistoryLoading(true);
+    setSaveError('');
+    try {
+      setHistoryItems(await onLoadHistory());
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Unable to load revision history.');
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [onLoadHistory]);
+
+  React.useEffect(() => {
+    if (activePanel === 'history') void refreshHistory();
+  }, [activePanel, refreshHistory]);
+
+  const restoreRevision = async (revision: number) => {
+    if (!onRestoreRevision || saving || restoringRevision !== null) return;
+    if (isDirty) {
+      setSaveError('Save your current changes before restoring an earlier version.');
+      return;
+    }
+    if (typeof window !== 'undefined' && !window.confirm('Restore version ' + revision + '? Your current saved version will remain in history.')) return;
+    setRestoringRevision(revision);
+    setSaveError('');
+    try {
+      const restoredDocument = await onRestoreRevision(revision);
+      historyRef.current!.replaceDocument(restoredDocument);
+      setDocument(restoredDocument);
+      setSelectedId(restoredDocument.rootNodeId);
+      setSavedSnapshot(JSON.stringify({ document: restoredDocument, siteManifest }));
+      setStatus('Restored version ' + revision);
+      if (onLoadHistory) setHistoryItems(await onLoadHistory());
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Unable to restore this version.');
+    } finally {
+      setRestoringRevision(null);
     }
   };
 
@@ -845,12 +894,13 @@ export function AvioNativeEditor({
               ['add', '＋', 'Add'],
               ['layers', '▱', 'Layers'],
               ['pages', '▤', 'Pages'],
+              ['history', '◷', 'History'],
               ['site', '▥', 'Site parts'],
               ['templates', '▦', 'Templates'],
               ['assets', '▧', 'Assets'],
               ['design', '◈', 'Design'],
             ] as const).map(([id, icon, label]) => (
-              <button key={id} type="button" className={activePanel === id ? 'is-active' : ''} onClick={() => { setActivePanel(id); setPanelOpen(true); setInspectorOpen(false); }} aria-label={label} title={label} disabled={Boolean(globalPartEditingKind) && ['add', 'pages', 'site', 'templates', 'assets'].includes(id)}>{icon}</button>
+              <button key={id} type="button" className={activePanel === id ? 'is-active' : ''} onClick={() => { setActivePanel(id); setPanelOpen(true); setInspectorOpen(false); }} aria-label={label} title={label} disabled={Boolean(globalPartEditingKind) && ['add', 'pages', 'history', 'site', 'templates', 'assets'].includes(id)}>{icon}</button>
             ))}
           </nav>
           <div className="avio-native-panel-content">
@@ -899,6 +949,25 @@ export function AvioNativeEditor({
                   ))}
                   {pages.length === 0 && <div className="avio-native-coming-soon">No pages have been created yet.</div>}
                 </div>
+              </div>
+            )}
+
+            {activePanel === 'history' && (
+              <div className="avio-native-history-panel">
+                <p className="avio-native-panel-copy">Saved page versions are kept separately from your current editing session. Restore an earlier version without deleting the newer history.</p>
+                <button type="button" className="avio-native-history-refresh" onClick={() => void refreshHistory()} disabled={!onLoadHistory || historyLoading || restoringRevision !== null}>{historyLoading ? 'Refreshing…' : 'Refresh history'}</button>
+                {isDirty && <p className="avio-native-history-warning">Save your current changes before restoring a version.</p>}
+                {historyItems.map((item) => (
+                  <article key={item.id} className="avio-native-history-item">
+                    <div>
+                      <strong>Version {item.revision}</strong>
+                      <small>{item.change_note || 'Saved page version'}</small>
+                      {item.created_at && <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time>}
+                    </div>
+                    <button type="button" onClick={() => void restoreRevision(item.revision)} disabled={!onRestoreRevision || isDirty || saving || restoringRevision !== null}>{restoringRevision === item.revision ? 'Restoring…' : 'Restore version ' + item.revision}</button>
+                  </article>
+                ))}
+                {!historyLoading && historyItems.length === 0 && <div className="avio-native-coming-soon">{onLoadHistory ? 'No saved revisions were found.' : 'Revision history is unavailable in this preview.'}</div>}
               </div>
             )}
             {activePanel === 'site' && (
