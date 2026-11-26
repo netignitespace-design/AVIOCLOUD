@@ -1,0 +1,302 @@
+import React from 'react';
+import { useRouter } from '../../router/RouterContext';
+import { PortalLoadingScreen } from '../../components/portal-ui';
+import { supabase } from '../../lib/supabase';
+import { AvioNativeEditor } from '../website-builder/engine/AvioNativeEditor';
+import { createEmptyAvioSiteManifest, validateAvioSiteManifest } from '../website-builder/engine/site';
+import { createEmptyAvioPageDocument, validateAvioPageDocument } from '../website-builder/engine/document';
+import { importLegacyPuckPage } from '../website-builder/engine/legacyImport';
+import type { AvioPageDocument, AvioSiteManifest } from '../website-builder/engine/types';
+
+type SiteRecord = {
+  id: string;
+  name: string;
+  manifest?: unknown;
+  manifest_revision?: number;
+};
+
+type PageRecord = {
+  id: string;
+  site_id: string;
+  slug: string;
+  title: string;
+  is_homepage?: boolean;
+  sort_order?: number;
+  revision: number;
+  draft_data: unknown;
+};
+
+const EMPTY_LEGACY_PAGE = { root: { props: {} }, content: [] };
+
+function makeId() {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : 'avio-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+async function websiteBuilderRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (!supabase) throw new Error('Your AVIO account connection is unavailable. Please sign in again.');
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session?.access_token) throw new Error('Your session has expired. Sign in again to continue.');
+  const response = await fetch('/api/portal' + path, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + data.session.access_token,
+      ...(options.headers || {}),
+    },
+  });
+  const result = await response.json();
+  if (!response.ok || !result?.success) throw new Error(result?.error || 'Website Studio request failed.');
+  return result as T;
+}
+
+function toNativeDocument(data: unknown, pageId: string): AvioPageDocument {
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    const record = data as Record<string, unknown>;
+    if (record.schemaVersion === 1 && typeof record.rootNodeId === 'string' && record.nodes && typeof record.nodes === 'object') {
+      const candidate = { ...record, pageId } as AvioPageDocument;
+      const validation = validateAvioPageDocument(candidate);
+      if (!validation.valid) throw new Error('This saved native page is invalid: ' + validation.issues.map((item) => item.message).join(' '));
+      return candidate;
+    }
+  }
+  return importLegacyPuckPage(data, pageId, makeId).document;
+}
+
+function toNativeManifest(site: SiteRecord, pageId: string): AvioSiteManifest {
+  const stored = site.manifest;
+  if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+    const validation = validateAvioSiteManifest(stored);
+    if (validation.valid && (stored as AvioSiteManifest).siteId === site.id) return stored as AvioSiteManifest;
+    if (Object.keys(stored as Record<string, unknown>).length > 0) {
+      throw new Error('The saved site design is invalid. Contact AVIO support before editing this website.');
+    }
+  }
+  return createEmptyAvioSiteManifest(site.id, pageId);
+}
+
+export function PortalWebsiteStudioNativeBeta() {
+  const { navigate } = useRouter();
+  const [loading, setLoading] = React.useState(true);
+  const [saving, setSaving] = React.useState(false);
+  const [site, setSite] = React.useState<SiteRecord | null>(null);
+  const [pages, setPages] = React.useState<PageRecord[]>([]);
+  const [page, setPage] = React.useState<PageRecord | null>(null);
+  const [document, setDocument] = React.useState<AvioPageDocument | null>(null);
+  const [manifest, setManifest] = React.useState<AvioSiteManifest | null>(null);
+  const [manifestBaseline, setManifestBaseline] = React.useState<string>('');
+  const [hasChanges, setHasChanges] = React.useState(false);
+  const [errorMessage, setErrorMessage] = React.useState('');
+  const [saveMessage, setSaveMessage] = React.useState('Loading native editor');
+
+  const installPage = React.useCallback((nextPage: PageRecord, nextSite: SiteRecord) => {
+    const nextDocument = toNativeDocument(nextPage.draft_data, nextPage.id);
+    const nextManifest = toNativeManifest(nextSite, nextPage.id);
+    setPage(nextPage);
+    setDocument(nextDocument);
+    setManifest(nextManifest);
+    setManifestBaseline(JSON.stringify(nextManifest));
+    setHasChanges(false);
+    setErrorMessage('');
+    setSaveMessage('All changes saved');
+  }, []);
+
+  React.useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const result = await websiteBuilderRequest<{ sites: SiteRecord[] }>('/website-builder/sites');
+        if (!active) return;
+        const selectedSite = result.sites?.[0] ?? null;
+        if (!selectedSite) {
+          setSite(null);
+          setSaveMessage('No website has been created yet');
+          return;
+        }
+        setSite(selectedSite);
+        const pagesResult = await websiteBuilderRequest<{ pages: PageRecord[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
+        if (!active) return;
+        const loadedPages = pagesResult.pages || [];
+        setPages(loadedPages);
+        let selectedPage = loadedPages.find((item) => item.is_homepage) ?? loadedPages[0] ?? null;
+        if (!selectedPage) {
+          const created = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/sites/' + selectedSite.id + '/pages', {
+            method: 'POST',
+            body: JSON.stringify({ title: 'Home', slug: 'home', data: EMPTY_LEGACY_PAGE }),
+          });
+          selectedPage = created.page;
+          setPages([created.page]);
+        } else {
+          const loaded = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + selectedPage.id);
+          selectedPage = loaded.page;
+        }
+        if (!active) return;
+        installPage(selectedPage, selectedSite);
+      } catch (error) {
+        if (active) {
+          setErrorMessage(error instanceof Error ? error.message : 'Unable to load the native Website Studio.');
+          setSaveMessage('Connection issue');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
+    return () => { active = false; };
+  }, [installPage]);
+
+  const createWebsite = async () => {
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      const created = await websiteBuilderRequest<{ site: SiteRecord; page: PageRecord }>('/website-builder/sites', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'My Website', homepageData: EMPTY_LEGACY_PAGE }),
+      });
+      const nativeDocument = toNativeDocument(created.page.draft_data, created.page.id);
+      const saved = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + created.page.id, {
+        method: 'PUT',
+        body: JSON.stringify({
+          expectedRevision: created.page.revision,
+          data: nativeDocument,
+          changeNote: 'Initial AVIO-native page',
+        }),
+      });
+      setSite(created.site);
+      setPages([saved.page]);
+      installPage(saved.page, created.site);
+      setSaveMessage('Native website workspace created');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to create your website.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const selectPage = async (pageId: string) => {
+    if (hasChanges || saving || !site || pageId === page?.id) {
+      if (hasChanges) setErrorMessage('Save your current page before switching to another page.');
+      return;
+    }
+    setErrorMessage('');
+    try {
+      const result = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + pageId);
+      installPage(result.page, site);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to open this page.');
+    }
+  };
+
+  const createPage = async (title: string) => {
+    if (!site || hasChanges || saving) {
+      if (hasChanges) setErrorMessage('Save your current page before creating another page.');
+      return;
+    }
+    const baseSlug = title.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!baseSlug) return;
+    let slug = baseSlug;
+    let suffix = 2;
+    while (pages.some((item) => item.slug === slug)) slug = baseSlug + '-' + suffix++;
+    setErrorMessage('');
+    setSaving(true);
+    try {
+      const created = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/sites/' + site.id + '/pages', {
+        method: 'POST',
+        body: JSON.stringify({ title: title.trim(), slug, data: EMPTY_LEGACY_PAGE, sortOrder: pages.length }),
+      });
+      const nativeDocument = toNativeDocument(created.page.draft_data, created.page.id);
+      const saved = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + created.page.id, {
+        method: 'PUT',
+        body: JSON.stringify({
+          expectedRevision: created.page.revision,
+          data: nativeDocument,
+          changeNote: 'Created AVIO-native page',
+        }),
+      });
+      setPages((current) => [...current, saved.page]);
+      installPage(saved.page, site);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to create this page.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveWorkspace = async (nextDocument: AvioPageDocument, nextManifest: AvioSiteManifest) => {
+    if (!site || !page) throw new Error('The website or page is no longer selected.');
+    const documentValidation = validateAvioPageDocument(nextDocument);
+    if (!documentValidation.valid) throw new Error(documentValidation.issues.map((item) => item.message).join(' '));
+    const manifestValidation = validateAvioSiteManifest(nextManifest);
+    if (!manifestValidation.valid) throw new Error(manifestValidation.issues.map((item) => item.message).join(' '));
+
+    let latestPage = page;
+    if (JSON.stringify(latestPage.draft_data) !== JSON.stringify(nextDocument)) {
+      const saved = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + latestPage.id, {
+        method: 'PUT',
+        body: JSON.stringify({
+          expectedRevision: latestPage.revision,
+          data: nextDocument,
+          changeNote: 'Saved from AVIO Native Website Studio',
+        }),
+      });
+      latestPage = saved.page;
+      setPage(saved.page);
+      setPages((current) => current.map((item) => item.id === saved.page.id ? saved.page : item));
+    }
+
+    if (JSON.stringify(nextManifest) !== manifestBaseline) {
+      const saved = await websiteBuilderRequest<{ site: SiteRecord }>('/website-builder/sites/' + site.id + '/manifest', {
+        method: 'PUT',
+        body: JSON.stringify({
+          expectedRevision: site.manifest_revision ?? 0,
+          manifest: nextManifest,
+          changeNote: 'Updated global site design',
+        }),
+      });
+      setSite(saved.site);
+      setManifestBaseline(JSON.stringify(saved.site.manifest));
+    }
+    setSaveMessage('All changes saved');
+  };
+
+  const handleDirtyChange = React.useCallback((dirty: boolean) => setHasChanges(dirty), []);
+
+  if (loading) return <PortalLoadingScreen />;
+
+  if (!site || !page || !document || !manifest) {
+    return (
+      <section className="avio-native-editor-setup">
+        <div className="avio-native-editor-setup__header">
+          <button type="button" onClick={() => navigate('/portal/website/platform')}>← Back to websites</button>
+          <div><strong>AVIO Website Studio</strong><span>Native editor beta</span></div>
+        </div>
+        <div className="avio-native-editor-setup__content">
+          <div className="avio-native-editor-setup__icon">A</div>
+          <h1>Create your website workspace</h1>
+          <p>Start with a clean AVIO-native page. Your existing client website data will not be changed until you save.</p>
+          {errorMessage && <p role="alert">{errorMessage}</p>}
+          <button type="button" onClick={() => void createWebsite()} disabled={saving}>{saving ? 'Creating…' : 'Create website'}</button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <AvioNativeEditor
+      initialDocument={document}
+      initialSiteManifest={manifest}
+      pageTitle={page.title}
+      siteName={site.name}
+      pages={pages}
+      currentPageId={page.id}
+      onSelectPage={(pageId) => void selectPage(pageId)}
+      onCreatePage={createPage}
+      onExit={() => navigate('/portal/website/platform')}
+      onDirtyChange={handleDirtyChange}
+      onSave={saveWorkspace}
+      saving={saving}
+      saveStatus={saveMessage}
+    />
+  );
+}
