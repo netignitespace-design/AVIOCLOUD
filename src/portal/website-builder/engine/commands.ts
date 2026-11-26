@@ -45,6 +45,12 @@ export class AvioCommandError extends Error {
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
+function assertSafePathSegment(segment: string) {
+  if (!/^[a-zA-Z0-9_-]{1,80}$/.test(segment) || ['__proto__', 'prototype', 'constructor'].includes(segment)) {
+    throw new AvioCommandError('Property path contains an invalid segment.', 'invalid_prop_path');
+  }
+}
+
 function requireNode(document: AvioPageDocument, nodeId: string): AvioNode {
   const node = document.nodes[nodeId];
   if (!node) throw new AvioCommandError(`Node "${nodeId}" does not exist.`, 'node_not_found');
@@ -119,15 +125,17 @@ function setPath(target: JsonObject, path: string[], value: JsonValue): JsonObje
   const next = clone(target);
   let cursor: Record<string, JsonValue> = next;
   for (const segment of path.slice(0, -1)) {
-    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(segment)) throw new AvioCommandError('Property path contains an invalid segment.', 'invalid_prop_path');
+    assertSafePathSegment(segment);
     const current = cursor[segment];
-    if (current === null || typeof current !== 'object' || Array.isArray(current)) {
+    if (current === undefined) {
       cursor[segment] = {};
+    } else if (current === null || typeof current !== 'object' || Array.isArray(current)) {
+      throw new AvioCommandError('The property path crosses a non-object value.', 'invalid_prop_path');
     }
     cursor = cursor[segment] as Record<string, JsonValue>;
   }
   const last = path[path.length - 1];
-  if (!/^[a-zA-Z0-9_-]{1,80}$/.test(last)) throw new AvioCommandError('Property path contains an invalid segment.', 'invalid_prop_path');
+  assertSafePathSegment(last);
   cursor[last] = clone(value);
   return next;
 }
@@ -304,19 +312,30 @@ function applyOne(
       if (command.path.length === 0) throw new AvioCommandError('A property path cannot be empty.', 'invalid_prop_path');
       const nextProps = clone(node.props);
       let cursor: Record<string, JsonValue> = nextProps;
+      const ancestors: Array<{ parent: Record<string, JsonValue>; key: string }> = [];
       for (const segment of command.path.slice(0, -1)) {
-        if (!/^[a-zA-Z0-9_-]{1,80}$/.test(segment)) throw new AvioCommandError('Property path contains an invalid segment.', 'invalid_prop_path');
+        assertSafePathSegment(segment);
         const current = cursor[segment];
         if (current === null || typeof current !== 'object' || Array.isArray(current)) {
           throw new AvioCommandError('The property path does not exist.', 'unknown_prop');
         }
+        ancestors.push({ parent: cursor, key: segment });
         cursor = current as Record<string, JsonValue>;
       }
       const last = command.path[command.path.length - 1];
-      if (!/^[a-zA-Z0-9_-]{1,80}$/.test(last)) throw new AvioCommandError('Property path contains an invalid segment.', 'invalid_prop_path');
+      assertSafePathSegment(last);
       if (!(last in cursor)) throw new AvioCommandError('The property does not exist.', 'unknown_prop');
       const previous = clone(cursor[last]);
       delete cursor[last];
+      for (let index = ancestors.length - 1; index >= 0; index -= 1) {
+        const ancestor = ancestors[index];
+        const value = ancestor.parent[ancestor.key];
+        if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0) {
+          delete ancestor.parent[ancestor.key];
+        } else {
+          break;
+        }
+      }
       return {
         document: { ...document, nodes: { ...document.nodes, [node.id]: { ...node, props: nextProps } } },
         inverse: { type: 'set-prop', nodeId: node.id, path: [...command.path], value: previous },
