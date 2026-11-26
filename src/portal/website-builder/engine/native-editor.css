@@ -120,3 +120,37 @@
 .avio-native-layer-toggle{flex:0 0 24px;width:24px;height:26px;border:0;border-radius:5px;background:transparent;color:#8290a2;font-size:12px;cursor:pointer}
 .avio-native-layer-toggle:hover{background:#edf2f7;color:#26364b}
 .avio-native-layer-row.is-selected .avio-native-layer-toggle{color:#476b9b}
+
+
+.avio-native-style-control {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.avio-native-style-control .avio-native-field {
+  flex: 1;
+  min-width: 0;
+}
+.avio-native-reset-style {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: #2878ff;
+  font: inherit;
+  font-size: 12px;
+  padding: 0 2px 10px;
+  cursor: pointer;
+}
+.avio-native-inherited-style {
+  flex: 0 0 auto;
+  color: var(--avio-muted, #718096);
+  font-size: 11px;
+  padding: 0 2px 11px;
+  white-space: nowrap;
+}
+.avio-native-inherited-help {
+  color: var(--avio-muted, #718096);
+  font-size: 12px;
+  line-height: 1.45;
+  margin: -4px 0 10px;
+}
