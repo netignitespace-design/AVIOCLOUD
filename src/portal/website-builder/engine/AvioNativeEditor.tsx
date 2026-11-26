@@ -219,8 +219,14 @@ export function AvioNativeEditor({
   }, []);
 
   const undo = () => {
+    const selectedParent = selectedId
+      ? Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedId)))
+      : undefined;
     const next = historyRef.current!.undo();
     setDocument(next.document);
+    if (selectedId && !next.document.nodes[selectedId]) {
+      setSelectedId(selectedParent?.id ?? next.document.rootNodeId);
+    }
     setStatus('Unsaved changes');
     setSaveError('');
   };
