@@ -149,7 +149,7 @@ export class GitHubWebsiteRepository {
     const entries = Object.entries(input.files).map(([path, file]) => {
       const safePath = safeRepoPath(path);
       const bytes = fileBytes(file);
-      if (bytes.byteLength > 100 * 1024 * 1024) throw new Error('A website export file exceeds GitHub's supported blob size.');
+      if (bytes.byteLength > 100 * 1024 * 1024) throw new Error('A website export file exceeds GitHub’s supported blob size.');
       return { path: safePath, bytes };
     });
     if (entries.length === 0) throw new Error('A website export cannot be empty.');
