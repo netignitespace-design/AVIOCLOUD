@@ -45,7 +45,7 @@ assert.match(studio, /const appStateData = usePuck\(\(state\) => state\.appState
 assert.match(studio, /previousHistoryIndex\.current = historyIndex;\s*onSyncEditorHistory\(\{ data: appStateData, histories: history\.histories, index: historyIndex \}\)/, 'Undo and redo must sync the complete Puck history state');
 assert.match(studio, /initialHistory=\{editorInitialHistory \|\| undefined\}/, 'History navigation must rehydrate the editor from the preserved history stack');
 assert.match(studio, /appendData: false/, 'History rehydration must not append a duplicate state');
-assert.match(studio, /<Puck\.Preview id="avio-website-preview" \/>/, 'The preview must remain mounted with a stable iframe identifier while Puck owns undo and redo history');
+assert.match(studio, /<Puck\.Preview id="avio-website-preview" \/>/, 'The preview must remain mounted with a stable wrapper identifier while Puck owns undo and redo history');
 assert.match(studio, /transform: `scale\(\$\{zoom\}\)`/, 'Canvas zoom must use CSS transforms so Puck drag-and-drop coordinates remain consistent');
 
 console.log('Website Studio persistence/security contract checks passed.');
