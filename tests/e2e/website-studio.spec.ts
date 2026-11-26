@@ -340,18 +340,16 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     const reorderedIds = await outlineRows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-puck-layer-tree-id')));
     expect(reorderedIds[0]).toMatch(/^Heading-/);
     expect(reorderedIds[1]).toBe('hero-home');
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect.poll(async () => outlineRows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-puck-layer-tree-id'))))
-      .toEqual(['hero-home', expect.stringMatching(/^Heading-/)]);
-    await page.getByRole('button', { name: 'Redo' }).click();
-    await expect.poll(async () => outlineRows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-puck-layer-tree-id'))))
-      .toEqual([expect.stringMatching(/^Heading-/), 'hero-home']);
     await page.getByText('Hero section', { exact: true }).last().click();
     await expect(page.locator('.avio-inspector-heading h2')).toHaveText('Hero Section');
     await page.locator('.avio-fields').getByRole('button', { name: 'Content' }).click();
     const headingField = page.locator('.avio-fields textarea').first();
     await expect(headingField).toBeVisible();
     await headingField.fill('Automated Studio Test Heading');
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(headingField).toHaveValue('A better space for your business.');
+    await page.getByRole('button', { name: 'Redo' }).click();
+    await expect(headingField).toHaveValue('Automated Studio Test Heading');
 
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('All changes saved')).toBeVisible();
