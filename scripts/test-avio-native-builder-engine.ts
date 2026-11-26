@@ -345,6 +345,17 @@ assert.ok(renderedHtml.includes('A legacy hero'));
 assert.ok(renderedHtml.includes('@media (max-width: 1024px)'));
 assert.ok(renderedHtml.includes('@media (max-width: 767px)'));
 assert.ok(renderedHtml.includes('data-avio-selected="true"'));
+
+const hiddenNodeId = Object.values(renderableDocument.nodes).find((node) => node.type === 'Heading')!.id;
+const hiddenDocument = {
+  ...renderableDocument,
+  nodes: {
+    ...renderableDocument.nodes,
+    [hiddenNodeId]: { ...renderableDocument.nodes[hiddenNodeId], meta: { hidden: true } },
+  },
+};
+const hiddenMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: hiddenDocument }));
+assert.ok(hiddenMarkup.includes('display:none'));
 assert.ok(renderedHtml.includes('avio-native-navigation'));
 assert.ok(renderedHtml.includes('avio-native-footer'));
 
