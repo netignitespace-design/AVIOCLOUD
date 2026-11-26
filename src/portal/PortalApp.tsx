@@ -12,6 +12,7 @@ const PortalServices = lazy(() => import('./views/PortalServices').then((module)
 const PortalWebsite = lazy(() => import('./views/PortalWebsite').then((module) => ({ default: module.PortalWebsite })));
 const PortalWebsitePlatformBeta = lazy(() => import('./views/PortalWebsitePlatformBeta').then((module) => ({ default: module.PortalWebsitePlatformBeta })));
 const PortalWebsiteStudioBeta = lazy(() => import('./views/PortalWebsiteStudioBeta').then((module) => ({ default: module.PortalWebsiteStudioBeta })));
+const PortalWebsiteStudioNativeLab = lazy(() => import('./views/PortalWebsiteStudioNativeLab').then((module) => ({ default: module.PortalWebsiteStudioNativeLab })));
 const PortalBilling = lazy(() => import('./views/PortalBilling').then((module) => ({ default: module.PortalBilling })));
 const PortalSettings = lazy(() => import('./views/PortalSettings').then((module) => ({ default: module.PortalSettings })));
 
@@ -140,6 +141,19 @@ function PortalAppContent() {
         pageSubtitle="Explore the AVIO CLOUD website platform beta."
       >
         <PortalWebsitePlatformBeta />
+      </PortalLayout>
+    );
+  }
+
+  if (path === '/portal/website/studio/native-lab') {
+    return (
+      <PortalLayout
+        activeTab="website"
+        pageTitle="Native Website Studio"
+        pageSubtitle="AVIO-owned editor sandbox. Changes are local to this session."
+        immersive
+      >
+        <PortalWebsiteStudioNativeLab />
       </PortalLayout>
     );
   }
