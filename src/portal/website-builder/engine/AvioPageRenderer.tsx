@@ -1,3 +1,4 @@
+import './native-editor.css';
 "use client";
 
 import React from 'react';
