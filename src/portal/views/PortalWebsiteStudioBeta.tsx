@@ -1,18 +1,18 @@
 import React, { useState } from 'react';
 import { Puck, createUsePuck } from '@puckeditor/core';
 import {
-  ArrowLeft, ChevronDown, Cloud, Layers3, LibraryBig, PanelLeftClose, History, LayoutTemplate,
-  PanelRightClose, Plus, Save, UploadCloud, WandSparkles, Monitor, Tablet, Smartphone, Undo2, Redo2, ZoomIn, ZoomOut, Maximize2,
+  ArrowLeft, ChevronDown, Cloud, Layers3, FileText, Image as ImageIcon, PanelsTopLeft, PanelLeftClose, History, LayoutTemplate,
+  PanelRightClose, Plus, Save, UploadCloud, Monitor, Tablet, Smartphone, Undo2, Redo2, ZoomIn, ZoomOut, Maximize2,
 } from 'lucide-react';
 import { useRouter } from '../../router/RouterContext';
 import { Badge, Button, PortalLoadingScreen } from '../../components/portal-ui';
-import { initialWebsiteData, websitePuckConfig, websitePageTemplates } from '../website-builder/websitePuckConfig';
+import { initialWebsiteData, websitePuckConfig, websitePageTemplates, websiteSitePartTemplates } from '../website-builder/websitePuckConfig';
 import { supabase } from '../../lib/supabase';
 import './website-studio.css';
 
 const usePuck = createUsePuck();
 
-type StudioTab = 'add' | 'layers' | 'pages' | 'assets' | 'history' | 'templates';
+type StudioTab = 'add' | 'layers' | 'pages' | 'site-parts' | 'assets' | 'history' | 'templates';
 
 function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, onCreatePage, revisions, onLoadHistory, onRestoreRevision, loadingHistory, canRestoreHistory }: { Puck: typeof import('@puckeditor/core').Puck; pageTitle: string; pages: any[]; currentPageId: string; onSelectPage: (pageId: string) => void; onCreatePage: (title: string) => void; revisions: any[]; onLoadHistory: () => void; onRestoreRevision: (revision: number) => void; loadingHistory: boolean; canRestoreHistory: boolean }) {
   const [activeTab, setActiveTab] = useState<StudioTab>('add');
@@ -22,6 +22,8 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
   const [zoom, setZoom] = useState(1);
   const [newPageTitle, setNewPageTitle] = useState('');
   const selectedItem = usePuck((state) => state.selectedItem);
+  const appStateData = usePuck((state) => state.appState.data);
+  const [sitePartKind, setSitePartKind] = useState<'header' | 'footer'>('header');
   const history = usePuck((state) => state.history);
   const dispatch = usePuck((state) => state.dispatch);
 
@@ -38,13 +40,28 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
     else setRightOpen(false);
   }, [selected]);
 
+  const applySitePart = (template: (typeof websiteSitePartTemplates)[number]) => {
+    const content = Array.isArray(appStateData.content) ? [...appStateData.content] : [];
+    const componentType = template.componentType;
+    const id = typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : String(Date.now());
+    const replacement = { type: componentType, props: { ...template.props, id: componentType + '-' + id } };
+    const existingIndex = content.findIndex((item: any) => item.type === componentType);
+    if (existingIndex >= 0) content[existingIndex] = replacement as any;
+    else if (template.kind === 'header') content.unshift(replacement as any);
+    else content.push(replacement as any);
+    dispatch({ type: 'setData', data: { ...appStateData, content } });
+  };
+
   const tabs: { id: StudioTab; label: string; icon: React.ReactNode }[] = [
     { id: 'add', label: 'Add', icon: <Plus /> },
     { id: 'layers', label: 'Layers', icon: <Layers3 /> },
-    { id: 'pages', label: 'Pages', icon: <LibraryBig /> },
-    { id: 'assets', label: 'Assets', icon: <WandSparkles /> },
+    { id: 'pages', label: 'Pages', icon: <FileText /> },
+    { id: 'site-parts', label: 'Site parts', icon: <PanelsTopLeft /> },
+    { id: 'assets', label: 'Media', icon: <ImageIcon /> },
     { id: 'history', label: 'History', icon: <History /> },
-    { id: 'templates', label: 'Templates', icon: <LayoutTemplate /> },
+    { id: 'templates', label: 'Pages', icon: <LayoutTemplate /> },
   ];
 
   return (
@@ -94,7 +111,7 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
                 <div className="avio-page-list">
                   {pages.map((item) => (
                     <button key={item.id} type="button" className={item.id === currentPageId ? 'is-active' : ''} onClick={() => onSelectPage(item.id)}>
-                      <span className="avio-page-list-icon"><LibraryBig /></span>
+                      <span className="avio-page-list-icon"><FileText /></span>
                       <span className="avio-page-list-copy"><strong>{item.title}</strong><small>/{item.slug}</small></span>
                       {item.is_homepage && <span className="avio-home-tag">HOME</span>}
                     </button>
@@ -102,9 +119,34 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
                 </div>
               </div>
             )}
+            {activeTab === 'site-parts' && (
+              <div className="avio-site-parts-panel">
+                <p className="avio-panel-description">Choose a pre-designed header or footer. Applying a design replaces the current matching site part on this page.</p>
+                <div className="avio-site-part-switch" role="group" aria-label="Site part type">
+                  <button type="button" className={sitePartKind === 'header' ? 'is-active' : ''} onClick={() => setSitePartKind('header')}>Headers <span>10</span></button>
+                  <button type="button" className={sitePartKind === 'footer' ? 'is-active' : ''} onClick={() => setSitePartKind('footer')}>Footers <span>10</span></button>
+                </div>
+                <div className="avio-site-part-list">
+                  {websiteSitePartTemplates.filter((template) => template.kind === sitePartKind).map((template) => (
+                    <article key={template.id} className="avio-site-part-card">
+                      <div className={`avio-site-part-preview avio-site-part-preview--${template.kind} avio-site-part-preview--${template.variant}`}>
+                        <strong>{template.kind === 'header' ? 'BRAND' : 'Your brand'}</strong>
+                        <span />
+                        <i />
+                      </div>
+                      <div className="avio-site-part-card__copy">
+                        <h3>{template.name}</h3>
+                        <p>{template.description}</p>
+                      </div>
+                      <button type="button" onClick={() => applySitePart(template)}>Apply {sitePartKind === 'header' ? 'header' : 'footer'}</button>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            )}
             {activeTab === 'assets' && (
               <div className="avio-panel-empty">
-                <WandSparkles />
+                <ImageIcon />
                 <h3>Media library</h3>
                 <p>Images and files will appear here when the AVIO asset library is connected. For now, use the media fields in the inspector where available.</p>
                 <span className="avio-feature-state">ASSET LIBRARY NOT CONNECTED</span>
