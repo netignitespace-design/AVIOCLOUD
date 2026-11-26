@@ -347,6 +347,44 @@ export function AvioNativeEditor({
     if (result) setSelectedId(sourceId);
   };
 
+  const getDescendantIds = (nodeId: string, result = new Set<string>()): Set<string> => {
+    const node = document.nodes[nodeId];
+    if (!node) return result;
+    for (const childId of Object.values(node.slots).flat()) {
+      if (!result.has(childId)) {
+        result.add(childId);
+        getDescendantIds(childId, result);
+      }
+    }
+    return result;
+  };
+
+  const moveTargetOptions = selectedNode && selectedNode.id !== document.rootNodeId
+    ? Object.values(document.nodes)
+      .filter((candidate) => !candidate.meta?.locked && !getDescendantIds(selectedNode.id).has(candidate.id))
+      .flatMap((candidate) => {
+        const definition = getAvioComponent(candidate.type);
+        return definition ? Object.entries(definition.slots)
+          .filter(([, slot]) => slot.accepts.includes(selectedNode.type))
+          .map(([slotName, slot]) => ({
+            value: candidate.id + '::' + slotName,
+            label: (candidate.meta?.label || definition.label) + ' / ' + slot.label,
+          })) : [];
+      })
+    : [];
+
+  const moveSelectedTo = (value: string) => {
+    if (!selectedNode || !value) return;
+    const [parentId, slot] = value.split('::');
+    const parent = document.nodes[parentId];
+    if (!parent || !Object.prototype.hasOwnProperty.call(parent.slots, slot)) return;
+    const sourceParent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedNode.id)));
+    const sourceSlot = sourceParent && Object.entries(sourceParent.slots).find(([, ids]) => ids.includes(selectedNode.id))?.[0];
+    const sameSlot = sourceParent?.id === parentId && sourceSlot === slot;
+    const index = Math.max(0, (parent.slots[slot]?.length ?? 0) - (sameSlot ? 1 : 0));
+    commit({ type: 'move-node', nodeId: selectedNode.id, parentId, slot, index }, 'Move element');
+  };
+
   const selectedStyle = selectedNode ? {
     ...(selectedNode.styles.base ?? {}),
     ...(activeBreakpoint === 'mobile' ? (selectedNode.styles.tablet ?? {}) : {}),
@@ -432,6 +470,15 @@ export function AvioNativeEditor({
                 <button type="button" onClick={() => moveSelected(-1)} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Move up (Alt+ArrowUp)">Move up</button>
                 <button type="button" onClick={() => moveSelected(1)} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Move down (Alt+ArrowDown)">Move down</button>
               </div>
+              {moveTargetOptions.length > 0 && (
+                <label className="avio-native-field">
+                  <span>Move into</span>
+                  <select aria-label="Move selected element into a container" defaultValue="" onChange={(event) => { moveSelectedTo(event.target.value); event.target.value = ''; }} disabled={selectedNode.meta?.locked}>
+                    <option value="">Choose a container…</option>
+                    {moveTargetOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+              )}
               <div className="avio-native-inspector-actions">
                 <button type="button" onClick={duplicateSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Duplicate (Ctrl+D)">Duplicate</button>
                 <button type="button" onClick={removeSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Delete">Delete</button>
