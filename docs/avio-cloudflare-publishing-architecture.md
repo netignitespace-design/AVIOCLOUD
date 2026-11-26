@@ -115,4 +115,17 @@ Before a real customer deployment:
 - Confirm per-site cost and account limits at realistic traffic and storage levels.
 - Keep production promotion and DNS changes behind a separate owner approval.
 
-**Current phase:** the native export and private asset packaging foundations are being built and tested in PR #86. The Cloudflare account has only been inspected read-only. No live publishing is enabled.
+## Adapter implementation status
+
+The server-side `CloudflareStaticAssetsPublisher` module is now implemented on the PR #86 feature branch. It:
+
+- Creates a Workers Static Assets upload session and hashes file contents using Cloudflare's 32-hex-character SHA-256 manifest format.
+- Uploads changed files in the Cloudflare-provided batches using the short-lived upload JWT; it also handles the documented empty-bucket response where the session JWT is already the completion token.
+- Creates an assets-bound Worker module that delegates requests to `env.ASSETS.fetch(request)`.
+- Uses the initial Worker upload only to create the Worker, then uploads later versions without promoting them until the explicit deployment call.
+- Creates a 100% deployment for the selected version, records the previous live version ID, and exposes a rollback operation that validates the target version belongs to that Worker.
+- Adds a unique AVIO release marker to ensure each deployment has an identifiable release asset.
+
+The publisher is currently a tested server-side module only. It is **not wired to a public route, deployment database, GitHub repository provisioning or any live Cloudflare resource**. It has not been called with a real Cloudflare API token. The first real test must use an approved isolated preview Worker.
+
+**Current phase:** the native export, private asset packaging and Cloudflare API adapter foundations are being built and tested in PR #86. The Cloudflare account has only been inspected read-only. No live publishing is enabled.
