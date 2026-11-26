@@ -255,3 +255,31 @@ assert.ok(importedTypes.includes('Image'));
 assert.ok(importedTypes.includes('Button'));
 
 console.log('AVIO native legacy-import compatibility checks passed.');
+
+
+const duplicateHistory = new AvioDocumentHistory(commandDocument);
+let historyDuplicateId = 0;
+duplicateHistory.execute(
+  { type: 'duplicate-node', nodeId: 'section-1', parentId: rootId, slot: 'content', index: 1 },
+  { label: 'Duplicate section', createId: () => 'history-copy-' + (++historyDuplicateId) },
+);
+assert.ok(duplicateHistory.getState().document.nodes['history-copy-1']);
+duplicateHistory.undo();
+assert.equal(duplicateHistory.getState().document.nodes['history-copy-1'], undefined);
+duplicateHistory.redo();
+assert.ok(duplicateHistory.getState().document.nodes['history-copy-1']);
+assert.equal(validateAvioPageDocument(duplicateHistory.getState().document).valid, true);
+
+const lockedSubtree = {
+  ...commandDocument,
+  nodes: {
+    ...commandDocument.nodes,
+    'heading-1': { ...commandDocument.nodes['heading-1'], meta: { label: 'Protected heading', locked: true } },
+  },
+};
+assert.throws(
+  () => applyAvioCommand(lockedSubtree, { type: 'remove-node', nodeId: 'section-1' }),
+  (error) => error instanceof AvioCommandError && error.code === 'subtree_locked',
+);
+
+console.log('AVIO native history duplication and lock protections passed.');
