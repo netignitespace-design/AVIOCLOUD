@@ -52,17 +52,24 @@ async function websiteBuilderRequest<T>(path: string, options: RequestInit = {})
   return result as T;
 }
 
-function toNativeDocument(data: unknown, pageId: string): AvioPageDocument {
+function toNativeDocument(data: unknown, pageId: string, fallbackTitle = 'Home'): AvioPageDocument {
   if (data && typeof data === 'object' && !Array.isArray(data)) {
     const record = data as Record<string, unknown>;
     if (record.schemaVersion === 1 && typeof record.rootNodeId === 'string' && record.nodes && typeof record.nodes === 'object') {
       const candidate = { ...record, pageId } as AvioPageDocument;
       const validation = validateAvioPageDocument(candidate);
       if (!validation.valid) throw new Error('This saved native page is invalid: ' + validation.issues.map((item) => item.message).join(' '));
+      if (typeof candidate.settings?.title !== 'string' || !candidate.settings.title.trim()) {
+        candidate.settings = { ...candidate.settings, title: fallbackTitle };
+      }
       return candidate;
     }
   }
-  return importLegacyPuckPage(data, pageId, makeId).document;
+  const imported = importLegacyPuckPage(data, pageId, makeId).document;
+  if (typeof imported.settings?.title !== 'string' || !imported.settings.title.trim()) {
+    imported.settings = { ...imported.settings, title: fallbackTitle };
+  }
+  return imported;
 }
 
 function toNativeManifest(site: SiteRecord, pageId: string): AvioSiteManifest {
@@ -93,7 +100,7 @@ export function PortalWebsiteStudioNativeBeta() {
   const [saveMessage, setSaveMessage] = React.useState('Loading native editor');
 
   const installPage = React.useCallback((nextPage: PageRecord, nextSite: SiteRecord) => {
-    const nextDocument = toNativeDocument(nextPage.draft_data, nextPage.id);
+    const nextDocument = toNativeDocument(nextPage.draft_data, nextPage.id, nextPage.title);
     const nextManifest = toNativeManifest(nextSite, nextPage.id);
     setPage(nextPage);
     setDocument(nextDocument);
@@ -159,7 +166,7 @@ export function PortalWebsiteStudioNativeBeta() {
         method: 'POST',
         body: JSON.stringify({ name: 'My Website', homepageData: EMPTY_LEGACY_PAGE }),
       });
-      const nativeDocument = toNativeDocument(created.page.draft_data, created.page.id);
+      const nativeDocument = toNativeDocument(created.page.draft_data, created.page.id, created.page.title);
       const saved = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + created.page.id, {
         method: 'PUT',
         body: JSON.stringify({
