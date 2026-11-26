@@ -307,7 +307,20 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.frameLocator('iframe').getByText('Your heading goes here', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Layers' }).click();
-    console.log('Puck outline DOM:', (await page.locator('.avio-outline').innerHTML()).slice(0, 10000));
+    const outlineRows = page.locator('.avio-outline li[data-puck-layer-tree-id]');
+    await expect(outlineRows).toHaveCount(2);
+    const headingLayer = page.locator('.avio-outline li[data-puck-layer-tree-id^="Heading"] [aria-roledescription="draggable"]');
+    await expect(headingLayer).toBeVisible();
+    await headingLayer.focus();
+    await page.keyboard.press('Space');
+    await expect(headingLayer).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Space');
+    await expect.poll(async () => outlineRows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-puck-layer-tree-id'))))
+      .toEqual(expect.arrayContaining([expect.stringMatching(/^Heading-/), 'hero-home']));
+    const reorderedIds = await outlineRows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-puck-layer-tree-id')));
+    expect(reorderedIds[0]).toMatch(/^Heading-/);
+    expect(reorderedIds[1]).toBe('hero-home');
     await page.getByText('Hero section', { exact: true }).last().click();
     await expect(page.locator('.avio-inspector-heading h2')).toHaveText('Hero Section');
     await page.locator('.avio-fields').getByRole('button', { name: 'Content' }).click();
