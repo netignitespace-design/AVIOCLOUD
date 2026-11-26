@@ -163,6 +163,8 @@ export function composeAvioPageWithGlobalParts(
   page: AvioPageDocument,
   site: AvioSiteManifest,
 ): AvioPageDocument {
+  const siteValidation = validateAvioSiteManifest(site);
+  if (!siteValidation.valid) throw new Error('Cannot compose an invalid site manifest: ' + siteValidation.issues.map((item) => item.message).join(' '));
   const next: AvioPageDocument = JSON.parse(JSON.stringify(page)) as AvioPageDocument;
   const root = next.nodes[next.rootNodeId];
   if (!root) throw new Error('Cannot compose global parts onto a page without a root.');
