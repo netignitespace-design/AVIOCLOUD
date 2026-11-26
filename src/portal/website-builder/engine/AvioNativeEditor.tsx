@@ -308,6 +308,10 @@ export function AvioNativeEditor({
     setActivePanel('layers');
   };
 
+  const updatePageSetting = (key: string, value: string) => {
+    commit({ type: 'set-page-setting', key, value }, 'Edit page ' + key, 'page-setting:' + key);
+  };
+
   const updateProp = (key: string, value: string) => {
     if (!selectedNode) return;
     commit({ type: 'set-prop', nodeId: selectedNode.id, path: [key], value }, 'Edit ' + key, selectedNode.id + ':' + key);
@@ -580,6 +584,13 @@ export function AvioNativeEditor({
                 <button type="button" onClick={removeSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Delete">Delete</button>
               </div>
               <label className="avio-native-field"><span>Layer name</span><input value={selectedNode.meta?.label ?? ''} onChange={(event) => commit({ type: 'set-meta', nodeId: selectedNode.id, patch: { label: event.target.value } }, 'Rename layer', selectedNode.id + ':meta:label')} /></label>
+              {selectedNode.type === 'PageRoot' && (
+                <>
+                  <label className="avio-native-field"><span>Page title</span><input value={String(document.settings?.title ?? pageTitle)} onChange={(event) => updatePageSetting('title', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>SEO description</span><textarea value={String(document.settings?.seoDescription ?? '')} onChange={(event) => updatePageSetting('seoDescription', event.target.value)} rows={3} /></label>
+                  <label className="avio-native-field"><span>Link colour</span><input value={String(document.settings?.linkColor ?? '')} placeholder="#e65a25" onChange={(event) => updatePageSetting('linkColor', event.target.value)} /></label>
+                </>
+              )}
               {selectedNode.type === 'Heading' && <label className="avio-native-field"><span>Heading text</span><textarea value={String(selectedNode.props.text ?? '')} onChange={(event) => updateProp('text', event.target.value)} rows={3} /></label>}
               {selectedNode.type === 'RichText' && <label className="avio-native-field"><span>Text content</span><textarea value={String(selectedNode.props.content ?? '')} onChange={(event) => updateProp('content', event.target.value)} rows={5} /></label>}
               {selectedNode.type === 'Button' && <><label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.label ?? '')} onChange={(event) => updateProp('label', event.target.value)} /></label><label className="avio-native-field"><span>Link URL</span><input value={String(selectedNode.props.url ?? '')} onChange={(event) => updateProp('url', event.target.value)} /></label></>}
