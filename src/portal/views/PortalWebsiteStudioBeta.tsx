@@ -162,7 +162,7 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
           </button>
         </div>
         <div className={`avio-preview-stage avio-preview-${viewport}`}>
-          <div className="avio-preview-frame" style={{ width: viewport === 'desktop' ? `calc(100% / ${zoom})` : viewport === 'tablet' ? '768px' : '390px', maxWidth: viewport === 'desktop' ? '100%' : 'none', transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
+          <div className="avio-preview-frame" style={{ width: viewport === 'desktop' ? `calc(100% / ${zoom})` : viewport === 'tablet' ? '768px' : '390px', maxWidth: viewport === 'desktop' ? '100%' : 'none', zoom }}>
             <Puck.Preview />
           </div>
         </div>
