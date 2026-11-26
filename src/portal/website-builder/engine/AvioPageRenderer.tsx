@@ -4,6 +4,7 @@ import React from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { AvioNode, AvioPageDocument, AvioStyleProperty } from './types';
 import { validateAvioPageDocument } from './document';
+import { getAvioComponent } from './registry';
 
 export type AvioPageRendererProps = {
   document: AvioPageDocument;
