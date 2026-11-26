@@ -8,7 +8,7 @@ import { AvioSiteRenderer } from './AvioSiteRenderer';
 import { createAvioTemplateSubtree, getAvioTemplates, type AvioTemplateCategory } from './templates';
 import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest } from './site';
 import { createEmptyAvioPageDocument } from './document';
-import type { AvioAsset, AvioNode, AvioPageDocument, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty } from './types';
+import type { AvioAsset, AvioNode, AvioPageDocument, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
 import { validateAvioAsset, validateAvioAssetFile } from './assets';
 import { validateAvioSiteTheme } from './theme';
 import './native-editor.css';
@@ -457,7 +457,7 @@ export function AvioNativeEditor({
     commit({ type: 'set-page-setting', key, value }, 'Edit page ' + key, 'page-setting:' + key);
   };
 
-  const updateProp = (key: string, value: string) => {
+  const updateProp = (key: string, value: JsonValue) => {
     if (!selectedNode) return;
     commit({ type: 'set-prop', nodeId: selectedNode.id, path: [key], value }, 'Edit ' + key, selectedNode.id + ':' + key);
   };
