@@ -121,3 +121,24 @@ export type AvioDocumentValidation = {
   valid: boolean;
   issues: AvioDocumentIssue[];
 };
+
+
+export type AvioGlobalPartKind = 'header' | 'footer';
+
+export type AvioGlobalPart = {
+  id: string;
+  kind: AvioGlobalPartKind;
+  name: string;
+  rootId: string;
+  nodes: Record<string, AvioNode>;
+  enabled: boolean;
+};
+
+export type AvioSiteManifest = {
+  schemaVersion: 1;
+  siteId: string;
+  pageOrder: string[];
+  theme: AvioSiteTheme;
+  globalParts: Partial<Record<AvioGlobalPartKind, AvioGlobalPart>>;
+  settings: JsonObject;
+};
