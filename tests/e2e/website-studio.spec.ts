@@ -269,9 +269,12 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.getByRole('button', { name: /About/ })).toBeVisible();
     await page.getByRole('button', { name: /About/ }).click();
     await expect(page.frameLocator('iframe').getByText('About this test site', { exact: true })).toBeVisible();
+    // Puck remounts when the page ID changes, so the workspace tab resets to Add.
+    await page.getByRole('button', { name: 'Pages' }).click();
     await page.getByRole('button', { name: /Home/ }).click();
     await expect(page.frameLocator('iframe').getByText('A better space for your business.', { exact: true })).toBeVisible();
 
+    await page.getByRole('button', { name: 'Pages' }).click();
     await page.getByLabel('New page name').fill('Contact');
     await page.getByRole('button', { name: 'Add page' }).click();
     await expect(page.getByText('Studio Test Site · Contact')).toBeVisible();
