@@ -194,21 +194,20 @@ export function registerWebsiteBuilderRoutes(
       if (error) throw error;
       const assets = rows || [];
       if (assets.length === 0) return res.status(200).json({ success: true, assets: [] });
-      const { data: signed, error: signedError } = await supabase.storage.from('website-assets')
-        .createSignedUrls(assets.map((asset: any) => asset.storage_path), 3600);
-      if (signedError) throw signedError;
-      const signedByPath = new Map((signed || []).map((item: any) => [item.path, item.signedUrl]));
-      const result = assets.map((asset: any) => ({
-        id: asset.id,
-        siteId: asset.site_id,
-        fileName: asset.file_name,
-        mimeType: asset.mime_type,
-        sizeBytes: Number(asset.size_bytes),
-        storageKey: asset.storage_path,
-        url: signedByPath.get(asset.storage_path),
-        altText: asset.alt_text || '',
-        createdAt: asset.created_at,
-      }));
+      const result = assets.map((asset: any) => {
+        const { data: publicUrl } = supabase.storage.from('website-assets').getPublicUrl(asset.storage_path);
+        return {
+          id: asset.id,
+          siteId: asset.site_id,
+          fileName: asset.file_name,
+          mimeType: asset.mime_type,
+          sizeBytes: Number(asset.size_bytes),
+          storageKey: asset.storage_path,
+          url: publicUrl.publicUrl,
+          altText: asset.alt_text || '',
+          createdAt: asset.created_at,
+        };
+      });
       return res.status(200).json({ success: true, assets: result });
     } catch (error: any) {
       return storageFailure(res, 'List assets failed', error, 'Unable to load website images.');
@@ -280,8 +279,7 @@ export function registerWebsiteBuilderRoutes(
       if (metadata.size !== undefined && Number(metadata.size) !== sizeBytes) return fail(res, 400, 'The uploaded image size does not match the upload request.');
       if (metadata.mimetype && metadata.mimetype !== mimeType) return fail(res, 415, 'The uploaded image format does not match the upload request.');
 
-      const { data: signed, error: signedError } = await supabase.storage.from('website-assets').createSignedUrl(storageKey, 3600);
-      if (signedError) throw signedError;
+      const { data: publicUrl } = supabase.storage.from('website-assets').getPublicUrl(storageKey);
       const assetCandidate = {
         id: randomUUID(),
         siteId: req.params.siteId,
@@ -289,7 +287,7 @@ export function registerWebsiteBuilderRoutes(
         mimeType,
         sizeBytes,
         storageKey,
-        url: signed.signedUrl,
+        url: publicUrl.publicUrl,
         altText,
       };
       const validation = validateAvioAsset(assetCandidate);
