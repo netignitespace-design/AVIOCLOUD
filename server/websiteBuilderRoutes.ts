@@ -490,7 +490,7 @@ export function registerWebsiteBuilderRoutes(
       if (!(await canAccessSite(supabase, page.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
 
       const body = req.body || {};
-      const updates: Record<string, unknown> = {};
+      const updates: Record<string, any> = {};
       if (body.title !== undefined) {
         if (typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > 160) {
           return fail(res, 400, 'Page title must contain between 1 and 160 characters.');
@@ -550,13 +550,18 @@ export function registerWebsiteBuilderRoutes(
       if (countError) throw countError;
       let slug = baseSlug;
       let suffix = 2;
-      while (true) {
+      let availableSlug = false;
+      for (let attempt = 0; attempt < 100; attempt += 1) {
         const { data: collision, error: collisionError } = await supabase.from('website_pages')
           .select('id').eq('site_id', source.site_id).eq('slug', slug).maybeSingle();
         if (collisionError) throw collisionError;
-        if (!collision) break;
-        slug = (baseSlug.slice(0, Math.max(1, 110 - String(suffix).length)) + '-' + suffix++);
+        if (!collision) {
+          availableSlug = true;
+          break;
+        }
+        slug = baseSlug.slice(0, Math.max(1, 110 - String(suffix).length)) + '-' + suffix++;
       }
+      if (!availableSlug) return fail(res, 409, 'A unique URL could not be generated for the duplicate page.');
 
       const { data: duplicate, error: insertError } = await supabase.from('website_pages')
         .insert({
