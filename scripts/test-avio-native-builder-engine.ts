@@ -326,6 +326,18 @@ assert.throws(
   (error) => error instanceof AvioCommandError && error.code === 'subtree_locked',
 );
 
+const lockedMetadataResult = applyAvioCommand(commandDocument, { type: 'set-meta', nodeId: 'heading-1', patch: { locked: true } });
+assert.throws(
+  () => applyAvioCommand(lockedMetadataResult.document, { type: 'set-prop', nodeId: 'heading-1', path: ['text'], value: 'Blocked edit' }),
+  (error) => error instanceof AvioCommandError && error.code === 'node_locked',
+);
+assert.throws(
+  () => applyAvioCommand(lockedMetadataResult.document, { type: 'set-meta', nodeId: 'heading-1', patch: { hidden: true } }),
+  (error) => error instanceof AvioCommandError && error.code === 'node_locked',
+);
+const unlockedMetadataResult = applyAvioCommand(lockedMetadataResult.document, { type: 'set-meta', nodeId: 'heading-1', patch: { locked: false } });
+assert.equal(unlockedMetadataResult.document.nodes['heading-1'].meta?.locked, false);
+
 console.log('AVIO native history duplication and lock protections passed.');
 
 
