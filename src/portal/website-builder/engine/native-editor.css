@@ -179,3 +179,15 @@
 @media(prefers-reduced-motion:reduce){
   .avio-native-panel-content{transition:none}
 }
+
+.avio-native-history-panel{display:flex;flex-direction:column;gap:9px}
+.avio-native-history-refresh{width:100%;border:1px solid #dce5f0;border-radius:8px;background:#f8fbff;color:#24476e;padding:9px;font-size:11px;font-weight:650}
+.avio-native-history-refresh:disabled{opacity:.45;cursor:not-allowed}
+.avio-native-history-warning{margin:0;padding:8px 9px;border-radius:7px;background:#fff7e8;color:#8a5a16;font-size:10px;line-height:1.5}
+.avio-native-history-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:1px solid #e6ebf1;border-radius:9px;background:#fff}
+.avio-native-history-item>div{display:flex;min-width:0;flex:1;flex-direction:column;gap:3px}
+.avio-native-history-item strong{font-size:11px;color:#344054}
+.avio-native-history-item small{overflow:hidden;color:#7a8798;font-size:9px;text-overflow:ellipsis}
+.avio-native-history-item time{color:#9aa4b2;font-size:9px}
+.avio-native-history-item>button{flex:0 0 auto;border:1px solid #dce5f0;border-radius:7px;background:#f8fbff;color:#24476e;padding:7px 8px;font-size:9px;font-weight:650}
+.avio-native-history-item>button:disabled{opacity:.4;cursor:not-allowed}
