@@ -462,7 +462,7 @@ export function PortalWebsiteStudioBeta() {
       </header>
       {errorMessage && <div className="avio-studio-error-banner" role="alert">{errorMessage}</div>}
       <div className="avio-studio-editor-frame">
-        <Puck key={page.id + ':' + editorInstanceVersion} config={websitePuckConfig} data={editorData} onChange={(data) => { editorDataRef.current = data; setEditorData(data); setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'auto', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
+        <Puck key={page.id + ':' + editorInstanceVersion} config={websitePuckConfig} data={editorData} onChange={(data) => { editorDataRef.current = data; setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'auto', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
           <StudioWorkspace Puck={Puck} pageTitle={page.title} pages={pages} currentPageId={page.id} onSelectPage={selectPage} onCreatePage={createPage} revisions={revisions} onLoadHistory={loadHistory} onRestoreRevision={restoreRevision} onSyncEditorData={(data) => { editorDataRef.current = data; setHasChanges(true); setSaveMessage('Unsaved changes'); }} loadingHistory={loadingHistory} canRestoreHistory={!hasChanges && !saving} />
         </Puck>
       </div>
