@@ -12,6 +12,7 @@ import { AvioDocumentHistory } from '../src/portal/website-builder/engine/histor
 import { importLegacyPuckPage } from '../src/portal/website-builder/engine/legacyImport';
 import { createAvioTemplateSubtree, getAvioTemplates } from '../src/portal/website-builder/engine/templates';
 import { composeAvioPageWithGlobalParts, createAvioGlobalPartFromTemplate, validateAvioSiteManifest } from '../src/portal/website-builder/engine/site';
+import { DEFAULT_AVIO_SITE_THEME, createAvioThemeCssVariables, mergeAvioSiteTheme, validateAvioSiteTheme } from '../src/portal/website-builder/engine/theme';
 import type { AvioNode } from '../src/portal/website-builder/engine/types';
 
 let nextId = 0;
@@ -448,3 +449,20 @@ const invalidGlobalSite = {
 assert.equal(validateAvioSiteManifest(invalidGlobalSite).valid, false);
 
 console.log('AVIO native site manifest and global-part composition checks passed.');
+
+
+const customTheme = mergeAvioSiteTheme({ colors: { primary: '#123456' }, typography: { heading: 'Georgia, serif' } });
+assert.equal(customTheme.colors.primary, '#123456');
+assert.equal(customTheme.colors.text, DEFAULT_AVIO_SITE_THEME.colors.text);
+assert.equal(validateAvioSiteTheme(customTheme).valid, true);
+assert.equal(createAvioThemeCssVariables(customTheme)['--avio-color-primary'], '#123456');
+assert.equal(createAvioThemeCssVariables(customTheme)['--avio-font-heading'], 'Georgia, serif');
+assert.equal(validateAvioSiteTheme({ colors: { primary: 'url(javascript:alert(1))' } }).valid, false);
+
+const themedMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: legacyImport.document,
+  theme: customTheme,
+}));
+assert.ok(themedMarkup.includes('--avio-color-primary:#123456'));
+
+console.log('AVIO native global theme and design-token checks passed.');
