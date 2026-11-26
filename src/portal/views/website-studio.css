@@ -387,6 +387,9 @@
 .avio-drag-hint strong { display: block; margin: 1px 0 3px; color: #34445a; font-size: 10px; font-weight: 750; }
 .avio-drag-hint p { margin: 0; color: #7f8b9a; font-size: 10px; line-height: 1.5; }
 .avio-outline { margin: 0 -6px; }
+.avio-outline [aria-roledescription="draggable"] { cursor: grab; }
+.avio-outline [aria-roledescription="draggable"]:active { cursor: grabbing; }
+.avio-outline [aria-roledescription="draggable"]:focus-visible { outline: 2px solid #f15a24; outline-offset: 2px; border-radius: 8px; }
 
 .avio-canvas-column {
   display: flex;
