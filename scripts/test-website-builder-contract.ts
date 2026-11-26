@@ -34,6 +34,7 @@ assert.ok(ownershipCheck >= 0 && snapshotRead > ownershipCheck,
   'Restore must verify site ownership before reading the revision snapshot');
 
 assert.match(studio, /setPages\(pagesResult\.pages \|\| \[\]\)/, 'Existing pages must populate the page navigator on workspace load');
+assert.match(studio, /editorDataRef\.current = nextData;[\s\S]*setEditorData\(nextData\)/, 'Loaded page data must be mirrored into the save snapshot reference');
 assert.match(studio, /editorDataRef\.current !== dataToSave/, 'Edits made during an in-flight save must remain marked unsaved');
 assert.match(studio, /setPages\(\(current\) => \[\.\.\.current, result\.page\]\)/, 'Newly created pages must appear in the page navigator');
 
