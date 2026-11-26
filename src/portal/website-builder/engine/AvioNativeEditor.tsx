@@ -31,6 +31,10 @@ export type AvioNativeEditorProps = {
   onSelectPage?: (pageId: string) => void;
   onCreatePage?: (title: string) => void | Promise<void>;
   onDeletePage?: (pageId: string) => void | Promise<void>;
+  onRenamePage?: (pageId: string, title: string, slug: string) => void | Promise<void>;
+  onDuplicatePage?: (pageId: string) => void | Promise<void>;
+  onSetHomepage?: (pageId: string) => void | Promise<void>;
+  onMovePage?: (pageId: string, direction: 'up' | 'down') => void | Promise<void>;
   onLoadHistory?: () => Promise<AvioNativeRevisionOption[]>;
   onRestoreRevision?: (revision: number) => Promise<AvioPageDocument>;
   onDocumentChange?: (document: AvioPageDocument, site: AvioSiteManifest) => void;
@@ -134,6 +138,10 @@ export function AvioNativeEditor({
   onSelectPage,
   onCreatePage,
   onDeletePage,
+  onRenamePage,
+  onDuplicatePage,
+  onSetHomepage,
+  onMovePage,
   onLoadHistory,
   onRestoreRevision,
   onDocumentChange,
@@ -168,6 +176,9 @@ export function AvioNativeEditor({
   const [globalPartEditingKind, setGlobalPartEditingKind] = React.useState<'header' | 'footer' | null>(null);
   const pageDocumentBackupRef = React.useRef<AvioPageDocument | null>(null);
   const [newPageTitle, setNewPageTitle] = React.useState('');
+  const [editingPageId, setEditingPageId] = React.useState<string | null>(null);
+  const [editingPageTitle, setEditingPageTitle] = React.useState('');
+  const [editingPageSlug, setEditingPageSlug] = React.useState('');
   const [templateCategory, setTemplateCategory] = React.useState<AvioTemplateCategory>('section');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
   const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
@@ -937,14 +948,36 @@ export function AvioNativeEditor({
                   </form>
                 )}
                 <div className="avio-native-page-list">
-                  {pages.map((item) => (
+                  {pages.map((item, index) => (
                     <div key={item.id} className="avio-native-page-row">
-                      <button type="button" className={item.id === (currentPageId ?? document.pageId) ? 'is-active' : ''} onClick={() => onSelectPage?.(item.id)} disabled={!onSelectPage || item.id === (currentPageId ?? document.pageId)} aria-label={'Open page ' + item.title}>
-                        <span className="avio-native-page-icon">▤</span>
-                        <span className="avio-native-page-copy"><strong>{item.title}</strong><small>/{item.slug}</small></span>
-                        {item.is_homepage && <span className="avio-native-home-tag">HOME</span>}
-                      </button>
-                      {onDeletePage && pages.length > 1 && !item.is_homepage && <button type="button" className="avio-native-page-delete" onClick={() => void onDeletePage(item.id)} aria-label={'Delete page ' + item.title} title="Delete page">×</button>}
+                      {editingPageId === item.id ? (
+                        <form className="avio-native-page-edit" onSubmit={(event) => {
+                          event.preventDefault();
+                          if (!editingPageTitle.trim() || !editingPageSlug.trim()) return;
+                          void onRenamePage?.(item.id, editingPageTitle.trim(), editingPageSlug.trim());
+                          setEditingPageId(null);
+                        }}>
+                          <input aria-label="Page title" value={editingPageTitle} onChange={(event) => setEditingPageTitle(event.target.value)} maxLength={160} />
+                          <input aria-label="Page URL slug" value={editingPageSlug} onChange={(event) => setEditingPageSlug(event.target.value)} maxLength={120} />
+                          <div><button type="submit" disabled={!editingPageTitle.trim() || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(editingPageSlug)}>Save</button><button type="button" onClick={() => setEditingPageId(null)}>Cancel</button></div>
+                        </form>
+                      ) : (
+                        <>
+                          <button type="button" className={item.id === (currentPageId ?? document.pageId) ? 'is-active' : ''} onClick={() => onSelectPage?.(item.id)} disabled={!onSelectPage || item.id === (currentPageId ?? document.pageId)} aria-label={'Open page ' + item.title}>
+                            <span className="avio-native-page-icon">▤</span>
+                            <span className="avio-native-page-copy"><strong>{item.title}</strong><small>/{item.slug}</small></span>
+                            {item.is_homepage && <span className="avio-native-home-tag">HOME</span>}
+                          </button>
+                          <div className="avio-native-page-actions">
+                            {onRenamePage && <button type="button" onClick={() => { setEditingPageId(item.id); setEditingPageTitle(item.title); setEditingPageSlug(item.slug); }} aria-label={'Rename page ' + item.title} title="Rename page">Rename</button>}
+                            {onDuplicatePage && <button type="button" onClick={() => void onDuplicatePage(item.id)} aria-label={'Duplicate page ' + item.title} title="Duplicate page">Copy</button>}
+                            {onSetHomepage && !item.is_homepage && <button type="button" onClick={() => void onSetHomepage(item.id)} aria-label={'Make ' + item.title + ' the homepage'} title="Make homepage">Home</button>}
+                            {onMovePage && <button type="button" onClick={() => void onMovePage(item.id, 'up')} disabled={index === 0} aria-label={'Move ' + item.title + ' up'} title="Move up">↑</button>}
+                            {onMovePage && <button type="button" onClick={() => void onMovePage(item.id, 'down')} disabled={index === pages.length - 1} aria-label={'Move ' + item.title + ' down'} title="Move down">↓</button>}
+                            {onDeletePage && pages.length > 1 && !item.is_homepage && <button type="button" className="avio-native-page-delete" onClick={() => void onDeletePage(item.id)} aria-label={'Delete page ' + item.title} title="Delete page">×</button>}
+                          </div>
+                        </>
+                      )}
                     </div>
                   ))}
                   {pages.length === 0 && <div className="avio-native-coming-soon">No pages have been created yet.</div>}
