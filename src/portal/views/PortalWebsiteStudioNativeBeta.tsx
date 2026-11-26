@@ -6,7 +6,7 @@ import { AvioNativeEditor, type AvioNativeRevisionOption } from '../website-buil
 import { createEmptyAvioSiteManifest, validateAvioSiteManifest } from '../website-builder/engine/site';
 import { validateAvioPageDocument } from '../website-builder/engine/document';
 import { validateAvioAssetFile } from '../website-builder/engine/assets';
-import { importLegacyPuckPage } from '../website-builder/engine/legacyImport';
+import { importLegacyWebsitePage } from '../website-builder/engine/legacyImport';
 import type { AvioAsset, AvioPageDocument, AvioSiteManifest } from '../website-builder/engine/types';
 
 type SiteRecord = {
@@ -65,7 +65,7 @@ function toNativeDocument(data: unknown, pageId: string, fallbackTitle = 'Home')
       return candidate;
     }
   }
-  const imported = importLegacyPuckPage(data, pageId, makeId).document;
+  const imported = importLegacyWebsitePage(data, pageId, makeId).document;
   if (typeof imported.settings?.title !== 'string' || !imported.settings.title.trim()) {
     imported.settings = { ...imported.settings, title: fallbackTitle };
   }
