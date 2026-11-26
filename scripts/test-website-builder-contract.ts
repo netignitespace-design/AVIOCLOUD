@@ -6,7 +6,7 @@ const routes = read('server/websiteBuilderRoutes.ts');
 const migration = read('supabase/migrations/20261125010000_website_builder_core.sql');
 const studio = read('src/portal/views/PortalWebsiteStudioBeta.tsx');
 
-assert.match(studio, /setPages\\(pagesResult\\.pages \\|\\| \\[\\]\\)/,
+assert.ok(studio.includes('setPages(pagesResult.pages || [])'),
   'The Pages panel must be hydrated when existing pages are loaded');
 const saveShortcutEffect = studio.indexOf('const handleSaveShortcut');
 const firstConditionalRender = studio.indexOf('if (loading) return');
