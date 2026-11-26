@@ -3,6 +3,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AvioPageRenderer } from '../src/portal/website-builder/engine/AvioPageRenderer';
 import { AvioSiteRenderer } from '../src/portal/website-builder/engine/AvioSiteRenderer';
+import { renderAvioSiteToHtml } from '../src/portal/website-builder/engine/renderer';
 import {
   createEmptyAvioPageDocument,
   validateAvioPageDocument,
@@ -561,3 +562,10 @@ assert.equal(validateAvioPageDocument(unsafeLegacyEmbeds.document).valid, true);
 assert.ok(unsafeLegacyEmbeds.warnings.length >= 2);
 
 console.log('AVIO native legacy component and nested-slot migration coverage checks passed.');
+
+const publishedSiteHtml = renderAvioSiteToHtml(legacyImport.document, siteManifest);
+assert.ok(publishedSiteHtml.startsWith('<!doctype html>'));
+assert.ok(publishedSiteHtml.includes('YOUR BRAND'));
+assert.ok(publishedSiteHtml.includes('avio-native-footer'));
+
+console.log('AVIO native publish renderer and shared site layout checks passed.');
