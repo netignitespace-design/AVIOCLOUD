@@ -9,6 +9,7 @@ const studioCss = read('src/portal/views/website-studio.css');
 const sitePartSource = builderConfig.split('export const websiteSitePartTemplates = [')[1] || '';
 const migration = read('supabase/migrations/20261126010146_website_builder_core.sql');
 const nativeManifestMigration = read('supabase/migrations/20261126030000_website_builder_native_manifest.sql');
+const assetStorageMigration = read('supabase/migrations/20261126030100_website_builder_asset_storage.sql');
 const nativeStudio = read('src/portal/views/PortalWebsiteStudioNativeBeta.tsx');
 const portalApp = read('src/portal/PortalApp.tsx');
 
@@ -91,4 +92,16 @@ assert.match(nativeStudio, /AvioNativeEditor/, 'The native route must use the AV
 assert.doesNotMatch(nativeStudio, /@puckeditor\/core|from ['"]\.\/websitePuckConfig/, 'The native Studio route must not import Puck.');
 assert.match(portalApp, /PortalWebsiteStudioNativeBeta/, 'The primary Website Studio route must load the native editor.');
 assert.match(portalApp, /studio-legacy/, 'The old editor remains available only on a separate legacy route during migration.');
+
+assert.match(assetStorageMigration, /insert into storage\.buckets/i);
+assert.match(assetStorageMigration, /'website-assets',[\s\S]*false[\s\S]*20971520/);
+assert.match(assetStorageMigration, /image\/jpeg[\s\S]*image\/png[\s\S]*image\/webp[\s\S]*image\/avif[\s\S]*image\/gif/);
+assert.match(routes, /router\.get\('\/website-builder\/sites\/:siteId\/assets'/);
+assert.match(routes, /router\.post\('\/website-builder\/sites\/:siteId\/assets\/upload-url'/);
+assert.match(routes, /createSignedUploadUrl/);
+assert.match(routes, /createSignedUrls/);
+assert.match(routes, /router\.delete\('\/website-builder\/sites\/:siteId\/assets\/:assetId'/);
+assert.match(nativeStudio, /uploadToSignedUrl/);
+assert.match(nativeStudio, /onUploadAsset=\{uploadAsset\}/);
+
 
