@@ -118,15 +118,25 @@ export const websitePuckConfig: Config = {
     ),
   },
   categories: {
-    pageStructure: {
-      title: 'Page structure',
-      components: ['HeroSection', 'TextSection', 'FeatureGrid', 'Heading', 'Paragraph', 'Image', 'ImageGallery', 'IconList', 'ProgressBar', 'Spacer', 'Divider'],
+    sections: {
+      title: 'Sections',
+      components: ['HeroSection', 'TextSection', 'FeatureGrid', 'StatsBar', 'Testimonials', 'FaqSection', 'PricingTable', 'ContactSection', 'CallToAction'],
       defaultExpanded: true,
     },
-    conversion: {
-      title: 'Conversion',
-      components: ['CallToAction', 'ContactSection', 'Button', 'Testimonials', 'PricingTable', 'FaqSection', 'StatsBar', 'SocialLinks', 'MapEmbed', 'VideoEmbed'],
+    content: {
+      title: 'Content elements',
+      components: ['Heading', 'Paragraph', 'Button', 'Image', 'ImageGallery', 'IconList', 'ProgressBar', 'VideoEmbed', 'MapEmbed', 'SocialLinks'],
       defaultExpanded: true,
+    },
+    layout: {
+      title: 'Layout & spacing',
+      components: ['Container', 'Columns', 'Spacer', 'Divider'],
+      defaultExpanded: false,
+    },
+    siteParts: {
+      title: 'Site parts',
+      components: ['Navigation', 'FooterSection'],
+      defaultExpanded: false,
     },
   },
   components: {
