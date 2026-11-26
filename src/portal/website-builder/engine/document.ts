@@ -107,7 +107,12 @@ function validateNodeShape(value: unknown, key: string, path: string, issues: Av
       }
     }
   }
-  if (value.styles !== undefined) validateStyles(value.styles, path + '.styles', issues);
+  if (!isRecord(value.styles)) {
+    addIssue(issues, 'invalid_styles', path + '.styles', 'Styles must be an object keyed by breakpoint.');
+    structurallyValid = false;
+  } else {
+    validateStyles(value.styles, path + '.styles', issues);
+  }
   if (value.meta !== undefined && !isRecord(value.meta)) {
     addIssue(issues, 'invalid_node_meta', path + '.meta', 'Node metadata must be an object.');
     structurallyValid = false;
