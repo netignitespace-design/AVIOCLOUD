@@ -61,8 +61,9 @@ assert.match(builderConfig, /Paragraph: \['text'\]/, 'Paragraph blocks must be i
 
 assert.match(builderConfig, /siteParts: \{\s*title: 'Site parts'/, 'The Add library must group navigation and footer components as site parts');
 assert.match(builderConfig, /title: 'Sections'/, 'The component library must present reusable sections as a primary category');
-assert.equal((builderConfig.match(/id: 'header-/g) || []).length, 10, 'The design library must contain ten header presets');
-assert.equal((builderConfig.match(/id: 'footer-/g) || []).length, 10, 'The design library must contain ten footer presets');
+const sitePartTemplates = builderConfig.split('export const websiteSitePartTemplates = [')[1]?.split('];')[0] || '';
+assert.equal((sitePartTemplates.match(/kind: 'header'/g) || []).length, 10, 'The design library must contain ten header presets');
+assert.equal((sitePartTemplates.match(/kind: 'footer'/g) || []).length, 10, 'The design library must contain ten footer presets');
 assert.match(studio, /applySitePart/, 'Site part cards must apply a selected design to the current page');
 assert.match(studioCss, /avio-site-navigation--centered/, 'Header presets must have distinct responsive layout styling');
 assert.match(studioCss, /avio-site-footer--sitemap/, 'Footer presets must have distinct responsive layout styling');
