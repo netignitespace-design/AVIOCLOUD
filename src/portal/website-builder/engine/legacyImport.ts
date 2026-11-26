@@ -13,8 +13,10 @@ function asJson(value: unknown): JsonValue | undefined {
   if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
   if (Array.isArray(value)) return value.map(asJson).filter((item): item is JsonValue => item !== undefined);
   if (value && typeof value === 'object') {
-    const result: Record<string, JsonValue> = {};
+    const result: Record<string, JsonValue> = Object.create(null);
+    const reserved = new Set(['__proto__', 'prototype', 'constructor', 'toString', 'toLocaleString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf', 'propertyIsEnumerable']);
     for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+      if (reserved.has(key)) continue;
       const json = asJson(child);
       if (json !== undefined) result[key] = json;
     }
