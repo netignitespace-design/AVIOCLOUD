@@ -4,6 +4,8 @@ import {
   validateAvioPageDocument,
 } from '../src/portal/website-builder/engine/document';
 import { avioComponentRegistry } from '../src/portal/website-builder/engine/registry';
+import { applyAvioCommand, AvioCommandError } from '../src/portal/website-builder/engine/commands';
+import { AvioDocumentHistory } from '../src/portal/website-builder/engine/history';
 import type { AvioNode } from '../src/portal/website-builder/engine/types';
 
 let nextId = 0;
@@ -115,3 +117,89 @@ assert.ok(avioComponentRegistry.Button.inlineEditableProps?.includes('label'));
 assert.equal(avioComponentRegistry.Section.slots.content.accepts.includes('Heading'), true);
 
 console.log('AVIO native website-builder document engine contract checks passed.');
+
+
+const commandDocument = populated as typeof empty;
+const inserted: AvioNode = {
+  id: 'inserted-1',
+  type: 'Heading',
+  componentVersion: 1,
+  props: { text: 'New heading', level: 'h2', align: 'left' },
+  styles: {},
+  slots: {},
+};
+const insertedResult = applyAvioCommand(commandDocument, {
+  type: 'insert-node', node: inserted, parentId: 'section-1', slot: 'content', index: 1,
+});
+assert.deepEqual(insertedResult.document.nodes['section-1'].slots.content, ['heading-1', 'inserted-1', 'text-1', 'button-1']);
+assert.equal(validateAvioPageDocument(applyAvioCommand(insertedResult.document, insertedResult.inverse).document).valid, true);
+assert.equal(applyAvioCommand(insertedResult.document, insertedResult.inverse).document.nodes['inserted-1'], undefined);
+
+const removedResult = applyAvioCommand(commandDocument, { type: 'remove-node', nodeId: 'section-1' });
+assert.equal(removedResult.document.nodes['heading-1'], undefined);
+const restoredResult = applyAvioCommand(removedResult.document, removedResult.inverse);
+assert.equal(validateAvioPageDocument(restoredResult.document).valid, true);
+assert.ok(restoredResult.document.nodes['heading-1']);
+
+const movedResult = applyAvioCommand(commandDocument, {
+  type: 'move-node', nodeId: 'button-1', parentId: rootId, slot: 'content', index: 0,
+});
+assert.deepEqual(movedResult.document.nodes[rootId].slots.content, ['button-1']);
+assert.deepEqual(movedResult.document.nodes['section-1'].slots.content, ['heading-1', 'text-1']);
+assert.equal(validateAvioPageDocument(applyAvioCommand(movedResult.document, movedResult.inverse).document).valid, true);
+
+assert.throws(
+  () => applyAvioCommand(commandDocument, { type: 'move-node', nodeId: 'section-1', parentId: 'section-1', slot: 'content', index: 0 }),
+  (error) => error instanceof AvioCommandError && error.code === 'document_cycle',
+);
+
+const propResult = applyAvioCommand(commandDocument, {
+  type: 'set-prop', nodeId: 'heading-1', path: ['text'], value: 'Changed heading',
+});
+assert.equal(propResult.document.nodes['heading-1'].props.text, 'Changed heading');
+assert.equal(applyAvioCommand(propResult.document, propResult.inverse).document.nodes['heading-1'].props.text, 'Build a better website');
+
+const styleResult = applyAvioCommand(commandDocument, {
+  type: 'set-styles', nodeId: 'heading-1', breakpoint: 'mobile', styles: { fontSize: '30px' },
+});
+assert.equal(styleResult.document.nodes['heading-1'].styles.mobile?.fontSize, '30px');
+assert.equal(applyAvioCommand(styleResult.document, styleResult.inverse).document.nodes['heading-1'].styles.mobile, undefined);
+
+let duplicateId = 0;
+const duplicateResult = applyAvioCommand(commandDocument, {
+  type: 'duplicate-node', nodeId: 'section-1', parentId: rootId, slot: 'content', index: 1,
+}, { createId: () => 'copy-' + (++duplicateId) });
+assert.equal(duplicateResult.document.nodes['copy-1'].type, 'Section');
+assert.equal(duplicateResult.document.nodes['copy-2'].props.text, 'Build a better website');
+assert.equal(duplicateResult.document.nodes['copy-1'].slots.content[0], 'copy-2');
+assert.equal(validateAvioPageDocument(duplicateResult.document).valid, true);
+const duplicateRedo = applyAvioCommand(commandDocument, duplicateResult.normalized);
+assert.equal(validateAvioPageDocument(duplicateRedo.document).valid, true);
+assert.equal(duplicateRedo.document.nodes['copy-3'], undefined, 'Redo must replay the exact generated IDs.');
+
+const history = new AvioDocumentHistory(commandDocument, { now: () => 100 });
+history.execute({ type: 'set-prop', nodeId: 'heading-1', path: ['text'], value: 'First edit' }, { label: 'Edit heading', mergeKey: 'heading-1:text' });
+history.execute({ type: 'set-prop', nodeId: 'heading-1', path: ['text'], value: 'Final edit' }, { label: 'Edit heading', mergeKey: 'heading-1:text' });
+assert.equal(history.getState().undoStack.length, 1, 'Adjacent edits with the same merge key should coalesce.');
+assert.equal(history.getState().document.nodes['heading-1'].props.text, 'Final edit');
+history.undo();
+assert.equal(history.getState().document.nodes['heading-1'].props.text, 'Build a better website');
+assert.equal(history.canRedo(), true);
+history.redo();
+assert.equal(history.getState().document.nodes['heading-1'].props.text, 'Final edit');
+history.execute({ type: 'set-styles', nodeId: 'heading-1', breakpoint: 'tablet', styles: { fontSize: '40px' } });
+assert.equal(history.canRedo(), false, 'A new edit after undo/redo must clear the redo stack.');
+
+const batchResult = applyAvioCommand(commandDocument, {
+  type: 'batch',
+  commands: [
+    { type: 'set-prop', nodeId: 'heading-1', path: ['text'], value: 'Transactional edit' },
+    { type: 'set-styles', nodeId: 'heading-1', breakpoint: 'tablet', styles: { fontSize: '42px' } },
+  ],
+});
+assert.equal(batchResult.document.nodes['heading-1'].props.text, 'Transactional edit');
+const batchUndone = applyAvioCommand(batchResult.document, batchResult.inverse);
+assert.equal(batchUndone.document.nodes['heading-1'].props.text, 'Build a better website');
+assert.equal(batchUndone.document.nodes['heading-1'].styles.tablet, undefined);
+
+console.log('AVIO native command and history checks passed.');
