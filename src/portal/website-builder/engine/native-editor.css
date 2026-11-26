@@ -191,3 +191,78 @@
 .avio-native-history-item time{color:#9aa4b2;font-size:9px}
 .avio-native-history-item>button{flex:0 0 auto;border:1px solid #dce5f0;border-radius:7px;background:#f8fbff;color:#24476e;padding:7px 8px;font-size:9px;font-weight:650}
 .avio-native-history-item>button:disabled{opacity:.4;cursor:not-allowed}
+
+ 
+/* Admin client/site selector above the shared AVIO-native editor. */
+.avio-native-admin-workspace {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.avio-native-admin-sitebar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--portal-border, #d8dee8);
+  background: var(--portal-surface, #ffffff);
+}
+.avio-native-admin-sitebar label,
+.avio-native-setup-client-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--portal-text-secondary, #536174);
+  font-size: 12px;
+  font-weight: 600;
+}
+.avio-native-admin-sitebar select,
+.avio-native-setup-client-select select {
+  min-width: 180px;
+  max-width: min(320px, 65vw);
+  min-height: 36px;
+  padding: 7px 30px 7px 10px;
+  border: 1px solid var(--portal-border, #d8dee8);
+  border-radius: 8px;
+  color: var(--portal-text, #172438);
+  background: var(--portal-surface, #ffffff);
+  font: inherit;
+}
+.avio-native-admin-sitebar button {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid var(--portal-border, #d8dee8);
+  border-radius: 8px;
+  color: var(--portal-text, #172438);
+  background: var(--portal-surface, #ffffff);
+  font-size: 12px;
+  font-weight: 600;
+}
+.avio-native-admin-sitebar button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.avio-native-setup-client-select {
+  flex-direction: column;
+  align-items: stretch;
+  width: min(100%, 360px);
+  margin: 10px 0 4px;
+}
+.avio-native-setup-client-select select {
+  width: 100%;
+  max-width: none;
+}
+@media (max-width: 640px) {
+  .avio-native-admin-sitebar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .avio-native-admin-sitebar label,
+  .avio-native-admin-sitebar select,
+  .avio-native-admin-sitebar button {
+    width: 100%;
+    max-width: none;
+  }
+}
