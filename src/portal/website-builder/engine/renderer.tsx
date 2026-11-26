@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { AvioPageRenderer } from './AvioPageRenderer';
 import { validateAvioPageDocument } from './document';
 import { validateAvioSiteTheme } from './theme';
-import type { AvioPageDocument, AvioSiteTheme } from './types';
+import { composeAvioPageWithGlobalParts } from './site';
+import type { AvioPageDocument, AvioSiteManifest, AvioSiteTheme } from './types';
 
 /**
  * Server/static rendering entry point.
@@ -25,5 +26,17 @@ export function renderAvioDocumentToHtml(document: AvioPageDocument, theme?: Avi
   }
   return '<!doctype html>' + renderToStaticMarkup(
     <AvioPageRenderer document={document} theme={theme} />,
+  );
+}
+
+
+export function renderAvioSiteToHtml(page: AvioPageDocument, site: AvioSiteManifest) {
+  const composed = composeAvioPageWithGlobalParts(page, site);
+  const validation = validateAvioPageDocument(composed);
+  if (!validation.valid) {
+    throw new Error('Cannot render invalid AVIO site page: ' + validation.issues.map((issue) => issue.message).join(' '));
+  }
+  return '<!doctype html>' + renderToStaticMarkup(
+    <AvioPageRenderer document={composed} theme={site.theme} />,
   );
 }
