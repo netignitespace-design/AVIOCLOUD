@@ -711,7 +711,7 @@ export function AvioNativeEditor({
               ['assets', '▧', 'Assets'],
               ['design', '◈', 'Design'],
             ] as const).map(([id, icon, label]) => (
-              <button key={id} type="button" className={activePanel === id ? 'is-active' : ''} onClick={() => setActivePanel(id)} aria-label={label} title={label} disabled={Boolean(globalPartEditingKind) && ['add', 'pages', 'templates', 'assets'].includes(id)}>{icon}</button>
+              <button key={id} type="button" className={activePanel === id ? 'is-active' : ''} onClick={() => setActivePanel(id)} aria-label={label} title={label} disabled={Boolean(globalPartEditingKind) && ['add', 'pages', 'site', 'templates', 'assets'].includes(id)}>{icon}</button>
             ))}
           </nav>
           <div className="avio-native-panel-content">
