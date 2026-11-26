@@ -151,6 +151,8 @@ export function AvioNativeEditor({
   if (!historyRef.current) historyRef.current = new AvioDocumentHistory(document);
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
   const [activePanel, setActivePanel] = React.useState<NativePanel>('add');
+  const [panelOpen, setPanelOpen] = React.useState(false);
+  const [inspectorOpen, setInspectorOpen] = React.useState(false);
   const [viewport, setViewport] = React.useState<NativeViewport>('desktop');
   const [activeBreakpoint, setActiveBreakpoint] = React.useState<'base' | 'tablet' | 'mobile'>('base');
   const [zoom, setZoom] = React.useState(1);
@@ -848,11 +850,11 @@ export function AvioNativeEditor({
               ['assets', '▧', 'Assets'],
               ['design', '◈', 'Design'],
             ] as const).map(([id, icon, label]) => (
-              <button key={id} type="button" className={activePanel === id ? 'is-active' : ''} onClick={() => setActivePanel(id)} aria-label={label} title={label} disabled={Boolean(globalPartEditingKind) && ['add', 'pages', 'site', 'templates', 'assets'].includes(id)}>{icon}</button>
+              <button key={id} type="button" className={activePanel === id ? 'is-active' : ''} onClick={() => { setActivePanel(id); setPanelOpen(true); setInspectorOpen(false); }} aria-label={label} title={label} disabled={Boolean(globalPartEditingKind) && ['add', 'pages', 'site', 'templates', 'assets'].includes(id)}>{icon}</button>
             ))}
           </nav>
           <div className="avio-native-panel-content">
-            <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2></div>
+            <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => setPanelOpen(false)} aria-label="Close builder panel">×</button></div>
             {activePanel === 'add' && (
               <>
                 <p className="avio-native-panel-copy">Drag a block onto the canvas, or select a suitable area and click + to insert it.</p>
@@ -990,15 +992,15 @@ export function AvioNativeEditor({
             <div className="avio-native-viewport-switch">
               {(['desktop', 'tablet', 'mobile'] as const).map((item) => <button key={item} type="button" className={viewport === item ? 'is-active' : ''} onClick={() => { setViewport(item); setActiveBreakpoint(item === 'desktop' ? 'base' : item); }}>{item}</button>)}
             </div>
-            <div className="avio-native-zoom"><button type="button" onClick={() => setZoom((value) => Math.max(.5, Number((value - .1).toFixed(2))))}>−</button><span>{Math.round(zoom * 100)}%</span><button type="button" onClick={() => setZoom((value) => Math.min(1.2, Number((value + .1).toFixed(2))))}>＋</button></div>
+            <div className="avio-native-zoom"><button type="button" onClick={() => setZoom((value) => Math.max(.5, Number((value - .1).toFixed(2))))}>−</button><span>{Math.round(zoom * 100)}%</span><button type="button" onClick={() => setZoom((value) => Math.min(1.2, Number((value + .1).toFixed(2))))}>＋</button><button type="button" className="avio-native-inspector-toggle" onClick={() => { setInspectorOpen((open) => !open); setPanelOpen(false); }} aria-label="Inspector">Inspector</button></div>
           </div>
           <div className={`avio-native-canvas-scroll avio-native-canvas-scroll--${viewport}`}>
             <div className="avio-native-canvas-frame" style={{ width: viewportWidth, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
-              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} onSelectNode={setSelectedId} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={setSelectedId} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
+              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); }} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); }} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
             </div>
           </div>
         </main>
-        <aside className="avio-native-inspector">
+        <aside className={`avio-native-inspector ${inspectorOpen ? "is-open" : ""}`}>
           <div className="avio-native-panel-heading"><span>INSPECTOR</span><h2>{selectedDefinition?.label ?? 'Page settings'}</h2></div>
           {selectedNode ? (
             <>
