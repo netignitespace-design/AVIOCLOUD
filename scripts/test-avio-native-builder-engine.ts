@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AvioPageRenderer } from '../src/portal/website-builder/engine/AvioPageRenderer';
+import { AvioSiteRenderer } from '../src/portal/website-builder/engine/AvioSiteRenderer';
 import {
   createEmptyAvioPageDocument,
   validateAvioPageDocument,
@@ -498,3 +499,16 @@ assert.equal(validateAvioAssetFile({ name: 'image.svg', type: 'image/svg+xml', s
 assert.equal(validateAvioAssetFile({ name: 'large.png', type: 'image/png', size: 25 * 1024 * 1024 }).valid, false);
 
 console.log('AVIO native asset validation checks passed.');
+
+
+const siteRenderedMarkup = renderToStaticMarkup(React.createElement(AvioSiteRenderer, {
+  page: legacyImport.document,
+  site: siteManifest,
+}));
+assert.ok(siteRenderedMarkup.includes('YOUR BRAND'));
+assert.ok(siteRenderedMarkup.includes('Main footer') || siteRenderedMarkup.includes('YOUR BRAND'));
+assert.ok(siteRenderedMarkup.includes('--avio-color-primary'));
+assert.equal((siteRenderedMarkup.match(/avio-native-navigation/g) || []).length >= 1, true);
+assert.equal((siteRenderedMarkup.match(/avio-native-footer/g) || []).length >= 1, true);
+
+console.log('AVIO native site renderer output checks passed.');
