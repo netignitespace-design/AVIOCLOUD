@@ -43,6 +43,7 @@ export type AvioNativeEditorProps = {
   onDirtyChange?: (dirty: boolean) => void;
   externalError?: string;
   initialSiteManifest?: AvioSiteManifest;
+  siteManifestEnabled?: boolean;
   onSave?: (document: AvioPageDocument, site: AvioSiteManifest) => Promise<void> | void;
   saving?: boolean;
   saveStatus?: string;
@@ -131,6 +132,7 @@ function NodeTree({
 export function AvioNativeEditor({
   initialDocument,
   initialSiteManifest,
+  siteManifestEnabled = true,
   pageTitle = 'Home',
   siteName = 'My website',
   pages = EMPTY_PAGES,
@@ -981,6 +983,7 @@ export function AvioNativeEditor({
                     </div>
                   ))}
                   {pages.length === 0 && <div className="avio-native-coming-soon">No pages have been created yet.</div>}
+                  {(!onMovePage || !onSetHomepage) && <p className="avio-native-panel-copy">Page ordering and homepage reassignment will unlock after the approved site-management schema extension is installed.</p>}
                 </div>
               </div>
             )}
@@ -1004,7 +1007,9 @@ export function AvioNativeEditor({
               </div>
             )}
             {activePanel === 'site' && (
-              <>
+              siteManifestEnabled ? (
+                <>
+
                 <p className="avio-native-panel-copy">These parts are shared across pages using this site manifest.</p>
                 <div className="avio-native-site-switch"><button type="button" className={sitePartKind === 'header' ? 'is-active' : ''} onClick={() => setSitePartKind('header')}>Header</button><button type="button" className={sitePartKind === 'footer' ? 'is-active' : ''} onClick={() => setSitePartKind('footer')}>Footer</button></div>
                 {siteManifest.globalParts[sitePartKind] ? (
@@ -1012,10 +1017,19 @@ export function AvioNativeEditor({
                 ) : (
                   <div className="avio-native-coming-soon"><strong>No global {sitePartKind} yet</strong><p>Add a template to make this header or footer consistent across the whole website.</p><button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setActivePanel('templates'); }}>Browse {sitePartKind} templates</button></div>
                 )}
-              </>
+
+                </>
+              ) : (
+                <div className="avio-native-coming-soon">
+                  <strong>Global site parts are waiting for the AVIO Website Builder schema extension</strong>
+                  <p>These controls remain safely disabled until the private site-management schema is installed and verified.</p>
+                </div>
+              )
             )}
             {activePanel === 'templates' && (
-              <>
+              siteManifestEnabled ? (
+                <>
+
                 <p className="avio-native-panel-copy">Start with a professionally composed layout, then customise every element on the canvas.</p>
                 <div className="avio-native-template-tabs">
                   {(['section', 'header', 'footer'] as const).map((category) => <button key={category} type="button" className={templateCategory === category ? 'is-active' : ''} onClick={() => setTemplateCategory(category)}>{category === 'section' ? 'Sections' : category === 'header' ? 'Headers' : 'Footers'}</button>)}
@@ -1034,7 +1048,14 @@ export function AvioNativeEditor({
                     </article>
                   ))}
                 </div>
-              </>
+
+                </>
+              ) : (
+                <div className="avio-native-coming-soon">
+                  <strong>Global templates are waiting for the AVIO Website Builder schema extension</strong>
+                  <p>These controls remain safely disabled until the private site-management schema is installed and verified.</p>
+                </div>
+              )
             )}
             {activePanel === 'assets' && (
               <>
@@ -1060,7 +1081,9 @@ export function AvioNativeEditor({
               </>
             )}
             {activePanel === 'design' && (
-              <>
+              siteManifestEnabled ? (
+                <>
+
                 <p className="avio-native-panel-copy">These design tokens apply across the site wherever components inherit the global theme.</p>
                 <div className="avio-native-design-group">
                   <h3>Brand colours</h3>
@@ -1085,8 +1108,16 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>Section spacing</span><input value={String(theme.spacing.section ?? '')} onChange={(event) => updateThemeToken('spacing', 'section', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Content width</span><input value={String(theme.spacing.container ?? '')} onChange={(event) => updateThemeToken('spacing', 'container', event.target.value)} /></label>
                 </div>
-              </>
+
+                </>
+              ) : (
+                <div className="avio-native-coming-soon">
+                  <strong>Global design tokens are waiting for the AVIO Website Builder schema extension</strong>
+                  <p>These controls remain safely disabled until the private site-management schema is installed and verified.</p>
+                </div>
+              )
             )}
+
           </div>
         </aside>
         <main className="avio-native-main">
