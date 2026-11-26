@@ -290,6 +290,39 @@ export function AvioNativeEditor({
     }
   };
 
+  const handleMoveNode = (sourceId: string, targetId: string, position: 'inside' | 'before' | 'after') => {
+    const source = document.nodes[sourceId];
+    const target = document.nodes[targetId];
+    if (!source || !target || sourceId === targetId) return;
+    if (position === 'inside') {
+      const definition = getAvioComponent(target.type);
+      const destination = definition && Object.entries(definition.slots).find(([, slot]) => slot.accepts.includes(source.type));
+      if (destination) {
+        const [slot] = destination;
+        const sourceParent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(sourceId)));
+        const sourceSlot = sourceParent && Object.entries(sourceParent.slots).find(([, ids]) => ids.includes(sourceId))?.[0];
+        const isSameSlot = sourceParent?.id === targetId && sourceSlot === slot;
+        const index = Math.max(0, (target.slots[slot]?.length ?? 0) - (isSameSlot ? 1 : 0));
+        const result = commit({ type: 'move-node', nodeId: sourceId, parentId: targetId, slot, index }, 'Move element');
+        if (result) setSelectedId(sourceId);
+        return;
+      }
+    }
+    const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(targetId)));
+    const slot = parent && Object.entries(parent.slots).find(([, ids]) => ids.includes(targetId))?.[0];
+    if (!parent || !slot) return;
+    const targetIndex = parent.slots[slot].indexOf(targetId);
+    let index = targetIndex + (position === 'after' ? 1 : 0);
+    const sourceParent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(sourceId)));
+    const sourceSlot = sourceParent && Object.entries(sourceParent.slots).find(([, ids]) => ids.includes(sourceId))?.[0];
+    if (sourceParent?.id === parent.id && sourceSlot === slot) {
+      const sourceIndex = parent.slots[slot].indexOf(sourceId);
+      if (sourceIndex < index) index -= 1;
+    }
+    const result = commit({ type: 'move-node', nodeId: sourceId, parentId: parent.id, slot, index }, 'Move element');
+    if (result) setSelectedId(sourceId);
+  };
+
   const selectedStyle = selectedNode ? {
     ...(selectedNode.styles.base ?? {}),
     ...(activeBreakpoint === 'mobile' ? (selectedNode.styles.tablet ?? {}) : {}),
