@@ -42,6 +42,7 @@ assert.ok(siteEngine.includes("from './document.js'"));
 assert.ok(siteEngine.includes("from './templates.js'"));
 assert.ok(siteEngine.includes("from './theme.js'"));
 assert.ok(documentEngine.includes("from './registry.js'"));
+assert.ok(documentEngine.includes("} from './types.js'"));
 assert.ok(templates.includes("from './registry.js'"));
 
 assert.ok(routes.includes('function jsonByteLength(value: unknown): number') && routes.includes('Buffer.byteLength'));
