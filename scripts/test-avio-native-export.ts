@@ -74,7 +74,22 @@ assert.ok(readText('index.html').includes('name="description" content="A descrip
 assert.ok(readText('index.html').includes('rel="canonical" href="https://example.com/"'));
 assert.ok(readText('index.html').includes('src="/assets/asset-export-1/home.png"'), 'Exported page HTML must reference the packaged private image asset.');
 assert.ok(output.files['assets/asset-export-1/home.png'] instanceof Uint8Array, 'Private image bytes must be included in the export artifact.');
-assert.ok(readText('index.html').includes('src="https://cdn.example.test/assets/home.webp"'), 'Published HTML must use durable asset URLs resolved by the deployment pipeline.');
+
+const cdnOutput = exportAvioSite(site, [
+  { id: aboutId, slug: 'about', title: 'About', document: aboutDocument },
+  { id: homeId, slug: 'home', title: 'Home', isHomepage: true, document: homeWithAsset },
+], {
+  resolveAsset: (assetId) => assetId === 'asset-export-1' ? 'https://cdn.example.test/assets/home.webp' : undefined,
+});
+assert.ok((cdnOutput.files['index.html'] as string).includes('src="https://cdn.example.test/assets/home.webp"'), 'Published HTML must support durable external asset URLs.');
+assert.throws(() => exportAvioSite(site, [
+  { id: homeId, slug: 'home', title: 'Home', isHomepage: true, document: homeWithAsset },
+]), /Missing asset/);
+assert.throws(() => exportAvioSite(site, [
+  { id: homeId, slug: 'home', title: 'Home', isHomepage: true, document: homeWithAsset },
+], {
+  assets: [{ id: 'asset-export-1', fileName: 'home.jpg', mimeType: 'image/jpeg', content: Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) }],
+}), /do not match/);
 assert.ok(readText('about/index.html').includes('<title>About us</title>'));
 assert.ok(readText('sitemap.xml').includes('https://example.com/about/'));
 assert.ok(readText('robots.txt').includes('Sitemap: https://example.com/sitemap.xml'));
