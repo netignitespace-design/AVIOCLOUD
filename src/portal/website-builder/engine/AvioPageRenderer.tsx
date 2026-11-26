@@ -163,7 +163,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     'data-avio-inline-prop': node.type === 'Heading' ? 'text' : node.type === 'RichText' ? 'content' : node.type === 'Button' ? 'label' : undefined,
     'data-avio-drop-position': dropTarget?.nodeId === node.id ? dropTarget.position : undefined,
     draggable: interactive && node.type !== 'PageRoot' && !editing,
-    style: baseStyle(node),
+    style: { ...baseStyle(node), ...(node.meta?.hidden ? { display: 'none' } : {}) },
   } as const;
 
   switch (node.type) {
