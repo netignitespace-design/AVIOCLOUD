@@ -225,6 +225,8 @@ export function PortalWebsiteStudioNativeBeta() {
 
   const saveWorkspace = async (nextDocument: AvioPageDocument, nextManifest: AvioSiteManifest) => {
     if (!site || !page) throw new Error('The website or page is no longer selected.');
+    setSaving(true);
+    setErrorMessage('');
     const documentValidation = validateAvioPageDocument(nextDocument);
     if (!documentValidation.valid) throw new Error(documentValidation.issues.map((item) => item.message).join(' '));
     const manifestValidation = validateAvioSiteManifest(nextManifest);
@@ -258,6 +260,7 @@ export function PortalWebsiteStudioNativeBeta() {
       setManifestBaseline(JSON.stringify(saved.site.manifest));
     }
     setSaveMessage('All changes saved');
+    setSaving(false);
   };
 
   const handleDirtyChange = React.useCallback((dirty: boolean) => setHasChanges(dirty), []);
@@ -296,7 +299,8 @@ export function PortalWebsiteStudioNativeBeta() {
       onDirtyChange={handleDirtyChange}
       onSave={saveWorkspace}
       saving={saving}
-      saveStatus={saveMessage}
+      saveStatus={hasChanges ? 'Unsaved changes' : saveMessage}
+      externalError={errorMessage}
     />
   );
 }
