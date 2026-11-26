@@ -312,11 +312,11 @@ export function PortalWebsiteStudioNativeBeta() {
 
   const handleDirtyChange = React.useCallback((dirty: boolean) => setHasChanges(dirty), []);
   const displayPages = pages.map((item) => item.id === page?.id && typeof document?.settings?.title === 'string'
-    ? { ...item, title: document.settings.title }
+    ? { ...item, title: String(document?.settings?.title) }
     : item);
-  const activePageTitle = typeof document.settings?.title === 'string' && document.settings.title.trim()
+  const activePageTitle = typeof document?.settings?.title === 'string' && document.settings.title.trim()
     ? document.settings.title
-    : page.title;
+    : page?.title ?? 'Home';
 
   if (loading) return <PortalLoadingScreen />;
 
