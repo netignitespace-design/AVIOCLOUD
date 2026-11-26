@@ -167,7 +167,7 @@ const styleResult = applyAvioCommand(commandDocument, {
   type: 'set-styles', nodeId: 'heading-1', breakpoint: 'mobile', styles: { fontSize: '30px' },
 });
 assert.equal(styleResult.document.nodes['heading-1'].styles.mobile?.fontSize, '30px');
-assert.equal(applyAvioCommand(styleResult.document, styleResult.inverse).document.nodes['heading-1'].styles.mobile, undefined);
+assert.equal(applyAvioCommand(styleResult.document, styleResult.inverse).document.nodes['heading-1'].styles.mobile?.fontSize, '34px');
 
 let duplicateId = 0;
 const duplicateResult = applyAvioCommand(commandDocument, {
