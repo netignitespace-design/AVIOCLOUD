@@ -334,6 +334,7 @@ export function PortalWebsiteStudioNativeBeta() {
 
   return (
     <AvioNativeEditor
+      key={page.id}
       initialDocument={document}
       initialSiteManifest={manifest}
       pageTitle={page.title}
