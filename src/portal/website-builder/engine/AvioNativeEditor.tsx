@@ -104,6 +104,7 @@ export function AvioNativeEditor({
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
   const [activePanel, setActivePanel] = React.useState<NativePanel>('add');
   const [viewport, setViewport] = React.useState<NativeViewport>('desktop');
+  const [activeBreakpoint, setActiveBreakpoint] = React.useState<'base' | 'tablet' | 'mobile'>('base');
   const [zoom, setZoom] = React.useState(1);
   const [status, setStatus] = React.useState('All changes saved');
   const [saveError, setSaveError] = React.useState('');
@@ -265,7 +266,7 @@ export function AvioNativeEditor({
     const base = { ...(selectedNode.styles.base ?? {}) };
     if (value === '') delete base[property];
     else base[property] = value;
-    commit({ type: 'set-styles', nodeId: selectedNode.id, breakpoint: 'base', styles: base }, 'Change ' + property, selectedNode.id + ':style:' + property);
+    commit({ type: 'set-styles', nodeId: selectedNode.id, breakpoint: activeBreakpoint, styles: base }, 'Change ' + property, selectedNode.id + ':style:' + property);
   };
 
   const removeSelected = () => {
@@ -289,7 +290,11 @@ export function AvioNativeEditor({
     }
   };
 
-  const selectedStyle = selectedNode?.styles.base ?? {};
+  const selectedStyle = selectedNode ? {
+    ...(selectedNode.styles.base ?? {}),
+    ...(activeBreakpoint === 'mobile' ? (selectedNode.styles.tablet ?? {}) : {}),
+    ...(activeBreakpoint !== 'base' ? (selectedNode.styles[activeBreakpoint] ?? {}) : {}),
+  } : {};
   const viewportWidth = viewport === 'desktop' ? 1280 : viewport === 'tablet' ? 768 : 390;
 
   return (
@@ -352,7 +357,7 @@ export function AvioNativeEditor({
         <main className="avio-native-main">
           <div className="avio-native-canvas-toolbar">
             <div className="avio-native-viewport-switch">
-              {(['desktop', 'tablet', 'mobile'] as const).map((item) => <button key={item} type="button" className={viewport === item ? 'is-active' : ''} onClick={() => setViewport(item)}>{item}</button>)}
+              {(['desktop', 'tablet', 'mobile'] as const).map((item) => <button key={item} type="button" className={viewport === item ? 'is-active' : ''} onClick={() => { setViewport(item); setActiveBreakpoint(item === 'desktop' ? 'base' : item); }}>{item}</button>)}
             </div>
             <div className="avio-native-zoom"><button type="button" onClick={() => setZoom((value) => Math.max(.5, Number((value - .1).toFixed(2))))}>−</button><span>{Math.round(zoom * 100)}%</span><button type="button" onClick={() => setZoom((value) => Math.min(1.2, Number((value + .1).toFixed(2))))}>＋</button></div>
           </div>
@@ -381,7 +386,7 @@ export function AvioNativeEditor({
               {selectedNode.type === 'Image' && <><label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} /></label><label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} /></label></>}
               {selectedNode.type === 'Navigation' && <label className="avio-native-field"><span>Brand name</span><input value={String(selectedNode.props.brand ?? '')} onChange={(event) => updateProp('brand', event.target.value)} /></label>}
               {selectedNode.type === 'Footer' && <><label className="avio-native-field"><span>Brand name</span><input value={String(selectedNode.props.brand ?? '')} onChange={(event) => updateProp('brand', event.target.value)} /></label><label className="avio-native-field"><span>Description</span><textarea value={String(selectedNode.props.description ?? '')} onChange={(event) => updateProp('description', event.target.value)} rows={3} /></label></>}
-              <div className="avio-native-inspector-section"><h3>Style</h3>
+              <div className="avio-native-inspector-section"><h3>Style · {activeBreakpoint === 'base' ? 'Desktop' : activeBreakpoint === 'tablet' ? 'Tablet' : 'Mobile'}</h3>
                 <label className="avio-native-field"><span>Background</span><input value={String(selectedStyle.backgroundColor ?? '')} placeholder="Transparent" onChange={(event) => updateStyle('backgroundColor', event.target.value)} /></label>
                 <label className="avio-native-field"><span>Text colour</span><input value={String(selectedStyle.color ?? '')} placeholder="Inherit" onChange={(event) => updateStyle('color', event.target.value)} /></label>
                 <label className="avio-native-field"><span>Padding</span><input value={String(selectedStyle.paddingBlock ?? '')} placeholder="e.g. 48px" onChange={(event) => updateStyle('paddingBlock', event.target.value)} /></label>
