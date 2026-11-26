@@ -288,17 +288,17 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: 'Layers' }).click();
     await page.getByText('Hero section', { exact: true }).last().click();
     await expect(page.locator('.avio-inspector-heading h2')).toHaveText('Hero Section');
-    console.log('Selected inspector fields:', await page.locator('.avio-fields').innerHTML());
-    const firstFieldControl = page.locator('.avio-fields input, .avio-fields textarea, .avio-fields select').first();
-    await expect(firstFieldControl).toBeVisible();
-    await firstFieldControl.fill('AUTOMATED TEST EYEBROW');
+    await page.locator('.avio-fields').getByRole('button', { name: 'Content' }).click();
+    const headingField = page.locator('.avio-fields textarea').first();
+    await expect(headingField).toBeVisible();
+    await headingField.fill('Automated Studio Test Heading');
 
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('All changes saved')).toBeVisible();
     expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toBeTruthy();
 
     await page.reload();
-    await expect(page.frameLocator('iframe').getByText('AUTOMATED TEST EYEBROW', { exact: true })).toBeVisible();
+    await expect(page.frameLocator('iframe').getByText('Automated Studio Test Heading', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'History' }).click();
     await page.getByRole('button', { name: 'Refresh history' }).click();
