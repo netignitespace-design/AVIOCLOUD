@@ -2554,3 +2554,15 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 - The preview did not change production aliases. Main remains `5c53e7b2811028f4c7446b760c3fa56030db7b8f`; production deployment remains `dpl_53zKXBjL9NG9wXRPxNHd1b8BTRDN`.
 - PR #86 remains open/draft and has not been merged. The user authorized a Builder production release after release gates, but not production database migrations or Storage changes.
 - Remaining work: page rename/duplicate/slug/reorder/homepage actions; manual admin workflow review; manifest/asset migrations and private bucket policy review; GitHub repository provisioning endpoint/auth validation; Cloudflare release API integration and immutable release history; preview/publish/rollback UI; domains, SSL, SEO, redirects and form destinations.
+
+
+## 2026-11-26 production release checkpoint
+
+- PR #86 was merged to `main` using squash merge. Merge commit: `a99a0013d2e766175b7ca59aa1ed38aaa0f3d0cd`.
+- Vercel production deployment `dpl_3anGKVSJ5Ner5QAeZgL2yN6C9WTY` reached `READY` and now owns `aviocloud.space`, `www.aviocloud.space`, and `aviocloud.vercel.app`. Deployed source is the merge commit above.
+- Public production homepage was fetched successfully after deployment. This confirms the new build is serving, not the authenticated portal workflow.
+- The latest GitHub Actions runs for the final branch head failed before any job steps started: GitHub reports runner ID 0, empty steps, and no logs. This is an Actions runner allocation/startup failure, not a source test result. Earlier CI run #824 on the preceding feature head passed TypeScript, regression, browser smoke and production build. Vercel's production build on the merged head completed successfully.
+- Puck runtime package, editor/config and stylesheet were removed in the merged PR. The engine-neutral legacy document importer remains solely to preserve older saved page data.
+- No Supabase migration or Storage bucket was applied. The new schema extension is source-only and gated. Global manifest persistence and private media uploads remain unavailable until migration and bucket rollout is separately reviewed and authorised.
+- No Cloudflare Pages/Workers project, customer GitHub repository, DNS record, custom domain, or customer site deployment was created. The native publishing adapter and architecture are foundations; full release lifecycle is still outstanding.
+- Next: test admin and client Studio on production using an authorised account; verify page create/rename/duplicate/delete/homepage/reorder APIs; plan the separately approved schema/Storage rollout; finish Cloudflare release, preview/publish/rollback, domains/SSL and SEO/forms workflows.
