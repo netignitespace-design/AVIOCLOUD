@@ -1,10 +1,10 @@
 # AVIO Website Studio — persistence and publishing
 
-Status: core persistence migration authored and under review. It has **not** been applied to production. No Website Studio database objects or storage bucket have been created in the production project.
+Status: core persistence migration **applied to live production Supabase** on 26 November 2026. Four server-only tables and the revision RPC are installed. No Website Studio Storage bucket has been created.
 
 ## Current audit
 
-The production Supabase project has no Website Studio tables and its migration history does not include `20261125010000_website_builder_core`.
+The production Supabase project `pplamrgldcnslslmhdoo` records migration `20261126010146_website_builder_core`. PostgreSQL version is 17.11.0.003. The repository migration file `supabase/migrations/20261126010146_website_builder_core.sql` matches the live migration ledger.
 
 The current API in `server/websiteBuilderRoutes.ts` depends on:
 
@@ -14,11 +14,11 @@ The current API in `server/websiteBuilderRoutes.ts` depends on:
 - `public.website_assets` (metadata only; upload endpoints are not implemented)
 - `public.save_website_page_revision(uuid, integer, jsonb, text, uuid)`
 
-Until the migration is tested and applied through the release process, Website Studio persistence remains unavailable. The UI must not fall back to browser-only storage.
+The core schema is installed. The UI must not fall back to browser-only storage. Authenticated production portal journeys still require end-to-end acceptance testing.
 
 ## Phase 1 — core persistence migration
 
-Migration file: `supabase/migrations/20261125010000_website_builder_core.sql`
+Migration file: `supabase/migrations/20261126010146_website_builder_core.sql` (applied to production; live ledger version `20261126010146`)
 
 ### `website_sites`
 
@@ -54,7 +54,7 @@ Migration file: `supabase/migrations/20261125010000_website_builder_core.sql`
 - Page documents are limited to 80 KiB in UTF-8 bytes at the API boundary and in the revision RPC
 - Revision save uses an atomic conditional update on the expected revision; concurrent edits return SQLSTATE `40001`
 
-The migration is designed for the existing service-role API. It must still be applied to an isolated development database and tested before production use.
+The migration is designed for the existing service-role API and has been applied to production. Direct database smoke checks passed for revision creation, stale-write conflict handling and oversized JSON rejection. Full authenticated portal E2E, browser visual acceptance and cross-client IDOR tests remain outstanding.
 
 ## Phase 2 — production-grade asset management
 
@@ -81,16 +81,23 @@ Not yet implemented in the current schema/API:
 
 Never store GitHub personal access tokens or Cloudflare secrets in website rows. Use server-side provider credentials or app installations held in secure environment configuration.
 
-## Required release verification
+## Post-migration verification and remaining release gates
 
-Before production migration:
+Verified on 26 November 2026:
+1. Production migration ledger records `20261126010146_website_builder_core`.
+2. All four tables have RLS enabled and forced.
+3. `anon` and `authenticated` have no table privileges; `service_role` has the required privileges.
+4. The revision RPC is SECURITY INVOKER, pins `search_path`, and EXECUTE is restricted to `service_role`.
+5. Database smoke checks passed for save/revision creation, stale-write rejection and oversized JSON rejection. Test records were deleted; zero smoke-test sites remained.
+6. Supabase advisors were run. The no-policy RLS INFO finding on the four new tables is intentional because the tables are server-only and public/authenticated grants are revoked.
 
-1. Apply the migration to an isolated development database.
-2. Verify table structure, foreign keys, indexes, RLS, grants and function privileges.
-3. Run Supabase security and performance advisors; distinguish pre-existing project findings from new Website Studio findings.
-4. Test admin/client access, cross-client IDOR attempts, invalid IDs, oversized UTF-8 documents, duplicate slugs, homepage uniqueness, revision concurrency and restore.
-5. Test unauthorized direct table/RPC access with anon/authenticated credentials.
-6. Test create site, create page, save, reload, restore and failure recovery end to end.
-7. Only then schedule the production migration under the approved release process.
+Still required before treating Website Studio as fully accepted:
+1. Test authenticated admin and client portal access, including cross-client IDOR attempts and invalid IDs.
+2. Test create site, create page, save, reload, restore and failure recovery through the live API.
+3. Verify duplicate slugs and single-homepage constraints through the API.
+4. Run the repository regression suite and the Website Studio contract test; complete browser visual/mobile acceptance.
+5. Review existing Auth/RPC advisor warnings separately; they are not introduced by this migration.
+6. Consider indexes for six `created_by`/`updated_by` foreign keys flagged by the performance advisor in a separate tracked migration.
+7. Confirm backup/restore coverage. The master tracker previously recorded backups as paused; no fresh backup or restore point was created or verified during this migration.
 
-No production DDL, bucket creation, GitHub repository provisioning or Cloudflare publishing should be inferred from this design document.
+No Storage bucket, GitHub repository provisioning or Cloudflare publishing is included in this phase.
