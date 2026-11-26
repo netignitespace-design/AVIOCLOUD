@@ -383,6 +383,9 @@ function applyOne(
     }
     case 'set-meta': {
       const node = requireNode(document, command.nodeId);
+      const metaKeys = Object.keys(command.patch);
+      const unlockOnly = metaKeys.length === 1 && metaKeys[0] === 'locked' && (command.patch.locked === false || command.patch.locked === null);
+      if (node.meta?.locked && !unlockOnly) throw new AvioCommandError('This node is locked. Unlock it before changing its metadata.', 'node_locked');
       const oldMeta = node.meta ?? {};
       const nextMeta = { ...oldMeta };
       const inversePatch: { label?: string | null; locked?: boolean | null; hidden?: boolean | null } = {};
