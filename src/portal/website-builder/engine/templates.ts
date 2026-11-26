@@ -1,0 +1,347 @@
+import type { AvioNode, AvioResponsiveStyles } from './types';
+import { getAvioComponent } from './registry';
+
+export type AvioTemplateCategory = 'header' | 'footer' | 'section';
+
+export type AvioTemplateSubtree = {
+  rootId: string;
+  nodes: Record<string, AvioNode>;
+};
+
+export type AvioTemplateDefinition = {
+  id: string;
+  name: string;
+  category: AvioTemplateCategory;
+  description: string;
+  create: (createId: () => string) => AvioTemplateSubtree;
+};
+
+type NodeBuilder = {
+  nodes: Record<string, AvioNode>;
+  add: (type: string, props?: Record<string, unknown>, styles?: AvioResponsiveStyles, slots?: Record<string, string[]>, label?: string) => string;
+};
+
+function createNodeBuilder(createId: () => string): NodeBuilder {
+  const nodes: Record<string, AvioNode> = Object.create(null);
+  const add = (
+    type: string,
+    props: Record<string, unknown> = {},
+    styles: AvioResponsiveStyles = {},
+    slots: Record<string, string[]> = {},
+    label?: string,
+  ) => {
+    const definition = getAvioComponent(type);
+    if (!definition) throw new Error('Unknown native component: ' + type);
+    const id = createId();
+    const mergedSlots = Object.fromEntries(Object.keys(definition.slots).map((slot) => [slot, slots[slot] ?? []]));
+    nodes[id] = {
+      id,
+      type,
+      componentVersion: definition.version,
+      props: { ...definition.defaultProps, ...props } as AvioNode['props'],
+      styles,
+      slots: mergedSlots,
+      ...(label ? { meta: { label } } : {}),
+    };
+    return id;
+  };
+  return { nodes, add };
+}
+
+function navigationTemplate(
+  createId: () => string,
+  layout: 'split' | 'centered' | 'minimal' | 'pill',
+  background: string,
+  textColor: string,
+  buttonLabel: string,
+  sticky = false,
+): AvioTemplateSubtree {
+  const builder = createNodeBuilder(createId);
+  const rootId = builder.add('Navigation', {
+    brand: 'YOUR BRAND',
+    logoUrl: '/',
+    links: [
+      { label: 'Home', url: '/' },
+      { label: 'Services', url: '#services' },
+      { label: 'About', url: '#about' },
+      { label: 'Contact', url: '#contact' },
+    ],
+    buttonLabel,
+    buttonUrl: '#contact',
+    background,
+    textColor,
+    sticky,
+    layout,
+  }, { base: { paddingBlock: layout === 'minimal' ? '14px' : '20px', paddingInline: '5%' } }, {}, 'Global header');
+  return { rootId, nodes: builder.nodes };
+}
+
+function footerTemplate(
+  createId: () => string,
+  layout: 'columns' | 'minimal' | 'split' | 'centered',
+  background: string,
+  textColor: string,
+  description: string,
+): AvioTemplateSubtree {
+  const builder = createNodeBuilder(createId);
+  const rootId = builder.add('Footer', {
+    brand: 'YOUR BRAND',
+    description,
+    links: [
+      { label: 'Privacy', url: '/privacy' },
+      { label: 'Terms', url: '/terms' },
+      { label: 'Contact', url: '#contact' },
+    ],
+    copyright: '© 2026 Your Company. All rights reserved.',
+    background,
+    textColor,
+    layout,
+  }, { base: { paddingBlock: layout === 'minimal' ? '24px' : '48px', paddingInline: '5%' } }, {}, 'Global footer');
+  return { rootId, nodes: builder.nodes };
+}
+
+function sectionTemplate(
+  createId: () => string,
+  config: {
+    title: string;
+    eyebrow?: string;
+    body: string;
+    buttonLabel?: string;
+    buttonUrl?: string;
+    background?: string;
+    textColor?: string;
+    align?: 'left' | 'center';
+    padding?: string;
+    image?: string;
+  },
+): AvioTemplateSubtree {
+  const builder = createNodeBuilder(createId);
+  const rootId = builder.add('Section', {}, {
+    base: {
+      backgroundColor: config.background ?? '#ffffff',
+      color: config.textColor ?? '#172438',
+      paddingBlock: config.padding ?? '72px',
+      paddingInline: '5%',
+    },
+  }, { content: [] }, config.title);
+  const stackId = builder.add('Stack', { direction: 'column', gap: '18px', align: config.align === 'center' ? 'center' : 'start' }, {}, { items: [] }, 'Section content');
+  builder.nodes[rootId].slots.content.push(stackId);
+  if (config.eyebrow) {
+    const eyebrowId = builder.add('RichText', { content: config.eyebrow }, { base: { fontSize: '12px', fontWeight: 700, letterSpacing: '0.12em', textAlign: config.align ?? 'left' } }, {}, 'Eyebrow');
+    builder.nodes[stackId].slots.items.push(eyebrowId);
+  }
+  const headingId = builder.add('Heading', { text: config.title, level: 'h2', align: config.align ?? 'left' }, { base: { fontSize: 'clamp(30px, 4vw, 48px)', lineHeight: 1.1, maxWidth: '820px' } }, {}, 'Heading');
+  builder.nodes[stackId].slots.items.push(headingId);
+  const bodyId = builder.add('RichText', { content: config.body }, { base: { fontSize: '17px', lineHeight: 1.7, maxWidth: '720px', textAlign: config.align ?? 'left' } }, {}, 'Description');
+  builder.nodes[stackId].slots.items.push(bodyId);
+  if (config.image) {
+    const imageId = builder.add('Image', { src: config.image, alt: 'Section image', fit: 'cover' }, { base: { width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: '18px' } }, {}, 'Section image');
+    builder.nodes[stackId].slots.items.push(imageId);
+  }
+  if (config.buttonLabel) {
+    const buttonId = builder.add('Button', { label: config.buttonLabel, url: config.buttonUrl ?? '#contact', variant: 'primary' }, {}, {}, 'Call to action');
+    builder.nodes[stackId].slots.items.push(buttonId);
+  }
+  return { rootId, nodes: builder.nodes };
+}
+
+function splitHeroTemplate(createId: () => string): AvioTemplateSubtree {
+  const builder = createNodeBuilder(createId);
+  const rootId = builder.add('Section', {}, { base: { backgroundColor: '#f3f6fa', paddingBlock: '80px', paddingInline: '5%' } }, { content: [] }, 'Split hero');
+  const flexId = builder.add('Flex', { direction: 'row', gap: '48px', wrap: true, align: 'center', justify: 'between' }, {}, { items: [] }, 'Hero layout');
+  const copyId = builder.add('Stack', { direction: 'column', gap: '18px', align: 'start' }, {}, { items: [] }, 'Hero copy');
+  builder.nodes[rootId].slots.content.push(flexId);
+  builder.nodes[flexId].slots.items.push(copyId);
+  const eyebrow = builder.add('RichText', { content: 'BUILT AROUND YOUR NEXT CHAPTER' }, { base: { fontSize: '11px', fontWeight: 700, letterSpacing: '0.14em' } }, {}, 'Eyebrow');
+  const heading = builder.add('Heading', { text: 'A better way to move your business forward.', level: 'h1', align: 'left' }, { base: { fontSize: 'clamp(36px, 5vw, 60px)', lineHeight: 1.04, maxWidth: '650px' } }, {}, 'Hero heading');
+  const body = builder.add('RichText', { content: 'Make your value clear with a confident message, a considered layout and one useful next step.' }, { base: { fontSize: '17px', lineHeight: 1.7, maxWidth: '540px' } }, {}, 'Hero description');
+  const button = builder.add('Button', { label: 'Start a conversation', url: '#contact', variant: 'primary' }, {}, {}, 'Hero button');
+  builder.nodes[copyId].slots.items.push(eyebrow, heading, body, button);
+  const image = builder.add('Image', { src: 'https://images.unsplash.com/photo-1497366754035-f200968a6e72?w=1200', alt: 'Modern workspace', fit: 'cover' }, { base: { width: '100%', maxWidth: '560px', aspectRatio: '5 / 4', objectFit: 'cover', borderRadius: '20px' } }, {}, 'Hero image');
+  builder.nodes[flexId].slots.items.push(image);
+  return { rootId, nodes: builder.nodes };
+}
+
+function featureGridTemplate(createId: () => string, columns: 3 | 4): AvioTemplateSubtree {
+  const builder = createNodeBuilder(createId);
+  const rootId = builder.add('Section', {}, { base: { paddingBlock: '72px', paddingInline: '5%' } }, { content: [] }, 'Feature grid');
+  const stackId = builder.add('Stack', { direction: 'column', gap: '28px', align: 'stretch' }, {}, { items: [] }, 'Feature content');
+  builder.nodes[rootId].slots.content.push(stackId);
+  const headingId = builder.add('Heading', { text: 'Everything you need to do your best work.', level: 'h2', align: 'center' }, { base: { fontSize: 'clamp(28px, 3vw, 42px)', textAlign: 'center', maxWidth: '760px' } }, {}, 'Feature heading');
+  builder.nodes[stackId].slots.items.push(headingId);
+  const gridId = builder.add('Grid', { columns, gap: '22px' }, {}, { items: [] }, 'Features');
+  builder.nodes[stackId].slots.items.push(gridId);
+  const features = [
+    ['Clear strategy', 'Start with a focused plan that makes the next step obvious.'],
+    ['Considered design', 'Create a consistent experience across every important touchpoint.'],
+    ['Useful technology', 'Choose tools that solve real problems and support growth.'],
+    ['Room to evolve', 'Build a flexible foundation that can change with your business.'],
+  ].slice(0, columns);
+  for (const [title, body] of features) {
+    const card = builder.add('Stack', { direction: 'column', gap: '10px', align: 'start' }, { base: { padding: '24px', border: '1px solid #e2e8f0', borderRadius: '14px' } }, { items: [] }, title);
+    const cardTitle = builder.add('Heading', { text: title, level: 'h3', align: 'left' }, { base: { fontSize: '20px' } }, {}, 'Feature title');
+    const cardBody = builder.add('RichText', { content: body }, { base: { color: '#64748b', lineHeight: 1.65 } }, {}, 'Feature description');
+    builder.nodes[card].slots.items.push(cardTitle, cardBody);
+    builder.nodes[gridId].slots.items.push(card);
+  }
+  return { rootId, nodes: builder.nodes };
+}
+
+function statsTemplate(createId: () => string): AvioTemplateSubtree {
+  const builder = createNodeBuilder(createId);
+  const rootId = builder.add('Section', {}, { base: { backgroundColor: '#172438', color: '#ffffff', paddingBlock: '48px', paddingInline: '5%' } }, { content: [] }, 'Stats strip');
+  const gridId = builder.add('Grid', { columns: 4, gap: '20px' }, {}, { items: [] }, 'Statistics');
+  builder.nodes[rootId].slots.content.push(gridId);
+  for (const [value, label] of [['12+', 'Years of experience'], ['240+', 'Projects delivered'], ['98%', 'Client satisfaction'], ['24/7', 'Support when needed']]) {
+    const card = builder.add('Stack', { direction: 'column', gap: '6px', align: 'center' }, {}, { items: [] }, label);
+    const number = builder.add('Heading', { text: value, level: 'h2', align: 'center' }, { base: { fontSize: '36px', color: '#ffffff' } }, {}, 'Statistic');
+    const caption = builder.add('RichText', { content: label }, { base: { fontSize: '12px', color: '#d4dce6', textAlign: 'center' } }, {}, 'Statistic label');
+    builder.nodes[card].slots.items.push(number, caption);
+    builder.nodes[gridId].slots.items.push(card);
+  }
+  return { rootId, nodes: builder.nodes };
+}
+
+function testimonialsTemplate(createId: () => string): AvioTemplateSubtree {
+  const builder = createNodeBuilder(createId);
+  const rootId = builder.add('Section', {}, { base: { backgroundColor: '#f7f8fa', paddingBlock: '72px', paddingInline: '5%' } }, { content: [] }, 'Testimonials');
+  const stack = builder.add('Stack', { direction: 'column', gap: '26px', align: 'stretch' }, {}, { items: [] }, 'Testimonials content');
+  const heading = builder.add('Heading', { text: 'Trusted by people building what comes next.', level: 'h2', align: 'center' }, {}, {}, 'Testimonials heading');
+  const grid = builder.add('Grid', { columns: 3, gap: '18px' }, {}, { items: [] }, 'Testimonial cards');
+  builder.nodes[rootId].slots.content.push(stack);
+  builder.nodes[stack].slots.items.push(heading, grid);
+  for (const [quote, author, role] of [
+    ['“The process was clear, thoughtful and genuinely collaborative.”', 'Alex Morgan', 'Founder'],
+    ['“We finally have a digital experience that reflects our business.”', 'Jordan Lee', 'Director'],
+    ['“A reliable partner who understands both design and delivery.”', 'Sam Taylor', 'Operations lead'],
+  ]) {
+    const card = builder.add('Stack', { direction: 'column', gap: '14px', align: 'start' }, { base: { padding: '24px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px' } }, { items: [] }, author);
+    const quoteNode = builder.add('RichText', { content: quote }, { base: { fontSize: '15px', lineHeight: 1.7 } }, {}, 'Quote');
+    const authorNode = builder.add('Heading', { text: author, level: 'h4', align: 'left' }, {}, {}, 'Author');
+    const roleNode = builder.add('RichText', { content: role }, { base: { fontSize: '11px', color: '#64748b' } }, {}, 'Role');
+    builder.nodes[card].slots.items.push(quoteNode, authorNode, roleNode);
+    builder.nodes[grid].slots.items.push(card);
+  }
+  return { rootId, nodes: builder.nodes };
+}
+
+function faqTemplate(createId: () => string): AvioTemplateSubtree {
+  const builder = createNodeBuilder(createId);
+  const rootId = builder.add('Section', {}, { base: { paddingBlock: '72px', paddingInline: '5%' } }, { content: [] }, 'Frequently asked questions');
+  const stack = builder.add('Stack', { direction: 'column', gap: '18px', align: 'stretch' }, { base: { maxWidth: '900px', marginInline: 'auto' } }, { items: [] }, 'FAQ list');
+  const heading = builder.add('Heading', { text: 'Questions, answered.', level: 'h2', align: 'center' }, {}, {}, 'FAQ heading');
+  builder.nodes[rootId].slots.content.push(stack);
+  builder.nodes[stack].slots.items.push(heading);
+  for (const [question, answer] of [
+    ['How does the process start?', 'We begin with a conversation about your goals, audience and the outcome you need.'],
+    ['How long does a project take?', 'Timing depends on the scope. We agree on milestones before work begins.'],
+    ['Can the website grow with us?', 'Yes. The structure is designed to support future pages, content and functionality.'],
+    ['Who manages the website after launch?', 'Your team can manage approved content, with support available when needed.'],
+  ]) {
+    const questionId = builder.add('Heading', { text: question, level: 'h3', align: 'left' }, { base: { fontSize: '18px' } }, {}, 'Question');
+    const answerId = builder.add('RichText', { content: answer }, { base: { color: '#64748b', lineHeight: 1.65 } }, {}, 'Answer');
+    builder.nodes[stack].slots.items.push(questionId, answerId);
+  }
+  return { rootId, nodes: builder.nodes };
+}
+
+function pricingTemplate(createId: () => string): AvioTemplateSubtree {
+  const builder = createNodeBuilder(createId);
+  const rootId = builder.add('Section', {}, { base: { backgroundColor: '#f7f8fa', paddingBlock: '72px', paddingInline: '5%' } }, { content: [] }, 'Pricing');
+  const stack = builder.add('Stack', { direction: 'column', gap: '26px', align: 'stretch' }, {}, { items: [] }, 'Pricing content');
+  const heading = builder.add('Heading', { text: 'Simple options. Clear value.', level: 'h2', align: 'center' }, {}, {}, 'Pricing heading');
+  const grid = builder.add('Grid', { columns: 3, gap: '18px' }, {}, { items: [] }, 'Pricing plans');
+  builder.nodes[rootId].slots.content.push(stack);
+  builder.nodes[stack].slots.items.push(heading, grid);
+  for (const [name, price, description] of [
+    ['Starter', 'R 4,900', 'A focused foundation for a growing business.'],
+    ['Growth', 'R 8,900', 'More flexibility for teams ready to scale.'],
+    ['Custom', 'Let’s talk', 'A tailored solution for more complex needs.'],
+  ]) {
+    const card = builder.add('Stack', { direction: 'column', gap: '12px', align: 'start' }, { base: { padding: '26px', border: '1px solid #e2e8f0', borderRadius: '16px', backgroundColor: '#ffffff' } }, { items: [] }, name);
+    const title = builder.add('Heading', { text: name, level: 'h3', align: 'left' }, {}, {}, 'Plan');
+    const amount = builder.add('Heading', { text: price, level: 'h2', align: 'left' }, { base: { fontSize: '30px' } }, {}, 'Price');
+    const body = builder.add('RichText', { content: description }, { base: { color: '#64748b' } }, {}, 'Plan description');
+    const action = builder.add('Button', { label: 'Choose plan', url: '#contact', variant: 'outline' }, {}, {}, 'Plan action');
+    builder.nodes[card].slots.items.push(title, amount, body, action);
+    builder.nodes[grid].slots.items.push(card);
+  }
+  return { rootId, nodes: builder.nodes };
+}
+
+function contactTemplate(createId: () => string): AvioTemplateSubtree {
+  const builder = createNodeBuilder(createId);
+  const rootId = builder.add('Section', {}, { base: { backgroundColor: '#172438', color: '#ffffff', paddingBlock: '72px', paddingInline: '5%' } }, { content: [] }, 'Contact');
+  const flex = builder.add('Flex', { direction: 'row', gap: '40px', wrap: true, align: 'start', justify: 'between' }, {}, { items: [] }, 'Contact layout');
+  const copy = builder.add('Stack', { direction: 'column', gap: '16px', align: 'start' }, {}, { items: [] }, 'Contact introduction');
+  const title = builder.add('Heading', { text: 'Let’s talk about what you need.', level: 'h2', align: 'left' }, { base: { color: '#ffffff', fontSize: 'clamp(30px, 4vw, 46px)' } }, {}, 'Contact heading');
+  const body = builder.add('RichText', { content: 'Tell us a little about your project and we will help you work out the next step.' }, { base: { color: '#d5deea', lineHeight: 1.7 } }, {}, 'Contact description');
+  const action = builder.add('Button', { label: 'Send an enquiry', url: 'mailto:hello@example.com', variant: 'secondary' }, {}, {}, 'Contact action');
+  builder.nodes[rootId].slots.content.push(flex);
+  builder.nodes[flex].slots.items.push(copy);
+  builder.nodes[copy].slots.items.push(title, body, action);
+  const details = builder.add('Stack', { direction: 'column', gap: '12px', align: 'start' }, { base: { minWidth: '260px' } }, { items: [] }, 'Contact details');
+  const email = builder.add('RichText', { content: 'Email  ·  hello@example.com' }, {}, {}, 'Email');
+  const phone = builder.add('RichText', { content: 'Phone  ·  +27 00 000 0000' }, {}, {}, 'Phone');
+  const location = builder.add('RichText', { content: 'Location  ·  Your city' }, {}, {}, 'Location');
+  builder.nodes[details].slots.items.push(email, phone, location);
+  builder.nodes[flex].slots.items.push(details);
+  return { rootId, nodes: builder.nodes };
+}
+
+const headerTemplates: AvioTemplateDefinition[] = [
+  { id: 'header-clean-split', name: 'Clean split', category: 'header', description: 'Brand left, navigation centre and a clear call to action.', create: (id) => navigationTemplate(id, 'split', '#ffffff', '#172438', 'Get in touch') },
+  { id: 'header-centred', name: 'Centred', category: 'header', description: 'A centred brand and navigation for a calm editorial look.', create: (id) => navigationTemplate(id, 'centered', '#ffffff', '#172438', '') },
+  { id: 'header-minimal', name: 'Minimal', category: 'header', description: 'Compact navigation with minimal visual weight.', create: (id) => navigationTemplate(id, 'minimal', '#ffffff', '#172438', 'Contact') },
+  { id: 'header-pill', name: 'Floating pill', category: 'header', description: 'Rounded floating navigation with a soft surface.', create: (id) => navigationTemplate(id, 'pill', '#ffffff', '#172438', 'Let’s talk') },
+  { id: 'header-dark', name: 'Dark contrast', category: 'header', description: 'A dark navigation bar for high-contrast brands.', create: (id) => navigationTemplate(id, 'split', '#172438', '#ffffff', 'Start a project') },
+  { id: 'header-warm', name: 'Warm neutral', category: 'header', description: 'Warm neutral navigation with a restrained accent.', create: (id) => navigationTemplate(id, 'split', '#f7f4ef', '#342f2a', 'Explore') },
+  { id: 'header-centred-cta', name: 'Centred with CTA', category: 'header', description: 'Centred navigation with a prominent next step.', create: (id) => navigationTemplate(id, 'centered', '#f7f8fa', '#172438', 'Book a call') },
+  { id: 'header-brand', name: 'Brand colour', category: 'header', description: 'A confident brand-colour header.', create: (id) => navigationTemplate(id, 'split', '#263f5b', '#ffffff', 'Contact us') },
+  { id: 'header-soft-pill', name: 'Soft pill', category: 'header', description: 'A soft pill navigation with a subtle border.', create: (id) => navigationTemplate(id, 'pill', '#f8fafc', '#172438', '') },
+  { id: 'header-editorial', name: 'Editorial minimal', category: 'header', description: 'A stripped-back editorial header.', create: (id) => navigationTemplate(id, 'minimal', '#ffffff', '#111827', '') },
+];
+
+const footerTemplates: AvioTemplateDefinition[] = [
+  { id: 'footer-columns', name: 'Multi-column', category: 'footer', description: 'A classic footer with brand, links and legal details.', create: (id) => footerTemplate(id, 'columns', '#101827', '#ffffff', 'A short description of your business and what customers can expect.') },
+  { id: 'footer-minimal', name: 'Minimal line', category: 'footer', description: 'A compact footer for simple websites.', create: (id) => footerTemplate(id, 'minimal', '#ffffff', '#172438', '') },
+  { id: 'footer-split', name: 'Split layout', category: 'footer', description: 'Brand information on one side and links on the other.', create: (id) => footerTemplate(id, 'split', '#172438', '#ffffff', 'Built with care. Made to grow with you.') },
+  { id: 'footer-centred', name: 'Centred', category: 'footer', description: 'A centred footer for a balanced, quiet finish.', create: (id) => footerTemplate(id, 'centered', '#f7f8fa', '#172438', 'A considered approach to better experiences.') },
+  { id: 'footer-light', name: 'Light neutral', category: 'footer', description: 'A light footer with subtle visual separation.', create: (id) => footerTemplate(id, 'columns', '#f1f4f7', '#172438', 'Useful information and links for your customers.') },
+  { id: 'footer-dark', name: 'Deep dark', category: 'footer', description: 'A bold dark footer for high-contrast brands.', create: (id) => footerTemplate(id, 'columns', '#0b1220', '#ffffff', 'A clear statement about your brand.') },
+  { id: 'footer-editorial', name: 'Editorial', category: 'footer', description: 'A simple editorial footer with plenty of breathing room.', create: (id) => footerTemplate(id, 'split', '#ffffff', '#172438', 'Independent thinking. Thoughtful work.') },
+  { id: 'footer-compact', name: 'Compact links', category: 'footer', description: 'A compact footer focused on navigation and copyright.', create: (id) => footerTemplate(id, 'minimal', '#172438', '#ffffff', '') },
+  { id: 'footer-warm', name: 'Warm neutral', category: 'footer', description: 'A warmer neutral finish for service businesses.', create: (id) => footerTemplate(id, 'columns', '#f4f0e9', '#302c27', 'Here when you need us.') },
+  { id: 'footer-brand', name: 'Brand colour', category: 'footer', description: 'A footer that carries the primary brand colour.', create: (id) => footerTemplate(id, 'centered', '#263f5b', '#ffffff', 'Thank you for being here.') },
+];
+
+const sectionTemplates: AvioTemplateDefinition[] = [
+  { id: 'section-hero-centred', name: 'Centred hero', category: 'section', description: 'A focused headline and one clear call to action.', create: (id) => sectionTemplate(id, { eyebrow: 'WELCOME', title: 'Make a strong first impression.', body: 'Introduce your business with a clear message that speaks to the people you want to reach.', buttonLabel: 'Get started', align: 'center', background: '#f3f6fa' }) },
+  { id: 'section-hero-split', name: 'Split hero', category: 'section', description: 'A strong headline beside a supporting image.', create: splitHeroTemplate },
+  { id: 'section-hero-dark', name: 'Dark hero', category: 'section', description: 'A bold dark hero for a confident brand statement.', create: (id) => sectionTemplate(id, { eyebrow: 'BUILT FOR WHAT’S NEXT', title: 'A clearer way to do business.', body: 'Bring your offer, story and next step together in one focused experience.', buttonLabel: 'Talk to our team', background: '#172438', textColor: '#ffffff', align: 'center', padding: '96px' }) },
+  { id: 'section-features-three', name: 'Three feature cards', category: 'section', description: 'A three-column feature grid with concise descriptions.', create: (id) => featureGridTemplate(id, 3) },
+  { id: 'section-features-four', name: 'Four feature cards', category: 'section', description: 'A four-column feature grid for compact benefits.', create: (id) => featureGridTemplate(id, 4) },
+  { id: 'section-split-content', name: 'Split content', category: 'section', description: 'A content section with a supporting image.', create: (id) => sectionTemplate(id, { eyebrow: 'OUR APPROACH', title: 'The right details make the difference.', body: 'Explain how your process works and why it matters. Keep the message direct and useful.', image: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?w=1200', align: 'left' }) },
+  { id: 'section-stats', name: 'Statistics strip', category: 'section', description: 'Four clear metrics that build confidence.', create: statsTemplate },
+  { id: 'section-testimonials', name: 'Testimonials', category: 'section', description: 'Three customer quote cards.', create: testimonialsTemplate },
+  { id: 'section-faq', name: 'FAQ', category: 'section', description: 'A structured question-and-answer section.', create: faqTemplate },
+  { id: 'section-pricing', name: 'Pricing cards', category: 'section', description: 'Three pricing options with clear actions.', create: pricingTemplate },
+  { id: 'section-cta', name: 'Call to action band', category: 'section', description: 'A strong closing message with one next step.', create: (id) => sectionTemplate(id, { title: 'Ready to take the next step?', body: 'Start a conversation and find the right way forward.', buttonLabel: 'Contact us', align: 'center', background: '#eaf0f6' }) },
+  { id: 'section-contact', name: 'Contact details', category: 'section', description: 'A contact introduction with practical details.', create: contactTemplate },
+];
+
+export const avioTemplateLibrary: readonly AvioTemplateDefinition[] = [
+  ...headerTemplates,
+  ...footerTemplates,
+  ...sectionTemplates,
+];
+
+export function getAvioTemplates(category?: AvioTemplateCategory): readonly AvioTemplateDefinition[] {
+  return category ? avioTemplateLibrary.filter((template) => template.category === category) : avioTemplateLibrary;
+}
+
+export function createAvioTemplateSubtree(templateId: string, createId: () => string): AvioTemplateSubtree {
+  const template = avioTemplateLibrary.find((item) => item.id === templateId);
+  if (!template) throw new Error('Unknown AVIO template: ' + templateId);
+  return template.create(createId);
+}
