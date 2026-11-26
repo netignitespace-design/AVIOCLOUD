@@ -101,27 +101,32 @@ function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, numb
   return rules.join('\n');
 }
 
-function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string): ReactNode[] {
+function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined): ReactNode[] {
   return (node.slots[slotName] ?? []).map((id) => {
     const child = document.nodes[id];
-    return child ? <AvioNodeView key={id} node={child} document={document} /> : null;
+    return child ? <AvioNodeView key={id} node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} /> : null;
   });
 }
 
 type NodeViewProps = {
   node: AvioNode;
   document: AvioPageDocument;
+  nodeIndexes: Map<string, number>;
+  selectedNodeId?: string | null;
+  resolveAsset?: (assetId: string) => string | undefined;
 };
 
-function AvioNodeView({ node, document }: NodeViewProps) {
+function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset }: NodeViewProps) {
   const common = {
     'data-avio-node-id': node.id,
+    'data-avio-node-index': nodeIndexes.get(node.id),
+    'data-avio-selected': selectedNodeId === node.id ? 'true' : undefined,
     style: baseStyle(node),
   } as const;
 
   switch (node.type) {
     case 'PageRoot':
-      return <div {...common} className="avio-native-page-root">{childNodes(node, document, 'content')}</div>;
+      return <div {...common} className="avio-native-page-root">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset)}</div>;
     case 'Section':
       return <section {...common} className="avio-native-section">{childNodes(node, document, 'content')}</section>;
     case 'Container':
@@ -131,7 +136,7 @@ function AvioNodeView({ node, document }: NodeViewProps) {
       const gap = node.props.gap ?? '16px';
       const align = stringProp(node, 'align', 'stretch');
       const alignItems = align === 'start' ? 'flex-start' : align === 'end' ? 'flex-end' : align === 'center' ? 'center' : 'stretch';
-      return <div {...common} className="avio-native-stack" style={{ ...baseStyle(node), display: 'flex', flexDirection: direction as CSSProperties['flexDirection'], gap: gap as CSSProperties['gap'], alignItems }}>{childNodes(node, document, 'items')}</div>;
+      return <div {...common} className="avio-native-stack" style={{ ...baseStyle(node), display: 'flex', flexDirection: direction as CSSProperties['flexDirection'], gap: gap as CSSProperties['gap'], alignItems }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset)}</div>;
     }
     case 'Grid': {
       const columns = Math.min(6, Math.max(1, Math.round(numberProp(node, 'columns', 3))));
@@ -172,8 +177,8 @@ function AvioNodeView({ node, document }: NodeViewProps) {
     }
     case 'Image': {
       const assetId = stringProp(node, 'assetId');
-      const resolved = assetId ? undefined : undefined;
-      const src = safeUrl(node.props.src) ?? resolved;
+      const resolved = assetId ? resolveAsset?.(assetId) : undefined;
+      const src = safeUrl(node.props.src) ?? safeUrl(resolved);
       if (!src) return <div {...common} className="avio-native-image-placeholder" role="img" aria-label={stringProp(node, 'alt', 'Image placeholder')}>Image</div>;
       return <img {...common} src={src} alt={stringProp(node, 'alt')} loading="lazy" />;
     }
@@ -199,7 +204,7 @@ export function AvioPageRenderer({
   const root = document.nodes[document.rootNodeId];
 
   const renderTree = (node: AvioNode): ReactNode => {
-    const rendered = <AvioNodeView key={node.id} node={node} document={document} />;
+    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} />;
     return rendered;
   };
 
@@ -207,7 +212,7 @@ export function AvioPageRenderer({
 
   return (
     <div className={['avio-native-renderer', className].filter(Boolean).join(' ')} data-avio-renderer>
-      {responsiveStyles && <style>{responsiveStyles}</style>}
+      <style>{`.avio-native-canvas--interactive [data-avio-node-id]{cursor:pointer;transition:outline-color 120ms ease;}.avio-native-canvas--interactive [data-avio-node-id]:hover{outline:1px dashed rgba(34,119,255,.65);outline-offset:2px;}.avio-native-canvas--interactive [data-avio-selected=\"true\"]{outline:2px solid #2878ff;outline-offset:2px;}\n${responsiveStyles}`}</style>
       <div
         className={interactive ? 'avio-native-canvas avio-native-canvas--interactive' : 'avio-native-canvas'}
         onClick={interactive ? (event) => {
