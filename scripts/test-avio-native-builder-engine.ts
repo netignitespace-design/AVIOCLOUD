@@ -466,3 +466,11 @@ const themedMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, 
 assert.ok(themedMarkup.includes('--avio-color-primary:#123456'));
 
 console.log('AVIO native global theme and design-token checks passed.');
+
+
+const pageSettingResult = applyAvioCommand(commandDocument, { type: 'set-page-setting', key: 'title', value: 'Updated title' });
+assert.equal(pageSettingResult.document.settings?.title, 'Updated title');
+assert.equal(applyAvioCommand(pageSettingResult.document, pageSettingResult.inverse).document.settings?.title, undefined);
+assert.throws(() => applyAvioCommand(commandDocument, { type: 'set-page-setting', key: '__proto__', value: 'unsafe' }), (error) => error instanceof AvioCommandError && error.code === 'invalid_prop_path');
+
+console.log('AVIO native page metadata command checks passed.');
