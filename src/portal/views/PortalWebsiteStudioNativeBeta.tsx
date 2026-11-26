@@ -311,11 +311,12 @@ export function PortalWebsiteStudioNativeBeta() {
   };
 
   const handleDirtyChange = React.useCallback((dirty: boolean) => setHasChanges(dirty), []);
-  const displayPages = pages.map((item) => item.id === page?.id && typeof document?.settings?.title === 'string'
-    ? { ...item, title: String(document?.settings?.title) }
+  const titleSetting = document?.settings?.title;
+  const displayPages = pages.map((item) => item.id === page?.id && typeof titleSetting === 'string'
+    ? { ...item, title: titleSetting }
     : item);
-  const activePageTitle = typeof document?.settings?.title === 'string' && document.settings.title.trim()
-    ? document.settings.title
+  const activePageTitle = typeof titleSetting === 'string' && titleSetting.trim()
+    ? titleSetting
     : page?.title ?? 'Home';
 
   if (loading) return <PortalLoadingScreen />;
