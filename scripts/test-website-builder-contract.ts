@@ -38,4 +38,7 @@ assert.match(studio, /editorDataRef\.current = nextData;[\s\S]*setEditorData\(ne
 assert.match(studio, /editorDataRef\.current !== dataToSave/, 'Edits made during an in-flight save must remain marked unsaved');
 assert.match(studio, /setPages\(\(current\) => \[\.\.\.current, result\.page\]\)/, 'Newly created pages must appear in the page navigator');
 
+assert.match(studio, /setEditorInstanceVersion\(\(version\) => version \+ 1\)/, 'Restoring a revision must recreate Puck with the restored document');
+assert.match(studio, /key=\{page\.id \+ ':' \+ editorInstanceVersion\}/, 'Puck must remount only when the page or explicit restore version changes');
+
 console.log('Website Studio persistence/security contract checks passed.');
