@@ -257,7 +257,8 @@ The existing production schema does not yet include the native site-manifest rev
 **PR:** [#86 — AVIO-native website editor engine](https://github.com/netignitespace-design/AVIOCLOUD/pull/86)  
 **Branch:** `feat/avio-native-builder-engine-foundation`  
 **Source head at update:** `b8e624da312f139476416dc3c93ee05ed42f5be4`
-**Latest source CI:** #798 validating; CI #790 passed all stages on the static-asset resolver implementation.
+**Latest source CI:** #798 passed all stages.
+**Documentation checkpoint:** `abc1344bd3db9b220ec0f43f9a0d3bce759fcd1d` (Cloudflare publishing architecture).
 **Documentation checkpoint:** `a15ee4e4bcbea551982597c26e5d12000098ae67`; CI #754 passed on that documentation-updated revision.
 
 ### Delivered in this batch
@@ -280,6 +281,7 @@ The existing production schema does not yet include the native site-manifest rev
 - Static export now supports durable asset URL resolution or packages private image bytes into the site artifact; missing referenced assets fail closed.
 - Media finalisation verifies the downloaded object's actual bytes against its declared image MIME type and size before adding it to the library.
 - Export regression coverage verifies binary packaging, URL resolution, missing assets and MIME-signature mismatch rejection.
+- Read-only Cloudflare account audit is complete. The active `aviocloud.space` zone is present, no Workers are deployed, and the Workers Build minutes limit is not reached. The proposed direct-upload Workers Static Assets architecture and approval gates are documented in `docs/avio-cloudflare-publishing-architecture.md`.
 
 ### Current validation
 
