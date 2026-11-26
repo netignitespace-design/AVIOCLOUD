@@ -263,7 +263,7 @@ export function AvioNativeEditor({
 
   const updateStyle = (property: AvioStyleProperty, value: string) => {
     if (!selectedNode) return;
-    const base = { ...(selectedNode.styles.base ?? {}) };
+    const base = { ...(selectedNode.styles[activeBreakpoint] ?? {}) };
     if (value === '') delete base[property];
     else base[property] = value;
     commit({ type: 'set-styles', nodeId: selectedNode.id, breakpoint: activeBreakpoint, styles: base }, 'Change ' + property, selectedNode.id + ':style:' + property);
