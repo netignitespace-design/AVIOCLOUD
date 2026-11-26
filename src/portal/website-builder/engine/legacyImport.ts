@@ -36,7 +36,9 @@ function text(value: unknown, fallback = ''): string {
 }
 
 function numeric(value: unknown, fallback = 0): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return Number(value);
+  return fallback;
 }
 
 function stylesFromLegacy(props: Record<string, unknown>): AvioResponsiveStyles {
