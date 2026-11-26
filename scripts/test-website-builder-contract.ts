@@ -41,4 +41,7 @@ assert.match(studio, /setPages\(\(current\) => \[\.\.\.current, result\.page\]\)
 assert.match(studio, /setEditorInstanceVersion\(\(version\) => version \+ 1\)/, 'Restoring a revision must recreate Puck with the restored document');
 assert.match(studio, /key=\{page\.id \+ ':' \+ editorInstanceVersion\}/, 'Puck must remount only when the page or explicit restore version changes');
 
+assert.match(studio, /const appStateData = usePuck\(\(state\) => state\.appState\.data\)/, 'History navigation must read the current Puck document');
+assert.match(studio, /previousHistoryIndex\.current = historyIndex;\s*onSyncEditorData\(appStateData\)/, 'Undo and redo must sync Puck history data into the controlled editor snapshot');
+
 console.log('Website Studio persistence/security contract checks passed.');
