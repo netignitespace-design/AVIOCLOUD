@@ -2399,6 +2399,7 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 **Implementation PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/86  
 **Implementation branch:** `feat/avio-native-builder-engine-foundation`  
 **Current source head at this update:** `252f201585200cd975e49b1173f2891545b32be8`  
+**Documentation handoff revision:** `2b1059db6477fbc9949413baf962a50ddf6b6040`; CI #753 is validating the documentation-updated branch.  
 **PR status:** Open, draft; not merged.
 
 ### Current repository and production baseline
@@ -2452,7 +2453,7 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 
 ### Next implementation priorities
 
-1. Finish exact-head browser CI and fix any remaining failures; then run the production build on the same exact head.
+1. Complete authenticated manual acceptance on an explicitly approved preview, including page reload, revision restore and legacy conversion; keep merge and deployment gated.
 2. Complete browser acceptance for legacy import, native page navigation, page create/delete, inline editing, page-only save/reload, revision restore and stale-write handling.
 3. Improve native canvas interaction beyond HTML5 drag/drop: pointer/touch handling, slot-aware movement and context actions. Keep touch alternatives available through layer selection and move controls.
 4. Expand the schema-driven inspector with component-specific controls, colour pickers, spacing presets and better responsive diagnostics.
