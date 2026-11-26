@@ -14,8 +14,8 @@ const isSafeUrl = (value: unknown): boolean => {
   if (typeof value !== 'string' || value.trim() === '' || /[\u0000-\u001f\u007f]/.test(value)) return false;
   const url = value.trim();
   if (url.startsWith('//') || url.includes(String.fromCharCode(92))) return false;
-  if (/^(https?:\/\/|mailto:|tel:|\/|#)/i.test(url)) return true;
-  return !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url);
+  if (url.startsWith('https://') || url.startsWith('http://') || url.startsWith('mailto:') || url.startsWith('tel:') || url.startsWith('/') || url.startsWith('#')) return true;
+  return !url.includes(':');
 };
 
 function isSafeVideoEmbedUrl(value: string): boolean {
