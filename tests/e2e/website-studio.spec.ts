@@ -284,7 +284,9 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: /Home/ }).click();
     await page.getByRole('button', { name: 'Add' }).click();
     const headingComponent = page.getByText('Heading', { exact: true }).last();
-    await headingComponent.dragTo(page.frameLocator('iframe').locator('body'));
+    console.log('Puck component source:', await headingComponent.evaluate((element) => element.parentElement?.outerHTML || element.outerHTML));
+    console.log('Puck iframe present:', await page.locator('.avio-preview-frame iframe').count());
+    await headingComponent.dragTo(page.locator('.avio-preview-frame iframe'), { targetPosition: { x: 180, y: 160 } });
     await expect(page.frameLocator('iframe').getByText('Your heading goes here', { exact: true })).toBeVisible();
 
     await page.frameLocator('iframe').getByText('Your heading goes here', { exact: true }).click();
