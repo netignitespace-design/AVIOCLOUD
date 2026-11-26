@@ -353,7 +353,10 @@ export function PortalWebsiteStudioNativeBeta() {
     setAssets((current) => current.filter((asset) => asset.id !== assetId));
   };
 
-  const handleDirtyChange = React.useCallback((dirty: boolean) => setHasChanges(dirty), []);
+  const handleDirtyChange = React.useCallback((dirty: boolean) => {
+    setHasChanges(dirty);
+    setSaveMessage(dirty ? 'Unsaved changes' : 'All changes saved');
+  }, []);
   const displayPages = pages;
   const activePageTitle = page?.title ?? 'Home';
 
@@ -396,7 +399,7 @@ export function PortalWebsiteStudioNativeBeta() {
       onUploadAsset={uploadAsset}
       onDeleteAsset={deleteAsset}
       saving={saving}
-      saveStatus={hasChanges ? 'Unsaved changes' : saveMessage}
+      saveStatus={saving ? 'Saving…' : saveMessage}
       externalError={errorMessage}
     />
   );
