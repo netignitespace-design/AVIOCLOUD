@@ -18,6 +18,8 @@ const isSafeUrl = (value: unknown): boolean => {
   return !url.includes(':');
 };
 
+const isSafeUrlOrEmpty = (value: unknown): boolean => value === '' || isSafeUrl(value);
+
 function isSafeVideoEmbedUrl(value: string): boolean {
   try {
     const url = new URL(value);
@@ -211,9 +213,9 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     slots: noSlots,
     validateProps: (props) => {
       const issues = propsValidator(['brand'], {
-        logoUrl: isSafeUrl,
+        logoUrl: isSafeUrlOrEmpty,
         buttonLabel: isString,
-        buttonUrl: isSafeUrl,
+        buttonUrl: isSafeUrlOrEmpty,
         background: isSafeCssValue,
         textColor: isSafeCssValue,
         sticky: (value) => typeof value === 'boolean',
