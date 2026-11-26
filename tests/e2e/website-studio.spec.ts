@@ -1,0 +1,306 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+
+const ids = {
+  site: '33333333-3333-4333-8333-333333333333',
+  client: '44444444-4444-4444-8444-444444444444',
+  authUser: '55555555-5555-4555-8555-555555555555',
+  home: '11111111-1111-4111-8111-111111111111',
+  about: '22222222-2222-4222-8222-222222222222',
+  contact: '66666666-6666-4666-8666-666666666666',
+};
+
+const accessToken = [
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9',
+  'eyJzdWIiOiI1NTU1NTU1NS01NTU1LTQ1NTUtODU1NS01NTU1NTU1NTU1NTUiLCJhdWQiOiJhdXRoZW50aWNhdGVkIiwicm9sZSI6ImF1dGhlbnRpY2F0ZWQiLCJleHAiOjQwMDAwMDAwMDB9',
+  'playwright-only-signature',
+].join('.');
+
+const homeData = {
+  root: {
+    props: {
+      pageTitle: 'Home',
+      seoDescription: 'Playwright fixture homepage',
+      pageBackground: '#ffffff',
+      pageTextColor: '#1e293b',
+      pageLinkColor: '#e65a25',
+      pageFont: 'Inter, ui-sans-serif, system-ui, sans-serif',
+      pageContentWidth: '100%',
+    },
+  },
+  content: [
+    {
+      type: 'HeroSection',
+      props: {
+        id: 'hero-home',
+        eyebrow: 'TEST FIXTURE',
+        title: 'A better space for your business.',
+        description: 'A safe fixture for testing the AVIO Website Studio editor.',
+        buttonLabel: 'Get in touch',
+        buttonUrl: '#contact',
+      },
+    },
+  ],
+};
+
+const aboutData = {
+  root: { props: { pageTitle: 'About', seoDescription: 'About fixture' } },
+  content: [
+    {
+      type: 'TextSection',
+      props: {
+        id: 'about-intro',
+        eyebrow: 'ABOUT',
+        title: 'About this test site',
+        body: 'This is a second page used to verify page navigation.',
+      },
+    },
+  ],
+};
+
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function jsonResponse(route: Route, status: number, payload: unknown) {
+  return route.fulfill({
+    status,
+    contentType: 'application/json',
+    body: JSON.stringify(payload),
+  });
+}
+
+async function installWebsiteStudioMocks(page: Page) {
+  const now = Math.floor(Date.now() / 1000);
+  const session = {
+    access_token: accessToken,
+    token_type: 'bearer',
+    expires_in: 3600,
+    expires_at: now + 3600,
+    refresh_token: 'synthetic-playwright-refresh-token',
+    user: {
+      id: ids.authUser,
+      aud: 'authenticated',
+      role: 'authenticated',
+      email: 'studio-test@example.invalid',
+      app_metadata: { provider: 'email', providers: ['email'] },
+      user_metadata: { full_name: 'Studio Test User' },
+      created_at: new Date().toISOString(),
+    },
+  };
+
+  await page.addInitScript(({ storedSession, token }) => {
+    localStorage.setItem('sb-avio-playwright-auth-token', JSON.stringify(storedSession));
+    localStorage.setItem('avio_portal_token', token);
+    localStorage.setItem('avio_portal_selected_role', 'client');
+  }, { storedSession: session, token: accessToken });
+
+  const profile = {
+    id: ids.client,
+    clientId: ids.client,
+    authUserId: ids.authUser,
+    email: 'studio-test@example.invalid',
+    fullName: 'Studio Test User',
+    businessName: 'Studio Test Company',
+    phone: '+27000000000',
+    role: 'client',
+    availableRoles: ['client'],
+    portalAccess: { admin: false, client: true, affiliate: false },
+    avatarInitials: 'ST',
+    notificationsEnabled: {
+      projectMilestones: true,
+      supportReplies: true,
+      invoices: true,
+      maintenanceNotices: true,
+    },
+    createdAt: new Date().toISOString(),
+  };
+
+  const site = {
+    id: ids.site,
+    client_id: ids.client,
+    name: 'Studio Test Site',
+    primary_domain: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+
+  const makePage = (id: string, title: string, slug: string, data: unknown, homepage = false) => ({
+    id,
+    site_id: ids.site,
+    title,
+    slug,
+    is_homepage: homepage,
+    sort_order: homepage ? 0 : 1,
+    draft_data: clone(data),
+    revision: 1,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  });
+
+  let pages = [
+    makePage(ids.home, 'Home', 'home', homeData, true),
+    makePage(ids.about, 'About', 'about', aboutData),
+  ];
+  let revisions: Array<{ id: string; page_id: string; revision: number; data: any; change_note: string; created_at: string }> = [
+    {
+      id: '77777777-7777-4777-8777-777777777777',
+      page_id: ids.home,
+      revision: 1,
+      data: clone(homeData),
+      change_note: 'Initial page',
+      created_at: new Date().toISOString(),
+    },
+  ];
+  const requests: Array<{ method: string; path: string; body?: any }> = [];
+
+  await page.route('**/api/portal/**', async (route) => {
+    const request = route.request();
+    const method = request.method();
+    const url = new URL(request.url());
+    const path = url.pathname.replace('/api/portal', '');
+    let body: any;
+    if (method !== 'GET' && method !== 'HEAD') {
+      try {
+        body = request.postDataJSON();
+      } catch {
+        body = undefined;
+      }
+    }
+    requests.push({ method, path, body });
+
+    if (path === '/auth/me' && method === 'GET') {
+      return jsonResponse(route, 200, { success: true, user: profile });
+    }
+
+    if (path === '/website-builder/sites' && method === 'GET') {
+      return jsonResponse(route, 200, { success: true, sites: [site] });
+    }
+
+    if (path === '/website-builder/sites/' + ids.site + '/pages' && method === 'GET') {
+      return jsonResponse(route, 200, { success: true, pages: clone(pages) });
+    }
+
+    if (path === '/website-builder/sites/' + ids.site + '/pages' && method === 'POST') {
+      const created = makePage(ids.contact, body.title, body.slug, body.data);
+      created.sort_order = body.sortOrder === undefined ? pages.length : body.sortOrder;
+      pages = [...pages, created];
+      revisions.push({
+        id: '88888888-8888-4888-8888-888888888888',
+        page_id: created.id,
+        revision: 1,
+        data: clone(created.draft_data),
+        change_note: 'Page created',
+        created_at: new Date().toISOString(),
+      });
+      return jsonResponse(route, 201, { success: true, page: clone(created) });
+    }
+
+    const pageMatch = path.match(/^\/website-builder\/pages\/([0-9a-f-]+)$/i);
+    if (pageMatch && method === 'GET') {
+      const found = pages.find((item) => item.id === pageMatch[1]);
+      return found
+        ? jsonResponse(route, 200, { success: true, page: clone(found) })
+        : jsonResponse(route, 404, { success: false, error: 'Page not found' });
+    }
+
+    if (pageMatch && method === 'PUT') {
+      const found = pages.find((item) => item.id === pageMatch[1]);
+      if (!found) return jsonResponse(route, 404, { success: false, error: 'Page not found' });
+      if (body.expectedRevision !== found.revision) {
+        return jsonResponse(route, 409, { success: false, error: 'Revision conflict in mock API' });
+      }
+      found.draft_data = clone(body.data);
+      found.revision += 1;
+      found.updated_at = new Date().toISOString();
+      revisions.push({
+        id: 'revision-' + found.revision,
+        page_id: found.id,
+        revision: found.revision,
+        data: clone(found.draft_data),
+        change_note: body.changeNote || 'Saved page',
+        created_at: new Date().toISOString(),
+      });
+      return jsonResponse(route, 200, { success: true, page: clone(found) });
+    }
+
+    const historyMatch = path.match(/^\/website-builder\/pages\/([0-9a-f-]+)\/revisions$/i);
+    if (historyMatch && method === 'GET') {
+      const items = revisions
+        .filter((item) => item.page_id === historyMatch[1])
+        .sort((a, b) => b.revision - a.revision)
+        .map(({ data: _data, ...item }) => item);
+      return jsonResponse(route, 200, { success: true, revisions: items });
+    }
+
+    const restoreMatch = path.match(/^\/website-builder\/pages\/([0-9a-f-]+)\/restore\/(\d+)$/i);
+    if (restoreMatch && method === 'POST') {
+      const found = pages.find((item) => item.id === restoreMatch[1]);
+      const snapshot = revisions.find((item) => item.page_id === restoreMatch[1] && item.revision === Number(restoreMatch[2]));
+      if (!found || !snapshot) return jsonResponse(route, 404, { success: false, error: 'Revision not found' });
+      found.draft_data = clone(snapshot.data);
+      found.revision += 1;
+      found.updated_at = new Date().toISOString();
+      revisions.push({
+        id: 'revision-' + found.revision,
+        page_id: found.id,
+        revision: found.revision,
+        data: clone(found.draft_data),
+        change_note: 'Restored revision ' + restoreMatch[2],
+        created_at: new Date().toISOString(),
+      });
+      return jsonResponse(route, 200, { success: true, page: clone(found) });
+    }
+
+    return route.continue();
+  });
+
+  return { requests };
+}
+
+test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
+  test('loads pages, creates a page, edits a component, saves, reloads and restores a revision', async ({ page }) => {
+    const { requests } = await installWebsiteStudioMocks(page);
+
+    await page.goto('/portal/website/studio');
+    await expect(page.getByRole('heading', { name: 'Website Studio' })).toBeVisible();
+    await expect(page.getByText('A better space for your business.', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Pages' }).click();
+    await expect(page.getByRole('button', { name: /About/ })).toBeVisible();
+    await page.getByRole('button', { name: /About/ }).click();
+    await expect(page.getByText('About this test site', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /Home/ }).click();
+    await expect(page.getByText('A better space for your business.', { exact: true })).toBeVisible();
+
+    await page.getByLabel('New page name').fill('Contact');
+    await page.getByRole('button', { name: 'Add page' }).click();
+    await expect(page.getByText('Studio Test Site · Contact')).toBeVisible();
+    expect(requests.some((item) => item.method === 'POST' && item.path === '/website-builder/sites/' + ids.site + '/pages')).toBeTruthy();
+
+    await page.getByRole('button', { name: 'Pages' }).click();
+    await page.getByRole('button', { name: /Home/ }).click();
+    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByText('Heading', { exact: true }).last().click();
+    await expect(page.getByText('Your heading goes here', { exact: true })).toBeVisible();
+
+    await page.getByText('Your heading goes here', { exact: true }).click();
+    const headingField = page.getByLabel('Heading text');
+    await expect(headingField).toBeVisible();
+    await headingField.fill('Automated Studio Test Heading');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('All changes saved')).toBeVisible();
+    expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toBeTruthy();
+
+    await page.reload();
+    await expect(page.getByText('Automated Studio Test Heading', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'History' }).click();
+    await page.getByRole('button', { name: 'Refresh history' }).click();
+    const originalRevision = page.locator('.avio-revision-item').filter({ hasText: 'Version 1' });
+    await expect(originalRevision).toBeVisible();
+    await originalRevision.getByRole('button', { name: 'Restore this version' }).click();
+    await expect(page.getByText('Restored version 1')).toBeVisible();
+    expect(requests.some((item) => item.method === 'POST' && item.path === '/website-builder/pages/' + ids.home + '/restore/1')).toBeTruthy();
+  });
+});
