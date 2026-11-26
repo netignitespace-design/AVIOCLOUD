@@ -443,6 +443,14 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await inlineEditor.press('Enter');
     await expect(page.getByRole('heading', { name: 'A stronger AVIO-native headline', exact: true })).toBeVisible();
 
+    await page.keyboard.press('Control+c');
+    await page.keyboard.press('Control+v');
+    await expect(page.getByRole('heading', { name: 'A stronger AVIO-native headline', exact: true })).toHaveCount(2);
+    await page.keyboard.press('Control+z');
+    await expect(page.getByRole('heading', { name: 'A stronger AVIO-native headline', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Copy selected element' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Paste copied element' })).toBeVisible();
+
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('All changes saved', { exact: true })).toBeVisible();
     const nativeSave = requests.find((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home);
