@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.18 — Website Studio core schema applied to live Supabase with server-only grants, forced RLS and restricted RPC; production app deployed  
+**Version:** 3.19 — Website Studio blank-screen hook-order defect fixed; fix merged and production deployment READY  
 **Audit snapshot:** 26 November 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -2366,3 +2366,24 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 3. Supabase production still has no Website Studio tables or migration-history record. The migration remains in source only. Website Studio persistence endpoints are expected to return an actionable 503 until the schema is separately tested and installed.
 4. No paid Supabase branch was created. No Storage bucket, upload endpoints, GitHub customer repository provisioning, Cloudflare publishing, customer domains, payments, customer emails or secrets were changed.
 5. Keep database migration, Storage, Cloudflare publishing and customer website hosting disabled until separately tested and approved.
+
+
+---
+
+## 30. Website Studio blank-screen fix — 26 November 2026
+
+**Issue:** The client Website Studio could render a blank workspace after its initial loading state.
+
+**Root cause verified in source:** `PortalWebsiteStudioBeta` registered its keyboard-save `useEffect` after conditional early returns (`loading` and missing site/page). When the async workspace load completed, the component rendered a different number/order of hooks, violating React's Rules of Hooks and potentially throwing `Rendered more hooks than during the previous render`.
+
+**Fix:** Moved the keyboard-save effect above every conditional return so hook registration remains stable during loading, empty-state and editor renders. No data model, API contract, Supabase schema, environment variable, payment or customer data was changed.
+
+**Release evidence:**
+
+- PR #80: https://github.com/netignitespace-design/AVIOCLOUD/pull/80 — squash-merged to `main`.
+- Merge commit: `c98341d33b3cb0f6b25be97af68a5d5e24c464c5`.
+- Preview build `dpl_6m1ownjr4xKVnUXrBEYmdKEJNQfV` reached READY after TypeScript and Vite production build passed.
+- Production deployment `dpl_H4CV78Ty9SMRMwk2srBnWgVYAepU` reached READY, target `production`, with aliases `www.aviocloud.space`, `aviocloud.space` and `aviocloud.vercel.app`; `aliasError` is null.
+- Vite still reports the existing non-blocking JavaScript chunk-size warning (>500 kB).
+
+**Remaining acceptance:** No authenticated browser session was available to exercise the Studio after deployment. The fix removes the confirmed hook-order failure, but a real signed-in browser check of site loading, editor mount, save/reload and revision history is still required. Runtime error aggregation returned no server-side errors for the checked window; this does not capture client-side React exceptions.
