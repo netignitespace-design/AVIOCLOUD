@@ -1,0 +1,247 @@
+# AVIO Website Builder — Native Engine Architecture and Delivery Plan
+
+**Status:** Accepted implementation direction  
+**Date:** 2026-11-26  
+**Scope:** Replace Puck as the active editing engine with the AVIO-owned editor and document runtime. Retain Puck only as a temporary legacy-data import format and rollback route during migration. No production deployment or database migration is authorized by this document.
+
+## 1. Decision
+
+AVIO will build and maintain its own website-builder engine. The active Website Studio route must not depend on Puck's editor, state store, renderer, drag system, component schema or UI.
+
+The native engine owns:
+- The durable page and site document model.
+- Component registry, component versions and validation.
+- Canvas rendering and interaction.
+- Selection, inline editing, drag/drop and layout operations.
+- Command history, undo/redo and autosave state.
+- Responsive layout and breakpoint inheritance.
+- Site-wide header/footer symbols and design tokens.
+- Template and reusable-section library.
+- Media asset references and upload workflow.
+- Preview and static publishing output.
+
+Puck remains available only through the explicitly named legacy route while old documents are converted. The legacy importer is a compatibility boundary, not a runtime dependency of the native editor.
+
+## 2. Current foundation already in the repository
+
+The native implementation is not starting from an empty repository. The current branch contains:
+- Editor-neutral page types and a versioned JSON document contract.
+- A component registry with structural, content and site components.
+- Page and site manifest validators with limits on node count, depth, document size, IDs, styles and component props.
+- A command layer for insertion, deletion, duplication, movement, property changes, style changes, metadata and page settings.
+- Inverse commands and a bounded undo/redo history.
+- A native React renderer and composed site renderer.
+- Responsive style storage for desktop/base, tablet and mobile.
+- A site theme model and CSS-variable generation.
+- Global header/footer symbols and site composition.
+- Ten header templates, ten footer templates and a section library.
+- A legacy Puck-page importer that maps old data into AVIO nodes.
+- An authenticated native Website Studio route using the existing Website Builder API.
+- A native workspace with page management, templates, global parts, design tokens, layers, inspector and asset-library UI.
+- Asset validation, signed upload flow and server-side asset metadata handling.
+- A static site rendering path for preview/publishing work.
+- Unit, security-contract and browser acceptance tests.
+
+This is an early native foundation, not yet a production-grade Elementor/Wix competitor. The editor needs more interaction depth, stronger visual layout controls, comprehensive component coverage, responsive diagnostics and publish hardening.
+
+## 3. Runtime boundaries
+
+Keep the code separated into these domains:
+
+1. **Document core** — pure TypeScript, no React, DOM, Puck, Supabase or browser APIs.
+2. **Component registry** — component definitions, defaults, validation, slot contracts, versioning and migrations.
+3. **Command/history engine** — deterministic edits, inverse operations, transactions, coalescing and bounded history.
+4. **Renderer** — deterministic rendering from validated AVIO documents; no editor state dependencies.
+5. **Canvas interaction** — hit testing, selection, overlays, drag/drop, keyboard and pointer/touch behaviour.
+6. **Editor application** — tool rail, panels, inspector, contextual toolbar, page manager, template browser and viewport controls.
+7. **Site model** — global styles, global parts, pages, navigation, routes, SEO and asset manifest.
+8. **Persistence adapter** — existing authenticated API and revision model; no direct client database access.
+9. **Media adapter** — signed uploads, metadata, asset selection, replacement and deletion.
+10. **Publisher** — renders validated site documents into production output and deployment artefacts.
+
+The native runtime must not import `@puckeditor/*`. The legacy importer may understand the old JSON shape but must not import Puck packages.
+
+## 4. Document and rendering principles
+
+- Page and site documents are versioned, validated JSON.
+- IDs are stable and unique within their owning document.
+- Nodes reference registered component types and component versions.
+- Parent-child relationships are expressed through named slots.
+- All edits go through commands; UI components do not mutate document objects directly.
+- Undo/redo uses inverse operations, with atomic batch commands for multi-field changes.
+- Responsive values inherit from the base breakpoint unless an explicit smaller-breakpoint override exists.
+- Removing an override restores inheritance; it must not write a copied base value.
+- Global parts are symbols stored once in the site manifest and composed into each page at render time.
+- Asset references use AVIO asset IDs; URLs are resolved by the asset adapter.
+- Unsafe CSS, script injection, arbitrary iframe URLs and untrusted embed hosts are rejected.
+- Renderer output must be deterministic for the same document, theme, asset resolver and renderer version.
+
+## 5. UI/UX target
+
+### Editor shell
+- Compact left icon rail with clear active state and tooltips.
+- Panels open beside the rail without shrinking the canvas unpredictably.
+- Top bar: site/page identity, save state, undo, redo, preview, responsive viewport and exit.
+- Central canvas with desktop/tablet/mobile frames and controlled zoom.
+- Contextual inspector on the right; properties grouped by Content, Layout, Style, Advanced and Responsive.
+- Selection toolbar appears near the selected element, not as a permanent floating obstruction.
+- Layer tree supports rename, lock, hide, reorder, duplicate and delete.
+- All critical actions must work with keyboard and touch, not only mouse.
+
+### Canvas interaction
+- Single click selects.
+- Double click enters inline text or link editing when supported.
+- Drag handles reorder or move nodes; insertion zones are explicit and accessible.
+- Drop operations validate the target slot before changing the document.
+- Selection overlays must not intercept text input, links or nested controls.
+- Escape cancels an active edit; Enter commits single-line/heading edits; multiline text uses an explicit modifier or blur.
+- Context menu offers edit, duplicate, copy, paste, lock, hide and delete.
+- Every interaction maps to a command and can be undone.
+
+### Responsive experience
+- Desktop, tablet and mobile presets, with future custom breakpoints.
+- Base styles cascade down; tablet overrides cascade to mobile; mobile-only overrides never affect larger views.
+- Controls show inherited versus overridden values.
+- Add reset-to-inherited action on every responsive property.
+- Include visibility per breakpoint, layout direction, grid columns, gaps, widths, typography, spacing and image crop.
+- Add diagnostics for horizontal overflow, clipped content, too-small text and likely overlap.
+
+## 6. Delivery phases and exit criteria
+
+### Phase 0 — Inventory, containment and migration safety
+- Inventory all current Website Studio routes, API endpoints, DB columns, assets, revisions and legacy documents.
+- Keep the native route as the active development target and isolate the Puck editor behind a legacy route.
+- Verify no native code imports Puck packages.
+- Add compatibility fixtures from representative existing Puck pages.
+- Keep existing persistence and revision APIs; do not migrate production data until the import/export process is proven.
+**Exit:** architecture boundaries documented; old data remains readable; no production changes.
+
+### Phase 1 — Native document core
+- Finalise schema versioning and migration registry.
+- Complete graph validation: unique IDs, root constraints, slot acceptance, no cycles, no orphans, bounded depth and size.
+- Add command contracts for insert, remove, move, duplicate, property, style, metadata, batch and subtree restore.
+- Ensure locked/hidden nodes and parent constraints are enforced in the core, not only UI.
+- Add command transaction rollback and bounded history with predictable edit coalescing.
+- Add property-path allowlists and safe JSON cloning.
+**Exit:** comprehensive unit/property tests; malformed documents cannot crash renderer or persistence.
+
+### Phase 2 — Native renderer and component system
+- Complete renderer support for every registered component.
+- Build layout primitives: Section, Container, Stack, Grid and Flex.
+- Build content components: Heading, Rich Text, Button, Image, Video, Map, Divider, Progress and icon/media blocks.
+- Add Navigation and Footer layouts with responsive behaviour.
+- Establish component version migrations and safe defaults.
+- Add accessibility semantics and reduced-motion behaviour.
+- Add deterministic static HTML output and shared styles.
+**Exit:** no registered component silently falls through to an unsupported placeholder; render snapshots cover every component.
+
+### Phase 3 — Editing interactions and canvas engine
+- Build robust hit testing and selection overlays.
+- Implement pointer, mouse, touch and keyboard selection.
+- Add drag handles, insertion indicators and slot-aware drop validation.
+- Support reorder, cross-container moves, nesting and duplicate operations.
+- Implement inline editing for headings, paragraphs, buttons and site-part brand/links.
+- Add contextual action toolbar and context menu.
+- Add copy/paste within a document with safe ID regeneration.
+- Add selection persistence through edits and history navigation.
+**Exit:** browser tests cover add, select, edit, drag, drop, reorder, duplicate, delete, undo and redo without remount or state loss.
+
+### Phase 4 — Inspector and layout design controls
+- Create schema-driven inspector panels per component.
+- Content controls: text, links, images, alt text, button variants, embed URLs.
+- Layout controls: width, max-width, height, alignment, direction, grid columns, gap, position and overflow.
+- Style controls: typography, colors, backgrounds, borders, radii, shadows and spacing.
+- Advanced controls: HTML anchor, CSS class token, visibility, lock and metadata.
+- Add design token picker rather than repeated raw hex values.
+- Validate values at control boundaries and again in the document core.
+**Exit:** a user can construct a polished multi-section page without writing code.
+
+### Phase 5 — Responsive engine
+- Complete breakpoint inheritance and explicit overrides.
+- Add viewport switcher with accurate canvas sizing and zoom.
+- Add responsive visibility, order, grid/flex, typography, spacing and image controls.
+- Add reset-to-inherited for every responsive property.
+- Add layout diagnostics and mobile overflow checks.
+- Add responsive preview screenshots to CI.
+**Exit:** a page can be independently tuned for desktop, tablet and mobile without regressions across breakpoints.
+
+### Phase 6 — Site-wide design system and global parts
+- Theme tokens: semantic colours, typography scale, spacing, radii, shadows and content widths.
+- Global navigation/header and footer symbols.
+- Reusable sections and saved design patterns.
+- Global button, form and typography presets.
+- Site navigation and page routing manager.
+- Site-wide SEO defaults, favicon, social preview and custom domain settings.
+- Assignment rules for global parts, plus optional page-level overrides.
+**Exit:** changing a global token or global part updates every page consistently; page overrides remain explicit.
+
+### Phase 7 — Template and media library
+- Build template categories for hero, about, services, features, portfolio, testimonials, pricing, team, FAQ, contact and CTA.
+- Provide multiple variations per category, not just one generic block.
+- Add template preview, insert, replace and save-as-reusable-section.
+- Media library: upload, search, filter, folders/tags, alt text, dimensions, replacement and usage tracking.
+- Generate safe thumbnails and responsive image variants.
+- Detect assets that are unused or referenced by published pages.
+**Exit:** client can create a complete branded website from native sections and media without leaving AVIO.
+
+### Phase 8 — Persistence, collaboration and reliability
+- Keep API ownership checks, revisions and optimistic concurrency.
+- Save page and site manifest safely, with clear partial-failure recovery.
+- Add autosave with debounce, explicit save status and recovery from network interruption.
+- Add draft snapshots and restore.
+- Add multi-tab conflict detection and stale revision handling.
+- Prepare collaboration primitives only after single-user reliability is proven.
+**Exit:** save/reload/revision restore works under failures and concurrent stale writes.
+
+### Phase 9 — Preview, SEO and publishing
+- Preview uses the exact production renderer and CSS bundle.
+- Validate routes, links, images, metadata, canonical URLs, structured data and accessibility.
+- Generate static output and deployment manifest from validated AVIO documents.
+- Add build logs, preview URLs, release history and rollback.
+- Keep client operations inside AVIO CLOUD; GitHub and deployment providers remain internal infrastructure.
+**Exit:** preview output matches production output; deployment can be rolled back to a known-good release.
+
+### Phase 10 — Quality, scale and launch
+- Visual regression across templates, viewport sizes and browsers.
+- Performance budgets for large pages, 100+ nodes, heavy images and long history.
+- Accessibility audit (keyboard, screen reader, contrast, focus, reduced motion).
+- Security review for URLs, HTML, CSS, embeds, uploads, auth, RLS and publish output.
+- Customer usability tests with non-technical users.
+- Progressive rollout with feature flags and recovery plan.
+**Exit:** acceptance suite passes, no critical security or accessibility blockers, customer tasks complete without engineering assistance.
+
+## 7. Migration strategy
+
+1. Existing Puck documents remain untouched in storage.
+2. Importer converts legacy page JSON to AVIO document schema in memory.
+3. The user sees an import preview and conversion warnings.
+4. Native save writes a new AVIO document through the existing authenticated API and revision mechanism.
+5. The legacy source remains available as a recoverable revision until the customer explicitly publishes the native page.
+6. Bulk migration is a separate controlled operation with backup, dry run, per-page validation and rollback.
+7. No destructive production migration is part of editor development.
+
+## 8. Security and reliability requirements
+
+- Never trust client-supplied page, site, asset or revision IDs without server-side ownership checks.
+- Validate all document payloads server-side; client validation is UX only.
+- Reject unknown component types, unsafe CSS, script URLs, disallowed embeds and invalid asset references.
+- Keep storage private and use signed upload/download URLs.
+- Rate-limit expensive uploads, saves and preview builds.
+- Log actor, site, page, revision, action and failure code without logging secrets or full sensitive content.
+- Preserve stale-write protection and revision history.
+- Use isolated test data and mocked authentication in CI.
+- Production DB changes, migrations, deployments and customer notifications remain gated.
+
+## 9. Engineering standards
+
+- TypeScript strictness; pure core modules where possible.
+- Unit tests for schema, commands, migrations, history and security boundaries.
+- Browser tests for user workflows, not implementation details.
+- Visual regression for key templates and breakpoints.
+- No feature is considered complete from a passing TypeScript build alone.
+- Do not copy proprietary source code or assets from Elementor, Divi or Wix. Use them as product/UX references; implement AVIO's own interaction and design system.
+- Keep third-party dependencies replaceable. Low-level libraries may assist pointer sensors or geometry, but AVIO owns the document model, editor state, renderer and user experience.
+
+## 10. Current release gate
+
+The native editor is under active development on a feature branch. The main Website Studio route points to the native editor; the old Puck implementation is isolated behind the legacy route. Do not merge or deploy until the full CI suite passes and a manual preview review confirms the user experience. Do not run a production DB migration or production deployment without explicit approval.
