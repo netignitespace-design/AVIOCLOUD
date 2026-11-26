@@ -500,6 +500,40 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 });
 
 
+test('native inspector exposes editable properties for layout and content components', async ({ page }) => {
+  await page.goto('/portal/website/studio/native-lab');
+  await expect(page.locator('.avio-native-editor')).toBeVisible();
+
+  const openAdd = () => page.getByRole('button', { name: 'Add', exact: true }).click();
+  const addBlock = async (name: string) => {
+    await openAdd();
+    await page.locator('.avio-native-add-groups button').filter({ hasText: name }).click();
+  };
+
+  await addBlock('Section');
+  await expect(page.getByLabel('Section background')).toBeVisible();
+  await page.getByLabel('Section background').fill('#f7f8fa');
+  await page.getByLabel('Content width').fill('1120px');
+
+  await addBlock('Container');
+  await expect(page.getByLabel('Maximum content width')).toBeVisible();
+  await page.getByLabel('Maximum content width').fill('1080px');
+
+  await addBlock('Spacer');
+  await expect(page.getByLabel('Spacer size (px)')).toHaveValue('32');
+  await page.getByLabel('Spacer size (px)').fill('48');
+
+  await addBlock('Divider');
+  await expect(page.getByLabel('Divider thickness (px)')).toHaveValue('1');
+  await page.getByLabel('Divider thickness (px)').fill('3');
+
+  await addBlock('Progress bar');
+  await expect(page.getByLabel('Progress value (%)')).toHaveValue('75');
+  await page.getByLabel('Progress label').fill('Project completion');
+  await page.getByLabel('Progress value (%)').fill('60');
+  await page.getByLabel('Progress colour').fill('#123456');
+});
+
 test('native AVIO workspace manages pages, global parts, design tokens and media library', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
