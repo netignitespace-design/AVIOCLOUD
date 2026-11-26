@@ -136,6 +136,10 @@ export class GitHubWebsiteRepository {
     } else {
       repository = existing.data;
     }
+    const repositoryOwner = repository.full_name.split('/')[0];
+    if (!repositoryOwner || repositoryOwner.toLowerCase() !== this.owner.toLowerCase()) {
+      throw new Error('The authenticated GitHub installation owner does not match the configured repository owner.');
+    }
     if (repository.private !== true) throw new Error('Refusing to publish to a public GitHub repository.');
     if (repository.archived) throw new Error('The customer website repository is archived and cannot be published.');
     return repository;
@@ -158,7 +162,7 @@ export class GitHubWebsiteRepository {
     if (entries.length === 0) throw new Error('A website export cannot be empty.');
     if (!entries.some((entry) => entry.path === 'index.html')) throw new Error('A website export must include index.html.');
     const totalBytes = entries.reduce((sum, entry) => sum + entry.bytes.byteLength, 0);
-    const repositoryPath = '/repos/' + this.owner + '/' + input.repositoryName;
+    const repositoryPath = '/repos/' + repository.full_name;
     const ref = await this.request<{ object?: { sha?: string } }>(
       repositoryPath + '/git/ref/heads/' + encodeURIComponent(branch),
       {},
@@ -200,8 +204,8 @@ export class GitHubWebsiteRepository {
     }
 
     return {
-      owner: this.owner,
-      repositoryName: input.repositoryName,
+      owner: repository.full_name.split('/')[0],
+      repositoryName: repository.name,
       repositoryUrl: repository.html_url,
       branch,
       commitSha: commit.data.sha,
