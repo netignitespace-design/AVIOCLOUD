@@ -27,6 +27,7 @@ type CloudflareApiResponse<T> = {
 };
 
 type WorkerVersion = { id: string; number?: number; metadata?: { created_on?: string } };
+type WorkerDeployment = { id: string; created_on?: string; versions: Array<{ version_id: string; percentage: number }> };
 
 type FetchLike = typeof fetch;
 
@@ -119,6 +120,17 @@ export class CloudflareStaticAssetsPublisher {
     }
   }
 
+  private async listDeployments(workerName: string): Promise<WorkerDeployment[]> {
+    const path = '/accounts/' + this.accountId + '/workers/scripts/' + encodeURIComponent(workerName) + '/deployments';
+    try {
+      const result = await this.request<{ deployments?: WorkerDeployment[] }>(path);
+      return (result.data.result?.deployments || []).slice().sort((a, b) => String(b.created_on || '').localeCompare(String(a.created_on || '')));
+    } catch (error) {
+      if (error instanceof Error && /not found|does not exist|10007/i.test(error.message)) return [];
+      throw error;
+    }
+  }
+
   async deploy(input: CloudflareStaticDeploymentInput): Promise<CloudflareStaticDeploymentResult> {
     if (!WORKER_NAME_RE.test(input.workerName)) throw new Error('Cloudflare Worker name is invalid.');
     const releaseId = input.releaseId || randomUUID();
@@ -156,6 +168,9 @@ export class CloudflareStaticAssetsPublisher {
 
     const previousVersions = await this.listVersions(input.workerName);
     const previousIds = new Set(previousVersions.map((version) => version.id));
+    const previousDeployments = await this.listDeployments(input.workerName);
+    const previousVersionId = previousDeployments[0]?.versions.find((version) => version.percentage === 100)?.version_id
+      || previousDeployments[0]?.versions[0]?.version_id;
     const basePath = '/accounts/' + this.accountId + '/workers/scripts/' + encodeURIComponent(input.workerName);
 
     const session = await this.request<{ jwt?: string; buckets?: string[][] }>(
@@ -203,7 +218,7 @@ export class CloudflareStaticAssetsPublisher {
     await this.request(basePath, { method: 'PUT', body: workerForm });
 
     const versions = await this.listVersions(input.workerName);
-    const newVersion = versions.find((version) => !previousIds.has(version.id)) || versions[0];
+    const newVersion = versions.find((version) => !previousIds.has(version.id));
     if (!newVersion?.id || !VERSION_ID_RE.test(newVersion.id)) {
       throw new Error('Cloudflare accepted the asset upload but no deployable Worker version could be identified.');
     }
@@ -227,7 +242,7 @@ export class CloudflareStaticAssetsPublisher {
       releaseId,
       versionId: newVersion.id,
       deploymentId,
-      previousVersionId: previousVersions[0]?.id,
+      previousVersionId,
       uploadedFileCount: files.size,
       totalBytes,
     };
@@ -236,6 +251,8 @@ export class CloudflareStaticAssetsPublisher {
   async rollback(workerName: string, versionId: string, message = 'AVIO rollback'): Promise<{ deploymentId: string }> {
     if (!WORKER_NAME_RE.test(workerName)) throw new Error('Cloudflare Worker name is invalid.');
     if (!VERSION_ID_RE.test(versionId)) throw new Error('Cloudflare version ID is invalid.');
+    const versions = await this.listVersions(workerName);
+    if (!versions.some((version) => version.id === versionId)) throw new Error('The requested rollback version does not belong to this Worker or no longer exists.');
     const path = '/accounts/' + this.accountId + '/workers/scripts/' + encodeURIComponent(workerName) + '/deployments';
     const result = await this.request<{ id?: string }>(path, {
       method: 'POST',
