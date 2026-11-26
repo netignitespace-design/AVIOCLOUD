@@ -839,7 +839,7 @@ export function AvioNativeEditor({
       </header>
       {(saveError || externalError) && <div className="avio-native-error" role="alert">{saveError || externalError}</div>}
       <div className="avio-native-workspace">
-        <aside className="avio-native-left-panel">
+        <aside className={`avio-native-left-panel ${panelOpen ? "is-open" : ""}`}>
           <nav className="avio-native-rail" aria-label="Builder tools">
             {([
               ['add', '＋', 'Add'],
