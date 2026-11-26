@@ -1,19 +1,19 @@
--- Private AVIO website media storage.
+-- AVIO website media storage (public read, server-authorised write).
 -- Uploads use short-lived signed upload URLs issued by the authenticated server.
--- The bucket is private; browser clients receive only object-scoped signed tokens/URLs.
+-- Website images are public website content; uploads and metadata changes remain server-authorised.
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'website-assets',
   'website-assets',
-  false,
+  true,
   20971520,
   array['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']
 )
 on conflict (id) do update
-set public = false,
+set public = true,
     file_size_limit = 20971520,
     allowed_mime_types = excluded.allowed_mime_types;
 
--- No anon/authenticated storage.objects policies are created. All listing,
--- signing, finalisation and deletion flows are mediated by the AVIO server.
+-- No anon/authenticated write policies are created. Signed upload tokens are
+-- issued by the AVIO server; public read is intentional for published websites.
