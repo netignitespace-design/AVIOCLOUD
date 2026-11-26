@@ -311,6 +311,12 @@ export function PortalWebsiteStudioNativeBeta() {
   };
 
   const handleDirtyChange = React.useCallback((dirty: boolean) => setHasChanges(dirty), []);
+  const displayPages = pages.map((item) => item.id === page?.id && typeof document?.settings?.title === 'string'
+    ? { ...item, title: document.settings.title }
+    : item);
+  const activePageTitle = typeof document.settings?.title === 'string' && document.settings.title.trim()
+    ? document.settings.title
+    : page.title;
 
   if (loading) return <PortalLoadingScreen />;
 
@@ -337,9 +343,9 @@ export function PortalWebsiteStudioNativeBeta() {
       key={page.id}
       initialDocument={document}
       initialSiteManifest={manifest}
-      pageTitle={page.title}
+      pageTitle={activePageTitle}
       siteName={site.name}
-      pages={pages}
+      pages={displayPages}
       currentPageId={page.id}
       onSelectPage={(pageId) => void selectPage(pageId)}
       onCreatePage={createPage}
