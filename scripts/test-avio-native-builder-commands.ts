@@ -106,14 +106,14 @@ assert.throws(() => applyAvioCommand(document, {
 }), AvioCommandError, 'A failed batch must not mutate the caller document.');
 
 const history = new AvioDocumentHistory(document, { maxEntries: 5, now: () => 100 });
-let state = history.execute({ type: 'set-prop', nodeId: 'heading-a', path: ['text'], value: 'Saved later' });
-assert.equal(state.document.nodes['heading-a'].props.text, 'Saved later');
+const executed = history.execute({ type: 'set-prop', nodeId: 'heading-a', path: ['text'], value: 'Saved later' });
+assert.equal(executed.document.nodes['heading-a'].props.text, 'Saved later');
 assert.equal(history.canUndo(), true);
-state = history.undo();
-assert.equal(state.document.nodes['heading-a'].props.text, 'A better heading');
+const undone = history.undo();
+assert.equal(undone.document.nodes['heading-a'].props.text, 'A better heading');
 assert.equal(history.canRedo(), true);
-state = history.redo();
-assert.equal(state.document.nodes['heading-a'].props.text, 'Saved later');
+const redone = history.redo();
+assert.equal(redone.document.nodes['heading-a'].props.text, 'Saved later');
 
 let time = 100;
 const mergedHistory = new AvioDocumentHistory(document, { maxEntries: 5, mergeWindowMs: 1000, now: () => time++ });
