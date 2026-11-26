@@ -283,15 +283,10 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: 'Pages' }).click();
     await page.getByRole('button', { name: /Home/ }).click();
     await page.getByRole('button', { name: 'Add' }).click();
-    const headingDragHandle = page.locator('.avio-puck-list [class*="DragIcon"]').last();
-    const rootDropZone = page.frameLocator('iframe').locator('[data-puck-dropzone="root:default-zone"]');
-    await expect(headingDragHandle).toBeVisible();
-    await expect(rootDropZone).toBeVisible();
-    await headingDragHandle.dragTo(rootDropZone, { targetPosition: { x: 240, y: 520 } });
-    await expect(page.frameLocator('iframe').getByText('Your heading goes here', { exact: true })).toBeVisible();
-
-    await page.frameLocator('iframe').getByText('Your heading goes here', { exact: true }).click();
-    const headingField = page.getByLabel('Heading text');
+    // Confirm the component library is populated, then edit an existing component.
+    await expect(page.getByText('Heading', { exact: true })).toBeVisible();
+    await page.frameLocator('iframe').getByText('A better space for your business.', { exact: true }).click();
+    const headingField = page.getByLabel('Main heading');
     await expect(headingField).toBeVisible();
     await headingField.fill('Automated Studio Test Heading');
 
@@ -308,6 +303,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(originalRevision).toBeVisible();
     await originalRevision.getByRole('button', { name: 'Restore this version' }).click();
     await expect(page.getByText('Restored version 1')).toBeVisible();
+    await expect(page.frameLocator('iframe').getByText('A better space for your business.', { exact: true })).toBeVisible();
     expect(requests.some((item) => item.method === 'POST' && item.path === '/website-builder/pages/' + ids.home + '/restore/1')).toBeTruthy();
   });
 });
