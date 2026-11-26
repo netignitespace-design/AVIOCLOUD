@@ -284,7 +284,7 @@ export function importLegacyPuckPage(
     if (type === 'ImageGallery') {
       const items = Array.isArray(props.items) ? props.items : Array.isArray(props.images) ? props.images : [];
       const cards = items.slice(0, 24).map((item, index) => {
-        const record = item && typeof item === 'object' ? item as Record<string, unknown> : { src: item };
+        const record: Record<string, unknown> = item && typeof item === 'object' ? item as Record<string, unknown> : { src: item };
         const image = addNode('Image', { src: text(record.src, text(record.url)), alt: text(record.alt) }, {}, {}, 'Gallery image');
         const caption = text(record.caption);
         const children = caption ? [image, paragraph(caption)] : [image];
