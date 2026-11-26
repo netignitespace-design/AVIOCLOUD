@@ -7,7 +7,8 @@ import { getAvioComponent } from './registry';
 import { AvioPageRenderer } from './AvioPageRenderer';
 import { createAvioTemplateSubtree, getAvioTemplates, type AvioTemplateCategory } from './templates';
 import { createEmptyAvioPageDocument } from './document';
-import type { AvioNode, AvioPageDocument, AvioStyleProperty } from './types';
+import type { AvioNode, AvioPageDocument, AvioSiteTheme, AvioStyleProperty } from './types';
+import { DEFAULT_AVIO_SITE_THEME, mergeAvioSiteTheme, validateAvioSiteTheme } from './theme';
 import './native-editor.css';
 
 type NativePanel = 'add' | 'layers' | 'pages' | 'site' | 'templates' | 'design';
@@ -17,7 +18,8 @@ export type AvioNativeEditorProps = {
   initialDocument?: AvioPageDocument;
   pageTitle?: string;
   siteName?: string;
-  onSave?: (document: AvioPageDocument) => Promise<void> | void;
+  initialTheme?: AvioSiteTheme;
+  onSave?: (document: AvioPageDocument, theme: AvioSiteTheme) => Promise<void> | void;
   saving?: boolean;
   saveStatus?: string;
   resolveAsset?: (assetId: string) => string | undefined;
@@ -92,6 +94,7 @@ function NodeTree({
 
 export function AvioNativeEditor({
   initialDocument,
+  initialTheme,
   pageTitle = 'Home',
   siteName = 'My website',
   onSave,
@@ -100,6 +103,7 @@ export function AvioNativeEditor({
   resolveAsset,
 }: AvioNativeEditorProps) {
   const [document, setDocument] = React.useState<AvioPageDocument>(() => initialDocument ?? createEmptyAvioPageDocument('native-page', makeId));
+  const [theme, setTheme] = React.useState<AvioSiteTheme>(() => mergeAvioSiteTheme(initialTheme ?? DEFAULT_AVIO_SITE_THEME));
   const historyRef = React.useRef<AvioDocumentHistory | null>(null);
   if (!historyRef.current) historyRef.current = new AvioDocumentHistory(document);
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
@@ -109,7 +113,7 @@ export function AvioNativeEditor({
   const [zoom, setZoom] = React.useState(1);
   const [status, setStatus] = React.useState('All changes saved');
   const [saveError, setSaveError] = React.useState('');
-  const [savedSnapshot, setSavedSnapshot] = React.useState(() => JSON.stringify(document));
+  const [savedSnapshot, setSavedSnapshot] = React.useState(() => JSON.stringify({ document, theme }));
   const [sitePartKind, setSitePartKind] = React.useState<'header' | 'footer'>('header');
   const [templateCategory, setTemplateCategory] = React.useState<AvioTemplateCategory>('section');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
@@ -121,11 +125,13 @@ export function AvioNativeEditor({
     historyRef.current?.replaceDocument(initialDocument);
     setDocument(initialDocument);
     setSelectedId(initialDocument.rootNodeId);
-    setSavedSnapshot(JSON.stringify(initialDocument));
-  }, [initialDocument]);
+    const nextTheme = mergeAvioSiteTheme(initialTheme ?? DEFAULT_AVIO_SITE_THEME);
+    setTheme(nextTheme);
+    setSavedSnapshot(JSON.stringify({ document: initialDocument, theme: nextTheme }));
+  }, [initialDocument, initialTheme]);
 
   const currentHistory = historyRef.current!.getState();
-  const isDirty = JSON.stringify(document) !== savedSnapshot;
+  const isDirty = JSON.stringify({ document, theme }) !== savedSnapshot;
   const selectedNode = selectedId ? document.nodes[selectedId] : null;
   const selectedDefinition = selectedNode ? getAvioComponent(selectedNode.type) : undefined;
 
@@ -160,8 +166,8 @@ export function AvioNativeEditor({
     if (!onSave || !isDirty || saving) return;
     setSaveError('');
     try {
-      await onSave(document);
-      setSavedSnapshot(JSON.stringify(document));
+      await onSave(document, theme);
+      setSavedSnapshot(JSON.stringify({ document, theme }));
       setStatus('All changes saved');
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Unable to save this page.');
@@ -305,6 +311,23 @@ export function AvioNativeEditor({
   const updateProp = (key: string, value: string) => {
     if (!selectedNode) return;
     commit({ type: 'set-prop', nodeId: selectedNode.id, path: [key], value }, 'Edit ' + key, selectedNode.id + ':' + key);
+  };
+
+  const updateThemeToken = (group: 'colors' | 'typography' | 'spacing', key: string, value: string) => {
+    setTheme((current) => {
+      const next = {
+        ...current,
+        [group]: { ...current[group], [key]: value },
+      } as AvioSiteTheme;
+      const validation = validateAvioSiteTheme(next);
+      if (!validation.valid) {
+        setSaveError(validation.issues.join(' '));
+        return current;
+      }
+      setSaveError('');
+      setStatus('Unsaved changes');
+      return next;
+    });
   };
 
   const updateStyle = (property: AvioStyleProperty, value: string) => {
@@ -492,7 +515,34 @@ export function AvioNativeEditor({
                 </div>
               </>
             )}
-            {activePanel === 'design' && <div className="avio-native-coming-soon"><strong>Global design system</strong><p>Global colors, typography, spacing and reusable style presets will be managed here.</p></div>}
+            {activePanel === 'design' && (
+              <>
+                <p className="avio-native-panel-copy">These design tokens apply across the site wherever components inherit the global theme.</p>
+                <div className="avio-native-design-group">
+                  <h3>Brand colours</h3>
+                  {([
+                    ['primary', 'Primary'],
+                    ['secondary', 'Accent'],
+                    ['text', 'Text'],
+                    ['muted', 'Muted text'],
+                    ['background', 'Background'],
+                    ['surface', 'Surface'],
+                    ['border', 'Border'],
+                    ['onPrimary', 'Text on primary'],
+                  ] as const).map(([key, label]) => <label key={key} className="avio-native-field"><span>{label}</span><input value={theme.colors[key] ?? ''} onChange={(event) => updateThemeToken('colors', key, event.target.value)} /></label>)}
+                </div>
+                <div className="avio-native-design-group">
+                  <h3>Typography</h3>
+                  <label className="avio-native-field"><span>Heading font</span><input value={theme.typography.heading ?? ''} onChange={(event) => updateThemeToken('typography', 'heading', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Body font</span><input value={theme.typography.body ?? ''} onChange={(event) => updateThemeToken('typography', 'body', event.target.value)} /></label>
+                </div>
+                <div className="avio-native-design-group">
+                  <h3>Layout</h3>
+                  <label className="avio-native-field"><span>Section spacing</span><input value={String(theme.spacing.section ?? '')} onChange={(event) => updateThemeToken('spacing', 'section', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Content width</span><input value={String(theme.spacing.container ?? '')} onChange={(event) => updateThemeToken('spacing', 'container', event.target.value)} /></label>
+                </div>
+              </>
+            )}
           </div>
         </aside>
         <main className="avio-native-main">
@@ -504,7 +554,7 @@ export function AvioNativeEditor({
           </div>
           <div className={`avio-native-canvas-scroll avio-native-canvas-scroll--${viewport}`}>
             <div className="avio-native-canvas-frame" style={{ width: viewportWidth, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
-              <AvioPageRenderer document={document} interactive selectedNodeId={selectedId} onSelectNode={setSelectedId} resolveAsset={resolveAsset} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} />
+              <AvioPageRenderer document={document} interactive selectedNodeId={selectedId} onSelectNode={setSelectedId} resolveAsset={resolveAsset} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} theme={theme} />
             </div>
           </div>
         </main>
