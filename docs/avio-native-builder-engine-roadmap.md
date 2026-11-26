@@ -346,3 +346,10 @@ The production core Website Studio page/revision schema is installed. The native
 ### Release decision
 
 PR #86 has passed automated CI and a Vercel preview build, but it remains open/draft. Do not merge until the owner has reviewed the protected preview or an authenticated review path is available, and the remaining release scope is agreed. Production migration/Storage actions are not covered by the Builder deployment authorization.
+
+
+## 25. Production release — 26 November 2026
+
+PR #86 merged to `main` as `a99a0013d2e766175b7ca59aa1ed38aaa0f3d0cd`. Vercel deployment `dpl_3anGKVSJ5Ner5QAeZgL2yN6C9WTY` is `READY` and serves `aviocloud.space`, `www.aviocloud.space`, and `aviocloud.vercel.app`. The public homepage was fetched successfully. Vercel's production build completed. The latest GitHub Actions jobs failed before running any steps (runner ID 0, empty steps, no logs); the preceding CI run #824 passed on an earlier feature commit.
+
+The Puck runtime was removed. The old document importer remains as an engine-neutral compatibility converter only. Production database migration and private Storage bucket were not applied; asset uploads and site-manifest persistence remain gated. Cloudflare project provisioning, customer GitHub repositories, immutable release/publish/rollback UI, custom domains, SSL, SEO and forms remain incomplete. Do not describe the Builder as fully production-complete until these gates and real portal acceptance checks pass.
