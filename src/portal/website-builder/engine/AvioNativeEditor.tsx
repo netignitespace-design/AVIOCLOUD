@@ -380,7 +380,7 @@ export function AvioNativeEditor({
         type: 'batch',
         commands: [
           { type: 'set-prop', nodeId: selectedNode.id, path: ['assetId'], value: asset.id },
-          { type: 'set-prop', nodeId: selectedNode.id, path: ['src'], value: asset.url },
+          { type: 'set-prop', nodeId: selectedNode.id, path: ['src'], value: '' },
           { type: 'set-prop', nodeId: selectedNode.id, path: ['alt'], value: asset.altText },
         ],
       }, 'Choose image asset');
@@ -389,7 +389,7 @@ export function AvioNativeEditor({
     }
     const node = defaultNode('Image');
     if (!node) return;
-    node.props = { ...node.props, assetId: asset.id, src: asset.url, alt: asset.altText };
+    node.props = { ...node.props, assetId: asset.id, src: '', alt: asset.altText };
     const target = findInsertionTarget(document, selectedId, 'Image');
     if (!target) {
       setSaveError('Select a section or container that can accept an image.');
