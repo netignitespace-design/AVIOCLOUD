@@ -95,3 +95,4 @@ assert.ok(nativeStudio.includes('onUploadAsset={uploadAsset}'));
 
 assert.ok(routes.includes("router.delete('/website-builder/pages/:pageId'"));
 assert.ok(routes.includes("if (page.is_homepage) return fail(res, 409"));
+assert.ok(routes.includes("if ((count ?? 0) <= 1) return fail(res, 409, 'A website must keep at least one page.')"));
