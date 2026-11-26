@@ -150,6 +150,7 @@ function PortalAppContent() {
         activeTab="website"
         pageTitle="Website Studio"
         pageSubtitle="Explore the visual website editing experience."
+        immersive
       >
         <PortalWebsiteStudioBeta />
       </PortalLayout>
