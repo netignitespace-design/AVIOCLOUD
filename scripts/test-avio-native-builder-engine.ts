@@ -351,3 +351,18 @@ assert.deepEqual(sameParentMove.document.nodes['section-1'].slots.content, ['tex
 assert.deepEqual(applyAvioCommand(sameParentMove.document, sameParentMove.inverse).document.nodes['section-1'].slots.content, ['heading-1', 'text-1', 'button-1']);
 
 console.log('AVIO native same-slot movement checks passed.');
+
+
+const inlineHeading = Object.values(legacyImport.document.nodes).find((node) => node.type === 'Heading');
+assert.ok(inlineHeading);
+const inlineMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: legacyImport.document,
+  interactive: true,
+  selectedNodeId: inlineHeading.id,
+  editing: { nodeId: inlineHeading.id, property: 'text', value: 'Edit directly on the canvas' },
+}));
+assert.ok(inlineMarkup.includes('avio-native-inline-editor'));
+assert.ok(inlineMarkup.includes('Edit directly on the canvas'));
+assert.ok(inlineMarkup.includes('draggable="true"'));
+
+console.log('AVIO native inline editing and drag affordance checks passed.');
