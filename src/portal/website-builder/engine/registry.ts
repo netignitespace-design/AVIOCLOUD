@@ -4,6 +4,34 @@ const noSlots = {} as const;
 const anyContent = ['Section', 'Container', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer'] as const;
 
 const isString = (value: unknown): value is string => typeof value === 'string';
+
+function isSafeVideoEmbedUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:') return false;
+    const host = url.hostname.toLowerCase();
+    return (
+      (host === 'www.youtube.com' || host === 'youtube.com') && url.pathname.startsWith('/embed/') ||
+      host === 'youtu.be' && url.pathname.length > 1 ||
+      host === 'player.vimeo.com' && url.pathname.startsWith('/video/') ||
+      host === 'vimeo.com' && /^\/\d+$/.test(url.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isSafeMapEmbedUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:') return false;
+    const host = url.hostname.toLowerCase();
+    const validHost = host === 'www.google.com' || host === 'google.com' || host === 'maps.google.com';
+    return validHost && url.pathname.startsWith('/maps') && (url.pathname.includes('/embed') || url.searchParams.get('output') === 'embed');
+  } catch {
+    return false;
+  }
+}
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const isOneOf = (value: unknown, allowed: readonly string[]) => typeof value === 'string' && allowed.includes(value);
 
@@ -216,6 +244,54 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     validateProps: propsValidator([], {
       size: (value) => isNumber(value) && value >= 0 && value <= 600,
     }),
+  }),
+  Progress: component({
+    type: 'Progress',
+    version: 1,
+    label: 'Progress bar',
+    category: 'content',
+    description: 'A labelled progress indicator.',
+    defaultProps: { label: 'Progress', value: 75, color: '#e65a25', height: 8 },
+    slots: noSlots,
+    validateProps: (props) => {
+      const issues: string[] = [];
+      if (typeof props.label !== 'string') issues.push('"label" must be a string.');
+      if (typeof props.value !== 'number' || !Number.isFinite(props.value) || props.value < 0 || props.value > 100) issues.push('"value" must be between 0 and 100.');
+      if (props.color !== undefined && !isString(props.color)) issues.push('"color" must be a string.');
+      if (props.height !== undefined && (!isNumber(props.height) || props.height < 2 || props.height > 40)) issues.push('"height" must be between 2 and 40.');
+      return issues;
+    },
+  }),
+  VideoEmbed: component({
+    type: 'VideoEmbed',
+    version: 1,
+    label: 'Video',
+    category: 'content',
+    description: 'A secure YouTube or Vimeo video embed.',
+    defaultProps: { url: '', title: 'Video' },
+    slots: noSlots,
+    validateProps: (props) => {
+      const issues: string[] = [];
+      if (typeof props.url !== 'string' || !isSafeVideoEmbedUrl(props.url)) issues.push('"url" must be a secure YouTube or Vimeo embed URL.');
+      if (typeof props.title !== 'string' || props.title.trim().length === 0) issues.push('"title" must be a non-empty string.');
+      return issues;
+    },
+  }),
+  MapEmbed: component({
+    type: 'MapEmbed',
+    version: 1,
+    label: 'Map',
+    category: 'content',
+    description: 'A Google Maps embed with a restricted source.',
+    defaultProps: { embedUrl: '', title: 'Map', height: 360 },
+    slots: noSlots,
+    validateProps: (props) => {
+      const issues: string[] = [];
+      if (typeof props.embedUrl !== 'string' || !isSafeMapEmbedUrl(props.embedUrl)) issues.push('"embedUrl" must be a secure Google Maps embed URL.');
+      if (typeof props.title !== 'string' || props.title.trim().length === 0) issues.push('"title" must be a non-empty string.');
+      if (props.height !== undefined && (!isNumber(props.height) || props.height < 180 || props.height > 800)) issues.push('"height" must be between 180 and 800.');
+      return issues;
+    },
   }),
   Divider: component({
     type: 'Divider',
