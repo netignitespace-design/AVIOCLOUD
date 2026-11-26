@@ -453,6 +453,25 @@ export function registerWebsiteBuilderRoutes(
     }
   });
 
+  router.delete('/website-builder/pages/:pageId', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      const { data: page, error: pageError } = await supabase.from('website_pages')
+        .select('id, site_id, is_homepage').eq('id', req.params.pageId).maybeSingle();
+      if (pageError) throw pageError;
+      if (!page) return fail(res, 404, 'Page not found.');
+      if (!(await canAccessSite(supabase, page.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+      if (page.is_homepage) return fail(res, 409, 'The homepage cannot be deleted. Set another page as the homepage first.');
+      const { error } = await supabase.from('website_pages').delete().eq('id', req.params.pageId);
+      if (error) throw error;
+      return res.status(200).json({ success: true, deletedPageId: req.params.pageId });
+    } catch (error: any) {
+      return storageFailure(res, 'Delete page failed', error, 'Unable to delete the page.');
+    }
+  });
+
   router.get('/website-builder/pages/:pageId/revisions', ...authenticated, async (req: PortalRequest, res: Response) => {
     try {
       if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
