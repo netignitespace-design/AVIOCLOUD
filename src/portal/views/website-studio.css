@@ -347,6 +347,10 @@
 .avio-puck-list [class*="ComponentList"],
 .avio-puck-list [class*="componentList"] { width: 100%; }
 .avio-puck-list button { font-size: 11px; }
+.avio-puck-list [role="button"] { cursor: grab; }
+.avio-puck-list [role="button"]:active { cursor: grabbing; }
+.avio-puck-list [role="button"]:focus-visible { outline: 2px solid #f15a24; outline-offset: 2px; }
+.avio-puck-list [role="button"]:hover { border-color: #f2c7b6; }
 .avio-outline { margin: 0 -6px; }
 
 .avio-canvas-column {
@@ -389,12 +393,12 @@
   overflow: auto;
   background: #edf0f4;
 }
-.avio-preview-stage > div {
-  width: 100%;
+.avio-preview-stage > .avio-preview-frame {
   min-width: 0;
   height: 100%;
   min-height: 0;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
+  margin-inline: auto;
 }
 .avio-inspector {
   min-width: 0;
@@ -532,7 +536,7 @@
 .avio-viewport-switcher button.is-active { color: #e65a25; background: #fff; box-shadow: 0 1px 3px rgba(20,35,55,.12); }
 .avio-viewport-switcher svg { width: 15px; height: 15px; stroke-width: 1.8; }
 .avio-preview-stage { align-items: stretch; }
-.avio-preview-frame { min-width: 0; min-height: 100%; flex: 0 0 auto; background: #fff; box-shadow: 0 1px 5px rgba(20,35,55,.06); }
+.avio-preview-frame { min-width: 0; min-height: 100%; background: #fff; box-shadow: 0 1px 5px rgba(20,35,55,.06); }
 .avio-preview-frame > div { width: 100%; min-width: 0; min-height: 100%; height: 100%; }
 .avio-preview-tablet,
 .avio-preview-mobile { align-items: flex-start; justify-content: center; }
