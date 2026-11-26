@@ -14,7 +14,7 @@ const usePuck = createUsePuck();
 
 type StudioTab = 'add' | 'layers' | 'pages' | 'assets' | 'history' | 'templates';
 
-function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, onCreatePage, revisions, onLoadHistory, onRestoreRevision, onSyncEditorHistory, loadingHistory, canRestoreHistory }: { Puck: typeof import('@puckeditor/core').Puck; pageTitle: string; pages: any[]; currentPageId: string; onSelectPage: (pageId: string) => void; onCreatePage: (title: string) => void; revisions: any[]; onLoadHistory: () => void; onRestoreRevision: (revision: number) => void; onSyncEditorHistory: (history: { data: any; histories: any[]; index: number }) => void; loadingHistory: boolean; canRestoreHistory: boolean }) {
+function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, onCreatePage, revisions, onLoadHistory, onRestoreRevision, loadingHistory, canRestoreHistory }: { Puck: typeof import('@puckeditor/core').Puck; pageTitle: string; pages: any[]; currentPageId: string; onSelectPage: (pageId: string) => void; onCreatePage: (title: string) => void; revisions: any[]; onLoadHistory: () => void; onRestoreRevision: (revision: number) => void; loadingHistory: boolean; canRestoreHistory: boolean }) {
   const [activeTab, setActiveTab] = useState<StudioTab>('add');
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
@@ -23,16 +23,11 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
   const [newPageTitle, setNewPageTitle] = useState('');
   const selectedItem = usePuck((state) => state.selectedItem);
   const history = usePuck((state) => state.history);
-  const appStateData = usePuck((state) => state.appState.data);
-  const historyIndex = usePuck((state) => state.history.index);
-  const previousHistoryIndex = React.useRef(historyIndex);
-  const pendingHistoryNavigation = React.useRef(false);
   const dispatch = usePuck((state) => state.dispatch);
 
   const navigateHistory = (direction: 'back' | 'forward') => {
     if (direction === 'back' && !history.hasPast) return;
     if (direction === 'forward' && !history.hasFuture) return;
-    pendingHistoryNavigation.current = true;
     if (direction === 'back') history.back();
     else history.forward();
   };
@@ -42,17 +37,6 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
     if (selected) setRightOpen(true);
     else setRightOpen(false);
   }, [selected]);
-
-  // Only explicit undo/redo navigation needs a history rehydration. Normal edits,
-  // inserts and drag reorders also advance Puck's history index; remounting on those
-  // changes would interrupt an active drag and leave its placeholder in the canvas.
-  React.useEffect(() => {
-    if (historyIndex === previousHistoryIndex.current) return;
-    previousHistoryIndex.current = historyIndex;
-    if (!pendingHistoryNavigation.current) return;
-    pendingHistoryNavigation.current = false;
-    onSyncEditorHistory({ data: appStateData, histories: history.histories, index: historyIndex });
-  }, [historyIndex, appStateData, history.histories, onSyncEditorHistory]);
 
   const tabs: { id: StudioTab; label: string; icon: React.ReactNode }[] = [
     { id: 'add', label: 'Add', icon: <Plus /> },
@@ -235,7 +219,6 @@ export function PortalWebsiteStudioBeta() {
   const [pages, setPages] = useState<any[]>([]);
   const [page, setPage] = useState<any>(null);
   const [editorData, setEditorData] = useState<any>(initialWebsiteData);
-  const [editorInitialHistory, setEditorInitialHistory] = useState<any>(null);
   const [editorInstanceVersion, setEditorInstanceVersion] = useState(0);
   const editorDataRef = React.useRef<any>(initialWebsiteData);
   const [errorMessage, setErrorMessage] = useState('');
@@ -477,8 +460,8 @@ export function PortalWebsiteStudioBeta() {
       </header>
       {errorMessage && <div className="avio-studio-error-banner" role="alert">{errorMessage}</div>}
       <div className="avio-studio-editor-frame">
-        <Puck key={page.id + ':' + editorInstanceVersion} config={websitePuckConfig} data={editorData} initialHistory={editorInitialHistory || undefined} onChange={(data) => { editorDataRef.current = data; setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'auto', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
-          <StudioWorkspace Puck={Puck} pageTitle={page.title} pages={pages} currentPageId={page.id} onSelectPage={selectPage} onCreatePage={createPage} revisions={revisions} onLoadHistory={loadHistory} onRestoreRevision={restoreRevision} onSyncEditorHistory={({ data, histories, index }) => { editorDataRef.current = data; setEditorData(data); setEditorInitialHistory({ histories, index, appendData: false }); setHasChanges(true); setSaveMessage('Unsaved changes'); setEditorInstanceVersion((version) => version + 1); }} loadingHistory={loadingHistory} canRestoreHistory={!hasChanges && !saving} />
+        <Puck key={page.id + ':' + editorInstanceVersion} config={websitePuckConfig} data={editorData} onChange={(data) => { editorDataRef.current = data; setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'auto', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
+          <StudioWorkspace Puck={Puck} pageTitle={page.title} pages={pages} currentPageId={page.id} onSelectPage={selectPage} onCreatePage={createPage} revisions={revisions} onLoadHistory={loadHistory} onRestoreRevision={restoreRevision} loadingHistory={loadingHistory} canRestoreHistory={!hasChanges && !saving} />
         </Puck>
       </div>
     </section>
