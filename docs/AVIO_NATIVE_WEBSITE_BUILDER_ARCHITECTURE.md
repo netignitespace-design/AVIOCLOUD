@@ -1392,16 +1392,50 @@ These references are implementation guidance, not dependencies selected by defau
 
 ---
 
-## 22. Immediate next actions
+## 22. Delivery progress and next actions
 
-1. Review this programme against the actual current main branch and existing PR #84.
-2. PR #84 is already merged to main; its exact-head CI passed, but it remains Puck-coupled and is not the native engine. Do not assume it is deployed.
-3. Complete the Phase 0 Puck dependency and document inventory.
-4. Create the native engine module boundary and canonical schema.
-5. Build the first vertical slice using synthetic documents.
-6. Add native unit and browser tests before connecting production persistence.
-7. Revisit the existing architecture decision and master tracker once this programme is accepted.
+**Status date:** 26 November 2026  
+**Implementation PR:** [#86 — AVIO-native document engine and Studio](https://github.com/netignitespace-design/AVIOCLOUD/pull/86)  
+**Implementation branch:** `feat/avio-native-builder-engine-foundation`
 
-**No production code, database schema, customer data, provider configuration or deployment is changed by this architecture plan.**
+The programme has moved from planning into implementation. The following is the current, deliberately conservative phase assessment.
 
-**State note (26 November 2026):** PR #84 was merged to main as `5c53e7b2811028f4c7446b760c3fa56030db7b8f` after CI passed on `f27fd37663fb014ed3f1853216fb0e5c397ff930`. The verified production deployment remains READY from `416085de1e23a514c1b9a011512d1ee54b3f1fb3`; PR #84 has not been included in that deployment.
+| Phase | Current state | Remaining gate |
+|---|---|---|
+| 0. Baseline and inventory | Completed for the initial implementation boundary | Continue tracking Puck-specific code until the last compatibility use is removed |
+| 1. Canonical document engine | Implemented: page/node schema, component registry, component versions and document validation | Schema migration and fuzz/property testing before production data conversion |
+| 2. Commands and history | Implemented: insert, move, duplicate, remove, property/style/meta edits, atomic batches, inverse commands, undo/redo and merge grouping | Expand stress tests for deep documents, large batches and concurrent edits |
+| 3. Native Studio shell | First integrated version: top bar, tool rail, panels, page navigator and contextual inspector | Visual QA, accessibility and responsive workspace refinements |
+| 4. Native canvas | First integrated version: AVIO renderer, node selection, hover affordances, drag/drop and component insertion | Replace HTML5-only drag with robust pointer/touch/keyboard interactions and improve hit testing |
+| 5. Direct editing | Initial inline editing for supported text and button fields | Rich text, links, image replacement, toolbar selection and keyboard polish |
+| 6. Layers and structure | Layer tree, nesting and movement operations are present | Keyboard/screen-reader parity, multi-select and large-tree performance |
+| 7. Layout and responsive | Desktop/tablet/mobile breakpoints, style overrides and viewport preview are present | Full layout controls, breakpoint inheritance tests and responsive issue detection |
+| 8. Site design and reusable parts | Theme tokens, header/footer templates, section templates and global-part composition are present | Multi-page conditions, reusable synced sections and complete site-wide style manager |
+| 9. Media library | Metadata API, signed upload flow and public-read website asset bucket are prepared | Apply reviewed migrations, test upload lifecycle, image optimisation/crop and cleanup |
+| 10. Persistence and compatibility | Legacy Puck importer integrated; native page documents use existing revision persistence; site-manifest revision migration/API prepared | Apply migrations only after review, then test restore, conflict handling and conversion on copied fixtures |
+| 11. Renderer and export | Shared AVIO site renderer and multi-page static export with metadata/sitemap/404 output implemented | Snapshot comparisons, accessibility audits and export reproducibility tests |
+| 12. Publishing | Not started beyond the static export contract | Add provider-neutral deployment adapter, preview environments, status, rollback and domain lifecycle |
+| 13. Operational beta | Not started | Security review, observability, performance budgets, onboarding and support workflows |
+| 14. Puck retirement | Not complete; Puck is isolated behind a temporary legacy route/import adapter | Prove compatibility, migrate customer pages, then remove Puck package/config/styles/tests |
+
+### Current rollout boundaries
+
+- The primary Website Studio route is being moved to the AVIO-native editor on the implementation branch.
+- The old editor remains on a separate `/portal/website/studio-legacy` route temporarily. This is a migration safety net, not the target architecture.
+- Existing Puck page documents are converted in memory when opened. Saving writes the AVIO document format through the existing page revision API.
+- Two new SQL migrations are prepared on the implementation branch: site-manifest revisions and website asset storage. **Neither migration has been applied to production.**
+- No customer data has been converted in production.
+- No Vercel deployment has been created for this work. The verified production deployment remains the previously released build from `416085de1e23a514c1b9a011512d1ee54b3f1fb3`.
+- PR #86 remains draft until the exact latest head passes TypeScript, regression, browser smoke and production build checks.
+- Do not merge or deploy merely because individual phases have code. Each phase must meet its acceptance gate.
+
+### Immediate engineering priorities
+
+1. Finish and stabilise the native document, command/history and renderer tests.
+2. Pass browser acceptance for the native primary route, legacy import, page switching, inline edits and save/reload.
+3. Complete the editor interaction model: pointer/touch/keyboard movement, inspector controls, inline rich text and image replacement.
+4. Verify site-manifest and media migrations in a disposable/test Supabase project before considering production.
+5. Complete multi-page export and publishing adapter contracts without creating a deployment.
+6. Run security, accessibility and performance reviews before calling the editor ready for preview.
+
+**Safety statement:** This architecture programme does not authorise production database migrations, customer-data conversion or deployment. Those remain separate release gates.
