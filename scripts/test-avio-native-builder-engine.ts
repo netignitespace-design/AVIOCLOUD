@@ -318,3 +318,24 @@ const safeMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { 
 assert.ok(!safeMarkup.includes('href="javascript:alert(1)"'));
 
 console.log('AVIO native renderer and responsive output checks passed.');
+
+
+const delimiterInjection = {
+  ...populated,
+  nodes: {
+    ...populated.nodes,
+    'heading-1': { ...heading, styles: { base: { color: 'red;display:none' } } },
+  },
+};
+assert.ok(validateAvioPageDocument(delimiterInjection).issues.some((issue) => issue.code === 'unsafe_style_value'));
+
+const missingStyleMap = {
+  ...populated,
+  nodes: {
+    ...populated.nodes,
+    'heading-1': { id: 'heading-1', type: 'Heading', componentVersion: 1, props: heading.props, slots: {} },
+  },
+};
+assert.ok(validateAvioPageDocument(missingStyleMap).issues.some((issue) => issue.code === 'invalid_styles'));
+
+console.log('AVIO native schema hardening checks passed.');
