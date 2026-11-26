@@ -687,7 +687,7 @@ export function AvioNativeEditor({
                 <div className="avio-native-template-list">
                   {getAvioTemplates(templateCategory).map((template) => (
                     <article key={template.id} className="avio-native-template-card">
-                      <div className="avio-native-template-preview" aria-hidden="true">
+                      <div className={`avio-native-template-preview avio-native-template-preview--${template.category}`} data-template-id={template.id} aria-hidden="true">
                         <span className="avio-native-template-preview__bar" />
                         <span className="avio-native-template-preview__line" />
                         <span className="avio-native-template-preview__line avio-native-template-preview__line--short" />
