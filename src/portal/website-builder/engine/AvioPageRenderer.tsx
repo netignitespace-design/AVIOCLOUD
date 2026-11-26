@@ -3,6 +3,7 @@
 import React from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { AvioNode, AvioPageDocument, AvioStyleProperty } from './types';
+import { validateAvioPageDocument } from './document';
 
 export type AvioPageRendererProps = {
   document: AvioPageDocument;
@@ -199,6 +200,7 @@ export function AvioPageRenderer({
   resolveAsset,
   className,
 }: AvioPageRendererProps) {
+  const validation = React.useMemo(() => validateAvioPageDocument(document), [document]);
   const nodeIndexes = React.useMemo(() => new Map(Object.keys(document.nodes).map((id, index) => [id, index])), [document.nodes]);
   const responsiveStyles = React.useMemo(() => responsiveCss(document, nodeIndexes), [document, nodeIndexes]);
   const root = document.nodes[document.rootNodeId];
@@ -208,7 +210,7 @@ export function AvioPageRenderer({
     return rendered;
   };
 
-  if (!root) return <div className="avio-native-render-error">This page has no valid root element.</div>;
+  if (!validation.valid || !root) return <div className="avio-native-render-error" role="alert">This page cannot be rendered because its document structure is invalid.</div>;
 
   return (
     <div className={['avio-native-renderer', className].filter(Boolean).join(' ')} data-avio-renderer>
