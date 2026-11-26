@@ -463,7 +463,7 @@ const siteManifest = {
     header: createAvioGlobalPartFromTemplate('header', 'header-clean-split', 'global-header', 'Main header', () => 'site-node-' + (++globalPartId)),
     footer: createAvioGlobalPartFromTemplate('footer', 'footer-columns', 'global-footer', 'Main footer', () => 'site-node-' + (++globalPartId)),
   },
-  settings: {},
+  settings: { siteName: 'AVIO Native Site', description: 'A site rendered by the AVIO engine.', language: 'en', canonicalUrl: 'https://example.com/', stylesheetUrl: 'https://cdn.example.com/avio.css' },
 };
 assert.equal(validateAvioSiteManifest(siteManifest).valid, true);
 const composedSitePage = composeAvioPageWithGlobalParts(legacyImport.document, siteManifest);
@@ -567,5 +567,9 @@ const publishedSiteHtml = renderAvioSiteToHtml(legacyImport.document, siteManife
 assert.ok(publishedSiteHtml.startsWith('<!doctype html>'));
 assert.ok(publishedSiteHtml.includes('YOUR BRAND'));
 assert.ok(publishedSiteHtml.includes('avio-native-footer'));
+assert.ok(publishedSiteHtml.includes('<title>'));
+assert.ok(publishedSiteHtml.includes('name="description"'));
+assert.ok(publishedSiteHtml.includes('rel="canonical"'));
+assert.ok(publishedSiteHtml.includes('href="https://cdn.example.com/avio.css"'));
 
 console.log('AVIO native publish renderer and shared site layout checks passed.');
