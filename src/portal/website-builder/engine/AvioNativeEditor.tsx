@@ -453,6 +453,28 @@ export function AvioNativeEditor({
     setActivePanel('layers');
   };
 
+  const updatePropValue = (key: string, value: JsonValue) => {
+    if (!selectedNode) return;
+    commit({ type: 'set-prop', nodeId: selectedNode.id, path: [key], value }, 'Change ' + key, selectedNode.id + ':prop:' + key);
+  };
+
+  const linksToText = (value: unknown): string => Array.isArray(value)
+    ? value.map((item) => item && typeof item === 'object'
+      ? String((item as Record<string, unknown>).label ?? '') + ' | ' + String((item as Record<string, unknown>).url ?? '')
+      : '').filter(Boolean).join('\n')
+    : '';
+
+  const updateLinks = (value: string) => {
+    const links = value.split('\n').map((line) => {
+      const separator = line.indexOf('|');
+      if (separator < 0) return null;
+      const label = line.slice(0, separator).trim();
+      const url = line.slice(separator + 1).trim();
+      return label && url ? { label, url } : null;
+    }).filter((link): link is { label: string; url: string } => !!link);
+    updatePropValue('links', links);
+  };
+
   const updatePageSetting = (key: string, value: string) => {
     commit({ type: 'set-page-setting', key, value }, 'Edit page ' + key, 'page-setting:' + key);
   };
@@ -788,6 +810,29 @@ export function AvioNativeEditor({
                 <button type="button" onClick={removeSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Delete">Delete</button>
               </div>
               <label className="avio-native-field"><span>Layer name</span><input value={selectedNode.meta?.label ?? ''} onChange={(event) => commit({ type: 'set-meta', nodeId: selectedNode.id, patch: { label: event.target.value } }, 'Rename layer', selectedNode.id + ':meta:label')} /></label>
+              {selectedNode.type === 'Navigation' && (
+                <>
+                  <label className="avio-native-field"><span>Brand name</span><input value={String(selectedNode.props.brand ?? '')} onChange={(event) => updateProp('brand', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Logo URL</span><input value={String(selectedNode.props.logoUrl ?? '')} onChange={(event) => updateProp('logoUrl', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.buttonLabel ?? '')} onChange={(event) => updateProp('buttonLabel', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Button URL</span><input value={String(selectedNode.props.buttonUrl ?? '')} onChange={(event) => updateProp('buttonUrl', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Background</span><input value={String(selectedNode.props.background ?? '')} onChange={(event) => updateProp('background', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Text colour</span><input value={String(selectedNode.props.textColor ?? '')} onChange={(event) => updateProp('textColor', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Layout</span><select value={String(selectedNode.props.layout ?? 'split')} onChange={(event) => updateProp('layout', event.target.value)}><option value="split">Split</option><option value="centered">Centered</option><option value="minimal">Minimal</option><option value="pill">Pill</option></select></label>
+                  <label className="avio-native-field"><span>Navigation links · one per line</span><textarea rows={5} value={linksToText(selectedNode.props.links)} placeholder={'Home | /\\nServices | /services'} onChange={(event) => updateLinks(event.target.value)} /></label>
+                </>
+              )}
+              {selectedNode.type === 'Footer' && (
+                <>
+                  <label className="avio-native-field"><span>Brand name</span><input value={String(selectedNode.props.brand ?? '')} onChange={(event) => updateProp('brand', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Description</span><textarea rows={3} value={String(selectedNode.props.description ?? '')} onChange={(event) => updateProp('description', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Copyright</span><input value={String(selectedNode.props.copyright ?? '')} onChange={(event) => updateProp('copyright', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Background</span><input value={String(selectedNode.props.background ?? '')} onChange={(event) => updateProp('background', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Text colour</span><input value={String(selectedNode.props.textColor ?? '')} onChange={(event) => updateProp('textColor', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Layout</span><select value={String(selectedNode.props.layout ?? 'columns')} onChange={(event) => updateProp('layout', event.target.value)}><option value="columns">Columns</option><option value="split">Split</option><option value="centered">Centered</option><option value="minimal">Minimal</option></select></label>
+                  <label className="avio-native-field"><span>Footer links · one per line</span><textarea rows={5} value={linksToText(selectedNode.props.links)} placeholder={'Privacy | /privacy\\nContact | /contact'} onChange={(event) => updateLinks(event.target.value)} /></label>
+                </>
+              )}
               {selectedNode.type === 'PageRoot' && (
                 <>
                   <label className="avio-native-field"><span>Page title</span><input value={String(document.settings?.title ?? pageTitle)} onChange={(event) => updatePageSetting('title', event.target.value)} /></label>
