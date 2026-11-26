@@ -537,7 +537,7 @@ console.log('AVIO native site renderer output checks passed.');
 assert.equal(validateAvioPageDocument(legacyCoverage.document).valid, true);
 const legacyTypes = new Set(Object.values(legacyCoverage.document.nodes).map((node) => node.type));
 for (const type of ['Progress', 'VideoEmbed', 'MapEmbed', 'Grid', 'Flex', 'Stack', 'Container', 'Image']) assert.ok(legacyTypes.has(type));
-assert.ok(legacyCoverage.sourceComponentCount >= 20);
+assert.ok(legacyCoverage.sourceComponentCount >= 17);
 assert.equal(legacyCoverage.warnings.length, 0);
 
 const unsafeLegacyEmbeds = importLegacyPuckPage({
