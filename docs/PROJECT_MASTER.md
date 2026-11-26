@@ -20,6 +20,8 @@
 
 **Current status (25 Nov 2026):** PR #66 was squash-merged to main as db20c2e8c5304cca60f6e75688b42957bf0e1747 and deployed to Vercel production as dpl_2GmfJgWer5dtoQoCmN1y6rmZW2Nh (READY). Exact-head CI #375 passed TypeScript validation, regression tests and production build on source head dcd4c688d5b30d52cea1a24928956f0096431aa5. Supabase migrations 20261124232558_service_recurring_payment_authorizations and 20261125001333_add_recurring_payment_authorization_fk_index are applied and recorded. Both recurring-billing tables and management_services contain zero rows. RLS is enabled and forced; anon/authenticated cannot read authorization data and service_role can. Vercel production aliases www.aviocloud.space, aviocloud.space and aviocloud.vercel.app are assigned. The Ignored Build Step was restored to exit 0; Git auto-deploy remains disabled. No real Paystack charge, refund, payout, live webhook, customer email, invitation or backup/restore was performed. Controlled Paystack test-mode and browser acceptance remain outstanding.
 
+**Current status (26 Nov 2026):** Website Studio implementation PR #77 was squash-merged into its integration branch, then conflict-free PR #79 was squash-merged to `main` as `feee4697520e7429d4e33fd115ec02a4ea6f3be9`. Vercel production deployment `dpl_EEidwBNaJnLocT9r4Wdc35XuuFuY` is READY with production aliases `www.aviocloud.space`, `aviocloud.space` and `aviocloud.vercel.app`; aliasError is null. TypeScript and Vite production build passed. The full regression suite, Website Studio contract test and browser visual acceptance remain outstanding. The Website Studio Supabase migration remains unapplied; no paid Supabase branch was created and no production database, Storage, payment, email, secret, DNS or Cloudflare customer-hosting change occurred. Vercel runtime log query for the first 15 minutes after deployment returned no records; this is not proof of full browser acceptance.
+
 > **Purpose:** This is the operating source of truth for future project work. Every AI agent, developer or operator must read this document before changing AVIO CLOUD. It records product intent, technical architecture, known decisions, actual observed state, release constraints, open risks and the work queue. It deliberately distinguishes verified facts from claims that still need evidence.
 
 ---
@@ -2339,7 +2341,7 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 - Production source commit: `feee4697520e7429d4e33fd115ec02a4ea6f3be9`.
 - Vercel production deployment: `dpl_EEidwBNaJnLocT9r4Wdc35XuuFuY` — **READY**, target `production`, aliases `www.aviocloud.space`, `aviocloud.space` and `aviocloud.vercel.app`, `aliasError: null`.
 - The exact production build ran `tsc --noEmit && vite build`; Bun dependency installation completed with no lockfile changes, TypeScript passed and Vite built successfully. Vite emitted a non-blocking warning that the main JavaScript chunk is larger than 500 kB.
-- PR #78 is now an obsolete conflicted promotion attempt and should be closed; PR #79 is the successful release PR.
+- PR #78 was an obsolete conflicted promotion attempt and was closed on 26 November 2026; PR #79 is the successful release PR.
 - Git auto-deploy remains disabled; the production deployment was explicitly triggered for the merged `main` commit. No Vercel project settings were changed.
 
 ### Remaining verification and limitations
