@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { hasValidAvioImageSignature } from '../src/portal/website-builder/engine/assets';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const routes = read('server/websiteBuilderRoutes.ts');
@@ -91,6 +92,12 @@ assert.ok(routes.includes('createSignedUploadUrl'));
 assert.ok(routes.includes('createSignedUrl(asset.storage_path, 60 * 60)'));
 assert.ok(routes.includes('createSignedUrl(storageKey, 60 * 60)'));
 assert.ok(!routes.includes('getPublicUrl'), 'Private website assets must never rely on public bucket URLs.');
+assert.ok(routes.includes(".download(storageKey)"), 'Uploaded media bytes must be inspected before registering metadata.');
+assert.ok(routes.includes('hasValidAvioImageSignature(uploadedBytes, mimeType)'), 'The server must reject MIME spoofing by checking file signatures.');
+const pngSignature = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+assert.equal(hasValidAvioImageSignature(pngSignature, 'image/png'), true);
+assert.equal(hasValidAvioImageSignature(pngSignature, 'image/jpeg'), false);
+assert.equal(hasValidAvioImageSignature(Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46]), 'image/jpeg'), true);
 assert.ok(routes.includes("router.delete('/website-builder/sites/:siteId/assets/:assetId'"));
 assert.ok(nativeStudio.includes('uploadToSignedUrl'));
 assert.ok(nativeStudio.includes('onUploadAsset={uploadAsset}'));
