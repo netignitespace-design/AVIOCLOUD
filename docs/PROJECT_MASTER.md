@@ -2363,7 +2363,7 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 
 1. The full repository regression suite and the new Website Studio contract test were not run. No GitHub Actions workflow runs were returned for the release head.
 2. Browser visual acceptance and authenticated end-to-end journeys have not been performed.
-3. Supabase production still has no Website Studio tables or migration-history record. The migration remains in source only. Website Studio persistence endpoints are expected to return an actionable 503 until the schema is separately tested and installed.
+3. Supabase production has the core Website Studio tables and migration-history record; see the live migration and security verification above. The native site-manifest revision RPC and the private `website-assets` Storage bucket are separate extensions and are not installed. Native page persistence uses the existing page revision API; site-wide manifest writes and asset uploads must fail closed until their own schema/storage work is separately reviewed and approved.
 4. No paid Supabase branch was created. No Storage bucket, upload endpoints, GitHub customer repository provisioning, Cloudflare publishing, customer domains, payments, customer emails or secrets were changed.
 5. Keep database migration, Storage, Cloudflare publishing and customer website hosting disabled until separately tested and approved.
 
@@ -2387,3 +2387,70 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 - Vite still reports the existing non-blocking JavaScript chunk-size warning (>500 kB).
 
 **Remaining acceptance:** No authenticated browser session was available to exercise the Studio after deployment. The fix removes the confirmed hook-order failure, but a real signed-in browser check of site loading, editor mount, save/reload and revision history is still required. Runtime error aggregation returned no server-side errors for the checked window; this does not capture client-side React exceptions.
+
+
+
+---
+
+## 31. AVIO-native Website Builder implementation and CI hardening — 26 November 2026
+
+**Workstream:** WEB-02 — AVIO-owned native Website Studio engine  
+**Architecture baseline:** [Native Builder Roadmap](avio-native-builder-engine-roadmap.md)  
+**Implementation PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/86  
+**Implementation branch:** `feat/avio-native-builder-engine-foundation`  
+**Current source head at this update:** `ab182b26948b7c666c0467cfaf8c1d20dbe52cb6`  
+**PR status:** Open, draft; not merged.
+
+### Current repository and production baseline
+
+- Current `main`: `5c53e7b2811028f4c7446b760c3fa56030db7b8f` (PR #84, native rail/site-part library).
+- Current verified Vercel production deployment: `dpl_53zKXBjL9NG9wXRPxNHd1b8BTRDN`, **READY**, target `production`, source commit `5c53e7b`, aliases `www.aviocloud.space`, `aviocloud.space`, and `aviocloud.vercel.app`.
+- PR #86 is based on the current main commit and is the active native-engine implementation. No Vercel preview deployment exists for its branch; no preview or production deployment was created during this work.
+- PR #83 (AVIO-owned inline editing foundation) and PR #84 (tool rail/site-part templates) are already included in main. PR #85 records the native architecture and 15-phase delivery programme. PR #86 is the implementation branch.
+- Puck remains isolated on `/portal/website/studio-legacy` for compatibility. The active `/portal/website/studio` route is being moved to the AVIO-native engine. Do not remove the legacy route or Puck dependency until legacy document compatibility and cutover gates are satisfied.
+
+### Native engine implementation now present in PR #86
+
+- Versioned AVIO page document and site-manifest contracts with component registry, slots, validation, and bounded document limits.
+- Command-based editing, inverse operations, bounded undo/redo history and edit coalescing.
+- AVIO-native page/site renderer and static multi-page export path.
+- Native canvas selection, inline text editing, component insertion, HTML drag/drop, layer operations and responsive base/tablet/mobile styles.
+- Native page management, design tokens, global header/footer symbols, ten header templates, ten footer templates and reusable section templates.
+- Legacy Puck document importer; native editor modules do not depend on Puck runtime state or renderer.
+- Authenticated server API extensions for site manifest and assets are present in source, but fail closed when their separately approved schema/storage dependencies are unavailable.
+
+### Fixes and evidence from this implementation session
+
+1. Added explicit accessible names to native page-navigation buttons (`Open page {title}`) to avoid ambiguity with the page-delete button.
+2. Corrected browser-test selectors so legacy Puck page navigation and native AVIO page navigation are tested against their respective controls.
+3. Fixed a persistence bug where a page-order-only difference was treated as a site-manifest content change. Ordinary page edits now compare manifest content without derived `pageOrder`, so a page-only save does not call the not-yet-installed manifest revision endpoint.
+4. Reordered the save sequence so a genuine site-manifest change is attempted before page persistence. If the manifest schema is unavailable, the operation fails before saving the page rather than leaving a misleading partial page save.
+5. Added browser regression coverage asserting a page-only save does not call the site-manifest endpoint.
+
+### CI and validation status
+
+- Earlier PR #86 CI run #736 failed in browser tests: two selector/accessibility failures; TypeScript and regression tests passed, production build was skipped because browser tests failed.
+- CI run #737 passed TypeScript and regression tests but still exposed legacy/native page-selector mismatches; six of seven browser tests passed on the subsequent run after the save fix.
+- The latest source head above has CI run #739 queued/in progress at the time of this update. Do not record it as passed until the exact-head run finishes.
+- The encrypted-backup workflow's validation-only job passed on the preceding branch update; the encrypted backup/isolated restore job was **skipped**. No backup or restore point was created. Backups remain paused under owner instruction.
+- No authenticated customer browser session, production data migration, production Storage change, customer repository provisioning, Cloudflare deployment, domain/DNS change, customer email, payment, secret or Vercel setting change was performed.
+
+### Production schema and release boundaries
+
+- The existing core Website Studio schema migration `20261126010146_website_builder_core` is already applied to production and recorded in the live migration ledger; it provides the server-only site/page/revision/asset-metadata tables and page revision RPC.
+- The native site-manifest revision RPC/migration and private `website-assets` bucket are not installed. Do not apply migrations, create buckets or alter RLS/storage policies as part of this implementation without separate approval and the required migration review.
+- The six existing created_by/updated_by foreign-key index advisories remain tracked for a separate performance decision; do not add a production migration casually.
+- GitHub client-repository provisioning and Cloudflare publishing remain unimplemented. No customer GitHub repositories, Cloudflare projects or deployments were created.
+- The production control-plane deployment remains on main commit `5c53e7b`. PR #86 must not be merged or deployed until exact-head CI, browser acceptance, security review and explicit owner release approval are complete.
+
+### Next implementation priorities
+
+1. Finish exact-head browser CI and fix any remaining failures; then run the production build on the same exact head.
+2. Complete browser acceptance for legacy import, native page navigation, page create/delete, inline editing, page-only save/reload, revision restore and stale-write handling.
+3. Improve native canvas interaction beyond HTML5 drag/drop: pointer/touch handling, keyboard alternatives, slot-aware movement, copy/paste and context actions.
+4. Complete schema-driven layout/style inspector controls and responsive inheritance/reset behaviour.
+5. Review and test the site-manifest and asset-storage migrations in an isolated environment before requesting any production approval.
+6. Build the provider-neutral publishing adapter and test GitHub-per-client-repository → Cloudflare deployment on a non-customer test target. Keep customer publishing disabled until quotas, costs, rollback and domain handling are proven.
+7. Keep Puck isolated until conversion fixtures and customer-document compatibility are proven; only then plan its removal.
+
+**Safety:** This update is source/documentation work on the PR #86 feature branch. It does not authorise merge, production deployment, database migration, Storage creation, customer-data conversion, backup/restore, provider configuration or customer publishing.
