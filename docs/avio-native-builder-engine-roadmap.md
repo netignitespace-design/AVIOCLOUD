@@ -1,8 +1,8 @@
 # AVIO Website Builder — Native Engine Architecture and Delivery Plan
 
-**Status:** Accepted implementation direction  
+**Status:** Accepted implementation direction; native engine foundation in active implementation  
 **Date:** 2026-11-26  
-**Scope:** Replace Puck as the active editing engine with the AVIO-owned editor and document runtime. Retain Puck only as a temporary legacy-data import format and rollback route during migration. No production deployment or database migration is authorized by this document.
+**Scope:** Replace Puck as the active editing engine with the AVIO-owned editor and document runtime. Retain Puck only as a temporary legacy-data import format and rollback route during migration. The owner has authorised a Builder production release after release gates pass; production database migrations and Storage changes remain separately gated.
 
 ## 1. Decision
 
@@ -20,7 +20,7 @@ The native engine owns:
 - Media asset references and upload workflow.
 - Preview and static publishing output.
 
-Puck remains available only through the explicitly named legacy route while old documents are converted. The legacy importer is a compatibility boundary, not a runtime dependency of the native editor.
+Puck is not shipped in the active application. A small engine-neutral one-way importer understands the old saved-page JSON shape solely to preserve customer data; it imports no Puck package and there is no legacy Puck editor route.
 
 ## 2. Current foundation already in the repository
 
@@ -35,7 +35,7 @@ The native implementation is not starting from an empty repository. The current 
 - A site theme model and CSS-variable generation.
 - Global header/footer symbols and site composition.
 - Ten header templates, ten footer templates and a section library.
-- A legacy Puck-page importer that maps old data into AVIO nodes.
+- An engine-neutral legacy-page importer that maps old saved documents into AVIO nodes without a Puck runtime dependency.
 - An authenticated native Website Studio route using the existing Website Builder API.
 - A native workspace with page management, templates, global parts, design tokens, layers, inspector and asset-library UI.
 - Asset validation, signed upload flow and server-side asset metadata handling.
@@ -110,8 +110,8 @@ The native runtime must not import `@puckeditor/*`. The legacy importer may unde
 
 ### Phase 0 — Inventory, containment and migration safety
 - Inventory all current Website Studio routes, API endpoints, DB columns, assets, revisions and legacy documents.
-- Keep the native route as the active development target and isolate the Puck editor behind a legacy route.
-- Verify no native code imports Puck packages.
+- Keep the AVIO-native route as the only editor runtime; retain only a one-way legacy-document converter for old saved data.
+- Verify no runtime code or dependency imports Puck packages; legacy compatibility fixtures test conversion only.
 - Add compatibility fixtures from representative existing Puck pages.
 - Keep existing persistence and revision APIs; do not migrate production data until the import/export process is proven.
 **Exit:** architecture boundaries documented; old data remains readable; no production changes.
@@ -212,11 +212,11 @@ The native runtime must not import `@puckeditor/*`. The legacy importer may unde
 
 ## 7. Migration strategy
 
-1. Existing Puck documents remain untouched in storage.
-2. Importer converts legacy page JSON to AVIO document schema in memory.
+1. Existing legacy documents remain untouched in storage.
+2. The engine-neutral importer converts legacy page JSON to AVIO document schema in memory.
 3. The user sees an import preview and conversion warnings.
 4. Native save writes a new AVIO document through the existing authenticated API and revision mechanism.
-5. The legacy source remains available as a recoverable revision until the customer explicitly publishes the native page.
+5. The original source remains recoverable in revision history; no bulk or destructive production migration is performed.
 6. Bulk migration is a separate controlled operation with backup, dry run, per-page validation and rollback.
 7. No destructive production migration is part of editor development.
 
@@ -244,7 +244,7 @@ The native runtime must not import `@puckeditor/*`. The legacy importer may unde
 
 ## 10. Current release gate
 
-The native editor is under active development on a feature branch. The main Website Studio route points to the native editor; the old Puck implementation is isolated behind the legacy route. Do not merge or deploy until the full CI suite passes and a manual preview review confirms the user experience. Do not run a production DB migration or production deployment without explicit approval.
+The native editor is under active development on a feature branch and is the only active Website Studio runtime. The owner authorised a production release of the Builder updates on 26 Nov 2026 after full CI, security review and preview acceptance. Production database migrations, Storage bucket creation, customer repository provisioning and live customer publishing still require their own scoped approval.
 
 The existing production schema does not yet include the native site-manifest revision RPC or the `website-assets` Storage bucket. The proposed SQL migrations were deliberately removed from this implementation PR. Native page documents continue to use the existing page-revision API; site-wide manifest persistence and media uploads must remain fail-closed until a separate schema change is reviewed and explicitly approved.
 
@@ -302,3 +302,47 @@ The production core Website Studio page/revision schema is installed. The native
 3. Expand layout inspector controls, colour pickers, spacing presets and responsive diagnostics.
 4. Review site-manifest and asset-storage migrations in isolation; no production application is authorised here.
 5. Implement/test the internal GitHub-per-client-repository → Cloudflare publishing adapter, with known-good rollback and no customer access to provider accounts.
+
+
+## 24. Puck removal, admin workspace and release validation — 26 November 2026
+
+**Active PR:** [#86 — AVIO-native website editor engine](https://github.com/netignitespace-design/AVIOCLOUD/pull/86)  
+**Branch:** `feat/avio-native-builder-engine-foundation`  
+**Validated source head:** `e27293e05cf6599b3897f44dbd73779d818c0683`  
+**CI run:** #824 / GitHub run `45813900467` — TypeScript, regression tests, browser smoke tests and production build all passed.
+
+### Puck removal completed on the feature branch
+
+- Removed `@puckeditor/core` from `package.json` and `bun.lock`.
+- Deleted the Puck editor component, component config and Puck-specific stylesheet.
+- Removed the legacy Studio route and Puck-only browser tests.
+- Renamed the old-document converter to `importLegacyWebsitePage`; it is a one-way compatibility converter only. Existing page data is not rewritten or bulk migrated.
+- The only active editor route is AVIO-native. No Puck runtime/package is shipped by this branch.
+
+### Admin workflow added
+
+- Added `/admin/website-studio` using the same native editor.
+- Admins can select a client, see that client's website list, switch websites and create a website against the selected client ID.
+- Added an entry point from Admin → Websites/Services.
+- The client portal retains its own website Studio route and derives the client ID server-side.
+- This admin selection workflow has static contract coverage and is included in the passing CI run; a human review of the protected preview is still outstanding.
+
+### Preview deployment
+
+- Created Vercel preview deployment `dpl_Fo7yXpkartEMrLJeYb1a59hTRCkh` for the validated source head; the deployment reached `READY`.
+- Preview URL: https://aviocloud-2e25457uq-netignitespace-designs-projects.vercel.app
+- Vercel Deployment Protection redirected unauthenticated browser inspection to Vercel login. The preview is ready for the owner to inspect after signing in; automated UI review by this session could not pass the SSO gate.
+- The preview does not alter production aliases. Main remains `5c53e7b2811028f4c7446b760c3fa56030db7b8f` and production deployment remains `dpl_53zKXBjL9NG9wXRPxNHd1b8BTRDN`.
+
+### Still incomplete before Builder can be called production-complete
+
+- Page manager still needs rename, duplicate, slug editing, persisted reorder and homepage reassignment.
+- Admin client/site selector needs manual review with a real admin account; automated tests do not prove real Supabase role selection.
+- The manifest revision RPC and private `website-assets` bucket are not installed. Global design persistence and asset upload remain fail-closed until their migrations/policies are reviewed and explicitly approved.
+- The Cloudflare Workers Static Assets publisher is a module, not yet wired to a release API, immutable release records, preview/publish/rollback UI or live Cloudflare project.
+- GitHub repository provisioning has not been exercised. Confirm endpoint selection against the connected GitHub account type (the account owner currently reports as a User, not an Organization) and least-privilege token permissions before provisioning.
+- Custom domains, SSL verification, redirects, SEO settings, form destinations and release monitoring remain outstanding.
+
+### Release decision
+
+PR #86 has passed automated CI and a Vercel preview build, but it remains open/draft. Do not merge until the owner has reviewed the protected preview or an authenticated review path is available, and the remaining release scope is agreed. Production migration/Storage actions are not covered by the Builder deployment authorization.
