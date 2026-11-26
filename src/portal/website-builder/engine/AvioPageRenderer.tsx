@@ -2,7 +2,8 @@
 
 import React from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import type { AvioNode, AvioPageDocument, AvioStyleProperty } from './types';
+import type { AvioNode, AvioPageDocument, AvioSiteTheme, AvioStyleProperty } from './types';
+import { createAvioThemeCssVariables, validateAvioSiteTheme } from './theme';
 import { validateAvioPageDocument } from './document';
 import { getAvioComponent } from './registry';
 
@@ -20,6 +21,7 @@ export type AvioPageRendererProps = {
   onMoveNode?: (sourceId: string, targetId: string, position: 'inside' | 'before' | 'after') => void;
   onInsertComponent?: (type: string, targetId: string, position: 'inside' | 'before' | 'after') => void;
   externalDragType?: string | null;
+  theme?: AvioSiteTheme;
   className?: string;
 };
 
@@ -273,9 +275,12 @@ export function AvioPageRenderer({
   onMoveNode,
   onInsertComponent,
   externalDragType,
+  theme,
   className,
 }: AvioPageRendererProps) {
   const validation = React.useMemo(() => validateAvioPageDocument(document), [document]);
+  const themeValidation = React.useMemo(() => validateAvioSiteTheme(theme ?? {}), [theme]);
+  const themeVariables = React.useMemo(() => createAvioThemeCssVariables(theme), [theme]);
   const nodeIndexes = React.useMemo(() => new Map(Object.keys(document.nodes).map((id, index) => [id, index])), [document.nodes]);
   const draggingNodeRef = React.useRef<string | null>(null);
   const [dropTarget, setDropTarget] = React.useState<{ nodeId: string; position: 'inside' | 'before' | 'after' } | null>(null);
@@ -288,9 +293,10 @@ export function AvioPageRenderer({
   };
 
   if (!validation.valid || !root) return <div className="avio-native-render-error" role="alert">This page cannot be rendered because its document structure is invalid.</div>;
+  if (!themeValidation.valid) return <div className="avio-native-render-error" role="alert">This site theme contains invalid design tokens.</div>;
 
   return (
-    <div className={['avio-native-renderer', className].filter(Boolean).join(' ')} data-avio-renderer>
+    <div className={['avio-native-renderer', className].filter(Boolean).join(' ')} data-avio-renderer style={themeVariables as React.CSSProperties}>
       <style>{`.avio-native-canvas--interactive [data-avio-node-id]{cursor:pointer;transition:outline-color 120ms ease;}.avio-native-canvas--interactive [data-avio-node-id]:hover{outline:1px dashed rgba(34,119,255,.65);outline-offset:2px;}.avio-native-canvas--interactive [data-avio-drop-position=\"before\"]{box-shadow:inset 0 3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"after\"]{box-shadow:inset 0 -3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"inside\"]{outline:2px solid #2878ff!important;outline-offset:-2px;}.avio-native-canvas--interactive [data-avio-selected=\"true\"]{outline:2px solid #2878ff;outline-offset:2px;}.avio-native-inline-editor{box-sizing:border-box;width:100%;max-width:100%;min-height:2.5em;border:1px solid #2878ff!important;border-radius:4px;background:#fff;color:#172438;padding:8px;font:inherit;resize:vertical;outline:none;}\n${responsiveStyles}`}</style>
       <div
         className={interactive ? 'avio-native-canvas avio-native-canvas--interactive' : 'avio-native-canvas'}
