@@ -517,7 +517,7 @@ test('native workspace keeps tool panels and inspector reachable on mobile', asy
   await page.locator('.avio-native-layer').nth(1).click();
   await expect(page.locator('.avio-native-inspector.is-open')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+  await page.getByRole('button', { name: 'Close inspector' }).click();
   await expect(page.locator('.avio-native-inspector')).not.toHaveClass(/is-open/);
   await page.getByRole('button', { name: 'Inspector', exact: true }).click();
   await expect(page.locator('.avio-native-inspector')).toHaveClass(/is-open/);
