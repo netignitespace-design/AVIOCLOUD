@@ -247,3 +247,40 @@ The native runtime must not import `@puckeditor/*`. The legacy importer may unde
 The native editor is under active development on a feature branch. The main Website Studio route points to the native editor; the old Puck implementation is isolated behind the legacy route. Do not merge or deploy until the full CI suite passes and a manual preview review confirms the user experience. Do not run a production DB migration or production deployment without explicit approval.
 
 The existing production schema does not yet include the native site-manifest revision RPC or the `website-assets` Storage bucket. The proposed SQL migrations were deliberately removed from this implementation PR. Native page documents continue to use the existing page-revision API; site-wide manifest persistence and media uploads must remain fail-closed until a separate schema change is reviewed and explicitly approved.
+
+
+
+---
+
+## 23. Implementation session update — 26 November 2026
+
+**PR:** [#86 — AVIO-native website editor engine](https://github.com/netignitespace-design/AVIOCLOUD/pull/86)  
+**Branch:** `feat/avio-native-builder-engine-foundation`  
+**Source head at update:** `ab182b26948b7c666c0467cfaf8c1d20dbe52cb6`
+
+### Delivered in this batch
+
+- Added accessible page navigation names to the native editor.
+- Separated Playwright selectors for the legacy Puck page list and the native AVIO page list.
+- Corrected page-only save behaviour so a derived page-order difference does not trigger a site-manifest write.
+- Site-manifest changes are attempted before page changes so a missing manifest schema fails before a page-only partial save.
+- Added a browser assertion that page-only edits do not call the manifest endpoint.
+
+### Current validation
+
+- TypeScript validation and the native/core regression suite passed on the preceding PR #86 CI runs.
+- The latest run #739 is queued/in progress for the exact source head above. Browser acceptance and production build are not yet verified on that head.
+- The previous browser run passed 6/7 tests; the remaining failure was a legacy Puck test using the native page-navigation accessible name. The selector was corrected in the current head; await run #739.
+- No preview deployment was created. The production Website Studio remains on main commit `5c53e7b`; PR #86 is not merged or deployed.
+
+### Important persistence boundary
+
+The production core Website Studio page/revision schema is installed. The native site-manifest revision extension and private asset bucket are not. Page-only edits must continue to save through the existing page revision API without attempting manifest writes. Global theme/header/footer persistence and uploads remain fail-closed until their dependencies are reviewed and separately approved.
+
+### Next work
+
+1. Complete exact-head CI and browser acceptance.
+2. Add robust pointer/touch/keyboard canvas interactions and copy/paste/context actions.
+3. Expand layout and responsive inspector controls.
+4. Review site-manifest and asset-storage migrations in isolation; no production application is authorised here.
+5. Implement/test the internal GitHub-per-client-repository → Cloudflare publishing adapter, with known-good rollback and no customer access to provider accounts.
