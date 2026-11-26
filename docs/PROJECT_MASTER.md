@@ -2489,3 +2489,55 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 7. Keep Puck isolated until conversion fixtures and customer-document compatibility are proven; only then plan its removal.
 
 **Safety:** This update is source/documentation work on the PR #86 feature branch. It does not authorise merge, production deployment, database migration, Storage creation, customer-data conversion, backup/restore, provider configuration or customer publishing.
+
+
+## 31.1. Owner-directed Puck removal and native Builder release audit — 26 November 2026
+
+**Owner instruction:** Audit the repository and open PRs first, merge only work that belongs in the approved native Builder, remove Puck completely from the active product, and implement the agreed AVIO-owned Builder. The owner also authorised a production release of the Builder updates once the required validation and release gates pass.
+
+### Repository and PR disposition
+
+- PR #84 is already merged to main as `5c53e7b2811028f4c7446b760c3fa56030db7b8f`; its icon rail and 10 header/10 footer presets are retained as prior history, not a separate merge candidate.
+- PR #86 (`feat/avio-native-builder-engine-foundation`) is the active implementation. It contains the AVIO-native document model, registry, command/history engine, renderer, editor canvas, responsive styles, global theme/parts, templates, legacy-document conversion, private asset flow, static export and Cloudflare publisher adapter.
+- PR #86 was not merge-ready at audit: CI #813 failed TypeScript at `server/githubWebsiteRepository.ts:152` because an apostrophe terminated a single-quoted string. This was corrected on the feature branch. A subsequent CI #817 began on the earlier Puck-removal revision; the later engine-neutral importer commits require a fresh exact-head run. No merge has been performed.
+- PR #85 is a documentation-only earlier architecture proposal. The newer PR #86 includes the current architecture decision, roadmap and Cloudflare publishing architecture; do not merge duplicate/outdated planning docs separately. Reconcile/close PR #85 as superseded after the native implementation is accepted.
+- PRs #74, #75 and #76 are older Puck-based editor-shell experiments. They are not merge candidates; the native editor replaces their runtime approach. Close as superseded after PR #86 is accepted. Preserve their useful visual ideas only where already represented in the native UI.
+
+### Puck removal performed on PR #86 branch
+
+- Removed `@puckeditor/core` from `package.json` and `bun.lock`.
+- Deleted `src/portal/views/PortalWebsiteStudioBeta.tsx`, `src/portal/views/website-studio.css` and `src/portal/website-builder/websitePuckConfig.tsx`.
+- Removed the `/portal/website/studio-legacy` route and lazy import from `src/portal/PortalApp.tsx`.
+- Retired Puck-only browser tests. The active `/portal/website/studio` route remains the AVIO-native editor.
+- Renamed the legacy converter entry point to `importLegacyWebsitePage` and its stored source marker to `legacy-website-builder`. This is a data-compatibility converter only; it imports no Puck package and must remain until existing saved documents have been safely converted/verified.
+- Do not confuse removal of the Puck runtime with conversion of existing customer page data. No production data was rewritten.
+
+### Verified native foundation and remaining gaps
+
+- The native branch has document/manifest validation, component registry, command-based edits, undo/redo, inline editing, drag/drop, responsive breakpoints, reusable section/header/footer templates, global theme/parts, page navigation, history/restore, stale-write protection and static HTML export.
+- Existing core Website Studio site/page/revision schema is applied in production. The native manifest revision RPC and private `website-assets` Storage bucket are not installed; manifest writes and uploads must fail closed until separately approved and installed.
+- Current native client setup creates a site for the authenticated client, but an admin/client-assignment workflow is still needed. The admin API requires an explicit client ID; do not leave the admin UI posting without one.
+- Page creation/selection/deletion are present; complete page rename, duplicate, reorder, slug editing, homepage assignment and site-level navigation management.
+- SEO metadata, favicon/social image settings, forms/enquiry routing, redirects, 404 handling, custom-domain onboarding and deployment status/rollback UI remain to be completed.
+- Asset UI/API code exists, but production upload cannot be considered active without the private Storage bucket, RLS/storage policy review, ownership tests, quotas and signed-URL lifecycle verification.
+- The publisher currently targets Cloudflare Workers Static Assets. The product decision is Cloudflare Pages for conventional static/business websites and Workers for advanced apps. Align the provider adapter with that decision and test against an AVIO-owned non-customer target before enabling customer publishing.
+- GitHub repositories and Cloudflare projects must be owned/managed by AVIO; customers should interact only with AVIO CLOUD. No customer repository, Cloudflare project, live deployment or DNS change was created in this audit.
+
+### Validation and release state
+
+- CI #813 failed TypeScript validation; the syntax defect was fixed on the feature branch. CI #817 started on an earlier commit and is not evidence for the latest branch head. Obtain a fresh exact-head CI result after the last source/documentation update.
+- No local checkout/build/browser test was run in this session. Do not claim local test execution.
+- No production migration, Storage bucket, production data write, customer repository provisioning, Cloudflare resource change, payment, email, secret read, backup or DNS change was performed.
+- The owner authorised the Builder production release, but merge/deployment remains gated on exact-head CI, security review, a preview/manual browser acceptance and confirmation that Git-linked Vercel behavior will not cause an unintended release. Verify READY deployment and aliases before calling it live.
+
+### Next Builder delivery order
+
+1. Run fresh exact-head CI and repair all failures.
+2. Complete admin client/site selection and the full page manager (rename, duplicate, reorder, slug, homepage).
+3. Complete global navigation/footer and design-system controls, plus page/site SEO and form configuration.
+4. Finalise secure media storage design and obtain scoped approval for the required production schema/Storage work; do not bypass the missing bucket.
+5. Align publishing to Cloudflare Pages for static sites; retain Workers adapter for advanced apps. Implement immutable releases, preview, explicit publish, deployment status and rollback.
+6. Add domain verification/SSL, redirect/404 and operational monitoring workflows.
+7. Complete security and browser acceptance, merge PR #86, then perform the explicitly authorised Builder production release.
+
+**Status:** Puck runtime removal is implemented on the PR #86 feature branch, not yet merged or deployed. The native Builder foundation is in progress; it is not yet a complete production publishing platform.
