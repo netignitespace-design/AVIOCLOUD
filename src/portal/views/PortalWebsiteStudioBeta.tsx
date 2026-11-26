@@ -64,7 +64,10 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
             </div>
             {activeTab === 'add' && (
               <>
-                <p className="avio-panel-description">Drag a section onto the page. Use the Layers panel to select, reorder or duplicate existing sections.</p>
+                <div className="avio-drag-hint">
+                  <span className="avio-drag-hint__icon" aria-hidden="true"><Layers3 /></span>
+                  <div><strong>Drag to add</strong><p>Drop a section onto the page preview. Use Layers to select, reorder or duplicate sections.</p></div>
+                </div>
                 <div className="avio-puck-list"><Puck.Components /></div>
               </>
             )}
