@@ -729,7 +729,7 @@ export function AvioNativeEditor({
             )}
             {activePanel === 'layers' && (
               <div className="avio-native-layer-list">
-                <NodeTree nodeId={document.rootNodeId} document={document} selectedId={selectedId} onSelect={setSelectedId} />
+                <NodeTree nodeId={document.rootNodeId} document={document} selectedId={selectedId} onSelect={(nodeId) => { if (!globalPartEditingKind || nodeId !== document.rootNodeId) setSelectedId(nodeId); }} />
               </div>
             )}
             {activePanel === 'pages' && (
@@ -906,7 +906,7 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>Footer links · one per line</span><textarea rows={5} value={linksToText(selectedNode.props.links)} placeholder={'Privacy | /privacy\\nContact | /contact'} onChange={(event) => updateLinks(event.target.value)} /></label>
                 </>
               )}
-              {selectedNode.type === 'PageRoot' && (
+              {selectedNode.type === 'PageRoot' && !globalPartEditingKind && (
                 <>
                   <label className="avio-native-field"><span>Page title</span><input value={String(document.settings?.title ?? pageTitle)} onChange={(event) => updatePageSetting('title', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Page slug</span><input value={String(document.settings?.slug ?? document.pageId)} onChange={(event) => updatePageSetting('slug', event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, ''))} /></label>
