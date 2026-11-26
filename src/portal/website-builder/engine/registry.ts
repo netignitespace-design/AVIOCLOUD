@@ -181,7 +181,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     slots: noSlots,
     inlineEditableProps: ['label'],
     validateProps: propsValidator(['label', 'url'], {
-      url: isSafeUrl,
+      url: isString,
       variant: (value) => isOneOf(value, ['primary', 'secondary', 'outline', 'text']),
     }),
   }),
