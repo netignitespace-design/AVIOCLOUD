@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from '../src/portal/website-builder/engine/document';
 import { applyAvioCommand, AvioCommandError } from '../src/portal/website-builder/engine/commands';
 import { getAvioComponent } from '../src/portal/website-builder/engine/registry';
-import { AvioEditorStore } from '../src/portal/website-builder/engine/store';
+import { AvioDocumentHistory } from '../src/portal/website-builder/engine/history';
 import type { AvioNode } from '../src/portal/website-builder/engine/types';
 
 let counter = 0;
@@ -105,25 +105,23 @@ assert.throws(() => applyAvioCommand(document, {
   ],
 }), AvioCommandError, 'A failed batch must not mutate the caller document.');
 
-const store = new AvioEditorStore(document, { maxHistory: 5, now: () => 100 });
-let notifications = 0;
-const unsubscribe = store.subscribe(() => { notifications += 1; });
-const original = store.getSnapshot().document;
-const dispatched = store.dispatch({ type: 'set-prop', nodeId: 'heading-a', path: ['text'], value: 'Saved later' });
-assert.equal(dispatched.ok, true);
-assert.equal(store.getSnapshot().dirty, true);
-assert.equal(store.getSnapshot().canUndo, true);
-assert.equal(store.undo(), true);
-assert.equal(store.getSnapshot().document.nodes['heading-a'].props.text, 'A better heading');
-assert.equal(store.getSnapshot().canRedo, true);
-assert.equal(store.redo(), true);
-assert.equal(store.getSnapshot().document.nodes['heading-a'].props.text, 'Saved later');
-assert.equal(store.markSaved(), true);
-assert.equal(store.getSnapshot().dirty, false);
-assert.equal(store.markSaved(original), false, 'A stale save response must not mark newer edits as saved.');
-assert.ok(notifications >= 4);
-assert.equal(Object.isFrozen(store.getSnapshot().document), true, 'Published document snapshots must be immutable.');
-unsubscribe();
+const history = new AvioDocumentHistory(document, { maxEntries: 5, now: () => 100 });
+let state = history.execute({ type: 'set-prop', nodeId: 'heading-a', path: ['text'], value: 'Saved later' });
+assert.equal(state.document.nodes['heading-a'].props.text, 'Saved later');
+assert.equal(history.canUndo(), true);
+state = history.undo();
+assert.equal(state.document.nodes['heading-a'].props.text, 'A better heading');
+assert.equal(history.canRedo(), true);
+state = history.redo();
+assert.equal(state.document.nodes['heading-a'].props.text, 'Saved later');
+
+let time = 100;
+const mergedHistory = new AvioDocumentHistory(document, { maxEntries: 5, mergeWindowMs: 1000, now: () => time++ });
+mergedHistory.execute({ type: 'set-prop', nodeId: 'heading-a', path: ['text'], value: 'First edit' }, { mergeKey: 'heading-a:text' });
+mergedHistory.execute({ type: 'set-prop', nodeId: 'heading-a', path: ['text'], value: 'Second edit' }, { mergeKey: 'heading-a:text' });
+assert.equal(mergedHistory.getState().undoStack.length, 1, 'Rapid edits to the same field should merge into one undo step.');
+assert.equal(mergedHistory.undo().document.nodes['heading-a'].props.text, 'A better heading');
+assert.equal(mergedHistory.redo().document.nodes['heading-a'].props.text, 'Second edit');
 
 const rename = store.dispatch({ type: 'set-meta', nodeId: 'section-a', patch: { label: 'Hero section' } });
 assert.equal(rename.ok, true);
