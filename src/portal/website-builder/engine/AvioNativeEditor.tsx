@@ -88,12 +88,16 @@ function NodeTree({
   document,
   selectedId,
   onSelect,
+  onToggleHidden,
+  onToggleLocked,
   depth = 0,
 }: {
   nodeId: string;
   document: AvioPageDocument;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onToggleHidden: (id: string, hidden: boolean) => void;
+  onToggleLocked: (id: string, locked: boolean) => void;
   depth?: number;
 }) {
   const node = document.nodes[nodeId];
@@ -102,12 +106,17 @@ function NodeTree({
   const childIds = Object.values(node.slots).flat();
   return (
     <div className="avio-native-layer-group">
-      <button type="button" className={`avio-native-layer ${selectedId === nodeId ? 'is-selected' : ''}`} style={{ paddingLeft: 12 + depth * 14 }} onClick={() => onSelect(nodeId)}>
-        <span className="avio-native-layer-dot" />
-        <span>{node.meta?.label || definition?.label || node.type}</span>
-        {node.meta?.locked && <span className="avio-native-layer-state">Locked</span>}
-      </button>
-      {childIds.map((childId) => <NodeTree key={childId} nodeId={childId} document={document} selectedId={selectedId} onSelect={onSelect} depth={depth + 1} />)}
+      <div className={`avio-native-layer-row ${selectedId === nodeId ? 'is-selected' : ''}`}>
+        <button type="button" className={`avio-native-layer ${selectedId === nodeId ? 'is-selected' : ''}`} style={{ paddingLeft: 12 + depth * 14 }} onClick={() => onSelect(nodeId)} aria-label={'Select layer ' + (node.meta?.label || definition?.label || node.type)}>
+          <span className="avio-native-layer-dot" />
+          <span className="avio-native-layer-name">{node.meta?.label || definition?.label || node.type}</span>
+          {node.meta?.hidden && <span className="avio-native-layer-state">Hidden</span>}
+          {node.meta?.locked && <span className="avio-native-layer-state">Locked</span>}
+        </button>
+        <button type="button" className="avio-native-layer-toggle" onClick={() => onToggleHidden(nodeId, !node.meta?.hidden)} aria-label={(node.meta?.hidden ? 'Show' : 'Hide') + ' layer ' + (node.meta?.label || definition?.label || node.type)} title={node.meta?.hidden ? 'Show layer' : 'Hide layer'}>{node.meta?.hidden ? '◉' : '◎'}</button>
+        <button type="button" className="avio-native-layer-toggle" onClick={() => onToggleLocked(nodeId, !node.meta?.locked)} aria-label={(node.meta?.locked ? 'Unlock' : 'Lock') + ' layer ' + (node.meta?.label || definition?.label || node.type)} title={node.meta?.locked ? 'Unlock layer' : 'Lock layer'}>{node.meta?.locked ? '🔒' : '⌑'}</button>
+      </div>
+      {childIds.map((childId) => <NodeTree key={childId} nodeId={childId} document={document} selectedId={selectedId} onSelect={onSelect} onToggleHidden={onToggleHidden} onToggleLocked={onToggleLocked} depth={depth + 1} />)}
     </div>
   );
 }
@@ -730,7 +739,7 @@ export function AvioNativeEditor({
             )}
             {activePanel === 'layers' && (
               <div className="avio-native-layer-list">
-                <NodeTree nodeId={document.rootNodeId} document={document} selectedId={selectedId} onSelect={(nodeId) => { if (!globalPartEditingKind || nodeId !== document.rootNodeId) setSelectedId(nodeId); }} />
+                <NodeTree nodeId={document.rootNodeId} document={document} selectedId={selectedId} onSelect={(nodeId) => { if (!globalPartEditingKind || nodeId !== document.rootNodeId) setSelectedId(nodeId); }} onToggleHidden={(nodeId, hidden) => commit({ type: 'set-meta', nodeId, patch: { hidden } }, hidden ? 'Hide layer' : 'Show layer')} onToggleLocked={(nodeId, locked) => commit({ type: 'set-meta', nodeId, patch: { locked } }, locked ? 'Lock layer' : 'Unlock layer')} />
               </div>
             )}
             {activePanel === 'pages' && (
