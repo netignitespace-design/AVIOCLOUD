@@ -1,5 +1,6 @@
 import { validateAvioPageDocument } from './document';
 import { createAvioTemplateSubtree } from './templates';
+import { mergeAvioSiteTheme } from './theme';
 import type {
   AvioGlobalPart,
   AvioGlobalPartKind,
@@ -21,6 +22,17 @@ const isSafeId = (value: unknown): value is string =>
 
 function issue(issues: AvioDocumentIssue[], code: string, path: string, message: string) {
   issues.push({ code, path, message });
+}
+
+export function createEmptyAvioSiteManifest(siteId: string, pageId: string): AvioSiteManifest {
+  return {
+    schemaVersion: 1,
+    siteId,
+    pageOrder: [pageId],
+    theme: mergeAvioSiteTheme(),
+    globalParts: {},
+    settings: {},
+  };
 }
 
 export function validateAvioSiteManifest(input: unknown): AvioDocumentValidation {
