@@ -245,3 +245,5 @@ The native runtime must not import `@puckeditor/*`. The legacy importer may unde
 ## 10. Current release gate
 
 The native editor is under active development on a feature branch. The main Website Studio route points to the native editor; the old Puck implementation is isolated behind the legacy route. Do not merge or deploy until the full CI suite passes and a manual preview review confirms the user experience. Do not run a production DB migration or production deployment without explicit approval.
+
+The existing production schema does not yet include the native site-manifest revision RPC or the `website-assets` Storage bucket. The proposed SQL migrations were deliberately removed from this implementation PR. Native page documents continue to use the existing page-revision API; site-wide manifest persistence and media uploads must remain fail-closed until a separate schema change is reviewed and explicitly approved.
