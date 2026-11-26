@@ -217,7 +217,7 @@ export function PortalWebsiteStudioNativeBeta() {
         method: 'POST',
         body: JSON.stringify({ title: title.trim(), slug, data: EMPTY_LEGACY_PAGE, sortOrder: pages.length }),
       });
-      const nativeDocument = toNativeDocument(created.page.draft_data, created.page.id);
+      const nativeDocument = toNativeDocument(created.page.draft_data, created.page.id, created.page.title);
       const saved = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + created.page.id, {
         method: 'PUT',
         body: JSON.stringify({
