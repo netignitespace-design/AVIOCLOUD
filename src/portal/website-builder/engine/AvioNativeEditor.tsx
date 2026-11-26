@@ -1001,7 +1001,7 @@ export function AvioNativeEditor({
           </div>
         </main>
         <aside className={`avio-native-inspector ${inspectorOpen ? "is-open" : ""}`}>
-          <div className="avio-native-panel-heading"><span>INSPECTOR</span><h2>{selectedDefinition?.label ?? 'Page settings'}</h2></div>
+          <div className="avio-native-panel-heading"><span>INSPECTOR</span><h2>{selectedDefinition?.label ?? 'Page settings'}</h2><button type="button" className="avio-native-panel-close" onClick={() => setInspectorOpen(false)} aria-label="Close inspector">×</button></div>
           {selectedNode ? (
             <>
               <div className="avio-native-inspector-actions">
