@@ -23,17 +23,17 @@ for (const table of ['website_sites', 'website_pages', 'website_page_revisions',
   assert.match(migration, new RegExp('revoke all on table public\\.' + table + ' from anon, authenticated'));
   assert.match(migration, new RegExp('grant all on table public\\.' + table + ' to service_role'));
 }
-assert.match(migration, /create or replace function public\\.save_website_page_revision/);
-assert.match(migration, /security invoker/i);
-assert.match(migration, /revision = revision \\+ 1/);
-assert.match(migration, /octet_length\\(p_data::text\\) > 81920/);
-assert.match(migration, /revoke all on function public\\.save_website_page_revision[\\s\\S]*from public, anon, authenticated/i);
-assert.match(migration, /grant execute on function public\\.save_website_page_revision[\\s\\S]*to service_role/i);
+assert.ok(migration.includes('create or replace function public.save_website_page_revision'));
+assert.ok(migration.toLowerCase().includes('security invoker'));
+assert.ok(migration.includes('revision = revision + 1'));
+assert.ok(migration.includes('octet_length(p_data::text) > 81920'));
+assert.ok(migration.includes('revoke all on function public.save_website_page_revision') && migration.includes('from public, anon, authenticated'));
+assert.ok(migration.includes('grant execute on function public.save_website_page_revision') && migration.includes('to service_role'));
 
-assert.match(routes, /function jsonByteLength\\(value: unknown\\): number[\\s\\S]*Buffer\\.byteLength/);
-assert.match(routes, /jsonByteLength\\(homepageData\\) > MAX_PAGE_BYTES/);
-assert.match(routes, /jsonByteLength\\(data\\) > MAX_PAGE_BYTES/);
-assert.match(routes, /code === '42703'/);
+assert.ok(routes.includes('function jsonByteLength(value: unknown): number') && routes.includes('Buffer.byteLength'));
+assert.ok(routes.includes('jsonByteLength(homepageData) > MAX_PAGE_BYTES'));
+assert.ok(routes.includes('jsonByteLength(data) > MAX_PAGE_BYTES'));
+assert.ok(routes.includes("code === '42703'"));
 assert.ok(routes.includes("router.post('/website-builder/sites'"));
 assert.ok(routes.includes("router.post('/website-builder/sites/:siteId/pages'"));
 assert.ok(routes.includes("router.delete('/website-builder/pages/:pageId'"));
