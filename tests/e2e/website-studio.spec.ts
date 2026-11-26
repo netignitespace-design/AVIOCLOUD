@@ -476,7 +476,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Footers' }).click();
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Add' }).click();
   await page.getByRole('button', { name: 'Edit in canvas' }).click();
-  await page.getByLabel('Brand name').fill('AVIO Global Footer');
+  await page.getByLabel('Footer brand name').fill('AVIO Global Footer');
   await page.getByRole('button', { name: 'Done editing footer' }).click();
   await expect(page.locator('.avio-native-canvas')).toContainText('AVIO Global Footer');
 
