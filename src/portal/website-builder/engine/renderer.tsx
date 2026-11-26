@@ -51,7 +51,7 @@ function cssName(property: string) {
 function cssValue(property: AvioStyleProperty, value: AvioStyleValue) {
   if (typeof value === 'number') return UNIT_LESS.has(property) ? String(value) : value + 'px';
   const normalized = value.trim();
-  if (/[;{}<>\\\\\\u0000-\\u001f\\u007f]/.test(normalized) || /url\\s*\\(|expression\\s*\\(|javascript\\s*:|@import|<\\/style/i.test(normalized)) return 'initial';
+  if (normalized.includes('\\') || /[;{}<>\u0000-\u001f\u007f]/.test(normalized) || /url\s*\(|expression\s*\(|javascript\s*:|@import|<\/style/i.test(normalized)) return 'initial';
   return normalized;
 }
 
