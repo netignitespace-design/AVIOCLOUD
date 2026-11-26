@@ -6,6 +6,7 @@ const routes = read('server/websiteBuilderRoutes.ts');
 const studio = read('src/portal/views/PortalWebsiteStudioBeta.tsx');
 const builderConfig = read('src/portal/website-builder/websitePuckConfig.tsx');
 const studioCss = read('src/portal/views/website-studio.css');
+const sitePartTemplates = builderConfig.split('export const websiteSitePartTemplates = [')[1] || '';
 const migration = read('supabase/migrations/20261126010146_website_builder_core.sql');
 
 for (const table of ['website_sites', 'website_pages', 'website_page_revisions', 'website_assets']) {
