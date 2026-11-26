@@ -4,6 +4,19 @@ const noSlots = {} as const;
 const anyContent = ['Section', 'Container', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
 
 const isString = (value: unknown): value is string => typeof value === 'string';
+const isSafeCssValue = (value: unknown): boolean =>
+  typeof value === 'string' &&
+  value.length <= 256 &&
+  !value.includes('\\\\') &&
+  !/[;{}<>\\u0000-\\u001f\\u007f]/.test(value) &&
+  !/url\\s*\\(|expression\\s*\\(|javascript\\s*:|@import|<\\/style/i.test(value);
+const isSafeUrl = (value: unknown): boolean => {
+  if (typeof value !== 'string' || value.trim() === '' || /[\\u0000-\\u001f\\u007f]/.test(value)) return false;
+  const url = value.trim();
+  if (url.startsWith('//')) return false;
+  if (/^(https?:\\/\\/|mailto:|tel:|\\/|#)/i.test(url)) return true;
+  return !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url);
+};
 
 function isSafeVideoEmbedUrl(value: string): boolean {
   try {
@@ -76,8 +89,8 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     defaultProps: { background: 'transparent', contentWidth: '1200px' },
     slots: { content: { label: 'Section content', accepts: anyContent } },
     validateProps: propsValidator([], {
-      background: isString,
-      contentWidth: isString,
+      background: isSafeCssValue,
+      contentWidth: isSafeCssValue,
     }),
   }),
   Container: component({
@@ -88,7 +101,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     description: 'A content wrapper that controls width and horizontal alignment.',
     defaultProps: { maxWidth: '1200px' },
     slots: { content: { label: 'Container content', accepts: anyContent } },
-    validateProps: propsValidator([], { maxWidth: isString }),
+    validateProps: propsValidator([], { maxWidth: isSafeCssValue }),
   }),
   Stack: component({
     type: 'Stack',
@@ -100,7 +113,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     slots: { items: { label: 'Stack items', accepts: anyContent } },
     validateProps: propsValidator([], {
       direction: (value) => isOneOf(value, ['row', 'column']),
-      gap: (value) => isString(value) || isNumber(value),
+      gap: (value) => isNumber(value) || isSafeCssValue(value),
       align: (value) => isOneOf(value, ['start', 'center', 'end', 'stretch']),
     }),
   }),
@@ -197,11 +210,11 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     slots: noSlots,
     validateProps: (props) => {
       const issues = propsValidator(['brand'], {
-        logoUrl: isString,
+        logoUrl: isSafeUrl,
         buttonLabel: isString,
-        buttonUrl: isString,
-        background: isString,
-        textColor: isString,
+        buttonUrl: isSafeUrl,
+        background: isSafeCssValue,
+        textColor: isSafeCssValue,
         sticky: (value) => typeof value === 'boolean',
         layout: (value) => isOneOf(value, ['split', 'centered', 'minimal', 'pill']),
       })(props);
@@ -223,8 +236,8 @@ export const avioComponentRegistry: AvioComponentRegistry = {
       const issues = propsValidator(['brand'], {
         description: isString,
         copyright: isString,
-        background: isString,
-        textColor: isString,
+        background: isSafeCssValue,
+        textColor: isSafeCssValue,
         layout: (value) => isOneOf(value, ['columns', 'minimal', 'split', 'centered']),
       })(props);
       if (props.links !== undefined && (!Array.isArray(props.links) || props.links.some((link) => !link || typeof link !== 'object' || typeof (link as Record<string, unknown>).label !== 'string' || typeof (link as Record<string, unknown>).url !== 'string'))) {
@@ -257,7 +270,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
       const issues: string[] = [];
       if (typeof props.label !== 'string') issues.push('"label" must be a string.');
       if (typeof props.value !== 'number' || !Number.isFinite(props.value) || props.value < 0 || props.value > 100) issues.push('"value" must be between 0 and 100.');
-      if (props.color !== undefined && !isString(props.color)) issues.push('"color" must be a string.');
+      if (props.color !== undefined && !isSafeCssValue(props.color)) issues.push('"color" must be a safe CSS value.');
       if (props.height !== undefined && (!isNumber(props.height) || props.height < 2 || props.height > 40)) issues.push('"height" must be between 2 and 40.');
       return issues;
     },
@@ -302,7 +315,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     defaultProps: { color: '#e2e8f0', thickness: 1 },
     slots: noSlots,
     validateProps: propsValidator([], {
-      color: isString,
+      color: isSafeCssValue,
       thickness: (value) => isNumber(value) && value >= 1 && value <= 12,
     }),
   }),
