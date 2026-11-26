@@ -19,6 +19,8 @@ const packageJson = JSON.parse(read('package.json'));
 const bunLock = read('bun.lock');
 const migration = read('supabase/migrations/20261126010146_website_builder_core.sql');
 const nativeExtensions = read('supabase/migrations/20261126010200_website_builder_native_extensions.sql');
+const siteEngine = read('src/portal/website-builder/engine/site.ts');
+const documentEngine = read('src/portal/website-builder/engine/document.ts');
 
 for (const table of ['website_sites', 'website_pages', 'website_page_revisions', 'website_assets']) {
   assert.match(migration, new RegExp('create table if not exists public\\.' + table));
@@ -32,6 +34,15 @@ assert.ok(migration.includes('revision = revision + 1'));
 assert.ok(migration.includes('octet_length(p_data::text) > 81920'));
 assert.ok(migration.includes('revoke all on function public.save_website_page_revision') && migration.includes('from public, anon, authenticated'));
 assert.ok(migration.includes('grant execute on function public.save_website_page_revision') && migration.includes('to service_role'));
+
+// Server-only API imports must remain resolvable by Node's native ESM loader.
+assert.ok(routes.includes("engine/site.js'"));
+assert.ok(routes.includes("engine/assets.js'"));
+assert.ok(siteEngine.includes("from './document.js'"));
+assert.ok(siteEngine.includes("from './templates.js'"));
+assert.ok(siteEngine.includes("from './theme.js'"));
+assert.ok(documentEngine.includes("from './registry.js'"));
+assert.ok(templates.includes("from './registry.js'"));
 
 assert.ok(routes.includes('function jsonByteLength(value: unknown): number') && routes.includes('Buffer.byteLength'));
 assert.ok(routes.includes('jsonByteLength(homepageData) > MAX_PAGE_BYTES'));
