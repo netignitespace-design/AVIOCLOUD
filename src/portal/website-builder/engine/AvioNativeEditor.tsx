@@ -168,9 +168,12 @@ export function AvioNativeEditor({
       (siteName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'avio-site').slice(0, 100),
       nextDocument.pageId,
     );
-    if (nextSite.siteId !== siteManifest.siteId) setSiteManifest(nextSite);
+    const siteIdChanged = nextSite.siteId !== siteManifest.siteId;
+    const pageOrderChanged = !siteIdChanged && JSON.stringify(nextSite.pageOrder) !== JSON.stringify(siteManifest.pageOrder);
+    if (siteIdChanged) setSiteManifest(nextSite);
+    else if (pageOrderChanged) setSiteManifest({ ...siteManifest, pageOrder: nextSite.pageOrder });
     const snapshotDocument = pageChanged ? nextDocument : document;
-    const snapshotSite = nextSite.siteId !== siteManifest.siteId ? nextSite : siteManifest;
+    const snapshotSite = siteIdChanged ? nextSite : siteManifest;
     setSavedSnapshot(JSON.stringify({ document: snapshotDocument, siteManifest: snapshotSite }));
   }, [initialDocument?.pageId, initialSiteManifest?.siteId, siteName]);
 
