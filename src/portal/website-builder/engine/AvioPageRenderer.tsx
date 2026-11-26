@@ -16,6 +16,7 @@ export type AvioPageRendererProps = {
   onInlineEditChange?: (value: string) => void;
   onInlineEditCommit?: () => void;
   onInlineEditCancel?: () => void;
+  onMoveNode?: (sourceId: string, targetId: string, position: 'inside' | 'before' | 'after') => void;
   className?: string;
 };
 
@@ -113,10 +114,10 @@ function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, numb
   return rules.join('\n');
 }
 
-function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined, editProps?: Pick<AvioPageRendererProps, 'editing' | 'onInlineEditChange' | 'onInlineEditCommit' | 'onInlineEditCancel'>): ReactNode[] {
+function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined, editProps?: Pick<AvioPageRendererProps, 'editing' | 'onInlineEditChange' | 'onInlineEditCommit' | 'onInlineEditCancel'>, interactive = false, dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after' } | null): ReactNode[] {
   return (node.slots[slotName] ?? []).map((id) => {
     const child = document.nodes[id];
-    return child ? <AvioNodeView key={id} node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} {...editProps} /> : null;
+    return child ? <AvioNodeView key={id} node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} {...editProps} interactive={interactive} dropTarget={dropTarget} /> : null;
   });
 }
 
@@ -130,20 +131,24 @@ type NodeViewProps = {
   onInlineEditChange?: AvioPageRendererProps['onInlineEditChange'];
   onInlineEditCommit?: AvioPageRendererProps['onInlineEditCommit'];
   onInlineEditCancel?: AvioPageRendererProps['onInlineEditCancel'];
+  interactive?: boolean;
+  dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after' } | null;
 };
 
-function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }: NodeViewProps) {
+function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, interactive = false, dropTarget }: NodeViewProps) {
   const common = {
     'data-avio-node-id': node.id,
     'data-avio-node-index': nodeIndexes.get(node.id),
     'data-avio-selected': selectedNodeId === node.id ? 'true' : undefined,
     'data-avio-inline-prop': node.type === 'Heading' ? 'text' : node.type === 'RichText' ? 'content' : node.type === 'Button' ? 'label' : node.type === 'Navigation' || node.type === 'Footer' ? 'brand' : undefined,
+    'data-avio-drop-position': dropTarget?.nodeId === node.id ? dropTarget.position : undefined,
+    draggable: interactive && !editing,
     style: baseStyle(node),
   } as const;
 
   switch (node.type) {
     case 'PageRoot':
-      return <div {...common} className="avio-native-page-root">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel })}</div>;
+      return <div {...common} className="avio-native-page-root">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
     case 'Section':
       return <section {...common} className="avio-native-section">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel })}</section>;
     case 'Container':
@@ -260,15 +265,18 @@ export function AvioPageRenderer({
   onInlineEditChange,
   onInlineEditCommit,
   onInlineEditCancel,
+  onMoveNode,
   className,
 }: AvioPageRendererProps) {
   const validation = React.useMemo(() => validateAvioPageDocument(document), [document]);
   const nodeIndexes = React.useMemo(() => new Map(Object.keys(document.nodes).map((id, index) => [id, index])), [document.nodes]);
+  const draggingNodeRef = React.useRef<string | null>(null);
+  const [dropTarget, setDropTarget] = React.useState<{ nodeId: string; position: 'inside' | 'before' | 'after' } | null>(null);
   const responsiveStyles = React.useMemo(() => responsiveCss(document, nodeIndexes), [document, nodeIndexes]);
   const root = document.nodes[document.rootNodeId];
 
   const renderTree = (node: AvioNode): ReactNode => {
-    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} />;
+    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} />;
     return rendered;
   };
 
@@ -276,7 +284,7 @@ export function AvioPageRenderer({
 
   return (
     <div className={['avio-native-renderer', className].filter(Boolean).join(' ')} data-avio-renderer>
-      <style>{`.avio-native-canvas--interactive [data-avio-node-id]{cursor:pointer;transition:outline-color 120ms ease;}.avio-native-canvas--interactive [data-avio-node-id]:hover{outline:1px dashed rgba(34,119,255,.65);outline-offset:2px;}.avio-native-canvas--interactive [data-avio-selected=\"true\"]{outline:2px solid #2878ff;outline-offset:2px;}.avio-native-inline-editor{box-sizing:border-box;width:100%;max-width:100%;min-height:2.5em;border:1px solid #2878ff!important;border-radius:4px;background:#fff;color:#172438;padding:8px;font:inherit;resize:vertical;outline:none;}\n${responsiveStyles}`}</style>
+      <style>{`.avio-native-canvas--interactive [data-avio-node-id]{cursor:pointer;transition:outline-color 120ms ease;}.avio-native-canvas--interactive [data-avio-node-id]:hover{outline:1px dashed rgba(34,119,255,.65);outline-offset:2px;}.avio-native-canvas--interactive [data-avio-drop-position=\"before\"]{box-shadow:inset 0 3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"after\"]{box-shadow:inset 0 -3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"inside\"]{outline:2px solid #2878ff!important;outline-offset:-2px;}.avio-native-canvas--interactive [data-avio-selected=\"true\"]{outline:2px solid #2878ff;outline-offset:2px;}.avio-native-inline-editor{box-sizing:border-box;width:100%;max-width:100%;min-height:2.5em;border:1px solid #2878ff!important;border-radius:4px;background:#fff;color:#172438;padding:8px;font:inherit;resize:vertical;outline:none;}\n${responsiveStyles}`}</style>
       <div
         className={interactive ? 'avio-native-canvas avio-native-canvas--interactive' : 'avio-native-canvas'}
         onClick={interactive ? (event) => {
@@ -290,6 +298,48 @@ export function AvioPageRenderer({
             onSelectNode?.(nodeId);
           }
         } : undefined}
+        onDragStart={interactive ? (event) => {
+          const target = event.target as HTMLElement | null;
+          if (target?.closest('input, textarea, [contenteditable="true"]')) { event.preventDefault(); return; }
+          const element = target?.closest<HTMLElement>('[data-avio-node-id]');
+          const nodeId = element?.dataset.avioNodeId;
+          if (!nodeId) { event.preventDefault(); return; }
+          draggingNodeRef.current = nodeId;
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('application/x-avio-node', nodeId);
+          event.dataTransfer.setData('text/plain', nodeId);
+        } : undefined}
+        onDragOver={interactive ? (event) => {
+          const target = event.target as HTMLElement | null;
+          const element = target?.closest<HTMLElement>('[data-avio-node-id]');
+          const targetId = element?.dataset.avioNodeId;
+          const sourceId = draggingNodeRef.current;
+          if (!sourceId || !targetId || sourceId === targetId) return;
+          const source = document.nodes[sourceId];
+          const targetNode = document.nodes[targetId];
+          if (!source || !targetNode) return;
+          const targetDefinition = getAvioComponent(targetNode.type);
+          const acceptsInside = targetDefinition && Object.values(targetDefinition.slots).some((slot) => slot.accepts.includes(source.type));
+          const rect = element!.getBoundingClientRect();
+          const ratio = rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5;
+          const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'move';
+          setDropTarget({ nodeId: targetId, position });
+        } : undefined}
+        onDrop={interactive ? (event) => {
+          event.preventDefault();
+          const target = event.target as HTMLElement | null;
+          const element = target?.closest<HTMLElement>('[data-avio-node-id]');
+          const targetId = element?.dataset.avioNodeId;
+          const sourceId = event.dataTransfer.getData('application/x-avio-node') || draggingNodeRef.current;
+          if (sourceId && targetId && sourceId !== targetId && dropTarget?.nodeId === targetId) {
+            onMoveNode?.(sourceId, targetId, dropTarget.position);
+          }
+          draggingNodeRef.current = null;
+          setDropTarget(null);
+        } : undefined}
+        onDragEnd={interactive ? () => { draggingNodeRef.current = null; setDropTarget(null); } : undefined}
         onDoubleClick={interactive ? (event) => {
           const target = event.target as HTMLElement | null;
           const element = target?.closest<HTMLElement>('[data-avio-node-id][data-avio-inline-prop]');
