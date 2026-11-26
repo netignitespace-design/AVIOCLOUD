@@ -176,6 +176,10 @@ async function installWebsiteStudioMocks(page: Page) {
       return jsonResponse(route, 200, { success: true, sites: [site] });
     }
 
+    if (path === '/website-builder/sites/' + ids.site + '/assets' && method === 'GET') {
+      return jsonResponse(route, 200, { success: true, assets: [] });
+    }
+
     if (path === '/website-builder/sites/' + ids.site + '/pages' && method === 'GET') {
       return jsonResponse(route, 200, { success: true, pages: clone(pages) });
     }
