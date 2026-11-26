@@ -75,13 +75,16 @@ export function getAvioGitHubRepositoryName(siteId: string) {
 
 export class GitHubWebsiteRepository {
   private readonly owner: string;
+  private readonly ownerType: 'user' | 'organization';
   private readonly token: string;
   private readonly fetcher: FetchLike;
 
-  constructor(config: { owner: string; installationToken: string; fetcher?: FetchLike }) {
-    if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37})$/.test(config.owner)) throw new Error('GitHub organisation name is invalid.');
+  constructor(config: { owner: string; ownerType: 'user' | 'organization'; installationToken: string; fetcher?: FetchLike }) {
+    if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37})$/.test(config.owner)) throw new Error('GitHub account owner is invalid.');
+    if (config.ownerType !== 'user' && config.ownerType !== 'organization') throw new Error('GitHub account owner type must be configured.');
     if (!config.installationToken.trim()) throw new Error('GitHub App installation token is not configured.');
     this.owner = config.owner;
+    this.ownerType = config.ownerType;
     this.token = config.installationToken;
     this.fetcher = config.fetcher ?? fetch;
   }
@@ -110,7 +113,8 @@ export class GitHubWebsiteRepository {
     let repository: GitHubRepository;
     if (existing.status === 404) {
       try {
-        const created = await this.request<GitHubRepository>('/orgs/' + this.owner + '/repos', {
+        const createPath = this.ownerType === 'organization' ? '/orgs/' + this.owner + '/repos' : '/user/repos';
+        const created = await this.request<GitHubRepository>(createPath, {
           method: 'POST',
           body: JSON.stringify({
             name: repositoryName,
@@ -140,12 +144,11 @@ export class GitHubWebsiteRepository {
   async commitExport(input: WebsiteRepositoryCommitInput): Promise<WebsiteRepositoryCommitResult> {
     if (!REPO_NAME_RE.test(input.repositoryName)) throw new Error('AVIO customer repository name is invalid.');
     if (!RELEASE_ID_RE.test(input.releaseId)) throw new Error('Website release ID is invalid.');
-    const branch = input.branch || 'main';
+    const repository = await this.ensurePrivateRepository(input.repositoryName);
+    const branch = input.branch || repository.default_branch || 'main';
     if (!BRANCH_RE.test(branch) || branch.includes('..') || branch.endsWith('/') || branch.includes('//')) {
       throw new Error('Website repository branch name is invalid.');
     }
-
-    const repository = await this.ensurePrivateRepository(input.repositoryName);
     const entries = Object.entries(input.files).map(([path, file]) => {
       const safePath = safeRepoPath(path);
       const bytes = fileBytes(file);
