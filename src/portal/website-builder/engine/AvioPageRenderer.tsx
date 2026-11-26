@@ -265,7 +265,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     case 'Navigation': {
       const links = linkListProp(node, 'links');
       const brandUrl = safeUrl(node.props.logoUrl) ?? '/';
-      const style = { ...baseStyle(node), backgroundColor: stringProp(node, 'background', '#ffffff'), color: stringProp(node, 'textColor', '#172438') };
+      const style = { ...baseStyle(node), backgroundColor: stringProp(node, 'background', '#ffffff'), color: stringProp(node, 'textColor', '#172438'), ...(node.props.sticky === true ? { position: 'sticky' as const, top: 0, zIndex: 50 } : {}) };
       const layout = stringProp(node, 'layout', 'split');
       return (
         <header {...common} className={`avio-native-navigation avio-native-navigation--${layout}`} style={style}>
