@@ -578,6 +578,8 @@ assert.ok(publishedSiteHtml.includes('avio-native-footer'));
 assert.ok(publishedSiteHtml.includes('<title>'));
 assert.ok(publishedSiteHtml.includes('name="description"'));
 assert.ok(publishedSiteHtml.includes('rel="canonical"'));
+assert.ok(publishedSiteHtml.includes('.avio-native-grid{display:grid'));
+assert.ok(publishedSiteHtml.includes('.avio-native-navigation{'));
 assert.ok(publishedSiteHtml.includes('href="https://cdn.example.com/avio.css"'));
 
 console.log('AVIO native publish renderer and shared site layout checks passed.');
