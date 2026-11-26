@@ -466,6 +466,11 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Headers' }).click();
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Add' }).click();
   await expect(page.locator('.avio-native-global-part-card')).toContainText('Active site-wide header');
+  await page.getByRole('button', { name: 'Edit in canvas' }).click();
+  await expect(page.getByText('Studio Test Site / Editing global header')).toBeVisible();
+  await page.getByLabel('Brand name').fill('AVIO Global Header');
+  await page.getByRole('button', { name: 'Done editing header' }).click();
+  await expect(page.locator('.avio-native-canvas')).toContainText('AVIO Global Header');
 
   await page.getByRole('button', { name: 'Assets' }).click();
   await expect(page.locator('.avio-native-coming-soon')).toContainText('No images yet');
