@@ -2363,7 +2363,7 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 
 1. The full repository regression suite and the new Website Studio contract test were not run. No GitHub Actions workflow runs were returned for the release head.
 2. Browser visual acceptance and authenticated end-to-end journeys have not been performed.
-3. Supabase production still has no Website Studio tables or migration-history record. The migration remains in source only. Website Studio persistence endpoints are expected to return an actionable 503 until the schema is separately tested and installed.
+3. Supabase production has the core Website Studio tables and migration-history record; see the live migration and security verification above. The native site-manifest revision RPC and the private `website-assets` Storage bucket are separate extensions and are not installed. Native page persistence uses the existing page revision API; site-wide manifest writes and asset uploads must fail closed until their own schema/storage work is separately reviewed and approved.
 4. No paid Supabase branch was created. No Storage bucket, upload endpoints, GitHub customer repository provisioning, Cloudflare publishing, customer domains, payments, customer emails or secrets were changed.
 5. Keep database migration, Storage, Cloudflare publishing and customer website hosting disabled until separately tested and approved.
 
@@ -2387,3 +2387,170 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 - Vite still reports the existing non-blocking JavaScript chunk-size warning (>500 kB).
 
 **Remaining acceptance:** No authenticated browser session was available to exercise the Studio after deployment. The fix removes the confirmed hook-order failure, but a real signed-in browser check of site loading, editor mount, save/reload and revision history is still required. Runtime error aggregation returned no server-side errors for the checked window; this does not capture client-side React exceptions.
+
+
+
+---
+
+## 31. AVIO-native Website Builder implementation and CI hardening — 26 November 2026
+
+**Workstream:** WEB-02 — AVIO-owned native Website Studio engine  
+**Architecture baseline:** [Native Builder Roadmap](avio-native-builder-engine-roadmap.md)  
+**Implementation PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/86  
+**Implementation branch:** `feat/avio-native-builder-engine-foundation`  
+**Current source head at this update:** `7c0bcec4aba897c8de9e113d7e09c3e417e3ff0e`  
+**Latest source CI:** #809 is validating the Cloudflare static-assets publisher and rollback contract. CI #798 passed all stages on the preceding asset-export revision.  
+**Documentation checkpoint:** `315048826bbe27254cf05dcc76a98baa712b3159` (Cloudflare adapter implementation status).  
+**Documentation checkpoint:** `a15ee4e4bcbea551982597c26e5d12000098ae67`; CI #754 passed on that documentation-updated revision.  
+**PR status:** Open, draft; not merged.
+
+### Current repository and production baseline
+
+- Current `main`: `5c53e7b2811028f4c7446b760c3fa56030db7b8f` (PR #84, native rail/site-part library).
+- Current verified Vercel production deployment: `dpl_53zKXBjL9NG9wXRPxNHd1b8BTRDN`, **READY**, target `production`, source commit `5c53e7b`, aliases `www.aviocloud.space`, `aviocloud.space`, and `aviocloud.vercel.app`.
+- PR #86 is based on the current main commit and is the active native-engine implementation. No Vercel preview deployment exists for its branch; no preview or production deployment was created during this work.
+- PR #83 (AVIO-owned inline editing foundation) and PR #84 (tool rail/site-part templates) are already included in main. PR #85 records the native architecture and 15-phase delivery programme. PR #86 is the implementation branch.
+- Puck remains isolated on `/portal/website/studio-legacy` for compatibility. The active `/portal/website/studio` route is being moved to the AVIO-native engine. Do not remove the legacy route or Puck dependency until legacy document compatibility and cutover gates are satisfied.
+
+### Native engine implementation now present in PR #86
+
+- Versioned AVIO page document and site-manifest contracts with component registry, slots, validation, and bounded document limits.
+- Command-based editing, inverse operations, bounded undo/redo history and edit coalescing.
+- AVIO-native page/site renderer and static multi-page export path.
+- Native canvas selection, inline text editing, component insertion, HTML drag/drop, layer operations and responsive base/tablet/mobile styles.
+- Native page management, design tokens, global header/footer symbols, ten header templates, ten footer templates and reusable section templates.
+- Legacy Puck document importer; native editor modules do not depend on Puck runtime state or renderer.
+- Authenticated server API extensions for site manifest and assets are present in source, but fail closed when their separately approved schema/storage dependencies are unavailable.
+
+### Fixes and evidence from this implementation session
+
+1. Added explicit accessible names to native page-navigation buttons (`Open page {title}`) to avoid ambiguity with the page-delete button.
+2. Corrected browser-test selectors so legacy Puck page navigation and native AVIO page navigation are tested against their respective controls.
+3. Fixed a persistence bug where a page-order-only difference was treated as a site-manifest content change. Ordinary page edits now compare manifest content without derived `pageOrder`, so a page-only save does not call the not-yet-installed manifest revision endpoint.
+4. Reordered the save sequence so a genuine site-manifest change is attempted before page persistence. If the manifest schema is unavailable, the operation fails before saving the page rather than leaving a misleading partial page save.
+5. Added browser regression coverage asserting a page-only save does not call the site-manifest endpoint.
+6. Added native subtree copy/paste with fresh IDs for every copied node, plus Ctrl/Cmd+C and Ctrl/Cmd+V shortcuts.
+7. Fixed undo/redo selection continuity: undoing a pasted node selects its former parent; redoing a recreated node selects the restored node.
+8. Added responsive inspector inheritance states and reset controls. Tablet inherits desktop, mobile inherits tablet then desktop, and reset removes only the active breakpoint override.
+9. Added a fail-closed browser test proving unavailable site-manifest storage returns an actionable error before any page write is attempted.
+10. Corrected private media access: authenticated asset listing and upload finalisation now issue one-hour signed read URLs instead of public bucket URLs.
+11. AVIO page documents now store the asset ID and alt text, not the expiring signed preview URL; the editor resolves the current signed URL at render time and refuses stale URL fallback when an asset resolver is present.
+12. Expanded the component inspector for Section, Container, Spacer, Divider and Progress, including constrained numeric controls and colour pickers. Added Progress to the Add library.
+13. Added browser acceptance coverage for the new component-specific inspector controls.
+14. Added tablet/mobile workspace drawers: tool panels open from the compact rail, canvas selection opens the inspector, and a toolbar toggle controls inspector visibility.
+15. Added Video and Map to the Add library. Empty embed placeholders are permitted, while non-empty URLs remain restricted to secure YouTube/Vimeo and Google Maps embed hosts.
+16. Added native page History panel backed by the existing revisions API, including refresh, revision notes/timestamps and restore confirmation.
+17. Connected native restore to the server restore endpoint; restoring a version creates a new revision and leaves later history intact.
+18. Added browser acceptance for native revision listing and restoring version 1. CI #781 passed TypeScript, regression, browser smoke tests and production build on the history implementation.
+19. Added a stale-write browser scenario that forces a 409 revision conflict and verifies the user's unsaved edits remain in the editor; CI #783 is validating it.
+20. Static site export now resolves asset IDs to durable deployment URLs or packages validated private image bytes under `/assets/{assetId}/{filename}`; missing referenced assets fail the export.
+21. Server-side media finalisation downloads the uploaded private object and validates its actual image signature, size and declared MIME type before registering it.
+22. Export tests verify binary asset packaging, stable URL resolution, missing-asset failure and MIME-signature mismatch rejection.
+23. Audited the connected Cloudflare account read-only: Free Website plan, active `aviocloud.space` zone, no Workers deployed, and Workers Build minutes limit not reached. No DNS or Cloudflare resources were changed.
+24. Added `docs/avio-cloudflare-publishing-architecture.md` describing private per-client GitHub repositories, Workers Static Assets direct upload, versioned deployments, rollback, domains and release gates.
+25. Implemented `server/cloudflareStaticAssetsPublisher.ts`: Cloudflare asset-session upload, assets-bound Worker versions, explicit 100% deployment, previous-version capture and guarded rollback. It has no live credentials and is not yet wired to a publish route.
+26. Added mocked publisher tests for initial Worker creation, subsequent version uploads, asset reuse, release markers, deployment promotion and rollback. CI #809 is validating this module.
+
+### CI and validation status
+
+- CI run #739 passed TypeScript, regression tests, browser smoke tests and production build after the page-navigation and page-only-save fixes.
+- CI run #741 passed all stages on the documentation-updated branch revision.
+- CI run #746 initially exposed a selection-state issue after undoing a pasted node. Undo/redo selection recovery was fixed.
+- CI run #748 passed all stages with native subtree copy/paste and responsive inheritance/reset controls.
+- CI run #749 exposed a strict-mode test selector ambiguity and a test-order issue after deliberately creating unsaved global design changes. The colour-field selector was made exact and page deletion was moved before the intentional manifest-save failure.
+- **CI run #751 passed all stages on exact source head `252f201585200cd975e49b1173f2891545b32be8`**: TypeScript validation, full regression suite, browser smoke tests and production build.
+- **CI run #759 passed all stages on exact source head `85534ce7edf5dd25aa0868f9c0901f00ddca61bc`** after the private-asset signed URL change: TypeScript, full regression suite, browser smoke tests and production build.
+- CI #761 failed only in browser smoke tests because two new native-lab tests did not initialise the required authenticated test mocks; TypeScript and regression tests passed. The test setup was corrected before CI #770.
+- CI #770 is validating the responsive workspace drawers, mobile inspector access and component-specific inspector browser coverage on the corrected test setup.
+- CI #772 failed only because the mobile inspector close-control fix had not yet landed; the corrected close-control implementation passed CI #777.
+- **CI #781 passed all stages** on the native revision-history implementation: TypeScript, full regression suite, browser smoke tests and production build.
+- **CI #783 passed all stages** on the native revision-history and stale-write implementation; HTTP 409 conflicts preserve unsaved editor changes.
+- **CI #790 passed all stages** on the static asset resolver implementation: TypeScript, regression, browser smoke tests and production build.
+- **CI #798 passed all stages** on source head `b8e624da312f139476416dc3c93ee05ed42f5be4`: TypeScript, full regression suite, browser smoke tests and production build. This includes binary private asset packaging and actual image signature verification.
+- The encrypted-backup workflow's validation-only job passed on the preceding branch update; the encrypted backup/isolated restore job was **skipped**. No backup or restore point was created. Backups remain paused under owner instruction.
+- No authenticated customer browser session, production data migration, production Storage change, customer repository provisioning, Cloudflare deployment, domain/DNS change, customer email, payment, secret or Vercel setting change was performed.
+
+### Production schema and release boundaries
+
+- The existing core Website Studio schema migration `20261126010146_website_builder_core` is already applied to production and recorded in the live migration ledger; it provides the server-only site/page/revision/asset-metadata tables and page revision RPC.
+- The native site-manifest revision RPC/migration and private `website-assets` bucket are not installed. Do not apply migrations, create buckets or alter RLS/storage policies as part of this implementation without separate approval and the required migration review.
+- The six existing created_by/updated_by foreign-key index advisories remain tracked for a separate performance decision; do not add a production migration casually.
+- GitHub client-repository provisioning and Cloudflare publishing remain unimplemented. No customer GitHub repositories, Cloudflare projects or deployments were created.
+- The production control-plane deployment remains on main commit `5c53e7b`. PR #86 must not be merged or deployed until exact-head CI, browser acceptance, security review and explicit owner release approval are complete.
+
+### Next implementation priorities
+
+1. Complete authenticated manual acceptance on an explicitly approved preview, including page reload, revision restore and legacy conversion; keep merge and deployment gated.
+2. Complete browser acceptance for legacy import, native page navigation, page create/delete, inline editing, page-only save/reload, revision restore and stale-write handling.
+3. Improve native canvas interaction beyond HTML5 drag/drop: pointer/touch handling, slot-aware movement and context actions. Keep touch alternatives available through layer selection and move controls.
+4. Expand the inspector further with richer typography, spacing presets, component-specific layout controls and better responsive diagnostics.
+5. Review and test the site-manifest and asset-storage migrations in an isolated environment before requesting any production approval.
+6. Build the provider-neutral publishing adapter and test GitHub-per-client-repository → Cloudflare deployment on a non-customer test target. Keep customer publishing disabled until quotas, costs, rollback and domain handling are proven.
+7. Keep Puck isolated until conversion fixtures and customer-document compatibility are proven; only then plan its removal.
+
+**Safety:** This update is source/documentation work on the PR #86 feature branch. It does not authorise merge, production deployment, database migration, Storage creation, customer-data conversion, backup/restore, provider configuration or customer publishing.
+
+
+## 31.1. Owner-directed Puck removal and native Builder release audit — 26 November 2026
+
+**Owner instruction:** Audit the repository and open PRs first, merge only work that belongs in the approved native Builder, remove Puck completely from the active product, and implement the agreed AVIO-owned Builder. The owner also authorised a production release of the Builder updates once the required validation and release gates pass.
+
+### Repository and PR disposition
+
+- PR #84 is already merged to main as `5c53e7b2811028f4c7446b760c3fa56030db7b8f`; its icon rail and 10 header/10 footer presets are retained as prior history, not a separate merge candidate.
+- PR #86 (`feat/avio-native-builder-engine-foundation`) is the active implementation. It contains the AVIO-native document model, registry, command/history engine, renderer, editor canvas, responsive styles, global theme/parts, templates, legacy-document conversion, private asset flow, static export and Cloudflare publisher adapter.
+- PR #86 was not merge-ready at audit: CI #813 failed TypeScript at `server/githubWebsiteRepository.ts:152` because an apostrophe terminated a single-quoted string. This was corrected on the feature branch. A subsequent CI #817 began on the earlier Puck-removal revision; the later engine-neutral importer commits require a fresh exact-head run. No merge has been performed.
+- PR #85 is a documentation-only earlier architecture proposal. The newer PR #86 includes the current architecture decision, roadmap and Cloudflare publishing architecture; do not merge duplicate/outdated planning docs separately. Reconcile/close PR #85 as superseded after the native implementation is accepted.
+- PRs #74, #75 and #76 are older Puck-based editor-shell experiments. They are not merge candidates; the native editor replaces their runtime approach. Close as superseded after PR #86 is accepted. Preserve their useful visual ideas only where already represented in the native UI.
+
+### Puck removal performed on PR #86 branch
+
+- Removed `@puckeditor/core` from `package.json` and `bun.lock`.
+- Deleted `src/portal/views/PortalWebsiteStudioBeta.tsx`, `src/portal/views/website-studio.css` and `src/portal/website-builder/websitePuckConfig.tsx`.
+- Removed the `/portal/website/studio-legacy` route and lazy import from `src/portal/PortalApp.tsx`.
+- Retired Puck-only browser tests. The active `/portal/website/studio` route remains the AVIO-native editor.
+- Renamed the legacy converter entry point to `importLegacyWebsitePage` and its stored source marker to `legacy-website-builder`. This is a data-compatibility converter only; it imports no Puck package and must remain until existing saved documents have been safely converted/verified.
+- Do not confuse removal of the Puck runtime with conversion of existing customer page data. No production data was rewritten.
+
+### Verified native foundation and remaining gaps
+
+- The native branch has document/manifest validation, component registry, command-based edits, undo/redo, inline editing, drag/drop, responsive breakpoints, reusable section/header/footer templates, global theme/parts, page navigation, history/restore, stale-write protection and static HTML export.
+- Existing core Website Studio site/page/revision schema is applied in production. The native manifest revision RPC and private `website-assets` Storage bucket are not installed; manifest writes and uploads must fail closed until separately approved and installed.
+- Current native client setup creates a site for the authenticated client, but an admin/client-assignment workflow is still needed. The admin API requires an explicit client ID; do not leave the admin UI posting without one.
+- Page creation/selection/deletion are present; complete page rename, duplicate, reorder, slug editing, homepage assignment and site-level navigation management.
+- SEO metadata, favicon/social image settings, forms/enquiry routing, redirects, 404 handling, custom-domain onboarding and deployment status/rollback UI remain to be completed.
+- Asset UI/API code exists, but production upload cannot be considered active without the private Storage bucket, RLS/storage policy review, ownership tests, quotas and signed-URL lifecycle verification.
+- The publisher currently targets Cloudflare Workers Static Assets, which current Cloudflare guidance recommends for new static websites and apps. Keep the publishing interface provider-neutral so existing Pages deployments can be maintained or deliberately supported. Test against an AVIO-owned non-customer target before enabling customer publishing.
+- GitHub repositories and Cloudflare projects must be owned/managed by AVIO; customers should interact only with AVIO CLOUD. No customer repository, Cloudflare project, live deployment or DNS change was created in this audit.
+
+### Validation and release state
+
+- CI #813 failed TypeScript validation; the syntax defect was fixed on the feature branch. CI #817 started on an earlier commit and is not evidence for the latest branch head. Obtain a fresh exact-head CI result after the last source/documentation update.
+- No local checkout/build/browser test was run in this session. Do not claim local test execution.
+- No production migration, Storage bucket, production data write, customer repository provisioning, Cloudflare resource change, payment, email, secret read, backup or DNS change was performed.
+- The owner authorised the Builder production release, but merge/deployment remains gated on exact-head CI, security review, a preview/manual browser acceptance and confirmation that Git-linked Vercel behavior will not cause an unintended release. Verify READY deployment and aliases before calling it live.
+
+### Next Builder delivery order
+
+1. Run fresh exact-head CI and repair all failures.
+2. Complete admin client/site selection and the full page manager (rename, duplicate, reorder, slug, homepage).
+3. Complete global navigation/footer and design-system controls, plus page/site SEO and form configuration.
+4. Finalise secure media storage design and obtain scoped approval for the required production schema/Storage work; do not bypass the missing bucket.
+5. Align publishing to Cloudflare Pages for static sites; retain Workers adapter for advanced apps. Implement immutable releases, preview, explicit publish, deployment status and rollback.
+6. Add domain verification/SSL, redirect/404 and operational monitoring workflows.
+7. Complete security and browser acceptance, merge PR #86, then perform the explicitly authorised Builder production release.
+
+**Status:** Puck runtime removal is implemented on the PR #86 feature branch, not yet merged or deployed. The native Builder foundation is in progress; it is not yet a complete production publishing platform.
+
+
+## 31.2. Admin Website Studio and passing native Builder validation — 26 November 2026
+
+- Added admin route `/admin/website-studio` that mounts the same AVIO-native editor as the client portal.
+- Admin Studio loads the admin client list, selects a client, scopes the website list to that client, allows switching websites and sends the selected `clientId` when creating a website. Admin → Websites/Services now links to the Studio.
+- The website-builder request helper explicitly sends the selected portal role header based on the admin/client route so multi-role sessions do not accidentally use the wrong server role.
+- Updated `scripts/test-website-builder-contract.ts` to test the native editor, Puck removal, admin route and client-selection contract instead of reading deleted Puck files.
+- Latest validated source head: `e27293e05cf6599b3897f44dbd73779d818c0683`. GitHub CI run #824 (`45813900467`) passed TypeScript, regression, Playwright browser smoke tests and production build.
+- Created Vercel preview `dpl_Fo7yXpkartEMrLJeYb1a59hTRCkh`, state READY. URL: https://aviocloud-2e25457uq-netignitespace-designs-projects.vercel.app. The preview is protected by Vercel SSO; an unauthenticated inspection reached the Vercel login page, so owner manual review is still outstanding.
+- The preview did not change production aliases. Main remains `5c53e7b2811028f4c7446b760c3fa56030db7b8f`; production deployment remains `dpl_53zKXBjL9NG9wXRPxNHd1b8BTRDN`.
+- PR #86 remains open/draft and has not been merged. The user authorized a Builder production release after release gates, but not production database migrations or Storage changes.
+- Remaining work: page rename/duplicate/slug/reorder/homepage actions; manual admin workflow review; manifest/asset migrations and private bucket policy review; GitHub repository provisioning endpoint/auth validation; Cloudflare release API integration and immutable release history; preview/publish/rollback UI; domains, SSL, SEO, redirects and form destinations.

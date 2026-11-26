@@ -1,0 +1,645 @@
+import React from 'react';
+import { useRouter } from '../../router/RouterContext';
+import { usePortalAuth } from '../../context/PortalAuthContext';
+import { PortalLoadingScreen } from '../../components/portal-ui';
+import { supabase } from '../../lib/supabase';
+import { AvioNativeEditor, type AvioNativeRevisionOption } from '../website-builder/engine/AvioNativeEditor';
+import { createEmptyAvioSiteManifest, validateAvioSiteManifest } from '../website-builder/engine/site';
+import { validateAvioPageDocument } from '../website-builder/engine/document';
+import { validateAvioAssetFile } from '../website-builder/engine/assets';
+import { importLegacyWebsitePage } from '../website-builder/engine/legacyImport';
+import type { AvioAsset, AvioPageDocument, AvioSiteManifest } from '../website-builder/engine/types';
+
+type SiteRecord = {
+  id: string;
+  client_id: string;
+  name: string;
+  client_profiles?: { business_name?: string; email?: string };
+  manifest?: unknown;
+  manifest_revision?: number;
+};
+
+type AdminClientOption = { id: string; businessName?: string; contactName?: string; email?: string; business_name?: string; contact_name?: string };
+
+type PageRecord = {
+  id: string;
+  site_id: string;
+  slug: string;
+  title: string;
+  is_homepage?: boolean;
+  sort_order?: number;
+  revision: number;
+  draft_data: unknown;
+};
+
+const EMPTY_LEGACY_PAGE = { root: { props: {} }, content: [] };
+
+function makeId() {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : 'avio-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+async function websiteBuilderRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (!supabase) throw new Error('Your AVIO account connection is unavailable. Please sign in again.');
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session?.access_token) throw new Error('Your session has expired. Sign in again to continue.');
+  const response = await fetch('/api/portal' + path, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + data.session.access_token,
+      'X-Portal-Role': typeof window !== 'undefined' && window.location.pathname.startsWith('/admin/') ? 'admin' : 'client',
+      ...(options.headers || {}),
+    },
+  });
+  const result = await response.json();
+  if (!response.ok || !result?.success) throw new Error(result?.error || 'Website Studio request failed.');
+  return result as T;
+}
+
+function toNativeDocument(data: unknown, pageId: string, fallbackTitle = 'Home'): AvioPageDocument {
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    const record = data as Record<string, unknown>;
+    if (record.schemaVersion === 1 && typeof record.rootNodeId === 'string' && record.nodes && typeof record.nodes === 'object') {
+      const candidate = { ...record, pageId } as AvioPageDocument;
+      const validation = validateAvioPageDocument(candidate);
+      if (!validation.valid) throw new Error('This saved native page is invalid: ' + validation.issues.map((item) => item.message).join(' '));
+      if (typeof candidate.settings?.title !== 'string' || !candidate.settings.title.trim()) {
+        candidate.settings = { ...candidate.settings, title: fallbackTitle };
+      }
+      return candidate;
+    }
+  }
+  const imported = importLegacyWebsitePage(data, pageId, makeId).document;
+  if (typeof imported.settings?.title !== 'string' || !imported.settings.title.trim()) {
+    imported.settings = { ...imported.settings, title: fallbackTitle };
+  }
+  return imported;
+}
+
+function manifestContentKey(manifest: AvioSiteManifest): string {
+  const { pageOrder: _pageOrder, ...siteContent } = manifest;
+  return JSON.stringify(siteContent);
+}
+
+function toNativeManifest(site: SiteRecord, pageId: string): AvioSiteManifest {
+  const stored = site.manifest;
+  if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+    const validation = validateAvioSiteManifest(stored);
+    if (validation.valid && (stored as AvioSiteManifest).siteId === site.id) return stored as AvioSiteManifest;
+    if (Object.keys(stored as Record<string, unknown>).length > 0) {
+      throw new Error('The saved site design is invalid. Contact AVIO support before editing this website.');
+    }
+  }
+  return createEmptyAvioSiteManifest(site.id, pageId);
+}
+
+export function PortalWebsiteStudioNativeBeta() {
+  const { navigate } = useRouter();
+  const { user } = usePortalAuth();
+  const isAdmin = user?.role === 'admin' || Boolean(user?.availableRoles?.includes('admin'));
+  const [loading, setLoading] = React.useState(true);
+  const [saving, setSaving] = React.useState(false);
+  const [site, setSite] = React.useState<SiteRecord | null>(null);
+  const [adminClients, setAdminClients] = React.useState<AdminClientOption[]>([]);
+  const [selectedClientId, setSelectedClientId] = React.useState('');
+  const [allSites, setAllSites] = React.useState<SiteRecord[]>([]);
+  const [pages, setPages] = React.useState<PageRecord[]>([]);
+  const [page, setPage] = React.useState<PageRecord | null>(null);
+  const [document, setDocument] = React.useState<AvioPageDocument | null>(null);
+  const [manifest, setManifest] = React.useState<AvioSiteManifest | null>(null);
+  const [manifestBaseline, setManifestBaseline] = React.useState<string>('');
+  const [assets, setAssets] = React.useState<AvioAsset[]>([]);
+  const [hasChanges, setHasChanges] = React.useState(false);
+  const [errorMessage, setErrorMessage] = React.useState('');
+  const [saveMessage, setSaveMessage] = React.useState('Loading native editor');
+
+  const installPage = React.useCallback((nextPage: PageRecord, nextSite: SiteRecord) => {
+    const nextDocument = toNativeDocument(nextPage.draft_data, nextPage.id, nextPage.title);
+    const nextManifest = toNativeManifest(nextSite, nextPage.id);
+    setPage(nextPage);
+    setDocument(nextDocument);
+    setManifest(nextManifest);
+    setManifestBaseline(JSON.stringify(nextManifest));
+    setHasChanges(false);
+    setErrorMessage('');
+    setSaveMessage('All changes saved');
+  }, []);
+
+  const loadSiteWorkspace = React.useCallback(async (selectedSite: SiteRecord) => {
+    setSite(selectedSite);
+    setSelectedClientId(selectedSite.client_id);
+    const assetResult = await websiteBuilderRequest<{ assets: AvioAsset[] }>('/website-builder/sites/' + selectedSite.id + '/assets').catch(() => ({ assets: [] }));
+    setAssets(assetResult.assets || []);
+    const pagesResult = await websiteBuilderRequest<{ pages: PageRecord[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
+    const loadedPages = pagesResult.pages || [];
+    setPages(loadedPages);
+    let selectedPage = loadedPages.find((item) => item.is_homepage) ?? loadedPages[0] ?? null;
+    if (!selectedPage) {
+      const created = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/sites/' + selectedSite.id + '/pages', {
+        method: 'POST',
+        body: JSON.stringify({ title: 'Home', slug: 'home', data: EMPTY_LEGACY_PAGE }),
+      });
+      selectedPage = created.page;
+      setPages([created.page]);
+    } else {
+      const loaded = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + selectedPage.id);
+      selectedPage = loaded.page;
+    }
+    setSelectedSiteId(selectedSite.id);
+    installPage(selectedPage, selectedSite);
+  }, [installPage]);
+
+  const [selectedSiteId, setSelectedSiteId] = React.useState('');
+
+  React.useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        let clients: AdminClientOption[] = [];
+        if (isAdmin) {
+          const clientResult = await websiteBuilderRequest<{ clients: AdminClientOption[] }>('/admin/clients');
+          clients = clientResult.clients || [];
+          if (!active) return;
+          setAdminClients(clients);
+          const firstClientId = clients[0]?.id || '';
+          if (firstClientId) setSelectedClientId(firstClientId);
+        }
+        const result = await websiteBuilderRequest<{ sites: SiteRecord[] }>('/website-builder/sites');
+        if (!active) return;
+        const loadedSites = result.sites || [];
+        setAllSites(loadedSites);
+        const targetClientId = isAdmin ? clients[0]?.id || '' : '';
+        const selectedSite = isAdmin
+          ? loadedSites.find((item) => item.client_id === targetClientId) ?? null
+          : loadedSites[0] ?? null;
+        if (!selectedSite) {
+          setSite(null);
+          setPages([]);
+          setPage(null);
+          setDocument(null);
+          setManifest(null);
+          setAssets([]);
+          setSaveMessage(isAdmin ? 'Select a client to create or manage a website' : 'No website has been created yet');
+          return;
+        }
+        await loadSiteWorkspace(selectedSite);
+      } catch (error) {
+        if (active) {
+          setErrorMessage(error instanceof Error ? error.message : 'Unable to load the native Website Studio.');
+          setSaveMessage('Connection issue');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
+    return () => { active = false; };
+  }, [isAdmin, loadSiteWorkspace]);
+  const createWebsite = async () => {
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      if (isAdmin && !selectedClientId) throw new Error('Select a client before creating a website.');
+      const created = await websiteBuilderRequest<{ site: SiteRecord; page: PageRecord }>('/website-builder/sites', {
+        method: 'POST',
+        body: JSON.stringify({ name: isAdmin ? ((adminClients.find((client) => client.id === selectedClientId)?.businessName || adminClients.find((client) => client.id === selectedClientId)?.business_name || 'Client') + ' Website') : 'My Website', homepageData: EMPTY_LEGACY_PAGE, ...(isAdmin ? { clientId: selectedClientId } : {}) }),
+      });
+      const nativeDocument = toNativeDocument(created.page.draft_data, created.page.id, created.page.title);
+      const saved = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + created.page.id, {
+        method: 'PUT',
+        body: JSON.stringify({
+          expectedRevision: created.page.revision,
+          data: nativeDocument,
+          changeNote: 'Initial AVIO-native page',
+        }),
+      });
+      setSite(created.site);
+      setAllSites((current) => [...current, created.site]);
+      setSelectedSiteId(created.site.id);
+      setPages([saved.page]);
+      installPage(saved.page, created.site);
+      setSaveMessage('Native website workspace created');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to create your website.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const selectClient = async (clientId: string) => {
+    if (hasChanges || saving) {
+      if (hasChanges) setErrorMessage('Save your current page before switching clients.');
+      return;
+    }
+    setSelectedClientId(clientId);
+    setErrorMessage('');
+    const matchingSites = allSites.filter((item) => item.client_id === clientId);
+    if (!matchingSites.length) {
+      setSite(null);
+      setPage(null);
+      setDocument(null);
+      setManifest(null);
+      setPages([]);
+      setAssets([]);
+      setSelectedSiteId('');
+      setSaveMessage('No website exists for this client yet');
+      return;
+    }
+    try {
+      await loadSiteWorkspace(matchingSites[0]);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to load this client website.');
+    }
+  };
+
+  const selectSite = async (siteId: string) => {
+    if (hasChanges || saving) {
+      if (hasChanges) setErrorMessage('Save your current page before switching websites.');
+      return;
+    }
+    const selected = allSites.find((item) => item.id === siteId && item.client_id === selectedClientId);
+    if (!selected) return;
+    try {
+      await loadSiteWorkspace(selected);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to load this website.');
+    }
+  };
+
+  const selectPage = async (pageId: string) => {
+    if (hasChanges || saving || !site || pageId === page?.id) {
+      if (hasChanges) setErrorMessage('Save your current page before switching to another page.');
+      return;
+    }
+    setErrorMessage('');
+    try {
+      const result = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + pageId);
+      installPage(result.page, site);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to open this page.');
+    }
+  };
+
+  const createPage = async (title: string) => {
+    if (!site || hasChanges || saving) {
+      if (hasChanges) setErrorMessage('Save your current page before creating another page.');
+      return;
+    }
+    const baseSlug = title.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!baseSlug) return;
+    let slug = baseSlug;
+    let suffix = 2;
+    while (pages.some((item) => item.slug === slug)) slug = baseSlug + '-' + suffix++;
+    setErrorMessage('');
+    setSaving(true);
+    try {
+      const created = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/sites/' + site.id + '/pages', {
+        method: 'POST',
+        body: JSON.stringify({ title: title.trim(), slug, data: EMPTY_LEGACY_PAGE, sortOrder: pages.length }),
+      });
+      const nativeDocument = toNativeDocument(created.page.draft_data, created.page.id, created.page.title);
+      const saved = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + created.page.id, {
+        method: 'PUT',
+        body: JSON.stringify({
+          expectedRevision: created.page.revision,
+          data: nativeDocument,
+          changeNote: 'Created AVIO-native page',
+        }),
+      });
+      setPages((current) => [...current, saved.page]);
+      installPage(saved.page, site);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to create this page.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+
+  const loadHistory = React.useCallback(async (): Promise<AvioNativeRevisionOption[]> => {
+    if (!page) return [];
+    const result = await websiteBuilderRequest<{ revisions: AvioNativeRevisionOption[] }>(
+      '/website-builder/pages/' + page.id + '/revisions',
+    );
+    return result.revisions || [];
+  }, [page?.id]);
+
+  const restoreHistoryRevision = React.useCallback(async (revision: number): Promise<AvioPageDocument> => {
+    if (!page || !site) throw new Error('The website or page is no longer selected.');
+    const result = await websiteBuilderRequest<{ page: PageRecord }>(
+      '/website-builder/pages/' + page.id + '/restore/' + revision,
+      { method: 'POST', body: JSON.stringify({}) },
+    );
+    setPages((current) => current.map((item) => item.id === result.page.id ? result.page : item));
+    installPage(result.page, site);
+    setSaveMessage('Restored version ' + revision);
+    return toNativeDocument(result.page.draft_data, result.page.id, result.page.title);
+  }, [page, site, installPage]);
+
+  const deletePage = async (pageId: string) => {
+    if (!site || saving) return;
+    if (hasChanges) {
+      setErrorMessage('Save your current page before deleting another page.');
+      return;
+    }
+    const target = pages.find((item) => item.id === pageId);
+    if (!target || target.is_homepage) {
+      setErrorMessage('The homepage cannot be deleted. Set another page as the homepage first.');
+      return;
+    }
+    if (pages.length <= 1) {
+      setErrorMessage('A website must keep at least one page.');
+      return;
+    }
+    if (typeof window !== 'undefined' && !window.confirm('Delete "' + target.title + '"? This cannot be undone.')) return;
+
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      await websiteBuilderRequest('/website-builder/pages/' + pageId, { method: 'DELETE' });
+      const remaining = pages.filter((item) => item.id !== pageId);
+      setPages(remaining);
+      if (page?.id === pageId) {
+        const nextPage = remaining.find((item) => item.is_homepage) ?? remaining[0];
+        const loaded = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + nextPage.id);
+        installPage(loaded.page, site);
+      }
+      setSaveMessage('Page deleted');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to delete this page.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const renamePage = async (pageId: string, title: string, slug: string) => {
+    if (!site || saving || hasChanges) {
+      if (hasChanges) setErrorMessage('Save your current page before changing page settings.');
+      return;
+    }
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      const result = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + pageId + '/metadata', {
+        method: 'PATCH',
+        body: JSON.stringify({ title, slug }),
+      });
+      setPages((current) => current.map((item) => item.id === pageId ? result.page : item));
+      if (page?.id === pageId) {
+        setPage(result.page);
+        setDocument((current) => current ? {
+          ...current,
+          settings: { ...current.settings, title: result.page.title, slug: result.page.slug },
+        } : current);
+      }
+      setSaveMessage('Page settings updated');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to rename this page.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const duplicatePage = async (pageId: string) => {
+    if (!site || saving || hasChanges) {
+      if (hasChanges) setErrorMessage('Save your current page before duplicating it.');
+      return;
+    }
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      const result = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + pageId + '/duplicate', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setPages((current) => [...current, result.page]);
+      const loaded = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + result.page.id);
+      installPage(loaded.page, site);
+      setSaveMessage('Page duplicated');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to duplicate this page.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const setHomepage = async (pageId: string) => {
+    if (!site || saving || hasChanges) {
+      if (hasChanges) setErrorMessage('Save your current page before changing the homepage.');
+      return;
+    }
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      const result = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + pageId + '/homepage', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setPages((current) => current.map((item) => ({ ...item, is_homepage: item.id === pageId })));
+      if (page?.id === pageId) setPage(result.page);
+      setSaveMessage('Homepage updated');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to change the homepage.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const movePage = async (pageId: string, direction: 'up' | 'down') => {
+    if (!site || saving || hasChanges) {
+      if (hasChanges) setErrorMessage('Save your current page before reordering pages.');
+      return;
+    }
+    const currentIndex = pages.findIndex((item) => item.id === pageId);
+    const targetIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
+    if (currentIndex < 0 || targetIndex < 0 || targetIndex >= pages.length) return;
+    const reordered = [...pages];
+    const [moved] = reordered.splice(currentIndex, 1);
+    reordered.splice(targetIndex, 0, moved);
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      const result = await websiteBuilderRequest<{ pages: PageRecord[] }>('/website-builder/sites/' + site.id + '/pages/reorder', {
+        method: 'POST',
+        body: JSON.stringify({ pageIds: reordered.map((item) => item.id) }),
+      });
+      setPages(result.pages || reordered);
+      setSaveMessage('Page order updated');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to reorder pages.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveWorkspace = async (nextDocument: AvioPageDocument, nextManifest: AvioSiteManifest) => {
+    if (!site || !page) throw new Error('The website or page is no longer selected.');
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      const documentValidation = validateAvioPageDocument(nextDocument);
+      if (!documentValidation.valid) throw new Error(documentValidation.issues.map((item) => item.message).join(' '));
+      const manifestValidation = validateAvioSiteManifest(nextManifest);
+      if (!manifestValidation.valid) throw new Error(manifestValidation.issues.map((item) => item.message).join(' '));
+
+      const currentPage = page;
+      const baselineManifest = JSON.parse(manifestBaseline) as AvioSiteManifest;
+      const manifestChanged = manifestContentKey(nextManifest) !== manifestContentKey(baselineManifest);
+
+      // Save site-wide data first. If its schema is unavailable, fail before
+      // persisting the page so the user never receives a misleading partial save.
+      if (manifestChanged) {
+        const saved = await websiteBuilderRequest<{ site: SiteRecord }>('/website-builder/sites/' + site.id + '/manifest', {
+          method: 'PUT',
+          body: JSON.stringify({
+            expectedRevision: site.manifest_revision ?? 0,
+            manifest: nextManifest,
+            changeNote: 'Updated global site design',
+          }),
+        });
+        setSite(saved.site);
+        setManifestBaseline(JSON.stringify(saved.site.manifest));
+      }
+
+      if (JSON.stringify(currentPage.draft_data) !== JSON.stringify(nextDocument)) {
+        const saved = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + currentPage.id, {
+          method: 'PUT',
+          body: JSON.stringify({
+            expectedRevision: currentPage.revision,
+            data: nextDocument,
+            changeNote: 'Saved from AVIO Native Website Studio',
+          }),
+        });
+        setPage(saved.page);
+        setPages((current) => current.map((item) => item.id === saved.page.id ? saved.page : item));
+      }
+      setSaveMessage('All changes saved');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const uploadAsset = async (file: File): Promise<AvioAsset> => {
+    const validation = validateAvioAssetFile(file);
+    if (!validation.valid) throw new Error(validation.issues.join(' '));
+    if (!supabase) throw new Error('Your AVIO account connection is unavailable.');
+    if (!site) throw new Error('No website is selected.');
+
+    const prepared = await websiteBuilderRequest<{
+      upload: { storageKey: string; token: string; fileName: string; mimeType: string; sizeBytes: number };
+    }>('/website-builder/sites/' + site.id + '/assets/upload-url', {
+      method: 'POST',
+      body: JSON.stringify({ fileName: file.name, mimeType: file.type, sizeBytes: file.size }),
+    });
+    const { error: uploadError } = await supabase.storage.from('website-assets').uploadToSignedUrl(
+      prepared.upload.storageKey,
+      prepared.upload.token,
+      file,
+      { contentType: file.type, upsert: false },
+    );
+    if (uploadError) throw new Error(uploadError.message || 'The image upload failed.');
+
+    const finalised = await websiteBuilderRequest<{ asset: AvioAsset }>('/website-builder/sites/' + site.id + '/assets', {
+      method: 'POST',
+      body: JSON.stringify({
+        storageKey: prepared.upload.storageKey,
+        fileName: prepared.upload.fileName,
+        mimeType: prepared.upload.mimeType,
+        sizeBytes: prepared.upload.sizeBytes,
+        altText: '',
+      }),
+    });
+    setAssets((current) => [finalised.asset, ...current.filter((item) => item.id !== finalised.asset.id)]);
+    return finalised.asset;
+  };
+
+  const deleteAsset = async (assetId: string) => {
+    if (!site) throw new Error('No website is selected.');
+    await websiteBuilderRequest('/website-builder/sites/' + site.id + '/assets/' + assetId, { method: 'DELETE' });
+    setAssets((current) => current.filter((asset) => asset.id !== assetId));
+  };
+
+  const handleDirtyChange = React.useCallback((dirty: boolean) => {
+    setHasChanges(dirty);
+    setSaveMessage(dirty ? 'Unsaved changes' : 'All changes saved');
+  }, []);
+  const displayPages = pages;
+  const activePageTitle = page?.title ?? 'Home';
+
+  if (loading) return <PortalLoadingScreen />;
+
+  if (!site || !page || !document || !manifest) {
+    return (
+      <section className="avio-native-editor-setup">
+        <div className="avio-native-editor-setup__header">
+          <button type="button" onClick={() => navigate(isAdmin ? '/admin/websites' : '/portal/website/platform')}>← Back to websites</button>
+          <div><strong>AVIO Website Studio</strong><span>Native editor beta</span></div>
+        </div>
+        <div className="avio-native-editor-setup__content">
+          <div className="avio-native-editor-setup__icon">A</div>
+          <h1>Create your website workspace</h1>
+          <p>Start with a clean AVIO-native page. Your existing client website data will not be changed until you save.</p>
+          {errorMessage && <p role="alert">{errorMessage}</p>}
+          {isAdmin && (
+            <label className="avio-native-setup-client-select">Client
+              <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
+                <option value="">Choose a client</option>
+                {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
+              </select>
+            </label>
+          )}
+          <button type="button" onClick={() => void createWebsite()} disabled={saving || (isAdmin && !selectedClientId)}>{saving ? 'Creating…' : 'Create website'}</button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <div className={isAdmin ? 'avio-native-admin-workspace' : undefined}>
+      {isAdmin && (
+        <div className="avio-native-admin-sitebar">
+          <label>Client
+            <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
+              {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
+            </select>
+          </label>
+          <label>Website
+            <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
+              {allSites.filter((item) => item.client_id === selectedClientId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          <button type="button" onClick={() => { setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected client'); }} disabled={saving || hasChanges}>＋ New website</button>
+        </div>
+      )}
+      <AvioNativeEditor
+      key={page.id + ':' + page.title + ':' + page.slug}
+      initialDocument={document}
+      initialSiteManifest={manifest}
+      pageTitle={activePageTitle}
+      siteName={site.name}
+      pages={displayPages}
+      currentPageId={page.id}
+      onSelectPage={(pageId) => void selectPage(pageId)}
+      onCreatePage={createPage}
+      onDeletePage={deletePage}
+      onRenamePage={renamePage}
+      onDuplicatePage={duplicatePage}
+      onSetHomepage={site.manifest_revision !== undefined ? setHomepage : undefined}
+      onMovePage={site.manifest_revision !== undefined ? movePage : undefined}
+      onLoadHistory={loadHistory}
+      onRestoreRevision={restoreHistoryRevision}
+      onExit={() => navigate(isAdmin ? '/admin/websites' : '/portal/website/platform')}
+      onDirtyChange={handleDirtyChange}
+      onSave={saveWorkspace}
+      assets={assets}
+      onUploadAsset={site.manifest_revision !== undefined ? uploadAsset : undefined}
+      onDeleteAsset={site.manifest_revision !== undefined ? deleteAsset : undefined}
+      saving={saving}
+      saveStatus={saving ? 'Saving…' : saveMessage}
+      externalError={errorMessage}
+      />
+    </div>
+  );
+}

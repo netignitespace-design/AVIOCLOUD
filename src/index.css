@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./portal/website-builder/engine/native-editor.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

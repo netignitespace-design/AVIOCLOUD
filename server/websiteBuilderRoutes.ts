@@ -1,5 +1,8 @@
 import type { Router, Request, Response } from 'express';
+import { randomUUID } from 'node:crypto';
 import { getSupabaseAdmin } from './supabase.js';
+import { validateAvioSiteManifest } from '../src/portal/website-builder/engine/site';
+import { AVIO_ASSET_ALLOWED_MIME_TYPES, AVIO_ASSET_MAX_BYTES, hasValidAvioImageSignature, validateAvioAsset } from '../src/portal/website-builder/engine/assets';
 
 type PortalRequest = Request & {
   clientUser?: {
@@ -22,7 +25,7 @@ function fail(res: Response, status: number, error: string) {
 function storageFailure(res: Response, context: string, error: any, fallback: string) {
   const code = error?.code;
   console.error('[WebsiteBuilder] ' + context + ':', error?.message || error);
-  if (code === '42P01' || code === '42883' || code === 'PGRST202' || code === 'PGRST205' || code === '42703') {
+  if (code === '42P01' || code === '42883' || code === 'PGRST202' || code === 'PGRST205' || code === '42703' || code === 'NoSuchBucket') {
     return fail(res, 503, 'Website Studio storage is not installed or is out of date. No changes were saved. Contact AVIO support to complete the database setup.');
   }
   return fail(res, 500, fallback);
@@ -32,6 +35,13 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 function jsonByteLength(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value), 'utf8');
+}
+function containsAssetReference(value: unknown, assetId: string): boolean {
+  if (!value || typeof value !== 'object') return false;
+  if (Array.isArray(value)) return value.some((item) => containsAssetReference(item, assetId));
+  const record = value as Record<string, unknown>;
+  if (record.assetId === assetId) return true;
+  return Object.values(record).some((item) => containsAssetReference(item, assetId));
 }
 function actorId(req: PortalRequest): string | null {
   const id = req.clientUser?.authUserId;
@@ -142,6 +152,230 @@ export function registerWebsiteBuilderRoutes(
     }
   });
 
+  router.put('/website-builder/sites/:siteId/manifest', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const actor = actorId(req);
+      const body = req.body || {};
+      const expectedRevision = body.expectedRevision;
+      const manifest = body.manifest;
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+      if (!Number.isInteger(expectedRevision) || expectedRevision < 0 || !isObject(manifest)) {
+        return fail(res, 400, 'A valid expected revision and site manifest are required.');
+      }
+      if (manifest.siteId !== req.params.siteId) return fail(res, 400, 'The site manifest does not belong to this website.');
+      const validation = validateAvioSiteManifest(manifest);
+      if (!validation.valid) return fail(res, 400, validation.issues.map((item) => item.message).join(' '));
+      if (jsonByteLength(manifest) > 256 * 1024) return fail(res, 413, 'The site manifest exceeds the 256 KB limit.');
+
+      const { data: saved, error } = await supabase.rpc('save_website_site_manifest', {
+        p_site_id: req.params.siteId,
+        p_expected_revision: expectedRevision,
+        p_manifest: manifest,
+        p_change_note: typeof body.changeNote === 'string' ? body.changeNote.slice(0, 240) : 'Updated site design',
+        p_actor_id: actor,
+      });
+      if (error) {
+        if (error.code === '40001') return fail(res, 409, 'This website design was changed in another session. Reload the site before saving again.');
+        if (error.code === '22001') return fail(res, 413, 'The site manifest exceeds the 256 KB limit.');
+        if (error.code === '22023') return fail(res, 400, 'The site manifest is invalid.');
+        throw error;
+      }
+      return res.status(200).json({ success: true, site: saved });
+    } catch (error: any) {
+      return storageFailure(res, 'Save site manifest failed', error, 'Unable to save the website design.');
+    }
+  });
+
+  router.get('/website-builder/sites/:siteId/assets', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const { data: rows, error } = await supabase.from('website_assets')
+        .select('*').eq('site_id', req.params.siteId).order('created_at', { ascending: false }).limit(250);
+      if (error) throw error;
+      const assets = rows || [];
+      if (assets.length === 0) return res.status(200).json({ success: true, assets: [] });
+      // The website-assets bucket is private. Issue short-lived read URLs for
+      // the authenticated editor; never assume public bucket access.
+      const result = await Promise.all(assets.map(async (asset: any) => {
+        const { data: signed, error: signedError } = await supabase.storage
+          .from('website-assets').createSignedUrl(asset.storage_path, 60 * 60);
+        if (signedError) throw signedError;
+        if (!signed?.signedUrl) throw new Error('Unable to create a secure image preview URL.');
+        return {
+          id: asset.id,
+          siteId: asset.site_id,
+          fileName: asset.file_name,
+          mimeType: asset.mime_type,
+          sizeBytes: Number(asset.size_bytes),
+          storageKey: asset.storage_path,
+          url: signed.signedUrl,
+          altText: asset.alt_text || '',
+          createdAt: asset.created_at,
+        };
+      }));
+      return res.status(200).json({ success: true, assets: result });
+    } catch (error: any) {
+      return storageFailure(res, 'List assets failed', error, 'Unable to load website images.');
+    }
+  });
+
+  router.post('/website-builder/sites/:siteId/assets/upload-url', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const body = req.body || {};
+      const mimeType = typeof body.mimeType === 'string' ? body.mimeType : '';
+      const sizeBytes = body.sizeBytes;
+      const fileName = typeof body.fileName === 'string'
+        ? body.fileName.trim().replace(/[\/\\\u0000-\u001f\u007f]/g, '_').slice(0, 255)
+        : '';
+      if (!(AVIO_ASSET_ALLOWED_MIME_TYPES as readonly string[]).includes(mimeType)) return fail(res, 415, 'Use a JPEG, PNG, WebP, AVIF or GIF image.');
+      if (!Number.isInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > AVIO_ASSET_MAX_BYTES) return fail(res, 413, 'Images must be smaller than 20 MB.');
+      if (!fileName) return fail(res, 400, 'A valid filename is required.');
+      const extensionByMime: Record<string, string> = {
+        'image/jpeg': 'jpg',
+        'image/png': 'png',
+        'image/webp': 'webp',
+        'image/avif': 'avif',
+        'image/gif': 'gif',
+      };
+      const storageKey = req.params.siteId + '/' + randomUUID() + '.' + extensionByMime[mimeType];
+      const { data, error } = await supabase.storage.from('website-assets')
+        .createSignedUploadUrl(storageKey, { upsert: false });
+      if (error) throw error;
+      return res.status(200).json({
+        success: true,
+        upload: { storageKey, token: data.token, signedUrl: data.signedUrl, fileName, mimeType, sizeBytes },
+      });
+    } catch (error: any) {
+      return storageFailure(res, 'Create asset upload URL failed', error, 'Unable to prepare the image upload.');
+    }
+  });
+
+  router.post('/website-builder/sites/:siteId/assets', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const actor = actorId(req);
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+      const body = req.body || {};
+      const storageKey = typeof body.storageKey === 'string' ? body.storageKey : '';
+      const fileName = typeof body.fileName === 'string' ? body.fileName.trim().slice(0, 255) : '';
+      const mimeType = typeof body.mimeType === 'string' ? body.mimeType : '';
+      const sizeBytes = body.sizeBytes;
+      const altText = typeof body.altText === 'string' ? body.altText.trim().slice(0, 500) : '';
+      if (!storageKey.startsWith(req.params.siteId + '/') || storageKey.split('/').length !== 2 || storageKey.includes('..')) {
+        return fail(res, 400, 'The uploaded image does not belong to this website.');
+      }
+      if (!(AVIO_ASSET_ALLOWED_MIME_TYPES as readonly string[]).includes(mimeType) || !Number.isInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > AVIO_ASSET_MAX_BYTES || !fileName) {
+        return fail(res, 400, 'The uploaded image metadata is invalid.');
+      }
+      const folder = storageKey.split('/')[0];
+      const objectName = storageKey.split('/')[1];
+      const { data: objects, error: listError } = await supabase.storage.from('website-assets').list(folder, { search: objectName, limit: 10 });
+      if (listError) throw listError;
+      const uploaded = (objects || []).find((item: any) => item.name === objectName);
+      if (!uploaded) return fail(res, 409, 'The image upload has not completed. Try uploading it again.');
+      const metadata = (uploaded.metadata || {}) as Record<string, unknown>;
+      if (metadata.size !== undefined && Number(metadata.size) !== sizeBytes) return fail(res, 400, 'The uploaded image size does not match the upload request.');
+      if (metadata.mimetype && metadata.mimetype !== mimeType) return fail(res, 415, 'The uploaded image format does not match the upload request.');
+
+      // Do not trust browser-provided MIME metadata. Inspect the actual private
+      // object bytes before registering the image in the media library.
+      const { data: uploadedBlob, error: downloadError } = await supabase.storage.from('website-assets').download(storageKey);
+      if (downloadError) throw downloadError;
+      if (!uploadedBlob) return fail(res, 409, 'The uploaded image could not be read. Try uploading it again.');
+      const uploadedBytes = new Uint8Array(await uploadedBlob.arrayBuffer());
+      const rejectUpload = async (status: number, message: string) => {
+        const { error: cleanupError } = await supabase.storage.from('website-assets').remove([storageKey]);
+        if (cleanupError) throw cleanupError;
+        return fail(res, status, message);
+      };
+      if (uploadedBytes.byteLength !== sizeBytes) return await rejectUpload(400, 'The uploaded image size does not match the upload request.');
+      if (!hasValidAvioImageSignature(uploadedBytes, mimeType)) return await rejectUpload(415, 'The uploaded file contents do not match a supported image format.');
+
+      // Asset metadata is durable; the URL is only a short-lived editor
+      // preview. It must never be treated as a public storage URL.
+      const { data: signed, error: signedError } = await supabase.storage
+        .from('website-assets').createSignedUrl(storageKey, 60 * 60);
+      if (signedError) throw signedError;
+      if (!signed?.signedUrl) throw new Error('Unable to create a secure image preview URL.');
+      const assetCandidate = {
+        id: randomUUID(),
+        siteId: req.params.siteId,
+        fileName,
+        mimeType,
+        sizeBytes,
+        storageKey,
+        url: signed.signedUrl,
+        altText,
+      };
+      const validation = validateAvioAsset(assetCandidate);
+      if (!validation.valid) return fail(res, 400, validation.issues.join(' '));
+
+      const { data: inserted, error } = await supabase.from('website_assets').insert({
+        id: assetCandidate.id,
+        site_id: req.params.siteId,
+        storage_path: storageKey,
+        file_name: fileName,
+        mime_type: mimeType,
+        size_bytes: sizeBytes,
+        alt_text: altText,
+        created_by: actor,
+      }).select('*').single();
+      if (error) {
+        await supabase.storage.from('website-assets').remove([storageKey]);
+        throw error;
+      }
+      return res.status(201).json({ success: true, asset: { ...assetCandidate, createdAt: inserted.created_at } });
+    } catch (error: any) {
+      return storageFailure(res, 'Finalise asset upload failed', error, 'Unable to save the uploaded image.');
+    }
+  });
+
+  router.delete('/website-builder/sites/:siteId/assets/:assetId', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId) || !UUID_RE.test(req.params.assetId)) return fail(res, 400, 'Invalid asset identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const { data: asset, error: lookupError } = await supabase.from('website_assets')
+        .select('id,storage_path').eq('id', req.params.assetId).eq('site_id', req.params.siteId).maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!asset) return fail(res, 404, 'Image not found.');
+      const { data: pageRows, error: pagesError } = await supabase.from('website_pages')
+        .select('draft_data,published_data').eq('site_id', req.params.siteId);
+      if (pagesError) throw pagesError;
+      if ((pageRows || []).some((row: any) => containsAssetReference(row.draft_data, req.params.assetId) || containsAssetReference(row.published_data, req.params.assetId))) {
+        return fail(res, 409, 'This image is still used by a website page. Replace it before deleting.');
+      }
+      const { data: siteRow, error: siteError } = await supabase.from('website_sites')
+        .select('manifest').eq('id', req.params.siteId).maybeSingle();
+      if (siteError) throw siteError;
+      if (containsAssetReference(siteRow?.manifest, req.params.assetId)) {
+        return fail(res, 409, 'This image is still used by a global website part. Replace it before deleting.');
+      }
+      const { error: removeError } = await supabase.storage.from('website-assets').remove([asset.storage_path]);
+      if (removeError) throw removeError;
+      const { error } = await supabase.from('website_assets').delete().eq('id', req.params.assetId).eq('site_id', req.params.siteId);
+      if (error) throw error;
+      return res.status(200).json({ success: true });
+    } catch (error: any) {
+      return storageFailure(res, 'Delete asset failed', error, 'Unable to delete the image.');
+    }
+  });
+
   router.get('/website-builder/sites/:siteId/pages', ...authenticated, async (req: PortalRequest, res: Response) => {
     try {
       if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
@@ -240,6 +474,201 @@ export function registerWebsiteBuilderRoutes(
       return res.status(200).json({ success: true, page: saved });
     } catch (error: any) {
       return storageFailure(res, 'Save page failed', error, 'Unable to save the page.');
+    }
+  });
+
+  router.patch('/website-builder/pages/:pageId/metadata', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      const { data: page, error: pageError } = await supabase.from('website_pages')
+        .select('id, site_id, title, slug, sort_order, is_homepage')
+        .eq('id', req.params.pageId).maybeSingle();
+      if (pageError) throw pageError;
+      if (!page) return fail(res, 404, 'Page not found.');
+      if (!(await canAccessSite(supabase, page.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+
+      const body = req.body || {};
+      const updates: Record<string, any> = {};
+      if (body.title !== undefined) {
+        if (typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > 160) {
+          return fail(res, 400, 'Page title must contain between 1 and 160 characters.');
+        }
+        updates.title = body.title.trim();
+      }
+      if (body.slug !== undefined) {
+        if (typeof body.slug !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(body.slug) || body.slug.length > 120) {
+          return fail(res, 400, 'Page URL must use lowercase letters, numbers and single hyphens.');
+        }
+        updates.slug = body.slug;
+      }
+      if (body.sortOrder !== undefined) {
+        if (!Number.isInteger(body.sortOrder) || body.sortOrder < 0 || body.sortOrder > 1000) {
+          return fail(res, 400, 'Page order is invalid.');
+        }
+        updates.sort_order = body.sortOrder;
+      }
+      if (Object.keys(updates).length === 0) return fail(res, 400, 'No page settings were supplied.');
+      const actor = actorId(req);
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+      updates.updated_by = actor;
+      updates.updated_at = new Date().toISOString();
+
+      const { data: saved, error } = await supabase.from('website_pages')
+        .update(updates).eq('id', req.params.pageId).select('*').single();
+      if (error?.code === '23505') return fail(res, 409, 'Another page already uses this URL.');
+      if (error) throw error;
+      return res.status(200).json({ success: true, page: saved });
+    } catch (error: any) {
+      return storageFailure(res, 'Update page settings failed', error, 'Unable to update page settings.');
+    }
+  });
+
+  router.post('/website-builder/pages/:pageId/duplicate', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      const { data: source, error: sourceError } = await supabase.from('website_pages')
+        .select('*').eq('id', req.params.pageId).maybeSingle();
+      if (sourceError) throw sourceError;
+      if (!source) return fail(res, 404, 'Page not found.');
+      if (!(await canAccessSite(supabase, source.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+      const actor = actorId(req);
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+
+      const body = req.body || {};
+      const title = typeof body.title === 'string' && body.title.trim()
+        ? body.title.trim().slice(0, 160)
+        : (source.title + ' copy').slice(0, 160);
+      const baseSlug = typeof body.slug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(body.slug)
+        ? body.slug
+        : (source.slug + '-copy').slice(0, 120);
+      const { count, error: countError } = await supabase.from('website_pages')
+        .select('id', { count: 'exact', head: true }).eq('site_id', source.site_id);
+      if (countError) throw countError;
+      let slug = baseSlug;
+      let suffix = 2;
+      let availableSlug = false;
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const { data: collision, error: collisionError } = await supabase.from('website_pages')
+          .select('id').eq('site_id', source.site_id).eq('slug', slug).maybeSingle();
+        if (collisionError) throw collisionError;
+        if (!collision) {
+          availableSlug = true;
+          break;
+        }
+        slug = baseSlug.slice(0, Math.max(1, 110 - String(suffix).length)) + '-' + suffix++;
+      }
+      if (!availableSlug) return fail(res, 409, 'A unique URL could not be generated for the duplicate page.');
+
+      const { data: duplicate, error: insertError } = await supabase.from('website_pages')
+        .insert({
+          site_id: source.site_id,
+          slug,
+          title,
+          is_homepage: false,
+          sort_order: (count ?? 0),
+          draft_data: source.draft_data,
+          seo: source.seo ?? {},
+          created_by: actor,
+          updated_by: actor,
+        })
+        .select('*').single();
+      if (insertError) throw insertError;
+
+      const { error: revisionError } = await supabase.from('website_page_revisions')
+        .insert({
+          page_id: duplicate.id,
+          revision: 1,
+          data: duplicate.draft_data,
+          change_note: 'Duplicated from ' + source.title,
+          created_by: actor,
+        });
+      if (revisionError) {
+        await supabase.from('website_pages').delete().eq('id', duplicate.id);
+        throw revisionError;
+      }
+      return res.status(201).json({ success: true, page: duplicate });
+    } catch (error: any) {
+      return storageFailure(res, 'Duplicate page failed', error, 'Unable to duplicate this page.');
+    }
+  });
+
+  router.post('/website-builder/pages/:pageId/homepage', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      const { data: page, error: pageError } = await supabase.from('website_pages')
+        .select('id, site_id').eq('id', req.params.pageId).maybeSingle();
+      if (pageError) throw pageError;
+      if (!page) return fail(res, 404, 'Page not found.');
+      if (!(await canAccessSite(supabase, page.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+      const actor = actorId(req);
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+      const { data, error } = await supabase.rpc('set_website_homepage', {
+        p_site_id: page.site_id,
+        p_page_id: page.id,
+        p_actor_id: actor,
+      });
+      if (error?.code === '42883' || error?.code === 'PGRST202') {
+        return fail(res, 503, 'Homepage management requires the approved Website Builder schema extension.');
+      }
+      if (error) throw error;
+      return res.status(200).json({ success: true, page: data });
+    } catch (error: any) {
+      return storageFailure(res, 'Set homepage failed', error, 'Unable to change the homepage.');
+    }
+  });
+
+  router.post('/website-builder/sites/:siteId/pages/reorder', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid website identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const pageIds = req.body?.pageIds;
+      if (!Array.isArray(pageIds) || pageIds.length < 1 || pageIds.length > 100 || pageIds.some((id: unknown) => typeof id !== 'string' || !UUID_RE.test(id))) {
+        return fail(res, 400, 'A valid ordered list of page IDs is required.');
+      }
+      const actor = actorId(req);
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+      const { data, error } = await supabase.rpc('reorder_website_pages', {
+        p_site_id: req.params.siteId,
+        p_page_ids: pageIds,
+        p_actor_id: actor,
+      });
+      if (error?.code === '42883' || error?.code === 'PGRST202') {
+        return fail(res, 503, 'Page ordering requires the approved Website Builder schema extension.');
+      }
+      if (error) throw error;
+      return res.status(200).json({ success: true, pages: data || [] });
+    } catch (error: any) {
+      return storageFailure(res, 'Reorder pages failed', error, 'Unable to reorder website pages.');
+    }
+  });
+
+  router.delete('/website-builder/pages/:pageId', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      const { data: page, error: pageError } = await supabase.from('website_pages')
+        .select('id, site_id, is_homepage').eq('id', req.params.pageId).maybeSingle();
+      if (pageError) throw pageError;
+      if (!page) return fail(res, 404, 'Page not found.');
+      if (!(await canAccessSite(supabase, page.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+      if (page.is_homepage) return fail(res, 409, 'The homepage cannot be deleted. Set another page as the homepage first.');
+      const { count, error: countError } = await supabase.from('website_pages').select('id', { count: 'exact', head: true }).eq('site_id', page.site_id);
+      if (countError) throw countError;
+      if ((count ?? 0) <= 1) return fail(res, 409, 'A website must keep at least one page.');
+      const { error } = await supabase.from('website_pages').delete().eq('id', req.params.pageId);
+      if (error) throw error;
+      return res.status(200).json({ success: true, deletedPageId: req.params.pageId });
+    } catch (error: any) {
+      return storageFailure(res, 'Delete page failed', error, 'Unable to delete the page.');
     }
   });
 

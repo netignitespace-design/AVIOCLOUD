@@ -344,6 +344,14 @@ export function AdminWebsites() {
           <Button
             variant="secondary"
             size="md"
+            leftIcon={<Layers className="w-3.5 h-3.5" />}
+            onClick={() => navigate('/admin/website-studio')}
+          >
+            Website Studio
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
             leftIcon={<Tags className="w-3.5 h-3.5" />}
             onClick={() => navigate('/admin/pricing')}
           >

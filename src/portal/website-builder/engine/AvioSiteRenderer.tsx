@@ -1,0 +1,30 @@
+"use client";
+
+import React from 'react';
+import { AvioPageRenderer, type AvioPageRendererProps } from './AvioPageRenderer';
+import { composeAvioPageWithGlobalParts } from './site';
+import type { AvioPageDocument, AvioSiteManifest } from './types';
+
+export type AvioSiteRendererProps = Omit<AvioPageRendererProps, 'document'> & {
+  page: AvioPageDocument;
+  site: AvioSiteManifest;
+};
+
+export function AvioSiteRenderer({ page, site, ...rendererProps }: AvioSiteRendererProps) {
+  const composedDocument = React.useMemo(
+    () => composeAvioPageWithGlobalParts(page, site),
+    [page, site],
+  );
+  const isGlobalNode = (nodeId: string) => nodeId.startsWith('global_');
+  return (
+    <AvioPageRenderer
+      document={composedDocument}
+      theme={site.theme}
+      {...rendererProps}
+      onSelectNode={(nodeId) => { if (!isGlobalNode(nodeId)) rendererProps.onSelectNode?.(nodeId); }}
+      onInlineEdit={(nodeId, property, value) => { if (!isGlobalNode(nodeId)) rendererProps.onInlineEdit?.(nodeId, property, value); }}
+      onMoveNode={(sourceId, targetId, position) => { if (!isGlobalNode(sourceId) && !isGlobalNode(targetId)) rendererProps.onMoveNode?.(sourceId, targetId, position); }}
+      onInsertComponent={(type, targetId, position) => { if (!isGlobalNode(targetId)) rendererProps.onInsertComponent?.(type, targetId, position); }}
+    />
+  );
+}
