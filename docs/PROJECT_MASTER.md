@@ -2398,8 +2398,8 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 **Architecture baseline:** [Native Builder Roadmap](avio-native-builder-engine-roadmap.md)  
 **Implementation PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/86  
 **Implementation branch:** `feat/avio-native-builder-engine-foundation`  
-**Current source head at this update:** `a6b4a6c8b80a71ec827e7b73c5289b4b7dc9f330`  
-**Latest source CI:** #772 is validating this exact head; prior exact-head CI #759 passed all stages.  
+**Current source head at this update:** `8f3496cee0eda2858c0643d359aee648deff0168`  
+**Latest source CI:** #783 is validating this exact head; CI #781 passed all stages on the preceding native revision-history implementation.  
 **Documentation checkpoint:** `a15ee4e4bcbea551982597c26e5d12000098ae67`; CI #754 passed on that documentation-updated revision.  
 **PR status:** Open, draft; not merged.
 
@@ -2438,6 +2438,10 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 13. Added browser acceptance coverage for the new component-specific inspector controls.
 14. Added tablet/mobile workspace drawers: tool panels open from the compact rail, canvas selection opens the inspector, and a toolbar toggle controls inspector visibility.
 15. Added Video and Map to the Add library. Empty embed placeholders are permitted, while non-empty URLs remain restricted to secure YouTube/Vimeo and Google Maps embed hosts.
+16. Added native page History panel backed by the existing revisions API, including refresh, revision notes/timestamps and restore confirmation.
+17. Connected native restore to the server restore endpoint; restoring a version creates a new revision and leaves later history intact.
+18. Added browser acceptance for native revision listing and restoring version 1. CI #781 passed TypeScript, regression, browser smoke tests and production build on the history implementation.
+19. Added a stale-write browser scenario that forces a 409 revision conflict and verifies the user's unsaved edits remain in the editor; CI #783 is validating it.
 
 ### CI and validation status
 
@@ -2450,7 +2454,9 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 - **CI run #759 passed all stages on exact source head `85534ce7edf5dd25aa0868f9c0901f00ddca61bc`** after the private-asset signed URL change: TypeScript, full regression suite, browser smoke tests and production build.
 - CI #761 failed only in browser smoke tests because two new native-lab tests did not initialise the required authenticated test mocks; TypeScript and regression tests passed. The test setup was corrected before CI #770.
 - CI #770 is validating the responsive workspace drawers, mobile inspector access and component-specific inspector browser coverage on the corrected test setup.
-- CI #772 is validating addable Video/Map placeholders with restricted embed URL validation and the new browser coverage.
+- CI #772 failed only because the mobile inspector close-control fix had not yet landed; the corrected close-control implementation passed CI #777.
+- **CI #781 passed all stages** on the native revision-history implementation: TypeScript, full regression suite, browser smoke tests and production build.
+- CI #783 is validating a new native stale-write test that confirms HTTP 409 conflicts do not discard unsaved editor changes.
 - The encrypted-backup workflow's validation-only job passed on the preceding branch update; the encrypted backup/isolated restore job was **skipped**. No backup or restore point was created. Backups remain paused under owner instruction.
 - No authenticated customer browser session, production data migration, production Storage change, customer repository provisioning, Cloudflare deployment, domain/DNS change, customer email, payment, secret or Vercel setting change was performed.
 
