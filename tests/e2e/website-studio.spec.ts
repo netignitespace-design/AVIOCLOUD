@@ -462,7 +462,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Delete page About' }).click();
   await expect(page.locator('.avio-native-page-list')).not.toContainText('About');
 
-  await page.getByRole('button', { name: 'Templates' }).click();
+  await page.getByRole('button', { name: 'Templates', exact: true }).click();
   await page.getByRole('button', { name: 'Headers' }).click();
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Add' }).click();
   await expect(page.locator('.avio-native-global-part-card')).toContainText('Active site-wide header');
