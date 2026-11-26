@@ -1,4 +1,4 @@
-import React, { type CSSProperties, type ReactNode } from 'react';
+import React, { type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { validateAvioPageDocument } from './document';
 import { avioComponentRegistry } from './registry';
@@ -114,7 +114,7 @@ function responsiveDefaults(node: AvioNode, breakpoint: 'tablet' | 'mobile'): Av
   return {};
 }
 
-function collectCss(document: AvioPageDocument, classes: Map<string, string>) {
+function collectCss(document: AvioPageDocument, classes: Map<string, string>, scope: string) {
   const baseRules: string[] = [];
   const tabletRules: string[] = [];
   const mobileRules: string[] = [];
@@ -122,7 +122,7 @@ function collectCss(document: AvioPageDocument, classes: Map<string, string>) {
   for (const node of Object.values(document.nodes)) {
     const className = classes.get(node.id);
     if (!className) continue;
-    const selector = '.' + className;
+    const selector = '.' + scope + ' .' + className;
     const base = { ...propStyles(node), ...(node.styles.base || {}) };
     const tablet = { ...responsiveDefaults(node, 'tablet'), ...(node.styles.tablet || {}) };
     const mobile = { ...responsiveDefaults(node, 'mobile'), ...(node.styles.mobile || {}) };
@@ -138,17 +138,17 @@ function collectCss(document: AvioPageDocument, classes: Map<string, string>) {
   }
 
   return [
-    '.avio-page,.avio-page *{box-sizing:border-box}',
-    '.avio-page{width:100%;min-height:100%;margin:0 auto}',
-    '.avio-page img{display:block;max-width:100%;height:auto}',
-    '.avio-page figure{margin:0}',
-    '.avio-page a{color:inherit}',
-    '.avio-page .avio-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;cursor:pointer}',
-    '.avio-page .avio-button--primary{background:#172438;color:#fff;padding:12px 20px;border-radius:8px}',
-    '.avio-page .avio-button--secondary{background:#eef2f7;color:#172438;padding:12px 20px;border-radius:8px}',
-    '.avio-page .avio-button--outline{border:1px solid currentColor;padding:11px 19px;border-radius:8px}',
-    '.avio-page .avio-button--text{padding:8px 0}',
-    '.avio-page .avio-image-placeholder{display:grid;min-height:180px;place-items:center;background:#f1f4f8;color:#7b8798;font:12px sans-serif}',
+    '.' + scope + ',.' + scope + ' *{box-sizing:border-box}',
+    '.' + scope + ' .avio-page{width:100%;min-height:100%;margin:0 auto}',
+    '.' + scope + ' .avio-page img{display:block;max-width:100%;height:auto}',
+    '.' + scope + ' .avio-page figure{margin:0}',
+    '.' + scope + ' .avio-page a{color:inherit}',
+    '.' + scope + ' .avio-page .avio-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;cursor:pointer}',
+    '.' + scope + ' .avio-page .avio-button--primary{background:#172438;color:#fff;padding:12px 20px;border-radius:8px}',
+    '.' + scope + ' .avio-page .avio-button--secondary{background:#eef2f7;color:#172438;padding:12px 20px;border-radius:8px}',
+    '.' + scope + ' .avio-page .avio-button--outline{border:1px solid currentColor;padding:11px 19px;border-radius:8px}',
+    '.' + scope + ' .avio-page .avio-button--text{padding:8px 0}',
+    '.' + scope + ' .avio-page .avio-image-placeholder{display:grid;min-height:180px;place-items:center;background:#f1f4f8;color:#7b8798;font:12px sans-serif}',
     ...baseRules,
     '@media(max-width:1024px){' + tabletRules.join('') + '}',
     '@media(max-width:640px){' + mobileRules.join('') + '}',
@@ -235,7 +235,7 @@ export function AvioPageRenderer({ document, mode = 'published', className }: Av
   const markup = renderNode(document.nodes[document.rootNodeId], context);
   return (
     <div className={['avio-render-surface', scope, className].filter(Boolean).join(' ')} data-avio-render-mode={mode}>
-      <style>{collectCss(document, classes)}</style>
+      <style>{collectCss(document, classes, scope)}</style>
       <div className="avio-page">{markup}</div>
     </div>
   );
