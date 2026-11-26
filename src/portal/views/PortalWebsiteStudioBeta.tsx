@@ -36,7 +36,7 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
 
   // Puck's history API changes appState.data without consistently emitting onChange.
   // Sync the save snapshot without feeding the data back through Puck's controlled
-  // prop (which can reset the redo stack). The Preview itself is keyed by history index.
+  // prop. Keep Puck and its Preview mounted so the internal undo/redo stack is preserved.
   React.useEffect(() => {
     if (historyIndex === previousHistoryIndex.current) return;
     previousHistoryIndex.current = historyIndex;
@@ -178,7 +178,7 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
         </div>
         <div className={`avio-preview-stage avio-preview-${viewport}`}>
           <div className="avio-preview-frame" style={{ width: viewport === 'desktop' ? `calc(100% / ${zoom})` : viewport === 'tablet' ? '768px' : '390px', maxWidth: viewport === 'desktop' ? '100%' : 'none', zoom }}>
-            <Puck.Preview key={history.index} />
+            <Puck.Preview />
           </div>
         </div>
       </main>
