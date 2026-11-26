@@ -15,7 +15,7 @@ const STYLE_PROPERTIES = new Set<AvioStyleProperty>([
   'margin', 'marginBlock', 'marginInline', 'padding', 'paddingBlock', 'paddingInline',
   'gap', 'rowGap', 'columnGap', 'gridTemplateColumns', 'flexDirection', 'flexWrap',
   'alignItems', 'justifyContent', 'background', 'backgroundColor', 'color', 'fontFamily',
-  'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'textAlign', 'border',
+  'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'textAlign', 'border', 'borderTop', 'borderBottom', 'borderLeft', 'borderRight',
   'borderRadius', 'boxShadow', 'overflow', 'aspectRatio', 'objectFit', 'visibility',
 ]);
 
