@@ -203,3 +203,30 @@ assert.equal(batchUndone.document.nodes['heading-1'].props.text, 'Build a better
 assert.equal(batchUndone.document.nodes['heading-1'].styles.tablet, undefined);
 
 console.log('AVIO native command and history checks passed.');
+
+
+const optionalPropResult = applyAvioCommand(commandDocument, {
+  type: 'set-prop', nodeId: 'heading-1', path: ['propsMeta', 'trackingId'], value: 'hero-heading',
+});
+assert.equal(optionalPropResult.document.nodes['heading-1'].props.propsMeta && (optionalPropResult.document.nodes['heading-1'].props.propsMeta as Record<string, unknown>).trackingId, 'hero-heading');
+const optionalPropUndone = applyAvioCommand(optionalPropResult.document, optionalPropResult.inverse);
+assert.equal(optionalPropUndone.document.nodes['heading-1'].props.propsMeta, undefined);
+
+const metadataResult = applyAvioCommand(commandDocument, {
+  type: 'set-meta', nodeId: 'heading-1', patch: { label: 'Hero title', locked: true },
+});
+assert.equal(metadataResult.document.nodes['heading-1'].meta?.locked, true);
+const metadataUndone = applyAvioCommand(metadataResult.document, metadataResult.inverse);
+assert.equal(metadataUndone.document.nodes['heading-1'].meta?.label, undefined);
+assert.equal(metadataUndone.document.nodes['heading-1'].meta?.locked, undefined);
+
+let historyTime = 1000;
+const timedHistory = new AvioDocumentHistory(commandDocument, { now: () => historyTime, mergeWindowMs: 500 });
+timedHistory.execute({ type: 'set-prop', nodeId: 'heading-1', path: ['text'], value: 'Edit one' }, { mergeKey: 'heading-text' });
+historyTime += 800;
+timedHistory.execute({ type: 'set-prop', nodeId: 'heading-1', path: ['text'], value: 'Edit two' }, { mergeKey: 'heading-text' });
+assert.equal(timedHistory.getState().undoStack.length, 2, 'Edits outside the coalescing window must remain separate undo steps.');
+timedHistory.undo();
+assert.equal(timedHistory.getState().document.nodes['heading-1'].props.text, 'Edit one');
+
+console.log('AVIO native property metadata and history-window checks passed.');
