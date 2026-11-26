@@ -286,7 +286,7 @@ export function AvioNativeEditor({
   React.useEffect(() => {
     const handleKeys = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      const typing = target?.matches('input, textarea, select, [contenteditable="true"]');
+      const typing = Boolean(target?.matches('input, textarea, select') || target?.isContentEditable);
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z' && !typing) {
         event.preventDefault();
         if (event.shiftKey) redo();
