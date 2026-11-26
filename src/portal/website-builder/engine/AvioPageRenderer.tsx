@@ -214,8 +214,9 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const links = linkListProp(node, 'links');
       const brandUrl = safeUrl(node.props.logoUrl) ?? '/';
       const style = { ...baseStyle(node), backgroundColor: stringProp(node, 'background', '#ffffff'), color: stringProp(node, 'textColor', '#172438') };
+      const layout = stringProp(node, 'layout', 'split');
       return (
-        <header {...common} className="avio-native-navigation" style={style}>
+        <header {...common} className={`avio-native-navigation avio-native-navigation--${layout}`} style={style}>
           <a className="avio-native-navigation__brand" href={brandUrl}>{editing?.nodeId === node.id && editing.property === 'brand' ? <input autoFocus className="avio-native-inline-editor" value={editing.value} onChange={(event) => onInlineEditChange?.(event.target.value)} onBlur={() => onInlineEditCommit?.()} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onInlineEditCancel?.(); } else if (event.key === 'Enter') { event.preventDefault(); onInlineEditCommit?.(); } }} aria-label="Edit brand name" /> : stringProp(node, 'brand', 'Your brand')}</a>
           <nav aria-label="Main navigation">
             {links.map((link, index) => {
@@ -232,8 +233,9 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     case 'Footer': {
       const links = linkListProp(node, 'links');
       const style = { ...baseStyle(node), backgroundColor: stringProp(node, 'background', '#101827'), color: stringProp(node, 'textColor', '#ffffff') };
+      const layout = stringProp(node, 'layout', 'columns');
       return (
-        <footer {...common} className="avio-native-footer" style={style}>
+        <footer {...common} className={`avio-native-footer avio-native-footer--${layout}`} style={style}>
           <div className="avio-native-footer__brand">
             <strong>{editing?.nodeId === node.id && editing.property === 'brand' ? <input autoFocus className="avio-native-inline-editor" value={editing.value} onChange={(event) => onInlineEditChange?.(event.target.value)} onBlur={() => onInlineEditCommit?.()} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onInlineEditCancel?.(); } else if (event.key === 'Enter') { event.preventDefault(); onInlineEditCommit?.(); } }} aria-label="Edit brand name" /> : stringProp(node, 'brand', 'Your brand')}</strong>
             {stringProp(node, 'description') && <p>{stringProp(node, 'description')}</p>}
