@@ -353,7 +353,7 @@ const componentCoverageMarkup = renderToStaticMarkup(React.createElement(AvioPag
 }));
 assert.ok(componentCoverageMarkup.includes('role="progressbar"'));
 assert.ok(componentCoverageMarkup.includes('youtube'));
-assert.ok(componentCoverageMarkup.includes('maps.google.com'));
+assert.ok(componentCoverageMarkup.includes('www.google.com'));
 assert.equal(componentCoverageMarkup.includes('This element is not yet supported'), false);
 
 const unsafeLinkDocument = {
