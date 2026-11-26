@@ -4,7 +4,8 @@
 **Status:** Proposed engineering baseline for owner review  
 **Date:** 26 November 2026  
 **Repository:** `netignitespace-design/AVIOCLOUD`  
-**Baseline:** `main` at `416085de1e23a514c1b9a011512d1ee54b3f1fb3`  
+**Initial inspected baseline:** `main` at `416085de1e23a514c1b9a011512d1ee54b3f1fb3`  
+**Current main after PR #84:** `5c53e7b2811028f4c7446b760c3fa56030db7b8f`  
 **Supersedes:** The Puck-retention direction in `docs/website-builder-architecture-decision.md` for all new builder development  
 **Scope:** AVIO-owned visual editor, document engine, component system, renderer, persistence compatibility and eventual publishing integration
 
@@ -50,7 +51,7 @@ No paid editor service, paid runtime, hosted page-builder platform or paid drag/
 
 ## 2. Verified repository baseline
 
-The following facts were confirmed against the repository tree and source at the baseline SHA.
+The following facts were confirmed against the repository tree and source at the initial inspected baseline, then refreshed against current main after PR #84 merged.
 
 | Area | Existing implementation | Disposition |
 |---|---|---|
