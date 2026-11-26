@@ -151,9 +151,10 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     description: 'An image that references an AVIO asset or approved source.',
     defaultProps: { assetId: '', src: '', alt: '' },
     slots: noSlots,
-    validateProps: propsValidator(['alt'], {
+    validateProps: propsValidator([], {
       assetId: isString,
       src: isString,
+      alt: isString,
       caption: isString,
       fit: (value) => isOneOf(value, ['cover', 'contain']),
     }),
