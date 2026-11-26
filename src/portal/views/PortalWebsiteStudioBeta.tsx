@@ -284,7 +284,6 @@ export function PortalWebsiteStudioBeta() {
       setPage(result.page);
       const nextData = result.page.draft_data || initialWebsiteData;
       editorDataRef.current = nextData;
-      setEditorInitialHistory(null);
       setEditorData(nextData);
       setHasChanges(false);
       setSaveMessage('All changes saved');
@@ -310,7 +309,6 @@ export function PortalWebsiteStudioBeta() {
       setPage(result.page);
       const nextData = result.page.draft_data || initialWebsiteData;
       editorDataRef.current = nextData;
-      setEditorInitialHistory(null);
       setEditorData(nextData);
       setHasChanges(false);
       setSaveMessage('New page created');
@@ -367,7 +365,6 @@ export function PortalWebsiteStudioBeta() {
       setPage(result.page);
       const nextData = result.page.draft_data || initialWebsiteData;
       editorDataRef.current = nextData;
-      setEditorInitialHistory(null);
       setEditorData(nextData);
       setHasChanges(false);
       setSaveMessage('Restored version ' + revision);
