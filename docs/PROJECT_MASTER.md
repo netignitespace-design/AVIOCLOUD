@@ -2398,9 +2398,9 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 **Architecture baseline:** [Native Builder Roadmap](avio-native-builder-engine-roadmap.md)  
 **Implementation PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/86  
 **Implementation branch:** `feat/avio-native-builder-engine-foundation`  
-**Current source head at this update:** `b8e624da312f139476416dc3c93ee05ed42f5be4`  
-**Latest source CI:** #798 passed all stages on this exact head.  
-**Documentation checkpoint:** `abc1344bd3db9b220ec0f43f9a0d3bce759fcd1d` (Cloudflare publishing architecture added; docs-only commit).  
+**Current source head at this update:** `7c0bcec4aba897c8de9e113d7e09c3e417e3ff0e`  
+**Latest source CI:** #809 is validating the Cloudflare static-assets publisher and rollback contract. CI #798 passed all stages on the preceding asset-export revision.  
+**Documentation checkpoint:** `315048826bbe27254cf05dcc76a98baa712b3159` (Cloudflare adapter implementation status).  
 **Documentation checkpoint:** `a15ee4e4bcbea551982597c26e5d12000098ae67`; CI #754 passed on that documentation-updated revision.  
 **PR status:** Open, draft; not merged.
 
@@ -2448,6 +2448,8 @@ Implementation branch: feat/portal-sidebar-hover-toggle, based on current main c
 22. Export tests verify binary asset packaging, stable URL resolution, missing-asset failure and MIME-signature mismatch rejection.
 23. Audited the connected Cloudflare account read-only: Free Website plan, active `aviocloud.space` zone, no Workers deployed, and Workers Build minutes limit not reached. No DNS or Cloudflare resources were changed.
 24. Added `docs/avio-cloudflare-publishing-architecture.md` describing private per-client GitHub repositories, Workers Static Assets direct upload, versioned deployments, rollback, domains and release gates.
+25. Implemented `server/cloudflareStaticAssetsPublisher.ts`: Cloudflare asset-session upload, assets-bound Worker versions, explicit 100% deployment, previous-version capture and guarded rollback. It has no live credentials and is not yet wired to a publish route.
+26. Added mocked publisher tests for initial Worker creation, subsequent version uploads, asset reuse, release markers, deployment promotion and rollback. CI #809 is validating this module.
 
 ### CI and validation status
 
