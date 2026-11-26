@@ -5,9 +5,14 @@ const read = (path: string) => readFileSync(path, 'utf8');
 const routes = read('server/websiteBuilderRoutes.ts');
 const migration = read('supabase/migrations/20261125010000_website_builder_core.sql');
 const studio = read('src/portal/views/PortalWebsiteStudioBeta.tsx');
+const puckConfig = read('src/portal/website-builder/websitePuckConfig.tsx');
 
 assert.ok(studio.includes('setPages(pagesResult.pages || [])'),
   'The Pages panel must be hydrated when existing pages are loaded');
+for (const component of ['Navigation', 'Container', 'Columns', 'FooterSection']) {
+  assert.match(puckConfig, new RegExp("components: \\[([^\\]]|\\n)*['\"]" + component + "['\"]"),
+    component + ' must be available in the Page Structure library');
+}
 const saveShortcutEffect = studio.indexOf('const handleSaveShortcut');
 const firstConditionalRender = studio.indexOf('if (loading) return');
 assert.ok(saveShortcutEffect >= 0 && firstConditionalRender > saveShortcutEffect,
