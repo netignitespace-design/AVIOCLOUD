@@ -782,6 +782,42 @@ export function AvioNativeEditor({
     ...(activeBreakpoint === 'mobile' ? (selectedNode.styles.tablet ?? {}) : {}),
     ...(activeBreakpoint !== 'base' ? (selectedNode.styles[activeBreakpoint] ?? {}) : {}),
   } : {};
+
+  const resetStyle = (property: AvioStyleProperty) => {
+    if (!selectedNode || activeBreakpoint === 'base') return;
+    const overrides = { ...(selectedNode.styles[activeBreakpoint] ?? {}) };
+    if (overrides[property] === undefined) return;
+    delete overrides[property];
+    commit({
+      type: 'set-styles',
+      nodeId: selectedNode.id,
+      breakpoint: activeBreakpoint,
+      styles: Object.keys(overrides).length ? overrides : null,
+    }, 'Reset ' + property + ' to inherited');
+  };
+
+  const renderStyleField = (label: string, property: AvioStyleProperty, placeholder = '') => {
+    if (!selectedNode) return null;
+    const overridden = activeBreakpoint !== 'base' && selectedNode.styles[activeBreakpoint]?.[property] !== undefined;
+    const inheritedFrom = activeBreakpoint === 'mobile' && selectedNode.styles.tablet?.[property] !== undefined
+      ? 'Tablet'
+      : 'Desktop';
+    return (
+      <div className="avio-native-style-control" key={property}>
+        <label className="avio-native-field">
+          <span>{label}</span>
+          <input
+            value={String(selectedStyle[property] ?? '')}
+            placeholder={placeholder}
+            onChange={(event) => updateStyle(property, event.target.value)}
+          />
+        </label>
+        {activeBreakpoint !== 'base' && (overridden
+          ? <button type="button" className="avio-native-reset-style" onClick={() => resetStyle(property)} aria-label={'Reset ' + label + ' to inherited'}>Reset</button>
+          : <span className="avio-native-inherited-style">Inherited from {inheritedFrom}</span>)}
+      </div>
+    );
+  };
   const viewportWidth = viewport === 'desktop' ? 1280 : viewport === 'tablet' ? 768 : 390;
 
   return (
@@ -1023,10 +1059,11 @@ export function AvioNativeEditor({
               {selectedNode.type === 'Image' && <><button type="button" className="avio-native-site-part" onClick={() => setActivePanel('assets')}>Choose from media library</button><label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} /></label><label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} /></label></>}
               <div className="avio-native-inspector-section">
                 <h3>Style · {activeBreakpoint === 'base' ? 'Desktop' : activeBreakpoint === 'tablet' ? 'Tablet' : 'Mobile'}</h3>
-                <label className="avio-native-field"><span>Background</span><input value={String(selectedStyle.backgroundColor ?? '')} placeholder="Transparent" onChange={(event) => updateStyle('backgroundColor', event.target.value)} /></label>
-                <label className="avio-native-field"><span>Text colour</span><input value={String(selectedStyle.color ?? '')} placeholder="Inherit" onChange={(event) => updateStyle('color', event.target.value)} /></label>
-                <label className="avio-native-field"><span>Vertical padding</span><input value={String(selectedStyle.paddingBlock ?? '')} placeholder="e.g. 48px" onChange={(event) => updateStyle('paddingBlock', event.target.value)} /></label>
-                <label className="avio-native-field"><span>Font size</span><input value={String(selectedStyle.fontSize ?? '')} placeholder="e.g. 32px" onChange={(event) => updateStyle('fontSize', event.target.value)} /></label>
+                {activeBreakpoint !== 'base' && <p className="avio-native-inherited-help">Unset values inherit from {activeBreakpoint === 'mobile' ? 'tablet, then desktop' : 'desktop'}. Reset removes this breakpoint override.</p>}
+                {renderStyleField('Background', 'backgroundColor', 'Transparent')}
+                {renderStyleField('Text colour', 'color', 'Inherit')}
+                {renderStyleField('Vertical padding', 'paddingBlock', 'e.g. 48px')}
+                {renderStyleField('Font size', 'fontSize', 'e.g. 32px')}
               </div>
               {selectedNode.type === 'Grid' && (
                 <label className="avio-native-field"><span>Grid columns</span><select value={String(selectedNode.props.columns ?? 3)} onChange={(event) => updateProp('columns', Number(event.target.value))}>{[1, 2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>{value} columns</option>)}</select></label>
@@ -1043,16 +1080,16 @@ export function AvioNativeEditor({
               {(selectedNode.type === 'Navigation' || selectedNode.type === 'Footer') && <label className="avio-native-field"><span>Layout</span><select value={String(selectedNode.props.layout ?? (selectedNode.type === 'Navigation' ? 'split' : 'columns'))} onChange={(event) => updateProp('layout', event.target.value)}>{(selectedNode.type === 'Navigation' ? ['split', 'centered', 'minimal', 'pill'] : ['columns', 'minimal', 'split', 'centered']).map((value) => <option key={value} value={value}>{value.charAt(0).toUpperCase() + value.slice(1)}</option>)}</select></label>}
               <details className="avio-native-inspector-advanced">
                 <summary>Advanced layout & styling</summary>
-                <label className="avio-native-field"><span>Width</span><input value={String(selectedStyle.width ?? '')} placeholder="Auto" onChange={(event) => updateStyle('width', event.target.value)} /></label>
-                <label className="avio-native-field"><span>Maximum width</span><input value={String(selectedStyle.maxWidth ?? '')} placeholder="None" onChange={(event) => updateStyle('maxWidth', event.target.value)} /></label>
-                <label className="avio-native-field"><span>Minimum height</span><input value={String(selectedStyle.minHeight ?? '')} placeholder="Auto" onChange={(event) => updateStyle('minHeight', event.target.value)} /></label>
-                <label className="avio-native-field"><span>Horizontal padding</span><input value={String(selectedStyle.paddingInline ?? '')} placeholder="e.g. 24px" onChange={(event) => updateStyle('paddingInline', event.target.value)} /></label>
-                <label className="avio-native-field"><span>Margin</span><input value={String(selectedStyle.margin ?? '')} placeholder="e.g. 0 auto" onChange={(event) => updateStyle('margin', event.target.value)} /></label>
-                <label className="avio-native-field"><span>Gap</span><input value={String(selectedStyle.gap ?? '')} placeholder="e.g. 16px" onChange={(event) => updateStyle('gap', event.target.value)} /></label>
-                <label className="avio-native-field"><span>Border</span><input value={String(selectedStyle.border ?? '')} placeholder="1px solid #e2e8f0" onChange={(event) => updateStyle('border', event.target.value)} /></label>
-                <label className="avio-native-field"><span>Corner radius</span><input value={String(selectedStyle.borderRadius ?? '')} placeholder="e.g. 12px" onChange={(event) => updateStyle('borderRadius', event.target.value)} /></label>
-                <label className="avio-native-field"><span>Font weight</span><input value={String(selectedStyle.fontWeight ?? '')} placeholder="e.g. 600" onChange={(event) => updateStyle('fontWeight', event.target.value)} /></label>
-                <label className="avio-native-field"><span>Line height</span><input value={String(selectedStyle.lineHeight ?? '')} placeholder="e.g. 1.5" onChange={(event) => updateStyle('lineHeight', event.target.value)} /></label>
+                {renderStyleField('Width', 'width', 'Auto')}
+                {renderStyleField('Maximum width', 'maxWidth', 'None')}
+                {renderStyleField('Minimum height', 'minHeight', 'Auto')}
+                {renderStyleField('Horizontal padding', 'paddingInline', 'e.g. 24px')}
+                {renderStyleField('Margin', 'margin', 'e.g. 0 auto')}
+                {renderStyleField('Gap', 'gap', 'e.g. 16px')}
+                {renderStyleField('Border', 'border', '1px solid #e2e8f0')}
+                {renderStyleField('Corner radius', 'borderRadius', 'e.g. 12px')}
+                {renderStyleField('Font weight', 'fontWeight', 'e.g. 600')}
+                {renderStyleField('Line height', 'lineHeight', 'e.g. 1.5')}
                 <label className="avio-native-field"><span>Text alignment</span><select value={String(selectedStyle.textAlign ?? '')} onChange={(event) => updateStyle('textAlign', event.target.value)}><option value="">Inherit</option><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option><option value="justify">Justify</option></select></label>
               </details>
               <label className="avio-native-lock"><input type="checkbox" checked={Boolean(selectedNode.meta?.locked)} onChange={(event) => commit({ type: 'set-meta', nodeId: selectedNode.id, patch: { locked: event.target.checked } }, 'Lock layer')} />Lock element</label>
