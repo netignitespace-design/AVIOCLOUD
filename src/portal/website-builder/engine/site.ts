@@ -1,6 +1,6 @@
-import { validateAvioPageDocument } from './document';
-import { createAvioTemplateSubtree } from './templates';
-import { mergeAvioSiteTheme, validateAvioSiteTheme } from './theme';
+import { validateAvioPageDocument } from './document.js';
+import { createAvioTemplateSubtree } from './templates.js';
+import { mergeAvioSiteTheme, validateAvioSiteTheme } from './theme.js';
 import type {
   AvioGlobalPart,
   AvioGlobalPartKind,
