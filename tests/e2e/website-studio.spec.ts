@@ -305,11 +305,6 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.mouse.move(startX + 8, startY + 4, { steps: 4 });
     await page.mouse.move(endX, endY, { steps: 28 });
     await page.mouse.up();
-    const previewBodyAfterDrop = page.frameLocator('#avio-website-preview iframe').locator('body');
-    const previewTextAfterDrop = await previewBodyAfterDrop.innerText();
-    const outlineTextAfterDrop = await page.locator('.avio-outline').innerText().catch(() => 'outline unavailable');
-    const layerIdsAfterDrop = await page.locator('.avio-outline li[data-puck-layer-tree-id]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-puck-layer-tree-id')));
-    console.log('Website Studio post-drop diagnostic', { previewTextAfterDrop, outlineTextAfterDrop, layerIdsAfterDrop });
     await expect(page.frameLocator('#avio-website-preview iframe').getByText('Your heading goes here', { exact: true })).toBeVisible();
     const inlineHeading = page.frameLocator('#avio-website-preview iframe').getByText('Your heading goes here', { exact: true });
     await inlineHeading.hover();
