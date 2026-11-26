@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import '../website-builder/engine/native-editor.css';
 import { AvioNativeEditor } from '../website-builder/engine/AvioNativeEditor';
 import { importLegacyPuckPage } from '../website-builder/engine/legacyImport';
 
