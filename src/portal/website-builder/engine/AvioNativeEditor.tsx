@@ -306,6 +306,7 @@ export function AvioNativeEditor({
       }
       if (event.key === 'Escape') {
         if (inlineEditRef.current) cancelInlineEdit();
+        else if (globalPartEditingKind) finishGlobalPartEdit();
         else setSelectedId(document.rootNodeId);
       }
     };
@@ -687,7 +688,7 @@ export function AvioNativeEditor({
     <section className="avio-native-editor" aria-label="AVIO Native Website Builder">
       <header className="avio-native-topbar">
         <div className="avio-native-brand">
-          {onExit && <button type="button" className="avio-native-exit" onClick={onExit} aria-label="Exit Website Studio" title="Exit Website Studio">←</button>}
+          {onExit && <button type="button" className="avio-native-exit" onClick={onExit} disabled={Boolean(globalPartEditingKind)} aria-label="Exit Website Studio" title="Exit Website Studio">←</button>}
           <span className="avio-native-mark">A</span>
           <div><strong>AVIO Website Studio</strong><small>{siteName} / {globalPartEditingKind ? 'Editing global ' + globalPartEditingKind : pageTitle}</small></div>
         </div>
