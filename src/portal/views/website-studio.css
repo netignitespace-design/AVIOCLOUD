@@ -351,6 +351,41 @@
 .avio-puck-list [role="button"]:active { cursor: grabbing; }
 .avio-puck-list [role="button"]:focus-visible { outline: 2px solid #f15a24; outline-offset: 2px; }
 .avio-puck-list [role="button"]:hover { border-color: #f2c7b6; }
+.avio-puck-list [data-testid^="drawer-item:"] {
+  min-height: 42px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #fff;
+  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+.avio-puck-list [data-testid^="drawer-item:"]:hover {
+  border-color: #f2c7b6;
+  background: #fff8f4;
+  box-shadow: 0 2px 8px rgba(31, 45, 65, .05);
+}
+.avio-drag-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 11px;
+  border: 1px solid #f2e2da;
+  border-radius: 9px;
+  background: #fffaf7;
+}
+.avio-drag-hint__icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  place-items: center;
+  border-radius: 7px;
+  background: #fff0e9;
+  color: #e65a25;
+}
+.avio-drag-hint__icon svg { width: 15px; height: 15px; }
+.avio-drag-hint strong { display: block; margin: 1px 0 3px; color: #34445a; font-size: 10px; font-weight: 750; }
+.avio-drag-hint p { margin: 0; color: #7f8b9a; font-size: 10px; line-height: 1.5; }
 .avio-outline { margin: 0 -6px; }
 
 .avio-canvas-column {
