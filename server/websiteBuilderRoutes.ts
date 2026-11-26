@@ -477,6 +477,174 @@ export function registerWebsiteBuilderRoutes(
     }
   });
 
+  router.patch('/website-builder/pages/:pageId/metadata', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      const { data: page, error: pageError } = await supabase.from('website_pages')
+        .select('id, site_id, title, slug, sort_order, is_homepage')
+        .eq('id', req.params.pageId).maybeSingle();
+      if (pageError) throw pageError;
+      if (!page) return fail(res, 404, 'Page not found.');
+      if (!(await canAccessSite(supabase, page.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+
+      const body = req.body || {};
+      const updates: Record<string, unknown> = {};
+      if (body.title !== undefined) {
+        if (typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > 160) {
+          return fail(res, 400, 'Page title must contain between 1 and 160 characters.');
+        }
+        updates.title = body.title.trim();
+      }
+      if (body.slug !== undefined) {
+        if (typeof body.slug !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(body.slug) || body.slug.length > 120) {
+          return fail(res, 400, 'Page URL must use lowercase letters, numbers and single hyphens.');
+        }
+        updates.slug = body.slug;
+      }
+      if (body.sortOrder !== undefined) {
+        if (!Number.isInteger(body.sortOrder) || body.sortOrder < 0 || body.sortOrder > 1000) {
+          return fail(res, 400, 'Page order is invalid.');
+        }
+        updates.sort_order = body.sortOrder;
+      }
+      if (Object.keys(updates).length === 0) return fail(res, 400, 'No page settings were supplied.');
+      const actor = actorId(req);
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+      updates.updated_by = actor;
+      updates.updated_at = new Date().toISOString();
+
+      const { data: saved, error } = await supabase.from('website_pages')
+        .update(updates).eq('id', req.params.pageId).select('*').single();
+      if (error?.code === '23505') return fail(res, 409, 'Another page already uses this URL.');
+      if (error) throw error;
+      return res.status(200).json({ success: true, page: saved });
+    } catch (error: any) {
+      return storageFailure(res, 'Update page settings failed', error, 'Unable to update page settings.');
+    }
+  });
+
+  router.post('/website-builder/pages/:pageId/duplicate', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      const { data: source, error: sourceError } = await supabase.from('website_pages')
+        .select('*').eq('id', req.params.pageId).maybeSingle();
+      if (sourceError) throw sourceError;
+      if (!source) return fail(res, 404, 'Page not found.');
+      if (!(await canAccessSite(supabase, source.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+      const actor = actorId(req);
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+
+      const body = req.body || {};
+      const title = typeof body.title === 'string' && body.title.trim()
+        ? body.title.trim().slice(0, 160)
+        : (source.title + ' copy').slice(0, 160);
+      const baseSlug = typeof body.slug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(body.slug)
+        ? body.slug
+        : (source.slug + '-copy').slice(0, 120);
+      const { count, error: countError } = await supabase.from('website_pages')
+        .select('id', { count: 'exact', head: true }).eq('site_id', source.site_id);
+      if (countError) throw countError;
+      let slug = baseSlug;
+      let suffix = 2;
+      while (true) {
+        const { data: collision, error: collisionError } = await supabase.from('website_pages')
+          .select('id').eq('site_id', source.site_id).eq('slug', slug).maybeSingle();
+        if (collisionError) throw collisionError;
+        if (!collision) break;
+        slug = (baseSlug.slice(0, Math.max(1, 110 - String(suffix).length)) + '-' + suffix++);
+      }
+
+      const { data: duplicate, error: insertError } = await supabase.from('website_pages')
+        .insert({
+          site_id: source.site_id,
+          slug,
+          title,
+          is_homepage: false,
+          sort_order: (count ?? 0),
+          draft_data: source.draft_data,
+          seo: source.seo ?? {},
+          created_by: actor,
+          updated_by: actor,
+        })
+        .select('*').single();
+      if (insertError) throw insertError;
+
+      const { error: revisionError } = await supabase.from('website_page_revisions')
+        .insert({
+          page_id: duplicate.id,
+          revision: 1,
+          data: duplicate.draft_data,
+          change_note: 'Duplicated from ' + source.title,
+          created_by: actor,
+        });
+      if (revisionError) {
+        await supabase.from('website_pages').delete().eq('id', duplicate.id);
+        throw revisionError;
+      }
+      return res.status(201).json({ success: true, page: duplicate });
+    } catch (error: any) {
+      return storageFailure(res, 'Duplicate page failed', error, 'Unable to duplicate this page.');
+    }
+  });
+
+  router.post('/website-builder/pages/:pageId/homepage', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      const { data: page, error: pageError } = await supabase.from('website_pages')
+        .select('id, site_id').eq('id', req.params.pageId).maybeSingle();
+      if (pageError) throw pageError;
+      if (!page) return fail(res, 404, 'Page not found.');
+      if (!(await canAccessSite(supabase, page.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+      const actor = actorId(req);
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+      const { data, error } = await supabase.rpc('set_website_homepage', {
+        p_site_id: page.site_id,
+        p_page_id: page.id,
+        p_actor_id: actor,
+      });
+      if (error?.code === '42883' || error?.code === 'PGRST202') {
+        return fail(res, 503, 'Homepage management requires the approved Website Builder schema extension.');
+      }
+      if (error) throw error;
+      return res.status(200).json({ success: true, page: data });
+    } catch (error: any) {
+      return storageFailure(res, 'Set homepage failed', error, 'Unable to change the homepage.');
+    }
+  });
+
+  router.post('/website-builder/sites/:siteId/pages/reorder', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid website identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const pageIds = req.body?.pageIds;
+      if (!Array.isArray(pageIds) || pageIds.length < 1 || pageIds.length > 100 || pageIds.some((id: unknown) => typeof id !== 'string' || !UUID_RE.test(id))) {
+        return fail(res, 400, 'A valid ordered list of page IDs is required.');
+      }
+      const actor = actorId(req);
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+      const { data, error } = await supabase.rpc('reorder_website_pages', {
+        p_site_id: req.params.siteId,
+        p_page_ids: pageIds,
+        p_actor_id: actor,
+      });
+      if (error?.code === '42883' || error?.code === 'PGRST202') {
+        return fail(res, 503, 'Page ordering requires the approved Website Builder schema extension.');
+      }
+      if (error) throw error;
+      return res.status(200).json({ success: true, pages: data || [] });
+    } catch (error: any) {
+      return storageFailure(res, 'Reorder pages failed', error, 'Unable to reorder website pages.');
+    }
+  });
+
   router.delete('/website-builder/pages/:pageId', ...authenticated, async (req: PortalRequest, res: Response) => {
     try {
       if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
