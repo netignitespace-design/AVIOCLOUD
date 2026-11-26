@@ -62,20 +62,23 @@ const homeWithAsset: AvioPageDocument = {
 const output = exportAvioSite(site, [
   { id: aboutId, slug: 'about', title: 'About', document: aboutDocument },
   { id: homeId, slug: 'home', title: 'Home', isHomepage: true, document: homeWithAsset },
-], { generatedAt: '2026-11-26T00:00:00.000Z', resolveAsset: (assetId) => assetId === 'asset-export-1' ? 'https://cdn.example.test/assets/home.webp' : undefined });
+], { generatedAt: '2026-11-26T00:00:00.000Z', assets: [{ id: 'asset-export-1', fileName: 'home.png', mimeType: 'image/png', content: Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) }] });
 
 assert.equal(output.schemaVersion, 1);
 assert.equal(output.siteId, 'site-export');
 assert.equal(output.pageCount, 2);
 assert.ok(output.totalBytes > 100);
-assert.ok(output.files['index.html'].includes('<title>&lt;Home &amp; Co&gt;</title>'));
-assert.ok(output.files['index.html'].includes('name="description" content="A description with &quot;quotes&quot; &amp; details."'));
-assert.ok(output.files['index.html'].includes('rel="canonical" href="https://example.com/"'));
-assert.ok(output.files['index.html'].includes('src="https://cdn.example.test/assets/home.webp"'), 'Published HTML must use durable asset URLs resolved by the deployment pipeline.');
-assert.ok(output.files['about/index.html'].includes('<title>About us</title>'));
-assert.ok(output.files['sitemap.xml'].includes('https://example.com/about/'));
-assert.ok(output.files['robots.txt'].includes('Sitemap: https://example.com/sitemap.xml'));
-assert.ok(output.files['404.html'].includes('Page not found'));
+const readText = (path: string) => { const file = output.files[path]; assert.equal(typeof file, 'string'); return file as string; };
+assert.ok(readText('index.html').includes('<title>&lt;Home &amp; Co&gt;</title>'));
+assert.ok(readText('index.html').includes('name="description" content="A description with &quot;quotes&quot; &amp; details."'));
+assert.ok(readText('index.html').includes('rel="canonical" href="https://example.com/"'));
+assert.ok(readText('index.html').includes('src="/assets/asset-export-1/home.png"'), 'Exported page HTML must reference the packaged private image asset.');
+assert.ok(output.files['assets/asset-export-1/home.png'] instanceof Uint8Array, 'Private image bytes must be included in the export artifact.');
+assert.ok(readText('index.html').includes('src="https://cdn.example.test/assets/home.webp"'), 'Published HTML must use durable asset URLs resolved by the deployment pipeline.');
+assert.ok(readText('about/index.html').includes('<title>About us</title>'));
+assert.ok(readText('sitemap.xml').includes('https://example.com/about/'));
+assert.ok(readText('robots.txt').includes('Sitemap: https://example.com/sitemap.xml'));
+assert.ok(readText('404.html').includes('Page not found'));
 
 assert.throws(() => exportAvioSite(site, [
   { id: aboutId, slug: '../escape', title: 'Invalid', document: aboutDocument },
