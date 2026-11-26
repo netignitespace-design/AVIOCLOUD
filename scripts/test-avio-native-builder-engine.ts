@@ -11,7 +11,7 @@ import {
 import { avioComponentRegistry } from '../src/portal/website-builder/engine/registry';
 import { applyAvioCommand, AvioCommandError } from '../src/portal/website-builder/engine/commands';
 import { AvioDocumentHistory } from '../src/portal/website-builder/engine/history';
-import { importLegacyPuckPage } from '../src/portal/website-builder/engine/legacyImport';
+import { importLegacyWebsitePage } from '../src/portal/website-builder/engine/legacyImport';
 import { createAvioTemplateSubtree, getAvioTemplates } from '../src/portal/website-builder/engine/templates';
 import { composeAvioPageWithGlobalParts, createAvioGlobalPartFromTemplate, validateAvioSiteManifest } from '../src/portal/website-builder/engine/site';
 import { DEFAULT_AVIO_SITE_THEME, createAvioThemeCssVariables, mergeAvioSiteTheme, validateAvioSiteTheme } from '../src/portal/website-builder/engine/theme';
@@ -259,7 +259,7 @@ console.log('AVIO native property metadata and history-window checks passed.');
 let legacyId = 0;
 let legacyCoverageId = 0;
 
-const legacyCoverage = importLegacyPuckPage({
+const legacyCoverage = importLegacyWebsitePage({
   root: { props: { pageTitle: 'Imported content coverage', pageBackground: '#ffffff' } },
   content: [
     { type: 'StatsBar', props: { items: [{ value: '10+', label: 'Years' }, { value: '200+', label: 'Projects' }] } },
@@ -278,7 +278,7 @@ const legacyCoverage = importLegacyPuckPage({
   ],
 }, 'page-legacy-coverage', () => 'legacy-coverage-' + (++legacyCoverageId));
 
-const legacyImport = importLegacyPuckPage({
+const legacyImport = importLegacyWebsitePage({
   root: { props: { pageTitle: 'Imported home', seoDescription: 'Legacy SEO description', pageBackground: '#fafafa', pageTextColor: '#101010', pageFont: 'Arial, sans-serif', pageContentWidth: '1200px' } },
   content: [
     { type: 'Navigation', props: { brand: 'Legacy brand', links: [{ label: 'Home', url: '/' }], buttonLabel: 'Contact', buttonUrl: '#contact' } },
@@ -583,7 +583,7 @@ for (const type of ['Progress', 'VideoEmbed', 'MapEmbed', 'Grid', 'Flex', 'Stack
 assert.ok(legacyCoverage.sourceComponentCount >= 17);
 assert.equal(legacyCoverage.warnings.length, 0);
 
-const unsafeLegacyEmbeds = importLegacyPuckPage({
+const unsafeLegacyEmbeds = importLegacyWebsitePage({
   content: [
     { type: 'VideoEmbed', props: { title: 'Unsafe video', url: 'https://evil.example/video' } },
     { type: 'MapEmbed', props: { title: 'Unsafe map', embedUrl: 'https://evil.example/map' } },
