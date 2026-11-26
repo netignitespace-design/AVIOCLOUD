@@ -88,10 +88,15 @@ function collectSubtree(document: AvioPageDocument, rootId: string): Record<stri
     for (const children of Object.values(node.slots)) for (const childId of children) visit(childId);
   };
   visit(rootId);
+  if (Object.values(result).some((node) => node.meta?.locked)) {
+    throw new AvioCommandError('The subtree contains a locked element.', 'subtree_locked');
+  }
   return result;
 }
 
 function removeSubtree(document: AvioPageDocument, nodeId: string) {
+  const target = requireNode(document, nodeId);
+  if (target.meta?.locked) throw new AvioCommandError('This node is locked.', 'node_locked');
   const location = getParentLocation(document, nodeId);
   if (!location) throw new AvioCommandError('The page root cannot be removed or moved.', 'root_operation');
   const parent = requireNode(document, location.parentId);
@@ -157,6 +162,7 @@ function applyOne(
     case 'duplicate-node': {
       if (!options.createId) throw new AvioCommandError('Duplicating a node requires an ID generator.', 'id_generator_required');
       const source = requireNode(document, command.nodeId);
+      if (source.meta?.locked) throw new AvioCommandError('This node is locked.', 'node_locked');
       if (source.id === document.rootNodeId) throw new AvioCommandError('The page root cannot be duplicated.', 'root_operation');
       const parent = assertInsertTarget(document, command.parentId, command.slot, source);
       const children = parent.slots[command.slot] ?? [];
@@ -299,6 +305,7 @@ function applyOne(
       const nextProps = clone(node.props);
       let cursor: Record<string, JsonValue> = nextProps;
       for (const segment of command.path.slice(0, -1)) {
+        if (!/^[a-zA-Z0-9_-]{1,80}$/.test(segment)) throw new AvioCommandError('Property path contains an invalid segment.', 'invalid_prop_path');
         const current = cursor[segment];
         if (current === null || typeof current !== 'object' || Array.isArray(current)) {
           throw new AvioCommandError('The property path does not exist.', 'unknown_prop');
@@ -306,6 +313,7 @@ function applyOne(
         cursor = current as Record<string, JsonValue>;
       }
       const last = command.path[command.path.length - 1];
+      if (!/^[a-zA-Z0-9_-]{1,80}$/.test(last)) throw new AvioCommandError('Property path contains an invalid segment.', 'invalid_prop_path');
       if (!(last in cursor)) throw new AvioCommandError('The property does not exist.', 'unknown_prop');
       const previous = clone(cursor[last]);
       delete cursor[last];
