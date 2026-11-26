@@ -121,6 +121,17 @@ const malformedNode = {
 assert.doesNotThrow(() => validateAvioPageDocument(malformedNode), 'Malformed input must return validation issues rather than throw.');
 assert.equal(validateAvioPageDocument(malformedNode).valid, false);
 
+const imageNode: AvioNode = {
+  id: 'decorative-image',
+  type: 'Image',
+  componentVersion: 1,
+  props: { ...avioComponentRegistry.Image.defaultProps },
+  styles: {},
+  slots: {},
+};
+const imageDocument = applyAvioCommand(empty, { type: 'insert-node', node: imageNode, parentId: rootId, slot: 'content', index: 0 }).document;
+assert.equal(validateAvioPageDocument(imageDocument).valid, true, 'Decorative images may have empty alt text.');
+
 assert.ok(avioComponentRegistry.Heading.inlineEditableProps?.includes('text'));
 assert.ok(avioComponentRegistry.Button.inlineEditableProps?.includes('label'));
 assert.equal(avioComponentRegistry.Section.slots.content.accepts.includes('Heading'), true);
