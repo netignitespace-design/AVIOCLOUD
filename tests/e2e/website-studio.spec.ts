@@ -481,6 +481,13 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     expect(savedHeading?.styles?.mobile?.fontSize).toBeUndefined();
     expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.site + '/manifest')).toBeFalsy();
 
+    await page.getByRole('button', { name: 'History', exact: true }).click();
+    await expect(page.getByText('Version 2', { exact: true })).toBeVisible();
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.getByRole('button', { name: 'Restore version 1' }).click();
+    await expect(page.getByRole('heading', { name: 'A better space for your business.', exact: true })).toBeVisible();
+    expect(requests.some((item) => item.method === 'POST' && item.path === '/website-builder/pages/' + ids.home + '/restore/1')).toBeTruthy();
+
     await page.getByRole('button', { name: 'Pages' }).click();
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Delete page Contact' }).click();
