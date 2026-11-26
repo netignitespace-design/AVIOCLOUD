@@ -207,6 +207,15 @@ async function installWebsiteStudioMocks(page: Page) {
         : jsonResponse(route, 404, { success: false, error: 'Page not found' });
     }
 
+    if (pageMatch && method === 'DELETE') {
+      const found = pages.find((item) => item.id === pageMatch[1]);
+      if (!found) return jsonResponse(route, 404, { success: false, error: 'Page not found' });
+      if (found.is_homepage) return jsonResponse(route, 409, { success: false, error: 'The homepage cannot be deleted' });
+      pages = pages.filter((item) => item.id !== pageMatch[1]);
+      revisions = revisions.filter((item) => item.page_id !== pageMatch[1]);
+      return jsonResponse(route, 200, { success: true, deletedPageId: pageMatch[1] });
+    }
+
     if (pageMatch && method === 'PUT') {
       const found = pages.find((item) => item.id === pageMatch[1]);
       if (!found) return jsonResponse(route, 404, { success: false, error: 'Page not found' });
@@ -439,6 +448,12 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     expect(nativeSave?.body?.data?.schemaVersion).toBe(1);
     expect(nativeSave?.body?.data?.rootNodeId).toBeTruthy();
     expect(Object.keys(nativeSave?.body?.data?.nodes ?? {}).length).toBeGreaterThan(1);
+
+    await page.getByRole('button', { name: 'Pages' }).click();
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.getByRole('button', { name: 'Delete page Contact' }).click();
+    await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
+    expect(requests.some((item) => item.method === 'DELETE' && item.path === '/website-builder/pages/' + ids.contact)).toBeTruthy();
   });
 
 });
