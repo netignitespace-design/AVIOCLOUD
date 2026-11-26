@@ -347,9 +347,10 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(headingField).toBeVisible();
     await headingField.fill('Automated Studio Test Heading');
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(headingField).toHaveValue('A better space for your business.');
+    await expect(page.frameLocator('iframe').getByText('A better space for your business.', { exact: true })).toBeVisible();
+    await expect(page.frameLocator('iframe').getByText('Automated Studio Test Heading', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Redo' }).click();
-    await expect(headingField).toHaveValue('Automated Studio Test Heading');
+    await expect(page.frameLocator('iframe').getByText('Automated Studio Test Heading', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('All changes saved')).toBeVisible();
