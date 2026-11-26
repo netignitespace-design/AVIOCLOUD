@@ -169,6 +169,8 @@ export function AvioNativeEditor({
   const [uploadingAsset, setUploadingAsset] = React.useState(false);
   const assetInputRef = React.useRef<HTMLInputElement | null>(null);
   const inlineEditRef = React.useRef<{ nodeId: string; property: string; value: string } | null>(null);
+  const clipboardRef = React.useRef<{ rootId: string; nodes: Record<string, AvioNode> } | null>(null);
+  const [hasClipboard, setHasClipboard] = React.useState(false);
 
   React.useEffect(() => { setAssetLibrary(assets); }, [assets]);
 
@@ -297,6 +299,12 @@ export function AvioNativeEditor({
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'd' && !typing) {
         event.preventDefault();
         duplicateSelected();
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'c' && !typing && copySelected()) {
+        event.preventDefault();
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'v' && !typing && pasteCopied()) {
+        event.preventDefault();
       }
       if (event.key === 'Delete' || event.key === 'Backspace') {
         if (!typing) { event.preventDefault(); removeSelected(); }
@@ -599,6 +607,75 @@ export function AvioNativeEditor({
     setSelectedId(parentId ?? document.rootNodeId);
   };
 
+  const copySelected = (): boolean => {
+    if (!selectedNode || selectedNode.id === document.rootNodeId || selectedNode.meta?.locked) return false;
+    const nodes: Record<string, AvioNode> = Object.create(null);
+    const visit = (nodeId: string) => {
+      const node = document.nodes[nodeId];
+      if (!node || nodes[nodeId]) return;
+      nodes[nodeId] = JSON.parse(JSON.stringify(node)) as AvioNode;
+      for (const childId of Object.values(node.slots).flat()) visit(childId);
+    };
+    visit(selectedNode.id);
+    if (Object.values(nodes).some((node) => node.meta?.locked)) {
+      setSaveError('This element contains a locked layer and cannot be copied.');
+      return false;
+    }
+    clipboardRef.current = { rootId: selectedNode.id, nodes };
+    setHasClipboard(true);
+    setStatus('Element copied');
+    setSaveError('');
+    return true;
+  };
+
+  const pasteCopied = (): boolean => {
+    const clipboard = clipboardRef.current;
+    if (!clipboard || !selectedNode || selectedNode.meta?.locked) return false;
+
+    let parent: AvioNode | undefined;
+    let slot: string | undefined;
+    let index = 0;
+    if (selectedNode.id === document.rootNodeId) {
+      parent = selectedNode;
+      slot = 'content';
+      index = parent.slots[slot]?.length ?? 0;
+    } else {
+      parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedNode.id)));
+      slot = parent && Object.entries(parent.slots).find(([, ids]) => ids.includes(selectedNode.id))?.[0];
+      if (!parent || !slot) return false;
+      index = parent.slots[slot].indexOf(selectedNode.id) + 1;
+    }
+    if (!parent || !slot) return false;
+
+    const sourceRoot = clipboard.nodes[clipboard.rootId];
+    if (!sourceRoot) return false;
+    const idMap = new Map(Object.keys(clipboard.nodes).map((oldId) => [oldId, makeId()]));
+    const pastedNodes: Record<string, AvioNode> = Object.create(null);
+    for (const [oldId, node] of Object.entries(clipboard.nodes)) {
+      const id = idMap.get(oldId)!;
+      const slots = Object.fromEntries(Object.entries(node.slots).map(([slotName, childIds]) => [
+        slotName,
+        childIds.map((childId) => idMap.get(childId) ?? childId),
+      ]));
+      pastedNodes[id] = {
+        ...JSON.parse(JSON.stringify(node)) as AvioNode,
+        id,
+        slots,
+      };
+    }
+    const pastedRootId = idMap.get(clipboard.rootId)!;
+    const result = commit({
+      type: 'restore-subtree',
+      parentId: parent.id,
+      slot,
+      index,
+      nodes: pastedNodes,
+    }, 'Paste element');
+    if (!result) return false;
+    setSelectedId(pastedRootId);
+    return true;
+  };
+
   const duplicateSelected = () => {
     if (!selectedNode || selectedNode.id === document.rootNodeId || (globalPartEditingKind && selectedNode.id === siteManifest.globalParts[globalPartEditingKind]?.rootId)) return;
     const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedNode.id)));
@@ -889,6 +966,8 @@ export function AvioNativeEditor({
                 </label>
               )}
               <div className="avio-native-inspector-actions">
+                <button type="button" onClick={copySelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} aria-label="Copy selected element" title="Copy (Ctrl+C)">Copy</button>
+                <button type="button" onClick={pasteCopied} disabled={!hasClipboard || selectedNode.meta?.locked} aria-label="Paste copied element" title="Paste (Ctrl+V)">Paste</button>
                 <button type="button" onClick={duplicateSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Duplicate (Ctrl+D)">Duplicate</button>
                 <button type="button" onClick={removeSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Delete">Delete</button>
               </div>
