@@ -36,6 +36,13 @@ function isObject(value: unknown): value is Record<string, unknown> {
 function jsonByteLength(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value), 'utf8');
 }
+function containsAssetReference(value: unknown, assetId: string): boolean {
+  if (!value || typeof value !== 'object') return false;
+  if (Array.isArray(value)) return value.some((item) => containsAssetReference(item, assetId));
+  const record = value as Record<string, unknown>;
+  if (record.assetId === assetId) return true;
+  return Object.values(record).some((item) => containsAssetReference(item, assetId));
+}
 function actorId(req: PortalRequest): string | null {
   const id = req.clientUser?.authUserId;
   return id && UUID_RE.test(id) ? id : null;
@@ -323,6 +330,18 @@ export function registerWebsiteBuilderRoutes(
         .select('id,storage_path').eq('id', req.params.assetId).eq('site_id', req.params.siteId).maybeSingle();
       if (lookupError) throw lookupError;
       if (!asset) return fail(res, 404, 'Image not found.');
+      const { data: pageRows, error: pagesError } = await supabase.from('website_pages')
+        .select('draft_data,published_data').eq('site_id', req.params.siteId);
+      if (pagesError) throw pagesError;
+      if ((pageRows || []).some((row: any) => containsAssetReference(row.draft_data, req.params.assetId) || containsAssetReference(row.published_data, req.params.assetId))) {
+        return fail(res, 409, 'This image is still used by a website page. Replace it before deleting.');
+      }
+      const { data: siteRow, error: siteError } = await supabase.from('website_sites')
+        .select('manifest').eq('id', req.params.siteId).maybeSingle();
+      if (siteError) throw siteError;
+      if (containsAssetReference(siteRow?.manifest, req.params.assetId)) {
+        return fail(res, 409, 'This image is still used by a global website part. Replace it before deleting.');
+      }
       const { error: removeError } = await supabase.storage.from('website-assets').remove([asset.storage_path]);
       if (removeError) throw removeError;
       const { error } = await supabase.from('website_assets').delete().eq('id', req.params.assetId).eq('site_id', req.params.siteId);
