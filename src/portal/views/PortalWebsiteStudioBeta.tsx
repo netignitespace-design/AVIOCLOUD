@@ -41,7 +41,10 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
     if (historyIndex === previousHistoryIndex.current) return;
     previousHistoryIndex.current = historyIndex;
     onSyncEditorData(appStateData);
-  }, [historyIndex, appStateData, onSyncEditorData]);
+    // Re-apply the current history snapshot without creating another history entry.
+    // This refreshes Puck's iframe preview after redo while keeping the redo stack intact.
+    dispatch({ type: 'setData', data: { ...appStateData }, recordHistory: false });
+  }, [historyIndex, appStateData, onSyncEditorData, dispatch]);
 
   const tabs: { id: StudioTab; label: string; icon: React.ReactNode }[] = [
     { id: 'add', label: 'Add', icon: <Plus /> },
