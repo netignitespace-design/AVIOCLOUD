@@ -181,3 +181,13 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - CI #813 failed TypeScript validation on an unescaped apostrophe in `server/githubWebsiteRepository.ts`; corrected on the feature branch. Puck runtime/dependency removal was then committed, including deletion of the legacy editor/config/styles and removal of the legacy route and Puck-only browser tests. Subsequent engine-neutral importer naming changes are source-only and require a fresh exact-head CI run. Do not report the branch as passing until that run completes.
 - PR #86 remains open/draft and not merged/deployed. Current production remains on main `5c53e7b2811028f4c7446b760c3fa56030db7b8f`; the Vercel project is still Git-linked. Do not assume `vercel.json` disables production auto-deploy. Validate preview/deployment behavior explicitly before merge/release.
 - Backups remain paused. Backup validation jobs may run as CI checks, but the encrypted backup/restore job must remain skipped unless the owner re-authorises backup work.
+
+
+## 2026-11-26 Builder implementation checkpoint
+
+- Current active work is PR #86, branch `feat/avio-native-builder-engine-foundation`. Puck package, editor component, config, stylesheet and legacy route have been removed; only the engine-neutral legacy page converter remains to preserve old data.
+- Admin Studio route `/admin/website-studio` is now wired to the AVIO-native editor. It fetches the admin client list, passes the selected client ID when creating a site, and supports selecting among that client's sites. Admin → Websites has a link to it.
+- CI run #824 on source head `e27293e05cf6599b3897f44dbd73779d818c0683` passed TypeScript, regression, browser smoke and production build. No claim of a local build/test; validation was GitHub Actions.
+- Vercel preview deployment `dpl_Fo7yXpkartEMrLJeYb1a59hTRCkh` reached READY at https://aviocloud-2e25457uq-netignitespace-designs-projects.vercel.app. Preview access is SSO-protected; this session received the Vercel login page, so owner review is outstanding.
+- No production deployment, database migration, Storage bucket, customer GitHub repository, Cloudflare resource, DNS change, payment, email or backup was performed. The backup/restore drill remained skipped.
+- Next implementation priorities: complete page metadata/duplicate/reorder/homepage actions; review the admin workflow; add durable release records and connect the Cloudflare publisher; prepare (but do not apply) the required manifest/asset schema migrations; then validate preview/publish/rollback and domains.
