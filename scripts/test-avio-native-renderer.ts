@@ -48,6 +48,20 @@ assert.ok(markup.includes('font-size:32px'));
 assert.ok(markup.includes('href="#contact"'), 'Valid local links must be preserved.');
 assert.ok(!markup.includes('javascript:alert'));
 assert.ok(markup.includes('Choose an image'), 'Unsafe image sources should render a safe placeholder.');
+
+const privateAssetDocument = {
+  ...document,
+  nodes: {
+    ...document.nodes,
+    image: { ...image, props: { ...image.props, assetId: 'asset-hero-1', src: 'https://expired.example/signed-image' } },
+  },
+};
+const privateAssetMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: privateAssetDocument,
+  resolveAsset: (assetId) => assetId === 'asset-hero-1' ? 'https://fresh.example/signed-image' : undefined,
+}));
+assert.ok(privateAssetMarkup.includes('src="https://fresh.example/signed-image"'), 'The editor must render the freshly signed private asset URL.');
+assert.ok(!privateAssetMarkup.includes('expired.example'), 'An expired stored preview URL must never override a fresh private asset URL.');
 assert.ok(markup.includes('data-avio-node-id="button"'));
 
 const html = renderAvioDocumentToHtml(document);
