@@ -130,7 +130,7 @@ export function AvioNativeEditor({
       setSelectedId(initialDocument.rootNodeId);
     }
     const nextSite = initialSiteManifest ?? createEmptyAvioSiteManifest(
-      (siteName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'avio-site').slice(0, 100),
+      (siteName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'avio-site').slice(0, 100),
       nextDocument.pageId,
     );
     setSiteManifest(nextSite);
