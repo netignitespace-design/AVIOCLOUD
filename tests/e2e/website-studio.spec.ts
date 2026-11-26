@@ -340,6 +340,12 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     const reorderedIds = await outlineRows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-puck-layer-tree-id')));
     expect(reorderedIds[0]).toMatch(/^Heading-/);
     expect(reorderedIds[1]).toBe('hero-home');
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(async () => outlineRows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-puck-layer-tree-id'))))
+      .toEqual(['hero-home', expect.stringMatching(/^Heading-/)]);
+    await page.getByRole('button', { name: 'Redo' }).click();
+    await expect.poll(async () => outlineRows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-puck-layer-tree-id'))))
+      .toEqual([expect.stringMatching(/^Heading-/), 'hero-home']);
     await page.getByText('Hero section', { exact: true }).last().click();
     await expect(page.locator('.avio-inspector-heading h2')).toHaveText('Hero Section');
     await page.locator('.avio-fields').getByRole('button', { name: 'Content' }).click();
@@ -352,7 +358,11 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toBeTruthy();
 
     await page.reload();
-    await expect(page.frameLocator('iframe').getByText('Automated Studio Test Heading', { exact: true })).toBeVisible();
+    const reloadedPreview = page.frameLocator('iframe').locator('body');
+    await expect(reloadedPreview.getByText('Automated Studio Test Heading', { exact: true })).toBeVisible();
+    const reloadedText = await reloadedPreview.innerText();
+    expect(reloadedText.indexOf('Your heading goes here')).toBeGreaterThanOrEqual(0);
+    expect(reloadedText.indexOf('Your heading goes here')).toBeLessThan(reloadedText.indexOf('Automated Studio Test Heading'));
 
     await page.getByRole('button', { name: 'History' }).click();
     await page.getByRole('button', { name: 'Refresh history' }).click();
