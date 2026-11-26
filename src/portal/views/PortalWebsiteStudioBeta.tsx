@@ -209,7 +209,7 @@ export function PortalWebsiteStudioBeta() {
   const [pages, setPages] = useState<any[]>([]);
   const [page, setPage] = useState<any>(null);
   const [editorData, setEditorData] = useState<any>(initialWebsiteData);
-  const [editorVersion, setEditorVersion] = useState(0);
+  const editorDataRef = React.useRef<any>(initialWebsiteData);
   const [errorMessage, setErrorMessage] = useState('');
   const [saveMessage, setSaveMessage] = useState('Loading website workspace');
   const [revisions, setRevisions] = useState<any[]>([]);
@@ -229,6 +229,7 @@ export function PortalWebsiteStudioBeta() {
         }
         const pagesResult = await websiteBuilderRequest<{ pages: any[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
         if (!active) return;
+        setPages(pagesResult.pages || []);
         let selectedPage = pagesResult.pages?.find((item) => item.is_homepage) || pagesResult.pages?.[0] || null;
         if (!selectedPage) {
           const created = await websiteBuilderRequest<{ page: any }>('/website-builder/sites/' + selectedSite.id + '/pages', {
@@ -268,7 +269,9 @@ export function PortalWebsiteStudioBeta() {
     try {
       const result = await websiteBuilderRequest<{ page: any }>('/website-builder/pages/' + pageId);
       setPage(result.page);
-      setEditorData(result.page.draft_data || initialWebsiteData);
+      const nextData = result.page.draft_data || initialWebsiteData;
+      editorDataRef.current = nextData;
+      setEditorData(nextData);
       setHasChanges(false);
       setSaveMessage('All changes saved');
     } catch (error: any) {
@@ -291,7 +294,9 @@ export function PortalWebsiteStudioBeta() {
       });
       setPages((current) => [...current, result.page]);
       setPage(result.page);
-      setEditorData(result.page.draft_data || initialWebsiteData);
+      const nextData = result.page.draft_data || initialWebsiteData;
+      editorDataRef.current = nextData;
+      setEditorData(nextData);
       setHasChanges(false);
       setSaveMessage('New page created');
     } catch (error: any) {
@@ -310,7 +315,9 @@ export function PortalWebsiteStudioBeta() {
       setSite(created.site);
       setPages([created.page]);
       setPage(created.page);
-      setEditorData(created.page.draft_data || initialWebsiteData);
+      const nextData = created.page.draft_data || initialWebsiteData;
+      editorDataRef.current = nextData;
+      setEditorData(nextData);
       setHasChanges(false);
       setSaveMessage('Website created');
     } catch (error: any) {
@@ -343,7 +350,9 @@ export function PortalWebsiteStudioBeta() {
         body: JSON.stringify({}),
       });
       setPage(result.page);
-      setEditorData(result.page.draft_data || initialWebsiteData);
+      const nextData = result.page.draft_data || initialWebsiteData;
+      editorDataRef.current = nextData;
+      setEditorData(nextData);
       setHasChanges(false);
       setSaveMessage('Restored version ' + revision);
       const historyResult = await websiteBuilderRequest<{ revisions: any[] }>('/website-builder/pages/' + page.id + '/revisions');
@@ -360,18 +369,20 @@ export function PortalWebsiteStudioBeta() {
     setSaving(true);
     setErrorMessage('');
     setSaveMessage('Saving changes…');
+    const dataToSave = editorDataRef.current;
     try {
       const result = await websiteBuilderRequest<{ page: any }>('/website-builder/pages/' + page.id, {
         method: 'PUT',
         body: JSON.stringify({
           expectedRevision: page.revision,
-          data: editorData,
+          data: dataToSave,
           changeNote: 'Saved from AVIO Website Studio',
         }),
       });
       setPage(result.page);
-      setHasChanges(false);
-      setSaveMessage('All changes saved');
+      const hasEditsDuringSave = editorDataRef.current !== dataToSave;
+      setHasChanges(hasEditsDuringSave);
+      setSaveMessage(hasEditsDuringSave ? 'New edits not yet saved' : 'All changes saved');
     } catch (error: any) {
       setErrorMessage(error?.message || 'Unable to save your changes.');
       setSaveMessage('Save failed');
@@ -430,7 +441,7 @@ export function PortalWebsiteStudioBeta() {
       </header>
       {errorMessage && <div className="avio-studio-error-banner" role="alert">{errorMessage}</div>}
       <div className="avio-studio-editor-frame">
-        <Puck key={page.id + '-' + editorVersion} config={websitePuckConfig} data={editorData} onChange={(data) => { setEditorData(data); setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'fluid', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
+        <Puck key={page.id} config={websitePuckConfig} data={editorData} onChange={(data) => { editorDataRef.current = data; setEditorData(data); setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'fluid', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
           <StudioWorkspace Puck={Puck} pageTitle={page.title} pages={pages} currentPageId={page.id} onSelectPage={selectPage} onCreatePage={createPage} revisions={revisions} onLoadHistory={loadHistory} onRestoreRevision={restoreRevision} loadingHistory={loadingHistory} canRestoreHistory={!hasChanges && !saving} />
         </Puck>
       </div>
