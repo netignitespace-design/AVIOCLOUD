@@ -11,6 +11,11 @@ export type AvioPageRendererProps = {
   selectedNodeId?: string | null;
   onSelectNode?: (nodeId: string) => void;
   resolveAsset?: (assetId: string) => string | undefined;
+  onInlineEdit?: (nodeId: string, property: string, value: string) => void;
+  editing?: { nodeId: string; property: string; value: string } | null;
+  onInlineEditChange?: (value: string) => void;
+  onInlineEditCommit?: () => void;
+  onInlineEditCancel?: () => void;
   className?: string;
 };
 
@@ -108,10 +113,10 @@ function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, numb
   return rules.join('\n');
 }
 
-function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined): ReactNode[] {
+function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined, editProps?: Pick<AvioPageRendererProps, 'editing' | 'onInlineEditChange' | 'onInlineEditCommit' | 'onInlineEditCancel'>): ReactNode[] {
   return (node.slots[slotName] ?? []).map((id) => {
     const child = document.nodes[id];
-    return child ? <AvioNodeView key={id} node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} /> : null;
+    return child ? <AvioNodeView key={id} node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} {...editProps} /> : null;
   });
 }
 
@@ -121,19 +126,24 @@ type NodeViewProps = {
   nodeIndexes: Map<string, number>;
   selectedNodeId?: string | null;
   resolveAsset?: (assetId: string) => string | undefined;
+  editing?: AvioPageRendererProps['editing'];
+  onInlineEditChange?: AvioPageRendererProps['onInlineEditChange'];
+  onInlineEditCommit?: AvioPageRendererProps['onInlineEditCommit'];
+  onInlineEditCancel?: AvioPageRendererProps['onInlineEditCancel'];
 };
 
-function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset }: NodeViewProps) {
+function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }: NodeViewProps) {
   const common = {
     'data-avio-node-id': node.id,
     'data-avio-node-index': nodeIndexes.get(node.id),
     'data-avio-selected': selectedNodeId === node.id ? 'true' : undefined,
+    'data-avio-inline-prop': node.type === 'Heading' ? 'text' : node.type === 'RichText' ? 'content' : node.type === 'Button' ? 'label' : node.type === 'Navigation' || node.type === 'Footer' ? 'brand' : undefined,
     style: baseStyle(node),
   } as const;
 
   switch (node.type) {
     case 'PageRoot':
-      return <div {...common} className="avio-native-page-root">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset)}</div>;
+      return <div {...common} className="avio-native-page-root">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel })}</div>;
     case 'Section':
       return <section {...common} className="avio-native-section">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset)}</section>;
     case 'Container':
@@ -160,6 +170,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       return <div {...common} className="avio-native-flex" style={{ ...baseStyle(node), display: 'flex', flexDirection: direction as CSSProperties['flexDirection'], flexWrap: node.props.wrap === false ? 'nowrap' : 'wrap', gap: gap as CSSProperties['gap'], alignItems, justifyContent }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset)}</div>;
     }
     case 'Heading': {
+      if (editing?.nodeId === node.id && editing.property === 'text') return <textarea {...common} autoFocus className="avio-native-inline-editor" value={editing.value} onChange={(event) => onInlineEditChange?.(event.target.value)} onBlur={() => onInlineEditCommit?.()} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onInlineEditCancel?.(); } else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); onInlineEditCommit?.(); } }} rows={2} />;
       const level = stringProp(node, 'level', 'h2');
       const text = stringProp(node, 'text', 'Your heading');
       const align = stringProp(node, 'align', 'left');
@@ -174,8 +185,10 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       }
     }
     case 'RichText':
+      if (editing?.nodeId === node.id && editing.property === 'content') return <textarea {...common} autoFocus className="avio-native-inline-editor" value={editing.value} onChange={(event) => onInlineEditChange?.(event.target.value)} onBlur={() => onInlineEditCommit?.()} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onInlineEditCancel?.(); } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); onInlineEditCommit?.(); } }} rows={4} />;
       return <p {...common}>{stringProp(node, 'content')}</p>;
     case 'Button': {
+      if (editing?.nodeId === node.id && editing.property === 'label') return <input {...common} autoFocus className="avio-native-inline-editor" value={editing.value} onChange={(event) => onInlineEditChange?.(event.target.value)} onBlur={() => onInlineEditCommit?.()} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onInlineEditCancel?.(); } else if (event.key === 'Enter') { event.preventDefault(); onInlineEditCommit?.(); } }} />;
       const href = safeUrl(node.props.url);
       const variant = stringProp(node, 'variant', 'primary');
       const label = stringProp(node, 'label', 'Get started');
@@ -242,6 +255,11 @@ export function AvioPageRenderer({
   selectedNodeId = null,
   onSelectNode,
   resolveAsset,
+  onInlineEdit,
+  editing,
+  onInlineEditChange,
+  onInlineEditCommit,
+  onInlineEditCancel,
   className,
 }: AvioPageRendererProps) {
   const validation = React.useMemo(() => validateAvioPageDocument(document), [document]);
@@ -250,7 +268,7 @@ export function AvioPageRenderer({
   const root = document.nodes[document.rootNodeId];
 
   const renderTree = (node: AvioNode): ReactNode => {
-    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} />;
+    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} />;
     return rendered;
   };
 
@@ -258,17 +276,32 @@ export function AvioPageRenderer({
 
   return (
     <div className={['avio-native-renderer', className].filter(Boolean).join(' ')} data-avio-renderer>
-      <style>{`.avio-native-canvas--interactive [data-avio-node-id]{cursor:pointer;transition:outline-color 120ms ease;}.avio-native-canvas--interactive [data-avio-node-id]:hover{outline:1px dashed rgba(34,119,255,.65);outline-offset:2px;}.avio-native-canvas--interactive [data-avio-selected=\"true\"]{outline:2px solid #2878ff;outline-offset:2px;}\n${responsiveStyles}`}</style>
+      <style>{`.avio-native-canvas--interactive [data-avio-node-id]{cursor:pointer;transition:outline-color 120ms ease;}.avio-native-canvas--interactive [data-avio-node-id]:hover{outline:1px dashed rgba(34,119,255,.65);outline-offset:2px;}.avio-native-canvas--interactive [data-avio-selected=\"true\"]{outline:2px solid #2878ff;outline-offset:2px;}.avio-native-inline-editor{box-sizing:border-box;width:100%;max-width:100%;min-height:2.5em;border:1px solid #2878ff!important;border-radius:4px;background:#fff;color:#172438;padding:8px;font:inherit;resize:vertical;outline:none;}\n${responsiveStyles}`}</style>
       <div
         className={interactive ? 'avio-native-canvas avio-native-canvas--interactive' : 'avio-native-canvas'}
         onClick={interactive ? (event) => {
           const target = event.target as HTMLElement | null;
           const element = target?.closest<HTMLElement>('[data-avio-node-id]');
           const nodeId = element?.dataset.avioNodeId;
+          if (target?.closest('input, textarea, [contenteditable=\"true\"]')) return;
           if (nodeId) {
             event.preventDefault();
             event.stopPropagation();
             onSelectNode?.(nodeId);
+          }
+        } : undefined}
+        onDoubleClick={interactive ? (event) => {
+          const target = event.target as HTMLElement | null;
+          const element = target?.closest<HTMLElement>('[data-avio-node-id][data-avio-inline-prop]');
+          const nodeId = element?.dataset.avioNodeId;
+          const property = element?.dataset.avioInlineProp;
+          const node = nodeId ? document.nodes[nodeId] : undefined;
+          const value = node && property ? node.props[property] : undefined;
+          if (nodeId && property && typeof value === 'string') {
+            event.preventDefault();
+            event.stopPropagation();
+            onSelectNode?.(nodeId);
+            onInlineEdit?.(nodeId, property, value);
           }
         } : undefined}
       >
