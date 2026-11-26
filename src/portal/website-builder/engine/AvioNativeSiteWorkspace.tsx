@@ -78,6 +78,17 @@ export function AvioNativeSiteWorkspace({
     setCurrentPageId(pageId);
   }, [pages]);
 
+  const handleDeletePage = React.useCallback((pageId: string) => {
+    if (pages.length <= 1) return;
+    const page = pages.find((item) => item.pageId === pageId);
+    if (!page) return;
+    if (typeof window !== 'undefined' && !window.confirm('Delete "' + (page.settings?.title ?? 'this page') + '"? This removes it from the current site draft.')) return;
+    const nextPages = pages.filter((item) => item.pageId !== pageId);
+    setPages(nextPages);
+    setSite((current) => ({ ...current, pageOrder: nextPages.map((item) => item.pageId) }));
+    if (currentPageId === pageId) setCurrentPageId(nextPages[0].pageId);
+  }, [pages, currentPageId]);
+
   const handleSave = React.useCallback(async (document: AvioPageDocument, updatedSite: AvioSiteManifest) => {
     const nextPages = pages.map((page) => page.pageId === document.pageId ? document : page);
     const nextSite = { ...updatedSite, pageOrder: nextPages.map((page) => page.pageId) };
@@ -98,6 +109,7 @@ export function AvioNativeSiteWorkspace({
       currentPageId={currentPageId}
       onSelectPage={handleSelectPage}
       onCreatePage={handleCreatePage}
+      onDeletePage={handleDeletePage}
       onDocumentChange={handleDocumentChange}
       onSave={onSave ? handleSave : undefined}
       onExit={onExit}
