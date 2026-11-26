@@ -44,6 +44,7 @@ export function AvioNativeSiteWorkspace({
 }: AvioNativeSiteWorkspaceProps) {
   const [pages, setPages] = React.useState<AvioPageDocument[]>(() => initialPages.length ? initialPages : [createEmptyAvioPageDocument('home', makeId)]);
   const [currentPageId, setCurrentPageId] = React.useState(() => initialPages[0]?.pageId ?? 'home');
+  const [workspaceDirty, setWorkspaceDirty] = React.useState(false);
   const [site, setSite] = React.useState<AvioSiteManifest>(() => initialSiteManifest ?? {
     ...createEmptyAvioSiteManifest(
       (siteName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'avio-site').slice(0, 100),
@@ -63,6 +64,10 @@ export function AvioNativeSiteWorkspace({
   const handleDocumentChange = React.useCallback((document: AvioPageDocument, nextSite: AvioSiteManifest) => {
     setPages((current) => current.map((page) => page.pageId === document.pageId ? document : page));
     setSite((current) => ({ ...nextSite, pageOrder: current.pageOrder }));
+  }, []);
+
+  const handleDirtyChange = React.useCallback((dirty: boolean) => {
+    if (dirty) setWorkspaceDirty(true);
   }, []);
 
   const handleSelectPage = React.useCallback((pageId: string) => {
@@ -95,6 +100,7 @@ export function AvioNativeSiteWorkspace({
     setPages(nextPages);
     setSite(nextSite);
     await onSave?.(nextPages, nextSite);
+    setWorkspaceDirty(false);
   }, [pages, onSave]);
 
   if (!activePage) return null;
@@ -111,6 +117,8 @@ export function AvioNativeSiteWorkspace({
       onCreatePage={handleCreatePage}
       onDeletePage={handleDeletePage}
       onDocumentChange={handleDocumentChange}
+      onDirtyChange={handleDirtyChange}
+      externalDirty={workspaceDirty}
       onSave={onSave ? handleSave : undefined}
       onExit={onExit}
       assets={assets}
