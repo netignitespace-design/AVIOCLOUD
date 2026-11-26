@@ -65,7 +65,7 @@ function validateStyles(value: unknown, path: string, issues: AvioDocumentIssue[
       }
       if (typeof styleValue === 'string') {
         if (styleValue.length > MAX_TEXT_VALUE) addIssue(issues, 'style_value_too_long', propertyPath, 'Style values are too long.');
-        if (/[;{}<>]/.test(styleValue) || /url\s*\(|expression\s*\(|javascript\s*:|@import|<\/style/i.test(styleValue)) {
+        if (/[;{}<>\\\\\\u0000-\\u001f\\u007f]/.test(styleValue) || /url\s*\(|expression\s*\(|javascript\s*:|@import|<\/style/i.test(styleValue)) {
           addIssue(issues, 'unsafe_style_value', propertyPath, 'This style value contains a disallowed construct.');
         }
       }
