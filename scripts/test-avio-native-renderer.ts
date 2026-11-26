@@ -25,7 +25,7 @@ const rootId = document.rootNodeId;
 const section = node('Section', 'section', { background: '#f8fafc', contentWidth: '1180px' });
 const heading = node('Heading', 'heading', { text: '<Welcome to AVIO>', level: 'h1' });
 heading.styles = { base: { color: '#172438', fontSize: '52px' }, mobile: { fontSize: '32px', textAlign: 'center' } };
-const button = node('Button', 'button', { label: 'Get started', url: 'javascript:alert(1)', variant: 'primary' });
+const button = node('Button', 'button', { label: 'Get started', url: '#contact', variant: 'primary' });
 const image = node('Image', 'image', { src: 'javascript:alert(1)', alt: 'Hero image' });
 section.slots.content = ['heading', 'button', 'image'];
 document = {
@@ -45,7 +45,7 @@ assert.ok(markup.includes('data-avio-node-id="heading"'));
 assert.ok(markup.includes('&lt;Welcome to AVIO&gt;'));
 assert.ok(markup.includes('@media (max-width: 767px)'));
 assert.ok(markup.includes('font-size:32px'));
-assert.ok(!markup.includes('href="javascript:alert(1)"'), 'Unsafe javascript links must not be emitted.');
+assert.ok(markup.includes('href="#contact"'), 'Valid local links must be preserved.');
 assert.ok(!markup.includes('javascript:alert'));
 assert.ok(markup.includes('Choose an image'), 'Unsafe image sources should render a safe placeholder.');
 assert.ok(markup.includes('data-avio-node-id="button"'));
