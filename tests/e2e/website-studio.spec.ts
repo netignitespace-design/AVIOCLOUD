@@ -288,6 +288,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     const headingDrawerItem = page.locator('[data-testid="drawer-item:Heading"]');
     const rootDropZone = page.frameLocator('#avio-website-preview iframe').locator('[data-puck-dropzone="root:default-zone"]');
     await expect(headingDrawerItem).toBeVisible();
+    await headingDrawerItem.scrollIntoViewIfNeeded();
     await expect(rootDropZone).toBeVisible();
     const sourceBox = await headingDrawerItem.boundingBox();
     const targetBox = await rootDropZone.boundingBox();
