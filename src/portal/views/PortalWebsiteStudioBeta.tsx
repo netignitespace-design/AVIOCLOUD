@@ -61,7 +61,7 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
     { id: 'site-parts', label: 'Site parts', icon: <PanelsTopLeft /> },
     { id: 'assets', label: 'Media', icon: <ImageIcon /> },
     { id: 'history', label: 'History', icon: <History /> },
-    { id: 'templates', label: 'Pages', icon: <LayoutTemplate /> },
+    { id: 'templates', label: 'Page templates', icon: <LayoutTemplate /> },
   ];
 
   return (
@@ -70,7 +70,7 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
         <div className="avio-tool-rail">
           {tabs.map((tab) => (
             <button key={tab.id} type="button" className={`avio-tool-button ${activeTab === tab.id ? 'is-active' : ''}`} onClick={() => { setActiveTab(tab.id); setLeftOpen(true); }} aria-label={tab.label} title={tab.label}>
-              {tab.icon}<span>{tab.label}</span>
+              {tab.icon}
             </button>
           ))}
           <div className="avio-rail-spacer" />
