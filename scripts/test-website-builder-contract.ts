@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const routes = read('server/websiteBuilderRoutes.ts');
-const migration = read('supabase/migrations/20261125010000_website_builder_core.sql');
+const studio = read('src/portal/views/PortalWebsiteStudioBeta.tsx');
+const migration = read('supabase/migrations/20261126010146_website_builder_core.sql');
 
 for (const table of ['website_sites', 'website_pages', 'website_page_revisions', 'website_assets']) {
   assert.match(migration, new RegExp('create table if not exists public\\.' + table));
@@ -31,5 +32,20 @@ const ownershipCheck = restoreRoute.indexOf('canAccessSite(supabase, page.site_i
 const snapshotRead = restoreRoute.indexOf("from('website_page_revisions')");
 assert.ok(ownershipCheck >= 0 && snapshotRead > ownershipCheck,
   'Restore must verify site ownership before reading the revision snapshot');
+
+assert.match(studio, /setPages\(pagesResult\.pages \|\| \[\]\)/, 'Existing pages must populate the page navigator on workspace load');
+assert.match(studio, /editorDataRef\.current = nextData;[\s\S]*setEditorData\(nextData\)/, 'Loaded page data must be mirrored into the save snapshot reference');
+assert.match(studio, /editorDataRef\.current !== dataToSave/, 'Edits made during an in-flight save must remain marked unsaved');
+assert.match(studio, /setPages\(\(current\) => \[\.\.\.current, result\.page\]\)/, 'Newly created pages must appear in the page navigator');
+
+assert.match(studio, /setEditorInstanceVersion\(\(version\) => version \+ 1\)/, 'Restoring a revision must recreate Puck with the restored document');
+assert.match(studio, /key=\{page\.id \+ ':' \+ editorInstanceVersion\}/, 'Puck must remount only when the page or explicit restore version changes');
+
+assert.match(studio, /history\.back\(\)/, 'Undo must use Puck native history navigation');
+assert.match(studio, /history\.forward\(\)/, 'Redo must use Puck native history navigation');
+assert.doesNotMatch(studio, /onSyncEditorHistory|pendingHistoryNavigation|editorInitialHistory/, 'History navigation must not remount Puck; native history updates the existing editor instance');
+assert.match(studio, /key=\{page\.id \+ ':' \+ editorInstanceVersion\}/, 'Puck may remount only for page changes or explicit revision restore');
+assert.match(studio, /<Puck\.Preview id="avio-website-preview" \/>/, 'The preview must remain mounted with a stable wrapper identifier');
+assert.match(studio, /transform: `scale\(\$\{zoom\}\)`/, 'Canvas zoom must use CSS transforms so Puck drag-and-drop coordinates remain consistent');
 
 console.log('Website Studio persistence/security contract checks passed.');

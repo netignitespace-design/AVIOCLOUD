@@ -24,6 +24,13 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
   const selectedItem = usePuck((state) => state.selectedItem);
   const history = usePuck((state) => state.history);
   const dispatch = usePuck((state) => state.dispatch);
+
+  const navigateHistory = (direction: 'back' | 'forward') => {
+    if (direction === 'back' && !history.hasPast) return;
+    if (direction === 'forward' && !history.hasFuture) return;
+    if (direction === 'back') history.back();
+    else history.forward();
+  };
   const selected = Boolean(selectedItem);
 
   React.useEffect(() => {
@@ -64,7 +71,10 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
             </div>
             {activeTab === 'add' && (
               <>
-                <p className="avio-panel-description">Drag a section onto your page, or select it to add.</p>
+                <div className="avio-drag-hint">
+                  <span className="avio-drag-hint__icon" aria-hidden="true"><Layers3 /></span>
+                  <div><strong>Drag to add</strong><p>Drop a section onto the page preview. Use Layers to select, reorder or duplicate sections.</p></div>
+                </div>
                 <div className="avio-puck-list"><Puck.Components /></div>
               </>
             )}
@@ -141,10 +151,10 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
       <main className="avio-canvas-column">
         <div className="avio-canvas-toolbar">
           <button type="button" className="avio-canvas-page" onClick={() => { setActiveTab('pages'); setLeftOpen(true); }} title="Open page list"><span className="avio-page-dot" /><span>{pageTitle}</span><ChevronDown /></button>
-          <div className="avio-canvas-hint">Select an element to edit its content</div>
+          <div className="avio-canvas-hint">Drag sections here · Select any element to edit</div>
           <div className="avio-history-controls" role="group" aria-label="Edit history">
-            <button type="button" onClick={() => history.back()} disabled={!history.hasPast} title="Undo (Ctrl/Cmd + Z)" aria-label="Undo"><Undo2 /></button>
-            <button type="button" onClick={() => history.forward()} disabled={!history.hasFuture} title="Redo (Ctrl/Cmd + Shift + Z)" aria-label="Redo"><Redo2 /></button>
+            <button type="button" onClick={() => navigateHistory('back')} disabled={!history.hasPast} title="Undo (Ctrl/Cmd + Z)" aria-label="Undo"><Undo2 /></button>
+            <button type="button" onClick={() => navigateHistory('forward')} disabled={!history.hasFuture} title="Redo (Ctrl/Cmd + Shift + Z)" aria-label="Redo"><Redo2 /></button>
           </div>
           <div className="avio-zoom-controls" role="group" aria-label="Canvas zoom">
             <button type="button" onClick={() => setZoom((value) => Math.max(0.5, Number((value - 0.1).toFixed(2))))} disabled={zoom <= 0.5} title="Zoom out" aria-label="Zoom out"><ZoomOut /></button>
@@ -162,8 +172,8 @@ function StudioWorkspace({ Puck, pageTitle, pages, currentPageId, onSelectPage, 
           </button>
         </div>
         <div className={`avio-preview-stage avio-preview-${viewport}`}>
-          <div className="avio-preview-frame" style={{ width: viewport === 'desktop' ? `calc(100% / ${zoom})` : viewport === 'tablet' ? '768px' : '390px', maxWidth: viewport === 'desktop' ? '100%' : 'none', transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
-            <Puck.Preview />
+          <div className="avio-preview-frame" style={{ width: viewport === 'desktop' ? `calc(100% / ${zoom})` : viewport === 'tablet' ? '768px' : '390px', maxWidth: viewport === 'desktop' ? '100%' : 'none', transform: `scale(${zoom})` }}>
+            <Puck.Preview id="avio-website-preview" />
           </div>
         </div>
       </main>
@@ -209,7 +219,8 @@ export function PortalWebsiteStudioBeta() {
   const [pages, setPages] = useState<any[]>([]);
   const [page, setPage] = useState<any>(null);
   const [editorData, setEditorData] = useState<any>(initialWebsiteData);
-  const [editorVersion, setEditorVersion] = useState(0);
+  const [editorInstanceVersion, setEditorInstanceVersion] = useState(0);
+  const editorDataRef = React.useRef<any>(initialWebsiteData);
   const [errorMessage, setErrorMessage] = useState('');
   const [saveMessage, setSaveMessage] = useState('Loading website workspace');
   const [revisions, setRevisions] = useState<any[]>([]);
@@ -229,6 +240,7 @@ export function PortalWebsiteStudioBeta() {
         }
         const pagesResult = await websiteBuilderRequest<{ pages: any[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
         if (!active) return;
+        setPages(pagesResult.pages || []);
         let selectedPage = pagesResult.pages?.find((item) => item.is_homepage) || pagesResult.pages?.[0] || null;
         if (!selectedPage) {
           const created = await websiteBuilderRequest<{ page: any }>('/website-builder/sites/' + selectedSite.id + '/pages', {
@@ -243,7 +255,9 @@ export function PortalWebsiteStudioBeta() {
         }
         if (!active) return;
         setPage(selectedPage);
-        setEditorData(selectedPage.draft_data || initialWebsiteData);
+        const nextData = selectedPage.draft_data || initialWebsiteData;
+        editorDataRef.current = nextData;
+        setEditorData(nextData);
         setSaveMessage('All changes saved');
       } catch (error: any) {
         if (active) {
@@ -268,7 +282,9 @@ export function PortalWebsiteStudioBeta() {
     try {
       const result = await websiteBuilderRequest<{ page: any }>('/website-builder/pages/' + pageId);
       setPage(result.page);
-      setEditorData(result.page.draft_data || initialWebsiteData);
+      const nextData = result.page.draft_data || initialWebsiteData;
+      editorDataRef.current = nextData;
+      setEditorData(nextData);
       setHasChanges(false);
       setSaveMessage('All changes saved');
     } catch (error: any) {
@@ -291,7 +307,9 @@ export function PortalWebsiteStudioBeta() {
       });
       setPages((current) => [...current, result.page]);
       setPage(result.page);
-      setEditorData(result.page.draft_data || initialWebsiteData);
+      const nextData = result.page.draft_data || initialWebsiteData;
+      editorDataRef.current = nextData;
+      setEditorData(nextData);
       setHasChanges(false);
       setSaveMessage('New page created');
     } catch (error: any) {
@@ -310,7 +328,9 @@ export function PortalWebsiteStudioBeta() {
       setSite(created.site);
       setPages([created.page]);
       setPage(created.page);
-      setEditorData(created.page.draft_data || initialWebsiteData);
+      const nextData = created.page.draft_data || initialWebsiteData;
+      editorDataRef.current = nextData;
+      setEditorData(nextData);
       setHasChanges(false);
       setSaveMessage('Website created');
     } catch (error: any) {
@@ -343,9 +363,14 @@ export function PortalWebsiteStudioBeta() {
         body: JSON.stringify({}),
       });
       setPage(result.page);
-      setEditorData(result.page.draft_data || initialWebsiteData);
+      const nextData = result.page.draft_data || initialWebsiteData;
+      editorDataRef.current = nextData;
+      setEditorData(nextData);
       setHasChanges(false);
       setSaveMessage('Restored version ' + revision);
+      // Puck keeps its own internal document state after mount. Recreate it only
+      // after an explicit revision restore so the preview and inspector show the snapshot.
+      setEditorInstanceVersion((version) => version + 1);
       const historyResult = await websiteBuilderRequest<{ revisions: any[] }>('/website-builder/pages/' + page.id + '/revisions');
       setRevisions(historyResult.revisions || []);
     } catch (error: any) {
@@ -360,18 +385,20 @@ export function PortalWebsiteStudioBeta() {
     setSaving(true);
     setErrorMessage('');
     setSaveMessage('Saving changes…');
+    const dataToSave = editorDataRef.current;
     try {
       const result = await websiteBuilderRequest<{ page: any }>('/website-builder/pages/' + page.id, {
         method: 'PUT',
         body: JSON.stringify({
           expectedRevision: page.revision,
-          data: editorData,
+          data: dataToSave,
           changeNote: 'Saved from AVIO Website Studio',
         }),
       });
       setPage(result.page);
-      setHasChanges(false);
-      setSaveMessage('All changes saved');
+      const hasEditsDuringSave = editorDataRef.current !== dataToSave;
+      setHasChanges(hasEditsDuringSave);
+      setSaveMessage(hasEditsDuringSave ? 'New edits not yet saved' : 'All changes saved');
     } catch (error: any) {
       setErrorMessage(error?.message || 'Unable to save your changes.');
       setSaveMessage('Save failed');
@@ -430,7 +457,7 @@ export function PortalWebsiteStudioBeta() {
       </header>
       {errorMessage && <div className="avio-studio-error-banner" role="alert">{errorMessage}</div>}
       <div className="avio-studio-editor-frame">
-        <Puck key={page.id + '-' + editorVersion} config={websitePuckConfig} data={editorData} onChange={(data) => { setEditorData(data); setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'fluid', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
+        <Puck key={page.id + ':' + editorInstanceVersion} config={websitePuckConfig} data={editorData} onChange={(data) => { editorDataRef.current = data; setHasChanges(true); setSaveMessage('Unsaved changes'); }} headerTitle=" " height="100%" dnd={{ behavior: 'auto', enableDragHandle: true }} permissions={{ delete: true, drag: true, duplicate: true, edit: true, insert: true }}>
           <StudioWorkspace Puck={Puck} pageTitle={page.title} pages={pages} currentPageId={page.id} onSelectPage={selectPage} onCreatePage={createPage} revisions={revisions} onLoadHistory={loadHistory} onRestoreRevision={restoreRevision} loadingHistory={loadingHistory} canRestoreHistory={!hasChanges && !saving} />
         </Puck>
       </div>
