@@ -756,7 +756,7 @@ export function AvioNativeEditor({
                         <span className="avio-native-page-copy"><strong>{item.title}</strong><small>/{item.slug}</small></span>
                         {item.is_homepage && <span className="avio-native-home-tag">HOME</span>}
                       </button>
-                      {onDeletePage && pages.length > 1 && <button type="button" className="avio-native-page-delete" onClick={() => void onDeletePage(item.id)} aria-label={'Delete page ' + item.title} title="Delete page">×</button>}
+                      {onDeletePage && pages.length > 1 && !item.is_homepage && <button type="button" className="avio-native-page-delete" onClick={() => void onDeletePage(item.id)} aria-label={'Delete page ' + item.title} title="Delete page">×</button>}
                     </div>
                   ))}
                   {pages.length === 0 && <div className="avio-native-coming-soon">No pages have been created yet.</div>}
