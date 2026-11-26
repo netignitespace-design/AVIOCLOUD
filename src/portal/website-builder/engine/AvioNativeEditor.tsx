@@ -363,7 +363,7 @@ export function AvioNativeEditor({
           </div>
           <div className={`avio-native-canvas-scroll avio-native-canvas-scroll--${viewport}`}>
             <div className="avio-native-canvas-frame" style={{ width: viewportWidth, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
-              <AvioPageRenderer document={document} interactive selectedNodeId={selectedId} onSelectNode={setSelectedId} resolveAsset={resolveAsset} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} />
+              <AvioPageRenderer document={document} interactive selectedNodeId={selectedId} onSelectNode={setSelectedId} resolveAsset={resolveAsset} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} />
             </div>
           </div>
         </main>
