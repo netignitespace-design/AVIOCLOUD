@@ -5,11 +5,12 @@ import { AvioDocumentHistory } from './history';
 import type { AvioCommand } from './commands';
 import { getAvioComponent } from './registry';
 import { AvioPageRenderer } from './AvioPageRenderer';
+import { createAvioTemplateSubtree, getAvioTemplates, type AvioTemplateCategory } from './templates';
 import { createEmptyAvioPageDocument } from './document';
 import type { AvioNode, AvioPageDocument, AvioStyleProperty } from './types';
 import './native-editor.css';
 
-type NativePanel = 'add' | 'layers' | 'pages' | 'site' | 'design';
+type NativePanel = 'add' | 'layers' | 'pages' | 'site' | 'templates' | 'design';
 type NativeViewport = 'desktop' | 'tablet' | 'mobile';
 
 export type AvioNativeEditorProps = {
@@ -110,6 +111,7 @@ export function AvioNativeEditor({
   const [saveError, setSaveError] = React.useState('');
   const [savedSnapshot, setSavedSnapshot] = React.useState(() => JSON.stringify(document));
   const [sitePartKind, setSitePartKind] = React.useState<'header' | 'footer'>('header');
+  const [templateCategory, setTemplateCategory] = React.useState<AvioTemplateCategory>('section');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
   const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
   const inlineEditRef = React.useRef<{ nodeId: string; property: string; value: string } | null>(null);
@@ -267,6 +269,26 @@ export function AvioNativeEditor({
     if (result) setSelectedId(node.id);
   };
 
+  const addTemplate = (templateId: string) => {
+    try {
+      const subtree = createAvioTemplateSubtree(templateId, makeId);
+      const root = document.nodes[document.rootNodeId];
+      const result = commit({
+        type: 'restore-subtree',
+        parentId: root.id,
+        slot: 'content',
+        index: root.slots.content.length,
+        nodes: subtree.nodes,
+      }, 'Add template');
+      if (result) {
+        setSelectedId(subtree.rootId);
+        setActivePanel('layers');
+      }
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'This template could not be added.');
+    }
+  };
+
   const addComponent = (type: string) => {
     const node = defaultNode(type);
     if (!node) return;
@@ -416,6 +438,7 @@ export function AvioNativeEditor({
               ['layers', '▱', 'Layers'],
               ['pages', '▤', 'Pages'],
               ['site', '▥', 'Site parts'],
+              ['templates', '▦', 'Templates'],
               ['design', '◈', 'Design'],
             ] as const).map(([id, icon, label]) => (
               <button key={id} type="button" className={activePanel === id ? 'is-active' : ''} onClick={() => setActivePanel(id)} aria-label={label} title={label}>{icon}</button>
@@ -445,6 +468,28 @@ export function AvioNativeEditor({
                 <p className="avio-native-panel-copy">Site-wide elements are managed separately from individual page sections.</p>
                 <div className="avio-native-site-switch"><button type="button" className={sitePartKind === 'header' ? 'is-active' : ''} onClick={() => setSitePartKind('header')}>Header</button><button type="button" className={sitePartKind === 'footer' ? 'is-active' : ''} onClick={() => setSitePartKind('footer')}>Footer</button></div>
                 <button type="button" className="avio-native-site-part" onClick={() => addComponent(sitePartKind === 'header' ? 'Navigation' : 'Footer')}>Add {sitePartKind}</button>
+              </>
+            )}
+            {activePanel === 'templates' && (
+              <>
+                <p className="avio-native-panel-copy">Start with a professionally composed layout, then customise every element on the canvas.</p>
+                <div className="avio-native-template-tabs">
+                  {(['section', 'header', 'footer'] as const).map((category) => <button key={category} type="button" className={templateCategory === category ? 'is-active' : ''} onClick={() => setTemplateCategory(category)}>{category === 'section' ? 'Sections' : category === 'header' ? 'Headers' : 'Footers'}</button>)}
+                </div>
+                <div className="avio-native-template-list">
+                  {getAvioTemplates(templateCategory).map((template) => (
+                    <article key={template.id} className="avio-native-template-card">
+                      <div className="avio-native-template-preview" aria-hidden="true">
+                        <span className="avio-native-template-preview__bar" />
+                        <span className="avio-native-template-preview__line" />
+                        <span className="avio-native-template-preview__line avio-native-template-preview__line--short" />
+                        <span className="avio-native-template-preview__block" />
+                      </div>
+                      <div className="avio-native-template-card__copy"><strong>{template.name}</strong><p>{template.description}</p></div>
+                      <button type="button" onClick={() => addTemplate(template.id)}>Add</button>
+                    </article>
+                  ))}
+                </div>
               </>
             )}
             {activePanel === 'design' && <div className="avio-native-coming-soon"><strong>Global design system</strong><p>Global colors, typography, spacing and reusable style presets will be managed here.</p></div>}
