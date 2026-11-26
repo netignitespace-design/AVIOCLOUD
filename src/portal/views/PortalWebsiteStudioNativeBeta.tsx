@@ -1,5 +1,6 @@
 import React from 'react';
 import { useRouter } from '../../router/RouterContext';
+import { usePortalAuth } from '../../context/PortalAuthContext';
 import { PortalLoadingScreen } from '../../components/portal-ui';
 import { supabase } from '../../lib/supabase';
 import { AvioNativeEditor, type AvioNativeRevisionOption } from '../website-builder/engine/AvioNativeEditor';
@@ -11,10 +12,14 @@ import type { AvioAsset, AvioPageDocument, AvioSiteManifest } from '../website-b
 
 type SiteRecord = {
   id: string;
+  client_id: string;
   name: string;
+  client_profiles?: { business_name?: string; email?: string };
   manifest?: unknown;
   manifest_revision?: number;
 };
+
+type AdminClientOption = { id: string; businessName?: string; contactName?: string; email?: string; business_name?: string; contact_name?: string };
 
 type PageRecord = {
   id: string;
@@ -44,6 +49,7 @@ async function websiteBuilderRequest<T>(path: string, options: RequestInit = {})
     headers: {
       'Content-Type': 'application/json',
       Authorization: 'Bearer ' + data.session.access_token,
+      'X-Portal-Role': typeof window !== 'undefined' && window.location.pathname.startsWith('/admin/') ? 'admin' : 'client',
       ...(options.headers || {}),
     },
   });
@@ -91,9 +97,14 @@ function toNativeManifest(site: SiteRecord, pageId: string): AvioSiteManifest {
 
 export function PortalWebsiteStudioNativeBeta() {
   const { navigate } = useRouter();
+  const { user } = usePortalAuth();
+  const isAdmin = user?.role === 'admin' || Boolean(user?.availableRoles?.includes('admin'));
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [site, setSite] = React.useState<SiteRecord | null>(null);
+  const [adminClients, setAdminClients] = React.useState<AdminClientOption[]>([]);
+  const [selectedClientId, setSelectedClientId] = React.useState('');
+  const [allSites, setAllSites] = React.useState<SiteRecord[]>([]);
   const [pages, setPages] = React.useState<PageRecord[]>([]);
   const [page, setPage] = React.useState<PageRecord | null>(null);
   const [document, setDocument] = React.useState<AvioPageDocument | null>(null);
@@ -116,40 +127,64 @@ export function PortalWebsiteStudioNativeBeta() {
     setSaveMessage('All changes saved');
   }, []);
 
+  const loadSiteWorkspace = React.useCallback(async (selectedSite: SiteRecord) => {
+    setSite(selectedSite);
+    setSelectedClientId(selectedSite.client_id);
+    const assetResult = await websiteBuilderRequest<{ assets: AvioAsset[] }>('/website-builder/sites/' + selectedSite.id + '/assets').catch(() => ({ assets: [] }));
+    setAssets(assetResult.assets || []);
+    const pagesResult = await websiteBuilderRequest<{ pages: PageRecord[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
+    const loadedPages = pagesResult.pages || [];
+    setPages(loadedPages);
+    let selectedPage = loadedPages.find((item) => item.is_homepage) ?? loadedPages[0] ?? null;
+    if (!selectedPage) {
+      const created = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/sites/' + selectedSite.id + '/pages', {
+        method: 'POST',
+        body: JSON.stringify({ title: 'Home', slug: 'home', data: EMPTY_LEGACY_PAGE }),
+      });
+      selectedPage = created.page;
+      setPages([created.page]);
+    } else {
+      const loaded = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + selectedPage.id);
+      selectedPage = loaded.page;
+    }
+    setSelectedSiteId(selectedSite.id);
+    installPage(selectedPage, selectedSite);
+  }, [installPage]);
+
+  const [selectedSiteId, setSelectedSiteId] = React.useState('');
+
   React.useEffect(() => {
     let active = true;
     const load = async () => {
       try {
+        let clients: AdminClientOption[] = [];
+        if (isAdmin) {
+          const clientResult = await websiteBuilderRequest<{ clients: AdminClientOption[] }>('/admin/clients');
+          clients = clientResult.clients || [];
+          if (!active) return;
+          setAdminClients(clients);
+          const firstClientId = clients[0]?.id || '';
+          if (firstClientId) setSelectedClientId(firstClientId);
+        }
         const result = await websiteBuilderRequest<{ sites: SiteRecord[] }>('/website-builder/sites');
         if (!active) return;
-        const selectedSite = result.sites?.[0] ?? null;
+        const loadedSites = result.sites || [];
+        setAllSites(loadedSites);
+        const targetClientId = isAdmin ? clients[0]?.id || '' : '';
+        const selectedSite = isAdmin
+          ? loadedSites.find((item) => item.client_id === targetClientId) ?? null
+          : loadedSites[0] ?? null;
         if (!selectedSite) {
           setSite(null);
-          setSaveMessage('No website has been created yet');
+          setPages([]);
+          setPage(null);
+          setDocument(null);
+          setManifest(null);
+          setAssets([]);
+          setSaveMessage(isAdmin ? 'Select a client to create or manage a website' : 'No website has been created yet');
           return;
         }
-        setSite(selectedSite);
-        const assetResult = await websiteBuilderRequest<{ assets: AvioAsset[] }>('/website-builder/sites/' + selectedSite.id + '/assets').catch(() => ({ assets: [] }));
-        if (!active) return;
-        setAssets(assetResult.assets || []);
-        const pagesResult = await websiteBuilderRequest<{ pages: PageRecord[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
-        if (!active) return;
-        const loadedPages = pagesResult.pages || [];
-        setPages(loadedPages);
-        let selectedPage = loadedPages.find((item) => item.is_homepage) ?? loadedPages[0] ?? null;
-        if (!selectedPage) {
-          const created = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/sites/' + selectedSite.id + '/pages', {
-            method: 'POST',
-            body: JSON.stringify({ title: 'Home', slug: 'home', data: EMPTY_LEGACY_PAGE }),
-          });
-          selectedPage = created.page;
-          setPages([created.page]);
-        } else {
-          const loaded = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + selectedPage.id);
-          selectedPage = loaded.page;
-        }
-        if (!active) return;
-        installPage(selectedPage, selectedSite);
+        await loadSiteWorkspace(selectedSite);
       } catch (error) {
         if (active) {
           setErrorMessage(error instanceof Error ? error.message : 'Unable to load the native Website Studio.');
@@ -161,15 +196,15 @@ export function PortalWebsiteStudioNativeBeta() {
     };
     void load();
     return () => { active = false; };
-  }, [installPage]);
-
+  }, [isAdmin, loadSiteWorkspace]);
   const createWebsite = async () => {
     setSaving(true);
     setErrorMessage('');
     try {
+      if (isAdmin && !selectedClientId) throw new Error('Select a client before creating a website.');
       const created = await websiteBuilderRequest<{ site: SiteRecord; page: PageRecord }>('/website-builder/sites', {
         method: 'POST',
-        body: JSON.stringify({ name: 'My Website', homepageData: EMPTY_LEGACY_PAGE }),
+        body: JSON.stringify({ name: 'My Website', homepageData: EMPTY_LEGACY_PAGE, ...(isAdmin ? { clientId: selectedClientId } : {}) }),
       });
       const nativeDocument = toNativeDocument(created.page.draft_data, created.page.id, created.page.title);
       const saved = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + created.page.id, {
@@ -181,6 +216,8 @@ export function PortalWebsiteStudioNativeBeta() {
         }),
       });
       setSite(created.site);
+      setAllSites((current) => [...current, created.site]);
+      setSelectedSiteId(created.site.id);
       setPages([saved.page]);
       installPage(saved.page, created.site);
       setSaveMessage('Native website workspace created');
@@ -188,6 +225,46 @@ export function PortalWebsiteStudioNativeBeta() {
       setErrorMessage(error instanceof Error ? error.message : 'Unable to create your website.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const selectClient = async (clientId: string) => {
+    if (hasChanges || saving) {
+      if (hasChanges) setErrorMessage('Save your current page before switching clients.');
+      return;
+    }
+    setSelectedClientId(clientId);
+    setErrorMessage('');
+    const matchingSites = allSites.filter((item) => item.client_id === clientId);
+    if (!matchingSites.length) {
+      setSite(null);
+      setPage(null);
+      setDocument(null);
+      setManifest(null);
+      setPages([]);
+      setAssets([]);
+      setSelectedSiteId('');
+      setSaveMessage('No website exists for this client yet');
+      return;
+    }
+    try {
+      await loadSiteWorkspace(matchingSites[0]);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to load this client website.');
+    }
+  };
+
+  const selectSite = async (siteId: string) => {
+    if (hasChanges || saving) {
+      if (hasChanges) setErrorMessage('Save your current page before switching websites.');
+      return;
+    }
+    const selected = allSites.find((item) => item.id === siteId && item.client_id === selectedClientId);
+    if (!selected) return;
+    try {
+      await loadSiteWorkspace(selected);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to load this website.');
     }
   };
 
@@ -405,14 +482,38 @@ export function PortalWebsiteStudioNativeBeta() {
           <h1>Create your website workspace</h1>
           <p>Start with a clean AVIO-native page. Your existing client website data will not be changed until you save.</p>
           {errorMessage && <p role="alert">{errorMessage}</p>}
-          <button type="button" onClick={() => void createWebsite()} disabled={saving}>{saving ? 'Creating…' : 'Create website'}</button>
+          {isAdmin && (
+            <label className="avio-native-setup-client-select">Client
+              <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
+                <option value="">Choose a client</option>
+                {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
+              </select>
+            </label>
+          )}
+          <button type="button" onClick={() => void createWebsite()} disabled={saving || (isAdmin && !selectedClientId)}>{saving ? 'Creating…' : 'Create website'}</button>
         </div>
       </section>
     );
   }
 
   return (
-    <AvioNativeEditor
+    <div className={isAdmin ? 'avio-native-admin-workspace' : undefined}>
+      {isAdmin && (
+        <div className="avio-native-admin-sitebar">
+          <label>Client
+            <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
+              {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
+            </select>
+          </label>
+          <label>Website
+            <select aria-label="Select website" value={site.id} onChange={(event) => void selectSite(event.target.value)}>
+              {allSites.filter((item) => item.client_id === selectedClientId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          <button type="button" onClick={() => { setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected client'); }} disabled={saving || hasChanges}>＋ New website</button>
+        </div>
+      )}
+      <AvioNativeEditor
       key={page.id}
       initialDocument={document}
       initialSiteManifest={manifest}
@@ -425,7 +526,7 @@ export function PortalWebsiteStudioNativeBeta() {
       onDeletePage={deletePage}
       onLoadHistory={loadHistory}
       onRestoreRevision={restoreHistoryRevision}
-      onExit={() => navigate('/portal/website/platform')}
+      onExit={() => navigate(isAdmin ? '/admin/websites' : '/portal/website/platform')}
       onDirtyChange={handleDirtyChange}
       onSave={saveWorkspace}
       assets={assets}
@@ -434,6 +535,7 @@ export function PortalWebsiteStudioNativeBeta() {
       saving={saving}
       saveStatus={saving ? 'Saving…' : saveMessage}
       externalError={errorMessage}
-    />
+      />
+    </div>
   );
 }
