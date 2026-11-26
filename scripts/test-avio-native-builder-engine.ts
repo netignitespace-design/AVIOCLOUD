@@ -339,3 +339,12 @@ const missingStyleMap = {
 assert.ok(validateAvioPageDocument(missingStyleMap).issues.some((issue) => issue.code === 'invalid_styles'));
 
 console.log('AVIO native schema hardening checks passed.');
+
+
+const sameParentMove = applyAvioCommand(commandDocument, {
+  type: 'move-node', nodeId: 'heading-1', parentId: 'section-1', slot: 'content', index: 2,
+});
+assert.deepEqual(sameParentMove.document.nodes['section-1'].slots.content, ['text-1', 'button-1', 'heading-1']);
+assert.deepEqual(applyAvioCommand(sameParentMove.document, sameParentMove.inverse).document.nodes['section-1'].slots.content, ['heading-1', 'text-1', 'button-1']);
+
+console.log('AVIO native same-slot movement checks passed.');
