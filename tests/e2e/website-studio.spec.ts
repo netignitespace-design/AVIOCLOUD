@@ -383,7 +383,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
   });
   test('applies header and footer presets from the Site Parts library', async ({ page }) => {
     await installWebsiteStudioMocks(page);
-    await page.goto('/portal/website/studio');
+    await page.goto('/portal/website/studio-legacy');
     await expect(page.frameLocator('#avio-website-preview iframe').getByText('A better space for your business.', { exact: true })).toBeVisible();
 
     await page.locator('.avio-tool-button[aria-label="Site parts"]').click();
