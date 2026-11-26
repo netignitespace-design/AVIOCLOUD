@@ -2,7 +2,7 @@ import type { Router, Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { getSupabaseAdmin } from './supabase.js';
 import { validateAvioSiteManifest } from '../src/portal/website-builder/engine/site';
-import { AVIO_ASSET_ALLOWED_MIME_TYPES, AVIO_ASSET_MAX_BYTES, validateAvioAsset } from '../src/portal/website-builder/engine/assets';
+import { AVIO_ASSET_ALLOWED_MIME_TYPES, AVIO_ASSET_MAX_BYTES, hasValidAvioImageSignature, validateAvioAsset } from '../src/portal/website-builder/engine/assets';
 
 type PortalRequest = Request & {
   clientUser?: {
@@ -290,6 +290,20 @@ export function registerWebsiteBuilderRoutes(
       const metadata = (uploaded.metadata || {}) as Record<string, unknown>;
       if (metadata.size !== undefined && Number(metadata.size) !== sizeBytes) return fail(res, 400, 'The uploaded image size does not match the upload request.');
       if (metadata.mimetype && metadata.mimetype !== mimeType) return fail(res, 415, 'The uploaded image format does not match the upload request.');
+
+      // Do not trust browser-provided MIME metadata. Inspect the actual private
+      // object bytes before registering the image in the media library.
+      const { data: uploadedBlob, error: downloadError } = await supabase.storage.from('website-assets').download(storageKey);
+      if (downloadError) throw downloadError;
+      if (!uploadedBlob) return fail(res, 409, 'The uploaded image could not be read. Try uploading it again.');
+      const uploadedBytes = new Uint8Array(await uploadedBlob.arrayBuffer());
+      const rejectUpload = async (status: number, message: string) => {
+        const { error: cleanupError } = await supabase.storage.from('website-assets').remove([storageKey]);
+        if (cleanupError) throw cleanupError;
+        return fail(res, status, message);
+      };
+      if (uploadedBytes.byteLength !== sizeBytes) return await rejectUpload(400, 'The uploaded image size does not match the upload request.');
+      if (!hasValidAvioImageSignature(uploadedBytes, mimeType)) return await rejectUpload(415, 'The uploaded file contents do not match a supported image format.');
 
       // Asset metadata is durable; the URL is only a short-lived editor
       // preview. It must never be treated as a public storage URL.
