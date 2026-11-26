@@ -4,6 +4,14 @@ import { readFileSync } from 'node:fs';
 const read = (path: string) => readFileSync(path, 'utf8');
 const routes = read('server/websiteBuilderRoutes.ts');
 const migration = read('supabase/migrations/20261125010000_website_builder_core.sql');
+const studio = read('src/portal/views/PortalWebsiteStudioBeta.tsx');
+
+assert.match(studio, /setPages\\(pagesResult\\.pages \\|\\| \\[\\]\\)/,
+  'The Pages panel must be hydrated when existing pages are loaded');
+const saveShortcutEffect = studio.indexOf('const handleSaveShortcut');
+const firstConditionalRender = studio.indexOf('if (loading) return');
+assert.ok(saveShortcutEffect >= 0 && firstConditionalRender > saveShortcutEffect,
+  'The keyboard shortcut effect must be registered before conditional render returns');
 
 for (const table of ['website_sites', 'website_pages', 'website_page_revisions', 'website_assets']) {
   assert.match(migration, new RegExp('create table if not exists public\\.' + table));
