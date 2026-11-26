@@ -374,6 +374,106 @@ export function PortalWebsiteStudioNativeBeta() {
     }
   };
 
+  const renamePage = async (pageId: string, title: string, slug: string) => {
+    if (!site || saving || hasChanges) {
+      if (hasChanges) setErrorMessage('Save your current page before changing page settings.');
+      return;
+    }
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      const result = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + pageId + '/metadata', {
+        method: 'PATCH',
+        body: JSON.stringify({ title, slug }),
+      });
+      setPages((current) => current.map((item) => item.id === pageId ? result.page : item));
+      if (page?.id === pageId) {
+        setPage(result.page);
+        setDocument((current) => current ? {
+          ...current,
+          settings: { ...current.settings, title: result.page.title, slug: result.page.slug },
+        } : current);
+      }
+      setSaveMessage('Page settings updated');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to rename this page.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const duplicatePage = async (pageId: string) => {
+    if (!site || saving || hasChanges) {
+      if (hasChanges) setErrorMessage('Save your current page before duplicating it.');
+      return;
+    }
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      const result = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + pageId + '/duplicate', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setPages((current) => [...current, result.page]);
+      const loaded = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + result.page.id);
+      installPage(loaded.page, site);
+      setSaveMessage('Page duplicated');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to duplicate this page.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const setHomepage = async (pageId: string) => {
+    if (!site || saving || hasChanges) {
+      if (hasChanges) setErrorMessage('Save your current page before changing the homepage.');
+      return;
+    }
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      const result = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + pageId + '/homepage', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setPages((current) => current.map((item) => ({ ...item, is_homepage: item.id === pageId })));
+      if (page?.id === pageId) setPage(result.page);
+      setSaveMessage('Homepage updated');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to change the homepage.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const movePage = async (pageId: string, direction: 'up' | 'down') => {
+    if (!site || saving || hasChanges) {
+      if (hasChanges) setErrorMessage('Save your current page before reordering pages.');
+      return;
+    }
+    const currentIndex = pages.findIndex((item) => item.id === pageId);
+    const targetIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
+    if (currentIndex < 0 || targetIndex < 0 || targetIndex >= pages.length) return;
+    const reordered = [...pages];
+    const [moved] = reordered.splice(currentIndex, 1);
+    reordered.splice(targetIndex, 0, moved);
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      const result = await websiteBuilderRequest<{ pages: PageRecord[] }>('/website-builder/sites/' + site.id + '/pages/reorder', {
+        method: 'POST',
+        body: JSON.stringify({ pageIds: reordered.map((item) => item.id) }),
+      });
+      setPages(result.pages || reordered);
+      setSaveMessage('Page order updated');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to reorder pages.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const saveWorkspace = async (nextDocument: AvioPageDocument, nextManifest: AvioSiteManifest) => {
     if (!site || !page) throw new Error('The website or page is no longer selected.');
     setSaving(true);
@@ -514,7 +614,7 @@ export function PortalWebsiteStudioNativeBeta() {
         </div>
       )}
       <AvioNativeEditor
-      key={page.id}
+      key={page.id + ':' + page.title + ':' + page.slug}
       initialDocument={document}
       initialSiteManifest={manifest}
       pageTitle={activePageTitle}
@@ -524,6 +624,10 @@ export function PortalWebsiteStudioNativeBeta() {
       onSelectPage={(pageId) => void selectPage(pageId)}
       onCreatePage={createPage}
       onDeletePage={deletePage}
+      onRenamePage={renamePage}
+      onDuplicatePage={duplicatePage}
+      onSetHomepage={setHomepage}
+      onMovePage={movePage}
       onLoadHistory={loadHistory}
       onRestoreRevision={restoreHistoryRevision}
       onExit={() => navigate(isAdmin ? '/admin/websites' : '/portal/website/platform')}
