@@ -11,7 +11,8 @@ const PortalSupport = lazy(() => import('./views/PortalSupport').then((module) =
 const PortalServices = lazy(() => import('./views/PortalServices').then((module) => ({ default: module.PortalServices })));
 const PortalWebsite = lazy(() => import('./views/PortalWebsite').then((module) => ({ default: module.PortalWebsite })));
 const PortalWebsitePlatformBeta = lazy(() => import('./views/PortalWebsitePlatformBeta').then((module) => ({ default: module.PortalWebsitePlatformBeta })));
-const PortalWebsiteStudioBeta = lazy(() => import('./views/PortalWebsiteStudioBeta').then((module) => ({ default: module.PortalWebsiteStudioBeta })));
+const PortalWebsiteStudioLegacy = lazy(() => import('./views/PortalWebsiteStudioBeta').then((module) => ({ default: module.PortalWebsiteStudioBeta })));
+const PortalWebsiteStudioNativeBeta = lazy(() => import('./views/PortalWebsiteStudioNativeBeta').then((module) => ({ default: module.PortalWebsiteStudioNativeBeta })));
 const PortalWebsiteStudioNativeLab = lazy(() => import('./views/PortalWebsiteStudioNativeLab').then((module) => ({ default: module.PortalWebsiteStudioNativeLab })));
 const PortalBilling = lazy(() => import('./views/PortalBilling').then((module) => ({ default: module.PortalBilling })));
 const PortalSettings = lazy(() => import('./views/PortalSettings').then((module) => ({ default: module.PortalSettings })));
@@ -158,6 +159,14 @@ function PortalAppContent() {
     );
   }
 
+  if (path === '/portal/website/studio-legacy') {
+    return (
+      <PortalLayout activeTab="website" pageTitle="Legacy Website Studio" pageSubtitle="Legacy editor retained temporarily for migration verification." immersive>
+        <PortalWebsiteStudioLegacy />
+      </PortalLayout>
+    );
+  }
+
   if (path === '/portal/website/studio') {
     return (
       <PortalLayout
@@ -166,7 +175,7 @@ function PortalAppContent() {
         pageSubtitle="Explore the visual website editing experience."
         immersive
       >
-        <PortalWebsiteStudioBeta />
+        <PortalWebsiteStudioNativeBeta />
       </PortalLayout>
     );
   }
