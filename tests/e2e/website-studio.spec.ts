@@ -380,4 +380,23 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.frameLocator('#avio-website-preview iframe').getByText('A better space for your business.', { exact: true })).toBeVisible();
     expect(requests.some((item) => item.method === 'POST' && item.path === '/website-builder/pages/' + ids.home + '/restore/1')).toBeTruthy();
   });
+  test('applies header and footer presets from the Site Parts library', async ({ page }) => {
+    await installWebsiteStudioMocks(page);
+    await page.goto('/portal/website/studio');
+    await expect(page.frameLocator('#avio-website-preview iframe').getByText('A better space for your business.', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Site parts' }).click();
+    await expect(page.locator('.avio-site-part-card')).toHaveCount(10);
+    const centeredHeader = page.locator('.avio-site-part-card').filter({ hasText: 'Centered' }).first();
+    await centeredHeader.getByRole('button', { name: 'Apply header' }).click();
+    await expect(page.frameLocator('#avio-website-preview iframe').locator('header.avio-site-navigation--centered')).toBeVisible();
+
+    await page.getByRole('button', { name: /Footers/ }).click();
+    await expect(page.locator('.avio-site-part-card')).toHaveCount(10);
+    const agencyFooter = page.locator('.avio-site-part-card').filter({ hasText: 'Agency' }).first();
+    await agencyFooter.getByRole('button', { name: 'Apply footer' }).click();
+    await expect(page.frameLocator('#avio-website-preview iframe').locator('footer.avio-site-footer--agency')).toBeVisible();
+    await expect(page.frameLocator('#avio-website-preview iframe').locator('header.avio-site-navigation--centered')).toBeVisible();
+  });
+
 });
