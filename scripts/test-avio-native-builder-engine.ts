@@ -245,6 +245,27 @@ console.log('AVIO native property metadata and history-window checks passed.');
 
 
 let legacyId = 0;
+let legacyCoverageId = 0;
+
+const legacyCoverage = importLegacyPuckPage({
+  root: { props: { pageTitle: 'Imported content coverage', pageBackground: '#ffffff' } },
+  content: [
+    { type: 'StatsBar', props: { items: [{ value: '10+', label: 'Years' }, { value: '200+', label: 'Projects' }] } },
+    { type: 'Testimonials', props: { title: 'Clients', items: [{ quote: 'Excellent work.', name: 'Alex', role: 'Founder' }] } },
+    { type: 'FaqSection', props: { title: 'FAQ', items: [{ question: 'How?', answer: 'Like this.' }] } },
+    { type: 'PricingTable', props: { title: 'Plans', currency: 'R', items: [{ name: 'Basic', price: '500', period: 'once-off', description: 'A plan.', features: 'One\nTwo', buttonLabel: 'Choose', buttonUrl: '#contact' }] } },
+    { type: 'ContactSection', props: { title: 'Contact', email: 'hello@example.com', phone: '+27000000000', location: 'Johannesburg' } },
+    { type: 'ImageGallery', props: { columns: '2', items: [{ src: 'https://cdn.example.com/one.webp', alt: 'One', caption: 'First' }, { src: 'https://cdn.example.com/two.webp', alt: 'Two', caption: 'Second' }] } },
+    { type: 'IconList', props: { title: 'Benefits', items: [{ icon: 'check', title: 'Safe', body: 'Secure.' }] } },
+    { type: 'ProgressBar', props: { title: 'Progress', value: 120, color: '#e65a25' } },
+    { type: 'SocialLinks', props: { title: 'Follow', items: [{ network: 'Instagram', url: 'https://instagram.com/example' }] } },
+    { type: 'VideoEmbed', props: { title: 'Intro', url: 'https://www.youtube.com/watch?v=abc123' } },
+    { type: 'MapEmbed', props: { title: 'Find us', embedUrl: 'https://www.google.com/maps?q=Johannesburg&output=embed', height: 360 } },
+    { type: 'Container', props: { layout: 'row', gap: 16, maxWidth: '900px' }, content: [{ type: 'Heading', props: { text: 'Nested heading' } }, { type: 'Button', props: { label: 'Nested button', url: '#contact' } }] },
+    { type: 'Columns', props: { columnCount: '2', leftColumn: [{ type: 'Heading', props: { text: 'Left column' } }], rightColumn: [{ type: 'Paragraph', props: { text: 'Right column' } }] } },
+  ],
+}, 'page-legacy-coverage', () => 'legacy-coverage-' + (++legacyCoverageId));
+
 const legacyImport = importLegacyPuckPage({
   root: { props: { pageTitle: 'Imported home', seoDescription: 'Legacy SEO description', pageBackground: '#fafafa', pageTextColor: '#101010', pageFont: 'Arial, sans-serif', pageContentWidth: '1200px' } },
   content: [
@@ -512,3 +533,20 @@ assert.equal((siteRenderedMarkup.match(/avio-native-navigation/g) || []).length 
 assert.equal((siteRenderedMarkup.match(/avio-native-footer/g) || []).length >= 1, true);
 
 console.log('AVIO native site renderer output checks passed.');
+
+assert.equal(validateAvioPageDocument(legacyCoverage.document).valid, true);
+const legacyTypes = new Set(Object.values(legacyCoverage.document.nodes).map((node) => node.type));
+for (const type of ['Progress', 'VideoEmbed', 'MapEmbed', 'Grid', 'Flex', 'Stack', 'Container', 'Image']) assert.ok(legacyTypes.has(type));
+assert.ok(legacyCoverage.sourceComponentCount >= 20);
+assert.equal(legacyCoverage.warnings.length, 0);
+
+const unsafeLegacyEmbeds = importLegacyPuckPage({
+  content: [
+    { type: 'VideoEmbed', props: { title: 'Unsafe video', url: 'https://evil.example/video' } },
+    { type: 'MapEmbed', props: { title: 'Unsafe map', embedUrl: 'https://evil.example/map' } },
+  ],
+}, 'page-legacy-unsafe', () => 'legacy-unsafe-' + (++legacyCoverageId));
+assert.equal(validateAvioPageDocument(unsafeLegacyEmbeds.document).valid, true);
+assert.ok(unsafeLegacyEmbeds.warnings.length >= 2);
+
+console.log('AVIO native legacy component and nested-slot migration coverage checks passed.');
