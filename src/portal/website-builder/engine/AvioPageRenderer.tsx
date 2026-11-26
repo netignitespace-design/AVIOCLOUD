@@ -142,7 +142,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     'data-avio-selected': selectedNodeId === node.id ? 'true' : undefined,
     'data-avio-inline-prop': node.type === 'Heading' ? 'text' : node.type === 'RichText' ? 'content' : node.type === 'Button' ? 'label' : node.type === 'Navigation' || node.type === 'Footer' ? 'brand' : undefined,
     'data-avio-drop-position': dropTarget?.nodeId === node.id ? dropTarget.position : undefined,
-    draggable: interactive && !editing,
+    draggable: interactive && node.type !== 'PageRoot' && !editing,
     style: baseStyle(node),
   } as const;
 
@@ -303,7 +303,7 @@ export function AvioPageRenderer({
           if (target?.closest('input, textarea, [contenteditable="true"]')) { event.preventDefault(); return; }
           const element = target?.closest<HTMLElement>('[data-avio-node-id]');
           const nodeId = element?.dataset.avioNodeId;
-          if (!nodeId) { event.preventDefault(); return; }
+          if (!nodeId || nodeId === document.rootNodeId) { event.preventDefault(); return; }
           draggingNodeRef.current = nodeId;
           event.dataTransfer.effectAllowed = 'move';
           event.dataTransfer.setData('application/x-avio-node', nodeId);
@@ -314,7 +314,7 @@ export function AvioPageRenderer({
           const element = target?.closest<HTMLElement>('[data-avio-node-id]');
           const targetId = element?.dataset.avioNodeId;
           const sourceId = draggingNodeRef.current;
-          if (!sourceId || !targetId || sourceId === targetId) return;
+          if (!sourceId || !targetId || sourceId === targetId) { setDropTarget(null); return; }
           const source = document.nodes[sourceId];
           const targetNode = document.nodes[targetId];
           if (!source || !targetNode) return;
@@ -325,7 +325,7 @@ export function AvioPageRenderer({
           const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';
           event.preventDefault();
           event.dataTransfer.dropEffect = 'move';
-          setDropTarget({ nodeId: targetId, position });
+          setDropTarget((current) => current?.nodeId === targetId && current.position === position ? current : { nodeId: targetId, position });
         } : undefined}
         onDrop={interactive ? (event) => {
           event.preventDefault();
