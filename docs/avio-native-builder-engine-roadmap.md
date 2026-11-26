@@ -225,7 +225,7 @@ The native runtime must not import `@puckeditor/*`. The legacy importer may unde
 - Never trust client-supplied page, site, asset or revision IDs without server-side ownership checks.
 - Validate all document payloads server-side; client validation is UX only.
 - Reject unknown component types, unsafe CSS, script URLs, disallowed embeds and invalid asset references.
-- Keep storage private and use signed upload/download URLs.
+- Authorise every upload and metadata mutation server-side; use short-lived signed upload URLs. Published image delivery may be public because website images are public content, but storage writes must never be public.
 - Rate-limit expensive uploads, saves and preview builds.
 - Log actor, site, page, revision, action and failure code without logging secrets or full sensitive content.
 - Preserve stale-write protection and revision history.
