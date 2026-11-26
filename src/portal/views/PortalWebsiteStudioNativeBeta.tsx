@@ -2,7 +2,7 @@ import React from 'react';
 import { useRouter } from '../../router/RouterContext';
 import { PortalLoadingScreen } from '../../components/portal-ui';
 import { supabase } from '../../lib/supabase';
-import { AvioNativeEditor } from '../website-builder/engine/AvioNativeEditor';
+import { AvioNativeEditor, type AvioNativeRevisionOption } from '../website-builder/engine/AvioNativeEditor';
 import { createEmptyAvioSiteManifest, validateAvioSiteManifest } from '../website-builder/engine/site';
 import { validateAvioPageDocument } from '../website-builder/engine/document';
 import { validateAvioAssetFile } from '../website-builder/engine/assets';
@@ -240,6 +240,26 @@ export function PortalWebsiteStudioNativeBeta() {
     }
   };
 
+
+  const loadHistory = React.useCallback(async (): Promise<AvioNativeRevisionOption[]> => {
+    if (!page) return [];
+    const result = await websiteBuilderRequest<{ revisions: AvioNativeRevisionOption[] }>(
+      '/website-builder/pages/' + page.id + '/revisions',
+    );
+    return result.revisions || [];
+  }, [page?.id]);
+
+  const restoreHistoryRevision = React.useCallback(async (revision: number): Promise<AvioPageDocument> => {
+    if (!page || !site) throw new Error('The website or page is no longer selected.');
+    const result = await websiteBuilderRequest<{ page: PageRecord }>(
+      '/website-builder/pages/' + page.id + '/restore/' + revision,
+      { method: 'POST', body: JSON.stringify({}) },
+    );
+    setPages((current) => current.map((item) => item.id === result.page.id ? result.page : item));
+    installPage(result.page, site);
+    return toNativeDocument(result.page.draft_data, result.page.id, result.page.title);
+  }, [page, site, installPage]);
+
   const deletePage = async (pageId: string) => {
     if (!site || saving) return;
     if (hasChanges) {
@@ -402,6 +422,8 @@ export function PortalWebsiteStudioNativeBeta() {
       onSelectPage={(pageId) => void selectPage(pageId)}
       onCreatePage={createPage}
       onDeletePage={deletePage}
+      onLoadHistory={loadHistory}
+      onRestoreRevision={restoreHistoryRevision}
       onExit={() => navigate('/portal/website/platform')}
       onDirtyChange={handleDirtyChange}
       onSave={saveWorkspace}
