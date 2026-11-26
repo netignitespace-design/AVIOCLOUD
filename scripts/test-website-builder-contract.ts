@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 const read = (path: string) => readFileSync(path, 'utf8');
 const routes = read('server/websiteBuilderRoutes.ts');
 const studio = read('src/portal/views/PortalWebsiteStudioBeta.tsx');
+const builderConfig = read('src/portal/website-builder/websitePuckConfig.tsx');
 const migration = read('supabase/migrations/20261126010146_website_builder_core.sql');
 
 for (const table of ['website_sites', 'website_pages', 'website_page_revisions', 'website_assets']) {
@@ -49,3 +50,8 @@ assert.match(studio, /<Puck\.Preview id="avio-website-preview" \/>/, 'The previe
 assert.match(studio, /transform: `scale\(\$\{zoom\}\)`/, 'Canvas zoom must use CSS transforms so Puck drag-and-drop coordinates remain consistent');
 
 console.log('Website Studio persistence/security contract checks passed.');
+
+assert.match(builderConfig, /contentEditable = true/, 'Core website text fields must support direct inline canvas editing');
+assert.match(builderConfig, /HeroSection: \['eyebrow', 'title', 'description', 'buttonLabel'\]/, 'Hero copy and CTA labels must be inline editable');
+assert.match(builderConfig, /Heading: \['text'\]/, 'Standalone heading blocks must be inline editable');
+assert.match(builderConfig, /Paragraph: \['text'\]/, 'Paragraph blocks must be inline editable');
