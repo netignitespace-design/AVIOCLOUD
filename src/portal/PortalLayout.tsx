@@ -75,7 +75,7 @@ export function PortalLayout({
   // Load notifications once for this authenticated layout. Tab changes should not
   // trigger duplicate requests; opening the menu refreshes the list on demand.
   const loadNotifications = useCallback(async () => {
-    if (!token) return;
+    if (immersive || !token) return;
     try {
       const res = await fetch('/api/portal/notifications', {
         headers: { Authorization: `Bearer ${token}` },
@@ -90,11 +90,28 @@ export function PortalLayout({
     } catch {
       // silent fail
     }
-  }, [token]);
+  }, [immersive, token]);
 
   useEffect(() => {
     loadNotifications();
   }, [loadNotifications]);
+
+  useEffect(() => {
+    if (!immersive || typeof document === 'undefined') return;
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevOverscroll = body.style.overscrollBehavior;
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    body.style.overscrollBehavior = 'none';
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.overscrollBehavior = prevOverscroll;
+    };
+  }, [immersive]);
 
   // Dismiss popovers on outside click or Escape key
   useEffect(() => {
@@ -212,8 +229,18 @@ export function PortalLayout({
     </nav>
   );
 
+  if (immersive) {
+    return (
+      <PortalFrame className="avio-immersive-portal h-[100dvh] min-h-[100dvh] w-full overflow-hidden">
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 h-full overflow-hidden">
+          {children}
+        </main>
+      </PortalFrame>
+    );
+  }
+
   return (
-    <PortalFrame className={immersive ? 'avio-immersive-portal' : undefined}>
+    <PortalFrame>
       {/* Unified Compact Top Navigation Bar (h-14 across desktop & mobile) */}
       <PortalTopBar>
         <div className="h-16 flex items-center justify-between">

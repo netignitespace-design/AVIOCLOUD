@@ -3,6 +3,15 @@ import { randomUUID } from 'node:crypto';
 import { getSupabaseAdmin } from './supabase.js';
 import { validateAvioSiteManifest } from '../src/portal/website-builder/engine/site.js';
 import { AVIO_ASSET_ALLOWED_MIME_TYPES, AVIO_ASSET_MAX_BYTES, hasValidAvioImageSignature, validateAvioAsset } from '../src/portal/website-builder/engine/assets.js';
+import {
+  archiveWebsiteSite,
+  assertSiteNotArchived,
+  assertSitePublishable,
+  deleteEmptyDraftWebsiteSite,
+  restoreWebsiteSite,
+  WebsiteSiteLifecycleError,
+  type WebsiteLifecycleAction,
+} from './websiteBuilderLifecycleService.js';
 
 type PortalRequest = Request & {
   clientUser?: {
@@ -22,7 +31,26 @@ const MAX_PAGE_BYTES = 80 * 1024;
 function fail(res: Response, status: number, error: string) {
   return res.status(status).json({ success: false, error });
 }
+function failLifecycle(
+  res: Response,
+  auth: { status: number; code?: string; error: string; details?: Record<string, unknown> },
+) {
+  return res.status(auth.status).json({
+    success: false,
+    ...(auth.code ? { code: auth.code } : {}),
+    ...(auth.details || {}),
+    error: auth.error,
+  });
+}
 function storageFailure(res: Response, context: string, error: any, fallback: string) {
+  if (error instanceof WebsiteSiteLifecycleError) {
+    return res.status(error.statusCode).json({
+      success: false,
+      code: error.code,
+      ...(error.details || {}),
+      error: error.message,
+    });
+  }
   const code = error?.code;
   console.error('[WebsiteBuilder] ' + context + ':', error?.message || error);
   if (code === '42P01' || code === '42883' || code === 'PGRST202' || code === 'PGRST205' || code === '42703' || code === 'NoSuchBucket') {
@@ -50,14 +78,30 @@ function actorId(req: PortalRequest): string | null {
 function clientProfileId(req: PortalRequest): string | null {
   return req.clientUser?.clientId || req.clientUser?.id || null;
 }
-function getDb() {
-  return getSupabaseAdmin();
+function requestedPortalRole(req: PortalRequest): 'admin' | 'client' | 'affiliate' | undefined {
+  const raw = String(req.headers?.['x-portal-role'] || '').trim().toLowerCase();
+  return raw === 'admin' || raw === 'client' || raw === 'affiliate' ? raw : undefined;
+}
+function hasAdminPrivilege(req: PortalRequest): boolean {
+  return req.clientUser?.portalAccess?.admin === true
+    && (req.clientUser?.role === 'admin' || Boolean(req.clientUser?.availableRoles?.includes('admin')));
+}
+function hasClientPrivilege(req: PortalRequest): boolean {
+  return req.clientUser?.portalAccess?.client === true
+    && (req.clientUser?.role === 'client' || Boolean(req.clientUser?.availableRoles?.includes('client')));
 }
 function isAdmin(req: PortalRequest): boolean {
-  return req.clientUser?.portalAccess?.admin === true && (req.clientUser?.role === 'admin' || Boolean(req.clientUser?.availableRoles?.includes('admin')));
+  if (!hasAdminPrivilege(req)) return false;
+  const requested = requestedPortalRole(req);
+  if (requested && requested !== 'admin') return false;
+  if (req.clientUser?.role && req.clientUser.role !== 'admin') return false;
+  return true;
 }
 function isClient(req: PortalRequest): boolean {
-  return req.clientUser?.portalAccess?.client === true && (req.clientUser?.role === 'client' || Boolean(req.clientUser?.availableRoles?.includes('client')));
+  if (!hasClientPrivilege(req)) return false;
+  const requested = requestedPortalRole(req);
+  if (requested && requested !== 'client') return false;
+  return true;
 }
 async function canAccessSite(supabase: any, siteId: string, req: PortalRequest): Promise<boolean> {
   if (isAdmin(req)) return true;
@@ -67,12 +111,54 @@ async function canAccessSite(supabase: any, siteId: string, req: PortalRequest):
   if (error) throw error;
   return Boolean(data && data.client_id === ownerId);
 }
+async function authorizeSiteAccess(
+  supabase: any,
+  siteId: string,
+  req: PortalRequest,
+): Promise<{ ok: true; site: any } | { ok: false; status: number; code?: string; error: string }> {
+  if (!isAdmin(req) && !isClient(req)) {
+    return { ok: false, status: 403, error: 'You do not have access to this website.' };
+  }
+  const { data: site, error } = await supabase.from('website_sites').select('*').eq('id', siteId).maybeSingle();
+  if (error) throw error;
+  if (!site) {
+    return isAdmin(req)
+      ? { ok: false, status: 404, code: 'WEBSITE_NOT_FOUND', error: 'Website not found.' }
+      : { ok: false, status: 403, error: 'You do not have access to this website.' };
+  }
+  if (!isAdmin(req)) {
+    const ownerId = clientProfileId(req);
+    if (!ownerId || site.client_id !== ownerId) {
+      return { ok: false, status: 403, error: 'You do not have access to this website.' };
+    }
+  }
+  return { ok: true, site };
+}
+async function requireMutableSiteAccess(
+  supabase: any,
+  siteId: string,
+  req: PortalRequest,
+  action: WebsiteLifecycleAction,
+): Promise<{ ok: true; site: any } | { ok: false; status: number; code?: string; error: string }> {
+  const auth = await authorizeSiteAccess(supabase, siteId, req);
+  if (!auth.ok) return auth;
+  try {
+    assertSiteNotArchived(auth.site, action);
+  } catch (err) {
+    if (err instanceof WebsiteSiteLifecycleError) {
+      return { ok: false, status: err.statusCode, code: err.code, error: err.message };
+    }
+    throw err;
+  }
+  return auth;
+}
 
 export function registerWebsiteBuilderRoutes(
   router: Router,
-  middleware: { requirePortalAuth: any }
+  middleware: { requirePortalAuth: any; getDb?: () => any }
 ) {
   const { requirePortalAuth } = middleware;
+  const getDb = () => (middleware.getDb ? middleware.getDb() : getSupabaseAdmin());
   const authenticated = [requirePortalAuth] as const;
 
   router.get('/website-builder/sites', ...authenticated, async (_req: PortalRequest, res: Response) => {
@@ -152,12 +238,81 @@ export function registerWebsiteBuilderRoutes(
     }
   });
 
+  router.post('/website-builder/sites/:siteId/archive', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      const auth = await authorizeSiteAccess(supabase, req.params.siteId, req);
+      if (!auth.ok) return failLifecycle(res, auth);
+      const actor = actorId(req);
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+      const result = await archiveWebsiteSite(supabase, { siteId: req.params.siteId, actorId: actor });
+      return res.status(200).json({ success: true, ...result });
+    } catch (error: any) {
+      return storageFailure(res, 'Archive site failed', error, 'Unable to archive the website.');
+    }
+  });
+
+  router.post('/website-builder/sites/:siteId/restore', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      const auth = await authorizeSiteAccess(supabase, req.params.siteId, req);
+      if (!auth.ok) return failLifecycle(res, auth);
+      const actor = actorId(req);
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+      const result = await restoreWebsiteSite(supabase, { siteId: req.params.siteId, actorId: actor });
+      return res.status(200).json({ success: true, ...result });
+    } catch (error: any) {
+      return storageFailure(res, 'Restore site failed', error, 'Unable to restore the website.');
+    }
+  });
+
+  router.delete('/website-builder/sites/:siteId', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      const auth = await authorizeSiteAccess(supabase, req.params.siteId, req);
+      if (!auth.ok) return failLifecycle(res, auth);
+      const actor = actorId(req);
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+      const result = await deleteEmptyDraftWebsiteSite(supabase, { siteId: req.params.siteId });
+      return res.status(200).json({ success: true, ...result });
+    } catch (error: any) {
+      return storageFailure(res, 'Delete site failed', error, 'Unable to delete the website.');
+    }
+  });
+
+  router.post('/website-builder/sites/:siteId/publish', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      const auth = await authorizeSiteAccess(supabase, req.params.siteId, req);
+      if (!auth.ok) return failLifecycle(res, auth);
+      const actor = actorId(req);
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+      await assertSitePublishable(supabase, { siteId: req.params.siteId });
+      return res.status(501).json({
+        success: false,
+        code: 'PUBLISHING_STAGE_3_PENDING',
+        error: 'Website publishing execution is scheduled for Stage 3. No GitHub or Cloudflare deployment was triggered.',
+      });
+    } catch (error: any) {
+      return storageFailure(res, 'Publish site failed', error, 'Unable to publish the website.');
+    }
+  });
+
   router.put('/website-builder/sites/:siteId/manifest', ...authenticated, async (req: PortalRequest, res: Response) => {
     try {
       if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
-      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const mutable = await requireMutableSiteAccess(supabase, req.params.siteId, req, 'edit');
+      if (!mutable.ok) return failLifecycle(res, mutable);
       const actor = actorId(req);
       const body = req.body || {};
       const expectedRevision = body.expectedRevision;
@@ -231,7 +386,8 @@ export function registerWebsiteBuilderRoutes(
       if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
-      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const mutable = await requireMutableSiteAccess(supabase, req.params.siteId, req, 'edit');
+      if (!mutable.ok) return failLifecycle(res, mutable);
       const body = req.body || {};
       const mimeType = typeof body.mimeType === 'string' ? body.mimeType : '';
       const sizeBytes = body.sizeBytes;
@@ -266,7 +422,8 @@ export function registerWebsiteBuilderRoutes(
       if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
-      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const mutable = await requireMutableSiteAccess(supabase, req.params.siteId, req, 'edit');
+      if (!mutable.ok) return failLifecycle(res, mutable);
       const actor = actorId(req);
       if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
       const body = req.body || {};
@@ -344,12 +501,66 @@ export function registerWebsiteBuilderRoutes(
     }
   });
 
+  router.patch('/website-builder/sites/:siteId/assets/:assetId', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId) || !UUID_RE.test(req.params.assetId)) return fail(res, 400, 'Invalid asset identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      const mutable = await requireMutableSiteAccess(supabase, req.params.siteId, req, 'edit');
+      if (!mutable.ok) return failLifecycle(res, mutable);
+      const actor = actorId(req);
+      if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
+
+      const rawAltText = req.body?.altText;
+      if (typeof rawAltText !== 'string' || rawAltText.trim().length > 500) {
+        return fail(res, 400, 'Alternative text must be 500 characters or fewer.');
+      }
+      const altText = rawAltText.trim();
+
+      const { data: existing, error: lookupError } = await supabase.from('website_assets')
+        .select('*').eq('id', req.params.assetId).eq('site_id', req.params.siteId).maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!existing) return fail(res, 404, 'Image not found.');
+
+      const { data: updated, error: updateError } = await supabase.from('website_assets')
+        .update({ alt_text: altText })
+        .eq('id', req.params.assetId)
+        .eq('site_id', req.params.siteId)
+        .select('*')
+        .single();
+      if (updateError) throw updateError;
+
+      const { data: signed, error: signedError } = await supabase.storage
+        .from('website-assets').createSignedUrl(updated.storage_path, 60 * 60);
+      if (signedError) throw signedError;
+      if (!signed?.signedUrl) throw new Error('Unable to create a secure image preview URL.');
+
+      return res.status(200).json({
+        success: true,
+        asset: {
+          id: updated.id,
+          siteId: updated.site_id,
+          fileName: updated.file_name,
+          mimeType: updated.mime_type,
+          sizeBytes: Number(updated.size_bytes),
+          storageKey: updated.storage_path,
+          url: signed.signedUrl,
+          altText: updated.alt_text || '',
+          createdAt: updated.created_at,
+        },
+      });
+    } catch (error: any) {
+      return storageFailure(res, 'Update asset metadata failed', error, 'Unable to update the image alternative text.');
+    }
+  });
+
   router.delete('/website-builder/sites/:siteId/assets/:assetId', ...authenticated, async (req: PortalRequest, res: Response) => {
     try {
       if (!UUID_RE.test(req.params.siteId) || !UUID_RE.test(req.params.assetId)) return fail(res, 400, 'Invalid asset identifier.');
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
-      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const mutable = await requireMutableSiteAccess(supabase, req.params.siteId, req, 'edit');
+      if (!mutable.ok) return failLifecycle(res, mutable);
       const { data: asset, error: lookupError } = await supabase.from('website_assets')
         .select('id,storage_path').eq('id', req.params.assetId).eq('site_id', req.params.siteId).maybeSingle();
       if (lookupError) throw lookupError;
@@ -381,7 +592,8 @@ export function registerWebsiteBuilderRoutes(
       if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
-      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const mutable = await requireMutableSiteAccess(supabase, req.params.siteId, req, 'preview_draft');
+      if (!mutable.ok) return failLifecycle(res, mutable);
       const { data, error } = await supabase.from('website_pages').select('*')
         .eq('site_id', req.params.siteId).order('sort_order').order('created_at');
       if (error) throw error;
@@ -396,7 +608,8 @@ export function registerWebsiteBuilderRoutes(
       if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
-      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const mutable = await requireMutableSiteAccess(supabase, req.params.siteId, req, 'edit');
+      if (!mutable.ok) return failLifecycle(res, mutable);
       const actor = actorId(req);
       const body = req.body || {};
       const title = typeof body.title === 'string' ? body.title.trim() : '';
@@ -434,11 +647,12 @@ export function registerWebsiteBuilderRoutes(
       if (!UUID_RE.test(req.params.pageId)) return fail(res, 400, 'Invalid page identifier.');
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
-      const { data, error } = await supabase.from('website_pages').select('*, website_sites(id, client_id, name, primary_domain)')
+      const { data, error } = await supabase.from('website_pages').select('*, website_sites(id, client_id, name, primary_domain, status)')
         .eq('id', req.params.pageId).maybeSingle();
       if (error) throw error;
       if (!data) return fail(res, 404, 'Page not found.');
-      if (!(await canAccessSite(supabase, data.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+      const mutable = await requireMutableSiteAccess(supabase, data.site_id, req, 'preview_draft');
+      if (!mutable.ok) return failLifecycle(res, mutable);
       return res.status(200).json({ success: true, page: data });
     } catch (error: any) {
       return storageFailure(res, 'Get page failed', error, 'Unable to load the page.');
@@ -453,7 +667,8 @@ export function registerWebsiteBuilderRoutes(
       const { data: pageOwner, error: ownerError } = await supabase.from('website_pages').select('site_id').eq('id', req.params.pageId).maybeSingle();
       if (ownerError) throw ownerError;
       if (!pageOwner) return fail(res, 404, 'Page not found.');
-      if (!(await canAccessSite(supabase, pageOwner.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+      const mutable = await requireMutableSiteAccess(supabase, pageOwner.site_id, req, 'edit');
+      if (!mutable.ok) return failLifecycle(res, mutable);
       const actor = actorId(req);
       const body = req.body || {};
       const expectedRevision = Number(body.expectedRevision);
@@ -487,7 +702,8 @@ export function registerWebsiteBuilderRoutes(
         .eq('id', req.params.pageId).maybeSingle();
       if (pageError) throw pageError;
       if (!page) return fail(res, 404, 'Page not found.');
-      if (!(await canAccessSite(supabase, page.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+      const mutable = await requireMutableSiteAccess(supabase, page.site_id, req, 'edit');
+      if (!mutable.ok) return failLifecycle(res, mutable);
 
       const body = req.body || {};
       const updates: Record<string, any> = {};
@@ -534,7 +750,8 @@ export function registerWebsiteBuilderRoutes(
         .select('*').eq('id', req.params.pageId).maybeSingle();
       if (sourceError) throw sourceError;
       if (!source) return fail(res, 404, 'Page not found.');
-      if (!(await canAccessSite(supabase, source.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+      const mutable = await requireMutableSiteAccess(supabase, source.site_id, req, 'edit');
+      if (!mutable.ok) return failLifecycle(res, mutable);
       const actor = actorId(req);
       if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
 
@@ -605,7 +822,8 @@ export function registerWebsiteBuilderRoutes(
         .select('id, site_id').eq('id', req.params.pageId).maybeSingle();
       if (pageError) throw pageError;
       if (!page) return fail(res, 404, 'Page not found.');
-      if (!(await canAccessSite(supabase, page.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+      const mutable = await requireMutableSiteAccess(supabase, page.site_id, req, 'edit');
+      if (!mutable.ok) return failLifecycle(res, mutable);
       const actor = actorId(req);
       if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
       const { data, error } = await supabase.rpc('set_website_homepage', {
@@ -628,7 +846,8 @@ export function registerWebsiteBuilderRoutes(
       if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid website identifier.');
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
-      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const mutable = await requireMutableSiteAccess(supabase, req.params.siteId, req, 'edit');
+      if (!mutable.ok) return failLifecycle(res, mutable);
       const pageIds = req.body?.pageIds;
       if (!Array.isArray(pageIds) || pageIds.length < 1 || pageIds.length > 100 || pageIds.some((id: unknown) => typeof id !== 'string' || !UUID_RE.test(id))) {
         return fail(res, 400, 'A valid ordered list of page IDs is required.');
@@ -659,7 +878,8 @@ export function registerWebsiteBuilderRoutes(
         .select('id, site_id, is_homepage').eq('id', req.params.pageId).maybeSingle();
       if (pageError) throw pageError;
       if (!page) return fail(res, 404, 'Page not found.');
-      if (!(await canAccessSite(supabase, page.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+      const mutable = await requireMutableSiteAccess(supabase, page.site_id, req, 'edit');
+      if (!mutable.ok) return failLifecycle(res, mutable);
       if (page.is_homepage) return fail(res, 409, 'The homepage cannot be deleted. Set another page as the homepage first.');
       const { count, error: countError } = await supabase.from('website_pages').select('id', { count: 'exact', head: true }).eq('site_id', page.site_id);
       if (countError) throw countError;
@@ -704,6 +924,8 @@ export function registerWebsiteBuilderRoutes(
       if (pageError) throw pageError;
       if (!page) return fail(res, 404, 'Page not found.');
       if (!(await canAccessSite(supabase, page.site_id, req))) return fail(res, 403, 'You do not have access to this website.');
+      const mutable = await requireMutableSiteAccess(supabase, page.site_id, req, 'restore_revision');
+      if (!mutable.ok) return failLifecycle(res, mutable);
 
       // Check ownership before reading the immutable snapshot. This avoids
       // disclosing revision existence to callers who do not own the site.

@@ -2582,3 +2582,231 @@ The exact runtime error was captured in Vercel logs: `ERR_MODULE_NOT_FOUND` for 
 PR #87 merged to main as `95fd1e538dcf03ea9b9283e9de84b7f698c6c531`. Production deployment `dpl_FxBct8augrdFLhCKC92eNxXrvo5J` reached READY and was promoted to the production aliases. Post-promotion smoke checks against `aviocloud.space`: `/api/system/status` 200 and Supabase connected; `/api/payments/public-key` 200 with live configuration; `/api/portal/auth/login` 401 for a deliberately invalid diagnostic account (expected and confirms the login handler now reaches auth); `/api/portal/auth/me` 401 without a bearer token (expected). `/admin` renders Admin Sign In and `/login` renders Client Sign In.
 
 The temporary rollback to `5c53e7b` restored service while the fix was prepared. Production now runs the repaired Builder release. No production data, credentials, RLS policies, migrations, payments, customer emails, secrets or DNS were changed. GitHub Actions did not provide an exact-head run; Vercel production build and preview/production runtime smoke checks were used instead. A real owner/client sign-in using their own credentials remains the final user-side confirmation; no credentials were collected or submitted during diagnostics.
+
+---
+
+## 32. RES-01 — Resources, Articles, SEO & Content Management System (27 November 2026)
+
+**Status: IMPLEMENTED IN SOURCE IN WORKSPACE ONLY. NOT COMMITTED, NOT MERGED, NOT APPLIED TO PRODUCTION SUPABASE, NOT DEPLOYED.**
+
+### Architecture and deliverables
+
+- **Shared domain & sanitization layer (`shared/resources.ts`, `shared/resourcesSeed.ts`):**
+  - Canonical DTOs, reserved slug guard, slug normalization (`slugifyResourceTitle`), image/canonical URL validators, word-count reading time calculation, allowlist XSS HTML sanitizer (`sanitizeResourceHtml` stripping `<script>`, `<iframe>`, `<svg>`, inline event handlers, and `javascript:` links), and `Africa/Johannesburg` (SAST, UTC+02:00) <-> UTC scheduling utilities (`parseResourceScheduleToUtcIso`, `formatSastDateTime`, `describeCronPublishWindow`).
+  - Seeded 10 original South African business guides grounded in verified AVIO CLOUD ZAR pricing (`R7,000+` websites, `R15,000+` custom systems, `R200 / R1,000 / R5,000` monthly management excl. VAT) with zero fabricated metrics, paired with 4 bespoke editorial cover assets under `public/resources-covers/*.jpg`.
+- **Database schema (`supabase/migrations/20261127010000_resources_cms.sql` — NOT YET APPLIED TO PRODUCTION):**
+  - Forward-only SQL creating `public.resource_articles`, `public.resource_article_revisions`, and `public.resource_publication_logs` with FK indexes, GIN tag index, and `public.handle_updated_at()` update trigger.
+  - Enables and forces RLS on all three tables. `resource_article_revisions` and `resource_publication_logs` remain server-only (`service_role`). Public `anon`/`authenticated` `SELECT` on `resource_articles` is strictly column-scoped and gated by `status = 'published' AND published_at IS NOT NULL AND published_at <= timezone('utc'::text, now())`.
+- **Backend APIs, Cron Publishing & SEO (`server/resourcesService.ts`, `server/resourcesRoutes.ts`, `server/portalRoutes.ts`, `server/app.ts`, `vercel.json`):**
+  - Public endpoints: `GET /api/public/resources`, `GET /api/public/resources/:slug`, `GET /sitemap.xml` (`/api/sitemap.xml`), and `GET /robots.txt` (`/api/robots.txt`). `vercel.json` rewrites `/sitemap.xml` and `/robots.txt` before the SPA fallback without altering `crons` or `git.deploymentEnabled`.
+  - Admin endpoints under `/api/portal/admin/resources*` enforce `requirePortalAuth` and `requireAdminAuth`, audit actions to `audit_logs`, write revision snapshots and publication logs, and fail closed (`503`) in production if `SUPABASE_SERVICE_ROLE_KEY` is unavailable (using `localDevResourcesStore` strictly in non-production when Supabase is unconfigured).
+  - Automated publishing integrates `publishDueScheduledArticles(supabase)` into the existing once-daily Hobby cron `/api/cron/run-daily-operations` (`0 6 * * *` = `06:00 UTC` / `08:00 SAST`) with conditional optimistic status updates for idempotency and duplicate safety.
+- **Admin Portal CMS UI (`src/admin/AdminLayout.tsx`, `src/admin/AdminPortal.tsx`, `src/admin/AdminResources.tsx`, `src/admin/resources/*`):**
+  - Mounted under `/admin/resources` (`Resources & SEO` sidebar entry). Includes dashboard stats, honest `08:00 SAST / 06:00 UTC` daily cron notice + manual queue trigger, article filters/search/sorting, multi-select **Bulk Schedule Modal** (`BulkScheduleModal.tsx`) with per-article SAST date/time assignment and review summary, monthly/timeline **Editorial Calendar** (`EditorialCalendarView.tsx`) in `Africa/Johannesburg`, and rich editorial/SEO **Article Editor** (`ArticleEditorView.tsx`) with Edit/Split/Preview modes, revision history, and unsaved-changes guard.
+- **Public Hub & SEO (`src/pages/ResourcesPage.tsx`, `src/pages/ResourceArticlePage.tsx`, `src/components/SEOHead.tsx`, `src/components/Footer.tsx`, `src/App.tsx`, `src/index.css`):**
+  - Renders `/resources` (spotlight, search, category filters, pagination, `CollectionPage` + `BreadcrumbList` JSON-LD) and `/resources/:slug` (`.avio-article-prose` sanitized article body, share actions, related guides, `Article` + `BreadcrumbList` JSON-LD, OpenGraph/Twitter tags, canonical link).
+  - Public `Resources` link added strictly in `src/components/Footer.tsx`; `src/components/Header.tsx` untouched.
+
+### Verification, final release audit & release gates (27 November 2026)
+
+- Added `scripts/test-resources-cms.ts` covering sanitization, SAST/UTC scheduling, seed integrity, Header/Footer nav constraints, RLS migration predicates, admin RBAC, draft/scheduled/archived isolation, bulk scheduling, daily cron idempotency, and dynamic XML sitemap/robots output; wired into `package.json` `"test"`.
+- **Final Release Audit (27 November 2026) — bugs found & hardened:**
+  1. **HTML sanitizer & URL validation (`shared/resources.ts`):** Updated `sanitizeResourceHtml` to iterate paired dangerous element removal (`<script>`, `<iframe>`, `<svg>`, etc.) to a fixed point before stripping unpaired dangerous tags (blocking nested `<scr<script></script>ipt>` reconstruction), added HTML-entity decoding plus backslash/control-char rejection in `isSafeHref`/`isSafeImgSrc`/`validateFeaturedImageUrl`/`validateCanonicalUrl`, and stripped unsafe link `href` attributes to `<a rel="nofollow noreferrer">` rather than dead `#invalid-link` anchors.
+  2. **Aligned payload & database bounds (`shared/resources.ts`, `server/resourcesService.ts`, `supabase/migrations/20261127010000_resources_cms.sql`):** Aligned `MAX_RESOURCE_BODY_HTML_LENGTH = 80_000` cleanly inside `server/app.ts`'s `express.json({ limit: '100kb' })` envelope and added SQL `CHECK` bounds (`octet_length(body_html) <= 524288`, `cardinality(tags) <= 12`, `cardinality(related_article_ids) <= 6`).
+  3. **Query limits, related lookup & cron lifecycle (`server/resourcesService.ts`):** Added `.limit(500)` caps on list/calendar reads, targeted lookup for explicitly pinned `relatedArticleIds` beyond top-50 published articles, explicit clearing of `published_at` when scheduling/rescheduling so re-scheduled articles never inherit stale timestamps, and best-effort non-blocking `cron_failed` log writes on cron exceptions.
+  4. **SEO & mobile portal hygiene (`src/components/SEOHead.tsx`, `src/App.tsx`, `src/admin/AdminPortal.tsx`, `src/admin/AdminLogin.tsx`, `server/resourcesService.ts`, `src/admin/AdminResources.tsx`, `src/admin/resources/EditorialCalendarView.tsx`):** Normalized trailing slashes on canonical URLs to match `sitemap.xml`, added `noindex={true}` to the `App.tsx` 404 fallback and admin login/access-denied views, disallowed auth/checkout utility paths in `robots.txt`, and added mobile responsive filter widths and calendar grid horizontal scroll.
+  5. **Dependency & regression review:** `bun audit` reported `0` vulnerabilities across 271 packages. `scripts/test-website-builder-contract.ts` fails solely on a pre-existing unrelated drift at line 80 (`PortalWebsiteStudioNativeBeta.tsx:629` passes `site.manifest_revision !== undefined ? setHomepage : undefined` instead of unconditional `setHomepage`); unrelated code was intentionally not modified.
+- **Remaining gates before production live use:**
+  1. Execute `supabase/production-rollout/03_readonly_resources_cms_preflight.sql` (100% read-only) against production Supabase `pplamrgldcnslslmhdoo` and confirm `PREFLIGHT PASS` (all baseline dependencies present, zero `resource_*` object collisions, and `20261127010000` not already recorded).
+  2. Owner review and explicit authorization to apply `supabase/migrations/20261127010000_resources_cms.sql` as a **single targeted migration** (never `db push` / `migration up` / `migration repair` while `PM-02` remains deferred), followed by an owner-approved one-time seed/import for the 10 initial South African guides (`0` rows created by DDL alone).
+  3. Git commit/PR review, exact-head CI, resolution of the unrelated pre-existing `test-website-builder-contract.ts:80` mismatch if full-suite CI blocks merge, and explicit owner authorization for production Vercel deployment.
+  4. Live production browser verification of `/resources`, `/resources/:slug`, `/sitemap.xml`, `/robots.txt`, authenticated `/admin/resources`, and the first live `06:00 UTC / 08:00 SAST` cron tick.
+
+### Production migration preflight & compatibility verification (27 November 2026)
+
+- **Workspace reconciliation:** Confirmed current workspace includes the 41-check post-audit Resources CMS suite (plus new check `15b` below = 42 checks total, superseding earlier 37-check references).
+- **Static & codebase preflight across all 8 dimensions (`supabase/migrations/20261127010000_resources_cms.sql`):**
+  1. **Existing schema compatibility:** Reuses `public.admin_users(id)`, `auth.users(id)`, `public.handle_updated_at()`, `gen_random_uuid()`, and `public.audit_logs` cleanly; zero collisions across `0001`–`20261126010200`.
+  2. **Table, index, trigger, policy & constraint conflicts:** Unique names across all 3 tables (`resource_articles`, `resource_article_revisions`, `resource_publication_logs`), 12 indexes (every FK column covered), 1 trigger (`set_resource_articles_updated_at`), and 1 policy (`"Public can read published resource articles"`).
+  3. **RLS & least-privilege grants:** `ENABLE` and `FORCE ROW LEVEL SECURITY` on all 3 tables. Revision/log tables are `service_role`-only (will emit 2 expected Supabase Security Advisor `INFO` notices for RLS-enabled/no-policy server tables, matching `email_outbox` and `website_sites`). `resource_articles` grants column-scoped `SELECT` (20 columns) to `anon, authenticated` gated by `status = 'published' AND published_at IS NOT NULL AND published_at <= timezone('utc'::text, now())`.
+  4. **Application-to-database compatibility fix (`server/resourcesService.ts`):** `server/app.ts` resolves public queries via `getSupabaseAdmin() || getSupabaseClient()`. Previously, `listPublicResources` and `getPublicResourceBySlug` selected `CANONICAL_RESOURCE_SUMMARY_COLUMNS` / `CANONICAL_RESOURCE_ARTICLE_COLUMNS`, which included `scheduled_at`, `author_id`, `created_by`, and `updated_by` (columns intentionally omitted from the `anon, authenticated` `GRANT SELECT`). Added `CANONICAL_PUBLIC_RESOURCE_SUMMARY_COLUMNS` and `CANONICAL_PUBLIC_RESOURCE_ARTICLE_COLUMNS` matching the exact 20 granted columns and guarded them with check `15b` in `scripts/test-resources-cms.ts`.
+  5. **Non-blocking operational notes:** `recordSupabaseRevision` computes `nextRev` in application code (safe under single-admin sequential saves; concurrent writes to the same article could hit `UNIQUE (article_id, revision_number)`), and migration DDL seeds `0` rows by design.
+- **Read-only production SQL preflight artifact:** Added `supabase/production-rollout/03_readonly_resources_cms_preflight.sql` (100% read-only `SELECT` and diagnostic `DO $$` checks, zero writes/DDL/DML/PII) because this isolated sandbox has no `.env`, database credentials, `psql`, or `supabase` CLI to inspect live `pplamrgldcnslslmhdoo`.
+
+---
+
+## 33. WEB-03 — Website Builder Production Readiness Audit & Staged Roadmap (27 November 2026)
+
+**Audit mode:** Read-only code, schema, contract, and test inspection. Zero production deployments, database migrations, GitHub repositories, Cloudflare projects, or provider credentials were modified or created.
+
+### Verified local test baseline (27 November 2026)
+
+- **Passing locally (`npx tsx`):**
+  - `scripts/test-avio-native-builder-engine.ts` — passed (18 assertion blocks).
+  - `scripts/test-avio-native-builder-commands.ts` — passed.
+  - `scripts/test-avio-native-renderer.ts` — passed.
+  - `scripts/test-avio-native-export.ts` — passed.
+  - `scripts/test-cloudflare-static-assets-publisher.ts` — passed (mocked `fetch` contract).
+  - `scripts/test-github-website-repository.ts` — passed (mocked `fetch` contract).
+- **Failing locally (`npx tsx`):**
+  - `scripts/test-website-builder-contract.ts` — fails at line 80 (`assert.ok(nativeStudio.includes('onSetHomepage={setHomepage}'))`) because `src/portal/views/PortalWebsiteStudioNativeBeta.tsx:629` gates `onSetHomepage` behind `site.manifest_revision !== undefined ? setHomepage : undefined` while `20261126010200_website_builder_native_extensions.sql` remains unapplied in production.
+
+### Puck removal audit
+
+- `package.json` and `bun.lock` contain zero `@puckeditor/*` dependencies.
+- Retired Puck files (`src/portal/views/PortalWebsiteStudioBeta.tsx`, `src/portal/views/website-studio.css`, `src/portal/website-builder/websitePuckConfig.tsx`) and `/portal/website/studio-legacy` route are removed.
+- `src/portal/website-builder/engine/legacyImport.ts` is an engine-neutral JSON compatibility converter with zero Puck imports.
+- **Residual Puck drift found:**
+  - `src/portal/views/PortalWebsitePlatformBeta.tsx:106-110` still renders live client-facing copy stating *"A visual editor built around Puck... Puck integration pending. Puck will power the editing canvas."*
+  - `supabase/migrations/20261126010146_website_builder_core.sql:141` retains comment `'Multi-page Puck documents with separate draft and published snapshots.'`.
+
+### Database, API, renderer & publishing audit findings
+
+1. **Production Schema Split (`20261126010146` applied vs. `20261126010200` unapplied):**
+   - Production only has `website_sites`, `website_pages`, `website_page_revisions`, `website_assets`, and `save_website_page_revision`. Because `20261126010200_website_builder_native_extensions.sql` is unapplied, site manifest saves (`PUT /sites/:siteId/manifest`), homepage reassignment, page reordering, private Storage bucket `'website-assets'`, and `website_site_repositories` / `website_releases` / `website_deployments` / `website_site_domains` are unavailable in production.
+   - `PortalWebsiteStudioNativeBeta.tsx:616` only guards manifest editing on `site.manifest_revision !== undefined`, while `AvioNativeEditor.tsx` enables Site Parts and Design tabs by default (`siteManifestEnabled = true` when omitted or truthy) and fails on save with HTTP `503` if unapplied.
+2. **Bugs identified in unapplied migration `20261126010200_website_builder_native_extensions.sql`:**
+   - **Manifest size mismatch:** `save_website_site_manifest` line 32 rejects manifests `> 81920` bytes (80 KB), whereas `src/portal/website-builder/engine/site.ts:64` (`250 KB`) and `server/websiteBuilderRoutes.ts:172` (`256 * 1024`) allow up to 250/256 KB.
+   - **Missing AVIF MIME type:** Storage bucket `'website-assets'` (`20261126010200:186`) allows `['image/jpeg', 'image/png', 'image/webp', 'image/gif']`, omitting `'image/avif'` permitted by `engine/assets.ts:8` and `server/websiteBuilderRoutes.ts:248`.
+   - **Missing FK indexes:** Six `created_by`/`updated_by` foreign-key index advisories from `20261126010146` plus `website_site_repositories.created_by`, `website_releases.created_by`, `website_deployments.release_id`, and `website_deployments.created_by` in `20261126010200`.
+   - **Asset alt-text omission:** `PortalWebsiteStudioNativeBeta.tsx:551` hardcodes `altText: ''` on asset upload finalization, with no UI field to edit asset `altText`.
+3. **Renderer & Static Export Gaps (`AvioPageRenderer.tsx`, `publishedStyles.ts`, `export.tsx`):**
+   - **CSS class mismatches:** `AvioPageRenderer.tsx:256,265` outputs `.avio-native-video` and `.avio-native-map`, whereas `publishedStyles.ts:2` only defines responsive rules for `.avio-native-embed--video` and `.avio-native-embed--map` (16:9 aspect ratio broken in static export). `AvioPageRenderer.tsx:247` renders `<span>` inside `.avio-native-progress__track` without class `.avio-native-progress__value`.
+   - **Export HTML gaps:** `export.tsx:180` renders an unstyled `404.html` (missing `AVIO_PUBLISHED_STYLES` and theme CSS variables); `renderPage` ignores `document.settings.linkColor`, omits `og:url`/`og:image`/Twitter card/`noindex` metadata, and `AvioNativeEditor.tsx` exposes zero UI for `site.settings` (`domain`, `language`, `faviconUrl`, `description`).
+   - **Responsive grid & editor UX gaps:** `Grid` has no default mobile column collapse in `publishedStyles.ts`; `RichText` (`AvioPageRenderer.tsx:214`) renders plain `<p>` without inline formatting despite registry copy; drag-and-drop is desktop HTML5-only (no touch/pointer DnD); there is no autosave/`beforeunload` prompt, no in-studio multi-page Preview mode, and no site page-picker in Link fields or Forms component.
+4. **GitHub & Cloudflare Pipeline Status + Architectural Decision Gate:**
+   - `server/githubWebsiteRepository.ts` and `server/cloudflareStaticAssetsPublisher.ts` are standalone unit-tested modules not mounted to any Express route, release builder, worker/job queue, or environment configuration loader (`websiteBuilderRoutes.ts` has zero publish/release/repo/deploy/domain endpoints).
+   - `PortalWebsite.tsx` and `PortalWebsitePlatformBeta.tsx` do not load `website_sites`, `website_releases`, or `website_deployments` (Platform Beta remains static placeholder UI). `AdminWebsites.tsx` only manages `management_services` subscriptions with a link to `/admin/website-studio`, lacking site/release/deployment/domain oversight.
+   - **Architectural alignment required:** `cloudflareStaticAssetsPublisher.ts` implements **Cloudflare Workers Static Assets Direct Upload**, whereas the client-platform brief refers to **Cloudflare Pages per client connected to private GitHub repos**. Before Stage 3, confirm whether AVIO commits exports to the private GitHub repo as source-of-truth and deploys via Workers Static Assets Direct Upload (no per-repo Cloudflare GitHub App dependency) or switches to Cloudflare Pages Direct Upload / Git-connected Pages.
+
+### Approved staged development sequence
+
+- **Stage 1 (Exact Next Implementation Task — source-only, zero prod DB/provider writes):**
+  - Remove stale Puck copy in `PortalWebsitePlatformBeta.tsx` and DB comment drift in docs/future migration notes.
+  - Fix `scripts/test-website-builder-contract.ts:80` alignment with `PortalWebsiteStudioNativeBeta.tsx` capability gating, tighten dual-role route guard, and expose `altText` on asset upload/inspector.
+  - Fix `AvioPageRenderer.tsx` / `publishedStyles.ts` / `export.tsx` parity bugs (`.avio-native-embed--video`/`.avio-native-embed--map`/`.avio-native-progress__value`, `404.html` styling, `document.settings.linkColor`, mobile `Grid` collapse, `site.settings` editor UI for SEO/domain/language/favicon).
+  - Add editor autosave/`beforeunload` guard and distraction-free multi-page Preview mode.
+  - Patch unapplied `20261126010200_website_builder_native_extensions.sql` (`256 KB` manifest cap alignment, `'image/avif'` Storage bucket MIME type, FK indexes) without executing it in production.
+- **Stage 2:** Author read-only preflight + obtain explicit owner approval to apply `20261126010200_website_builder_native_extensions.sql` cleanly in production; verify persistent site manifests, homepage/reorder RPCs, and private `'website-assets'` signed upload/delete lifecycle.
+- **Stage 3:** Build server publishing orchestrator (`POST /api/portal/website-builder/sites/:siteId/preview`, `/publish`, `/rollback`, `/releases`, `/deployments`) writing immutable `website_releases`, committing deterministic exports via `GitHubWebsiteRepository`, deploying via the confirmed Cloudflare adapter, updating `PortalWebsite.tsx` / `PortalWebsitePlatformBeta.tsx` with real site/deployment state, and adding an end-to-end mocked publishing pipeline test suite.
+- **Stage 4:** Custom domain onboarding (`website_site_domains`), DNS verification & SSL lifecycle tracking, redirect rules, Forms submission routing (reusing existing AVIO lead/support/email channels), and Admin Website Platform Oversight dashboard in `src/admin/`.
+
+---
+
+## 34. WEB-03 Stage 1 — Editor, Contract, Renderer & Migration Stabilization (27 November 2026)
+
+### Status Separation
+
+- **Implemented in workspace source:** Yes (uncommitted in `/app/applet`; zero live DB/Storage/GitHub/Cloudflare side effects).
+- **Committed / Merged:** No (sandbox has no `.git` / GitHub CLI push transport).
+- **Applied in database:** **No** (`supabase/migrations/20261126010200_website_builder_native_extensions.sql` remains **unapplied**; already-applied `20261126010146_website_builder_core.sql` was not altered).
+- **Deployed / Live-provisioned / Browser-verified:** **No** (`vercel.json` untouched; zero Cloudflare Workers, Workers Builds, Storage buckets, or GitHub repos created).
+- **Verified locally (`npx tsx` + TypeScript/build checks):** Yes — exact results recorded below.
+
+### Confirmed Target Hosting Architecture
+
+1. **One private GitHub repository per client website** (source repository).
+2. **One dedicated Cloudflare Worker per client website** using **Workers Static Assets** for hosting and **Cloudflare Workers Builds** for GitHub-connected builds and deployments.
+3. **Supabase** for AVIO project metadata, drafts, revisions, and deployment records.
+4. **Operational isolation:** clients interact only within AVIO CLOUD; saving drafts never deploys; publishing is explicit; **Live** status is reported only after verified production deployment.
+
+### Stage 1 Changes Completed
+
+1. **Stale Puck Copy & Contract Alignment:**
+   - Updated `src/portal/views/PortalWebsitePlatformBeta.tsx` to describe AVIO Website Studio and AVIO's native engine with zero Puck wording.
+   - Aligned `scripts/test-website-builder-contract.ts` with `PortalWebsiteStudioNativeBeta.tsx` fail-closed capability gating (`site.manifest_revision !== undefined`).
+2. **Dual-Role Guard, Asset Alt-Text & Fail-Closed Studio Wiring:**
+   - Updated `PortalWebsiteStudioNativeBeta.tsx` (`path.startsWith('/admin/')` dual-role scoping, synchronous `dirtyRef`/`savingRef` for page-switch auto-flush, `siteManifestEnabled={site.manifest_revision !== undefined}`, fail-closed manifest save check, `pageRevision`/`manifestRevision`, `onLoadPreviewPage`, `altText` forwarding on upload, `updateAssetAlt`).
+   - Updated `server/websiteBuilderRoutes.ts` (`isAdmin`/`isClient` strict `portalAccess` + `X-Portal-Role` + `req.clientUser.role` scoping; added `PATCH /website-builder/sites/:siteId/assets/:assetId` for `alt_text` updates with UUID validation, `canAccessSite`, and fresh 1-hour signed preview URLs).
+3. **Renderer, Style & Static Export Parity:**
+   - Updated `AvioPageRenderer.tsx` and `publishedStyles.ts` to emit and style `.avio-native-progress__value`, `.avio-native-embed--video` + `.avio-native-video`, `.avio-native-embed--map` + `.avio-native-map`, `document.settings.linkColor` (`--avio-color-link`), and automatic mobile (`<= 767px`) single-column `Grid` collapse (`.avio-native-grid:not([data-avio-mobile-grid="true"])`) ordered cleanly before explicit mobile overrides.
+   - Updated `document.ts` (`isSafeAvioCssColor`, `settings.title`/`seoDescription`/`noIndex`/`linkColor` validation), `site.ts` (`256 * 1024` manifest cap aligned across client/server/SQL, `isValidAvioSiteDomain`, `settings` validation for `description`, `language`, `faviconUrl`, `socialImageUrl`, `domain`), and `export.tsx` (styled `404.html` using `AVIO_PUBLISHED_STYLES` + theme vars, `og:url` / `og:image` / Twitter card tags, `noIndex` `robots` meta tag + `sitemap.xml` exclusion, bare domain HTTPS canonical normalization).
+4. **Editor UX Reliability & Preview Mode:**
+   - Added pure `src/portal/website-builder/engine/draftRecovery.ts` (`buildAvioDraftStorageKey`, `serializeAvioLocalDraft`, `parseAvioLocalDraft`, `evaluateAvioLocalDraftRecovery`).
+   - Updated `AvioNativeEditor.tsx`, `AvioNativeSiteWorkspace.tsx`, and `native-editor.css` with debounced autosave (pausing on error), `beforeunload` warning when dirty/saving, `localStorage` draft recovery banner with stale-revision conflict warning, auto-flush save on page switch/create, multi-page full-screen **Preview** overlay (`AvioSiteRenderer`), **Site settings** panel, `PageRoot` `noIndex` checkbox, and inline asset `altText` editing.
+5. **Unapplied Migration `20261126010200_website_builder_native_extensions.sql` Reconciled (Not Executed):**
+   - Raised `save_website_site_manifest` manifest limit from `81920` to `262144` (256 KB).
+   - Added `'image/avif'` to `'website-assets'` `allowed_mime_types`.
+   - Added 10 missing FK indexes (`website_sites.(created_by, updated_by)`, `website_pages.(created_by, updated_by)`, `website_page_revisions.created_by`, `website_assets.created_by`, `website_site_repositories.created_by`, `website_releases.created_by`, `website_deployments.(release_id, created_by)`).
+
+---
+
+## 35. WEB-03 Stage 1.1 — Full-Screen Website Studio Workspace (27 November 2026)
+
+### Status Separation
+
+- **Implemented in workspace source:** Yes (uncommitted in `/app/applet`; zero live DB/Storage/GitHub/Cloudflare/Vercel changes).
+- **Committed / Merged / Deployed / Applied in DB / Live-Browser-Verified:** **No** (sandbox only; next gate is Stage 2 DB preflight + owner review).
+- **Verified locally (`npx tsx` + TypeScript/Vite build):** Yes.
+
+### Full-Screen Shell & Portal Integration
+
+1. **Client & Admin Portal Chrome Bypass (`PortalLayout.tsx`, `AdminLayout.tsx`, `AdminPortal.tsx`):**
+   - `PortalLayout.tsx` (`immersive` prop used on `/portal/website/studio` and `/portal/website/studio/native-lab`) and `AdminLayout.tsx` (new `immersive` prop enabled on `/admin/website-studio` in `AdminPortal.tsx`) bypass `PortalTopBar`, `PortalSidebar`, `PortalMobileDrawer`, and centered `max-w-6xl` padded containers to render a true `h-[100dvh] w-full overflow-hidden` workspace after authentication, role verification (`hasClientRole` / `hasAdminRole`), and `AdminErrorBoundary` protection.
+   - Outer `html`/`body` overflow is locked cleanly while immersive mode is active and restored on unmount, Exit, or browser Back/Forward navigation.
+2. **Accurate Exit Routing & Role Separation (`RouterContext.tsx`, `PortalWebsiteStudioNativeBeta.tsx`, `PortalWebsiteStudioNativeLab.tsx`):**
+   - `RouterContext.tsx` exposes `previousPath` tracking the most recent non-studio, non-login path so Exit returns to the user's prior portal context when role-appropriate, falling back deterministically to `/admin/websites` (Admin) or `/portal/website/platform` (Client).
+   - Admin mode preserves the compact `.avio-native-admin-sitebar` (Client selector, Website selector, `+ New website`) directly above `.avio-native-editor` inside `.avio-native-admin-workspace`.
+3. **Graphite Glass Editor Chrome, Responsive Layout & Canvas Isolation (`AvioNativeEditor.tsx`, `native-editor.css`):**
+   - Updated `.avio-native-editor`, `.avio-native-topbar`, `.avio-native-admin-sitebar`, `.avio-native-left-panel`, `.avio-native-inspector`, `.avio-native-editor-setup`, and `.avio-native-preview-overlay` to AVIO CLOUD's dark Graphite Glass aesthetic (`#0b0e13` / `#121720`, `#3984ff` blue accent, hairline glass surfaces, subtle reduced-motion-safe transitions, zero grain/matte texture).
+   - Consolidated device preview controls (`desktop` / `tablet` / `mobile`) and zoom controls into `.avio-native-topbar`, added desktop left-panel collapse (`is-left-collapsed`) to the `56px` rail, and scoped tablet (`<=1100px`) / mobile (`<=720px`) drawers relative to `.avio-native-workspace` (`position: absolute; inset-block: 0`) with a dismissible backdrop so banners/admin bars never misalign drawers.
+   - Preserved `.avio-native-canvas-frame` and `.avio-native-preview-frame` isolation (`#ffffff`, `color-scheme: light`, client theme tokens) so edited sites render with accurate contrast.
+
+---
+
+## 36. WEB-03 Stage 2.1 — Migration Reconciliation Following Production Preflight (27 November 2026)
+
+### Status Separation
+
+- **Implemented in workspace source:** Yes (`supabase/migrations/20261126010200_website_builder_native_extensions.sql`, `supabase/production-rollout/04_website_builder_native_extensions_rollout_and_rollback.md`, `scripts/test-website-builder-contract.ts`).
+- **Applied in production Supabase (`pplamrgldcnslslmhdoo`):** **No** (migration remains **unapplied**; zero production SQL, DDL/DML, Storage, GitHub, or Cloudflare mutations performed).
+- **Committed / Merged / Deployed:** **No** (source-only in `/app/applet`).
+- **Verified locally (`npx tsx` + TypeScript/Vite build):** Yes.
+
+### Reconciled Changes & Decisions
+
+1. **Preserved Target Capabilities & Limits:**
+   - Kept the `262144`-byte (256 KB) manifest payload limit in `public.save_website_site_manifest(...)`, matching `site.ts` and Express routes.
+   - Kept `'image/avif'` alongside `image/jpeg`, `image/png`, `image/webp`, and `image/gif` in private Storage bucket `'website-assets'` (`public = false`, `20971520`-byte limit).
+   - Preserved server-only security posture across all 4 extension tables (`ENABLE` + `FORCE ROW LEVEL SECURITY`, zero browser policies, `REVOKE ALL ... FROM public, anon, authenticated`, `GRANT ALL ... TO service_role`) and `SECURITY INVOKER` + pinned `set search_path = public, pg_temp` on all 4 SQL functions.
+2. **Resolved Contradictory Release Deletion Rules (Archival / Retention Model):**
+   - Changed `website_releases.site_id` and `website_deployments.site_id` foreign keys from `ON DELETE CASCADE` to **`ON DELETE RESTRICT`** (matching `website_deployments.release_id` `ON DELETE RESTRICT`), removing the collision where cascading a site or client deletion would invoke `DELETE` on `website_releases` and fail inside `trg_website_releases_immutable` (`42501`).
+   - Added nullable `archived_at timestamptz` to `public.website_sites` and `public.website_releases`, added `'archived'` to `website_releases.status`, hardened `prevent_website_release_snapshot_mutation()` to also guard `new.id is distinct from old.id`, and revoked function execute from `public, anon, authenticated`.
+   - Sites without releases/deployments (such as creation-failure cleanup) can still be deleted cleanly; sites with any release or deployment record enforce archival (`status = 'archived'`, `archived_at = now()`) rather than destructive deletion.
+3. **18-FK Audit & 10 Non-Partial Covering B-Tree Indexes:**
+   - Confirmed 8 FKs are already covered by unique/composite constraints (`website_sites.client_id`, `website_pages.site_id`, `website_page_revisions.page_id`, `website_assets.site_id`, `website_site_repositories.site_id`, `website_releases.site_id`, `website_deployments.site_id`, `website_site_domains.site_id`) and verified zero `project_id` columns or indexes exist on `website_sites`.
+   - Added/reconciled the 10 missing FK indexes (`idx_website_sites_created_by`, `idx_website_sites_updated_by`, `idx_website_pages_created_by`, `idx_website_pages_updated_by`, `idx_website_page_revisions_created_by`, `idx_website_assets_created_by`, `idx_website_site_repositories_created_by`, `idx_website_releases_created_by`, `idx_website_deployments_release_id`, `idx_website_deployments_created_by`) as full non-partial B-tree indexes (`indpred IS NULL`) so Supabase Performance Advisor clears cleanly.
+4. **Atomic Rollout & Explicit Rollback Plan:**
+   - Wrapped `20261126010200_website_builder_native_extensions.sql` in `begin; ... commit;`.
+   - Documented exact created/altered objects, zero destructive impact on the live `1` site / `1` page / `5` revisions / `0` assets, Storage & RLS posture, post-apply verification SQL, and explicit post-usage rollback limitations (preserving immutable releases, deployments, and uploaded assets) in `supabase/production-rollout/04_website_builder_native_extensions_rollout_and_rollback.md`.
+
+---
+
+## 37. WEB-03 Stage 2.2 — Archive Lifecycle & Migration Compatibility Verification (27 November 2026)
+
+### Status Separation
+
+- **Implemented in workspace source:** Yes (`server/websiteBuilderLifecycleService.ts`, `server/websiteBuilderRoutes.ts`, `src/portal/views/PortalWebsiteStudioNativeBeta.tsx`, `src/portal/website-builder/engine/AvioNativeEditor.tsx`, `src/portal/website-builder/engine/native-editor.css`, `scripts/test-website-builder-archive-lifecycle.ts`, `scripts/test-website-builder-contract.ts`, deduplicated constraint in `supabase/migrations/20261126010200_website_builder_native_extensions.sql`).
+- **Applied in production Supabase (`pplamrgldcnslslmhdoo`):** **No** (`20261126010200` remains **unapplied**; zero production SQL, Storage, GitHub, Cloudflare, or Vercel changes made).
+- **Committed / Merged / Deployed / Live-Browser-Verified:** **No** (sandbox only).
+- **Verified locally (`npx tsx` + TypeScript/Vite build):** Yes.
+
+### Summary of Changes
+
+1. **Explicit Website Archive, Restore & Empty-Draft Deletion (`server/websiteBuilderLifecycleService.ts`, `server/websiteBuilderRoutes.ts`):**
+   - Sites with `website_releases` or `website_deployments` rows are protected by `ON DELETE RESTRICT` + `trg_website_releases_immutable` and cannot be hard-deleted (`DELETE /api/portal/website-builder/sites/:siteId` fails closed with `409 SITE_REQUIRES_ARCHIVE`).
+   - Added `POST /api/portal/website-builder/sites/:siteId/archive` (sets `website_sites.status = 'archived'` and `archived_at`, transitions `website_releases` lifecycle columns `status = 'archived'` + `archived_at` without touching immutable snapshot columns, and leaves `website_deployments` and `website_site_repositories` untouched) with safe pre-migration fallbacks (`42P01`, `PGRST205`, `42703`, `PGRST204`).
+   - Added `POST /api/portal/website-builder/sites/:siteId/restore` returning an archived website to `status = 'draft'` (`archived_at = null`) while keeping historical release and deployment records intact.
+   - Kept empty draft deletion (`DELETE /api/portal/website-builder/sites/:siteId` + `POST /website-builder/sites` creation rollback cleanup) operational for sites without releases or deployments.
+   - Blocked (`409 WEBSITE_ARCHIVED`) all edit, draft-preview, revision-restore, media-write, and `POST /api/portal/website-builder/sites/:siteId/publish` routes while a site is archived, and tightened `isClient` in `server/websiteBuilderRoutes.ts` to enforce `X-Portal-Role` dual-role isolation.
+2. **Studio Archived Workspace & Settings Controls (`PortalWebsiteStudioNativeBeta.tsx`, `AvioNativeEditor.tsx`, `native-editor.css`):**
+   - Added **Archive website** and **Delete empty draft** controls in **Site settings**, prevented loading draft pages/editor when `site.status === 'archived'`, and added an explicit **Archived Website** view offering **Restore website** and **Exit Studio**.
+3. **Final Migration Check & Automated Regression Coverage:**
+   - Removed the redundant `unique (site_id, domain)` constraint on `public.website_site_domains` in `20261126010200_website_builder_native_extensions.sql` (uniqueness enforced by `domain text not null unique`, `site_id` FK indexed by `idx_website_site_domains_site`).
+   - Added `scripts/test-website-builder-archive-lifecycle.ts` (registered in `package.json` `"test"`), exercising HTTP Express routes with `requirePortalAuth`, immutable release protection, deployment/repo preservation, archived-site blocks, restore re-enabling edits, pre-migration fallbacks, cross-client/dual-role/RBAC enforcement, and creation-failure rollbacks.
+
+
+
+
+
+

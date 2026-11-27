@@ -353,3 +353,37 @@ PR #86 has passed automated CI and a Vercel preview build, but it remains open/d
 PR #86 merged to `main` as `a99a0013d2e766175b7ca59aa1ed38aaa0f3d0cd`. Vercel deployment `dpl_3anGKVSJ5Ner5QAeZgL2yN6C9WTY` is `READY` and serves `aviocloud.space`, `www.aviocloud.space`, and `aviocloud.vercel.app`. The public homepage was fetched successfully. Vercel's production build completed. The latest GitHub Actions jobs failed before running any steps (runner ID 0, empty steps, no logs); the preceding CI run #824 passed on an earlier feature commit.
 
 The Puck runtime was removed. The old document importer remains as an engine-neutral compatibility converter only. Production database migration and private Storage bucket were not applied; asset uploads and site-manifest persistence remain gated. Cloudflare project provisioning, customer GitHub repositories, immutable release/publish/rollback UI, custom domains, SSL, SEO and forms remain incomplete. Do not describe the Builder as fully production-complete until these gates and real portal acceptance checks pass.
+
+---
+
+## 26. Stage 1 — Editor, Contract, Renderer and Migration Stabilization (27 November 2026)
+
+**Status:** **Implemented in workspace source & locally verified** (`npx tsx` suites pass). **Uncommitted / not pushed**, **migration `20261126010200` unapplied in production**, **not deployed**, **not live-provisioned**.
+
+### Confirmed Target Hosting Architecture
+
+- **One private GitHub repository per client website** (source repository).
+- **One dedicated Cloudflare Worker per client website** using **Workers Static Assets** for hosting and **Cloudflare Workers Builds** for GitHub-connected builds and deployments.
+- **Supabase** for AVIO project metadata, drafts, revisions, and deployment records.
+- Clients interact exclusively inside AVIO CLOUD; saving drafts never triggers a deployment; publishing is explicit; **Live** status is shown only after production deployment verification.
+
+### Delivered in Stage 1 (Source & Unapplied Migration Only)
+
+1. **Stale Puck copy removed:** Updated `src/portal/views/PortalWebsitePlatformBeta.tsx` to describe AVIO Website Studio and the AVIO native engine with zero Puck references.
+2. **Contract, dual-role & fail-closed manifest parity:**
+   - Updated `PortalWebsiteStudioNativeBeta.tsx` to enforce route-scoped dual-role access (`path.startsWith('/admin/')`), pass `siteManifestEnabled={site.manifest_revision !== undefined}`, `pageRevision`, `manifestRevision`, `onLoadPreviewPage`, `onUpdateAssetAlt`, and fail closed on unsaved manifest edits when `manifest_revision === undefined`.
+   - Strengthened `server/websiteBuilderRoutes.ts` `isAdmin(req)` / `isClient(req)` to enforce `portalAccess`, `X-Portal-Role` (`requestedPortalRole`), and `req.clientUser.role`, and added `PATCH /website-builder/sites/:siteId/assets/:assetId` for `alt_text` updates.
+   - Aligned `scripts/test-website-builder-contract.ts` with the fail-closed `site.manifest_revision !== undefined` capability props.
+3. **Renderer, responsive grid & static export parity:**
+   - Fixed `.avio-native-progress__value`, `.avio-native-embed--video` + `.avio-native-video`, `.avio-native-embed--map` + `.avio-native-map`, and `document.settings.linkColor` (`--avio-color-link`) in `AvioPageRenderer.tsx` and `publishedStyles.ts`.
+   - Added automatic mobile (`<= 767px`) single-column `Grid` collapse (`.avio-native-grid:not([data-avio-mobile-grid="true"])`) in both `publishedStyles.ts` and `AvioPageRenderer.tsx` (respecting explicit mobile `gridTemplateColumns` overrides).
+   - Updated `export.tsx` with `AVIO_PUBLISHED_STYLES` + theme variables on `404.html`, `og:url` / `og:image` / Twitter meta tags, `noIndex` (`robots` `noindex, nofollow` + `sitemap.xml` exclusion), bare domain normalization (`example.com` → `https://example.com/`), and `site.settings` validation (`description`, `language`, `faviconUrl`, `socialImageUrl`, `domain`).
+4. **Editor UX stabilization (`AvioNativeEditor.tsx`, `draftRecovery.ts`, `native-editor.css`, `AvioNativeSiteWorkspace.tsx`):**
+   - Added debounced autosave (1.5s, pausing cleanly on save errors), `beforeunload` warning when dirty/saving, auto-flush before page switching/creation, and `localStorage` draft recovery with stale-revision conflict detection (`evaluateAvioLocalDraftRecovery`).
+   - Added distraction-free multi-page **Preview** mode powered by `AvioSiteRenderer` (viewport switch, page switcher, internal-route preview navigation, external-link guard).
+   - Added **Site settings** panel (SEO description, language, favicon URL, social image URL, domain + clear metadata-only disclaimer), `PageRoot` `noIndex` toggle, and upload/inline `altText` asset management.
+5. **Unapplied migration `supabase/migrations/20261126010200_website_builder_native_extensions.sql` fixed (not executed):**
+   - Raised `save_website_site_manifest` limit from `81920` to `262144` (256 KB) matching `site.ts` and Express routes.
+   - Added `'image/avif'` to `'website-assets'` bucket `allowed_mime_types`.
+   - Added 10 missing FK indexes (`website_sites`, `website_pages`, `website_page_revisions`, `website_assets`, `website_site_repositories`, `website_releases`, `website_deployments`).
+

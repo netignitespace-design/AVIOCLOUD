@@ -37,6 +37,13 @@ import {
   toApplicationLead,
   toCanonicalInsertPayload,
 } from './crmAdapter.js';
+import {
+  generateRobotsTxt,
+  generateSitemapXml,
+  getPublicResourceBySlug,
+  listPublicResources,
+  publishDueScheduledArticles,
+} from './resourcesService.js';
 
 dotenv.config({ quiet: true });
 
@@ -1563,6 +1570,129 @@ export function createExpressApp() {
     }
   });
 
+  // Public Resources, Editorial Guides, Dynamic XML Sitemap & Robots.txt
+  const resolvePublicResourcesDbClient = () => getSupabaseAdmin() || getSupabaseClient();
+  const resolveSiteBaseOrigin = (req: Request) => {
+    const envUrl = (process.env.APP_URL || process.env.VITE_APP_URL || '').trim();
+    if (envUrl && /^https?:\/\//i.test(envUrl)) {
+      return envUrl.replace(/\/+$/, '');
+    }
+    const protoHeader = typeof req.headers['x-forwarded-proto'] === 'string' ? req.headers['x-forwarded-proto'].split(',')[0].trim() : '';
+    const hostHeader = typeof req.headers['x-forwarded-host'] === 'string'
+      ? req.headers['x-forwarded-host'].split(',')[0].trim()
+      : req.get('host') || 'www.aviocloud.space';
+    const proto = protoHeader || req.protocol || 'https';
+    return `${proto}://${hostHeader}`.replace(/\/+$/, '');
+  };
+
+  app.get('/api/public/resources', async (req: Request, res: Response) => {
+    try {
+      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+      const queryOpts = {
+        q: typeof req.query.q === 'string' ? req.query.q : undefined,
+        category: typeof req.query.category === 'string' ? req.query.category : undefined,
+        tag: typeof req.query.tag === 'string' ? req.query.tag : undefined,
+        page: req.query.page ? Number(req.query.page) : undefined,
+        limit: req.query.limit ? Number(req.query.limit) : undefined,
+      };
+      const dbClient = resolvePublicResourcesDbClient();
+      const isLocalDevFallbackAllowed =
+        process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test';
+
+      if (dbClient) {
+        try {
+          const result = await listPublicResources(dbClient, queryOpts);
+          return res.status(200).json({ success: true, ...result });
+        } catch (sbErr: any) {
+          if (!isLocalDevFallbackAllowed) throw sbErr;
+          console.warn('[PublicResources] Falling back to local dev store:', sbErr?.message || sbErr);
+        }
+      } else if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({
+          success: false,
+          error: 'Resources service unavailable: database connection is not configured.',
+        });
+      }
+
+      const fallbackResult = await listPublicResources(null, queryOpts);
+      return res.status(200).json({ success: true, ...fallbackResult });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Unable to load resources.' });
+    }
+  });
+
+  app.get('/api/public/resources/:slug', async (req: Request, res: Response) => {
+    try {
+      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+      const slug = req.params.slug || '';
+      const dbClient = resolvePublicResourcesDbClient();
+      const isLocalDevFallbackAllowed =
+        process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test';
+
+      if (dbClient) {
+        try {
+          const result = await getPublicResourceBySlug(dbClient, slug);
+          if (!result) {
+            return res.status(404).json({ success: false, error: 'Resource article not found.' });
+          }
+          return res.status(200).json({ success: true, ...result });
+        } catch (sbErr: any) {
+          if (!isLocalDevFallbackAllowed) throw sbErr;
+          console.warn('[PublicResourceDetail] Falling back to local dev store:', sbErr?.message || sbErr);
+        }
+      } else if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({
+          success: false,
+          error: 'Resources service unavailable: database connection is not configured.',
+        });
+      }
+
+      const fallbackResult = await getPublicResourceBySlug(null, slug);
+      if (!fallbackResult) {
+        return res.status(404).json({ success: false, error: 'Resource article not found.' });
+      }
+      return res.status(200).json({ success: true, ...fallbackResult });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Unable to load resource article.' });
+    }
+  });
+
+  const handleSitemapXml = async (req: Request, res: Response) => {
+    try {
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+      const dbClient = resolvePublicResourcesDbClient();
+      const origin = resolveSiteBaseOrigin(req);
+      let xml = '';
+      if (dbClient) {
+        try {
+          xml = await generateSitemapXml(dbClient, origin);
+        } catch {
+          xml = await generateSitemapXml(null, origin);
+        }
+      } else {
+        xml = await generateSitemapXml(null, origin);
+      }
+      return res.status(200).send(xml);
+    } catch {
+      const fallbackXml = await generateSitemapXml(null, resolveSiteBaseOrigin(req));
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      return res.status(200).send(fallbackXml);
+    }
+  };
+
+  app.get('/sitemap.xml', handleSitemapXml);
+  app.get('/api/sitemap.xml', handleSitemapXml);
+
+  const handleRobotsTxt = (req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.status(200).send(generateRobotsTxt(resolveSiteBaseOrigin(req)));
+  };
+
+  app.get('/robots.txt', handleRobotsTxt);
+  app.get('/api/robots.txt', handleRobotsTxt);
+
   app.get('/api/services/packages', (req, res) => {
     return handleListPublicServicePackagesRequest(req, res);
   });
@@ -2472,6 +2602,13 @@ export function createExpressApp() {
     } catch (error: any) {
       failures.push('followups');
       console.error('[DailyOperationsCron] Follow-up processing failed:', error?.message || 'Unknown error');
+    }
+
+    try {
+      results.resources = await publishDueScheduledArticles(supabase);
+    } catch (error: any) {
+      failures.push('resources');
+      console.error('[DailyOperationsCron] Scheduled resources publishing failed:', error?.message || 'Unknown error');
     }
 
     return res.status(failures.length ? 500 : 200).json({

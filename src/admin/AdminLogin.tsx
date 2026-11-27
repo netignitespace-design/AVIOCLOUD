@@ -119,6 +119,7 @@ export function AdminLogin() {
         title="Admin Sign In"
         description="Private administrator access to AVIO CLOUD operations console."
         path="/admin"
+        noindex={true}
       />
 
       <PortalFrame className="justify-between">

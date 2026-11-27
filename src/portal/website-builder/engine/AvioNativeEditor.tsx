@@ -12,9 +12,17 @@ import { createEmptyAvioPageDocument, validateAvioPageDocument } from './documen
 import type { AvioAsset, AvioNode, AvioPageDocument, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
 import { validateAvioAsset, validateAvioAssetFile } from './assets';
 import { validateAvioSiteTheme } from './theme';
+import {
+  buildAvioDraftStorageKey,
+  evaluateAvioLocalDraftRecovery,
+  parseAvioLocalDraft,
+  serializeAvioLocalDraft,
+  type AvioDraftRecoveryEvaluation,
+  type AvioLocalDraftSnapshot,
+} from './draftRecovery';
 import './native-editor.css';
 
-type NativePanel = 'add' | 'layers' | 'pages' | 'history' | 'site' | 'templates' | 'assets' | 'design';
+type NativePanel = 'add' | 'layers' | 'pages' | 'history' | 'site' | 'templates' | 'assets' | 'design' | 'settings';
 type NativeViewport = 'desktop' | 'tablet' | 'mobile';
 const EMPTY_ASSETS: AvioAsset[] = [];
 const EMPTY_PAGES: AvioNativePageOption[] = [];
@@ -24,10 +32,14 @@ export type AvioNativeRevisionOption = { id: string; revision: number; change_no
 
 export type AvioNativeEditorProps = {
   initialDocument?: AvioPageDocument;
+  pageRevision?: number;
+  manifestRevision?: number;
   pageTitle?: string;
   siteName?: string;
   pages?: AvioNativePageOption[];
   currentPageId?: string;
+  previewPages?: AvioPageDocument[];
+  onLoadPreviewPage?: (pageId: string) => Promise<AvioPageDocument | null>;
   onSelectPage?: (pageId: string) => void;
   onCreatePage?: (title: string) => void | Promise<void>;
   onDeletePage?: (pageId: string) => void | Promise<void>;
@@ -45,12 +57,17 @@ export type AvioNativeEditorProps = {
   initialSiteManifest?: AvioSiteManifest;
   siteManifestEnabled?: boolean;
   onSave?: (document: AvioPageDocument, site: AvioSiteManifest) => Promise<void> | void;
+  autosaveDelayMs?: number;
   saving?: boolean;
   saveStatus?: string;
   resolveAsset?: (assetId: string) => string | undefined;
   assets?: AvioAsset[];
-  onUploadAsset?: (file: File) => Promise<AvioAsset>;
+  onUploadAsset?: (file: File, altText?: string) => Promise<AvioAsset>;
+  onUpdateAssetAlt?: (assetId: string, altText: string) => Promise<AvioAsset>;
   onDeleteAsset?: (assetId: string) => Promise<void> | void;
+  siteStatus?: 'draft' | 'published' | 'archived';
+  onArchiveSite?: () => Promise<void> | void;
+  onDeleteSite?: () => Promise<void> | void;
 };
 
 const makeId = () => typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -131,12 +148,16 @@ function NodeTree({
 
 export function AvioNativeEditor({
   initialDocument,
+  pageRevision,
+  manifestRevision,
   initialSiteManifest,
   siteManifestEnabled = true,
   pageTitle = 'Home',
   siteName = 'My website',
   pages = EMPTY_PAGES,
   currentPageId,
+  previewPages,
+  onLoadPreviewPage,
   onSelectPage,
   onCreatePage,
   onDeletePage,
@@ -152,12 +173,17 @@ export function AvioNativeEditor({
   onDirtyChange,
   externalError,
   onSave,
+  autosaveDelayMs = 1500,
   saving = false,
   saveStatus,
   resolveAsset,
   assets = EMPTY_ASSETS,
   onUploadAsset,
+  onUpdateAssetAlt,
   onDeleteAsset,
+  siteStatus = 'draft',
+  onArchiveSite,
+  onDeleteSite,
 }: AvioNativeEditorProps) {
   const [document, setDocument] = React.useState<AvioPageDocument>(() => initialDocument ?? createEmptyAvioPageDocument('native-page', makeId));
   const [siteManifest, setSiteManifest] = React.useState<AvioSiteManifest>(() => initialSiteManifest ?? createEmptyAvioSiteManifest((siteName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'avio-site').slice(0, 100), document.pageId));
@@ -167,6 +193,7 @@ export function AvioNativeEditor({
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
   const [activePanel, setActivePanel] = React.useState<NativePanel>('add');
   const [panelOpen, setPanelOpen] = React.useState(false);
+  const [desktopPanelCollapsed, setDesktopPanelCollapsed] = React.useState(false);
   const [inspectorOpen, setInspectorOpen] = React.useState(false);
   const [viewport, setViewport] = React.useState<NativeViewport>('desktop');
   const [activeBreakpoint, setActiveBreakpoint] = React.useState<'base' | 'tablet' | 'mobile'>('base');
@@ -186,6 +213,10 @@ export function AvioNativeEditor({
   const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
   const [assetLibrary, setAssetLibrary] = React.useState<AvioAsset[]>(assets);
   const [assetSearch, setAssetSearch] = React.useState('');
+  const [uploadAltText, setUploadAltText] = React.useState('');
+  const [editingAssetId, setEditingAssetId] = React.useState<string | null>(null);
+  const [editingAssetAlt, setEditingAssetAlt] = React.useState('');
+  const [savingAssetAlt, setSavingAssetAlt] = React.useState(false);
   const [uploadingAsset, setUploadingAsset] = React.useState(false);
   const assetInputRef = React.useRef<HTMLInputElement | null>(null);
   const inlineEditRef = React.useRef<{ nodeId: string; property: string; value: string } | null>(null);
@@ -194,6 +225,17 @@ export function AvioNativeEditor({
   const [historyItems, setHistoryItems] = React.useState<AvioNativeRevisionOption[]>([]);
   const [historyLoading, setHistoryLoading] = React.useState(false);
   const [restoringRevision, setRestoringRevision] = React.useState<number | null>(null);
+  const [autosavePaused, setAutosavePaused] = React.useState(false);
+  const [recoveryCandidate, setRecoveryCandidate] = React.useState<{
+    snapshot: AvioLocalDraftSnapshot;
+    evaluation: AvioDraftRecoveryEvaluation;
+  } | null>(null);
+  const [previewOpen, setPreviewOpen] = React.useState(false);
+  const [previewPageId, setPreviewPageId] = React.useState(() => currentPageId ?? document.pageId);
+  const [previewViewport, setPreviewViewport] = React.useState<NativeViewport>('desktop');
+  const [previewCache, setPreviewCache] = React.useState<Record<string, AvioPageDocument>>({});
+  const [previewLoading, setPreviewLoading] = React.useState(false);
+  const [previewNotice, setPreviewNotice] = React.useState('');
 
   React.useEffect(() => { setAssetLibrary(assets); }, [assets]);
 
@@ -216,7 +258,23 @@ export function AvioNativeEditor({
     const snapshotDocument = pageChanged ? nextDocument : document;
     const snapshotSite = siteIdChanged ? nextSite : siteManifest;
     setSavedSnapshot(JSON.stringify({ document: snapshotDocument, siteManifest: snapshotSite }));
-  }, [initialDocument?.pageId, initialSiteManifest?.siteId, siteName]);
+    setAutosavePaused(false);
+
+    if (typeof window !== 'undefined') {
+      try {
+        const key = buildAvioDraftStorageKey(snapshotSite.siteId, snapshotDocument.pageId);
+        const parsed = parseAvioLocalDraft(window.localStorage.getItem(key), snapshotSite.siteId, snapshotDocument.pageId);
+        const evaluation = evaluateAvioLocalDraftRecovery(parsed, pageRevision, snapshotDocument, snapshotSite);
+        if (parsed && evaluation.recoverable) {
+          setRecoveryCandidate({ snapshot: parsed, evaluation });
+        } else {
+          setRecoveryCandidate(null);
+        }
+      } catch {
+        setRecoveryCandidate(null);
+      }
+    }
+  }, [initialDocument?.pageId, initialSiteManifest?.siteId, siteName, pageRevision]);
 
   React.useEffect(() => {
     if (!globalPartEditingKind) onDocumentChange?.(document, siteManifest);
@@ -228,12 +286,70 @@ export function AvioNativeEditor({
   const selectedNode = selectedId ? document.nodes[selectedId] : null;
   const selectedDefinition = selectedNode ? getAvioComponent(selectedNode.type) : undefined;
 
+  const clearLocalDraft = React.useCallback((targetSiteId = siteManifest.siteId, targetPageId = document.pageId) => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.removeItem(buildAvioDraftStorageKey(targetSiteId, targetPageId));
+    } catch {
+      // Ignore storage quota/access failures.
+    }
+  }, [siteManifest.siteId, document.pageId]);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || globalPartEditingKind || recoveryCandidate) return;
+    if (!isDirty) return;
+    try {
+      const key = buildAvioDraftStorageKey(siteManifest.siteId, document.pageId);
+      const snapshot: AvioLocalDraftSnapshot = {
+        schemaVersion: 1,
+        siteId: siteManifest.siteId,
+        pageId: document.pageId,
+        pageRevision,
+        manifestRevision,
+        document,
+        siteManifest,
+        updatedAt: new Date().toISOString(),
+      };
+      window.localStorage.setItem(key, serializeAvioLocalDraft(snapshot));
+    } catch {
+      // Ignore storage quota/private mode errors cleanly.
+    }
+  }, [isDirty, document, siteManifest, pageRevision, manifestRevision, globalPartEditingKind, recoveryCandidate]);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !window.document?.documentElement || !window.document?.body) return;
+    const html = window.document.documentElement;
+    const body = window.document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevOverscroll = body.style.overscrollBehavior;
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    body.style.overscrollBehavior = 'none';
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.overscrollBehavior = prevOverscroll;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || (!isDirty && !saving)) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty, saving]);
+
   const commit = React.useCallback((command: AvioCommand, label?: string, mergeKey?: string, createId?: () => string) => {
     try {
       const result = historyRef.current!.execute(command, { label, mergeKey, createId });
       setDocument(result.document);
       setStatus('Unsaved changes');
       setSaveError('');
+      setAutosavePaused(false);
       return result;
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'This edit could not be applied.');
@@ -252,6 +368,7 @@ export function AvioNativeEditor({
     }
     setStatus('Unsaved changes');
     setSaveError('');
+    setAutosavePaused(false);
   };
 
   const redo = () => {
@@ -267,20 +384,66 @@ export function AvioNativeEditor({
     if (restoredId && next.document.nodes[restoredId]) setSelectedId(restoredId);
     setStatus('Unsaved changes');
     setSaveError('');
+    setAutosavePaused(false);
   };
 
-  const save = async () => {
-    if (!onSave || !isDirty || saving) return;
+  const save = React.useCallback(async (): Promise<boolean> => {
+    if (!onSave || saving) return false;
+    if (!isDirty) return true;
     setSaveError('');
+    setAutosavePaused(false);
     try {
       const nextSite = { ...siteManifest, pageOrder: pages.length > 0 ? pages.map((page) => page.id) : [document.pageId] };
       setSiteManifest(nextSite);
       await onSave(document, nextSite);
       setSavedSnapshot(JSON.stringify({ document, siteManifest: nextSite }));
+      clearLocalDraft(nextSite.siteId, document.pageId);
+      setRecoveryCandidate(null);
       setStatus('All changes saved');
+      return true;
     } catch (error) {
+      setAutosavePaused(true);
       setSaveError(error instanceof Error ? error.message : 'Unable to save this page.');
+      return false;
     }
+  }, [onSave, saving, isDirty, siteManifest, pages, document, clearLocalDraft]);
+
+  React.useEffect(() => {
+    if (
+      !onSave
+      || autosaveDelayMs <= 0
+      || !isDirty
+      || saving
+      || Boolean(inlineEdit)
+      || Boolean(globalPartEditingKind)
+      || autosavePaused
+      || Boolean(recoveryCandidate)
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void save();
+    }, autosaveDelayMs);
+    return () => window.clearTimeout(timer);
+  }, [onSave, autosaveDelayMs, isDirty, saving, inlineEdit, globalPartEditingKind, autosavePaused, recoveryCandidate, save]);
+
+  const restoreLocalDraft = () => {
+    if (!recoveryCandidate) return;
+    const { snapshot } = recoveryCandidate;
+    historyRef.current!.replaceDocument(snapshot.document);
+    setDocument(snapshot.document);
+    setSelectedId(snapshot.document.rootNodeId);
+    if (siteManifestEnabled) setSiteManifest(snapshot.siteManifest);
+    setRecoveryCandidate(null);
+    setAutosavePaused(false);
+    setSaveError('');
+    setStatus('Local draft restored · unsaved');
+  };
+
+  const discardLocalDraft = () => {
+    if (!recoveryCandidate) return;
+    clearLocalDraft(recoveryCandidate.snapshot.siteId, recoveryCandidate.snapshot.pageId);
+    setRecoveryCandidate(null);
   };
 
   const refreshHistory = React.useCallback(async () => {
@@ -400,7 +563,12 @@ export function AvioNativeEditor({
         void save();
       }
       if (event.key === 'Escape') {
-        if (inlineEditRef.current) cancelInlineEdit();
+        if (previewOpen) setPreviewOpen(false);
+        else if (inlineEditRef.current) cancelInlineEdit();
+        else if (panelOpen || inspectorOpen) {
+          setPanelOpen(false);
+          setInspectorOpen(false);
+        }
         else if (globalPartEditingKind) finishGlobalPartEdit();
         else setSelectedId(document.rootNodeId);
       }
@@ -480,16 +648,33 @@ export function AvioNativeEditor({
     setUploadingAsset(true);
     setSaveError('');
     try {
-      const asset = await onUploadAsset(file);
+      const asset = await onUploadAsset(file, uploadAltText.trim());
       const assetValidation = validateAvioAsset(asset);
       if (!assetValidation.valid) throw new Error(assetValidation.issues.join(' '));
       setAssetLibrary((current) => [asset, ...current.filter((item) => item.id !== asset.id)]);
+      setUploadAltText('');
       setStatus('Unsaved changes');
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'The image could not be uploaded.');
     } finally {
       setUploadingAsset(false);
       if (assetInputRef.current) assetInputRef.current.value = '';
+    }
+  };
+
+  const saveAssetAltText = async (assetId: string) => {
+    if (!onUpdateAssetAlt || savingAssetAlt) return;
+    setSavingAssetAlt(true);
+    setSaveError('');
+    try {
+      const updated = await onUpdateAssetAlt(assetId, editingAssetAlt.trim());
+      setAssetLibrary((current) => current.map((item) => item.id === assetId ? updated : item));
+      setEditingAssetId(null);
+      setEditingAssetAlt('');
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Unable to update image alternative text.');
+    } finally {
+      setSavingAssetAlt(false);
     }
   };
 
@@ -643,7 +828,7 @@ export function AvioNativeEditor({
     updatePropValue('links', links);
   };
 
-  const updatePageSetting = (key: string, value: string) => {
+  const updatePageSetting = (key: string, value: string | boolean) => {
     commit({ type: 'set-page-setting', key, value }, 'Edit page ' + key, 'page-setting:' + key);
   };
 
@@ -651,6 +836,24 @@ export function AvioNativeEditor({
     if (!selectedNode) return;
     commit({ type: 'set-prop', nodeId: selectedNode.id, path: [key], value }, 'Edit ' + key, selectedNode.id + ':' + key);
   };
+
+  const updateSiteSetting = (key: 'description' | 'language' | 'faviconUrl' | 'socialImageUrl' | 'domain', value: string) => {
+    setSiteManifest((currentSite) => ({
+      ...currentSite,
+      settings: {
+        ...currentSite.settings,
+        [key]: value,
+      },
+    }));
+    setSaveError('');
+    setAutosavePaused(false);
+    setStatus('Unsaved changes');
+  };
+
+  const siteSettingsIssues = React.useMemo(() => {
+    const validation = validateAvioSiteManifest(siteManifest);
+    return validation.issues.filter((item) => item.path.startsWith('$.settings'));
+  }, [siteManifest]);
 
   const updateThemeToken = (group: 'colors' | 'typography' | 'spacing', key: string, value: string) => {
     setSiteManifest((currentSite) => {
@@ -665,6 +868,7 @@ export function AvioNativeEditor({
         return currentSite;
       }
       setSaveError('');
+      setAutosavePaused(false);
       setStatus('Unsaved changes');
       return { ...currentSite, theme: next };
     });
@@ -884,23 +1088,145 @@ export function AvioNativeEditor({
   };
   const viewportWidth = viewport === 'desktop' ? 1280 : viewport === 'tablet' ? 768 : 390;
 
+  const openPreview = () => {
+    setPreviewPageId(currentPageId ?? document.pageId);
+    setPreviewViewport(viewport);
+    setPreviewNotice('');
+    setPreviewOpen(true);
+  };
+
+  const switchPreviewPage = async (targetPageId: string) => {
+    setPreviewNotice('');
+    if (targetPageId === document.pageId) {
+      setPreviewPageId(targetPageId);
+      return;
+    }
+    const existing = previewPages?.find((item) => item.pageId === targetPageId) ?? previewCache[targetPageId];
+    if (existing) {
+      setPreviewPageId(targetPageId);
+      return;
+    }
+    if (!onLoadPreviewPage) {
+      setPreviewNotice('This page is not loaded in preview yet.');
+      return;
+    }
+    setPreviewLoading(true);
+    try {
+      const loaded = await onLoadPreviewPage(targetPageId);
+      if (loaded) {
+        setPreviewCache((current) => ({ ...current, [targetPageId]: loaded }));
+        setPreviewPageId(targetPageId);
+      } else {
+        setPreviewNotice('Unable to load that page for preview.');
+      }
+    } catch (error) {
+      setPreviewNotice(error instanceof Error ? error.message : 'Unable to load that page for preview.');
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const activePreviewDocument: AvioPageDocument = React.useMemo(() => {
+    if (previewPageId === document.pageId) return document;
+    return previewPages?.find((item) => item.pageId === previewPageId)
+      ?? previewCache[previewPageId]
+      ?? document;
+  }, [previewPageId, document, previewPages, previewCache]);
+
+  const handlePreviewClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const anchor = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>('a[href]');
+    if (!anchor) return;
+    const href = (anchor.getAttribute('href') || '').trim();
+    if (!href) return;
+    event.preventDefault();
+    if (href.startsWith('#')) {
+      const targetId = href.slice(1);
+      const targetEl = targetId ? event.currentTarget.querySelector('#' + CSS.escape(targetId)) : null;
+      if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth' });
+      else setPreviewNotice('Anchor "' + href + '" is not present on this page.');
+      return;
+    }
+    if (/^(https?:\/\/|mailto:|tel:)/i.test(href)) {
+      setPreviewNotice('External link (' + href + ') disabled in draft preview.');
+      return;
+    }
+    const cleanSlug = href.split(/[?#]/)[0].replace(/^\/+|\/+$/g, '').toLowerCase();
+    const matched = cleanSlug === ''
+      ? (pages.find((item) => item.is_homepage) ?? pages[0])
+      : pages.find((item) => item.slug.toLowerCase() === cleanSlug);
+    if (matched) {
+      void switchPreviewPage(matched.id);
+    } else {
+      setPreviewNotice('No draft page matches "' + href + '".');
+    }
+  };
+
   return (
     <section className="avio-native-editor" aria-label="AVIO Native Website Builder">
       <header className="avio-native-topbar">
         <div className="avio-native-brand">
-          {onExit && <button type="button" className="avio-native-exit" onClick={onExit} disabled={Boolean(globalPartEditingKind)} aria-label="Exit Website Studio" title="Exit Website Studio">←</button>}
+          {onExit && (
+            <button type="button" className="avio-native-exit" onClick={onExit} disabled={Boolean(globalPartEditingKind)} aria-label="Exit Website Studio" title="Exit Website Studio">
+              <span aria-hidden="true">←</span>
+              <span className="avio-native-exit-label">Exit</span>
+            </button>
+          )}
           <span className="avio-native-mark">A</span>
-          <div><strong>AVIO Website Studio</strong><small>{siteName} / {globalPartEditingKind ? 'Editing global ' + globalPartEditingKind : pageTitle}</small></div>
+          <div className="avio-native-brand-copy"><strong>AVIO Website Studio</strong><small>{siteName} / {globalPartEditingKind ? 'Editing global ' + globalPartEditingKind : pageTitle}</small></div>
+        </div>
+        <div className="avio-native-topbar-center">
+          <div className="avio-native-viewport-switch" role="group" aria-label="Device preview">
+            {(['desktop', 'tablet', 'mobile'] as const).map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={viewport === item ? 'is-active' : ''}
+                aria-pressed={viewport === item}
+                onClick={() => { setViewport(item); setActiveBreakpoint(item === 'desktop' ? 'base' : item); }}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+          <div className="avio-native-zoom" role="group" aria-label="Canvas zoom">
+            <button type="button" aria-label="Zoom out" onClick={() => setZoom((value) => Math.max(.5, Number((value - .1).toFixed(2))))}>−</button>
+            <span>{Math.round(zoom * 100)}%</span>
+            <button type="button" aria-label="Zoom in" onClick={() => setZoom((value) => Math.min(1.2, Number((value + .1).toFixed(2))))}>＋</button>
+          </div>
         </div>
         <div className="avio-native-top-actions">
           <button type="button" onClick={undo} disabled={!currentHistory.undoStack.length} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
           <button type="button" onClick={redo} disabled={!currentHistory.redoStack.length} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
-          <span className="avio-native-save-state">{saving ? 'Saving…' : saveStatus || status}</span>
+          <button type="button" className="avio-native-inspector-toggle" onClick={() => { setInspectorOpen((open) => !open); setPanelOpen(false); }} aria-expanded={inspectorOpen} aria-label="Inspector">Inspector</button>
+          <button type="button" className="avio-native-preview-btn" onClick={openPreview} disabled={Boolean(globalPartEditingKind)} aria-label="Preview website">Preview</button>
+          <span className={`avio-native-save-state ${saveError || externalError ? 'is-error' : isDirty ? 'is-dirty' : ''}`}>
+            {saving ? 'Saving…' : saveError || externalError ? 'Save failed' : isDirty ? 'Unsaved changes' : saveStatus || status}
+          </span>
           {globalPartEditingKind ? <button type="button" className="avio-native-save" onClick={finishGlobalPartEdit} disabled={Boolean(inlineEdit)}>Done editing {globalPartEditingKind}</button> : <button type="button" className="avio-native-save" onClick={() => void save()} disabled={!isDirty || saving || !onSave || Boolean(inlineEdit)}>{saving ? 'Saving' : 'Save'}</button>}
         </div>
       </header>
+      {recoveryCandidate && (
+        <div className={`avio-native-recovery-banner ${recoveryCandidate.evaluation.isRevisionConflict ? 'is-conflict' : ''}`} role="status">
+          <span>
+            {recoveryCandidate.evaluation.isRevisionConflict
+              ? recoveryCandidate.evaluation.reason
+              : `Recovered an unsaved local draft from ${new Date(recoveryCandidate.snapshot.updatedAt).toLocaleString()}.`}
+          </span>
+          <div className="avio-native-recovery-actions">
+            <button type="button" onClick={restoreLocalDraft}>Restore local draft</button>
+            <button type="button" onClick={discardLocalDraft}>Discard local draft</button>
+          </div>
+        </div>
+      )}
       {(saveError || externalError) && <div className="avio-native-error" role="alert">{saveError || externalError}</div>}
-      <div className="avio-native-workspace">
+      <div className={`avio-native-workspace ${desktopPanelCollapsed ? 'is-left-collapsed' : ''}`}>
+        {(panelOpen || inspectorOpen) && (
+          <div
+            className="avio-native-drawer-backdrop"
+            onClick={() => { setPanelOpen(false); setInspectorOpen(false); }}
+            aria-hidden="true"
+          />
+        )}
         <aside className={`avio-native-left-panel ${panelOpen ? "is-open" : ""}`}>
           <nav className="avio-native-rail" aria-label="Builder tools">
             {([
@@ -912,12 +1238,13 @@ export function AvioNativeEditor({
               ['templates', '▦', 'Templates'],
               ['assets', '▧', 'Assets'],
               ['design', '◈', 'Design'],
+              ['settings', '⚙', 'Site settings'],
             ] as const).map(([id, icon, label]) => (
-              <button key={id} type="button" className={activePanel === id ? 'is-active' : ''} onClick={() => { setActivePanel(id); setPanelOpen(true); setInspectorOpen(false); }} aria-label={label} title={label} disabled={Boolean(globalPartEditingKind) && ['add', 'pages', 'history', 'site', 'templates', 'assets'].includes(id)}>{icon}</button>
+              <button key={id} type="button" className={activePanel === id && !desktopPanelCollapsed ? 'is-active' : ''} onClick={() => { setActivePanel(id); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }} aria-label={label} title={label} disabled={Boolean(globalPartEditingKind) && ['add', 'pages', 'history', 'site', 'templates', 'assets', 'settings'].includes(id)}>{icon}</button>
             ))}
           </nav>
           <div className="avio-native-panel-content">
-            <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => setPanelOpen(false)} aria-label="Close builder panel">×</button></div>
+            <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel === 'settings' ? 'Site settings' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => { setPanelOpen(false); setDesktopPanelCollapsed(true); }} aria-label="Close builder panel">×</button></div>
             {activePanel === 'add' && (
               <>
                 <p className="avio-native-panel-copy">Drag a block onto the canvas, or select a suitable area and click + to insert it.</p>
@@ -942,8 +1269,14 @@ export function AvioNativeEditor({
                     event.preventDefault();
                     const title = newPageTitle.trim();
                     if (!title) return;
-                    void onCreatePage(title);
-                    setNewPageTitle('');
+                    void (async () => {
+                      if (isDirty && onSave) {
+                        const ok = await save();
+                        if (!ok) return;
+                      }
+                      await onCreatePage(title);
+                      setNewPageTitle('');
+                    })();
                   }}>
                     <input value={newPageTitle} onChange={(event) => setNewPageTitle(event.target.value)} placeholder="New page name" aria-label="New page name" maxLength={80} />
                     <button type="submit" disabled={saving || !newPageTitle.trim()}>＋</button>
@@ -965,7 +1298,15 @@ export function AvioNativeEditor({
                         </form>
                       ) : (
                         <>
-                          <button type="button" className={item.id === (currentPageId ?? document.pageId) ? 'is-active' : ''} onClick={() => onSelectPage?.(item.id)} disabled={saving || !onSelectPage || item.id === (currentPageId ?? document.pageId)} aria-label={'Open page ' + item.title}>
+                          <button type="button" className={item.id === (currentPageId ?? document.pageId) ? 'is-active' : ''} onClick={() => {
+                            void (async () => {
+                              if (isDirty && onSave) {
+                                const ok = await save();
+                                if (!ok) return;
+                              }
+                              onSelectPage?.(item.id);
+                            })();
+                          }} disabled={saving || !onSelectPage || item.id === (currentPageId ?? document.pageId)} aria-label={'Open page ' + item.title}>
                             <span className="avio-native-page-icon">▤</span>
                             <span className="avio-native-page-copy"><strong>{item.title}</strong><small>/{item.slug}</small></span>
                             {item.is_homepage && <span className="avio-native-home-tag">HOME</span>}
@@ -1060,6 +1401,12 @@ export function AvioNativeEditor({
             {activePanel === 'assets' && (
               <>
                 <p className="avio-native-panel-copy">Choose an image already stored for this website, or upload a new one when storage is connected.</p>
+                {onUploadAsset && (
+                  <label className="avio-native-field">
+                    <span>Upload alternative text (optional)</span>
+                    <input value={uploadAltText} onChange={(event) => setUploadAltText(event.target.value)} placeholder="Describe the image for accessibility" maxLength={500} />
+                  </label>
+                )}
                 <div className="avio-native-asset-toolbar">
                   <input value={assetSearch} onChange={(event) => setAssetSearch(event.target.value)} placeholder="Search images…" aria-label="Search media assets" />
                   <button type="button" onClick={() => assetInputRef.current?.click()} disabled={!onUploadAsset || uploadingAsset}>{uploadingAsset ? 'Uploading…' : 'Upload'}</button>
@@ -1072,6 +1419,36 @@ export function AvioNativeEditor({
                         <img src={asset.url} alt={asset.altText} loading="lazy" />
                         <span>{asset.fileName}</span>
                       </button>
+                      <div className="avio-native-asset-meta">
+                        <span className="avio-native-asset-alt-preview" title={asset.altText || 'No alternative text'}>
+                          {asset.altText ? 'Alt: ' + asset.altText : 'No alt text'}
+                        </span>
+                        {onUpdateAssetAlt && (
+                          <button
+                            type="button"
+                            className="avio-native-asset-alt-edit"
+                            onClick={() => { setEditingAssetId(asset.id); setEditingAssetAlt(asset.altText || ''); }}
+                            aria-label={'Edit alternative text for ' + asset.fileName}
+                          >
+                            Alt
+                          </button>
+                        )}
+                      </div>
+                      {editingAssetId === asset.id && (
+                        <form className="avio-native-asset-alt-form" onSubmit={(event) => { event.preventDefault(); void saveAssetAltText(asset.id); }}>
+                          <input
+                            aria-label={'Alternative text for ' + asset.fileName}
+                            value={editingAssetAlt}
+                            onChange={(event) => setEditingAssetAlt(event.target.value)}
+                            maxLength={500}
+                            placeholder="Describe image"
+                          />
+                          <div>
+                            <button type="submit" disabled={savingAssetAlt}>{savingAssetAlt ? 'Saving…' : 'Save'}</button>
+                            <button type="button" onClick={() => { setEditingAssetId(null); setEditingAssetAlt(''); }} disabled={savingAssetAlt}>Cancel</button>
+                          </div>
+                        </form>
+                      )}
                       {onDeleteAsset && <button type="button" className="avio-native-asset-delete" onClick={() => void deleteAsset(asset.id)} aria-label={'Delete ' + asset.fileName}>×</button>}
                     </article>
                   ))}
@@ -1117,16 +1494,106 @@ export function AvioNativeEditor({
                 </div>
               )
             )}
+            {activePanel === 'settings' && (
+              <>
+                {siteManifestEnabled ? (
+                  <>
+                    <p className="avio-native-panel-copy">Manage site-wide SEO defaults, language, browser icon and domain metadata.</p>
+                    <label className="avio-native-field">
+                      <span>Site description</span>
+                      <textarea
+                        rows={3}
+                        maxLength={320}
+                        placeholder="Default description for pages without their own SEO summary"
+                        value={String(siteManifest.settings.description ?? '')}
+                        onChange={(event) => updateSiteSetting('description', event.target.value)}
+                      />
+                    </label>
+                    <label className="avio-native-field">
+                      <span>Language tag</span>
+                      <input
+                        placeholder="en or en-ZA"
+                        value={String(siteManifest.settings.language ?? '')}
+                        onChange={(event) => updateSiteSetting('language', event.target.value)}
+                      />
+                    </label>
+                    <label className="avio-native-field">
+                      <span>Favicon HTTPS URL</span>
+                      <input
+                        type="url"
+                        placeholder="https://example.com/favicon.ico"
+                        value={String(siteManifest.settings.faviconUrl ?? '')}
+                        onChange={(event) => updateSiteSetting('faviconUrl', event.target.value)}
+                      />
+                    </label>
+                    <label className="avio-native-field">
+                      <span>Social preview image HTTPS URL</span>
+                      <input
+                        type="url"
+                        placeholder="https://example.com/social-preview.jpg"
+                        value={String(siteManifest.settings.socialImageUrl ?? '')}
+                        onChange={(event) => updateSiteSetting('socialImageUrl', event.target.value)}
+                      />
+                    </label>
+                    <label className="avio-native-field">
+                      <span>Website domain</span>
+                      <input
+                        placeholder="example.com or https://example.com"
+                        value={String(siteManifest.settings.domain ?? '')}
+                        onChange={(event) => updateSiteSetting('domain', event.target.value)}
+                      />
+                    </label>
+                    {siteSettingsIssues.length > 0 && (
+                      <div className="avio-native-history-warning" role="alert">
+                        {siteSettingsIssues.map((item) => item.message).join(' ')}
+                      </div>
+                    )}
+                    <p className="avio-native-site-settings-note">
+                      Saving a domain here updates site metadata and SEO tags only. It does not register a domain, configure DNS, provision SSL, or publish your website.
+                    </p>
+                  </>
+                ) : (
+                  <div className="avio-native-coming-soon">
+                    <strong>Site settings are waiting for the AVIO Website Builder schema extension</strong>
+                    <p>These controls remain safely disabled until the private site-management schema is installed and verified.</p>
+                  </div>
+                )}
+                {(onArchiveSite || onDeleteSite) && (
+                  <div className="avio-native-design-group">
+                    <h3>Website lifecycle</h3>
+                    <p className="avio-native-panel-copy">
+                      Status: <strong>{siteStatus === 'published' ? 'Published' : siteStatus === 'archived' ? 'Archived' : 'Draft'}</strong>. Archiving preserves release and deployment history and locks editing until restored.
+                    </p>
+                    <div className="avio-native-lifecycle-actions">
+                      {onArchiveSite && (
+                        <button
+                          type="button"
+                          className="avio-native-lifecycle-btn"
+                          onClick={() => void onArchiveSite()}
+                          disabled={saving}
+                        >
+                          Archive website
+                        </button>
+                      )}
+                      {onDeleteSite && (
+                        <button
+                          type="button"
+                          className="avio-native-lifecycle-btn avio-native-lifecycle-btn--danger"
+                          onClick={() => void onDeleteSite()}
+                          disabled={saving}
+                        >
+                          Delete empty draft
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
 
           </div>
         </aside>
         <main className="avio-native-main">
-          <div className="avio-native-canvas-toolbar">
-            <div className="avio-native-viewport-switch">
-              {(['desktop', 'tablet', 'mobile'] as const).map((item) => <button key={item} type="button" className={viewport === item ? 'is-active' : ''} onClick={() => { setViewport(item); setActiveBreakpoint(item === 'desktop' ? 'base' : item); }}>{item}</button>)}
-            </div>
-            <div className="avio-native-zoom"><button type="button" onClick={() => setZoom((value) => Math.max(.5, Number((value - .1).toFixed(2))))}>−</button><span>{Math.round(zoom * 100)}%</span><button type="button" onClick={() => setZoom((value) => Math.min(1.2, Number((value + .1).toFixed(2))))}>＋</button><button type="button" className="avio-native-inspector-toggle" onClick={() => { setInspectorOpen((open) => !open); setPanelOpen(false); }} aria-label="Inspector">Inspector</button></div>
-          </div>
           <div className={`avio-native-canvas-scroll avio-native-canvas-scroll--${viewport}`}>
             <div className="avio-native-canvas-frame" style={{ width: viewportWidth, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
               {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); }} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); }} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
@@ -1185,6 +1652,7 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>SEO title</span><input value={String(document.settings?.title ?? pageTitle)} onChange={(event) => updatePageSetting('title', event.target.value)} /></label>
                   <label className="avio-native-field"><span>SEO description</span><textarea value={String(document.settings?.seoDescription ?? '')} onChange={(event) => updatePageSetting('seoDescription', event.target.value)} rows={3} /></label>
                   <label className="avio-native-field"><span>Link colour</span><input value={String(document.settings?.linkColor ?? '')} placeholder="#e65a25" onChange={(event) => updatePageSetting('linkColor', event.target.value)} /></label>
+                  <label className="avio-native-lock"><input type="checkbox" checked={Boolean(document.settings?.noIndex)} onChange={(event) => updatePageSetting('noIndex', event.target.checked)} />Hide from search engines (noindex)</label>
                 </>
               )}
               {selectedNode.type === 'Heading' && <label className="avio-native-field"><span>Heading text</span><textarea value={String(selectedNode.props.text ?? '')} onChange={(event) => updateProp('text', event.target.value)} rows={3} /></label>}
@@ -1272,6 +1740,57 @@ export function AvioNativeEditor({
           ) : <div className="avio-native-coming-soon">Select an element on the canvas to edit its properties.</div>}
         </aside>
       </div>
+      {previewOpen && (
+        <div className="avio-native-preview-overlay" role="dialog" aria-modal="true" aria-label="Website draft preview">
+          <div className="avio-native-preview-topbar">
+            <div className="avio-native-preview-meta">
+              <span className="avio-native-preview-badge">Draft preview · not published</span>
+              {pages.length > 0 && (
+                <select
+                  aria-label="Preview page"
+                  value={previewPageId}
+                  onChange={(event) => void switchPreviewPage(event.target.value)}
+                  disabled={previewLoading}
+                >
+                  {pages.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.title} ({item.is_homepage ? '/' : '/' + item.slug})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <div className="avio-native-preview-controls">
+              <div className="avio-native-viewport-switch">
+                {(['desktop', 'tablet', 'mobile'] as const).map((item) => (
+                  <button key={item} type="button" className={previewViewport === item ? 'is-active' : ''} onClick={() => setPreviewViewport(item)}>
+                    {item}
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="avio-native-preview-close" onClick={() => setPreviewOpen(false)}>Back to editor</button>
+            </div>
+          </div>
+          {(previewLoading || previewNotice) && (
+            <div className="avio-native-preview-notice" role="status">
+              {previewLoading ? 'Loading page preview…' : previewNotice}
+            </div>
+          )}
+          <div className="avio-native-preview-body" onClick={handlePreviewClick}>
+            <div
+              className={`avio-native-preview-frame avio-native-preview-frame--${previewViewport}`}
+              style={{ width: previewViewport === 'desktop' ? 1280 : previewViewport === 'tablet' ? 768 : 390 }}
+            >
+              <AvioSiteRenderer
+                page={activePreviewDocument}
+                site={siteManifest}
+                interactive={false}
+                resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

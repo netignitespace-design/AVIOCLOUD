@@ -2,15 +2,26 @@
 -- SOURCE-ONLY CHANGE: do not apply to production until the owner explicitly
 -- approves the schema/Storage rollout and the preflight/rollback review.
 --
--- Adds atomic site-manifest, homepage and page-order operations; a private
--- media bucket; and service-only records for immutable releases, deployments,
--- AVIO-managed GitHub repositories and custom domains.
+-- Reconciled following production read-only preflight on pplamrgldcnslslmhdoo:
+--   - Preserves existing 1 site, 1 page, 5 page revisions, 0 assets intact.
+--   - Enforces 262144-byte (256 KB) manifest cap and image/avif Storage MIME type.
+--   - Resolves contradictory release deletion behavior: website_releases and
+--     website_deployments reference website_sites(id) with ON DELETE RESTRICT
+--     (instead of ON DELETE CASCADE colliding with trg_website_releases_immutable),
+--     and adds archived_at soft-archival timestamps for sites/releases.
+--   - Adds all 10 non-partial covering B-tree foreign-key indexes across the
+--     6 core advisor findings and 4 new extension FKs (no project_id column).
+--   - Keeps all 4 extension tables server-only (ENABLE + FORCE RLS, zero
+--     browser-facing policies, service_role only) and website-assets private.
+
+begin;
 
 alter table public.website_sites
   add column if not exists manifest jsonb not null default '{}'::jsonb
     check (jsonb_typeof(manifest) = 'object'),
   add column if not exists manifest_revision integer not null default 0
-    check (manifest_revision >= 0);
+    check (manifest_revision >= 0),
+  add column if not exists archived_at timestamptz;
 
 create or replace function public.save_website_site_manifest(
   p_site_id uuid,
@@ -29,7 +40,7 @@ declare
 begin
   if p_manifest is null
      or jsonb_typeof(p_manifest) <> 'object'
-     or octet_length(p_manifest::text) > 81920 then
+     or octet_length(p_manifest::text) > 262144 then
     raise exception 'invalid_site_manifest' using errcode = '22023';
   end if;
 
@@ -183,10 +194,11 @@ values (
   'website-assets',
   false,
   20971520,
-  array['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+  array['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']
 )
 on conflict (id) do update
-  set public = false,
+  set name = excluded.name,
+      public = false,
       file_size_limit = excluded.file_size_limit,
       allowed_mime_types = excluded.allowed_mime_types;
 
@@ -207,17 +219,25 @@ create table if not exists public.website_site_repositories (
   unique (repository_owner, repository_name)
 );
 
+-- Immutable release snapshots. Retention model:
+--   * site_id uses ON DELETE RESTRICT (never ON DELETE CASCADE) so deleting a
+--     site or cascading from client_profiles cannot collide with the DELETE guard.
+--   * Sites that have releases or deployments must be archived (website_sites.status =
+--     'archived', website_sites.archived_at = now()) rather than hard-deleted.
+--   * Release rows may only transition lifecycle metadata (status, published_at,
+--     archived_at); snapshot payload columns and DELETE operations are permanently blocked.
 create table if not exists public.website_releases (
   id uuid primary key default gen_random_uuid(),
-  site_id uuid not null references public.website_sites(id) on delete cascade,
+  site_id uuid not null references public.website_sites(id) on delete restrict,
   release_number integer not null check (release_number > 0),
   release_manifest jsonb not null check (jsonb_typeof(release_manifest) = 'object'),
   export_sha256 text not null check (export_sha256 ~ '^[a-f0-9]{64}$'),
   renderer_version text not null,
-  status text not null default 'prepared' check (status in ('prepared', 'published', 'failed', 'superseded')),
+  status text not null default 'prepared' check (status in ('prepared', 'published', 'failed', 'superseded', 'archived')),
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   published_at timestamptz,
+  archived_at timestamptz,
   unique (site_id, release_number)
 );
 
@@ -235,7 +255,8 @@ begin
     raise exception 'website_release_snapshots_are_immutable' using errcode = '42501';
   end if;
 
-  if new.site_id is distinct from old.site_id
+  if new.id is distinct from old.id
+     or new.site_id is distinct from old.site_id
      or new.release_number is distinct from old.release_number
      or new.release_manifest is distinct from old.release_manifest
      or new.export_sha256 is distinct from old.export_sha256
@@ -249,6 +270,9 @@ begin
 end;
 $$;
 
+revoke all on function public.prevent_website_release_snapshot_mutation() from public, anon, authenticated;
+grant execute on function public.prevent_website_release_snapshot_mutation() to service_role;
+
 drop trigger if exists trg_website_releases_immutable on public.website_releases;
 create trigger trg_website_releases_immutable
 before update or delete on public.website_releases
@@ -256,7 +280,7 @@ for each row execute function public.prevent_website_release_snapshot_mutation()
 
 create table if not exists public.website_deployments (
   id uuid primary key default gen_random_uuid(),
-  site_id uuid not null references public.website_sites(id) on delete cascade,
+  site_id uuid not null references public.website_sites(id) on delete restrict,
   release_id uuid not null references public.website_releases(id) on delete restrict,
   provider text not null check (provider in ('cloudflare-workers', 'cloudflare-pages')),
   provider_project_id text not null,
@@ -286,12 +310,34 @@ create table if not exists public.website_site_domains (
   provider_zone_id text,
   verified_at timestamptz,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique (site_id, domain)
+  updated_at timestamptz not null default now()
 );
 
 create index if not exists idx_website_site_domains_site
   on public.website_site_domains (site_id, created_at desc);
+
+-- Full non-partial B-tree indexes covering all 6 core unindexed FK advisor
+-- findings and all 4 new FK columns on extension tables.
+create index if not exists idx_website_sites_created_by
+  on public.website_sites (created_by);
+create index if not exists idx_website_sites_updated_by
+  on public.website_sites (updated_by);
+create index if not exists idx_website_pages_created_by
+  on public.website_pages (created_by);
+create index if not exists idx_website_pages_updated_by
+  on public.website_pages (updated_by);
+create index if not exists idx_website_page_revisions_created_by
+  on public.website_page_revisions (created_by);
+create index if not exists idx_website_assets_created_by
+  on public.website_assets (created_by);
+create index if not exists idx_website_site_repositories_created_by
+  on public.website_site_repositories (created_by);
+create index if not exists idx_website_releases_created_by
+  on public.website_releases (created_by);
+create index if not exists idx_website_deployments_release_id
+  on public.website_deployments (release_id);
+create index if not exists idx_website_deployments_created_by
+  on public.website_deployments (created_by);
 
 -- These tables are internal control-plane data. All browser access is denied;
 -- the AVIO server uses service_role after checking the portal identity/owner.
@@ -304,18 +350,22 @@ alter table public.website_deployments force row level security;
 alter table public.website_site_domains enable row level security;
 alter table public.website_site_domains force row level security;
 
-revoke all on table public.website_site_repositories from anon, authenticated;
-revoke all on table public.website_releases from anon, authenticated;
-revoke all on table public.website_deployments from anon, authenticated;
-revoke all on table public.website_site_domains from anon, authenticated;
+revoke all on table public.website_site_repositories from public, anon, authenticated;
+revoke all on table public.website_releases from public, anon, authenticated;
+revoke all on table public.website_deployments from public, anon, authenticated;
+revoke all on table public.website_site_domains from public, anon, authenticated;
 grant all on table public.website_site_repositories to service_role;
 grant all on table public.website_releases to service_role;
 grant all on table public.website_deployments to service_role;
 grant all on table public.website_site_domains to service_role;
 
 comment on table public.website_site_repositories is 'AVIO-owned GitHub repository mapping for a client website; no GitHub credentials are stored here.';
-comment on table public.website_releases is 'Immutable AVIO-native site snapshots used for preview, publishing and rollback.';
+comment on table public.website_releases is 'Immutable AVIO-native site snapshots used for preview, publishing, archival retention and rollback.';
 comment on table public.website_deployments is 'Provider-neutral deployment attempts and outcomes for immutable website releases.';
 comment on table public.website_site_domains is 'Client website custom-domain verification and SSL lifecycle metadata.';
 comment on column public.website_sites.manifest is 'AVIO-native global design system, site parts and route metadata.';
 comment on column public.website_sites.manifest_revision is 'Optimistic concurrency revision for site-wide manifest saves.';
+comment on column public.website_sites.archived_at is 'UTC timestamp when a website was archived rather than deleted to preserve immutable release and deployment history.';
+comment on column public.website_releases.archived_at is 'Optional UTC timestamp when an immutable release snapshot was archived during site retirement.';
+
+commit;

@@ -4,11 +4,20 @@ interface RouterContextType {
   path: string;
   search: string;
   hash: string;
+  previousPath: string | null;
   navigate: (to: string) => void;
   getSearchParam: (key: string) => string | null;
 }
 
 const RouterContext = createContext<RouterContextType | null>(null);
+
+function isStudioRoute(pathname: string): boolean {
+  return pathname.startsWith('/portal/website/studio') || pathname.startsWith('/admin/website-studio');
+}
+
+function isAuthOnlyRoute(pathname: string): boolean {
+  return pathname === '/login' || pathname === '/admin' || pathname === '/admin/login';
+}
 
 export function RouterProvider({ children }: { children: ReactNode }) {
   const [url, setUrl] = useState(() => ({
@@ -16,9 +25,20 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     search: window.location.search || '',
     hash: window.location.hash || ''
   }));
+  const [previousPath, setPreviousPath] = useState<string | null>(null);
+  const currentPathRef = React.useRef(url.path);
+
+  const updateUrlState = (next: { path: string; search: string; hash: string }) => {
+    const prev = currentPathRef.current;
+    if (prev && prev !== next.path && !isStudioRoute(prev) && !isAuthOnlyRoute(prev)) {
+      setPreviousPath(prev);
+    }
+    currentPathRef.current = next.path;
+    setUrl(next);
+  };
 
   const handleLocationChange = () => {
-    setUrl({
+    updateUrlState({
       path: window.location.pathname || '/',
       search: window.location.search || '',
       hash: window.location.hash || ''
@@ -60,7 +80,7 @@ export function RouterProvider({ children }: { children: ReactNode }) {
 
       if (window.location.pathname !== newPath || window.location.search !== newSearch || window.location.hash !== newHash) {
         window.history.pushState({}, '', to);
-        setUrl({
+        updateUrlState({
           path: newPath,
           search: newSearch,
           hash: newHash
@@ -84,7 +104,7 @@ export function RouterProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <RouterContext.Provider value={{ path: url.path, search: url.search, hash: url.hash, navigate, getSearchParam }}>
+    <RouterContext.Provider value={{ path: url.path, search: url.search, hash: url.hash, previousPath, navigate, getSearchParam }}>
       {children}
     </RouterContext.Provider>
   );

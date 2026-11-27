@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import { useRouter } from '../../router/RouterContext';
 import { AvioNativeSiteWorkspace } from '../website-builder/engine/AvioNativeSiteWorkspace';
 import { importLegacyWebsitePage } from '../website-builder/engine/legacyImport';
 
@@ -100,11 +101,17 @@ const previewDocument = importLegacyWebsitePage({
 }, 'native-preview-home', () => 'native-preview-' + (++previewId)).document;
 
 export function PortalWebsiteStudioNativeLab() {
+  const { previousPath, navigate } = useRouter();
+  const exitDestination = previousPath && previousPath.startsWith('/portal/') && !previousPath.startsWith('/portal/website/studio')
+    ? previousPath
+    : '/portal/website/platform';
+
   return (
-    <div className="h-full min-h-0">
+    <div className="avio-native-studio-host">
       <AvioNativeSiteWorkspace
         initialPages={[previewDocument]}
         siteName="Northstar Demo"
+        onExit={() => navigate(exitDestination)}
       />
     </div>
   );

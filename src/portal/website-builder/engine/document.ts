@@ -35,6 +35,16 @@ const isRecord = (value: unknown): value is UnknownRecord =>
 const isString = (value: unknown): value is string => typeof value === 'string';
 const isJsonObject = (value: unknown): value is Record<string, any> => isRecord(value);
 
+const SAFE_CSS_COLOR = /^(?:#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\(\s*\d{1,3}(?:\.\d+)?\s*,\s*\d{1,3}(?:\.\d+)?\s*,\s*\d{1,3}(?:\.\d+)?(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)|hsla?\(\s*\d{1,3}(?:\.\d+)?(?:deg|rad|turn)?\s*,\s*\d{1,3}(?:\.\d+)?%\s*,\s*\d{1,3}(?:\.\d+)?%(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)|var\(--avio-[a-z0-9-]{1,64}\))$/i;
+
+export function isSafeAvioCssColor(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 100) return false;
+  if (trimmed.includes('\\') || /[;{}<>\u0000-\u001f\u007f]/.test(trimmed)) return false;
+  return SAFE_CSS_COLOR.test(trimmed);
+}
+
 function addIssue(issues: AvioDocumentIssue[], code: string, path: string, message: string) {
   issues.push({ code, path, message });
 }
@@ -141,8 +151,23 @@ export function validateAvioPageDocument(
   if (!isString(input.rootNodeId) || !SAFE_ID.test(input.rootNodeId) || RESERVED_IDS.has(input.rootNodeId)) {
     addIssue(issues, 'invalid_root_id', '$.rootNodeId', 'A root node ID is required.');
   }
-  if (input.settings !== undefined && !isRecord(input.settings)) {
-    addIssue(issues, 'invalid_page_settings', '$.settings', 'Page settings must be a JSON object.');
+  if (input.settings !== undefined) {
+    if (!isRecord(input.settings)) {
+      addIssue(issues, 'invalid_page_settings', '$.settings', 'Page settings must be a JSON object.');
+    } else {
+      if (input.settings.title !== undefined && (typeof input.settings.title !== 'string' || input.settings.title.length > 160)) {
+        addIssue(issues, 'invalid_page_title', '$.settings.title', 'Page SEO title must be 160 characters or fewer.');
+      }
+      if (input.settings.seoDescription !== undefined && (typeof input.settings.seoDescription !== 'string' || input.settings.seoDescription.length > 320)) {
+        addIssue(issues, 'invalid_page_seo_description', '$.settings.seoDescription', 'Page SEO description must be 320 characters or fewer.');
+      }
+      if (input.settings.noIndex !== undefined && typeof input.settings.noIndex !== 'boolean') {
+        addIssue(issues, 'invalid_page_noindex', '$.settings.noIndex', 'Search indexing preference must be a boolean.');
+      }
+      if (input.settings.linkColor !== undefined && (typeof input.settings.linkColor !== 'string' || (input.settings.linkColor.trim() !== '' && !isSafeAvioCssColor(input.settings.linkColor)))) {
+        addIssue(issues, 'invalid_page_link_color', '$.settings.linkColor', 'Link colour must be a valid hex, RGB, HSL, or AVIO theme colour.');
+      }
+    }
   }
   try {
     const serialized = JSON.stringify(input);

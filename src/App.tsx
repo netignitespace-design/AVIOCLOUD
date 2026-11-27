@@ -6,6 +6,7 @@ import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { captureReferralCode } from './lib/referral';
 import { PortalLoadingScreen } from './components/portal-ui';
+import { SEOHead } from './components/SEOHead';
 import { ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -22,6 +23,8 @@ const WebsiteDesignPage = lazy(() => import('./pages/WebsiteDesignPage').then((m
 const ManagedHostingPage = lazy(() => import('./pages/ManagedHostingPage').then((module) => ({ default: module.ManagedHostingPage })));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage').then((module) => ({ default: module.CheckoutPage })));
 const OurWorkPage = lazy(() => import('./pages/OurWorkPage').then((module) => ({ default: module.OurWorkPage })));
+const ResourcesPage = lazy(() => import('./pages/ResourcesPage').then((module) => ({ default: module.ResourcesPage })));
+const ResourceArticlePage = lazy(() => import('./pages/ResourceArticlePage').then((module) => ({ default: module.ResourceArticlePage })));
 const ContactPage = lazy(() => import('./pages/ContactPage').then((module) => ({ default: module.ContactPage })));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage').then((module) => ({ default: module.PrivacyPolicyPage })));
 const TermsPage = lazy(() => import('./pages/TermsPage').then((module) => ({ default: module.TermsPage })));
@@ -43,6 +46,8 @@ function PageRouter() {
     captureReferralCode();
   }, [path]);
 
+  const resourceSlugMatch = path.match(/^\/resources\/([^/]+)\/?$/);
+
   let Component = HomePage;
   if (path === '/website-design' || path === '/design') {
     Component = WebsiteDesignPage;
@@ -52,6 +57,17 @@ function PageRouter() {
     Component = CheckoutPage;
   } else if (path === '/work') {
     Component = OurWorkPage;
+  } else if (path === '/resources' || path === '/resources/') {
+    Component = ResourcesPage;
+  } else if (resourceSlugMatch) {
+    const cleanSlug = decodeURIComponent(resourceSlugMatch[1]);
+    return (
+      <main className="flex-grow flex flex-col">
+        <Suspense fallback={<PortalRouteFallback fullScreen={false} />}>
+          <ResourceArticlePage slug={cleanSlug} key={cleanSlug} />
+        </Suspense>
+      </main>
+    );
   } else if (path === '/contact' || path === '/start-project') {
     Component = ContactPage;
   } else if (path === '/affiliates' || path === '/affiliate') {
@@ -99,7 +115,14 @@ function PageRouter() {
   } else if (!path.startsWith('/portal') && !path.startsWith('/admin') && path !== '/') {
     // 404 Fallback
     return (
-      <main className="min-h-[70vh] flex items-center justify-center py-20 px-4">
+      <>
+        <SEOHead
+          title="Page Not Found"
+          description="The requested page does not exist or has been moved."
+          path={path}
+          noindex={true}
+        />
+        <main className="min-h-[70vh] flex items-center justify-center py-20 px-4">
         <div className="max-w-md w-full text-center p-8 sm:p-10 rounded-3xl bg-light-surface dark:bg-[#1B2A40] border border-light-border dark:border-[#526984]/40 flex flex-col items-center gap-4 shadow-xl">
           <span className="text-xs font-mono text-light-text-muted dark:text-[#7F91A8] uppercase tracking-wider font-semibold">404 Error</span>
           <h1 className="text-2xl font-bold text-light-text dark:text-[#F1F4F8]">Page Not Found</h1>
@@ -115,6 +138,7 @@ function PageRouter() {
           </Link>
         </div>
       </main>
+      </>
     );
   }
 

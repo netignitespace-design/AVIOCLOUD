@@ -14,6 +14,8 @@ type SiteRecord = {
   id: string;
   client_id: string;
   name: string;
+  status?: 'draft' | 'published' | 'archived';
+  archived_at?: string | null;
   client_profiles?: { business_name?: string; email?: string };
   manifest?: unknown;
   manifest_revision?: number;
@@ -40,6 +42,17 @@ function makeId() {
     : 'avio-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 }
 
+class WebsiteBuilderApiError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = 'WebsiteBuilderApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
 async function websiteBuilderRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (!supabase) throw new Error('Your AVIO account connection is unavailable. Please sign in again.');
   const { data, error } = await supabase.auth.getSession();
@@ -54,7 +67,9 @@ async function websiteBuilderRequest<T>(path: string, options: RequestInit = {})
     },
   });
   const result = await response.json();
-  if (!response.ok || !result?.success) throw new Error(result?.error || 'Website Studio request failed.');
+  if (!response.ok || !result?.success) {
+    throw new WebsiteBuilderApiError(result?.error || 'Website Studio request failed.', response.status, result?.code);
+  }
   return result as T;
 }
 
@@ -96,9 +111,20 @@ function toNativeManifest(site: SiteRecord, pageId: string): AvioSiteManifest {
 }
 
 export function PortalWebsiteStudioNativeBeta() {
-  const { navigate } = useRouter();
+  const { path, previousPath, navigate } = useRouter();
   const { user } = usePortalAuth();
-  const isAdmin = user?.role === 'admin' || Boolean(user?.availableRoles?.includes('admin'));
+  const inAdminPortal = path.startsWith('/admin/');
+  const isAdmin = inAdminPortal && (user?.role === 'admin' || Boolean(user?.availableRoles?.includes('admin')));
+  const exitDestination = React.useMemo(() => {
+    if (isAdmin) {
+      return previousPath && previousPath.startsWith('/admin/') && !previousPath.startsWith('/admin/website-studio')
+        ? previousPath
+        : '/admin/websites';
+    }
+    return previousPath && previousPath.startsWith('/portal/') && !previousPath.startsWith('/portal/website/studio')
+      ? previousPath
+      : '/portal/website/platform';
+  }, [isAdmin, previousPath]);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [site, setSite] = React.useState<SiteRecord | null>(null);
@@ -112,6 +138,8 @@ export function PortalWebsiteStudioNativeBeta() {
   const [manifestBaseline, setManifestBaseline] = React.useState<string>('');
   const [assets, setAssets] = React.useState<AvioAsset[]>([]);
   const [hasChanges, setHasChanges] = React.useState(false);
+  const dirtyRef = React.useRef(false);
+  const savingRef = React.useRef(false);
   const [errorMessage, setErrorMessage] = React.useState('');
   const [saveMessage, setSaveMessage] = React.useState('Loading native editor');
 
@@ -122,6 +150,7 @@ export function PortalWebsiteStudioNativeBeta() {
     setDocument(nextDocument);
     setManifest(nextManifest);
     setManifestBaseline(JSON.stringify(nextManifest));
+    dirtyRef.current = false;
     setHasChanges(false);
     setErrorMessage('');
     setSaveMessage('All changes saved');
@@ -130,6 +159,19 @@ export function PortalWebsiteStudioNativeBeta() {
   const loadSiteWorkspace = React.useCallback(async (selectedSite: SiteRecord) => {
     setSite(selectedSite);
     setSelectedClientId(selectedSite.client_id);
+    setSelectedSiteId(selectedSite.id);
+    if (selectedSite.status === 'archived') {
+      setAssets([]);
+      setPages([]);
+      setPage(null);
+      setDocument(null);
+      setManifest(null);
+      dirtyRef.current = false;
+      setHasChanges(false);
+      setErrorMessage('');
+      setSaveMessage('Website is archived');
+      return;
+    }
     const assetResult = await websiteBuilderRequest<{ assets: AvioAsset[] }>('/website-builder/sites/' + selectedSite.id + '/assets').catch(() => ({ assets: [] }));
     setAssets(assetResult.assets || []);
     const pagesResult = await websiteBuilderRequest<{ pages: PageRecord[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
@@ -147,7 +189,6 @@ export function PortalWebsiteStudioNativeBeta() {
       const loaded = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + selectedPage.id);
       selectedPage = loaded.page;
     }
-    setSelectedSiteId(selectedSite.id);
     installPage(selectedPage, selectedSite);
   }, [installPage]);
 
@@ -269,8 +310,8 @@ export function PortalWebsiteStudioNativeBeta() {
   };
 
   const selectPage = async (pageId: string) => {
-    if (hasChanges || saving || !site || pageId === page?.id) {
-      if (hasChanges) setErrorMessage('Save your current page before switching to another page.');
+    if (dirtyRef.current || savingRef.current || !site || pageId === page?.id) {
+      if (dirtyRef.current) setErrorMessage('Save your current page before switching to another page.');
       return;
     }
     setErrorMessage('');
@@ -283,8 +324,8 @@ export function PortalWebsiteStudioNativeBeta() {
   };
 
   const createPage = async (title: string) => {
-    if (!site || hasChanges || saving) {
-      if (hasChanges) setErrorMessage('Save your current page before creating another page.');
+    if (!site || dirtyRef.current || savingRef.current) {
+      if (dirtyRef.current) setErrorMessage('Save your current page before creating another page.');
       return;
     }
     const baseSlug = title.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -476,6 +517,7 @@ export function PortalWebsiteStudioNativeBeta() {
 
   const saveWorkspace = async (nextDocument: AvioPageDocument, nextManifest: AvioSiteManifest) => {
     if (!site || !page) throw new Error('The website or page is no longer selected.');
+    savingRef.current = true;
     setSaving(true);
     setErrorMessage('');
     try {
@@ -491,6 +533,9 @@ export function PortalWebsiteStudioNativeBeta() {
       // Save site-wide data first. If its schema is unavailable, fail before
       // persisting the page so the user never receives a misleading partial save.
       if (manifestChanged) {
+        if (site.manifest_revision === undefined) {
+          throw new Error('Site-wide design, navigation, and settings are unavailable until the site-management schema extension is installed.');
+        }
         const saved = await websiteBuilderRequest<{ site: SiteRecord }>('/website-builder/sites/' + site.id + '/manifest', {
           method: 'PUT',
           body: JSON.stringify({
@@ -515,13 +560,21 @@ export function PortalWebsiteStudioNativeBeta() {
         setPage(saved.page);
         setPages((current) => current.map((item) => item.id === saved.page.id ? saved.page : item));
       }
+      dirtyRef.current = false;
+      setHasChanges(false);
       setSaveMessage('All changes saved');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
-  const uploadAsset = async (file: File): Promise<AvioAsset> => {
+  const loadPreviewPage = React.useCallback(async (pageId: string): Promise<AvioPageDocument | null> => {
+    const result = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + pageId);
+    return toNativeDocument(result.page.draft_data, result.page.id, result.page.title);
+  }, []);
+
+  const uploadAsset = async (file: File, altText = ''): Promise<AvioAsset> => {
     const validation = validateAvioAssetFile(file);
     if (!validation.valid) throw new Error(validation.issues.join(' '));
     if (!supabase) throw new Error('Your AVIO account connection is unavailable.');
@@ -548,11 +601,21 @@ export function PortalWebsiteStudioNativeBeta() {
         fileName: prepared.upload.fileName,
         mimeType: prepared.upload.mimeType,
         sizeBytes: prepared.upload.sizeBytes,
-        altText: '',
+        altText: altText.trim().slice(0, 500),
       }),
     });
     setAssets((current) => [finalised.asset, ...current.filter((item) => item.id !== finalised.asset.id)]);
     return finalised.asset;
+  };
+
+  const updateAssetAlt = async (assetId: string, altText: string): Promise<AvioAsset> => {
+    if (!site) throw new Error('No website is selected.');
+    const updated = await websiteBuilderRequest<{ asset: AvioAsset }>('/website-builder/sites/' + site.id + '/assets/' + assetId, {
+      method: 'PATCH',
+      body: JSON.stringify({ altText: altText.trim().slice(0, 500) }),
+    });
+    setAssets((current) => current.map((item) => item.id === updated.asset.id ? updated.asset : item));
+    return updated.asset;
   };
 
   const deleteAsset = async (assetId: string) => {
@@ -561,7 +624,89 @@ export function PortalWebsiteStudioNativeBeta() {
     setAssets((current) => current.filter((asset) => asset.id !== assetId));
   };
 
+  const archiveWebsite = async () => {
+    if (!site || saving) return;
+    if (dirtyRef.current) {
+      setErrorMessage('Save your current changes before archiving this website.');
+      return;
+    }
+    if (typeof window !== 'undefined' && !window.confirm('Archive "' + site.name + '"? Editing, draft previews, and publishing will be locked while any release and deployment history remain preserved.')) {
+      return;
+    }
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      const result = await websiteBuilderRequest<{ site: SiteRecord }>('/website-builder/sites/' + site.id + '/archive', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setAllSites((current) => current.map((item) => item.id === result.site.id ? result.site : item));
+      await loadSiteWorkspace(result.site);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to archive this website.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const restoreWebsite = async () => {
+    if (!site || saving) return;
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      const result = await websiteBuilderRequest<{ site: SiteRecord }>('/website-builder/sites/' + site.id + '/restore', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setAllSites((current) => current.map((item) => item.id === result.site.id ? result.site : item));
+      await loadSiteWorkspace(result.site);
+      setSaveMessage('Website restored to draft');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to restore this website.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteWebsite = async () => {
+    if (!site || saving) return;
+    if (dirtyRef.current) {
+      setErrorMessage('Save or discard your unsaved changes before deleting this draft website.');
+      return;
+    }
+    if (typeof window !== 'undefined' && !window.confirm('Delete empty draft website "' + site.name + '"? Only websites without release or deployment history can be deleted.')) {
+      return;
+    }
+    setSaving(true);
+    setErrorMessage('');
+    try {
+      await websiteBuilderRequest('/website-builder/sites/' + site.id, { method: 'DELETE' });
+      const remaining = allSites.filter((item) => item.id !== site.id);
+      setAllSites(remaining);
+      const nextSite = isAdmin
+        ? remaining.find((item) => item.client_id === selectedClientId) ?? null
+        : remaining[0] ?? null;
+      if (nextSite) {
+        await loadSiteWorkspace(nextSite);
+      } else {
+        setSite(null);
+        setSelectedSiteId('');
+        setPages([]);
+        setPage(null);
+        setDocument(null);
+        setManifest(null);
+        setAssets([]);
+        setSaveMessage('Draft website deleted');
+      }
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to delete this website.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleDirtyChange = React.useCallback((dirty: boolean) => {
+    dirtyRef.current = dirty;
     setHasChanges(dirty);
     setSaveMessage(dirty ? 'Unsaved changes' : 'All changes saved');
   }, []);
@@ -570,12 +715,61 @@ export function PortalWebsiteStudioNativeBeta() {
 
   if (loading) return <PortalLoadingScreen />;
 
+  if (site && site.status === 'archived') {
+    const archivedDate = site.archived_at ? new Date(site.archived_at).toLocaleString() : null;
+    return (
+      <div className={isAdmin ? 'avio-native-admin-workspace avio-native-studio-host' : 'avio-native-studio-host'}>
+        {isAdmin && (
+          <div className="avio-native-admin-sitebar">
+            <span className="avio-native-admin-badge">Admin Studio</span>
+            <label>Client
+              <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
+                {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
+              </select>
+            </label>
+            <label>Website
+              <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
+                {allSites.filter((item) => item.client_id === selectedClientId).map((item) => (
+                  <option key={item.id} value={item.id}>{item.status === 'archived' ? item.name + ' (Archived)' : item.name}</option>
+                ))}
+              </select>
+            </label>
+            <button type="button" onClick={() => { setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected client'); }} disabled={saving}>＋ New website</button>
+          </div>
+        )}
+        <section className="avio-native-editor-setup avio-native-studio-host">
+          <div className="avio-native-editor-setup__header">
+            <button type="button" onClick={() => navigate(exitDestination)} aria-label="Exit Website Studio">← Exit Studio</button>
+            <div><strong>AVIO Website Studio</strong><span>Archived Website</span></div>
+          </div>
+          <div className="avio-native-editor-setup__content">
+            <div className="avio-native-editor-setup__icon">A</div>
+            <h1>{site.name} is archived</h1>
+            <p>
+              Editing, draft previews, and publishing are disabled while this website is archived. Any immutable release snapshots and deployment history remain preserved.
+            </p>
+            {archivedDate && <span className="avio-native-archive-meta">Archived {archivedDate}</span>}
+            {errorMessage && <p role="alert">{errorMessage}</p>}
+            <div className="avio-native-archive-actions">
+              <button type="button" onClick={() => void restoreWebsite()} disabled={saving}>
+                {saving ? 'Restoring…' : 'Restore website'}
+              </button>
+              <button type="button" className="avio-native-archive-exit" onClick={() => navigate(exitDestination)} disabled={saving}>
+                Exit Studio
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   if (!site || !page || !document || !manifest) {
     return (
-      <section className="avio-native-editor-setup">
+      <section className="avio-native-editor-setup avio-native-studio-host">
         <div className="avio-native-editor-setup__header">
-          <button type="button" onClick={() => navigate(isAdmin ? '/admin/websites' : '/portal/website/platform')}>← Back to websites</button>
-          <div><strong>AVIO Website Studio</strong><span>Native editor beta</span></div>
+          <button type="button" onClick={() => navigate(exitDestination)} aria-label="Exit Website Studio">← Exit Studio</button>
+          <div><strong>AVIO Website Studio</strong><span>{isAdmin ? 'Admin Studio' : 'Client Studio'}</span></div>
         </div>
         <div className="avio-native-editor-setup__content">
           <div className="avio-native-editor-setup__icon">A</div>
@@ -597,9 +791,10 @@ export function PortalWebsiteStudioNativeBeta() {
   }
 
   return (
-    <div className={isAdmin ? 'avio-native-admin-workspace' : undefined}>
+    <div className={isAdmin ? 'avio-native-admin-workspace avio-native-studio-host' : 'avio-native-studio-host'}>
       {isAdmin && (
         <div className="avio-native-admin-sitebar">
+          <span className="avio-native-admin-badge">Admin Studio</span>
           <label>Client
             <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
               {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
@@ -607,7 +802,9 @@ export function PortalWebsiteStudioNativeBeta() {
           </label>
           <label>Website
             <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
-              {allSites.filter((item) => item.client_id === selectedClientId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              {allSites.filter((item) => item.client_id === selectedClientId).map((item) => (
+                <option key={item.id} value={item.id}>{item.status === 'archived' ? item.name + ' (Archived)' : item.name}</option>
+              ))}
             </select>
           </label>
           <button type="button" onClick={() => { setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected client'); }} disabled={saving || hasChanges}>＋ New website</button>
@@ -616,11 +813,16 @@ export function PortalWebsiteStudioNativeBeta() {
       <AvioNativeEditor
       key={page.id + ':' + page.title + ':' + page.slug}
       initialDocument={document}
+      pageRevision={page.revision}
+      manifestRevision={site.manifest_revision}
       initialSiteManifest={manifest}
+      siteManifestEnabled={site.manifest_revision !== undefined}
+      siteStatus={site.status}
       pageTitle={activePageTitle}
       siteName={site.name}
       pages={displayPages}
       currentPageId={page.id}
+      onLoadPreviewPage={loadPreviewPage}
       onSelectPage={(pageId) => void selectPage(pageId)}
       onCreatePage={createPage}
       onDeletePage={deletePage}
@@ -630,11 +832,14 @@ export function PortalWebsiteStudioNativeBeta() {
       onMovePage={site.manifest_revision !== undefined ? movePage : undefined}
       onLoadHistory={loadHistory}
       onRestoreRevision={restoreHistoryRevision}
-      onExit={() => navigate(isAdmin ? '/admin/websites' : '/portal/website/platform')}
+      onExit={() => navigate(exitDestination)}
       onDirtyChange={handleDirtyChange}
       onSave={saveWorkspace}
+      onArchiveSite={archiveWebsite}
+      onDeleteSite={deleteWebsite}
       assets={assets}
       onUploadAsset={site.manifest_revision !== undefined ? uploadAsset : undefined}
+      onUpdateAssetAlt={site.manifest_revision !== undefined ? updateAssetAlt : undefined}
       onDeleteAsset={site.manifest_revision !== undefined ? deleteAsset : undefined}
       saving={saving}
       saveStatus={saving ? 'Saving…' : saveMessage}

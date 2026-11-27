@@ -32,6 +32,7 @@ import {
   Clock,
   Bell,
   Tags,
+  FileText,
 } from 'lucide-react';
 
 interface AdminLayoutProps {
@@ -49,10 +50,12 @@ interface AdminLayoutProps {
     | 'billing'
     | 'support'
     | 'affiliates'
+    | 'resources'
     | 'settings';
   pageTitle: string;
   pageSubtitle?: string;
   breadcrumb?: string;
+  immersive?: boolean;
 }
 
 interface AdminNavItem {
@@ -68,6 +71,7 @@ export function AdminLayout({
   activeTab,
   pageTitle,
   pageSubtitle,
+  immersive = false,
 }: AdminLayoutProps) {
   const { user, token, logout } = usePortalAuth();
   const { path, navigate } = useRouter();
@@ -95,7 +99,7 @@ export function AdminLayout({
   const userMenuRef = useRef<HTMLDivElement>(null);
 
   const loadNotifications = useCallback(async () => {
-    if (!token) return;
+    if (immersive || !token) return;
     try {
       const res = await fetch('/api/portal/notifications', {
         headers: { Authorization: `Bearer ${token}` },
@@ -108,11 +112,28 @@ export function AdminLayout({
     } catch {
       // ignore passive notification polling failures
     }
-  }, [token]);
+  }, [immersive, token]);
 
   useEffect(() => {
     loadNotifications();
   }, [loadNotifications]);
+
+  useEffect(() => {
+    if (!immersive || typeof document === 'undefined') return;
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevOverscroll = body.style.overscrollBehavior;
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    body.style.overscrollBehavior = 'none';
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.overscrollBehavior = prevOverscroll;
+    };
+  }, [immersive]);
 
   // Dismiss popovers on outside click or Escape key
   useEffect(() => {
@@ -182,6 +203,7 @@ export function AdminLayout({
         { id: 'clients', label: 'Clients', path: '/admin/clients', icon: Users },
         { id: 'followups', label: 'Follow-ups', path: '/admin/followups', icon: Clock },
         { id: 'projects', label: 'Projects', path: '/admin/projects', icon: FolderGit2 },
+        { id: 'resources', label: 'Resources & SEO', path: '/admin/resources', icon: FileText },
       ],
     },
     {
@@ -245,6 +267,21 @@ export function AdminLayout({
       ))}
     </nav>
   );
+
+  if (immersive) {
+    return (
+      <PortalFrame className="avio-immersive-portal h-[100dvh] min-h-[100dvh] w-full overflow-hidden">
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 h-full overflow-hidden">
+          <AdminErrorBoundary
+            resetKey={path}
+            onNavigatePipeline={() => navigate('/admin/crm')}
+          >
+            {children}
+          </AdminErrorBoundary>
+        </main>
+      </PortalFrame>
+    );
+  }
 
   return (
     <PortalFrame>

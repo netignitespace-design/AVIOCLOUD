@@ -21,6 +21,7 @@ const AdminPaymentSettings = lazy(() => import('./pages/AdminPaymentSettings').t
 const AdminSettingsHub = lazy(() => import('./pages/AdminSettingsHub').then((module) => ({ default: module.AdminSettingsHub })));
 const LeadDetailView = lazy(() => import('./pages/LeadDetailView').then((module) => ({ default: module.LeadDetailView })));
 const ClientDetailView = lazy(() => import('./pages/ClientDetailView').then((module) => ({ default: module.ClientDetailView })));
+const AdminResources = lazy(() => import('./AdminResources').then((module) => ({ default: module.AdminResources })));
 const AdminLogin = lazy(() => import('./AdminLogin').then((module) => ({ default: module.AdminLogin })));
 
 export function AdminPortal() {
@@ -59,6 +60,7 @@ export function AdminPortal() {
           title="Access Denied"
           description="Administrator privileges required."
           path="/admin"
+          noindex={true}
         />
         <PortalFrame className="items-center justify-center p-4 sm:p-6">
           <Card padding="lg" className="max-w-md w-full text-center flex flex-col items-center gap-4">
@@ -257,6 +259,21 @@ export function AdminPortal() {
       );
     }
 
+    if (path === '/admin/resources' || path.startsWith('/admin/resources/')) {
+      return (
+        <AdminLayout
+          activeTab="resources"
+          pageTitle="Resources & Editorial SEO"
+          pageSubtitle="Author, schedule, and publish South African business guides, SEO metadata, and organic content."
+          breadcrumb="Resources & SEO"
+        >
+          <Suspense fallback={<PortalLoadingScreen fullScreen={false} label="Loading resources CMS..." />}>
+            <AdminResources />
+          </Suspense>
+        </AdminLayout>
+      );
+    }
+
     if (path === '/admin/support') {
       return (
         <AdminLayout
@@ -279,8 +296,9 @@ export function AdminPortal() {
           pageTitle="Website Studio"
           pageSubtitle="Build and manage client websites inside AVIO CLOUD."
           breadcrumb="Website Studio"
+          immersive
         >
-          <Suspense fallback={<PortalLoadingScreen fullScreen={false} label="Loading Website Studio..." />}>
+          <Suspense fallback={<PortalLoadingScreen label="Loading Website Studio..." />}>
             <PortalWebsiteStudioNativeBeta />
           </Suspense>
         </AdminLayout>

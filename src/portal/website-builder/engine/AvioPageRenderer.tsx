@@ -4,7 +4,7 @@ import React from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { AvioNode, AvioPageDocument, AvioSiteTheme, AvioStyleProperty } from './types';
 import { createAvioThemeCssVariables, validateAvioSiteTheme } from './theme';
-import { validateAvioPageDocument } from './document';
+import { isSafeAvioCssColor, validateAvioPageDocument } from './document';
 import { getAvioComponent } from './registry';
 
 export type AvioPageRendererProps = {
@@ -183,7 +183,8 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     case 'Grid': {
       const columns = Math.min(6, Math.max(1, Math.round(numberProp(node, 'columns', 3))));
       const gap = node.props.gap ?? '24px';
-      return <div {...common} className="avio-native-grid" style={{ ...baseStyle(node), display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: gap as CSSProperties['gap'], ...(node.meta?.hidden ? { display: 'none' } : {}) }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
+      const hasMobileGridOverride = Boolean(node.styles?.mobile?.gridTemplateColumns);
+      return <div {...common} data-avio-mobile-grid={hasMobileGridOverride ? 'true' : undefined} className="avio-native-grid" style={{ ...baseStyle(node), display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: gap as CSSProperties['gap'], ...(node.meta?.hidden ? { display: 'none' } : {}) }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
     }
     case 'Flex': {
       const direction = stringProp(node, 'direction', 'row');
@@ -244,7 +245,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
         <div {...common} className="avio-native-progress" style={baseStyle(node)}>
           <div className="avio-native-progress__label"><span>{label}</span><span>{value}%</span></div>
           <div className="avio-native-progress__track" style={{ height }} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
-            <span style={{ width: value + '%', backgroundColor: color }} />
+            <span className="avio-native-progress__value" style={{ width: value + '%', backgroundColor: color }} />
           </div>
         </div>
       );
@@ -253,7 +254,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const url = safeUrl(node.props.url);
       if (!url) return <div {...common} className="avio-native-embed-placeholder">Video source unavailable</div>;
       return (
-        <div {...common} className="avio-native-video">
+        <div {...common} className="avio-native-embed avio-native-embed--video avio-native-video">
           <iframe src={url} title={stringProp(node, 'title', 'Video')} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation" />
         </div>
       );
@@ -262,7 +263,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const url = safeUrl(node.props.embedUrl);
       if (!url) return <div {...common} className="avio-native-embed-placeholder">Map source unavailable</div>;
       return (
-        <div {...common} className="avio-native-map" style={baseStyle(node)}>
+        <div {...common} className="avio-native-embed avio-native-embed--map avio-native-map" style={baseStyle(node)}>
           <iframe src={url} title={stringProp(node, 'title', 'Map')} loading="lazy" height={numberProp(node, 'height', 360)} referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups" />
         </div>
       );
@@ -335,7 +336,14 @@ export function AvioPageRenderer({
 }: AvioPageRendererProps) {
   const validation = React.useMemo(() => validateAvioPageDocument(document), [document]);
   const themeValidation = React.useMemo(() => validateAvioSiteTheme(theme ?? {}), [theme]);
-  const themeVariables = React.useMemo(() => createAvioThemeCssVariables(theme), [theme]);
+  const themeVariables = React.useMemo(() => {
+    const vars = createAvioThemeCssVariables(theme);
+    const linkColor = typeof document.settings?.linkColor === 'string' && isSafeAvioCssColor(document.settings.linkColor)
+      ? document.settings.linkColor.trim()
+      : undefined;
+    if (linkColor) vars['--avio-color-link'] = linkColor;
+    return vars;
+  }, [theme, document.settings?.linkColor]);
   const nodeIndexes = React.useMemo(() => new Map(Object.keys(document.nodes).map((id, index) => [id, index])), [document.nodes]);
   const draggingNodeRef = React.useRef<string | null>(null);
   const [dropTarget, setDropTarget] = React.useState<{ nodeId: string; position: 'inside' | 'before' | 'after' } | null>(null);
@@ -352,7 +360,7 @@ export function AvioPageRenderer({
 
   return (
     <div className={['avio-native-renderer', className].filter(Boolean).join(' ')} data-avio-renderer style={themeVariables as React.CSSProperties}>
-      <style>{`.avio-native-canvas--interactive [data-avio-node-id]{cursor:pointer;transition:outline-color 120ms ease;}.avio-native-canvas--interactive [data-avio-node-id]:hover{outline:1px dashed rgba(34,119,255,.65);outline-offset:2px;}.avio-native-canvas--interactive [data-avio-drop-position=\"before\"]{box-shadow:inset 0 3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"after\"]{box-shadow:inset 0 -3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"inside\"]{outline:2px solid #2878ff!important;outline-offset:-2px;}.avio-native-canvas--interactive [data-avio-selected=\"true\"]{outline:2px solid #2878ff;outline-offset:2px;}.avio-native-inline-editor{box-sizing:border-box;width:100%;max-width:100%;min-height:2.5em;border:1px solid #2878ff!important;border-radius:4px;background:#fff;color:#172438;padding:8px;font:inherit;resize:vertical;outline:none;}\n${responsiveStyles}`}</style>
+      <style>{`.avio-native-canvas--interactive [data-avio-node-id]{cursor:pointer;transition:outline-color 120ms ease;}.avio-native-canvas--interactive [data-avio-node-id]:hover{outline:1px dashed rgba(34,119,255,.65);outline-offset:2px;}.avio-native-canvas--interactive [data-avio-drop-position=\"before\"]{box-shadow:inset 0 3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"after\"]{box-shadow:inset 0 -3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"inside\"]{outline:2px solid #2878ff!important;outline-offset:-2px;}.avio-native-canvas--interactive [data-avio-selected=\"true\"]{outline:2px solid #2878ff;outline-offset:2px;}.avio-native-inline-editor{box-sizing:border-box;width:100%;max-width:100%;min-height:2.5em;border:1px solid #2878ff!important;border-radius:4px;background:#fff;color:#172438;padding:8px;font:inherit;resize:vertical;outline:none;}.avio-native-page-root a:not(.avio-native-button){color:var(--avio-color-link,inherit);}.avio-native-page-root .avio-native-navigation a,.avio-native-page-root .avio-native-footer a{color:inherit;text-decoration:none;}@media (max-width:767px){.avio-native-grid:not([data-avio-mobile-grid=\"true\"]){grid-template-columns:minmax(0,1fr)!important;}}\n${responsiveStyles}`}</style>
       <div
         className={interactive ? 'avio-native-canvas avio-native-canvas--interactive' : 'avio-native-canvas'}
         onClick={interactive ? (event) => {

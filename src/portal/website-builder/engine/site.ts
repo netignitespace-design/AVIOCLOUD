@@ -35,6 +35,33 @@ export function createEmptyAvioSiteManifest(siteId: string, pageId: string): Avi
   };
 }
 
+const SAFE_LANGUAGE = /^[a-z]{2,3}(?:-[A-Z]{2})?$/;
+const SAFE_HOSTNAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+
+export function isValidAvioSiteDomain(value: string): boolean {
+  const trimmed = value.trim().replace(/\/+$/, '');
+  if (!trimmed || trimmed.length > 253) return false;
+  if (/^https:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === 'https:' && parsed.pathname === '/' && !parsed.search && !parsed.hash && SAFE_HOSTNAME.test(parsed.hostname);
+    } catch {
+      return false;
+    }
+  }
+  return SAFE_HOSTNAME.test(trimmed);
+}
+
+function isValidHttpsUrl(value: string): boolean {
+  if (value.length > 500 || value.includes('\\') || /[\u0000-\u001f\u007f]/.test(value)) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export function validateAvioSiteManifest(input: unknown): AvioDocumentValidation {
   const issues: AvioDocumentIssue[] = [];
   if (!isRecord(input)) {
@@ -53,7 +80,26 @@ export function validateAvioSiteManifest(input: unknown): AvioDocumentValidation
   } else {
     for (const message of validateAvioSiteTheme(input.theme).issues) issue(issues, 'invalid_site_theme_token', '$.theme', message);
   }
-  if (!isRecord(input.settings)) issue(issues, 'invalid_site_settings', '$.settings', 'Site settings must be an object.');
+  if (!isRecord(input.settings)) {
+    issue(issues, 'invalid_site_settings', '$.settings', 'Site settings must be an object.');
+  } else {
+    const settings = input.settings;
+    if (settings.description !== undefined && (typeof settings.description !== 'string' || settings.description.length > 320)) {
+      issue(issues, 'invalid_site_description', '$.settings.description', 'Site description must be 320 characters or fewer.');
+    }
+    if (settings.language !== undefined && (typeof settings.language !== 'string' || (settings.language.trim() !== '' && !SAFE_LANGUAGE.test(settings.language.trim())))) {
+      issue(issues, 'invalid_site_language', '$.settings.language', 'Site language must be a valid language tag such as en or en-ZA.');
+    }
+    if (settings.faviconUrl !== undefined && (typeof settings.faviconUrl !== 'string' || (settings.faviconUrl.trim() !== '' && !isValidHttpsUrl(settings.faviconUrl.trim())))) {
+      issue(issues, 'invalid_site_favicon', '$.settings.faviconUrl', 'Favicon URL must be a valid HTTPS URL.');
+    }
+    if (settings.socialImageUrl !== undefined && (typeof settings.socialImageUrl !== 'string' || (settings.socialImageUrl.trim() !== '' && !isValidHttpsUrl(settings.socialImageUrl.trim())))) {
+      issue(issues, 'invalid_site_social_image', '$.settings.socialImageUrl', 'Social preview image URL must be a valid HTTPS URL.');
+    }
+    if (settings.domain !== undefined && (typeof settings.domain !== 'string' || (settings.domain.trim() !== '' && !isValidAvioSiteDomain(settings.domain.trim())))) {
+      issue(issues, 'invalid_site_domain', '$.settings.domain', 'Site domain must be a valid hostname or HTTPS domain URL.');
+    }
+  }
   if (!isRecord(input.globalParts)) {
     issue(issues, 'invalid_global_parts', '$.globalParts', 'Global parts must be an object.');
     return { valid: false, issues };
@@ -61,8 +107,8 @@ export function validateAvioSiteManifest(input: unknown): AvioDocumentValidation
 
   try {
     const serialized = JSON.stringify(input);
-    if (typeof serialized !== 'string' || new TextEncoder().encode(serialized).length > 250 * 1024) {
-      issue(issues, 'site_manifest_too_large', '$', 'A site manifest cannot exceed 250 KB.');
+    if (typeof serialized !== 'string' || new TextEncoder().encode(serialized).length > 256 * 1024) {
+      issue(issues, 'site_manifest_too_large', '$', 'A site manifest cannot exceed 256 KB.');
     }
   } catch {
     issue(issues, 'invalid_site_manifest_json', '$', 'A site manifest must contain serializable JSON data.');

@@ -16,6 +16,12 @@ import { createAvioTemplateSubtree, getAvioTemplates } from '../src/portal/websi
 import { composeAvioPageWithGlobalParts, createAvioGlobalPartFromTemplate, validateAvioSiteManifest } from '../src/portal/website-builder/engine/site';
 import { DEFAULT_AVIO_SITE_THEME, createAvioThemeCssVariables, mergeAvioSiteTheme, validateAvioSiteTheme } from '../src/portal/website-builder/engine/theme';
 import { validateAvioAsset, validateAvioAssetFile } from '../src/portal/website-builder/engine/assets';
+import {
+  buildAvioDraftStorageKey,
+  evaluateAvioLocalDraftRecovery,
+  parseAvioLocalDraft,
+  serializeAvioLocalDraft,
+} from '../src/portal/website-builder/engine/draftRecovery';
 import type { AvioNode } from '../src/portal/website-builder/engine/types';
 
 let nextId = 0;
@@ -606,3 +612,65 @@ assert.ok(publishedSiteHtml.includes('.avio-native-navigation{'));
 assert.ok(publishedSiteHtml.includes('href="https://cdn.example.com/avio.css"'));
 
 console.log('AVIO native publish renderer and shared site layout checks passed.');
+
+// Stage 1: site.settings validation, 256 KB manifest ceiling, and draft recovery / revision conflicts.
+const validSiteSettings = {
+  ...siteManifest,
+  settings: {
+    ...siteManifest.settings,
+    description: 'Short business summary',
+    language: 'en-ZA',
+    faviconUrl: 'https://example.com/favicon.ico',
+    socialImageUrl: 'https://example.com/social.png',
+    domain: 'example.com',
+  },
+};
+assert.equal(validateAvioSiteManifest(validSiteSettings).valid, true);
+assert.equal(validateAvioSiteManifest({ ...validSiteSettings, settings: { faviconUrl: 'http://example.com/f.ico' } }).valid, false);
+assert.equal(validateAvioSiteManifest({ ...validSiteSettings, settings: { socialImageUrl: 'javascript:alert(1)' } }).valid, false);
+assert.equal(validateAvioSiteManifest({ ...validSiteSettings, settings: { language: 'english invalid!' } }).valid, false);
+assert.equal(validateAvioSiteManifest({ ...validSiteSettings, settings: { domain: 'http://example.com' } }).valid, false);
+
+const mediumManifest = { ...siteManifest, settings: { description: 'a'.repeat(300), canonicalUrl: 'https://example.com/' + 'x'.repeat(1800) } };
+// Validate manifest size limit accepts >80 KB up to 256 KB, and rejects >256 KB.
+const over80kbManifest = {
+  ...siteManifest,
+  pageOrder: Array.from({ length: 1600 }, (_, idx) => `page-${idx}-${'a'.repeat(50)}`),
+};
+assert.equal(validateAvioSiteManifest(mediumManifest).valid, true);
+assert.equal(validateAvioSiteManifest(over80kbManifest).valid, true, 'Manifests between 80 KB and 256 KB must pass validation.');
+const over256kbManifest = {
+  ...siteManifest,
+  pageOrder: Array.from({ length: 4500 }, (_, idx) => `page-${idx}-${'a'.repeat(55)}`),
+};
+assert.ok(validateAvioSiteManifest(over256kbManifest).issues.some((issue) => issue.code === 'site_manifest_too_large'));
+
+const draftKey = buildAvioDraftStorageKey('site-demo', legacyImport.document.pageId);
+assert.equal(draftKey, 'avio:website-builder:draft:site-demo:' + legacyImport.document.pageId);
+const dirtyDraftDoc = {
+  ...legacyImport.document,
+  settings: { ...legacyImport.document.settings, title: 'Unsaved edited title' },
+};
+const serializedDraft = serializeAvioLocalDraft({
+  schemaVersion: 1,
+  siteId: 'site-demo',
+  pageId: legacyImport.document.pageId,
+  pageRevision: 3,
+  manifestRevision: 2,
+  document: dirtyDraftDoc,
+  siteManifest,
+  updatedAt: '2026-11-27T08:00:00.000Z',
+});
+assert.equal(parseAvioLocalDraft(serializedDraft, 'wrong-site', legacyImport.document.pageId), null);
+const parsedDraft = parseAvioLocalDraft(serializedDraft, 'site-demo', legacyImport.document.pageId);
+assert.ok(parsedDraft);
+const cleanEval = evaluateAvioLocalDraftRecovery(parsedDraft, 3, dirtyDraftDoc, siteManifest);
+assert.equal(cleanEval.recoverable, false, 'Identical draft must not trigger recovery.');
+const dirtyEval = evaluateAvioLocalDraftRecovery(parsedDraft, 3, legacyImport.document, siteManifest);
+assert.equal(dirtyEval.recoverable, true);
+assert.equal(dirtyEval.isRevisionConflict, false);
+const conflictEval = evaluateAvioLocalDraftRecovery(parsedDraft, 5, legacyImport.document, siteManifest);
+assert.equal(conflictEval.recoverable, true);
+assert.equal(conflictEval.isRevisionConflict, true);
+
+console.log('AVIO native Stage 1 manifest settings, ceiling, and draft-recovery checks passed.');

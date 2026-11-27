@@ -5,6 +5,7 @@ import { hasValidAvioImageSignature } from '../src/portal/website-builder/engine
 const read = (path: string) => readFileSync(path, 'utf8');
 const routes = read('server/websiteBuilderRoutes.ts');
 const nativeStudio = read('src/portal/views/PortalWebsiteStudioNativeBeta.tsx');
+const platformBeta = read('src/portal/views/PortalWebsitePlatformBeta.tsx');
 const portalApp = read('src/portal/PortalApp.tsx');
 const adminPortal = read('src/admin/AdminPortal.tsx');
 const adminWebsites = read('src/admin/AdminWebsites.tsx');
@@ -73,19 +74,24 @@ assert.ok(nativeStudio.includes('clientId: selectedClientId'));
 assert.ok(nativeStudio.includes('selectClient'));
 assert.ok(nativeStudio.includes('selectSite'));
 assert.ok(nativeStudio.includes('AvioNativeEditor'));
+assert.ok(nativeStudio.includes('path.startsWith(\'/admin/\')'), 'Studio must enforce route-scoped dual-role admin access.');
+assert.ok(routes.includes('requestedPortalRole') && routes.includes("req.clientUser.role !== 'admin'"), 'Server routes must enforce X-Portal-Role and client role scoping.');
 assert.ok(nativeStudio.includes('onCreatePage={createPage}'));
 assert.ok(nativeStudio.includes('onDeletePage={deletePage}'));
 assert.ok(nativeStudio.includes('onRenamePage={renamePage}'));
 assert.ok(nativeStudio.includes('onDuplicatePage={duplicatePage}'));
-assert.ok(nativeStudio.includes('onSetHomepage={setHomepage}'));
+assert.ok(nativeStudio.includes('onSetHomepage={site.manifest_revision !== undefined ? setHomepage : undefined}'));
 assert.ok(nativeStudio.includes('onMovePage={site.manifest_revision !== undefined ? movePage : undefined}'));
 assert.ok(nativeStudio.includes('siteManifestEnabled={site.manifest_revision !== undefined}'));
 assert.ok(nativeStudio.includes('onUploadAsset={site.manifest_revision !== undefined ? uploadAsset : undefined}'));
+assert.ok(nativeStudio.includes('onUpdateAssetAlt={site.manifest_revision !== undefined ? updateAssetAlt : undefined}'));
+assert.ok(nativeStudio.includes('onDeleteAsset={site.manifest_revision !== undefined ? deleteAsset : undefined}'));
+assert.ok(nativeStudio.includes('onLoadPreviewPage={loadPreviewPage}'));
 assert.ok(nativeStudio.includes('onLoadHistory={loadHistory}'));
 assert.ok(nativeStudio.includes('uploadToSignedUrl'));
-assert.ok(nativeStudio.includes('onUploadAsset={uploadAsset}'));
 assert.ok(nativeStudio.includes('expectedRevision: currentPage.revision'));
 assert.ok(nativeStudio.includes('hasChanges || saving'));
+assert.ok(!platformBeta.toLowerCase().includes('puck'), 'PortalWebsitePlatformBeta must describe AVIO native Website Studio rather than Puck.');
 assert.ok(portalApp.includes('PortalWebsiteStudioNativeBeta'));
 assert.ok(adminPortal.includes("path === '/admin/website-studio'"));
 assert.ok(adminPortal.includes('PortalWebsiteStudioNativeBeta'));
@@ -100,8 +106,12 @@ assert.ok(nativeEditor.includes('onSetHomepage'));
 assert.ok(nativeEditor.includes('onMovePage'));
 assert.ok(nativeEditor.includes('siteManifestEnabled ?'));
 assert.ok(nativeEditor.includes('editingPageSlug'));
+assert.ok(nativeEditor.includes('autosaveDelayMs'));
+assert.ok(nativeEditor.includes('evaluateAvioLocalDraftRecovery'));
+assert.ok(nativeEditor.includes('AvioSiteRenderer'));
 assert.ok(nativeWorkspace.includes('onCreatePage'));
 assert.ok(nativeWorkspace.includes('onDeletePage'));
+assert.ok(nativeWorkspace.includes('previewPages={pages}'));
 
 for (const component of ['PageRoot', 'Section', 'Container', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Navigation', 'Footer']) {
   assert.ok(registry.includes(component), 'Native component registry must include ' + component);
@@ -129,6 +139,7 @@ const pngSignature = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 
 assert.equal(hasValidAvioImageSignature(pngSignature, 'image/png'), true);
 assert.equal(hasValidAvioImageSignature(pngSignature, 'image/jpeg'), false);
 assert.equal(hasValidAvioImageSignature(Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46]), 'image/jpeg'), true);
+assert.ok(routes.includes("router.patch('/website-builder/sites/:siteId/assets/:assetId'"));
 assert.ok(routes.includes("router.delete('/website-builder/sites/:siteId/assets/:assetId'"));
 assert.ok(routes.includes("if (page.is_homepage) return fail(res, 409"));
 assert.ok(routes.includes("A website must keep at least one page."));
@@ -145,18 +156,99 @@ assert.ok(publisher.includes('workers/assets/upload'));
 assert.ok(publisher.includes('/versions'));
 assert.ok(publisher.includes('/deployments'));
 assert.ok(publisher.includes('rollback'));
+assert.ok(nativeExtensions.includes('begin;') && nativeExtensions.includes('commit;'), 'Migration must execute atomically inside begin/commit.');
 assert.ok(nativeExtensions.includes('save_website_site_manifest'));
+assert.ok(nativeExtensions.includes('262144'), 'Manifest size limit in SQL must align with 256 KB engine cap.');
+assert.ok(nativeExtensions.includes("'image/avif'"), 'Storage bucket MIME allowlist must include image/avif.');
 assert.ok(nativeExtensions.includes('set_website_homepage'));
 assert.ok(nativeExtensions.includes('reorder_website_pages'));
 assert.ok(nativeExtensions.includes("'website-assets'"));
 assert.ok(nativeExtensions.includes('insert into storage.buckets'));
 assert.ok(nativeExtensions.includes('file_size_limit'));
 assert.ok(nativeExtensions.includes('public = false'));
-assert.ok(nativeExtensions.includes("false"));
+assert.ok(nativeExtensions.includes('add column if not exists archived_at timestamptz'), 'website_sites must support archived_at soft-archival.');
+assert.ok(
+  !/add\s+column[^\n;]*\bproject_id\b|\(\s*project_id\s*\)|idx_website_sites_project_id/i.test(nativeExtensions),
+  'website_sites and extension migration must not introduce a nonexistent project_id column or index.'
+);
+assert.match(nativeExtensions, /website_releases[\s\S]*site_id uuid not null references public\.website_sites\(id\) on delete restrict/, 'website_releases.site_id must use ON DELETE RESTRICT to avoid contradicting the DELETE immutability trigger.');
+assert.match(nativeExtensions, /website_deployments[\s\S]*site_id uuid not null references public\.website_sites\(id\) on delete restrict/, 'website_deployments.site_id must use ON DELETE RESTRICT for consistent release/deployment retention.');
+assert.match(nativeExtensions, /website_deployments[\s\S]*release_id uuid not null references public\.website_releases\(id\) on delete restrict/);
+assert.ok(nativeExtensions.includes("if tg_op = 'DELETE'") && nativeExtensions.includes('new.id is distinct from old.id'), 'Release immutability trigger must block DELETE and protect id + all snapshot columns.');
+assert.ok(nativeExtensions.includes('revoke all on function public.prevent_website_release_snapshot_mutation() from public, anon, authenticated'));
+for (const fkIndex of [
+  'idx_website_sites_created_by',
+  'idx_website_sites_updated_by',
+  'idx_website_pages_created_by',
+  'idx_website_pages_updated_by',
+  'idx_website_page_revisions_created_by',
+  'idx_website_assets_created_by',
+  'idx_website_site_repositories_created_by',
+  'idx_website_releases_created_by',
+  'idx_website_deployments_release_id',
+  'idx_website_deployments_created_by',
+]) {
+  assert.ok(nativeExtensions.includes('create index if not exists ' + fkIndex), 'Missing expected FK index: ' + fkIndex);
+  assert.ok(!new RegExp(fkIndex + '[\\s\\S]{0,120}where\\s', 'i').test(nativeExtensions), 'FK index ' + fkIndex + ' must be non-partial for Supabase advisor compatibility.');
+}
 for (const table of ['website_site_repositories', 'website_releases', 'website_deployments', 'website_site_domains']) {
   assert.ok(nativeExtensions.includes('create table if not exists public.' + table));
+  assert.ok(nativeExtensions.includes('alter table public.' + table + ' enable row level security'));
   assert.ok(nativeExtensions.includes('alter table public.' + table + ' force row level security'));
+  assert.ok(nativeExtensions.includes('revoke all on table public.' + table + ' from public, anon, authenticated'));
   assert.ok(nativeExtensions.includes('grant all on table public.' + table + ' to service_role'));
 }
 
+// Stage 1.1: Full-screen Website Studio workspace invariants across Client & Admin portals
+const portalLayout = read('src/portal/PortalLayout.tsx');
+const adminLayout = read('src/admin/AdminLayout.tsx');
+const routerContext = read('src/router/RouterContext.tsx');
+const nativeLab = read('src/portal/views/PortalWebsiteStudioNativeLab.tsx');
+const nativeCss = read('src/portal/website-builder/engine/native-editor.css');
+
+assert.ok(portalLayout.includes('if (immersive)') && portalLayout.includes('avio-immersive-portal') && portalLayout.includes('h-[100dvh]'),
+  'PortalLayout must bypass sidebar/topbar/max-w-6xl chrome in immersive full-screen mode.');
+assert.ok(portalLayout.includes("html.style.overflow = 'hidden'") && portalLayout.includes('html.style.overflow = prevHtmlOverflow'),
+  'PortalLayout must lock outer page scroll in immersive mode and restore it on exit.');
+assert.ok(adminLayout.includes('immersive?: boolean') && adminLayout.includes('if (immersive)') && adminLayout.includes('AdminErrorBoundary'),
+  'AdminLayout must support immersive full-screen mode while preserving AdminErrorBoundary.');
+assert.ok(adminLayout.includes("html.style.overflow = 'hidden'") && adminLayout.includes('html.style.overflow = prevHtmlOverflow'),
+  'AdminLayout must lock outer page scroll in immersive mode and restore it on exit.');
+
+const adminStudioSlice = adminPortal.slice(adminPortal.indexOf("path === '/admin/website-studio'"), adminPortal.indexOf("path === '/admin/services'"));
+assert.ok(adminStudioSlice.includes('immersive'), 'Admin /admin/website-studio route must mount AdminLayout in immersive full-screen mode.');
+assert.ok(portalApp.includes("path === '/portal/website/studio'") && portalApp.includes('immersive'),
+  'Client /portal/website/studio route must mount PortalLayout in immersive full-screen mode.');
+assert.ok(routerContext.includes('previousPath') && routerContext.includes('isStudioRoute'),
+  'RouterContext must track previousPath across non-studio routes for accurate Exit behavior.');
+assert.ok(nativeStudio.includes('previousPath') && nativeStudio.includes('exitDestination') && nativeStudio.includes('avio-native-studio-host'),
+  'PortalWebsiteStudioNativeBeta must support role-scoped Exit navigation and full-height host framing.');
+assert.ok(nativeLab.includes('previousPath') && nativeLab.includes('onExit={() => navigate(exitDestination)}') && nativeLab.includes('avio-native-studio-host'),
+  'PortalWebsiteStudioNativeLab must expose Exit navigation inside the full-height host frame.');
+assert.ok(nativeEditor.includes('avio-native-topbar-center') && nativeEditor.includes('desktopPanelCollapsed') && nativeEditor.includes('avio-native-drawer-backdrop'),
+  'AvioNativeEditor must expose topbar device preview controls, collapsible left panel, and responsive drawer backdrop.');
+assert.ok(nativeCss.includes('.avio-immersive-portal') && nativeCss.includes('height: 100dvh;') && nativeCss.includes('#3984ff'),
+  'native-editor.css must enforce 100dvh full-screen layout and AVIO Graphite/blue-accent tokens.');
+assert.ok(!nativeCss.includes('min-height:720px') && !nativeCss.includes('min-height: 720px'),
+  'native-editor.css must not enforce a 720px min-height on .avio-native-editor that overflows shorter laptop viewports.');
+assert.ok(!nativeCss.includes('top:64px') && !nativeCss.includes('top: 64px'),
+  'Responsive studio drawers must be scoped relative to .avio-native-workspace rather than hardcoded top:64px.');
+assert.ok(nativeCss.includes('.avio-native-canvas-frame') && nativeCss.includes('background: #ffffff') && nativeCss.includes('color-scheme: light'),
+  'Inner website canvas frame must remain isolated to the client website theme/background.');
+
+// Stage 2.2: Explicit archive lifecycle, deduplicated migration constraints, and Studio restore UI
+const lifecycleService = read('server/websiteBuilderLifecycleService.ts');
+assert.ok(routes.includes("from './websiteBuilderLifecycleService.js'"), 'websiteBuilderRoutes must use explicit .js ESM import for lifecycle service.');
+assert.ok(routes.includes("router.post('/website-builder/sites/:siteId/archive'"));
+assert.ok(routes.includes("router.post('/website-builder/sites/:siteId/restore'"));
+assert.ok(routes.includes("router.delete('/website-builder/sites/:siteId'"));
+assert.ok(routes.includes("router.post('/website-builder/sites/:siteId/publish'"));
+assert.ok(routes.includes('requireMutableSiteAccess'), 'Edit and draft preview routes must fail closed when a site is archived.');
+assert.ok(lifecycleService.includes('SITE_REQUIRES_ARCHIVE') && lifecycleService.includes('WEBSITE_ARCHIVED'));
+assert.ok(lifecycleService.includes("code === '42P01'") && lifecycleService.includes("code === 'PGRST205'") && lifecycleService.includes("code === '42703'"));
+assert.ok(nativeStudio.includes('/archive') && nativeStudio.includes('/restore') && nativeStudio.includes("site.status === 'archived'"));
+assert.ok(nativeEditor.includes('onArchiveSite') && nativeEditor.includes('onDeleteSite') && nativeEditor.includes('Archive website'));
+assert.ok(!/unique\s*\(\s*site_id\s*,\s*domain\s*\)/i.test(nativeExtensions), 'website_site_domains must not declare a redundant unique (site_id, domain) constraint alongside global unique domain and idx_website_site_domains_site.');
+
 console.log('AVIO Website Builder persistence, security, native-runtime and publishing-contract checks passed.');
+

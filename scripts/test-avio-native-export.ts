@@ -94,6 +94,48 @@ assert.ok(readText('about/index.html').includes('<title>About us</title>'));
 assert.ok(readText('sitemap.xml').includes('https://example.com/about/'));
 assert.ok(readText('robots.txt').includes('Sitemap: https://example.com/sitemap.xml'));
 assert.ok(readText('404.html').includes('Page not found'));
+assert.ok(readText('404.html').includes('.avio-native-page-root'), '404.html must include AVIO_PUBLISHED_STYLES.');
+assert.ok(readText('404.html').includes('--avio-color-background'), '404.html must include site theme CSS variables.');
+
+// Stage 1 export checks: OpenGraph/Twitter, noIndex exclusion, bare domain canonical URLs.
+const hiddenDoc: AvioPageDocument = {
+  ...aboutDocument,
+  pageId: 'page-hidden',
+  settings: { title: 'Private Preview', seoDescription: 'Internal page', noIndex: true },
+};
+const seoSite = createEmptyAvioSiteManifest('site-seo', homeId);
+seoSite.pageOrder = [homeId, 'page-hidden'];
+seoSite.settings = {
+  siteName: 'AVIO Co',
+  description: 'Default site description.',
+  domain: 'example.com',
+  language: 'en-ZA',
+  faviconUrl: 'https://example.com/favicon.ico',
+  socialImageUrl: 'https://example.com/og-cover.png',
+};
+const seoOutput = exportAvioSite(seoSite, [
+  { id: homeId, slug: 'home', title: 'Home', isHomepage: true, document: homeWithAsset },
+  { id: 'page-hidden', slug: 'hidden', title: 'Hidden', document: hiddenDoc },
+], {
+  resolveAsset: (assetId) => assetId === 'asset-export-1' ? 'https://cdn.example.test/assets/home.webp' : undefined,
+});
+const seoHomeHtml = seoOutput.files['index.html'] as string;
+const seoHiddenHtml = seoOutput.files['hidden/index.html'] as string;
+const seoSitemap = seoOutput.files['sitemap.xml'] as string;
+assert.ok(seoHomeHtml.includes('rel="canonical" href="https://example.com/"'), 'Bare domain must normalize to https:// canonical URL.');
+assert.ok(seoHomeHtml.includes('<meta property="og:url" content="https://example.com/"'));
+assert.ok(seoHomeHtml.includes('<meta property="og:image" content="https://example.com/og-cover.png"'));
+assert.ok(seoHomeHtml.includes('<meta name="twitter:card" content="summary_large_image"'));
+assert.ok(seoHomeHtml.includes('<meta name="twitter:title" content="&lt;Home &amp; Co&gt;"'));
+assert.ok(seoHiddenHtml.includes('<meta name="robots" content="noindex, nofollow"'), 'noIndex page must emit noindex meta tag.');
+assert.ok(!seoSitemap.includes('/hidden/'), 'noIndex page must be excluded from sitemap.xml.');
+assert.ok(seoSitemap.includes('https://example.com/'), 'Indexed homepage must appear in sitemap.xml.');
+
+const httpSite = createEmptyAvioSiteManifest('site-http', homeId);
+httpSite.settings = { domain: 'http://example.com' };
+assert.throws(() => exportAvioSite(httpSite, [
+  { id: homeId, slug: 'home', title: 'Home', isHomepage: true, document: homeDocument },
+]), /HTTPS domain URL/i);
 
 assert.throws(() => exportAvioSite(site, [
   { id: aboutId, slug: '../escape', title: 'Invalid', document: aboutDocument },

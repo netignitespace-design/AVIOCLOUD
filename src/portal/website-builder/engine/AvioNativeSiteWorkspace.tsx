@@ -114,6 +114,7 @@ export function AvioNativeSiteWorkspace({
       siteName={siteName}
       pages={pageOptions}
       currentPageId={currentPageId}
+      previewPages={pages}
       onSelectPage={handleSelectPage}
       onCreatePage={handleCreatePage}
       onDeletePage={handleDeletePage}

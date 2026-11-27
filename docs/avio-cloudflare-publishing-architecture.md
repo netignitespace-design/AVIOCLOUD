@@ -17,23 +17,30 @@ Customers work only inside AVIO CLOUD. AVIO owns the GitHub and Cloudflare integ
 
 This is an account snapshot, not a guarantee of future quotas or pricing. Before onboarding customers at scale, verify Workers request limits, script limits, static-asset limits, domain limits and the cost of custom hostnames against the intended 1,000-site operating target.
 
-## Hosting choice
+## Hosting choice (Confirmed Target Architecture — 27 November 2026)
 
-Use **Cloudflare Workers Static Assets** for generated customer websites.
+AVIO CLOUD's confirmed target hosting architecture is:
 
-The current implementation direction is direct asset upload through the Cloudflare API rather than relying on customer-facing Cloudflare Git integration or a per-customer Cloudflare dashboard:
+- **One private GitHub repository per client website** under AVIO's GitHub account as the versioned source repository.
+- **One dedicated Cloudflare Worker per client website** using **Workers Static Assets** for hosting.
+- **Cloudflare Workers Builds** for GitHub-connected builds and deployments.
+- **Supabase** for AVIO project metadata, drafts, revisions, and deployment records.
+- **Strict isolation & lifecycle:** clients interact exclusively inside AVIO CLOUD (never directly in GitHub or Cloudflare); saving drafts never triggers a deployment; publishing is an explicit user/admin action; and a site is marked **Live** only after the production deployment has been verified.
+
+During **Stage 1 (27 November 2026)**, this target architecture was recorded without modifying `server/githubWebsiteRepository.ts` or `server/cloudflareStaticAssetsPublisher.ts`, and without provisioning any GitHub repositories, Cloudflare Workers, or Workers Builds connections. Notice that `server/cloudflareStaticAssetsPublisher.ts` currently implements direct asset-upload Worker APIs; **Stage 3** will reconcile/connect Workers Builds GitHub triggers alongside release persistence (`website_releases` / `website_deployments`) once explicitly authorized.
+
+Reference sequence previously audited against the Cloudflare Workers API:
 
 1. AVIO builds a validated static export from the native page documents and global site manifest.
 2. AVIO writes the exact export into that customer's private GitHub repository and records the commit SHA.
-3. AVIO creates a Worker asset upload session with a path/hash/size manifest.
-4. AVIO uploads the static files using the short-lived upload-session JWT.
-5. AVIO attaches the completed asset JWT to the customer's assets-only Worker version.
-6. AVIO verifies the deployed site before marking the release live or attaching/changing a hostname.
+3. Cloudflare Workers Builds (or approved Workers Static Assets deployment flow) builds/uploads static assets and creates a versioned Worker deployment.
+4. AVIO verifies the deployed site before marking the release **Live** or attaching/changing a hostname.
 
 Relevant Cloudflare references:
 
 - [Workers Static Assets — Direct Upload](https://developers.cloudflare.com/workers/static-assets/direct-upload/)
 - [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
+- [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/)
 - [Workers Platform Limits](https://developers.cloudflare.com/workers/platform/limits/)
 - [Workers API — Static asset upload session](https://developers.cloudflare.com/api/resources/workers/subresources/scripts/subresources/assets_upload_session/)
 - [Workers API — Worker domains](https://developers.cloudflare.com/api/resources/workers/subresources/domains/)
