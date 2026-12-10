@@ -2885,3 +2885,13 @@ The temporary rollback to `5c53e7b` restored service while the fix was prepared.
 - Latest PR head CI #48552175665 passed TypeScript, regression, browser smoke and production build. Backup workflow #48552175135 skipped backup/restore; no backup exists.
 - Supabase advisors report no critical findings. Leaked-password protection remains disabled and must be enabled manually in Dashboard before final launch. Reviewed SECURITY DEFINER warnings and multiple permissive policies are documented in the production preflight report.
 - Owner authorized the conditional release sequence. Wait for owner confirmation that production tests passed before applying targeted migrations, merging, or deploying. No production writes or deployment have yet occurred.
+
+
+### 38.8 Owner production smoke-test handoff
+
+- Safe baseline checklist: `supabase/production-rollout/06_owner_production_smoke_test_checklist.md`.
+- The owner’s production tests run against the currently deployed commit `95fd1e5`, not the PR candidate. Do not interpret a successful baseline test as verification of PR #88.
+- Do not manually invoke the daily operations cron: it performs monthly renewals, email outbox delivery, direct-order fulfilment, follow-up reminders and scheduled resource publishing.
+- Resend domain `aviocloud.space` is verified with sending enabled. The production webhook is enabled for delivered, bounced, complained and delivery-delayed events; all nine retained events succeeded.
+- Paystack public/secret environment variable names are present, but no live transaction/provider call was made.
+- Owner test completion is the next gate. After the owner reports pass/fail, reconcile failures, then apply only the two pending timestamped migrations in order, verify, merge PR #88 and manually deploy.
