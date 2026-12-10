@@ -10,6 +10,7 @@ import {
 import {
   createDirectOrderInSupabase,
   recordCheckoutSessionInSupabase,
+  trackAffiliateClickInSupabase,
 } from '../server/supabasePortalService.js';
 
 let passed = 0;
@@ -88,6 +89,9 @@ const CANONICAL_COLUMNS: Record<string, Set<string>> = {
     'id', 'user_id', 'full_name', 'email', 'phone', 'referral_code', 'status',
     'banking_details', 'commission_rate', 'created_at', 'updated_at',
   ]),
+  affiliate_clicks: new Set([
+    'id', 'affiliate_id', 'referral_code', 'landing_page', 'ip_hash', 'created_at',
+  ]),
   affiliate_referrals: new Set([
     'id', 'affiliate_id', 'lead_id', 'client_id', 'referred_email', 'status',
     'is_locked', 'attribution_expires_at', 'converted_at', 'created_at', 'updated_at',
@@ -165,6 +169,7 @@ function createCanonicalSupabaseMock(options?: { seedEnterprisePackage?: boolean
         commission_rate: 0.2,
       },
     ],
+    affiliate_clicks: [],
     affiliate_referrals: [],
     affiliate_commissions: [],
     affiliate_settings: [
@@ -660,6 +665,16 @@ async function runTests() {
     const sb = createCanonicalSupabaseMock({ seedEnterprisePackage: true });
     const mockRes = createMockRes();
     const createdRefs: string[] = [];
+    // Attribution is now server-verified from a persisted affiliate click, not
+    // accepted from a referral code alone. Mirror the public click-tracking flow.
+    const trackedClick = await trackAffiliateClickInSupabase(
+      sb.client,
+      'AVIO20',
+      '/managed-hosting',
+      undefined,
+      '203.0.113.10'
+    );
+    check(Boolean(trackedClick.success && trackedClick.clickId), '0. Approved affiliate click is recorded with a server-issued click ID');
 
     await handleDirectCheckoutRequest(
       {
@@ -674,6 +689,7 @@ async function runTests() {
           phone: '+27821234567',
           websiteUrl: 'thabologistics.co.za',
           referralCode: 'AVIO20',
+          referralClickId: trackedClick.clickId,
         },
       } as any,
       mockRes.res,
