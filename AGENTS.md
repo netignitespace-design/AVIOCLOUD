@@ -306,7 +306,7 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Canonical baseline was re-read in full: `AGENTS.md`, `docs/PROJECT_MASTER.md`, and `README.md`.
 - Current main at implementation start: `0d5ba9e1a9fdcfb50b05fda4c0e19dd92f236924`.
 - Owner has directed code-only readiness hardening. Work is isolated on `fix/readiness-hardening-2026-12-10`; do not merge or deploy without a separate explicit instruction.
-- First implementation batch addresses PAY-01/PAY-02 source fail-closed behavior, PM-12 client-visible progress calculation, and MAIL-01 Resend retry/webhook recovery.
+- First implementation batch addresses PAY-01/PAY-02 source fail-closed behavior, PM-12 client-visible progress calculation, and MAIL-01 Resend retry/webhook recovery. Local JSON payment/ownership compatibility is restricted to development and tests; hosted production is Supabase-only.
 - Keep PM-02 legacy migration repair 0001–0013 deferred. No production SQL, schema, RLS, grants, Auth, Storage, secrets, backups, payments, payouts, customer emails, invitations, Vercel settings or deployments are authorised by this batch.
 - Run the repository's exact CI on the PR head. Do not claim local test/build execution when no local checkout is available.
 - Draft PR #88 is open for the first hardening batch. Latest source includes case-insensitive active client-profile matching; exact-head CI must pass before any merge discussion.
