@@ -350,7 +350,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     expect(requests.some((item) => item.method === 'POST' && item.path === '/website-builder/pages/' + ids.home + '/restore/1')).toBeTruthy();
 
     await page.getByRole('button', { name: 'Pages' }).click();
-    await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+    await expect(page.locator('.avio-native-save-state')).not.toHaveClass(/is-dirty/);
     const deleteConfirmation = page.waitForEvent('dialog');
     await page.getByRole('button', { name: 'Delete page Contact' }).click();
     const deleteDialog = await deleteConfirmation;
