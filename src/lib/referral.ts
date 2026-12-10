@@ -14,6 +14,7 @@ interface StoredReferral {
   code: string;
   expiresAt: number;
   trackedAt: number;
+  clickId?: string;
 }
 
 /**
@@ -90,6 +91,22 @@ export function getStoredReferralCode(): string | null {
   return null;
 }
 
+/** Retrieves the server-issued click ID associated with the active referral. */
+export function getStoredReferralClickId(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: StoredReferral = JSON.parse(raw);
+    if (!parsed.expiresAt || Date.now() >= parsed.expiresAt || !parsed.clickId) return null;
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(parsed.clickId)
+      ? parsed.clickId
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Explicitly clears any active referral attribution
  */
@@ -113,55 +130,58 @@ export async function captureReferralCode(): Promise<string | null> {
   try {
     const urlParams = new URLSearchParams(window.location.search);
     const rawCode = urlParams.get('ref') || urlParams.get('aff') || urlParams.get('referral');
+    const currentActiveCode = getStoredReferralCode();
+    const currentClickId = getStoredReferralClickId();
 
-    if (!rawCode || !rawCode.trim()) {
-      return getStoredReferralCode();
-    }
+    // Preserve the first valid server-recorded click for the current attribution window.
+    if (currentActiveCode && currentClickId) return currentActiveCode;
+    if (!rawCode || !rawCode.trim()) return currentActiveCode;
 
     const cleanCode = rawCode.toUpperCase().trim();
+    if (!/^[A-Z0-9\\-_]{3,32}$/.test(cleanCode)) return currentActiveCode;
 
-    // Basic format validation: alphanumeric with optional hyphens/underscores
-    if (!/^[A-Z0-9\-_]{3,32}$/.test(cleanCode)) {
-      return getStoredReferralCode();
-    }
-
-    const currentActiveCode = getStoredReferralCode();
-
-    // If already active with the exact same referral code, no need to duplicate tracking immediately
-    if (currentActiveCode === cleanCode) {
-      return cleanCode;
-    }
-
+    // If a previous first-touch code is stored but its click request failed, keep
+    // that code rather than silently replacing it with a later affiliate.
+    const codeToTrack = currentActiveCode || cleanCode;
     const now = Date.now();
     const storedData: StoredReferral = {
-      code: cleanCode,
+      code: codeToTrack,
       expiresAt: now + ATTRIBUTION_WINDOW_MS,
       trackedAt: now,
     };
 
-    // Store attribution in localStorage and cookie
     localStorage.setItem(STORAGE_KEY, JSON.stringify(storedData));
-    setCookie(COOKIE_NAME, cleanCode, 30);
+    setCookie(COOKIE_NAME, codeToTrack, 30);
 
-    // Track click on backend server
     try {
-      const sessionRef = getSessionRef();
-      const landingPage = window.location.pathname + window.location.search;
-
-      await fetch('/api/affiliates/track-click', {
+      const response = await fetch('/api/affiliates/track-click', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          referralCode: cleanCode,
-          landingPage,
-          sessionRef,
+          referralCode: codeToTrack,
+          landingPage: window.location.pathname + window.location.search,
+          sessionRef: getSessionRef(),
         }),
       });
+      if (response.ok) {
+        const result = await response.json();
+        if (result?.success && typeof result.clickId === 'string' &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(result.clickId)) {
+          storedData.clickId = result.clickId;
+          const serverExpiry = Date.parse(String(result.expiresAt || ''));
+          if (Number.isFinite(serverExpiry) && serverExpiry > Date.now()) {
+            storedData.expiresAt = serverExpiry;
+            const cookieDays = Math.max(1, Math.ceil((serverExpiry - Date.now()) / (24 * 60 * 60 * 1000)));
+            setCookie(COOKIE_NAME, codeToTrack, cookieDays);
+          }
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(storedData));
+        }
+      }
     } catch (trackErr) {
       console.warn('Notice tracking affiliate click:', trackErr);
     }
 
-    return cleanCode;
+    return codeToTrack;
   } catch (err) {
     console.warn('Error capturing affiliate code:', err);
     return null;
