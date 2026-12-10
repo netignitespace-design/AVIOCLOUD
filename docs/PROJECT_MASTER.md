@@ -2822,7 +2822,7 @@ The temporary rollback to `5c53e7b` restored service while the fix was prepared.
 
 - Production Paystack initialization now returns HTTP 503 immediately if the Supabase service-role client is unavailable. The check occurs before invoice lookup, local JSON fallback, ownership resolution or provider contact.
 - Local JSON fallback remains limited to isolated tests and local development; production checkout cannot be authorized from `dbManager`.
-- Client invoice ownership resolution uses the active `client_profiles` row linked to the verified Supabase Auth UUID when Supabase is present. Local JSON ownership mappings are used only by isolated tests.
+- Client invoice ownership resolution uses the active `client_profiles` row linked to the verified Supabase Auth UUID when Supabase is present. Local JSON ownership mappings are permitted only in development/tests; hosted production uses Supabase exclusively.
 - Regression test `scripts/test-paystack-initialize-fail-closed.ts` asserts the production handler returns 503 and never calls the provider when Supabase is unavailable.
 - No Paystack request, charge, refund, payout or live webhook was performed.
 
@@ -2851,7 +2851,7 @@ The temporary rollback to `5c53e7b` restored service while the fix was prepared.
 - Deployed: no.
 - Browser verified: no.
 - Production verified: no.
-- Tests: added to the repository `bun run test` chain. The first CI attempt (#48527145413) failed TypeScript because the verification handler still passed the removed third resolver argument; this was corrected in follow-up commit `b13d1e2e483fc0055ad530f00eccbef6fdb9cdf9`. The next run passed TypeScript but failed regression tests because a Supabase test double did not implement `.ilike` and did not seed `client_profiles`; the ownership resolver now permits local mappings only under `NODE_ENV=test`, including mocked-Supabase tests, while hosted environments remain Supabase-only. Status normalization is performed in TypeScript. A fresh exact-head CI run is required. Backup workflow #48527145267 passed script/YAML validation and skipped the encrypted backup/restore job. No backup was created. No local test/typecheck/build claim is made.
+- Tests: added to the repository `bun run test` chain. The first CI attempt (#48527145413) failed TypeScript because the verification handler still passed the removed third resolver argument; this was corrected in follow-up commit `b13d1e2e483fc0055ad530f00eccbef6fdb9cdf9`. The next run passed TypeScript but failed regression tests because a Supabase test double did not implement `.ilike` and did not seed `client_profiles`; the ownership resolver now permits local mappings only outside `NODE_ENV=production` (development/tests), while hosted production remains Supabase-only. Status normalization is performed in TypeScript. A fresh exact-head CI run is required. Backup workflow #48527145267 passed script/YAML validation and skipped the encrypted backup/restore job. No backup was created. No local test/typecheck/build claim is made.
 - Vercel Git deployment remains disabled in repository configuration (`vercel.json`); no Vercel settings were changed and no preview/production deployment was requested.
 - No production SQL/migrations, payment operations, payouts, customer emails, invitations, secrets, backups or restores were performed.
 
