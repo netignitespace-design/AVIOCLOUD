@@ -129,7 +129,7 @@ const CANONICAL_COLUMNS: Record<string, Set<string>> = {
  * Throws real Postgres-equivalent errors for unknown columns (PGRST204 / 42703),
  * NOT NULL violations (23502), CHECK violations (23514), FK violations (23503), and UNIQUE violations (23505).
  */
-function createCanonicalSupabaseMock(options?: { seedEnterprisePackage?: boolean; failCheckoutSessionInsert?: boolean }) {
+function createCanonicalSupabaseMock(options?: { seedEnterprisePackage?: boolean; failCheckoutSessionInsert?: boolean; failAffiliateReferralInsertOnce?: boolean }) {
   const packages = [
     { id: 'hosting-essential', name: 'Managed Hosting Essential', subtotal_cents: 20000, total_cents: 23000, billing_interval: 'monthly', is_active: true },
     { id: 'hosting-plus', name: 'Managed Hosting Plus', subtotal_cents: 100000, total_cents: 115000, billing_interval: 'monthly', is_active: true },
@@ -147,6 +147,8 @@ function createCanonicalSupabaseMock(options?: { seedEnterprisePackage?: boolean
   }
 
   const affiliateId = 'aaaaaaaa-1111-4111-8111-111111111111';
+
+  let failAffiliateReferralInsertOnce = options?.failAffiliateReferralInsertOnce === true;
 
   const state: Record<string, any[]> = {
     service_packages: packages,
@@ -230,6 +232,11 @@ function createCanonicalSupabaseMock(options?: { seedEnterprisePackage?: boolean
 
     const nowIso = new Date().toISOString();
     const row: Record<string, any> = { id: crypto.randomUUID(), created_at: nowIso, updated_at: nowIso, ...payload };
+
+    if (table === 'affiliate_referrals' && failAffiliateReferralInsertOnce) {
+      failAffiliateReferralInsertOnce = false;
+      return { data: null, error: { code: 'XX000', message: 'Simulated transient affiliate referral insert failure' } };
+    }
 
     if (table === 'client_profiles') {
       if (!row.business_name || !row.contact_name || !row.email) {
@@ -662,7 +669,7 @@ async function runTests() {
 
   // 1. Canonical Direct Checkout Success Path (New Client -> pending_onboarding -> invoices -> invoice_items -> direct_orders -> checkout_sessions)
   {
-    const sb = createCanonicalSupabaseMock({ seedEnterprisePackage: true });
+    const sb = createCanonicalSupabaseMock({ seedEnterprisePackage: true, failAffiliateReferralInsertOnce: true });
     const mockRes = createMockRes();
     const createdRefs: string[] = [];
     // Attribution is now server-verified from a persisted affiliate click, not
@@ -759,10 +766,8 @@ async function runTests() {
     );
 
     check(
-      Boolean(affiliateReferral) &&
-        affiliateReferral.client_id === clientProfile.id &&
-        affiliateReferral.lead_id === null,
-      '3. Affiliate referral recorded cleanly against client_id (never inserting direct_orders.id into lead_id FK)'
+      !affiliateReferral,
+      '3. A transient optional referral-write failure does not block the customer checkout'
     );
 
     // 2. Double-click / Duplicate checkout-direct for same client, package & website reuses existing pending order/invoice/checkout_session
@@ -780,6 +785,8 @@ async function runTests() {
           email: 'thabo@logistics.co.za',
           phone: '+27821234567',
           websiteUrl: 'thabologistics.co.za',
+          referralCode: 'AVIO20',
+          referralClickId: trackedClick.clickId,
         },
       } as any,
       dupRes.res,
@@ -803,6 +810,13 @@ async function runTests() {
         sb.state.checkout_sessions.length === 1 &&
         secondPaystackCalls === 0,
       '4. Duplicate onboarding checkout-direct reuses pending order, issued invoice, and active checkout_session idempotently'
+    );
+    const recoveredReferral = sb.state.affiliate_referrals[0];
+    check(
+      Boolean(recoveredReferral) &&
+        recoveredReferral.client_id === clientProfile.id &&
+        recoveredReferral.lead_id === null,
+      '4a. Reused pending checkout repairs a referral write that failed during the original request'
     );
 
     // 3. Repeated /api/services/paystack/initialize reuses active session & verifies email ownership
