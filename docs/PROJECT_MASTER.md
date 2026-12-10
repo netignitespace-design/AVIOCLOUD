@@ -2882,7 +2882,7 @@ The temporary rollback to `5c53e7b` restored service while the fix was prepared.
 - Company settings VAT remains disabled with registration/effective date absent. Do not enable VAT without verified registration and effective-date data.
 - Vercel Hobby production domains are verified; `aviocloud.space` redirects to `www.aviocloud.space`. Git deployment is disabled; manual deployment is required. Production env variable names are present, with no secret values read.
 - Live deployment commit `95fd1e5` is behind main `0d5ba9e` by three commits. PR #88 head `6163b9c` is 51 commits ahead of main and includes the release candidate. Tests run against the current production domain do not test PR #88.
-- Latest PR head CI #48552175665 passed TypeScript, regression, browser smoke and production build. Backup workflow #48552175135 skipped backup/restore; no backup exists.
+- Latest PR head CI #48552175665 passed TypeScript, regression, browser smoke and production build. Backup workflow #48555140522 skipped backup/restore; no backup exists. Supabase Free has no automatic daily backups; obtain a manual CLI dump/off-site copy or explicit owner acceptance before production DDL.
 - Supabase advisors report no critical findings. Leaked-password protection remains disabled and must be enabled manually in Dashboard before final launch. Reviewed SECURITY DEFINER warnings and multiple permissive policies are documented in the production preflight report.
 - Owner authorized the conditional release sequence. Wait for owner confirmation that production tests passed before applying targeted migrations, merging, or deploying. No production writes or deployment have yet occurred.
 
