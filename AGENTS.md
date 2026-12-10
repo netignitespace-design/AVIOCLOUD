@@ -309,3 +309,4 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - First implementation batch addresses PAY-01/PAY-02 source fail-closed behavior, PM-12 client-visible progress calculation, and MAIL-01 Resend retry/webhook recovery.
 - Keep PM-02 legacy migration repair 0001–0013 deferred. No production SQL, schema, RLS, grants, Auth, Storage, secrets, backups, payments, payouts, customer emails, invitations, Vercel settings or deployments are authorised by this batch.
 - Run the repository's exact CI on the PR head. Do not claim local test/build execution when no local checkout is available.
+- Draft PR #88 is open for the first hardening batch. Latest source includes case-insensitive active client-profile matching; exact-head CI must pass before any merge discussion.
