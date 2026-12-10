@@ -48,6 +48,16 @@ function createAtomicMockSupabase(initialInvoiceTotalCents = 23000) {
   const orderId = '33333333-3333-4333-8333-333333333321';
 
   const state = {
+    client_profiles: [
+      {
+        id: clientId,
+        user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+        status: 'active',
+        business_name: 'Atomic Biz',
+        contact_name: 'Atomic Owner',
+        email: 'atomic@example.com',
+      },
+    ],
     invoices: [
       {
         id: invoiceId,
