@@ -380,7 +380,7 @@ export function PortalWebsiteStudioNativeBeta() {
   }, [page, site, installPage]);
 
   const deletePage = async (pageId: string) => {
-    if (!site || savingRef.current) return;
+    if (!site || saving || savingRef.current) return;
     // Use the synchronous dirty ref for destructive actions; React state may
     // still be one render behind immediately after a revision restore.
     if (dirtyRef.current) {
@@ -425,7 +425,7 @@ export function PortalWebsiteStudioNativeBeta() {
   };
 
   const renamePage = async (pageId: string, title: string, slug: string) => {
-    if (!site || savingRef.current || dirtyRef.current) {
+    if (!site || saving || savingRef.current || dirtyRef.current) {
       if (dirtyRef.current) setErrorMessage('Save your current page before changing page settings.');
       return;
     }
