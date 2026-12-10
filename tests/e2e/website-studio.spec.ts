@@ -352,9 +352,9 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: 'Pages' }).click();
     await expect(page.locator('.avio-native-save-state')).not.toHaveClass(/is-dirty/);
     let deleteDialogSeen = false;
-    page.once('dialog', async (dialog) => {
+    page.once('dialog', (dialog) => {
       deleteDialogSeen = dialog.type() === 'confirm';
-      await dialog.accept();
+      void dialog.accept();
     });
     await page.getByRole('button', { name: 'Delete page Contact' }).click();
     await expect.poll(
