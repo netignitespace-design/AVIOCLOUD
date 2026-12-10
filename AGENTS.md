@@ -299,3 +299,13 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - **Final Migration Check (`20261126010200_website_builder_native_extensions.sql`):**
   - Removed the redundant `unique (site_id, domain)` constraint on `public.website_site_domains` (already covered by `domain text not null unique` and `idx_website_site_domains_site`). Already-applied `20261126010146_website_builder_core.sql` remains untouched.
 - **Next Gate:** Owner review and explicit authorization before applying `20261126010200_website_builder_native_extensions.sql` cleanly in production, followed by Stage 3 publishing orchestration.
+
+
+## Current implementation session — 10 December 2026
+
+- Canonical baseline was re-read in full: `AGENTS.md`, `docs/PROJECT_MASTER.md`, and `README.md`.
+- Current main at implementation start: `0d5ba9e1a9fdcfb50b05fda4c0e19dd92f236924`.
+- Owner has directed code-only readiness hardening. Work is isolated on `fix/readiness-hardening-2026-12-10`; do not merge or deploy without a separate explicit instruction.
+- First implementation batch addresses PAY-01/PAY-02 source fail-closed behavior, PM-12 client-visible progress calculation, and MAIL-01 Resend retry/webhook recovery.
+- Keep PM-02 legacy migration repair 0001–0013 deferred. No production SQL, schema, RLS, grants, Auth, Storage, secrets, backups, payments, payouts, customer emails, invitations, Vercel settings or deployments are authorised by this batch.
+- Run the repository's exact CI on the PR head. Do not claim local test/build execution when no local checkout is available.

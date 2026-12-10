@@ -2,7 +2,7 @@
 
 **Document ID:** AVIO-PM-001  
 **Version:** 3.19 — Website Studio blank-screen hook-order defect fixed; fix merged and production deployment READY  
-**Audit snapshot:** 26 November 2026 (South Africa, Africa/Johannesburg)  
+**Audit snapshot:** 10 December 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
 **Production application release commit:** `db20c2e8c5304cca60f6e75688b42957bf0e1747` (PR #66 admin services/pricing hardening and consent-based recurring billing; merged to `main`)  
@@ -2810,3 +2810,56 @@ The temporary rollback to `5c53e7b` restored service while the fix was prepared.
 
 
 
+
+
+---
+
+## 38. Readiness hardening — PAY-01, PM-12, MAIL-01 (10 December 2026)
+
+**Status at documentation update:** source changes implemented on isolated branch `fix/readiness-hardening-2026-12-10`; not merged, not deployed, no production database/provider changes. Exact-head GitHub CI is the validation gate. Main baseline: `0d5ba9e1a9fdcfb50b05fda4c0e19dd92f236924`.
+
+### 38.1 PAY-01 — Paystack production database authority
+
+- Production Paystack initialization now returns HTTP 503 immediately if the Supabase service-role client is unavailable. The check occurs before invoice lookup, local JSON fallback, ownership resolution or provider contact.
+- Local JSON fallback remains limited to isolated tests and local development; production checkout cannot be authorized from `dbManager`.
+- Client invoice ownership resolution uses the active `client_profiles` row linked to the verified Supabase Auth UUID when Supabase is present. Local JSON ownership mappings are used only by isolated tests.
+- Regression test `scripts/test-paystack-initialize-fail-closed.ts` asserts the production handler returns 503 and never calls the provider when Supabase is unavailable.
+- No Paystack request, charge, refund, payout or live webhook was performed.
+
+### 38.2 PM-12 — client-visible milestone progress
+
+- `mapProject` now derives client progress percentage and configured state from the same filtered client-visible milestone rows returned to the client.
+- Admin views retain the full milestone calculation.
+- Regression test `scripts/test-project-workspace-progress.ts` covers mixed internal/client-visible milestones and internal-only milestones.
+
+### 38.3 MAIL-01 — Resend retry and webhook recovery
+
+- The email worker checks `next_attempt_at` before attempting delivery and includes due-time in the conditional atomic claim.
+- Duplicate idempotent enqueue requests no longer trigger an immediate provider attempt; the existing row's delivery state is returned and the scheduled worker remains responsible for retry timing.
+- Resend requests use a bounded 15-second abort timeout.
+- Duplicate webhook events no longer return before outbox reconciliation. Existing event IDs are checked against the persisted message ID/type, and replay re-applies the delivery state without inserting another event.
+- `scripts/test-email-outbox-hardening.ts` covers future-vs-due retry eligibility, timeout signal, and duplicate enqueue backoff. `scripts/test-resend-webhook-lifecycle.ts` adds a partial-failure/replay recovery case.
+- No recipient records or message bodies were queried; no customer email was sent.
+
+### 38.4 Validation and release boundary
+
+- Implemented in source: yes, on the isolated branch.
+- Committed: pending final commit creation.
+- Merged: no.
+- Applied in production database: no.
+- Deployed: no.
+- Browser verified: no.
+- Production verified: no.
+- Tests: added to the repository `bun run test` chain; exact-head CI pending at time of documentation update. No local test/typecheck/build claim is made.
+- Vercel Git deployment remains disabled in repository configuration (`vercel.json`); no Vercel settings were changed and no preview/production deployment was requested.
+- No production SQL/migrations, payment operations, payouts, customer emails, invitations, secrets, backups or restores were performed.
+
+### 38.5 Next work
+
+1. Review the exact PR diff and require green exact-head TypeScript, full regression suite and production build.
+2. Extend PM-12 hardening to the remaining confirmed race/atomicity, pagination and activity-author findings only after targeted tests are designed.
+3. Complete client/affiliate route ownership and private document object-level negative tests.
+4. Complete affiliate server-side attribution expiry and commission/reversal arithmetic review.
+5. Complete CRM transition/follow-up idempotency tests and Vercel Hobby daily-cron backlog checks.
+6. Continue read-only review of privileged functions/grants, Storage policies, Cloudflare controls and launch checklist.
+7. Keep production migration 0001–0013 repair deferred; no deployment or production action without separate explicit owner authorization.

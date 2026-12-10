@@ -142,40 +142,31 @@ export interface PaystackHandlerDeps {
 
 async function resolveClientOwnedIds(
   clientUser: NonNullable<AuthenticatedRequest['clientUser']>,
-  supabaseAdmin: any,
-  candidateInvoiceClientId?: string
+  supabaseAdmin: any
 ): Promise<string[]> {
-  const callerClientId = getTargetClientId(clientUser);
-  const ownedIds = dbManager.getClientOwnershipIds(callerClientId);
-  if (clientUser.authUserId && !ownedIds.includes(clientUser.authUserId)) {
-    ownedIds.push(clientUser.authUserId);
-  }
-
-  // Defense-in-depth for Supabase-only clients: verify client_profiles ownership via authUserId
-  if (
-    supabaseAdmin &&
-    candidateInvoiceClientId &&
-    !ownedIds.includes(candidateInvoiceClientId) &&
-    clientUser.authUserId &&
-    isValidUuid(candidateInvoiceClientId) &&
-    isValidUuid(clientUser.authUserId)
-  ) {
-    try {
-      const { data: profileMatch } = await supabaseAdmin
-        .from('client_profiles')
-        .select('id, user_id')
-        .eq('id', candidateInvoiceClientId)
-        .eq('user_id', clientUser.authUserId)
-        .maybeSingle();
-      if (profileMatch?.id) {
-        ownedIds.push(profileMatch.id);
-      }
-    } catch {
-      // Non-fatal lookup failure simply leaves ownedIds unchanged (fail-closed)
+  // Local JSON ownership mappings are permitted only in isolated tests. In every
+  // hosted environment, client ownership must come from the authoritative profile.
+  if (!supabaseAdmin) {
+    if (process.env.NODE_ENV !== 'test') return [];
+    const callerClientId = getTargetClientId(clientUser);
+    const testOwnedIds = dbManager.getClientOwnershipIds(callerClientId);
+    if (clientUser.authUserId && !testOwnedIds.includes(clientUser.authUserId)) {
+      testOwnedIds.push(clientUser.authUserId);
     }
+    return testOwnedIds;
   }
 
-  return ownedIds;
+  const authUserId = clientUser.authUserId;
+  if (!authUserId || !isValidUuid(authUserId)) return [];
+
+  const { data: profile, error } = await supabaseAdmin
+    .from('client_profiles')
+    .select('id')
+    .eq('user_id', authUserId)
+    .eq('status', 'active')
+    .maybeSingle();
+  if (error) throw error;
+  return profile?.id ? [profile.id] : [];
 }
 
 function getCallerRoles(clientUser?: AuthenticatedRequest['clientUser']) {
@@ -222,6 +213,14 @@ export async function handlePaystackInitializeRequest(
     const autoBillingConsent = req.body?.autoBillingConsent === true;
 
     const supabaseAdmin = deps && 'supabaseAdmin' in deps ? deps.supabaseAdmin : getSupabaseAdmin();
+    // Financial operations must fail closed in hosted environments. Local JSON
+    // remains available only to isolated tests and local development.
+    if (!supabaseAdmin && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        error: 'Payment services are temporarily unavailable. Please try again later.',
+      });
+    }
     let invoice: any = null;
 
     if (supabaseAdmin) {
@@ -251,7 +250,7 @@ export async function handlePaystackInitializeRequest(
     // Ownership enforcement for non-admin clients (strictly resolved from DB)
     if (!isAdmin) {
       const invoiceOwnerId = invoice.clientId || invoice.client_id;
-      const ownedIds = await resolveClientOwnedIds(req.clientUser, supabaseAdmin, invoiceOwnerId);
+      const ownedIds = await resolveClientOwnedIds(req.clientUser, supabaseAdmin);
       if (!invoiceOwnerId || !ownedIds.includes(invoiceOwnerId)) {
         return res.status(403).json({ success: false, error: 'Access denied.' });
       }

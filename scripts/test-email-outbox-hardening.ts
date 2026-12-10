@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import {
+  deliverQueuedEmail,
+  queueAndAttemptTransactionalEmail,
+} from '../server/emailService.js';
+
+type Row = Record<string, any>;
+
+function createMockSupabase(seed: Record<string, Row[]>) {
+  const tables = structuredClone(seed);
+  const client: any = {
+    tables,
+    from(table: string) {
+      let operation: 'select' | 'insert' | 'update' = 'select';
+      let payload: any;
+      const filters: Array<(row: Row) => boolean> = [];
+      const execute = () => {
+        const rows = tables[table];
+        if (!rows) return { data: null, error: { message: `Missing table ${table}` } };
+        if (operation === 'insert') {
+          const candidate = Array.isArray(payload) ? payload[0] : payload;
+          if (table === 'email_outbox' && rows.some((row) => row.idempotency_key === candidate.idempotency_key)) {
+            return { data: null, error: { code: '23505', message: 'duplicate idempotency key' } };
+          }
+          const inserted = Array.isArray(payload) ? payload : [payload];
+          const saved = inserted.map((item) => ({ id: item.id || `row-${rows.length + 1}`, ...item }));
+          rows.push(...saved);
+          return { data: saved, error: null };
+        }
+        const matching = rows.filter((row) => filters.every((filter) => filter(row)));
+        if (operation === 'update') {
+          matching.forEach((row) => Object.assign(row, payload));
+          return { data: matching, error: null };
+        }
+        return { data: matching.map((row) => ({ ...row })), error: null };
+      };
+      const builder: any = {
+        select() { if (operation !== 'update' && operation !== 'insert') operation = 'select'; return builder; },
+        insert(value: any) { operation = 'insert'; payload = value; return builder; },
+        update(value: any) { operation = 'update'; payload = value; return builder; },
+        eq(column: string, value: any) { filters.push((row) => row[column] === value); return builder; },
+        in(column: string, values: any[]) { filters.push((row) => values.includes(row[column])); return builder; },
+        lte(column: string, value: string) { filters.push((row) => String(row[column]) <= value); return builder; },
+        lt(column: string, value: string) { filters.push((row) => String(row[column]) < value); return builder; },
+        order() { return builder; },
+        limit() { return builder; },
+        async maybeSingle() {
+          const result = execute();
+          return { data: Array.isArray(result.data) ? result.data[0] || null : result.data, error: result.error };
+        },
+        async single() {
+          const result = execute();
+          return { data: Array.isArray(result.data) ? result.data[0] || null : result.data, error: result.error };
+        },
+        then(resolve: (value: any) => void, reject?: (error: any) => void) {
+          try { resolve(execute()); } catch (error) { reject?.(error); }
+        },
+      };
+      return builder;
+    },
+  };
+  return client;
+}
+
+async function run() {
+  const originalApiKey = process.env.RESEND_API_KEY;
+  const originalFetch = globalThis.fetch;
+  process.env.RESEND_API_KEY = 'test-only-placeholder';
+  let fetchCalls = 0;
+  let timeoutSignalObserved = false;
+  globalThis.fetch = (async (_input: any, init?: any) => {
+    fetchCalls += 1;
+    timeoutSignalObserved = Boolean(init?.signal);
+    return new Response(JSON.stringify({ id: 'resend-test-message' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+
+  try {
+    const future = new Date(Date.now() + 60_000).toISOString();
+    const due = new Date(Date.now() - 1_000).toISOString();
+    const supabase = createMockSupabase({
+      email_outbox: [{
+        id: 'outbox-future',
+        idempotency_key: 'future-key',
+        recipient_email: 'test@example.com',
+        recipient_name: null,
+        subject: 'Retry test',
+        html_body: '<p>Test</p>',
+        text_body: null,
+        email_type: 'general_notification',
+        status: 'pending',
+        attempts: 1,
+        max_attempts: 5,
+        next_attempt_at: future,
+        metadata: {},
+      }],
+      email_delivery_events: [],
+    });
+
+    const futureAttempt = await deliverQueuedEmail(supabase, 'outbox-future');
+    assert.equal(futureAttempt, false);
+    assert.equal(fetchCalls, 0);
+    assert.equal(supabase.tables.email_outbox[0].status, 'pending');
+    console.log('[PASS] A future next_attempt_at prevents provider delivery.');
+
+    supabase.tables.email_outbox[0].next_attempt_at = due;
+    const dueAttempt = await deliverQueuedEmail(supabase, 'outbox-future');
+    assert.equal(dueAttempt, true);
+    assert.equal(fetchCalls, 1);
+    assert.equal(supabase.tables.email_outbox[0].status, 'sent');
+    assert.equal(supabase.tables.email_outbox[0].attempts, 2);
+    assert.equal(timeoutSignalObserved, true);
+    console.log('[PASS] Due retry is atomically claimed, delivered once and sent with a bounded timeout signal.');
+
+    const duplicateFuture = new Date(Date.now() + 60_000).toISOString();
+    const duplicateSupabase = createMockSupabase({
+      email_outbox: [{
+        id: 'outbox-duplicate',
+        idempotency_key: 'same-request',
+        recipient_email: 'test@example.com',
+        recipient_name: null,
+        subject: 'Existing queued message',
+        html_body: '<p>Existing</p>',
+        text_body: null,
+        email_type: 'general_notification',
+        status: 'pending',
+        attempts: 1,
+        max_attempts: 5,
+        next_attempt_at: duplicateFuture,
+        metadata: {},
+      }],
+      email_delivery_events: [],
+    });
+    const beforeDuplicate = fetchCalls;
+    const duplicateResult = await queueAndAttemptTransactionalEmail(duplicateSupabase, {
+      idempotencyKey: 'same-request',
+      to: 'test@example.com',
+      subject: 'Existing queued message',
+      html: '<p>Existing</p>',
+      type: 'general_notification',
+    });
+    assert.equal(duplicateResult.duplicate, true);
+    assert.equal(duplicateResult.sent, false);
+    assert.equal(fetchCalls, beforeDuplicate);
+    console.log('[PASS] Duplicate idempotent enqueue does not bypass the existing retry schedule.');
+
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalApiKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = originalApiKey;
+  }
+}
+
+run().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
