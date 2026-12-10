@@ -5725,6 +5725,7 @@ export async function triggerAffiliateCommissionInSupabase(
       .from('audit_logs').select('id')
       .eq('target_id', commission.id)
       .eq('action', 'AFFILIATE_COMMISSION_GENERATED')
+      .limit(1)
       .maybeSingle();
     if (auditLookupError) throw auditLookupError;
     if (!existingAudit) {
