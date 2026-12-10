@@ -400,10 +400,17 @@ export function PortalWebsiteStudioNativeBeta() {
     setErrorMessage('');
     try {
       await websiteBuilderRequest('/website-builder/pages/' + pageId, { method: 'DELETE' });
-      const remaining = pages.filter((item) => item.id !== pageId);
+      // Re-read the page collection after the destructive request so the editor
+      // reflects the server's authoritative state, even if another session
+      // changed the page list while this workspace was open.
+      const refreshed = await websiteBuilderRequest<{ pages: PageRecord[] }>(
+        '/website-builder/sites/' + site.id + '/pages',
+      );
+      const remaining = refreshed.pages || [];
       setPages(remaining);
       if (page?.id === pageId) {
         const nextPage = remaining.find((item) => item.is_homepage) ?? remaining[0];
+        if (!nextPage) throw new Error('The website must retain at least one page.');
         const loaded = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + nextPage.id);
         installPage(loaded.page, site);
       }
