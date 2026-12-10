@@ -163,7 +163,7 @@ async function resolveClientOwnedIds(
     .from('client_profiles')
     .select('id')
     .eq('user_id', authUserId)
-    .eq('status', 'active')
+    .ilike('status', 'active')
     .maybeSingle();
   if (error) throw error;
   return profile?.id ? [profile.id] : [];

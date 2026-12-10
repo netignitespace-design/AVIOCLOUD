@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.19 — Website Studio blank-screen hook-order defect fixed; fix merged and production deployment READY  
+**Version:** 3.20 — Paystack, project-progress and Resend readiness hardening in PR #88  
 **Audit snapshot:** 10 December 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -2844,13 +2844,14 @@ The temporary rollback to `5c53e7b` restored service while the fix was prepared.
 ### 38.4 Validation and release boundary
 
 - Implemented in source: yes, on the isolated branch.
-- Committed: pending final commit creation.
+- Committed: yes — implementation commit `25fd67b8e0ae42180b168fc5c93b71f5231c5271` (follow-up commit pending).
+- PR: #88, draft, open.
 - Merged: no.
 - Applied in production database: no.
 - Deployed: no.
 - Browser verified: no.
 - Production verified: no.
-- Tests: added to the repository `bun run test` chain; exact-head CI pending at time of documentation update. No local test/typecheck/build claim is made.
+- Tests: added to the repository `bun run test` chain. Exact-head CI run #48527145413 is in progress; backup workflow #48527145267 passed script/YAML validation and skipped the encrypted backup/restore job. No backup was created. No local test/typecheck/build claim is made.
 - Vercel Git deployment remains disabled in repository configuration (`vercel.json`); no Vercel settings were changed and no preview/production deployment was requested.
 - No production SQL/migrations, payment operations, payouts, customer emails, invitations, secrets, backups or restores were performed.
 
