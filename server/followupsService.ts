@@ -1232,9 +1232,21 @@ export async function createDeduplicatedAdminNotification(
     message: string;
     link: string;
     dedupeWindowMinutes?: number;
+    idempotencyKey?: string;
   }
 ) {
   try {
+    const idempotencyKey = String(params.idempotencyKey || '').trim();
+    if (idempotencyKey) {
+      const { data: existingByKey, error: idempotencyLookupError } = await supabase
+        .from('notifications')
+        .select('id')
+        .eq('idempotency_key', idempotencyKey)
+        .maybeSingle();
+      if (idempotencyLookupError) throw idempotencyLookupError;
+      if (existingByKey?.id) return existingByKey;
+    }
+
     const windowMs = (params.dedupeWindowMinutes ?? 720) * 60 * 1000;
     const sinceIso = new Date(Date.now() - windowMs).toISOString();
 
@@ -1267,6 +1279,7 @@ export async function createDeduplicatedAdminNotification(
         message: params.message,
         link: params.link,
         is_read: false,
+        ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
       })
       .select()
       .single();
@@ -1302,21 +1315,33 @@ export async function createFollowupReminderNotificationOnce(
     message: `"${followup.title}" is scheduled for ${new Date(followup.scheduled_at).toLocaleString('en-ZA', { timeZone: TIME_ZONE })}.`,
     link,
     dedupeWindowMinutes: 1440,
+    idempotencyKey: `followup-reminder:${followup.id}:${followup.scheduled_at}`,
   });
 
   if (!notification) {
-    const sinceIso = new Date(Date.parse(nowIso) - 24 * 60 * 60 * 1000).toISOString();
-    const { data: existing, error: lookupError } = await supabase
+    const idempotencyKey = `followup-reminder:${followup.id}:${followup.scheduled_at}`;
+    const { data: existingByKey, error: idempotencyLookupError } = await supabase
       .from('notifications')
       .select('id')
-      .eq('role', 'admin')
-      .eq('type', 'followup_reminder')
-      .eq('link', link)
-      .eq('title', title)
-      .gte('created_at', sinceIso)
-      .limit(1);
-    if (lookupError) throw lookupError;
-    if (!existing?.length) throw new Error('Follow-up reminder notification could not be created.');
+      .eq('idempotency_key', idempotencyKey)
+      .maybeSingle();
+    if (idempotencyLookupError) throw idempotencyLookupError;
+
+    // Compatibility recovery for reminders created before idempotency keys were added.
+    if (!existingByKey?.id) {
+      const sinceIso = new Date(Date.parse(nowIso) - 24 * 60 * 60 * 1000).toISOString();
+      const { data: existing, error: lookupError } = await supabase
+        .from('notifications')
+        .select('id')
+        .eq('role', 'admin')
+        .eq('type', 'followup_reminder')
+        .eq('link', link)
+        .eq('title', title)
+        .gte('created_at', sinceIso)
+        .limit(1);
+      if (lookupError) throw lookupError;
+      if (!existing?.length) throw new Error('Follow-up reminder notification could not be created.');
+    }
   }
 
   const { data: marked, error: markError } = await supabase
