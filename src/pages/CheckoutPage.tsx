@@ -35,7 +35,7 @@ import {
   resolvePackageIdFromInitial,
   type OnboardingPackageOption,
 } from '../components/onboarding/pricing';
-import { getStoredReferralCode } from '../lib/referral';
+import { getStoredReferralCode, getStoredReferralClickId } from '../lib/referral';
 import type { ServicePackage } from '../portal/types';
 
 const CHECKOUT_STEPS: StepDefinition[] = [
@@ -438,6 +438,7 @@ export function CheckoutPage() {
           websiteUrl: websiteUrl.trim() || undefined,
           requirements: requirements.trim() || undefined,
           referralCode: getStoredReferralCode() || undefined,
+          referralClickId: getStoredReferralClickId() || undefined,
           honeypot,
         }),
       });
@@ -490,6 +491,7 @@ export function CheckoutPage() {
           preferredContactMethod: 'Email',
           sourcePage: '/checkout',
           referralCode: getStoredReferralCode() || undefined,
+          referralClickId: getStoredReferralClickId() || undefined,
           honeypot,
         }),
       });
