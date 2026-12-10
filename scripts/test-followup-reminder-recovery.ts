@@ -76,8 +76,12 @@ async function run() {
     (error: any) => error?.message === 'Simulated reminder marker write failure',
   );
   assert.equal(supabase.tables.notifications.length, 1);
+  assert.equal(
+    supabase.tables.notifications[0].idempotency_key,
+    `followup-reminder:${followup.id}:${followup.scheduled_at}`,
+  );
   assert.equal(followup.reminder_sent_at, null);
-  console.log('[PASS] A failed reminder marker write does not falsely report the reminder as sent.');
+  console.log('[PASS] Reminder notifications use a stable database idempotency key even when the marker write fails.');
 
   const marked = await createFollowupReminderNotificationOnce(supabase, followup, null, nowIso);
   assert.equal(marked, true);
