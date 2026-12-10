@@ -5595,20 +5595,8 @@ export async function triggerAffiliateCommissionInSupabase(
     const safeVatBps = Number.isFinite(rawVatBps) && rawVatBps >= 0 && rawVatBps <= 10000 ? Math.trunc(rawVatBps) : 0;
     const vatRate = bpsToVatPercent(safeVatBps);
 
-    // Commission creation must fail closed if the programme configuration cannot be read.
-    const { data: settings, error: settingsError } = await supabase
-      .from('affiliate_settings')
-      .select('commission_rate, programme_enabled')
-      .maybeSingle();
-    if (settingsError || !settings || settings.programme_enabled !== true) {
-      if (settingsError) console.error('Affiliate commission settings lookup failed:', settingsError.message);
-      return null;
-    }
-    const commissionRate = Number(settings.commission_rate);
-    if (!Number.isFinite(commissionRate) || commissionRate <= 0 || commissionRate > 1) {
-      console.error('Affiliate commission rate is invalid; refusing commission creation.');
-      return null;
-    }
+    // Existing commissions must still reconcile even if programme settings later change.
+    let commissionRate = 0;
 
     let referral: any = null;
     if (clientId) {
@@ -5630,19 +5618,13 @@ export async function triggerAffiliateCommissionInSupabase(
     }
     if (!referral) return null;
 
-    if (
-      !referral.is_locked &&
-      referral.attribution_expires_at &&
-      new Date(referral.attribution_expires_at).getTime() < Date.now()
-    ) return null;
-
     const { data: affiliate, error: affiliateError } = await supabase
       .from('affiliates')
       .select('id, full_name, email, status, referral_code')
       .eq('id', referral.affiliate_id)
       .maybeSingle();
     if (affiliateError) throw affiliateError;
-    if (!affiliate || String(affiliate.status || '').toLowerCase() !== 'approved') return null;
+    if (!affiliate) return null;
 
     const { data: existingComm, error: existingError } = await supabase
       .from('affiliate_commissions').select('*')
@@ -5655,13 +5637,40 @@ export async function triggerAffiliateCommissionInSupabase(
         : payment.allocatedVatCents !== undefined && payment.allocatedVatCents !== null
           ? Number(payment.allocatedVatCents)
           : null;
-    const { netAmountCents } = calculateCommissionBaseFromPayment({
+    const calculatedNetAmountCents = calculateCommissionBaseFromPayment({
       grossPaymentCents: amountCents,
       allocatedVatCents: allocatedVat,
       vatRateBps: safeVatBps,
-    });
-    const commissionAmountCents = calculateCommissionAmountBigInt(netAmountCents, commissionRate);
-    if (commissionAmountCents <= 0) return null;
+    }).netAmountCents;
+    let netAmountCents = Number(existingComm?.net_amount_cents ?? calculatedNetAmountCents);
+    let commissionAmountCents = Number(existingComm?.commission_amount_cents ?? 0);
+    commissionRate = Number(existingComm?.commission_rate ?? 0);
+
+    if (!existingComm) {
+      // Eligibility, expiry and current programme settings apply only to new commissions.
+      if (String(affiliate.status || '').toLowerCase() !== 'approved') return null;
+      if (
+        !referral.is_locked &&
+        referral.attribution_expires_at &&
+        new Date(referral.attribution_expires_at).getTime() < Date.now()
+      ) return null;
+
+      const { data: settings, error: settingsError } = await supabase
+        .from('affiliate_settings')
+        .select('commission_rate, programme_enabled')
+        .maybeSingle();
+      if (settingsError || !settings || settings.programme_enabled !== true) {
+        if (settingsError) console.error('Affiliate commission settings lookup failed:', settingsError.message);
+        return null;
+      }
+      commissionRate = Number(settings.commission_rate);
+      if (!Number.isFinite(commissionRate) || commissionRate <= 0 || commissionRate > 1) {
+        console.error('Affiliate commission rate is invalid; refusing commission creation.');
+        return null;
+      }
+      commissionAmountCents = calculateCommissionAmountBigInt(netAmountCents, commissionRate);
+      if (commissionAmountCents <= 0) return null;
+    }
 
     let commission = existingComm;
     if (!commission) {
