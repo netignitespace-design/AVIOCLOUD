@@ -135,19 +135,29 @@ export async function captureReferralCode(): Promise<string | null> {
 
     // Preserve the first valid server-recorded click for the current attribution window.
     if (currentActiveCode && currentClickId) return currentActiveCode;
-    if (!rawCode || !rawCode.trim()) return currentActiveCode;
 
-    const cleanCode = rawCode.toUpperCase().trim();
-    if (!/^[A-Z0-9\\-_]{3,32}$/.test(cleanCode)) return currentActiveCode;
+    // Retry a failed first-click write on later pages even when the referral query
+    // parameter is no longer present. Never replace an already stored first touch.
+    const cleanCode = rawCode && rawCode.trim()
+      ? rawCode.toUpperCase().trim()
+      : currentActiveCode;
+    if (!cleanCode || !/^[A-Z0-9_-]{3,32}$/.test(cleanCode)) return currentActiveCode;
 
-    // If a previous first-touch code is stored but its click request failed, keep
-    // that code rather than silently replacing it with a later affiliate.
     const codeToTrack = currentActiveCode || cleanCode;
     const now = Date.now();
+    let previousStored: StoredReferral | null = null;
+    try {
+      const previousRaw = localStorage.getItem(STORAGE_KEY);
+      if (previousRaw) previousStored = JSON.parse(previousRaw) as StoredReferral;
+    } catch {
+      previousStored = null;
+    }
     const storedData: StoredReferral = {
       code: codeToTrack,
-      expiresAt: now + ATTRIBUTION_WINDOW_MS,
-      trackedAt: now,
+      expiresAt: previousStored?.expiresAt && previousStored.expiresAt > now
+        ? previousStored.expiresAt
+        : now + ATTRIBUTION_WINDOW_MS,
+      trackedAt: previousStored?.trackedAt || now,
     };
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify(storedData));
