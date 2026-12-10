@@ -2871,3 +2871,17 @@ The temporary rollback to `5c53e7b` restored service while the fix was prepared.
 - **Affiliate commission replay:** audit and notification recovery uses the persisted commission financial snapshot rather than recalculating with potentially changed settings.
 - **CRM follow-up reminders:** a failed reminder marker write no longer falsely increments the sent count; a later run confirms the existing notification and reconciles the marker without duplicating it.
 - New focused regression scripts are registered in `package.json` for Paystack initialization, project progress visibility, email outbox hardening, referral click capture, follow-up reminder recovery, and the existing Resend webhook lifecycle. Exact-head CI run #48543685834 passed the full chain.
+
+
+### 38.7 Production preflight and conditional release authorization — 10 December 2026
+
+- Read-only production preflight is recorded in `supabase/production-rollout/05_production_preflight_and_migration_reconciliation.md`.
+- Live Supabase has 46 public tables, all RLS-enabled. The ledger contains 19 timestamped migrations, latest `20261126010146_website_builder_core`.
+- Legacy migrations 0001–0013 are non-timestamped and not present in the ledger. Object-name inventory reconciliation found all 29 declared tables, 21 functions, 105 indexes and 21 triggers present. Eight absent policy names are explicitly dropped by later hardening SQL. Because several legacy files changed substantially after their first commit, do not replay, timestamp-copy or blindly mark them applied.
+- Pending migrations: `20261126010200_website_builder_native_extensions.sql` and `20261127010000_resources_cms.sql`. Read-only preflight found no target-object collisions and all dependencies present. Apply in version order after owner production tests; the Resources CMS migration creates no seed content.
+- Company settings VAT remains disabled with registration/effective date absent. Do not enable VAT without verified registration and effective-date data.
+- Vercel Hobby production domains are verified; `aviocloud.space` redirects to `www.aviocloud.space`. Git deployment is disabled; manual deployment is required. Production env variable names are present, with no secret values read.
+- Live deployment commit `95fd1e5` is behind main `0d5ba9e` by three commits. PR #88 head `6163b9c` is 51 commits ahead of main and includes the release candidate. Tests run against the current production domain do not test PR #88.
+- Latest PR head CI #48552175665 passed TypeScript, regression, browser smoke and production build. Backup workflow #48552175135 skipped backup/restore; no backup exists.
+- Supabase advisors report no critical findings. Leaked-password protection remains disabled and must be enabled manually in Dashboard before final launch. Reviewed SECURITY DEFINER warnings and multiple permissive policies are documented in the production preflight report.
+- Owner authorized the conditional release sequence. Wait for owner confirmation that production tests passed before applying targeted migrations, merging, or deploying. No production writes or deployment have yet occurred.
