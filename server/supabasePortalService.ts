@@ -5580,18 +5580,14 @@ export async function triggerAffiliateCommissionInSupabase(
   try {
     const paymentId = String(payment.id || payment.paymentId || '');
     const paymentStatus = String(payment.payment_status || payment.status || '').trim().toLowerCase();
-    if (!paymentId || (paymentStatus !== 'success' && paymentStatus !== 'completed')) {
-      return null;
-    }
+    if (!paymentId || (paymentStatus !== 'success' && paymentStatus !== 'completed')) return null;
 
     const invoiceId = String(invoice.id || '');
     const invoiceNumber = invoice.invoice_number || invoice.invoiceNumber || 'INV';
     const amountCents = Math.trunc(Number(payment.amount_cents || payment.amountCents || 0));
     const clientId = String(invoice.client_id || payment.client_id || '');
-
     if (!Number.isFinite(amountCents) || amountCents <= 0) return null;
 
-    // Resolve authoritative VAT rate & allocated VAT cents from canonical invoice + payment rows
     const rawVatBps =
       invoice.vat_rate_bps !== undefined && invoice.vat_rate_bps !== null
         ? Number(invoice.vat_rate_bps)
@@ -5599,75 +5595,59 @@ export async function triggerAffiliateCommissionInSupabase(
     const safeVatBps = Number.isFinite(rawVatBps) && rawVatBps >= 0 && rawVatBps <= 10000 ? Math.trunc(rawVatBps) : 0;
     const vatRate = bpsToVatPercent(safeVatBps);
 
-    // Check if programme is enabled in settings
-    const { data: settings } = await supabase
+    // Commission creation must fail closed if the programme configuration cannot be read.
+    const { data: settings, error: settingsError } = await supabase
       .from('affiliate_settings')
       .select('commission_rate, programme_enabled')
       .maybeSingle();
-
-    if (settings && settings.programme_enabled === false) {
+    if (settingsError || !settings || settings.programme_enabled !== true) {
+      if (settingsError) console.error('Affiliate commission settings lookup failed:', settingsError.message);
+      return null;
+    }
+    const commissionRate = Number(settings.commission_rate);
+    if (!Number.isFinite(commissionRate) || commissionRate <= 0 || commissionRate > 1) {
+      console.error('Affiliate commission rate is invalid; refusing commission creation.');
       return null;
     }
 
-    // Lookup affiliate referral for this client
     let referral: any = null;
     if (clientId) {
-      const { data: refByClient } = await supabase
-        .from('affiliate_referrals')
-        .select('*')
-        .eq('client_id', clientId)
-        .maybeSingle();
-      referral = refByClient;
+      const { data, error } = await supabase
+        .from('affiliate_referrals').select('*').eq('client_id', clientId).maybeSingle();
+      if (error) throw error;
+      referral = data;
     }
-
     if (!referral && clientId) {
-      const { data: client } = await supabase
-        .from('client_profiles')
-        .select('id, email')
-        .eq('id', clientId)
-        .maybeSingle();
-
+      const { data: client, error: clientError } = await supabase
+        .from('client_profiles').select('id, email').eq('id', clientId).maybeSingle();
+      if (clientError) throw clientError;
       if (client?.email) {
-        const { data: refByEmail } = await supabase
-          .from('affiliate_referrals')
-          .select('*')
-          .eq('referred_email', client.email.toLowerCase().trim())
-          .maybeSingle();
-        referral = refByEmail;
+        const { data, error } = await supabase
+          .from('affiliate_referrals').select('*').eq('referred_email', client.email.toLowerCase().trim()).maybeSingle();
+        if (error) throw error;
+        referral = data;
       }
     }
-
     if (!referral) return null;
 
-    // Enforce attribution expiry when referral is not locked
     if (
       !referral.is_locked &&
       referral.attribution_expires_at &&
       new Date(referral.attribution_expires_at).getTime() < Date.now()
-    ) {
-      return null;
-    }
+    ) return null;
 
-    // Check if affiliate is approved
-    const { data: affiliate } = await supabase
+    const { data: affiliate, error: affiliateError } = await supabase
       .from('affiliates')
       .select('id, full_name, email, status, referral_code')
       .eq('id', referral.affiliate_id)
       .maybeSingle();
+    if (affiliateError) throw affiliateError;
+    if (!affiliate || String(affiliate.status || '').toLowerCase() !== 'approved') return null;
 
-    if (!affiliate || affiliate.status !== 'Approved') return null;
-
-    // Idempotency: check if commission already recorded for (affiliate_id, payment_id)
-    const { data: existingComm } = await supabase
-      .from('affiliate_commissions')
-      .select('*')
-      .eq('affiliate_id', affiliate.id)
-      .eq('payment_id', paymentId)
-      .maybeSingle();
-
-    if (existingComm) {
-      return existingComm;
-    }
+    const { data: existingComm, error: existingError } = await supabase
+      .from('affiliate_commissions').select('*')
+      .eq('affiliate_id', affiliate.id).eq('payment_id', paymentId).maybeSingle();
+    if (existingError) throw existingError;
 
     const allocatedVat =
       payment.allocated_vat_cents !== undefined && payment.allocated_vat_cents !== null
@@ -5675,84 +5655,93 @@ export async function triggerAffiliateCommissionInSupabase(
         : payment.allocatedVatCents !== undefined && payment.allocatedVatCents !== null
           ? Number(payment.allocatedVatCents)
           : null;
-
-    const commissionRate = Number(settings?.commission_rate ?? 0.20);
     const { netAmountCents } = calculateCommissionBaseFromPayment({
       grossPaymentCents: amountCents,
       allocatedVatCents: allocatedVat,
       vatRateBps: safeVatBps,
     });
     const commissionAmountCents = calculateCommissionAmountBigInt(netAmountCents, commissionRate);
-
     if (commissionAmountCents <= 0) return null;
 
-    const { data: newCommission, error: commErr } = await supabase
-      .from('affiliate_commissions')
-      .insert({
-        affiliate_id: affiliate.id,
-        referral_id: referral.id,
-        payment_id: paymentId,
-        invoice_id: invoiceId || null,
-        invoice_number: invoiceNumber,
-        qualifying_amount_cents: amountCents,
-        vat_rate: vatRate,
-        net_amount_cents: netAmountCents,
-        commission_rate: commissionRate,
-        commission_amount_cents: commissionAmountCents,
-        currency: 'ZAR',
-        status: 'Pending',
-      })
-      .select()
-      .single();
+    let commission = existingComm;
+    if (!commission) {
+      const { data: inserted, error: insertError } = await supabase
+        .from('affiliate_commissions')
+        .insert({
+          affiliate_id: affiliate.id,
+          referral_id: referral.id,
+          payment_id: paymentId,
+          invoice_id: invoiceId || null,
+          invoice_number: invoiceNumber,
+          qualifying_amount_cents: amountCents,
+          vat_rate: vatRate,
+          net_amount_cents: netAmountCents,
+          commission_rate: commissionRate,
+          commission_amount_cents: commissionAmountCents,
+          currency: 'ZAR',
+          status: 'Pending',
+        })
+        .select()
+        .single();
 
-    if (commErr) {
-      if (commErr.code === '23505') {
-        const { data: dupComm } = await supabase
-          .from('affiliate_commissions')
-          .select('*')
-          .eq('affiliate_id', affiliate.id)
-          .eq('payment_id', paymentId)
-          .maybeSingle();
-        return dupComm || null;
+      if (insertError?.code === '23505') {
+        const { data: duplicate, error: duplicateError } = await supabase
+          .from('affiliate_commissions').select('*')
+          .eq('affiliate_id', affiliate.id).eq('payment_id', paymentId).maybeSingle();
+        if (duplicateError) throw duplicateError;
+        commission = duplicate;
+      } else if (insertError) {
+        throw insertError;
+      } else {
+        commission = inserted;
       }
-      console.error('Error inserting affiliate commission into Supabase:', commErr);
-      return null;
     }
+    if (!commission?.id) return null;
 
-    // Update referral status to Active Client and converted_at
-    await supabase
+    // Reconcile referral state even when this payment's commission already exists.
+    const convertedAt = referral.converted_at || new Date().toISOString();
+    const { error: referralUpdateError } = await supabase
       .from('affiliate_referrals')
       .update({
         status: 'Active Client',
         client_id: clientId,
         is_locked: true,
-        converted_at: referral.converted_at || new Date().toISOString(),
+        converted_at: convertedAt,
         updated_at: new Date().toISOString(),
       })
       .eq('id', referral.id);
+    if (referralUpdateError) throw referralUpdateError;
 
-    // Audit log (canonical category = 'affiliate')
-    await supabase.from('audit_logs').insert({
-      actor_name: 'Commission Engine',
-      actor_role: 'system',
-      category: 'affiliate',
-      target_type: 'commission',
-      target_id: newCommission.id,
-      action: 'AFFILIATE_COMMISSION_GENERATED',
-      description: `Generated ${Math.round(commissionRate * 100)}% affiliate commission of R ${(commissionAmountCents / 100).toFixed(2)} for ${affiliate.full_name}`,
-      metadata: {
-        affiliateId: affiliate.id,
-        paymentId,
-        invoiceId,
-        qualifyingAmountCents: amountCents,
-        allocatedVatCents: allocatedVat,
-        netAmountCents,
-        commissionAmountCents,
-        vatRate,
-      },
-    });
+    // Make audit and notification side effects replay-safe after a partial failure.
+    const { data: existingAudit, error: auditLookupError } = await supabase
+      .from('audit_logs').select('id')
+      .eq('target_id', commission.id)
+      .eq('action', 'AFFILIATE_COMMISSION_GENERATED')
+      .maybeSingle();
+    if (auditLookupError) throw auditLookupError;
+    if (!existingAudit) {
+      const { error: auditInsertError } = await supabase.from('audit_logs').insert({
+        actor_name: 'Commission Engine',
+        actor_role: 'system',
+        category: 'affiliate',
+        target_type: 'commission',
+        target_id: commission.id,
+        action: 'AFFILIATE_COMMISSION_GENERATED',
+        description: `Generated ${Math.round(commissionRate * 100)}% affiliate commission of R ${(commissionAmountCents / 100).toFixed(2)} for ${affiliate.full_name}`,
+        metadata: {
+          affiliateId: affiliate.id,
+          paymentId,
+          invoiceId,
+          qualifyingAmountCents: amountCents,
+          allocatedVatCents: allocatedVat,
+          netAmountCents,
+          commissionAmountCents,
+          vatRate,
+        },
+      });
+      if (auditInsertError) throw auditInsertError;
+    }
 
-    // Persistent notification for affiliate
     await createNotificationInSupabase(supabase, {
       affiliateId: affiliate.id,
       role: 'affiliate',
@@ -5760,9 +5749,10 @@ export async function triggerAffiliateCommissionInSupabase(
       title: 'New Commission Earned',
       message: `You earned R ${(commissionAmountCents / 100).toFixed(2)} on client invoice ${invoiceNumber} (Pending review).`,
       link: '/affiliate/commissions',
+      idempotencyKey: `commission-notif:${commission.id}`,
     });
 
-    return newCommission;
+    return commission;
   } catch (err: any) {
     console.error('Error in triggerAffiliateCommissionInSupabase:', err);
     return null;
@@ -5771,109 +5761,132 @@ export async function triggerAffiliateCommissionInSupabase(
 
 // 12. Affiliate Referral & Click Attribution Engine
 
+export async function resolveAffiliateClickAttributionInSupabase(
+  supabase: SupabaseClient,
+  referralCode: string,
+  clickId: string
+): Promise<{ affiliate: any; click: any; attributionExpiresAt: string } | null> {
+  const cleanCode = referralCode?.toUpperCase()?.trim();
+  if (!cleanCode || !isValidUuid(clickId)) return null;
+
+  const { data: click, error: clickError } = await supabase
+    .from('affiliate_clicks')
+    .select('id, affiliate_id, referral_code, created_at')
+    .eq('id', clickId)
+    .maybeSingle();
+  if (clickError) throw clickError;
+  if (!click || String(click.referral_code || '').toUpperCase().trim() !== cleanCode) return null;
+
+  const { data: settings, error: settingsError } = await supabase
+    .from('affiliate_settings')
+    .select('cookie_duration_days, programme_enabled')
+    .maybeSingle();
+  if (settingsError) throw settingsError;
+  if (!settings || settings.programme_enabled !== true) return null;
+
+  const configuredDays = Number(settings.cookie_duration_days ?? 30);
+  const attributionDays = Number.isFinite(configuredDays)
+    ? Math.min(365, Math.max(1, Math.floor(configuredDays)))
+    : 30;
+  const clickAt = Date.parse(click.created_at);
+  if (!Number.isFinite(clickAt)) return null;
+  const expiryMs = clickAt + attributionDays * 24 * 60 * 60 * 1000;
+  if (Date.now() >= expiryMs) return null;
+
+  const { data: affiliate, error: affiliateError } = await supabase
+    .from('affiliates')
+    .select('id, full_name, email, status, referral_code')
+    .eq('id', click.affiliate_id)
+    .maybeSingle();
+  if (affiliateError) throw affiliateError;
+  if (
+    !affiliate ||
+    String(affiliate.status || '').toLowerCase() !== 'approved' ||
+    String(affiliate.referral_code || '').toUpperCase().trim() !== cleanCode
+  ) return null;
+
+  return {
+    affiliate,
+    click,
+    attributionExpiresAt: new Date(expiryMs).toISOString(),
+  };
+}
+
 export async function recordAffiliateReferralInSupabase(
   supabase: SupabaseClient,
   referralCode: string,
-  lead: { id?: string; leadId?: string; clientId?: string; name: string; email: string; service: string }
+  lead: { id?: string; leadId?: string; clientId?: string; name: string; email: string; service: string },
+  referralClickId?: string
 ) {
   const cleanCode = referralCode?.toUpperCase()?.trim();
   if (!cleanCode) return { success: false, error: 'Missing referral code.' };
 
-  const { data: affiliate } = await supabase
-    .from('affiliates')
-    .select('id, full_name, email, status, referral_code')
-    .eq('referral_code', cleanCode)
-    .maybeSingle();
-
-  if (!affiliate || affiliate.status !== 'Approved') {
-    return { success: false, error: 'Invalid or inactive referral code.' };
-  }
-
   const cleanEmail = lead.email?.toLowerCase()?.trim();
-  if (cleanEmail && (affiliate.email || '').toLowerCase().trim() === cleanEmail) {
-    return { success: false, error: 'Self-referral is not permitted.' };
-  }
-
   const targetLeadId = lead.leadId && isValidUuid(lead.leadId)
     ? lead.leadId
     : (!lead.clientId && lead.id && isValidUuid(lead.id) ? lead.id : null);
   const targetClientId = lead.clientId && isValidUuid(lead.clientId) ? lead.clientId : null;
 
-  // Check if this lead, client, or email has already been locked in affiliate_referrals
+  // Preserve an existing first-touch lock; never replace it with a later click.
   let existingRef: any = null;
   if (targetLeadId) {
-    const { data: byLead } = await supabase
-      .from('affiliate_referrals')
-      .select('*')
-      .eq('lead_id', targetLeadId)
-      .maybeSingle();
-    existingRef = byLead;
+    const { data, error } = await supabase.from('affiliate_referrals').select('*').eq('lead_id', targetLeadId).maybeSingle();
+    if (error) throw error;
+    existingRef = data;
   }
   if (!existingRef && targetClientId) {
-    const { data: byClient } = await supabase
-      .from('affiliate_referrals')
-      .select('*')
-      .eq('client_id', targetClientId)
-      .maybeSingle();
-    existingRef = byClient;
+    const { data, error } = await supabase.from('affiliate_referrals').select('*').eq('client_id', targetClientId).maybeSingle();
+    if (error) throw error;
+    existingRef = data;
   }
   if (!existingRef && cleanEmail) {
-    const { data: byEmail } = await supabase
-      .from('affiliate_referrals')
-      .select('*')
-      .eq('referred_email', cleanEmail)
-      .maybeSingle();
-    existingRef = byEmail;
+    const { data, error } = await supabase.from('affiliate_referrals').select('*').eq('referred_email', cleanEmail).maybeSingle();
+    if (error) throw error;
+    existingRef = data;
+  }
+  if (existingRef) return { success: true, referral: existingRef, locked: true };
+
+  const attribution = referralClickId
+    ? await resolveAffiliateClickAttributionInSupabase(supabase, cleanCode, referralClickId)
+    : null;
+  if (!attribution) {
+    return { success: false, error: 'A valid, unexpired referral click is required for affiliate attribution.' };
   }
 
-  if (existingRef) {
-    return { success: true, referral: existingRef, locked: true };
+  if (cleanEmail && String(attribution.affiliate.email || '').toLowerCase().trim() === cleanEmail) {
+    return { success: false, error: 'Self-referral is not permitted.' };
   }
 
-  const { data: settingsRow, error: settingsErr } = await supabase
-    .from('affiliate_settings')
-    .select('cookie_duration_days')
-    .maybeSingle();
-  if (settingsErr) {
-    console.error('Unable to read affiliate attribution settings:', settingsErr.message);
-    return { success: false, error: 'Affiliate attribution settings are temporarily unavailable.' };
-  }
-  const configuredDays = Number(settingsRow?.cookie_duration_days ?? 30);
-  const attributionDays = Number.isFinite(configuredDays)
-    ? Math.min(365, Math.max(1, Math.floor(configuredDays)))
-    : 30;
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + attributionDays * 24 * 60 * 60 * 1000).toISOString();
   const { data: newRef, error: refErr } = await supabase
     .from('affiliate_referrals')
     .insert({
-      affiliate_id: affiliate.id,
+      affiliate_id: attribution.affiliate.id,
       lead_id: targetLeadId,
       client_id: targetClientId,
       referred_email: cleanEmail || null,
       status: 'Lead',
       is_locked: true,
-      attribution_expires_at: expiresAt,
+      attribution_expires_at: attribution.attributionExpiresAt,
     })
     .select()
     .single();
 
   if (refErr) {
-    // Unique indexes are the final race-condition guard. If another request
-    // won the attribution lock, return that original owner rather than creating
-    // a second referral or changing attribution.
     if (refErr.code === '23505') {
       let existing: any = null;
       if (targetLeadId) {
-        const { data } = await supabase.from('affiliate_referrals').select('*').eq('lead_id', targetLeadId).maybeSingle();
+        const { data, error } = await supabase.from('affiliate_referrals').select('*').eq('lead_id', targetLeadId).maybeSingle();
+        if (error) throw error;
         existing = data;
       }
       if (!existing && targetClientId) {
-        const { data } = await supabase.from('affiliate_referrals').select('*').eq('client_id', targetClientId).maybeSingle();
+        const { data, error } = await supabase.from('affiliate_referrals').select('*').eq('client_id', targetClientId).maybeSingle();
+        if (error) throw error;
         existing = data;
       }
       if (!existing && cleanEmail) {
-        const { data } = await supabase.from('affiliate_referrals').select('*').ilike('referred_email', cleanEmail).maybeSingle();
+        const { data, error } = await supabase.from('affiliate_referrals').select('*').ilike('referred_email', cleanEmail).maybeSingle();
+        if (error) throw error;
         existing = data;
       }
       if (existing) return { success: true, referral: existing, locked: true };
@@ -5899,34 +5912,58 @@ export async function trackAffiliateClickInSupabase(
   const cleanCode = referralCode?.toUpperCase()?.trim();
   if (!cleanCode) return { success: false, error: 'Missing referral code.' };
 
-  const { data: affiliate } = await supabase
+  const { data: affiliate, error: affiliateError } = await supabase
     .from('affiliates')
     .select('id, referral_code, status')
     .eq('referral_code', cleanCode)
     .maybeSingle();
-
-  if (!affiliate || affiliate.status !== 'Approved') {
+  if (affiliateError) throw affiliateError;
+  if (!affiliate || String(affiliate.status || '').toLowerCase() !== 'approved') {
     return { success: false, error: 'Invalid or inactive referral code.' };
   }
 
+  const { data: settings, error: settingsError } = await supabase
+    .from('affiliate_settings')
+    .select('cookie_duration_days, programme_enabled')
+    .maybeSingle();
+  if (settingsError) throw settingsError;
+  if (!settings || settings.programme_enabled !== true) {
+    return { success: false, error: 'Affiliate attribution is currently unavailable.' };
+  }
+
+  const configuredDays = Number(settings.cookie_duration_days ?? 30);
+  const attributionDays = Number.isFinite(configuredDays)
+    ? Math.min(365, Math.max(1, Math.floor(configuredDays)))
+    : 30;
   const ipHash = ip ? crypto.createHash('sha256').update(ip).digest('hex').substring(0, 16) : undefined;
 
-  const { error: clkErr } = await supabase
+  const { data: click, error: clickError } = await supabase
     .from('affiliate_clicks')
     .insert({
       affiliate_id: affiliate.id,
       referral_code: affiliate.referral_code,
       landing_page: landingPage || '/',
       ip_hash: ipHash || null,
-    });
+    })
+    .select('id, created_at')
+    .single();
 
-  if (clkErr) {
-    console.error('[AffiliateClickTracking] Supabase insert failed:', clkErr.message);
-    throw clkErr;
+  if (clickError) {
+    console.error('[AffiliateClickTracking] Supabase insert failed:', clickError.message);
+    throw clickError;
   }
+  if (!click?.id || !click?.created_at) throw new Error('Affiliate click record was not returned.');
 
-  return { success: true, affiliateId: affiliate.id };
+  const clickAt = Date.parse(click.created_at);
+  if (!Number.isFinite(clickAt)) throw new Error('Affiliate click timestamp is invalid.');
+  return {
+    success: true,
+    affiliateId: affiliate.id,
+    clickId: click.id,
+    expiresAt: new Date(clickAt + attributionDays * 24 * 60 * 60 * 1000).toISOString(),
+  };
 }
+
 
 // 13. Affiliate Portal Live Data Functions
 
@@ -6730,6 +6767,7 @@ export async function createDirectOrderInSupabase(
     websiteUrl?: string;
     requirements?: string;
     referralCode?: string;
+    referralClickId?: string;
     origin?: string;
   }
 ) {
@@ -6927,17 +6965,15 @@ export async function createDirectOrderInSupabase(
     console.warn('[DirectOnboarding] Non-fatal notice checking existing pending orders:', reuseErr?.message);
   }
 
-  // 3. Resolve optional affiliate attribution before creating invoice metadata
+  // 3. Resolve optional affiliate attribution from a real, unexpired server-side click.
   let affiliateId: string | null = null;
   const cleanRefCode = data.referralCode ? String(data.referralCode).toUpperCase().trim() : null;
-  if (cleanRefCode) {
-    const { data: aff } = await supabase
-      .from('affiliates')
-      .select('id')
-      .eq('referral_code', cleanRefCode)
-      .eq('status', 'Approved')
-      .maybeSingle();
-    if (aff?.id) affiliateId = aff.id;
+  const cleanReferralClickId = data.referralClickId ? String(data.referralClickId).trim() : null;
+  if (cleanRefCode && cleanReferralClickId) {
+    const attribution = await resolveAffiliateClickAttributionInSupabase(
+      supabase, cleanRefCode, cleanReferralClickId
+    );
+    if (attribution) affiliateId = attribution.affiliate.id;
   }
 
   // 4. Create canonical public.invoices row (Migration 0003 + 0013) with 23505 invoice_number retry
@@ -6992,7 +7028,7 @@ export async function createDirectOrderInSupabase(
           packageId: pkg.canonicalId,
           packageName: pkg.name,
           paymentTerms: companySettings.defaultPaymentTerms || 'Due on Receipt',
-          ...(cleanRefCode ? { referralCode: cleanRefCode } : {}),
+          ...(affiliateId && cleanRefCode ? { referralCode: cleanRefCode } : {}),
           ...(affiliateId ? { affiliateId } : {}),
           ...(cleanRequirements ? { requirements: cleanRequirements } : {}),
         },
@@ -7104,14 +7140,14 @@ export async function createDirectOrderInSupabase(
   }
 
   // 8. Non-blocking affiliate referral attribution (pass clientId, NEVER orderId as lead_id)
-  if (cleanRefCode) {
+  if (affiliateId && cleanRefCode && cleanReferralClickId) {
     try {
       await recordAffiliateReferralInSupabase(supabase, cleanRefCode, {
         clientId,
         name: cleanFullName,
         email: cleanEmail,
         service: pkg.name,
-      });
+      }, cleanReferralClickId);
     } catch (refErr: any) {
       console.warn('[DirectOnboarding] Notice attributing affiliate referral:', refErr?.message);
     }
