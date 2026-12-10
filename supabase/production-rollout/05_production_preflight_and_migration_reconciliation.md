@@ -62,7 +62,7 @@ Observed existing Website Builder core:
 
 The migration is a single transaction and is additive. It adds the three site metadata columns, four server-only extension tables, four functions, the immutable release trigger, foreign-key indexes, and a private `website-assets` bucket. The existing Website Builder rows are not rewritten; new metadata columns use defaults. New tables are RLS-enabled and forced, with service-role-only access and no browser policies. The migration includes restrictive deletion semantics for immutable releases/deployments.
 
-The migration is still pending. Apply only after the owner has completed the requested production tests and the final no-backup risk is explicitly accepted if backups remain unavailable.
+The migration is still pending. Apply only after the owner has completed the requested production tests and either a manual database backup is confirmed or the owner explicitly accepts proceeding without one.
 
 ## 5. Pending Resources CMS migration
 
@@ -85,7 +85,7 @@ Apply after `20261126010200`, then verify RLS, grants, indexes, trigger and publ
 ## 6. Supabase advisor findings and disposition
 
 - **Critical:** none reported.
-- **Leaked password protection:** disabled. This is a remaining security hardening action. The available Supabase connector does not expose Auth password-security configuration; enable leaked-password protection in Supabase Dashboard → Authentication → Settings → Password security before final launch.
+- **Leaked password protection:** disabled. Current Supabase documentation states this feature is available on Pro and above; the project is on Free and must not be upgraded. This is a known plan limitation, not a setting we can enable on the current plan. Keep strong password length/complexity requirements and admin MFA where supported; record leaked-password screening as an accepted residual risk while remaining on Free. See https://supabase.com/docs/guides/auth/password-security.
 - **Four authenticated SECURITY DEFINER warnings:** reviewed read-only. `is_admin()`, `get_current_client_id()`, and `get_current_affiliate_id()` are RLS identity helpers scoped to `auth.uid()` with pinned search paths. `commission_payment_is_settled(uuid)` returns true only for admins, the owning affiliate, service role, or database operators, and only for successful payments. Do not revoke these blindly; they support current RLS/portal behavior.
 - **23 multiple permissive policy warnings:** these are primarily the intentional OR combination of admin-management and owner self-service policies. They are performance notices, not evidence of an authorization bypass. Any consolidation requires a separate policy-by-policy semantics review and tests.
 - Website Builder core has six unindexed foreign-key findings. The pending native extension migration adds covering indexes for these and the new extension foreign keys.
@@ -111,6 +111,6 @@ PR #88 latest source head `6163b9c7e98be312f7c1d870117e3efa22fa32e0` passed GitH
 - Website Studio browser smoke tests
 - Production build
 
-Backup workflow #48554002982 passed its script/workflow checks; encrypted backup/restore was skipped. No backup was created.
+Backup workflow #48555140522 passed its script/workflow checks; encrypted backup/restore was skipped. No backup was created. Supabase Free does not include automatic daily database backups; Supabase recommends a manual CLI database dump and off-site storage. The available connector has no database-export/backup action. Before production DDL, obtain a manual backup outside this connection or the owner must explicitly accept proceeding without one. Storage objects require separate preservation because database dumps do not contain file bytes.
 
 No migration, production data write, storage write, payment, payout, customer email, merge or deployment has been performed. PR #88 remains draft. The owner production smoke-test checklist is in `06_owner_production_smoke_test_checklist.md`. Passing CI does not substitute for the owner's live production test sign-off.
