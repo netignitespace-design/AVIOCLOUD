@@ -2843,24 +2843,31 @@ The temporary rollback to `5c53e7b` restored service while the fix was prepared.
 
 ### 38.4 Validation and release boundary
 
-- Implemented in source: yes, on the isolated branch.
-- Committed: yes — implementation commit `25fd67b8e0ae42180b168fc5c93b71f5231c5271` (follow-up commit pending).
-- PR: #88, draft, open.
-- Merged: no.
-- Applied in production database: no.
-- Deployed: no.
-- Browser verified: no.
-- Production verified: no.
-- Tests: added to the repository `bun run test` chain. The first CI attempt (#48527145413) failed TypeScript because the verification handler still passed the removed third resolver argument; this was corrected in follow-up commit `b13d1e2e483fc0055ad530f00eccbef6fdb9cdf9`. The next run passed TypeScript but failed regression tests because a Supabase test double did not implement `.ilike` and did not seed `client_profiles`; the ownership resolver now permits local mappings only outside `NODE_ENV=production` (development/tests), while hosted production remains Supabase-only. Status normalization is performed in TypeScript. Exact-head GitHub Actions run #48528466506 on source head `a4642c74a0272989d509a3cc05a30898928dcb79`: TypeScript validation passed; the full regression suite passed, including the new Paystack, PM-12, Resend and webhook-replay tests. Browser smoke tests failed two Website Studio assertions (page deletion list refresh and unsaved-changes indicator) in untouched Builder files; this PR does not modify Builder code, but a main-branch baseline rerun is still needed before calling those failures pre-existing. Production build was skipped by the workflow after browser smoke failure. Backup workflow #48528466511 passed validation and skipped encrypted backup/restore. PR #88 remains draft; do not merge until browser smoke failures are dispositioned and a production build is verified. Backup workflow #48527145267 passed script/YAML validation and skipped the encrypted backup/restore job. No backup was created. No local test/typecheck/build claim is made.
-- Vercel Git deployment remains disabled in repository configuration (`vercel.json`); no Vercel settings were changed and no preview/production deployment was requested.
-- No production SQL/migrations, payment operations, payouts, customer emails, invitations, secrets, backups or restores were performed.
+- **Current validated source head:** `5f1def321b1331bce4997f1218b65b5fcfcea632` on `fix/readiness-hardening-2026-12-10`.
+- **Exact-head CI run:** #48543685834 — TypeScript validation passed; full regression suite passed; Website Studio browser smoke tests passed; production build passed.
+- **Backup workflow:** #48543688199 — backup script and workflow syntax validation passed; encrypted backup/restore job was skipped. No backup was created.
+- Earlier CI failures were dispositioned: the Paystack resolver call signature and affiliate-click fixture were corrected; Website Studio dirty-state/page-delete behavior was hardened; the browser test's native-dialog handler and schema-gated design-controls expectation were corrected.
+- **PR:** #88, draft, open. **Merged:** no. **Deployed:** no. **Production verified:** no.
+- No production SQL/migrations, payment operations, payouts, customer emails, invitations, secrets, backups or restores were performed. No local test/typecheck/build execution is claimed; the validation evidence is GitHub Actions.
+- Vercel Git deployment remains disabled in repository configuration; no Vercel settings or deployment actions were changed.
+- Global Website Studio design tokens remain intentionally unavailable while `20261126010200_website_builder_native_extensions.sql` is unapplied. The browser test now asserts that disabled state rather than attempting a write against an absent schema.
+- Do not merge or deploy without separate explicit owner approval.
 
 ### 38.5 Next work
 
-1. Review the exact PR diff and require green exact-head TypeScript, full regression suite and production build.
-2. Extend PM-12 hardening to the remaining confirmed race/atomicity, pagination and activity-author findings only after targeted tests are designed.
-3. Complete client/affiliate route ownership and private document object-level negative tests.
-4. Complete affiliate server-side attribution expiry and commission/reversal arithmetic review.
-5. Complete CRM transition/follow-up idempotency tests and Vercel Hobby daily-cron backlog checks.
-6. Continue read-only review of privileged functions/grants, Storage policies, Cloudflare controls and launch checklist.
-7. Keep production migration 0001–0013 repair deferred; no deployment or production action without separate explicit owner authorization.
+1. Review the complete PR diff once more and validate the documentation-only commit on its exact head.
+2. Complete targeted negative tests for client document object-level access and cross-client isolation; existing route review shows client-scoped reads, but production object access has not been verified.
+3. Continue read-only source review of privileged database functions, grants, RLS policies, Storage policies, affiliate commission/reversal lifecycle, and CRM reminder scheduling.
+4. Complete the production launch checklist for Supabase service-role availability, Paystack webhook configuration, Resend sender/webhook configuration, and Vercel Hobby cron behavior without exposing secrets.
+5. Obtain separate owner approval for any production preflight requiring access beyond repository source. Do not apply migration repair 0001–0013 or `20261126010200` as part of this task.
+6. Keep PR #88 draft until the owner approves the reviewed changes. Passing CI does not authorize merge, migration, or deployment.
+
+### 38.6 Additional source hardening completed
+
+- **Website Studio:** save-conflict UI keeps the unsaved indicator visible; destructive page actions use the synchronous dirty-state reference; page deletion refreshes the authoritative server page list. E2E coverage verifies the confirmation dialog, DELETE request, list removal, and intentionally disabled global design controls while the schema extension is absent.
+- **Email outbox:** new rows receive an immediate `next_attempt_at`; worker selection includes legacy NULL timestamps; the atomic claim accepts NULL as immediately due; duplicate enqueue cannot bypass retry backoff; Resend requests have a 15-second timeout. Tests cover immediate delivery, scheduled retry, NULL timestamp worker pickup, and duplicate enqueue behavior.
+- **Resend webhook recovery:** duplicate event replay reconciles incomplete outbox updates, rejects event-ID reuse with conflicting message/type data, and does not insert a second event.
+- **Affiliate attribution:** management and design leads require a valid server-issued click ID instead of trusting a referral code alone. Client capture accepts hyphenated codes, retries failed click tracking without extending the original attribution window, and preserves first-touch attribution. Reused pending direct-checkout orders retry a referral write that failed during the original request.
+- **Affiliate commission replay:** audit and notification recovery uses the persisted commission financial snapshot rather than recalculating with potentially changed settings.
+- **CRM follow-up reminders:** a failed reminder marker write no longer falsely increments the sent count; a later run confirms the existing notification and reconciles the marker without duplicating it.
+- New focused regression scripts are registered in `package.json` for Paystack initialization, project progress visibility, email outbox hardening, referral click capture, follow-up reminder recovery, and the existing Resend webhook lifecycle. Exact-head CI run #48543685834 passed the full chain.
