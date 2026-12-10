@@ -351,13 +351,18 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 
     await page.getByRole('button', { name: 'Pages' }).click();
     await expect(page.locator('.avio-native-save-state')).not.toHaveClass(/is-dirty/);
-    const deleteConfirmation = page.waitForEvent('dialog');
+    let deleteDialogSeen = false;
+    page.once('dialog', async (dialog) => {
+      deleteDialogSeen = dialog.type() === 'confirm';
+      await dialog.accept();
+    });
     await page.getByRole('button', { name: 'Delete page Contact' }).click();
-    const deleteDialog = await deleteConfirmation;
-    expect(deleteDialog.type()).toBe('confirm');
-    await deleteDialog.accept();
+    await expect.poll(
+      () => requests.some((item) => item.method === 'DELETE' && item.path === '/website-builder/pages/' + ids.contact),
+      { timeout: 5_000 },
+    ).toBeTruthy();
+    expect(deleteDialogSeen).toBeTruthy();
     await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
-    expect(requests.some((item) => item.method === 'DELETE' && item.path === '/website-builder/pages/' + ids.contact)).toBeTruthy();
 
     const pageSaveCount = requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).length;
     await page.getByRole('button', { name: 'Design' }).click();
