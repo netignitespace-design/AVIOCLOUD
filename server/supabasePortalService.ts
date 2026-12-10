@@ -5698,6 +5698,14 @@ export async function triggerAffiliateCommissionInSupabase(
     }
     if (!commission?.id) return null;
 
+    // When replaying an existing commission, use its persisted financial snapshot.
+    // Current settings may have changed since the original payment was settled.
+    const persistedCommissionRate = Number(commission.commission_rate ?? commissionRate);
+    const persistedCommissionAmountCents = Math.trunc(Number(commission.commission_amount_cents ?? commissionAmountCents));
+    const persistedNetAmountCents = Math.trunc(Number(commission.net_amount_cents ?? netAmountCents));
+    const persistedQualifyingAmountCents = Math.trunc(Number(commission.qualifying_amount_cents ?? amountCents));
+    const persistedVatRate = Number(commission.vat_rate ?? vatRate);
+
     // Reconcile referral state even when this payment's commission already exists.
     const convertedAt = referral.converted_at || new Date().toISOString();
     const { error: referralUpdateError } = await supabase
@@ -5727,16 +5735,17 @@ export async function triggerAffiliateCommissionInSupabase(
         target_type: 'commission',
         target_id: commission.id,
         action: 'AFFILIATE_COMMISSION_GENERATED',
-        description: `Generated ${Math.round(commissionRate * 100)}% affiliate commission of R ${(commissionAmountCents / 100).toFixed(2)} for ${affiliate.full_name}`,
+        description: `Generated ${Math.round(persistedCommissionRate * 100)}% affiliate commission of R ${(persistedCommissionAmountCents / 100).toFixed(2)} for ${affiliate.full_name}`,
         metadata: {
           affiliateId: affiliate.id,
           paymentId,
           invoiceId,
-          qualifyingAmountCents: amountCents,
+          qualifyingAmountCents: persistedQualifyingAmountCents,
           allocatedVatCents: allocatedVat,
-          netAmountCents,
-          commissionAmountCents,
-          vatRate,
+          netAmountCents: persistedNetAmountCents,
+          commissionAmountCents: persistedCommissionAmountCents,
+          commissionRate: persistedCommissionRate,
+          vatRate: persistedVatRate,
         },
       });
       if (auditInsertError) throw auditInsertError;
@@ -5747,7 +5756,7 @@ export async function triggerAffiliateCommissionInSupabase(
       role: 'affiliate',
       type: 'commission',
       title: 'New Commission Earned',
-      message: `You earned R ${(commissionAmountCents / 100).toFixed(2)} on client invoice ${invoiceNumber} (Pending review).`,
+      message: `You earned R ${(persistedCommissionAmountCents / 100).toFixed(2)} on client invoice ${invoiceNumber} (Pending review).`,
       link: '/affiliate/commissions',
       idempotencyKey: `commission-notif:${commission.id}`,
     });
