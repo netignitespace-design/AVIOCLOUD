@@ -667,6 +667,20 @@ async function runTests() {
   console.log('PHASE 3.4A: PUBLIC ONBOARDING CHECKOUT PERSISTENCE TESTS');
   console.log('============================================================\n');
 
+  const appSource = fs.readFileSync(path.join(process.cwd(), 'server/app.ts'), 'utf8');
+  const designRouteStart = appSource.indexOf("app.post('/api/design-leads'");
+  const nextRouteStart = appSource.indexOf("app.post(", designRouteStart + 1);
+  const designRouteSource = designRouteStart >= 0
+    ? appSource.slice(designRouteStart, nextRouteStart > designRouteStart ? nextRouteStart : undefined)
+    : '';
+  check(
+    designRouteSource.includes('referralClickId') &&
+      designRouteSource.includes('resolveAffiliateClickAttributionInSupabase') &&
+      designRouteSource.includes('String(referralClickId)') &&
+      !/\.from\('affiliates'\)[\s\S]{0,300}\.eq\('referral_code'/.test(designRouteSource),
+    '0a. Public design leads use server-verified click attribution rather than trusting a referral code alone'
+  );
+
   // 1. Canonical Direct Checkout Success Path (New Client -> pending_onboarding -> invoices -> invoice_items -> direct_orders -> checkout_sessions)
   {
     const sb = createCanonicalSupabaseMock({ seedEnterprisePackage: true, failAffiliateReferralInsertOnce: true });
