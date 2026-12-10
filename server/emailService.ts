@@ -129,6 +129,7 @@ export async function queueTransactionalEmail(
     html_body: wrapAvioEmail(input.html),
     text_body: cleanString(input.text, 20_000) || null,
     email_type: type,
+    next_attempt_at: new Date().toISOString(),
     metadata: { ...(input.metadata || {}), ...(input.replyTo ? { replyTo: cleanString(input.replyTo, 320) } : {}) },
   };
   const { data, error } = await supabase.from('email_outbox').insert(row).select('id').single();
@@ -245,10 +246,11 @@ export async function processEmailOutbox(supabase: SupabaseClient, limit = 20): 
     .lt('updated_at', staleBefore);
   if (recoveryError) throw recoveryError;
 
+  const nowIso = new Date().toISOString();
   const { data, error } = await supabase.from('email_outbox')
     .select('id')
     .in('status', ['pending', 'failed'])
-    .lte('next_attempt_at', new Date().toISOString())
+    .or(`next_attempt_at.is.null,next_attempt_at.lte.${nowIso}`)
     .lt('attempts', 5)
     .order('created_at', { ascending: true })
     .limit(batchSize);
