@@ -11,6 +11,7 @@ import {
   createDirectOrderInSupabase,
   recordCheckoutSessionInSupabase,
   trackAffiliateClickInSupabase,
+  triggerAffiliateCommissionInSupabase,
 } from '../server/supabasePortalService.js';
 
 let passed = 0;
@@ -708,6 +709,74 @@ async function runTests() {
         !String(order?.notes || '').includes('Referral:') &&
         selfReferral.state.affiliate_referrals.length === 0,
       '0b. Affiliate self-referrals are excluded from invoice metadata, order notes and referral records'
+    );
+  }
+
+  // Existing commission recovery must not depend on today's programme eligibility/settings.
+  {
+    const replay = createCanonicalSupabaseMock();
+    const clientId = 'bbbbbbbb-2222-4222-8222-222222222222';
+    const paymentId = 'cccccccc-3333-4333-8333-333333333333';
+    const referralId = 'dddddddd-4444-4444-8444-444444444444';
+    const commissionId = 'eeeeeeee-5555-4555-8555-555555555555';
+    replay.state.client_profiles.push({
+      id: clientId,
+      business_name: 'Replay Client',
+      contact_name: 'Replay Client',
+      email: 'replay@example.com',
+      status: 'active',
+    });
+    replay.state.affiliate_settings[0].programme_enabled = false;
+    replay.state.affiliate_settings[0].commission_rate = 0.8;
+    replay.state.affiliate_referrals.push({
+      id: referralId,
+      affiliate_id: 'aaaaaaaa-1111-4111-8111-111111111111',
+      client_id: clientId,
+      referred_email: 'replay@example.com',
+      status: 'Lead',
+      is_locked: false,
+      attribution_expires_at: new Date(Date.now() - 60_000).toISOString(),
+      converted_at: null,
+    });
+    replay.state.affiliates[0].status = 'Archived';
+    replay.state.affiliate_commissions.push({
+      id: commissionId,
+      affiliate_id: 'aaaaaaaa-1111-4111-8111-111111111111',
+      referral_id: referralId,
+      payment_id: paymentId,
+      invoice_id: 'ffffffff-6666-4666-8666-666666666666',
+      invoice_number: 'INV-REPLAY-001',
+      qualifying_amount_cents: 115000,
+      vat_rate: 15,
+      net_amount_cents: 100000,
+      commission_rate: 0.2,
+      commission_amount_cents: 20000,
+      currency: 'ZAR',
+      status: 'Pending',
+    });
+
+    const replayed = await triggerAffiliateCommissionInSupabase(
+      replay.client,
+      {
+        id: paymentId,
+        payment_status: 'success',
+        amount_cents: 115000,
+        allocated_vat_cents: 15000,
+      },
+      {
+        id: 'ffffffff-6666-4666-8666-666666666666',
+        client_id: clientId,
+        invoice_number: 'INV-REPLAY-001',
+        vat_rate_bps: 1500,
+      },
+    );
+    check(
+      replayed?.id === commissionId &&
+        replay.state.affiliate_referrals[0].status === 'Active Client' &&
+        replay.state.audit_logs.length === 1 &&
+        replay.state.notifications.length === 1 &&
+        replay.state.notifications[0].message.includes('R 200.00'),
+      '0c. Existing commission audit and notification replay uses its stored snapshot after programme, affiliate and attribution status changes'
     );
   }
 
