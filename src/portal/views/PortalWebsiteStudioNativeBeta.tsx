@@ -425,8 +425,8 @@ export function PortalWebsiteStudioNativeBeta() {
   };
 
   const renamePage = async (pageId: string, title: string, slug: string) => {
-    if (!site || saving || hasChanges) {
-      if (hasChanges) setErrorMessage('Save your current page before changing page settings.');
+    if (!site || savingRef.current || dirtyRef.current) {
+      if (dirtyRef.current) setErrorMessage('Save your current page before changing page settings.');
       return;
     }
     setSaving(true);
@@ -453,8 +453,8 @@ export function PortalWebsiteStudioNativeBeta() {
   };
 
   const duplicatePage = async (pageId: string) => {
-    if (!site || saving || hasChanges) {
-      if (hasChanges) setErrorMessage('Save your current page before duplicating it.');
+    if (!site || savingRef.current || dirtyRef.current) {
+      if (dirtyRef.current) setErrorMessage('Save your current page before duplicating it.');
       return;
     }
     setSaving(true);
