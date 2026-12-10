@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   deliverQueuedEmail,
+  processEmailOutbox,
   queueAndAttemptTransactionalEmail,
 } from '../server/emailService.js';
 
@@ -43,6 +44,7 @@ function createMockSupabase(seed: Record<string, Row[]>) {
         in(column: string, values: any[]) { filters.push((row) => values.includes(row[column])); return builder; },
         lte(column: string, value: string) { filters.push((row) => String(row[column]) <= value); return builder; },
         lt(column: string, value: string) { filters.push((row) => String(row[column]) < value); return builder; },
+        or(expression: string) { const match = expression.match(/^next_attempt_at\.is\.null,next_attempt_at\.lte\.(.+)$/); if (match) filters.push((row) => row.next_attempt_at == null || String(row.next_attempt_at) <= match[1]); return builder; },
         order() { return builder; },
         limit() { return builder; },
         async maybeSingle() {
@@ -138,6 +140,31 @@ async function run() {
     assert.equal(immediateSupabase.tables.email_outbox[0].status, 'sent');
     assert.equal(fetchCalls, 2);
     console.log('[PASS] New outbox rows with NULL next_attempt_at remain immediately deliverable.');
+
+    const workerSupabase = createMockSupabase({
+      email_outbox: [{
+        id: 'outbox-worker-null',
+        idempotency_key: 'worker-null-key',
+        recipient_email: 'test@example.com',
+        recipient_name: null,
+        subject: 'Worker null timestamp test',
+        html_body: '<p>Test</p>',
+        text_body: null,
+        email_type: 'general_notification',
+        status: 'pending',
+        attempts: 0,
+        max_attempts: 5,
+        next_attempt_at: null,
+        updated_at: new Date().toISOString(),
+        metadata: {},
+      }],
+      email_delivery_events: [],
+    });
+    const workerResult = await processEmailOutbox(workerSupabase, 5);
+    assert.equal(workerResult.processed, 1);
+    assert.equal(workerResult.sent, 1);
+    assert.equal(workerSupabase.tables.email_outbox[0].status, 'sent');
+    console.log('[PASS] The scheduled outbox worker selects and delivers legacy NULL next_attempt_at rows.');
 
     const duplicateFuture = new Date(Date.now() + 60_000).toISOString();
     const duplicateSupabase = createMockSupabase({
