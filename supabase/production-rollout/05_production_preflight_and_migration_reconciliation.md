@@ -4,7 +4,7 @@
 **Supabase project:** `pplamrgldcnslslmhdoo` (PostgreSQL 17, Free plan)  
 **Vercel project:** `aviocloud` (Hobby plan)  
 **PR:** #88 — `fix/readiness-hardening-2026-12-10`  
-**Latest source head reviewed:** `6163b9c7e98be312f7c1d870117e3efa22fa32e0`
+**Latest source head reviewed:** `5d330cdadd9c0f0ac9708c9d89bfffc98e8489bb`
 
 This document records read-only production inspection. No production DDL/DML, storage writes, payment requests, customer emails, backups, merges, or deployments were performed.
 
@@ -15,8 +15,10 @@ This document records read-only production inspection. No production DDL/DML, st
 - Current GitHub `main`: `0d5ba9e1a9fdcfb50b05fda4c0e19dd92f236924` (three commits ahead of the live deployment). The latest main commit contains Resources CMS and Website Studio changes not present in the live deployment.
 - PR #88 latest reviewed head: `6163b9c7e98be312f7c1d870117e3efa22fa32e0`, 51 commits ahead of main. It is still draft and unmerged. Treat it as a complete release candidate, not a small hotfix.
 - Vercel Git deployment is disabled in `vercel.json`; merging to main will not automatically deploy. A deliberate manual production deployment is required after migration and owner test sign-off.
-- One daily Vercel cron is configured at `0 6 * * *` (06:00 UTC / 08:00 SAST). Do not invoke the daily-operations endpoint manually in production; it can perform scheduled operations.
+- One daily Vercel cron is configured at `0 6 * * *` (06:00 UTC / 08:00 SAST). The route is protected by `CRON_SECRET` and runs monthly renewals, email outbox delivery, direct-order fulfilment, follow-up reminders and scheduled resource publishing. Do not invoke the daily-operations endpoint manually in production; it can perform customer-impacting operations.
 - Production environment variable names were checked without decrypting or printing values. Required Supabase, Paystack, Resend, encryption, cron and app URL variables are present on the production target.
+- Resend read-only account check: `aviocloud.space` is verified with sending enabled. The webhook at `https://www.aviocloud.space/api/webhooks/resend` is enabled for delivered, bounced, complained and delivery-delayed events; all nine retained webhook events returned success. No test email was sent.
+- Paystack public/secret environment variable names are present. No provider API transaction or live payment was attempted; webhook/account-side configuration remains to be confirmed without exposing keys.
 - No Vercel secret values were read or copied.
 - Vercel production runtime error query returned no errors in the last 50 minutes. Hobby runtime-log retention is limited, so this is only a short-window observation.
 
@@ -103,12 +105,12 @@ Apply after `20261126010200`, then verify RLS, grants, indexes, trigger and publ
 
 ## 8. Current release gate
 
-PR #88 latest head `6163b9c7e98be312f7c1d870117e3efa22fa32e0` passed GitHub Actions run #48552175665:
+PR #88 latest source head `6163b9c7e98be312f7c1d870117e3efa22fa32e0` passed GitHub Actions run #48552175665. Documentation/preflight head `5d330cdadd9c0f0ac9708c9d89bfffc98e8489bb` passed GitHub Actions run #48554002984:
 - TypeScript validation
 - Full regression suite
 - Website Studio browser smoke tests
 - Production build
 
-Backup workflow #48552175135 passed its script/workflow checks; encrypted backup/restore was skipped. No backup was created.
+Backup workflow #48554002982 passed its script/workflow checks; encrypted backup/restore was skipped. No backup was created.
 
-No migration, production data write, storage write, payment, payout, customer email, merge or deployment has been performed. PR #88 remains draft. Passing CI does not substitute for the owner's live production test sign-off.
+No migration, production data write, storage write, payment, payout, customer email, merge or deployment has been performed. PR #88 remains draft. The owner production smoke-test checklist is in `06_owner_production_smoke_test_checklist.md`. Passing CI does not substitute for the owner's live production test sign-off.
