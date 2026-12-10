@@ -161,12 +161,12 @@ async function resolveClientOwnedIds(
 
   const { data: profile, error } = await supabaseAdmin
     .from('client_profiles')
-    .select('id')
+    .select('id, status')
     .eq('user_id', authUserId)
-    .ilike('status', 'active')
     .maybeSingle();
   if (error) throw error;
-  return profile?.id ? [profile.id] : [];
+  if (!profile?.id || String(profile.status || '').toLowerCase() !== 'active') return [];
+  return [profile.id];
 }
 
 function getCallerRoles(clientUser?: AuthenticatedRequest['clientUser']) {
