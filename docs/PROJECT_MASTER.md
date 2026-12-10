@@ -2851,7 +2851,7 @@ The temporary rollback to `5c53e7b` restored service while the fix was prepared.
 - Deployed: no.
 - Browser verified: no.
 - Production verified: no.
-- Tests: added to the repository `bun run test` chain. The first CI attempt (#48527145413) failed TypeScript because the verification handler still passed the removed third resolver argument; this was corrected in follow-up commit `b13d1e2e483fc0055ad530f00eccbef6fdb9cdf9`. A fresh exact-head CI run is required. Backup workflow #48527145267 passed script/YAML validation and skipped the encrypted backup/restore job. No backup was created. No local test/typecheck/build claim is made.
+- Tests: added to the repository `bun run test` chain. The first CI attempt (#48527145413) failed TypeScript because the verification handler still passed the removed third resolver argument; this was corrected in follow-up commit `b13d1e2e483fc0055ad530f00eccbef6fdb9cdf9`. The next run passed TypeScript but failed regression tests because a Supabase test double did not implement `.ilike`; the ownership lookup now selects `id,status` and normalizes status in TypeScript. A fresh exact-head CI run is required. Backup workflow #48527145267 passed script/YAML validation and skipped the encrypted backup/restore job. No backup was created. No local test/typecheck/build claim is made.
 - Vercel Git deployment remains disabled in repository configuration (`vercel.json`); no Vercel settings were changed and no preview/production deployment was requested.
 - No production SQL/migrations, payment operations, payouts, customer emails, invitations, secrets, backups or restores were performed.
 
