@@ -9,6 +9,7 @@ import { getPublicTaxSettingsFromSupabase } from './companySettingsService.js';
 import { contactLimiter, designLimiter, managementLimiter, affiliateTrackingLimiter, checkoutResumeLimiter } from './rateLimiter.js';
 import {
   recordAffiliateReferralInSupabase,
+  resolveAffiliateClickAttributionInSupabase,
   trackAffiliateClickInSupabase,
   createNotificationInSupabase,
   createDirectOrderInSupabase,
@@ -401,6 +402,7 @@ export async function handleDirectCheckoutRequest(
       websiteUrl,
       requirements,
       referralCode,
+      referralClickId,
       honeypot,
     } = req.body || {};
 
@@ -450,6 +452,7 @@ export async function handleDirectCheckoutRequest(
           websiteUrl: websiteUrl?.trim(),
           requirements: requirements?.trim(),
           referralCode: referralCode ? String(referralCode) : undefined,
+          referralClickId: referralClickId ? String(referralClickId) : undefined,
           origin,
         });
         order = sbRes.order;
@@ -1842,6 +1845,7 @@ export function createExpressApp() {
         preferredContactMethod,
         sourcePage,
         referralCode,
+        referralClickId,
         honeypot,
       } = req.body || {};
 
@@ -1898,18 +1902,13 @@ export function createExpressApp() {
         let affCode: string | null = null;
         let affName: string | null = null;
 
-        if (referralCode) {
+        if (referralCode && referralClickId) {
           const codeStr = String(referralCode).toUpperCase().trim();
-          const { data: affData } = await supabase
-            .from('affiliates')
-            .select('id, referral_code, full_name, email, status')
-            .eq('referral_code', codeStr)
-            .maybeSingle();
-          if (
-            affData &&
-            String(affData.status || '').toLowerCase() === 'approved' &&
-            String(affData.email || '').toLowerCase().trim() !== emailTrim
-          ) {
+          const attribution = await resolveAffiliateClickAttributionInSupabase(
+            supabase, codeStr, String(referralClickId).trim()
+          );
+          const affData = attribution?.affiliate;
+          if (affData && String(affData.email || '').toLowerCase().trim() !== emailTrim) {
             affId = affData.id;
             affCode = affData.referral_code;
             affName = affData.full_name;
@@ -1982,7 +1981,7 @@ export function createExpressApp() {
             name: fullName.trim(),
             email: emailTrim,
             service: requestedService.trim(),
-          });
+          }, String(referralClickId || ''));
         }
 
         // Create persistent admin notification in Supabase
