@@ -171,11 +171,17 @@ export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): 
     return false;
   }
 
-  const { data: claimed, error: claimError } = await supabase.from('email_outbox').update({
+  let claimQuery = supabase.from('email_outbox').update({
     status: 'processing',
     attempts: row.attempts + 1,
     updated_at: new Date().toISOString(),
-  }).eq('id', id).in('status', ['pending', 'failed']).lte('next_attempt_at', claimAtIso).select('id').maybeSingle();
+  }).eq('id', id).in('status', ['pending', 'failed']);
+  // New outbox rows may have NULL next_attempt_at. Treat NULL as immediately due
+  // while keeping the status transition as the atomic single-worker claim.
+  claimQuery = row.next_attempt_at
+    ? claimQuery.lte('next_attempt_at', claimAtIso)
+    : claimQuery.is('next_attempt_at', null);
+  const { data: claimed, error: claimError } = await claimQuery.select('id').maybeSingle();
   if (claimError) throw claimError;
   // Conditional update is the worker claim: only one concurrent worker can send this row.
   if (!claimed?.id) return false;
