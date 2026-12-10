@@ -6926,7 +6926,14 @@ export async function createDirectOrderInSupabase(
       const attribution = await resolveAffiliateClickAttributionInSupabase(
         supabase, cleanRefCode, cleanReferralClickId
       );
-      if (attribution) affiliateId = attribution.affiliate.id;
+      // Do not attach affiliate metadata to an order where the referred customer
+      // is the affiliate themselves; referral persistence rejects self-referrals too.
+      if (
+        attribution &&
+        String(attribution.affiliate.email || '').toLowerCase().trim() !== cleanEmail
+      ) {
+        affiliateId = attribution.affiliate.id;
+      }
     } catch (attributionError: any) {
       // Attribution is optional and must never block a valid customer checkout.
       console.warn('[DirectOnboarding] Optional affiliate click lookup failed:', attributionError?.message);
