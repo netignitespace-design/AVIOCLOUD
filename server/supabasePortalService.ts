@@ -7134,7 +7134,7 @@ export async function createDirectOrderInSupabase(
   // 6. Insert canonical public.direct_orders row (Migration 0003)
   const orderNotesParts = [
     cleanRequirements,
-    cleanRefCode ? `Referral: ${cleanRefCode}` : null,
+    affiliateId && cleanRefCode ? `Referral: ${cleanRefCode}` : null,
   ].filter(Boolean);
 
   const { data: orderRow, error: ordErr } = await supabase
