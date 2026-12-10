@@ -681,6 +681,36 @@ async function runTests() {
     '0a. Public design leads use server-verified click attribution rather than trusting a referral code alone'
   );
 
+  // Self-referrals and unverified referral codes must never be persisted as order attribution.
+  {
+    const selfReferral = createCanonicalSupabaseMock({ seedEnterprisePackage: true });
+    const click = await trackAffiliateClickInSupabase(
+      selfReferral.client,
+      'AVIO20',
+      '/managed-hosting',
+      undefined,
+      '203.0.113.11'
+    );
+    const result = await createDirectOrderInSupabase(selfReferral.client, {
+      packageId: 'hosting-essential',
+      fullName: 'Partner One',
+      email: 'partner@example.com',
+      phone: '+27820000001',
+      referralCode: 'AVIO20',
+      referralClickId: click.clickId,
+    });
+    const invoice = selfReferral.state.invoices[0];
+    const order = selfReferral.state.direct_orders[0];
+    check(
+      result.success === true &&
+        !invoice?.metadata?.affiliateId &&
+        !invoice?.metadata?.referralCode &&
+        !String(order?.notes || '').includes('Referral:') &&
+        selfReferral.state.affiliate_referrals.length === 0,
+      '0b. Affiliate self-referrals are excluded from invoice metadata, order notes and referral records'
+    );
+  }
+
   // 1. Canonical Direct Checkout Success Path (New Client -> pending_onboarding -> invoices -> invoice_items -> direct_orders -> checkout_sessions)
   {
     const sb = createCanonicalSupabaseMock({ seedEnterprisePackage: true, failAffiliateReferralInsertOnce: true });
