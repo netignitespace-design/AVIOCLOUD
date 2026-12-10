@@ -1903,15 +1903,20 @@ export function createExpressApp() {
         let affName: string | null = null;
 
         if (referralCode && referralClickId) {
-          const codeStr = String(referralCode).toUpperCase().trim();
-          const attribution = await resolveAffiliateClickAttributionInSupabase(
-            supabase, codeStr, String(referralClickId).trim()
-          );
-          const affData = attribution?.affiliate;
-          if (affData && String(affData.email || '').toLowerCase().trim() !== emailTrim) {
-            affId = affData.id;
-            affCode = affData.referral_code;
-            affName = affData.full_name;
+          try {
+            const codeStr = String(referralCode).toUpperCase().trim();
+            const attribution = await resolveAffiliateClickAttributionInSupabase(
+              supabase, codeStr, String(referralClickId).trim()
+            );
+            const affData = attribution?.affiliate;
+            if (affData && String(affData.email || '').toLowerCase().trim() !== emailTrim) {
+              affId = affData.id;
+              affCode = affData.referral_code;
+              affName = affData.full_name;
+            }
+          } catch (attributionError: any) {
+            // Referral tracking is optional; it must not block a valid lead submission.
+            console.warn('[ManagementLead] Optional affiliate attribution failed:', attributionError?.message);
           }
         }
 
@@ -1975,13 +1980,17 @@ export function createExpressApp() {
         });
 
         // Record authoritative referral record in Supabase
-        if (affCode && sbLead.id) {
-          await recordAffiliateReferralInSupabase(supabase, affCode, {
-            id: sbLead.id,
-            name: fullName.trim(),
-            email: emailTrim,
-            service: requestedService.trim(),
-          }, String(referralClickId || ''));
+        if (affCode && sbLead.id && referralClickId) {
+          try {
+            await recordAffiliateReferralInSupabase(supabase, affCode, {
+              id: sbLead.id,
+              name: fullName.trim(),
+              email: emailTrim,
+              service: requestedService.trim(),
+            }, String(referralClickId));
+          } catch (referralError: any) {
+            console.warn('[ManagementLead] Optional affiliate referral write failed:', referralError?.message);
+          }
         }
 
         // Create persistent admin notification in Supabase
@@ -2098,6 +2107,7 @@ export function createExpressApp() {
         preferredContactMethod,
         sourcePage,
         referralCode,
+        referralClickId,
         honeypot,
         idempotencyKey,
       } = req.body || {};
@@ -2173,20 +2183,22 @@ export function createExpressApp() {
         let affCode: string | null = null;
         let affName: string | null = null;
 
-        if (referralCode) {
-          const { data: affData } = await supabase
-            .from('affiliates')
-            .select('id, referral_code, full_name, email, status')
-            .eq('referral_code', String(referralCode).toUpperCase().trim())
-            .maybeSingle();
-          if (
-            affData &&
-            affData.status === 'Approved' &&
-            String(affData.email || '').toLowerCase().trim() !== emailTrim.toLowerCase()
-          ) {
-            affId = affData.id;
-            affCode = affData.referral_code;
-            affName = affData.full_name;
+        if (referralCode && referralClickId) {
+          try {
+            const attribution = await resolveAffiliateClickAttributionInSupabase(
+              supabase,
+              String(referralCode).toUpperCase().trim(),
+              String(referralClickId).trim()
+            );
+            const affData = attribution?.affiliate;
+            if (affData && String(affData.email || '').toLowerCase().trim() !== emailTrim.toLowerCase()) {
+              affId = affData.id;
+              affCode = affData.referral_code;
+              affName = affData.full_name;
+            }
+          } catch (attributionError: any) {
+            // Referral tracking is optional; it must not block a valid design inquiry.
+            console.warn('[DesignLead] Optional affiliate attribution failed:', attributionError?.message);
           }
         }
 
@@ -2252,13 +2264,17 @@ export function createExpressApp() {
         });
 
         // Record authoritative referral record in Supabase
-        if (affCode && sbInserted.id) {
-          await recordAffiliateReferralInSupabase(supabase, affCode, {
-            id: sbInserted.id,
-            name: fullName.trim(),
-            email: emailTrim,
-            service: requestedService.trim(),
-          });
+        if (affCode && sbInserted.id && referralClickId) {
+          try {
+            await recordAffiliateReferralInSupabase(supabase, affCode, {
+              id: sbInserted.id,
+              name: fullName.trim(),
+              email: emailTrim,
+              service: requestedService.trim(),
+            }, String(referralClickId));
+          } catch (referralError: any) {
+            console.warn('[DesignLead] Optional affiliate referral write failed:', referralError?.message);
+          }
         }
 
         // Create persistent admin notification in Supabase
