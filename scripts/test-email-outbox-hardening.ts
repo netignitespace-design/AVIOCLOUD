@@ -39,6 +39,7 @@ function createMockSupabase(seed: Record<string, Row[]>) {
         insert(value: any) { operation = 'insert'; payload = value; return builder; },
         update(value: any) { operation = 'update'; payload = value; return builder; },
         eq(column: string, value: any) { filters.push((row) => row[column] === value); return builder; },
+        is(column: string, value: any) { filters.push((row) => value === null ? row[column] == null : row[column] === value); return builder; },
         in(column: string, values: any[]) { filters.push((row) => values.includes(row[column])); return builder; },
         lte(column: string, value: string) { filters.push((row) => String(row[column]) <= value); return builder; },
         lt(column: string, value: string) { filters.push((row) => String(row[column]) < value); return builder; },
@@ -113,6 +114,30 @@ async function run() {
     assert.equal(supabase.tables.email_outbox[0].attempts, 2);
     assert.equal(timeoutSignalObserved, true);
     console.log('[PASS] Due retry is atomically claimed, delivered once and sent with a bounded timeout signal.');
+
+    const immediateSupabase = createMockSupabase({
+      email_outbox: [{
+        id: 'outbox-immediate',
+        idempotency_key: 'immediate-key',
+        recipient_email: 'test@example.com',
+        recipient_name: null,
+        subject: 'Immediate delivery test',
+        html_body: '<p>Test</p>',
+        text_body: null,
+        email_type: 'general_notification',
+        status: 'pending',
+        attempts: 0,
+        max_attempts: 5,
+        next_attempt_at: null,
+        metadata: {},
+      }],
+      email_delivery_events: [],
+    });
+    const immediateAttempt = await deliverQueuedEmail(immediateSupabase, 'outbox-immediate');
+    assert.equal(immediateAttempt, true);
+    assert.equal(immediateSupabase.tables.email_outbox[0].status, 'sent');
+    assert.equal(fetchCalls, 2);
+    console.log('[PASS] New outbox rows with NULL next_attempt_at remain immediately deliverable.');
 
     const duplicateFuture = new Date(Date.now() + 60_000).toISOString();
     const duplicateSupabase = createMockSupabase({
