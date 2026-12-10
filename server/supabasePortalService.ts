@@ -6897,6 +6897,23 @@ export async function createDirectOrderInSupabase(
   }
   const clientId: string = clientRow.id;
 
+  // 2. Resolve optional attribution before idempotent order reuse. A previous
+  // attempt may have persisted the order but failed to persist its referral row.
+  const cleanRefCode = data.referralCode ? String(data.referralCode).toUpperCase().trim() : null;
+  const cleanReferralClickId = data.referralClickId ? String(data.referralClickId).trim() : null;
+  let affiliateId: string | null = null;
+  if (cleanRefCode && cleanReferralClickId) {
+    try {
+      const attribution = await resolveAffiliateClickAttributionInSupabase(
+        supabase, cleanRefCode, cleanReferralClickId
+      );
+      if (attribution) affiliateId = attribution.affiliate.id;
+    } catch (attributionError: any) {
+      // Attribution is optional and must never block a valid customer checkout.
+      console.warn('[DirectOnboarding] Optional affiliate click lookup failed:', attributionError?.message);
+    }
+  }
+
   // 2. Idempotent reuse of an existing recent active pending order + issued invoice for same client, package & website
   try {
     const recentCutoffIso = new Date(Date.now() - 30 * 60 * 1000).toISOString();
@@ -6934,6 +6951,20 @@ export async function createDirectOrderInSupabase(
         Number(existingInv.totalAmountCents) === totalCents &&
         Number(existingInv.remainingBalanceCents) === totalCents
       ) {
+        // Retry the non-blocking first-touch referral write when a prior
+        // checkout attempt created the order but did not finish attribution.
+        if (affiliateId && cleanRefCode && cleanReferralClickId) {
+          try {
+            await recordAffiliateReferralInSupabase(supabase, cleanRefCode, {
+              clientId,
+              name: cleanFullName,
+              email: cleanEmail,
+              service: pkg.name,
+            }, cleanReferralClickId);
+          } catch (referralError: any) {
+            console.warn('[DirectOnboarding] Optional referral reconciliation failed:', referralError?.message);
+          }
+        }
         return {
           success: true,
           reused: true,
@@ -6965,16 +6996,7 @@ export async function createDirectOrderInSupabase(
     console.warn('[DirectOnboarding] Non-fatal notice checking existing pending orders:', reuseErr?.message);
   }
 
-  // 3. Resolve optional affiliate attribution from a real, unexpired server-side click.
-  let affiliateId: string | null = null;
-  const cleanRefCode = data.referralCode ? String(data.referralCode).toUpperCase().trim() : null;
-  const cleanReferralClickId = data.referralClickId ? String(data.referralClickId).trim() : null;
-  if (cleanRefCode && cleanReferralClickId) {
-    const attribution = await resolveAffiliateClickAttributionInSupabase(
-      supabase, cleanRefCode, cleanReferralClickId
-    );
-    if (attribution) affiliateId = attribution.affiliate.id;
-  }
+  // 3. Create the canonical invoice after optional attribution is resolved.
 
   // 4. Create canonical public.invoices row (Migration 0003 + 0013) with 23505 invoice_number retry
   const { count: invCount } = await supabase.from('invoices').select('*', { count: 'exact', head: true });
