@@ -1200,7 +1200,7 @@ export function AvioNativeEditor({
           <button type="button" className="avio-native-inspector-toggle" onClick={() => { setInspectorOpen((open) => !open); setPanelOpen(false); }} aria-expanded={inspectorOpen} aria-label="Inspector">Inspector</button>
           <button type="button" className="avio-native-preview-btn" onClick={openPreview} disabled={Boolean(globalPartEditingKind)} aria-label="Preview website">Preview</button>
           <span className={`avio-native-save-state ${saveError || externalError ? 'is-error' : isDirty ? 'is-dirty' : ''}`}>
-            {saving ? 'Saving…' : saveError || externalError ? 'Save failed' : isDirty ? 'Unsaved changes' : saveStatus || status}
+            {saving ? 'Saving…' : isDirty ? 'Unsaved changes' : saveError || externalError ? 'Save failed' : saveStatus || status}
           </span>
           {globalPartEditingKind ? <button type="button" className="avio-native-save" onClick={finishGlobalPartEdit} disabled={Boolean(inlineEdit)}>Done editing {globalPartEditingKind}</button> : <button type="button" className="avio-native-save" onClick={() => void save()} disabled={!isDirty || saving || !onSave || Boolean(inlineEdit)}>{saving ? 'Saving' : 'Save'}</button>}
         </div>
