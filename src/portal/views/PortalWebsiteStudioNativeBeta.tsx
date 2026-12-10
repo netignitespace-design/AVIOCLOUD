@@ -380,8 +380,10 @@ export function PortalWebsiteStudioNativeBeta() {
   }, [page, site, installPage]);
 
   const deletePage = async (pageId: string) => {
-    if (!site || saving) return;
-    if (hasChanges) {
+    if (!site || savingRef.current) return;
+    // Use the synchronous dirty ref for destructive actions; React state may
+    // still be one render behind immediately after a revision restore.
+    if (dirtyRef.current) {
       setErrorMessage('Save your current page before deleting another page.');
       return;
     }
