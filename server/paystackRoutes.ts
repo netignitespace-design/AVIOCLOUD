@@ -576,7 +576,7 @@ export async function handlePaystackVerifyRequest(
       // 4. Verify client ownership BEFORE allowing replay checks or reconciliation
       if (!isAdmin) {
         const invoiceOwnerId = invoice.clientId || invoice.client_id;
-        const ownedIds = await resolveClientOwnedIds(req.clientUser!, supabaseAdmin, invoiceOwnerId);
+        const ownedIds = await resolveClientOwnedIds(req.clientUser!, supabaseAdmin);
         const ownsInvoice = Boolean(invoiceOwnerId && ownedIds.includes(invoiceOwnerId));
         const ownsSession =
           !checkoutSession?.client_id || ownedIds.includes(checkoutSession.client_id);
