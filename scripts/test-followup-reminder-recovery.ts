@@ -73,7 +73,7 @@ async function run() {
 
   await assert.rejects(
     () => createFollowupReminderNotificationOnce(supabase, followup, null, nowIso),
-    /Simulated reminder marker write failure/,
+    (error: any) => error?.message === 'Simulated reminder marker write failure',
   );
   assert.equal(supabase.tables.notifications.length, 1);
   assert.equal(followup.reminder_sent_at, null);
