@@ -144,20 +144,20 @@ async function resolveClientOwnedIds(
   clientUser: NonNullable<AuthenticatedRequest['clientUser']>,
   supabaseAdmin: any
 ): Promise<string[]> {
-  // Local JSON ownership mappings are permitted only in isolated tests. In every
-  // hosted environment, client ownership must come from the authoritative profile.
-  const isTest = process.env.NODE_ENV === 'test';
-  const testOwnedIds = isTest
+  // Local JSON ownership mappings are permitted only outside production
+  // (development/tests). Hosted production always relies on Supabase identity.
+  const allowLocalFallback = process.env.NODE_ENV !== 'production';
+  const ownedIds = allowLocalFallback
     ? dbManager.getClientOwnershipIds(getTargetClientId(clientUser))
     : [];
-  if (isTest && clientUser.authUserId && !testOwnedIds.includes(clientUser.authUserId)) {
-    testOwnedIds.push(clientUser.authUserId);
+  if (allowLocalFallback && clientUser.authUserId && !ownedIds.includes(clientUser.authUserId)) {
+    ownedIds.push(clientUser.authUserId);
   }
 
-  if (!supabaseAdmin) return testOwnedIds;
+  if (!supabaseAdmin) return ownedIds;
 
   const authUserId = clientUser.authUserId;
-  if (!authUserId || !isValidUuid(authUserId)) return testOwnedIds;
+  if (!authUserId || !isValidUuid(authUserId)) return ownedIds;
 
   const { data: profile, error } = await supabaseAdmin
     .from('client_profiles')
@@ -165,13 +165,13 @@ async function resolveClientOwnedIds(
     .eq('user_id', authUserId)
     .maybeSingle();
   if (error) {
-    if (isTest) return testOwnedIds;
+    if (allowLocalFallback) return ownedIds;
     throw error;
   }
-  if (profile?.id && String(profile.status || '').toLowerCase() === 'active' && !testOwnedIds.includes(profile.id)) {
-    testOwnedIds.push(profile.id);
+  if (profile?.id && String(profile.status || '').toLowerCase() === 'active' && !ownedIds.includes(profile.id)) {
+    ownedIds.push(profile.id);
   }
-  return testOwnedIds;
+  return ownedIds;
 }
 
 function getCallerRoles(clientUser?: AuthenticatedRequest['clientUser']) {
