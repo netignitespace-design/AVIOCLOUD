@@ -2995,3 +2995,12 @@ Catalog privilege checks returned no direct SELECT/INSERT/UPDATE/DELETE table pr
 
 - No production writes, DDL, migrations, storage changes, provider mutations, payments, payouts, customer emails, invitations, secret reads, backups/restores, merge or deployment were performed.
 - Migration history repair 0001–0013 remains deferred. Backups remain paused. Vercel Hobby and Supabase Free constraints remain unchanged.
+
+
+### 40.7 Storage policy inspection and current PR gate
+
+- Read-only inspection of `storage.objects` found one authenticated SELECT policy for `contracts-and-documents`: access is allowed to admins, or where a matching `client_documents` row is visible to the client, its `storage_bucket` and `storage_path` match the object, the first path folder matches the client profile ID, and the profile's `user_id` matches `auth.uid()`.
+- Authenticated INSERT/UPDATE/DELETE policies for this bucket are admin-only. No broad authenticated client upload/delete policy was observed.
+- This is a sensible row-level object boundary on inspection, but signed-URL issuance, exact object path generation and negative cross-client download tests remain unverified. Do not mark document access fully signed off.
+- The latest GitHub PR response reports #88 still open and draft, unmerged, with `mergeable=false`. Treat this as a merge blocker until the current base/head conflict state is understood and resolved on the branch; do not force-update or merge as part of this audit.
+- No GitHub Actions run was returned for documentation commit `a71a4c027cc1fdfc6aeecaf2ff406a617e7d81ee`. The prior successful exact-head CI run remains evidence for its earlier code head only, not this documentation-only commit.
