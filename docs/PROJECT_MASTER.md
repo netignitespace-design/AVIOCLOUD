@@ -2945,3 +2945,53 @@ The temporary rollback to `5c53e7b` restored service while the fix was prepared.
 - `20261126010200_website_builder_native_extensions.sql` and other pending migrations remain unapplied unless separately authorized.
 - Backups remain paused; no backup/restore readiness claim is made.
 - No production SQL, payment/payout, customer email, invitation, secret read, merge or deployment was performed.
+
+
+---
+
+## 40. Readiness audit continuation — function grants and service-only table boundaries (12 December 2026)
+
+### 40.1 Scope and evidence
+
+- Rechecked live Supabase project status and current Security, Performance and Health issue feeds. Project remains `ACTIVE_HEALTHY`; Security and Performance checks completed; Health returned no issues.
+- Read-only catalog query inspected the four SECURITY DEFINER function definitions, pinned search paths and effective `anon`/`authenticated` EXECUTE privileges. No function or grant was changed.
+- Read-only privilege checks covered all eleven RLS-enabled/no-policy tables identified in Section 39. No application rows or secrets were queried.
+- Supabase Edge Function inventory returned zero deployed Edge Functions.
+- Rechecked PR #88: open, draft, unmerged, mergeable; head `0c26921e025f30d017f8d3eff64b7c50adc14fc5`. Changed-file inventory remains scoped to readiness hardening, regression tests and documentation. No merge or deployment performed.
+
+### 40.2 SECURITY DEFINER function review — PARTIAL / NO IMMEDIATE GRANT CHANGE
+
+All four functions deny `anon` execution and permit `authenticated` execution. The inspected bodies are identity-scoped:
+
+- `get_current_affiliate_id()` resolves only the approved, non-archived affiliate row for `auth.uid()`.
+- `get_current_client_id()` resolves only the active client profile for `auth.uid()`.
+- `is_admin()` returns whether the current `auth.uid()` has an active admin row.
+- `commission_payment_is_settled(uuid)` returns a boolean only when the commission belongs to the current affiliate, or the caller is an admin/service role; the payment must be successful.
+
+All four functions are SECURITY DEFINER. Their search paths are pinned, but three use `public, pg_temp`; the commission helper uses `pg_catalog, public, pg_temp`. Table and function references in the inspected bodies are schema-qualified; the Auth identity helper is called as `auth.uid()`. No unqualified application-table reference was observed. These findings reduce obvious search-path and cross-account exposure concerns but do not replace negative role tests. The four Advisor warnings remain open as intentional authenticated-callable privileged helpers pending policy dependency and cross-user tests. Do not revoke EXECUTE blindly because RLS policies may depend on these helpers.
+
+### 40.3 Eleven no-policy tables — DIRECT ACCESS BOUNDARY VERIFIED
+
+Catalog privilege checks returned no direct SELECT/INSERT/UPDATE/DELETE table privileges for either `anon` or `authenticated` on all eleven tables: `api_rate_limits`, `email_delivery_events`, `email_outbox`, `portal_invitations`, `recurring_payment_attempts`, `service_agreements`, `service_payment_authorizations`, `website_assets`, `website_page_revisions`, `website_pages`, and `website_sites`. Their no-policy state is therefore consistent with the intended privileged-server-only access boundary. RLS remains enabled. This check does not assess indirect access through SECURITY DEFINER functions or server API routes; those remain separate controls.
+
+### 40.4 Current advisor and repository status
+
+- Security Advisor still reports one leaked-password-protection warning and four authenticated SECURITY DEFINER warnings. The Free-plan limitation remains accepted; no upgrade attempted.
+- Performance Advisor still reports 23 multiple-permissive-policy findings. No policy consolidation or index removal is justified without workload/query-plan and authorization evidence.
+- Health Advisor returned zero issues.
+- No deployed Supabase Edge Functions were listed; the application currently relies on its server/API and database/cron paths for these workflows.
+- PR #88 remains open, draft and unmerged. The latest recorded successful exact-head CI evidence remains run #48555668587 (TypeScript, regression suite, Website Studio browser smoke tests and production build). This audit did not start a new workflow or claim a fresh local build.
+
+### 40.5 Remaining blockers / next actions
+
+1. Inspect and test Storage bucket/object policies and signed URL issuance for cross-client document access; table privilege checks do not prove object isolation.
+2. Run targeted negative tests for cross-client invoices/projects/documents and cross-affiliate commission/referral/payout visibility, using non-production fixtures or isolated test doubles only.
+3. Review commission reversal/refund and payout eligibility/approval/concurrency paths; no payout lifecycle sign-off yet.
+4. Extend CRM stage/assignment/reschedule/cron-overlap tests and inspect Vercel Hobby scheduled execution boundaries without invoking the operational cron.
+5. Verify Paystack webhook signature/idempotency and Resend webhook/outbox behaviour from code/tests only; do not initiate transactions or send messages.
+6. Keep PR #88 draft and launch status **NOT SIGNED OFF** pending owner review and the existing release gates.
+
+### 40.6 Safety boundary
+
+- No production writes, DDL, migrations, storage changes, provider mutations, payments, payouts, customer emails, invitations, secret reads, backups/restores, merge or deployment were performed.
+- Migration history repair 0001–0013 remains deferred. Backups remain paused. Vercel Hobby and Supabase Free constraints remain unchanged.
