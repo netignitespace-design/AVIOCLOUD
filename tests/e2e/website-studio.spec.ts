@@ -69,7 +69,7 @@ function jsonResponse(route: Route, status: number, payload: unknown) {
   });
 }
 
-async function installWebsiteStudioMocks(page: Page) {
+async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
   const now = Math.floor(Date.now() / 1000);
   const session = {
     access_token: accessToken,
@@ -120,7 +120,7 @@ async function installWebsiteStudioMocks(page: Page) {
     client_id: ids.client,
     name: 'Studio Test Site',
     primary_domain: null,
-    manifest_revision: 0,
+    ...(manifestEnabled ? { manifest_revision: 0 } : {}),
     manifest: undefined,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
@@ -289,7 +289,7 @@ async function installWebsiteStudioMocks(page: Page) {
 
 test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
   test('opens the AVIO-native editor, imports legacy pages, edits inline and saves the native document', async ({ page }) => {
-    const { requests } = await installWebsiteStudioMocks(page);
+    const { requests } = await installWebsiteStudioMocks(page, false);
 
     await page.goto('/portal/website/studio');
     await expect(page.getByText('AVIO Website Studio', { exact: true })).toBeVisible();
