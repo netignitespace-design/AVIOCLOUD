@@ -276,7 +276,21 @@ function contactTemplate(createId: () => string): AvioTemplateSubtree {
   const copy = builder.add('Stack', { direction: 'column', gap: '16px', align: 'start' }, {}, { items: [] }, 'Contact introduction');
   const title = builder.add('Heading', { text: 'Let’s talk about what you need.', level: 'h2', align: 'left' }, { base: { color: '#ffffff', fontSize: 'clamp(30px, 4vw, 46px)' } }, {}, 'Contact heading');
   const body = builder.add('RichText', { content: 'Tell us a little about your project and we will help you work out the next step.' }, { base: { color: '#d5deea', lineHeight: 1.7 } }, {}, 'Contact description');
-  const action = builder.add('Button', { label: 'Send an enquiry', url: 'mailto:hello@example.com', variant: 'secondary' }, {}, {}, 'Contact action');
+  const action = builder.add('ContactForm', {
+    title: 'Send us an enquiry',
+    description: 'Share a few details and the team will follow up with you.',
+    submitLabel: 'Send enquiry',
+    serviceLabel: 'Website enquiry',
+    fields: [
+      { name: 'fullName', label: 'Full name', type: 'text', required: true },
+      { name: 'email', label: 'Email address', type: 'email', required: true },
+      { name: 'phone', label: 'Phone or WhatsApp', type: 'tel', required: true },
+      { name: 'businessName', label: 'Business name', type: 'text', required: false },
+      { name: 'serviceType', label: 'What do you need help with?', type: 'select', required: true, options: ['Website design', 'Hosting', 'Digital services', 'Other'] },
+      { name: 'location', label: 'Your location', type: 'text', required: false },
+      { name: 'message', label: 'Tell us more', type: 'textarea', required: true },
+    ],
+  }, {}, {}, 'Contact enquiry form');
   builder.nodes[rootId].slots.content.push(flex);
   builder.nodes[flex].slots.items.push(copy);
   builder.nodes[copy].slots.items.push(title, body, action);
