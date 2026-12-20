@@ -31,16 +31,21 @@ function clean(value: unknown, max: number): string {
 export function normalizeWebsiteEnquiry(body: unknown): WebsiteEnquiryInput | null {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
   const data = body as Record<string, unknown>;
-  const contactName = clean(data.contactName ?? data.fullName ?? data.name, 160);
-  const email = clean(data.email, 254).toLowerCase();
+  const rawName = data.contactName ?? data.fullName ?? data.name;
+  const rawEmail = data.email;
+  const rawMessage = data.message ?? data.requirements;
+  if (typeof rawName !== 'string' || rawName.trim().length > 160 ||
+      typeof rawEmail !== 'string' || rawEmail.trim().length > 254 ||
+      typeof rawMessage !== 'string' || rawMessage.trim().length > 10000) return null;
+  const contactName = clean(rawName, 160);
+  const email = clean(rawEmail, 254).toLowerCase();
   const phone = clean(data.phone, 40) || null;
   const subject = clean(data.subject ?? data.requestedService ?? 'Website enquiry', 160) || 'Website enquiry';
-  const message = clean(data.message ?? data.requirements, 10000);
+  const message = clean(rawMessage, 10000);
   const sourcePath = clean(data.sourcePath ?? data.sourcePage, 500) || null;
   const idempotencyKey = clean(data.idempotencyKey, 128) || null;
   const honeypot = clean(data.honeypot ?? data.website, 500);
   if (!contactName || !email || !EMAIL_RE.test(email) || !message) return null;
-  if (contactName.length > 160 || email.length > 254 || message.length > 10000) return null;
   if (idempotencyKey && !IDEMPOTENCY_RE.test(idempotencyKey)) return null;
 
   const formData: Record<string, string> = {};
@@ -73,7 +78,7 @@ export async function createTenantWebsiteEnquiry(
   const normalized = normalizeWebsiteEnquiry(input.body);
   if (!normalized) return { ok: false, status: 400, code: 'INVALID_ENQUIRY', error: 'Enter your name, a valid email address and a message.' };
   if (normalized.honeypot) return { ok: false, status: 400, code: 'SPAM_DETECTED', error: 'Submission could not be accepted.' };
-  const host = normalizeWebsiteOrigin(input.origin) || normalizeWebsiteOrigin(input.referer);
+  const host = typeof input.origin === 'string' && input.origin.trim()\n    ? normalizeWebsiteOrigin(input.origin)\n    : normalizeWebsiteOrigin(input.referer);
   if (!host) return { ok: false, status: 403, code: 'UNVERIFIED_ORIGIN', error: 'This website is not authorised to submit enquiries.' };
 
   const domainResult = await supabase.from('website_site_domains')
