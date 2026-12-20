@@ -207,3 +207,13 @@ forms, the implementation must also provide:
 
 The existing `/api/website-enquiries` AVIO marketing funnel remains unchanged
 until the tenant-specific path is implemented and verified end to end.
+
+### 13.1 Tenant enquiry service and portal inbox
+
+The source branch now includes:
+- `server/websiteEnquiryService.ts`: validates submitted name/email/message, bounds optional fields, rejects honeypot submissions, accepts only secure origins, resolves an exact verified + SSL-active domain to its owning published site, derives `site_id` and `client_id` exclusively from database records, and stores the enquiry with a per-site idempotency key.
+- `POST /api/website-builder/enquiries`: public, contact-rate-limited endpoint. It is separate from the AVIO marketing funnel and does not send email.
+- Authenticated `GET /website-builder/sites/:siteId/enquiries` and `PATCH /website-builder/enquiries/:enquiryId/status`: portal endpoints check website ownership before returning or changing customer enquiry data.
+- Website Studio includes an enquiry panel to list submissions and manage statuses.
+
+Important release boundary: the public endpoint and inbox are storage/API groundwork, not yet the complete customer-facing form flow. The current published contact-form renderer still points to the AVIO marketing funnel. Do not switch customer forms to the new endpoint until the renderer can produce a safe AVIO-hosted form action, the endpoint can return a friendly HTML confirmation/error response for native form posts, and preview/published exports are tested across real custom domains. No email notification is sent; that needs an outbox design and explicit rollout approval. The migration remains unapplied.
