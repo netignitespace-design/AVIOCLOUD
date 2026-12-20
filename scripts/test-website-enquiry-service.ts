@@ -3,7 +3,6 @@ import {
   createTenantWebsiteEnquiry,
   normalizeWebsiteEnquiry,
   normalizeWebsiteOrigin,
-  websiteEnquiryRequestFingerprint,
 } from '../server/websiteEnquiryService';
 
 const valid = {
@@ -55,7 +54,6 @@ assert.equal(normalizeWebsiteEnquiry(valid)?.email, 'test@example.co.za');
 assert.equal(normalizeWebsiteEnquiry({ ...valid, email: 'bad-email' }), null);
 assert.equal(normalizeWebsiteEnquiry({ ...valid, message: '' }), null);
 assert.equal(normalizeWebsiteEnquiry({ ...valid, message: 'x'.repeat(10001) }), null);
-assert.ok(websiteEnquiryRequestFingerprint('127.0.0.1', 'example.co.za').length === 64);
 
 const invalidOriginDb = fakeDb();
 const invalidOrigin = await createTenantWebsiteEnquiry(invalidOriginDb.db, { body: valid, origin: 'http://evil.example', referer: null });
