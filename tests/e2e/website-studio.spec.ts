@@ -119,7 +119,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
     createdAt: new Date().toISOString(),
   };
 
-  let site = {
+  let site: any = {
     id: ids.site,
     client_id: ids.client,
     name: 'Studio Test Site',
@@ -209,7 +209,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
       return jsonResponse(route, 201, { success: true, page: clone(created) });
     }
 
-    const homepageMatch = path.match(/^\\/website-builder\\/pages\\/([0-9a-f-]+)\\/homepage$/i);
+    const homepageMatch = path.match(/^\/website-builder\/pages\/([0-9a-f-]+)\/homepage$/i);
     if (homepageMatch && method === 'POST') {
       pages = pages.map((item) => ({ ...item, is_homepage: item.id === homepageMatch[1] }));
       const selected = pages.find((item) => item.id === homepageMatch[1]);
