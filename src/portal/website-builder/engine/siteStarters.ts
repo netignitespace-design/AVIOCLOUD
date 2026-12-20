@@ -60,7 +60,7 @@ export const AVIO_SITE_STARTERS: readonly AvioSiteStarter[] = [
       { title: 'Home', slug: 'home', sections: ['section-hero-split', 'section-features-three', 'section-stats', 'section-cta'] },
       { title: 'About', slug: 'about', sections: ['section-split-content', 'section-testimonials'] },
       { title: 'Services', slug: 'services', sections: ['section-hero-centred', 'section-features-four', 'section-faq'] },
-      { title: 'Contact', slug: 'contact', sections: ['section-contact', 'section-faq'] },
+      { title: 'Contact', slug: 'contact', sections: ['section-contact-property', 'section-faq'] },
     ],
   },
 ];
