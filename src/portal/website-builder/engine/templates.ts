@@ -313,6 +313,19 @@ function contactTemplate(createId: () => string, fields: ContactFormField[] = de
   return { rootId, nodes: builder.nodes };
 }
 
+function professionalContactTemplate(createId: () => string): AvioTemplateSubtree {
+  return contactTemplate(createId, [
+    { name: 'fullName', label: 'Full name', type: 'text', required: true },
+    { name: 'email', label: 'Work email', type: 'email', required: true },
+    { name: 'phone', label: 'Phone or WhatsApp', type: 'tel', required: true },
+    { name: 'businessName', label: 'Business name', type: 'text', required: true },
+    { name: 'serviceType', label: 'Service required', type: 'select', required: true, options: ['Consulting', 'Professional services', 'Technology', 'Operations support', 'Other'] },
+    { name: 'teamSize', label: 'Team size', type: 'select', required: false, options: ['Just me', '2–10', '11–50', '51–200', '200+'] },
+    { name: 'timeline', label: 'When do you need help?', type: 'select', required: false, options: ['Immediately', 'Within 30 days', 'Within 3 months', 'Just researching'] },
+    { name: 'message', label: 'Project details', type: 'textarea', required: true },
+  ]);
+}
+
 function propertyContactTemplate(createId: () => string): AvioTemplateSubtree {
   return contactTemplate(createId, [
     { name: 'fullName', label: 'Full name', type: 'text', required: true },
@@ -366,6 +379,7 @@ const sectionTemplates: AvioTemplateDefinition[] = [
   { id: 'section-cta', name: 'Call to action band', category: 'section', description: 'A strong closing message with one next step.', create: (id) => sectionTemplate(id, { title: 'Ready to take the next step?', body: 'Start a conversation and find the right way forward.', buttonLabel: 'Contact us', align: 'center', background: '#eaf0f6' }) },
   { id: 'section-contact', name: 'Contact details', category: 'section', description: 'A contact introduction with practical details.', create: contactTemplate },
   { id: 'section-contact-property', name: 'Property enquiry form', category: 'section', description: 'A property enquiry form with property type, unit count, location and service fields.', create: propertyContactTemplate },
+  { id: 'section-contact-professional', name: 'Professional services enquiry form', category: 'section', description: 'A business enquiry form with service, team size and project timeline fields.', create: professionalContactTemplate },
 ];
 
 export const avioTemplateLibrary: readonly AvioTemplateDefinition[] = [
