@@ -222,7 +222,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       return <a {...common} className={`avio-native-button avio-native-button--${variant}`} href={href}>{label}</a>;
     }
     case 'ContactForm': {
-      const endpoint = safeUrl(node.props.endpoint) || 'https://aviocloud.space/api/website-enquiries';
+      const endpoint = safeUrl(node.props.endpoint) || 'https://aviocloud.space/api/website-builder/enquiries';
       const fields = (Array.isArray(node.props.fields) ? node.props.fields : [])
         .filter((field) => Boolean(field) && typeof field === 'object' && !Array.isArray(field)) as unknown as Array<Record<string, unknown>>;
       const title = stringProp(node, 'title', 'Tell us about your project');
@@ -235,7 +235,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
           {description && <p>{description}</p>}
           <form action={endpoint} method="POST" acceptCharset="UTF-8">
             <input type="hidden" name="requestedService" value={serviceLabel} />
-            <input type="hidden" name="sourcePage" value="AVIO Website Studio" />
+            <input type="hidden" name="sourcePage" value={stringProp(node, "sourcePage")} />
             <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="avio-native-contact-form__honeypot" />
             {fields.map((field, index) => {
               const name = typeof field.name === 'string' ? field.name : 'field' + index;
