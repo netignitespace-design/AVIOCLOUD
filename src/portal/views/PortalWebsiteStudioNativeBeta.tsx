@@ -388,10 +388,11 @@ export function PortalWebsiteStudioNativeBeta() {
         savedPages.push(saved.page);
       }
 
-      starterResult.manifest.pageOrder = [
+      const finalPageOrder = [
         ...savedPages.map((item) => item.id),
         ...pages.map((item) => item.id).filter((id) => !savedPages.some((item) => item.id === id)),
       ];
+      starterResult.manifest.pageOrder = finalPageOrder;
       const manifestSaved = await websiteBuilderRequest<{ site: SiteRecord }>('/website-builder/sites/' + site.id + '/manifest', {
         method: 'PUT',
         body: JSON.stringify({
@@ -404,6 +405,10 @@ export function PortalWebsiteStudioNativeBeta() {
       const homepageResult = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + home.id + '/homepage', {
         method: 'POST',
         body: JSON.stringify({}),
+      });
+      await websiteBuilderRequest<{ pages: PageRecord[] }>('/website-builder/sites/' + site.id + '/pages/reorder', {
+        method: 'POST',
+        body: JSON.stringify({ pageIds: finalPageOrder }),
       });
       const finalPages = [
         ...pages.map((item) => ({ ...item, is_homepage: false })),
