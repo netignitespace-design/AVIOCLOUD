@@ -19,15 +19,15 @@
 
 ## Validation status
 
-The latest exact-head workflow is associated with commit `38692db9994a1b7e2c83a67c64ab24ecb1332f86`.
+The latest exact-head workflow is associated with commit `d57e9422d30ec1b414d6aa5d30a44bd8e3502031`.
 
 - TypeScript validation: passed.
 - Regression tests: passed.
-- Browser smoke tests: running at the last check.
-- Production build: pending behind browser tests.
+- Browser smoke tests: passed, including the complete multi-page site-starter workflow in the authenticated Website Studio workspace.
+- Production build: passed.
 - Encrypted-backup workflow PR validation: passed. The PR validation job checks backup scripts and workflow syntax only; it does not export or restore production data.
 
-Do not mark the candidate release-ready until all four CI gates pass on the same exact head.
+All four CI gates passed on this exact head. The candidate remains a draft because production schema, Storage, publishing runtime credentials, provider orchestration, and customer acceptance are still outstanding.
 
 ## Website Studio dependencies not installed in production
 
@@ -61,8 +61,7 @@ The migration file is present in the repository for review. Do not apply it to p
 
 ## Next engineering steps
 
-1. Complete the latest exact-head CI run and fix any remaining failures.
-2. Finish the Studio's end-to-end starter, media, global settings, and preview acceptance tests.
-3. Wire the internal GitHub → Cloudflare publishing lifecycle with immutable releases and rollback, guarded by runtime configuration and explicit publish actions.
-4. Add custom-domain verification and SSL lifecycle only after the provider integration is fully tested.
-5. Prepare a separate production schema/Storage change plan and a preview release plan for owner review.
+1. Extend the Studio's end-to-end acceptance coverage for media upload, persistent global settings, and preview generation.
+2. Wire the internal GitHub → Cloudflare publishing lifecycle with immutable releases and rollback, guarded by runtime configuration and explicit publish actions.
+3. Add custom-domain verification and SSL lifecycle only after the provider integration is fully tested.
+4. Prepare a separate production schema/Storage change plan and a preview release plan for owner review.
