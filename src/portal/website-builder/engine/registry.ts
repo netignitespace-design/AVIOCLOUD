@@ -215,7 +215,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
         description: isString,
         submitLabel: isString,
         serviceLabel: isString,
-        endpoint: isSafeUrl,
+        endpoint: (value) => value === 'https://aviocloud.space/api/website-enquiries' || value === '/api/website-enquiries',
       })(props);
       const allowedTypes = ['text', 'email', 'tel', 'number', 'textarea', 'select'];
       if (!Array.isArray(props.fields) || props.fields.length < 3 || props.fields.length > 16) {
@@ -228,8 +228,8 @@ export const avioComponentRegistry: AvioComponentRegistry = {
             continue;
           }
           const item = field as Record<string, unknown>;
-          if (typeof item.name !== 'string' || !/^[a-z][a-zA-Z0-9_]{0,39}$/.test(item.name) || names.has(item.name)) {
-            issues.push('Contact form field names must be unique safe identifiers.');
+          if (typeof item.name !== 'string' || !/^[a-z][a-zA-Z0-9_]{0,39}$/.test(item.name) || names.has(item.name) || ['website', 'honeypot', 'requestedService', 'sourcePage'].includes(String(item.name))) {
+            issues.push('Contact form field names must be unique safe identifiers and cannot use reserved submission fields.');
           } else names.add(item.name);
           if (typeof item.label !== 'string' || !item.label.trim() || item.label.length > 80) issues.push('Contact form field labels must be between 1 and 80 characters.');
           if (typeof item.type !== 'string' || !allowedTypes.includes(item.type)) issues.push('Contact form field types must be supported.');
