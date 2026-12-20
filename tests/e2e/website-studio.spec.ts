@@ -7,6 +7,10 @@ const ids = {
   home: '11111111-1111-4111-8111-111111111111',
   about: '22222222-2222-4222-8222-222222222222',
   contact: '66666666-6666-4666-8666-666666666666',
+  starterHome: '77777777-7777-4777-8777-777777777777',
+  starterAbout: '88888888-8888-4888-8888-888888888888',
+  starterServices: '99999999-9999-4999-8999-999999999999',
+  starterContact: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 };
 
 const accessToken = [
@@ -143,6 +147,8 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
     makePage(ids.home, 'Home', 'home', homeData, true),
     makePage(ids.about, 'About', 'about', aboutData),
   ];
+  const createdPageIds = [ids.contact, ids.starterHome, ids.starterAbout, ids.starterServices, ids.starterContact];
+  let createdPageCount = 0;
   let revisions: Array<{ id: string; page_id: string; revision: number; data: any; change_note: string; created_at: string }> = [
     {
       id: '77777777-7777-4777-8777-777777777777',
@@ -188,7 +194,8 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
     }
 
     if (path === '/website-builder/sites/' + ids.site + '/pages' && method === 'POST') {
-      const created = makePage(ids.contact, body.title, body.slug, body.data);
+      const createdId = createdPageIds[createdPageCount++] ?? ids.starterContact;
+      const created = makePage(createdId, body.title, body.slug, body.data);
       created.sort_order = body.sortOrder === undefined ? pages.length : body.sortOrder;
       pages = [...pages, created];
       revisions.push({
@@ -200,6 +207,26 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
         created_at: new Date().toISOString(),
       });
       return jsonResponse(route, 201, { success: true, page: clone(created) });
+    }
+
+    const homepageMatch = path.match(/^\\/website-builder\\/pages\\/([0-9a-f-]+)\\/homepage$/i);
+    if (homepageMatch && method === 'POST') {
+      pages = pages.map((item) => ({ ...item, is_homepage: item.id === homepageMatch[1] }));
+      const selected = pages.find((item) => item.id === homepageMatch[1]);
+      return selected
+        ? jsonResponse(route, 200, { success: true, page: clone(selected) })
+        : jsonResponse(route, 404, { success: false, error: 'Page not found' });
+    }
+
+    if (path === '/website-builder/sites/' + ids.site + '/pages/reorder' && method === 'POST') {
+      const orderedIds = Array.isArray(body.pageIds) ? body.pageIds as string[] : [];
+      pages = orderedIds
+        .map((id, index) => {
+          const found = pages.find((item) => item.id === id);
+          return found ? { ...found, sort_order: index } : null;
+        })
+        .filter((item): item is NonNullable<typeof item> => item !== null);
+      return jsonResponse(route, 200, { success: true, pages: clone(pages) });
     }
 
     const pageMatch = path.match(/^\/website-builder\/pages\/([0-9a-f-]+)$/i);
@@ -284,7 +311,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
     return route.continue();
   });
 
-  return { requests, forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; } };
+  return { requests, getSite: () => clone(site), getPages: () => clone(pages), forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; } };
 }
 
 test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
@@ -514,4 +541,28 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Design' }).click();
   await expect(page.getByText('Brand colours')).toBeVisible();
   await expect(page.getByText('Typography')).toBeVisible();
+});
+
+test('builds a complete multi-page native website from a starter pack', async ({ page }) => {
+  const { requests, getSite, getPages } = await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  await expect(page.locator('.avio-native-editor')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Templates', exact: true }).click();
+  await expect(page.getByText('Complete website starters')).toBeVisible();
+  page.once('dialog', (dialog) => { void dialog.accept(); });
+  await page.getByRole('button', { name: 'Build site' }).first().click();
+
+  await expect.poll(() => getPages().length).toBe(6);
+  await expect.poll(() => requests.filter((item) => item.method === 'POST' && item.path === '/website-builder/sites/' + ids.site + '/pages').length).toBe(4);
+  await expect.poll(() => requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.site + '/manifest').length).toBe(1);
+  await expect.poll(() => requests.filter((item) => item.method === 'POST' && item.path === '/website-builder/sites/' + ids.site + '/pages/reorder').length).toBe(1);
+  await expect.poll(() => requests.filter((item) => item.method === 'POST' && item.path === '/website-builder/pages/' + ids.starterHome + '/homepage').length).toBe(1);
+
+  const createdPages = getPages().slice(0, 4);
+  expect(createdPages.map((item) => item.title)).toEqual(['Home', 'About', 'Services', 'Contact']);
+  expect(getPages().filter((item) => item.is_homepage).map((item) => item.id)).toEqual([ids.starterHome]);
+  expect(createdPages.every((item) => item.draft_data && typeof item.draft_data === 'object' && 'schemaVersion' in item.draft_data)).toBeTruthy();
+  expect(getSite().manifest.globalParts.header?.enabled).toBe(true);
+  expect(getSite().manifest.globalParts.footer?.enabled).toBe(true);
 });
