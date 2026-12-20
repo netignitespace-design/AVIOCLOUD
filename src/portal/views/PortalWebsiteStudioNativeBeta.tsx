@@ -5,7 +5,7 @@ import { PortalLoadingScreen } from '../../components/portal-ui';
 import { supabase } from '../../lib/supabase';
 import { AvioNativeEditor, type AvioNativeRevisionOption } from '../website-builder/engine/AvioNativeEditor';
 import { createEmptyAvioSiteManifest, validateAvioSiteManifest } from '../website-builder/engine/site';
-import { createAvioSiteStarter } from '../website-builder/engine/siteStarters';
+import { createAvioSiteStarter, AVIO_SITE_STARTERS } from '../website-builder/engine/siteStarters';
 import { validateAvioPageDocument } from '../website-builder/engine/document';
 import { validateAvioAssetFile } from '../website-builder/engine/assets';
 import { importLegacyWebsitePage } from '../website-builder/engine/legacyImport';
