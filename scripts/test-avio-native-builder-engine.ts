@@ -488,6 +488,14 @@ for (const template of getAvioTemplates()) {
 assert.equal(validateAvioPageDocument(templateDocument).valid, true);
 assert.equal(templateDocument.nodes[templateDocument.rootNodeId].slots.content.length, getAvioTemplates().length);
 
+const navigationTemplate = createAvioTemplateSubtree('header-clean-split', () => 'navigation-check-' + (++templateId));
+const navigationProps = navigationTemplate.nodes[navigationTemplate.rootId].props as Record<string, any>;
+assert.deepEqual(navigationProps.links.map((link: { url: string }) => link.url), ['/', '/services', '/about', '/contact']);
+assert.equal(navigationProps.buttonUrl, '/contact');
+const footerTemplate = createAvioTemplateSubtree('footer-columns', () => 'footer-check-' + (++templateId));
+const footerProps = footerTemplate.nodes[footerTemplate.rootId].props as Record<string, any>;
+assert.ok(footerProps.links.some((link: { label: string; url: string }) => link.label === 'Contact' && link.url === '/contact'));
+
 console.log('AVIO native header footer and section template checks passed.');
 
 
