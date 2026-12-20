@@ -54,12 +54,18 @@ assert.equal(normalizeWebsiteOrigin('https://example.co.za:8443'), null);
 assert.equal(normalizeWebsiteEnquiry(valid)?.email, 'test@example.co.za');
 assert.equal(normalizeWebsiteEnquiry({ ...valid, email: 'bad-email' }), null);
 assert.equal(normalizeWebsiteEnquiry({ ...valid, message: '' }), null);
+assert.equal(normalizeWebsiteEnquiry({ ...valid, message: 'x'.repeat(10001) }), null);
 assert.ok(websiteEnquiryRequestFingerprint('127.0.0.1', 'example.co.za').length === 64);
 
 const invalidOriginDb = fakeDb();
 const invalidOrigin = await createTenantWebsiteEnquiry(invalidOriginDb.db, { body: valid, origin: 'http://evil.example', referer: null });
 assert.equal(invalidOrigin.ok, false);
 assert.equal(invalidOriginDb.calls.length, 0, 'Untrusted origins must be rejected before database lookup.');
+
+const invalidOriginWithRefererDb = fakeDb();
+const invalidOriginWithReferer = await createTenantWebsiteEnquiry(invalidOriginWithRefererDb.db, { body: valid, origin: 'http://evil.example', referer: 'https://www.example.co.za/contact' });
+assert.equal(invalidOriginWithReferer.ok, false, 'An invalid Origin must not be bypassed by a Referer fallback.');
+assert.equal(invalidOriginWithRefererDb.calls.length, 0);
 
 const spamDb = fakeDb();
 const spam = await createTenantWebsiteEnquiry(spamDb.db, { body: { ...valid, website: 'bot-filled' }, origin: 'https://www.example.co.za', referer: null });
