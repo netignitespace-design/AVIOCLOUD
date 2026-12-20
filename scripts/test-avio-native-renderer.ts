@@ -101,8 +101,9 @@ gridOverride.styles = { mobile: { gridTemplateColumns: 'repeat(2,minmax(0,1fr))'
 const progressNode = node('Progress', 'progress-1', { label: 'Completion', value: 75, color: '#2563eb' });
 const videoNode = node('VideoEmbed', 'video-1', { title: 'Demo video', url: 'https://www.youtube.com/embed/dQw4w9WgXcQ' });
 const mapNode = node('MapEmbed', 'map-1', { title: 'Office map', embedUrl: 'https://www.google.com/maps?q=Cape+Town&output=embed', height: 320 });
+const contactFormNode = node('ContactForm', 'contact-form-1', { serviceLabel: 'Property management enquiry' });
 const paritySection = node('Section', 'parity-section', { background: '#ffffff', contentWidth: '1200px' });
-paritySection.slots.content = ['grid-auto', 'grid-override', 'progress-1', 'video-1', 'map-1'];
+paritySection.slots.content = ['grid-auto', 'grid-override', 'progress-1', 'video-1', 'map-1', 'contact-form-1'];
 const parityDoc = {
   ...createEmptyAvioPageDocument('parity-page', id),
   settings: { title: 'Parity', linkColor: '#c2410c', noIndex: true },
@@ -116,12 +117,15 @@ parityDoc.nodes = {
   'progress-1': progressNode,
   'video-1': videoNode,
   'map-1': mapNode,
+  'contact-form-1': contactFormNode,
 };
 const parityMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: parityDoc }));
 assert.ok(parityMarkup.includes('--avio-color-link:#c2410c'), 'Document linkColor must bind to --avio-color-link.');
 assert.ok(parityMarkup.includes('avio-native-progress__value'), 'Progress value bar must emit .avio-native-progress__value.');
 assert.ok(parityMarkup.includes('avio-native-embed avio-native-embed--video avio-native-video'), 'VideoEmbed must emit embed + video classes.');
 assert.ok(parityMarkup.includes('avio-native-embed avio-native-embed--map avio-native-map'), 'MapEmbed must emit embed + map classes.');
+assert.ok(parityMarkup.includes('action="https://aviocloud.space/api/website-enquiries"'), 'Published website enquiry forms must use the AVIO lead endpoint.');
+assert.ok(parityMarkup.includes('name="fullName"') && parityMarkup.includes('name="email"') && parityMarkup.includes('name="phone"'), 'Contact forms must include required lead identity fields.');
 assert.ok(parityMarkup.includes('.avio-native-grid:not([data-avio-mobile-grid="true"]){grid-template-columns:minmax(0,1fr)!important'), 'Published styles must include mobile grid collapse fallback.');
 assert.ok(!parityMarkup.includes('data-avio-node-id="grid-auto" data-avio-mobile-grid="true"'));
 assert.ok(parityMarkup.includes('data-avio-mobile-grid="true"'), 'Explicit mobile gridTemplateColumns must opt out of auto collapse.');
