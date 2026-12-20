@@ -551,6 +551,8 @@ test('builds a complete multi-page native website from a starter pack', async ({
   await page.getByRole('button', { name: 'Templates', exact: true }).click();
   await expect(page.getByText('Complete website starters')).toBeVisible();
   const buildSiteButton = page.getByRole('button', { name: 'Build site' }).first();
+  const disabledReason = await buildSiteButton.getAttribute('title');
+  expect(disabledReason, 'Site starter action is disabled: ' + (disabledReason || 'no reason supplied')).toBeFalsy();
   await expect(buildSiteButton).toBeEnabled();
   page.once('dialog', (dialog) => { void dialog.accept(); });
   await buildSiteButton.click({ timeout: 5_000 });
