@@ -192,13 +192,13 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     version: 1,
     label: 'Contact form',
     category: 'content',
-    description: 'A lead form that sends enquiries to the AVIO contact pipeline.',
+    description: 'A contact form that routes enquiries to this website owner’s private portal inbox.',
     defaultProps: {
       title: 'Tell us about your project',
       description: 'Complete the form and our team will get back to you.',
       submitLabel: 'Send enquiry',
       serviceLabel: 'Website enquiry',
-      endpoint: 'https://aviocloud.space/api/website-enquiries',
+      endpoint: 'https://aviocloud.space/api/website-builder/enquiries',
       fields: [
         { name: 'fullName', label: 'Full name', type: 'text', required: true },
         { name: 'email', label: 'Email address', type: 'email', required: true },
@@ -215,7 +215,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
         description: isString,
         submitLabel: isString,
         serviceLabel: isString,
-        endpoint: (value) => value === 'https://aviocloud.space/api/website-enquiries' || value === '/api/website-enquiries',
+        endpoint: (value) => value === 'https://aviocloud.space/api/website-enquiries' || value === '/api/website-enquiries' || value === 'https://aviocloud.space/api/website-builder/enquiries' || value === '/api/website-builder/enquiries',
       })(props);
       const allowedTypes = ['text', 'email', 'tel', 'number', 'textarea', 'select'];
       if (!Array.isArray(props.fields) || props.fields.length < 3 || props.fields.length > 16) {
