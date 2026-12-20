@@ -7,7 +7,7 @@ import { getSupabaseAdmin, getSupabaseClient, isSupabaseConfigured, isSupabasePr
 import { listPublicServicePackagesFromSupabase } from './packagesService.js';
 import { getPublicTaxSettingsFromSupabase } from './companySettingsService.js';
 import { contactLimiter, designLimiter, managementLimiter, affiliateTrackingLimiter, checkoutResumeLimiter } from './rateLimiter.js';
-import { createTenantWebsiteEnquiry, websiteEnquiryRequestFingerprint } from './websiteEnquiryService.js';
+import { createTenantWebsiteEnquiry } from './websiteEnquiryService.js';
 import {
   recordAffiliateReferralInSupabase,
   resolveAffiliateClickAttributionInSupabase,
