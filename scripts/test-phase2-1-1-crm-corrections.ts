@@ -766,8 +766,10 @@ async function runTests() {
       }),
     });
     const httpLeadBody = await httpLeadRes.text();
-    assert.match(httpLeadRes.headers.get('content-type') || '', /application\\/json/i,
-      'Public website enquiry route must return JSON for API submissions; received: ' + httpLeadBody.slice(0, 240));
+    assert(
+      (httpLeadRes.headers.get('content-type') || '').includes('application/json'),
+      'Public website enquiry route must return JSON for API submissions; received: ' + httpLeadBody.slice(0, 240)
+    );
     const httpLeadData = JSON.parse(httpLeadBody);
     const httpLeadId = httpLeadData.leadId;
 
