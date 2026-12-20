@@ -7,6 +7,7 @@ import { getSupabaseAdmin, getSupabaseClient, isSupabaseConfigured, isSupabasePr
 import { listPublicServicePackagesFromSupabase } from './packagesService.js';
 import { getPublicTaxSettingsFromSupabase } from './companySettingsService.js';
 import { contactLimiter, designLimiter, managementLimiter, affiliateTrackingLimiter, checkoutResumeLimiter } from './rateLimiter.js';
+import { createTenantWebsiteEnquiry, websiteEnquiryRequestFingerprint } from './websiteEnquiryService.js';
 import {
   recordAffiliateReferralInSupabase,
   resolveAffiliateClickAttributionInSupabase,
@@ -1831,6 +1832,36 @@ export function createExpressApp() {
   // and settles atomically before activating managed services.
   app.post('/api/services/charge-token', managementLimiter, (req, res) => {
     return handleServiceChargeTokenRequest(req, res);
+  });
+
+  // Tenant-aware customer website enquiries. This is deliberately separate
+  // from AVIO's own marketing funnel at /api/website-enquiries.
+  app.post('/api/website-builder/enquiries', contactLimiter, async (req: any, res) => {
+    try {
+      const supabase = getSupabaseAdmin();
+      if (!supabase || !isSupabasePrivilegedConfigured()) {
+        return res.status(503).json({ success: false, code: 'DATABASE_UNAVAILABLE', error: 'Enquiry service is temporarily unavailable.' });
+      }
+      const origin = req.get('origin');
+      const referer = req.get('referer');
+      const result = await createTenantWebsiteEnquiry(supabase, {
+        body: req.body,
+        origin,
+        referer,
+      });
+      if (!result.ok) {
+        return res.status(result.status).json({ success: false, code: result.code, error: result.error });
+      }
+      return res.status(201).json({
+        success: true,
+        enquiryId: result.enquiryId,
+        duplicate: result.duplicate,
+        message: 'Thank you. Your enquiry has been received.',
+      });
+    } catch (error: any) {
+      console.error('[WebsiteEnquiry] Submission failed:', error?.message || error);
+      return res.status(500).json({ success: false, code: 'ENQUIRY_SAVE_FAILED', error: 'We could not submit your enquiry. Please try again later.' });
+    }
   });
 
   // API Route: POST /api/management-leads: Public 3-Step Management Funnel Endpoint
