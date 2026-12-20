@@ -198,6 +198,56 @@ async function run() {
     assert.equal(fetchCalls, beforeDuplicate);
     console.log('[PASS] Duplicate idempotent enqueue does not bypass the existing retry schedule.');
 
+    // Simulate a provider call that outlives its processing lease. A recovery
+    // worker reclaims the row while the original request is still in flight.
+    const originalWorkerFetch = globalThis.fetch;
+    let signalFetchStarted!: () => void;
+    let finishProviderRequest!: (response: Response) => void;
+    const providerStarted = new Promise<void>((resolve) => { signalFetchStarted = resolve; });
+    const providerResponse = new Promise<Response>((resolve) => { finishProviderRequest = resolve; });
+    globalThis.fetch = (async () => {
+      signalFetchStarted();
+      return providerResponse;
+    }) as typeof fetch;
+    const leaseSupabase = createMockSupabase({
+      email_outbox: [{
+        id: 'outbox-lease-fence',
+        idempotency_key: 'lease-fence-key',
+        recipient_email: 'test@example.com',
+        recipient_name: null,
+        subject: 'Lease fencing test',
+        html_body: '<p>Test</p>',
+        text_body: null,
+        email_type: 'general_notification',
+        status: 'pending',
+        attempts: 0,
+        max_attempts: 5,
+        next_attempt_at: due,
+        updated_at: due,
+        metadata: {},
+      }],
+      email_delivery_events: [],
+    });
+    const staleWorker = deliverQueuedEmail(leaseSupabase, 'outbox-lease-fence');
+    await providerStarted;
+    const reclaimedAt = new Date(Date.now() + 1_000).toISOString();
+    Object.assign(leaseSupabase.tables.email_outbox[0], {
+      status: 'processing',
+      updated_at: reclaimedAt,
+      attempts: 2,
+    });
+    finishProviderRequest(new Response(JSON.stringify({ id: 'stale-worker-message' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }));
+    const staleWorkerResult = await staleWorker;
+    assert.equal(staleWorkerResult, false);
+    assert.equal(leaseSupabase.tables.email_outbox[0].status, 'processing');
+    assert.equal(leaseSupabase.tables.email_outbox[0].updated_at, reclaimedAt);
+    assert.equal(leaseSupabase.tables.email_outbox[0].provider_message_id, undefined);
+    globalThis.fetch = originalWorkerFetch;
+    console.log('[PASS] A stale email worker cannot overwrite a row reclaimed by a newer worker.');
+
   } finally {
     globalThis.fetch = originalFetch;
     if (originalApiKey === undefined) delete process.env.RESEND_API_KEY;
