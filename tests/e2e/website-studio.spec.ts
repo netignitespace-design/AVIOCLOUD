@@ -115,11 +115,13 @@ async function installWebsiteStudioMocks(page: Page) {
     createdAt: new Date().toISOString(),
   };
 
-  const site = {
+  let site = {
     id: ids.site,
     client_id: ids.client,
     name: 'Studio Test Site',
     primary_domain: null,
+    manifest_revision: 0,
+    manifest: undefined,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   };
@@ -251,7 +253,13 @@ async function installWebsiteStudioMocks(page: Page) {
     }
 
     if (path === '/website-builder/sites/' + ids.site + '/manifest' && method === 'PUT') {
-      return jsonResponse(route, 503, { success: false, error: 'Site manifest storage is not installed.' });
+      site = {
+        ...site,
+        manifest: clone(body.manifest),
+        manifest_revision: (site.manifest_revision ?? 0) + 1,
+        updated_at: new Date().toISOString(),
+      };
+      return jsonResponse(route, 200, { success: true, site: clone(site) });
     }
 
     const restoreMatch = path.match(/^\/website-builder\/pages\/([0-9a-f-]+)\/restore\/(\d+)$/i);
