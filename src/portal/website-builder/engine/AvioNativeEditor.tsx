@@ -7,6 +7,7 @@ import { getAvioComponent } from './registry';
 import { AvioSiteRenderer } from './AvioSiteRenderer';
 import { AvioPageRenderer } from './AvioPageRenderer';
 import { createAvioTemplateSubtree, getAvioTemplates, type AvioTemplateCategory } from './templates';
+import { AVIO_SITE_STARTERS } from './siteStarters';
 import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validateAvioSiteManifest } from './site';
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from './document';
 import type { AvioAsset, AvioNode, AvioPageDocument, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
@@ -42,6 +43,7 @@ export type AvioNativeEditorProps = {
   onLoadPreviewPage?: (pageId: string) => Promise<AvioPageDocument | null>;
   onSelectPage?: (pageId: string) => void;
   onCreatePage?: (title: string) => void | Promise<void>;
+  onApplySiteStarter?: (starterId: string) => void | Promise<void>;
   onDeletePage?: (pageId: string) => void | Promise<void>;
   onRenamePage?: (pageId: string, title: string, slug: string) => void | Promise<void>;
   onDuplicatePage?: (pageId: string) => void | Promise<void>;
@@ -160,6 +162,7 @@ export function AvioNativeEditor({
   onLoadPreviewPage,
   onSelectPage,
   onCreatePage,
+  onApplySiteStarter,
   onDeletePage,
   onRenamePage,
   onDuplicatePage,
@@ -1372,6 +1375,18 @@ export function AvioNativeEditor({
                 <>
 
                 <p className="avio-native-panel-copy">Start with a professionally composed layout, then customise every element on the canvas.</p>
+                <section className="avio-native-site-starters" aria-label="Complete website starters">
+                  <div className="avio-native-site-starters__heading">
+                    <strong>Complete website starters</strong>
+                    <span>Four connected pages, global navigation and footer.</span>
+                  </div>
+                  {AVIO_SITE_STARTERS.map((starter) => (
+                    <article key={starter.id} className="avio-native-template-card avio-native-site-starter-card">
+                      <div className="avio-native-template-card__copy"><strong>{starter.name}</strong><p>{starter.description}</p></div>
+                      <button type="button" disabled={!onApplySiteStarter} onClick={() => void onApplySiteStarter?.(starter.id)}>Build site</button>
+                    </article>
+                  ))}
+                </section>
                 <div className="avio-native-template-tabs">
                   {(['section', 'header', 'footer'] as const).map((category) => <button key={category} type="button" className={templateCategory === category ? 'is-active' : ''} onClick={() => setTemplateCategory(category)}>{category === 'section' ? 'Sections' : category === 'header' ? 'Headers' : 'Footers'}</button>)}
                 </div>
