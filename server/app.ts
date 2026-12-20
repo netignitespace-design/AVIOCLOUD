@@ -1258,6 +1258,8 @@ export function createExpressApp() {
       },
     })
   );
+  // Published AVIO enquiry forms submit native URL-encoded HTML form data.
+  app.use(express.urlencoded({ extended: false, limit: '20kb' }));
 
   // Mount portalRouter and Paystack routes (includes /api/payments/webhook/paystack & /standard)
   app.use('/api/portal', portalRouter);
@@ -1832,6 +1834,40 @@ export function createExpressApp() {
   });
 
   // API Route: POST /api/management-leads: Public 3-Step Management Funnel Endpoint
+  // Native HTML forms from customer websites submit here. The request is
+  // normalised into the existing authoritative management-lead pipeline.
+  app.post('/api/website-enquiries', (req: any, _res, next) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const reserved = new Set([
+      'fullName', 'email', 'phone', 'businessName', 'requestedService',
+      'websiteUrl', 'preferredContactMethod', 'sourcePage', 'honeypot',
+      'website', 'requirements',
+    ]);
+    const additionalDetails = Object.entries(body)
+      .filter(([key, value]) => !reserved.has(key) && typeof value === 'string' && String(value).trim())
+      .map(([key, value]) => key.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase()) + ': ' + String(value).trim())
+      .join('\n');
+    const requirements = [typeof body.requirements === 'string' ? body.requirements.trim() : '', additionalDetails]
+      .filter(Boolean)
+      .join('\n\n');
+    req.body = {
+      fullName: body.fullName,
+      email: body.email,
+      phone: body.phone,
+      businessName: body.businessName,
+      requestedService: typeof body.requestedService === 'string' && body.requestedService.trim()
+        ? body.requestedService.trim()
+        : 'Website enquiry',
+      websiteUrl: body.websiteUrl,
+      preferredContactMethod: body.preferredContactMethod || 'Email',
+      sourcePage: typeof body.sourcePage === 'string' ? body.sourcePage.slice(0, 160) : 'AVIO Website Studio',
+      requirements,
+      honeypot: body.honeypot || body.website,
+    };
+    req.url = '/api/management-leads';
+    next();
+  });
+
   app.post('/api/management-leads', managementLimiter, async (req, res) => {
     try {
       const {
@@ -2076,11 +2112,17 @@ export function createExpressApp() {
         }
       }
 
+      const successMessage = "Your enquiry has been received. The team will review your details and contact you soon.";
+      if (req.accepts('html')) {
+        return res.status(200).type('html').send(
+          '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enquiry received</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f3f6fa;color:#172438;font-family:system-ui,sans-serif}.card{max-width:520px;padding:36px;border:1px solid #dce3ec;border-radius:18px;background:#fff;text-align:center;box-shadow:0 16px 50px #17243812}h1{margin:0 0 12px;font-size:28px}p{line-height:1.6;color:#526176}a{display:inline-block;margin-top:12px;color:#1e5fb8}</style></head><body><main class="card"><h1>Thank you</h1><p>' + successMessage + '</p><a href="javascript:history.back()">Return to the website</a></main></body></html>'
+        );
+      }
       return res.status(200).json({
         success: true,
         leadId: responseLeadId,
         lead: responseLead,
-        message: "Your request has been received. We'll review your requirements and contact you to discuss the next steps.",
+        message: successMessage,
       });
     } catch (err: any) {
       return res.status(500).json({
