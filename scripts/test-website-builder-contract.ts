@@ -5,6 +5,9 @@ import { hasValidAvioImageSignature } from '../src/portal/website-builder/engine
 const read = (path: string) => readFileSync(path, 'utf8');
 const routes = read('server/websiteBuilderRoutes.ts');
 const nativeStudio = read('src/portal/views/PortalWebsiteStudioNativeBeta.tsx');
+const enquiryMigration = read('supabase/migrations/20261220090000_website_enquiries.sql');
+const enquiryService = read('server/websiteEnquiryService.ts');
+const appServer = read('server/app.ts');
 const platformBeta = read('src/portal/views/PortalWebsitePlatformBeta.tsx');
 const portalApp = read('src/portal/PortalApp.tsx');
 const adminPortal = read('src/admin/AdminPortal.tsx');
@@ -22,6 +25,20 @@ const migration = read('supabase/migrations/20261126010146_website_builder_core.
 const nativeExtensions = read('supabase/migrations/20261126010200_website_builder_native_extensions.sql');
 const siteEngine = read('src/portal/website-builder/engine/site.ts');
 const documentEngine = read('src/portal/website-builder/engine/document.ts');
+
+
+assert.match(enquiryMigration, /create table if not exists public\\.website_enquiries/);
+assert.match(enquiryMigration, /enable row level security/);
+assert.match(enquiryMigration, /force row level security/);
+assert.match(enquiryMigration, /revoke all on table public\\.website_enquiries from public, anon, authenticated/);
+assert.match(enquiryMigration, /grant all on table public\\.website_enquiries to service_role/);
+assert.ok(enquiryService.includes("eq('verification_status', 'verified')"));
+assert.ok(enquiryService.includes("eq('ssl_status', 'active')"));
+assert.ok(enquiryService.includes("site.status !== 'published'"));
+assert.ok(enquiryService.includes('normalized.honeypot'));
+assert.ok(appServer.includes("app.post('/api/website-builder/enquiries', contactLimiter"));
+assert.ok(routes.includes("router.get('/website-builder/sites/:siteId/enquiries'"));
+assert.ok(routes.includes("router.patch('/website-builder/enquiries/:enquiryId/status'"));
 
 for (const table of ['website_sites', 'website_pages', 'website_page_revisions', 'website_assets']) {
   assert.match(migration, new RegExp('create table if not exists public\\.' + table));
