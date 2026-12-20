@@ -1857,7 +1857,7 @@ export function createExpressApp() {
         return res.status(result.status).json({ success: false, code: result.code, error: result.error });
       }
       if (wantsHtml) {
-        return res.status(200).type('html').send('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enquiry received</title><body><main><h1>Thank you</h1><p>Your enquiry has been received. The website team will follow up with you.</p><a href="javascript:history.back()">Return to the website</a></main></body></html>');
+        return res.status(200).type('html').send('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enquiry received</title><body><main><h1>Thank you</h1><p>Your enquiry has been received. The website team will follow up with you.</p><p>You can close this page and return to the website.</p></main></body></html>');
       }
       return res.status(201).json({
         success: true,
