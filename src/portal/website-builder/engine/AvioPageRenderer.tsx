@@ -223,7 +223,8 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     }
     case 'ContactForm': {
       const endpoint = safeUrl(node.props.endpoint) || 'https://aviocloud.space/api/website-enquiries';
-      const fields = Array.isArray(node.props.fields) ? node.props.fields.filter((field): field is Record<string, unknown> => Boolean(field) && typeof field === 'object' && !Array.isArray(field)) : [];
+      const fields = (Array.isArray(node.props.fields) ? node.props.fields : [])
+        .filter((field) => Boolean(field) && typeof field === 'object' && !Array.isArray(field)) as unknown as Array<Record<string, unknown>>;
       const title = stringProp(node, 'title', 'Tell us about your project');
       const description = stringProp(node, 'description');
       const submitLabel = stringProp(node, 'submitLabel', 'Send enquiry');
@@ -242,7 +243,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
               const type = typeof field.type === 'string' ? field.type : 'text';
               const required = field.required === true;
               const placeholder = typeof field.placeholder === 'string' ? field.placeholder : '';
-              const options = Array.isArray(field.options) ? field.options.filter((option): option is string => typeof option === 'string') : [];
+              const options = Array.isArray(field.options) ? (field.options as unknown[]).filter((option): option is string => typeof option === 'string') : [];
               return (
                 <label key={name} className="avio-native-contact-form__field">
                   <span>{label}{required ? ' *' : ''}</span>
