@@ -947,4 +947,48 @@ export function registerWebsiteBuilderRoutes(
       return storageFailure(res, 'Restore revision failed', error, 'Unable to restore the selected revision.');
     }
   });
+  // Customer enquiries are visible only inside the owning website's portal.
+  router.get('/website-builder/sites/:siteId/enquiries', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      if (!(await canAccessSite(supabase, req.params.siteId, req))) return fail(res, 403, 'You do not have access to this website.');
+      const requestedLimit = Number(req.query.limit || 50);
+      const limit = Number.isInteger(requestedLimit) ? Math.max(1, Math.min(100, requestedLimit)) : 50;
+      const { data, error } = await supabase.from('website_enquiries')
+        .select('id, site_id, contact_name, email, phone, subject, message, form_data, source_path, status, created_at, updated_at')
+        .eq('site_id', req.params.siteId)
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return res.status(200).json({ success: true, enquiries: data || [] });
+    } catch (error: any) {
+      return storageFailure(res, 'List website enquiries failed', error, 'Unable to load website enquiries.');
+    }
+  });
+
+  router.patch('/website-builder/enquiries/:enquiryId/status', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!UUID_RE.test(req.params.enquiryId)) return fail(res, 400, 'Invalid enquiry identifier.');
+      const status = req.body?.status;
+      if (!['new', 'read', 'replied', 'archived', 'spam'].includes(status)) return fail(res, 400, 'Select a valid enquiry status.');
+      const supabase = getDb();
+      if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
+      const { data: enquiry, error: enquiryError } = await supabase.from('website_enquiries')
+        .select('id, site_id').eq('id', req.params.enquiryId).maybeSingle();
+      if (enquiryError) throw enquiryError;
+      if (!enquiry) return fail(res, 404, 'Enquiry not found.');
+      if (!(await canAccessSite(supabase, enquiry.site_id, req))) return fail(res, 403, 'You do not have access to this enquiry.');
+      const { data, error } = await supabase.from('website_enquiries')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', req.params.enquiryId).eq('site_id', enquiry.site_id)
+        .select('id, status, updated_at').single();
+      if (error) throw error;
+      return res.status(200).json({ success: true, enquiry: data });
+    } catch (error: any) {
+      return storageFailure(res, 'Update website enquiry failed', error, 'Unable to update the enquiry.');
+    }
+  });
+
 }
