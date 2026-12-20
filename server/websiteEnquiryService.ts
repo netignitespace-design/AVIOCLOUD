@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 export type WebsiteEnquiryInput = {
   contactName: string;
   email: string;
@@ -103,6 +105,13 @@ export async function createTenantWebsiteEnquiry(
     return { ok: false, status: 403, code: 'WEBSITE_NOT_PUBLISHED', error: 'This website is not authorised to receive enquiries.' };
   }
 
+  // A short server-derived idempotency window prevents rapid double-clicks
+  // and browser retries from creating duplicate inbox entries. The digest
+  // stores no raw IP or message content.
+  const timeBucket = Math.floor(Date.parse(input.nowIso || new Date().toISOString()) / 120000);
+  const idempotencyKey = normalized.idempotencyKey || createHash('sha256')
+    .update(site.id + '|' + normalized.email + '|' + normalized.message + '|' + timeBucket)
+    .digest('hex');
   const insertPayload = {
     site_id: site.id,
     client_id: site.client_id,
@@ -114,7 +123,7 @@ export async function createTenantWebsiteEnquiry(
     form_data: normalized.formData,
     source_path: normalized.sourcePath,
     origin_host: host,
-    ...(normalized.idempotencyKey ? { idempotency_key: normalized.idempotencyKey } : {}),
+    idempotency_key: idempotencyKey,
     ...(input.nowIso ? { created_at: input.nowIso, updated_at: input.nowIso } : {}),
   };
   const { data, error } = await supabase.from('website_enquiries')
@@ -122,9 +131,9 @@ export async function createTenantWebsiteEnquiry(
     .select('id')
     .single();
   if (error) {
-    if (error.code === '23505' && normalized.idempotencyKey) {
+    if (error.code === '23505') {
       const existing = await supabase.from('website_enquiries').select('id')
-        .eq('site_id', site.id).eq('idempotency_key', normalized.idempotencyKey).maybeSingle();
+        .eq('site_id', site.id).eq('idempotency_key', idempotencyKey).maybeSingle();
       if (existing.error) throw existing.error;
       if (existing.data?.id) return { ok: true, enquiryId: existing.data.id, duplicate: true };
     }
