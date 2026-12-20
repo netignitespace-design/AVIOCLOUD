@@ -557,11 +557,11 @@ test('builds a complete multi-page native website from a starter pack', async ({
   await expect.poll(() => requests.filter((item) => item.method === 'POST' && item.path === '/website-builder/sites/' + ids.site + '/pages').length).toBe(4);
   await expect.poll(() => requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.site + '/manifest').length).toBe(1);
   await expect.poll(() => requests.filter((item) => item.method === 'POST' && item.path === '/website-builder/sites/' + ids.site + '/pages/reorder').length).toBe(1);
-  await expect.poll(() => requests.filter((item) => item.method === 'POST' && item.path === '/website-builder/pages/' + ids.starterHome + '/homepage').length).toBe(1);
+  await expect.poll(() => requests.filter((item) => item.method === 'POST' && item.path === '/website-builder/pages/' + ids.contact + '/homepage').length).toBe(1);
 
   const createdPages = getPages().slice(0, 4);
   expect(createdPages.map((item) => item.title)).toEqual(['Home', 'About', 'Services', 'Contact']);
-  expect(getPages().filter((item) => item.is_homepage).map((item) => item.id)).toEqual([ids.starterHome]);
+  expect(getPages().filter((item) => item.is_homepage).map((item) => item.id)).toEqual([ids.contact]);
   expect(createdPages.every((item) => item.draft_data && typeof item.draft_data === 'object' && 'schemaVersion' in item.draft_data)).toBeTruthy();
   expect(getSite().manifest.globalParts.header?.enabled).toBe(true);
   expect(getSite().manifest.globalParts.footer?.enabled).toBe(true);
