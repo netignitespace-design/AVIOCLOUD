@@ -176,3 +176,34 @@ The initial shared-runtime/Vercel recommendation is superseded. The owner select
 Client journey: open Website in the client portal; edit approved AVIO components in Puck; save a draft/revision in AVIO; explicitly Publish; AVIO validates and commits the approved site state to that client's repository; Cloudflare builds/deploys; AVIO records the actual provider state and shows it in the portal. Failed builds must leave the last successful deployment live. Rollback selects a known-good revision.
 
 The current AVIO CLOUD package manifest does not include Puck. The upstream Puck GitHub repository being available does not mean it is integrated. This repository uses Bun (`bun.lock`, and CI installs Bun); add Puck with Bun and commit the generated lockfile. Never hand-edit the lockfile. No Puck install, database migration, repository provisioning, Cloudflare target, custom hostname, DNS write or provider secret is included in this UI milestone.
+
+## 13. Tenant-aware customer website enquiries — implementation gate
+
+The first source-only schema increment is
+`supabase/migrations/20261220090000_website_enquiries.sql`. It introduces a
+private `website_enquiries` table linked to both the website and its owning
+client profile. It includes constrained contact/message fields, a small
+structured form-data payload, source path and origin host, an owner-facing
+workflow status, optional idempotency key, and client/site chronological
+indexes. RLS is enabled and forced; browser roles receive no table privileges,
+and only the server's service role receives table access.
+
+This migration is not applied to the live Supabase project. It is only the
+storage foundation, not a complete enquiry feature. Before enabling customer
+forms, the implementation must also provide:
+
+- A public submission endpoint that resolves the request Origin/Referer to an
+  exact verified, SSL-active website domain and a published site. It must never
+  trust a client ID, site ID, recipient email or owner identity supplied by the
+  browser.
+- Strict field validation, honeypot handling, request throttling, bounded
+  payloads, safe text handling and duplicate-submission protection.
+- Authenticated portal list/detail/status endpoints that verify site ownership
+  on every request, plus cross-tenant negative tests.
+- A clear privacy/retention policy and a deliberate notification/outbox design.
+  No customer notification email is sent by this schema change.
+- End-to-end tests for unknown domains, pending SSL, unpublished sites, spam,
+  malformed input, duplicate submissions, and cross-client access.
+
+The existing `/api/website-enquiries` AVIO marketing funnel remains unchanged
+until the tenant-specific path is implemented and verified end to end.
