@@ -39,6 +39,10 @@ assert.ok(enquiryService.includes('normalized.honeypot'));
 assert.ok(appServer.includes("app.post('/api/website-builder/enquiries', contactLimiter"));
 assert.ok(routes.includes("router.get('/website-builder/sites/:siteId/enquiries'"));
 assert.ok(routes.includes("router.patch('/website-builder/enquiries/:enquiryId/status'"));
+assert.ok(nativeStudio.includes('Website enquiries'));
+assert.ok(nativeStudio.includes("'/website-builder/sites/' + site.id + '/enquiries?limit=100'"));
+assert.ok(nativeStudio.includes("'/website-builder/enquiries/' + enquiryId + '/status'"));
+assert.ok(appServer.includes("'/api/website-builder/enquiries'"));
 
 for (const table of ['website_sites', 'website_pages', 'website_page_revisions', 'website_assets']) {
   assert.match(migration, new RegExp('create table if not exists public\\.' + table));
