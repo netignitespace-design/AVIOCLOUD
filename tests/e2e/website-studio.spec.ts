@@ -550,8 +550,10 @@ test('builds a complete multi-page native website from a starter pack', async ({
 
   await page.getByRole('button', { name: 'Templates', exact: true }).click();
   await expect(page.getByText('Complete website starters')).toBeVisible();
+  const buildSiteButton = page.getByRole('button', { name: 'Build site' }).first();
+  await expect(buildSiteButton).toBeEnabled();
   page.once('dialog', (dialog) => { void dialog.accept(); });
-  await page.getByRole('button', { name: 'Build site' }).first().click();
+  await buildSiteButton.click({ timeout: 5_000 });
 
   await expect.poll(() => getPages().length).toBe(6);
   await expect.poll(() => requests.filter((item) => item.method === 'POST' && item.path === '/website-builder/sites/' + ids.site + '/pages').length).toBe(4);
