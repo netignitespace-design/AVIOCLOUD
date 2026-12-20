@@ -752,19 +752,23 @@ async function runTests() {
     process.env.RESEND_API_KEY = '';
 
     // HTTP Invite does NOT mark lead 'won'
-    const httpLeadRes = await fetch(`${baseUrl}/api/management-leads`, {
+    const httpLeadRes = await fetch(`${baseUrl}/api/website-enquiries`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
         fullName: 'HTTP Invite Check',
         email: 'httpinvite@example.co.za',
         phone: '+27 82 999 0000',
         businessName: 'HTTP Invite Pty',
         requestedService: 'Managed Hosting',
+        sourcePage: '/contact',
         requirements: 'Testing HTTP invite separation',
       }),
     });
-    const httpLeadData = await httpLeadRes.json();
+    const httpLeadBody = await httpLeadRes.text();
+    assert.match(httpLeadRes.headers.get('content-type') || '', /application\\/json/i,
+      'Public website enquiry route must return JSON for API submissions; received: ' + httpLeadBody.slice(0, 240));
+    const httpLeadData = JSON.parse(httpLeadBody);
     const httpLeadId = httpLeadData.leadId;
 
     await fetch(`${baseUrl}/api/portal/admin/management-leads/${httpLeadId}/approve`, {
