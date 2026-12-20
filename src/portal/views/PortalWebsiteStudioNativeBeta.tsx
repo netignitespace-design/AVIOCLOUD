@@ -572,6 +572,12 @@ export function PortalWebsiteStudioNativeBeta() {
       dirtyRef.current = false;
       setHasChanges(false);
       setSaveMessage('All changes saved');
+    } catch (error) {
+      // Keep the workspace status honest when the page or site save fails.
+      // The editor retains the dirty document; the parent status must not
+      // continue to display the previous successful-save message.
+      setSaveMessage('Unsaved changes');
+      throw error;
     } finally {
       savingRef.current = false;
       setSaving(false);
