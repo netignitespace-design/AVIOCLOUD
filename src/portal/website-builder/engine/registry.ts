@@ -1,7 +1,7 @@
 import type { AvioComponentDefinition, AvioComponentRegistry, JsonObject } from './types';
 
 const noSlots = {} as const;
-const anyContent = ['Section', 'Container', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
+const anyContent = ['Section', 'Container', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'ContactForm', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
 
 const isString = (value: unknown): value is string => typeof value === 'string';
 const isSafeCssValue = (value: unknown): boolean =>
@@ -186,6 +186,64 @@ export const avioComponentRegistry: AvioComponentRegistry = {
       url: isString,
       variant: (value) => isOneOf(value, ['primary', 'secondary', 'outline', 'text']),
     }),
+  }),
+  ContactForm: component({
+    type: 'ContactForm',
+    version: 1,
+    label: 'Contact form',
+    category: 'content',
+    description: 'A lead form that sends enquiries to the AVIO contact pipeline.',
+    defaultProps: {
+      title: 'Tell us about your project',
+      description: 'Complete the form and our team will get back to you.',
+      submitLabel: 'Send enquiry',
+      serviceLabel: 'Website enquiry',
+      endpoint: 'https://aviocloud.space/api/website-enquiries',
+      fields: [
+        { name: 'fullName', label: 'Full name', type: 'text', required: true },
+        { name: 'email', label: 'Email address', type: 'email', required: true },
+        { name: 'phone', label: 'Phone or WhatsApp', type: 'tel', required: true },
+        { name: 'businessName', label: 'Business name', type: 'text', required: false },
+        { name: 'location', label: 'Location', type: 'text', required: false },
+        { name: 'message', label: 'How can we help?', type: 'textarea', required: true },
+      ],
+    },
+    slots: noSlots,
+    validateProps: (props) => {
+      const issues = propsValidator(['title', 'submitLabel', 'serviceLabel'], {
+        title: isString,
+        description: isString,
+        submitLabel: isString,
+        serviceLabel: isString,
+        endpoint: isSafeUrl,
+      })(props);
+      const allowedTypes = ['text', 'email', 'tel', 'number', 'textarea', 'select'];
+      if (!Array.isArray(props.fields) || props.fields.length < 3 || props.fields.length > 16) {
+        issues.push('"fields" must contain between 3 and 16 form fields.');
+      } else {
+        const names = new Set<string>();
+        for (const field of props.fields) {
+          if (!field || typeof field !== 'object' || Array.isArray(field)) {
+            issues.push('Each contact form field must be an object.');
+            continue;
+          }
+          const item = field as Record<string, unknown>;
+          if (typeof item.name !== 'string' || !/^[a-z][a-zA-Z0-9_]{0,39}$/.test(item.name) || names.has(item.name)) {
+            issues.push('Contact form field names must be unique safe identifiers.');
+          } else names.add(item.name);
+          if (typeof item.label !== 'string' || !item.label.trim() || item.label.length > 80) issues.push('Contact form field labels must be between 1 and 80 characters.');
+          if (typeof item.type !== 'string' || !allowedTypes.includes(item.type)) issues.push('Contact form field types must be supported.');
+          if (item.required !== undefined && typeof item.required !== 'boolean') issues.push('Contact form required flags must be boolean.');
+          if (item.options !== undefined && (!Array.isArray(item.options) || item.options.length > 20 || item.options.some((option) => typeof option !== 'string' || option.length > 80))) {
+            issues.push('Contact form select options must be short text values.');
+          }
+        }
+        for (const requiredName of ['fullName', 'email', 'phone']) {
+          if (!names.has(requiredName)) issues.push('Contact forms must include ' + requiredName + '.');
+        }
+      }
+      return issues;
+    },
   }),
   Image: component({
     type: 'Image',
