@@ -124,7 +124,7 @@ assert.ok(parityMarkup.includes('--avio-color-link:#c2410c'), 'Document linkColo
 assert.ok(parityMarkup.includes('avio-native-progress__value'), 'Progress value bar must emit .avio-native-progress__value.');
 assert.ok(parityMarkup.includes('avio-native-embed avio-native-embed--video avio-native-video'), 'VideoEmbed must emit embed + video classes.');
 assert.ok(parityMarkup.includes('avio-native-embed avio-native-embed--map avio-native-map'), 'MapEmbed must emit embed + map classes.');
-assert.ok(parityMarkup.includes('action="https://aviocloud.space/api/website-enquiries"'), 'Published website enquiry forms must use the AVIO lead endpoint.');
+assert.ok(parityMarkup.includes('action="https://aviocloud.space/api/website-builder/enquiries"'), 'New published website enquiry forms must route to the tenant-aware enquiry endpoint.');
 assert.ok(parityMarkup.includes('name="fullName"') && parityMarkup.includes('name="email"') && parityMarkup.includes('name="phone"'), 'Contact forms must include required lead identity fields.');
 assert.ok(parityMarkup.includes('.avio-native-grid:not([data-avio-mobile-grid="true"]){grid-template-columns:minmax(0,1fr)!important'), 'Published styles must include mobile grid collapse fallback.');
 assert.ok(!parityMarkup.includes('data-avio-node-id="grid-auto" data-avio-mobile-grid="true"'));
