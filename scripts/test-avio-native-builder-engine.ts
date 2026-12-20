@@ -694,6 +694,17 @@ for (const starter of AVIO_SITE_STARTERS) {
     assert.equal(validateAvioPageDocument(page.document).valid, true, starter.name + ' page ' + page.title + ' must validate.');
     assert.ok(page.document.nodes[page.document.rootNodeId].slots.content.length >= 2, starter.name + ' pages must include composed sections.');
   }
+  const contactPage = generated.pages.find((page) => page.slug === 'contact');
+  assert.ok(contactPage, starter.name + ' must include a Contact page.');
+  const publishedContact = renderAvioSiteToHtml(contactPage!.document, generated.manifest);
+  assert.ok(publishedContact.startsWith('<!doctype html>'), starter.name + ' Contact page must render as a complete HTML document.');
+  assert.ok(publishedContact.includes('<form'), starter.name + ' Contact page must include a rendered enquiry form.');
+  if (starter.category === 'property') {
+    assert.ok(publishedContact.includes('Property type') && publishedContact.includes('Number of units') && publishedContact.includes('Property location'), 'Property starter must render property-specific enquiry fields.');
+  }
+  if (starter.category === 'professional') {
+    assert.ok(publishedContact.includes('Business name') && publishedContact.includes('Team size') && publishedContact.includes('When do you need help?'), 'Professional starter must render professional-services enquiry fields.');
+  }
 }
 assert.throws(
   () => createAvioSiteStarter('unknown-starter', 'site-demo', () => 'page-x', () => 'node-x'),
