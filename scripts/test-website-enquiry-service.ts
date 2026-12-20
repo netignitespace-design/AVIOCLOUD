@@ -94,6 +94,7 @@ assert.equal(goodDb.inserts[0].site_id, 'site-1');
 assert.equal(goodDb.inserts[0].email, 'test@example.co.za');
 assert.equal(goodDb.inserts[0].form_data.businessType, 'Property management');
 assert.equal(goodDb.inserts[0].origin_host, 'www.example.co.za');
+assert.match(goodDb.inserts[0].idempotency_key, /^[a-f0-9]{64}$/);
 assert.equal('recipientEmail' in goodDb.inserts[0], false);
 
 const duplicateDb = fakeDb({ duplicate: true });
@@ -103,5 +104,15 @@ const duplicate = await createTenantWebsiteEnquiry(duplicateDb.db, {
   referer: null,
 });
 assert.deepEqual(duplicate, { ok: true, enquiryId: 'existing-1', duplicate: true });
+
+const nativeRetryDb = fakeDb({ duplicate: true });
+const nativeRetry = await createTenantWebsiteEnquiry(nativeRetryDb.db, {
+  body: valid,
+  origin: 'https://www.example.co.za',
+  referer: null,
+  nowIso: '2026-12-20T10:00:00.000Z',
+});
+assert.deepEqual(nativeRetry, { ok: true, enquiryId: 'existing-1', duplicate: true },
+  'Native form retries without a browser-provided key must deduplicate using a short server-side window.');
 
 console.log('Tenant website enquiry validation, domain gate, tenant binding and idempotency checks passed.');
