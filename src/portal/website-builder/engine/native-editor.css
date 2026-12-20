@@ -2246,3 +2246,44 @@
     transition: none;
   }
 }
+
+
+/* Complete multi-page site starter cards. */
+.avio-native-site-starters {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 22px;
+  padding: 14px;
+  border: 1px solid var(--avio-editor-border, #dce3ec);
+  border-radius: 14px;
+  background: var(--avio-editor-panel-soft, #f7f9fc);
+}
+.avio-native-site-starters__heading {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+.avio-native-site-starters__heading strong {
+  color: var(--avio-editor-text, #172438);
+  font-size: 13px;
+  font-weight: 700;
+}
+.avio-native-site-starters__heading span {
+  color: var(--avio-editor-muted, #68778a);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.avio-native-site-starter-card {
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--avio-editor-border, #dce3ec);
+  border-radius: 10px;
+  background: var(--avio-editor-surface, #fff);
+}
+.avio-native-site-starter-card .avio-native-template-card__copy {
+  min-width: 0;
+}
+.avio-native-site-starter-card button {
+  flex: 0 0 auto;
+}
