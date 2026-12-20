@@ -13,6 +13,7 @@ import { applyAvioCommand, AvioCommandError } from '../src/portal/website-builde
 import { AvioDocumentHistory } from '../src/portal/website-builder/engine/history';
 import { importLegacyWebsitePage } from '../src/portal/website-builder/engine/legacyImport';
 import { createAvioTemplateSubtree, getAvioTemplates } from '../src/portal/website-builder/engine/templates';
+import { createAvioSiteStarter, AVIO_SITE_STARTERS } from '../src/portal/website-builder/engine/siteStarters';
 import { composeAvioPageWithGlobalParts, createAvioGlobalPartFromTemplate, validateAvioSiteManifest } from '../src/portal/website-builder/engine/site';
 import { DEFAULT_AVIO_SITE_THEME, createAvioThemeCssVariables, mergeAvioSiteTheme, validateAvioSiteTheme } from '../src/portal/website-builder/engine/theme';
 import { validateAvioAsset, validateAvioAssetFile } from '../src/portal/website-builder/engine/assets';
@@ -673,4 +674,30 @@ const conflictEval = evaluateAvioLocalDraftRecovery(parsedDraft, 5, legacyImport
 assert.equal(conflictEval.recoverable, true);
 assert.equal(conflictEval.isRevisionConflict, true);
 
-console.log('AVIO native Stage 1 manifest settings, ceiling, and draft-recovery checks passed.');
+for (const starter of AVIO_SITE_STARTERS) {
+  let pageSequence = 0;
+  let nodeSequence = 0;
+  const generated = createAvioSiteStarter(
+    starter.id,
+    'site-' + starter.id,
+    () => 'page-' + starter.id + '-' + (++pageSequence),
+    () => 'node-' + starter.id + '-' + (++nodeSequence),
+  );
+  assert.equal(generated.pages.length, 4, starter.name + ' must create a complete four-page website.');
+  assert.equal(generated.pages[0].title, 'Home');
+  assert.equal(generated.pages[0].isHomepage, true);
+  assert.deepEqual(generated.manifest.pageOrder, generated.pages.map((page) => page.document.pageId));
+  assert.ok(generated.manifest.globalParts.header?.enabled, starter.name + ' must include an enabled global header.');
+  assert.ok(generated.manifest.globalParts.footer?.enabled, starter.name + ' must include an enabled global footer.');
+  assert.equal(validateAvioSiteManifest(generated.manifest).valid, true, starter.name + ' manifest must validate.');
+  for (const page of generated.pages) {
+    assert.equal(validateAvioPageDocument(page.document).valid, true, starter.name + ' page ' + page.title + ' must validate.');
+    assert.ok(page.document.nodes[page.document.rootNodeId].slots.content.length >= 2, starter.name + ' pages must include composed sections.');
+  }
+}
+assert.throws(
+  () => createAvioSiteStarter('unknown-starter', 'site-demo', () => 'page-x', () => 'node-x'),
+  /Unknown AVIO site starter/,
+);
+
+console.log('AVIO native Website Studio templates, site starters, manifest settings, and draft-recovery checks passed.');
