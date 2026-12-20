@@ -172,10 +172,13 @@ export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): 
     return false;
   }
 
+  // The claim timestamp is also a fencing token. If stale-lease recovery
+  // reclaims this row while a provider request is still in flight, the old
+  // worker can no longer overwrite the newer worker's state.
   let claimQuery = supabase.from('email_outbox').update({
     status: 'processing',
     attempts: row.attempts + 1,
-    updated_at: new Date().toISOString(),
+    updated_at: claimAtIso,
   }).eq('id', id).in('status', ['pending', 'failed']);
   // New outbox rows may have NULL next_attempt_at. Treat NULL as immediately due
   // while keeping the status transition as the atomic single-worker claim.
@@ -210,16 +213,17 @@ export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): 
     if (!response.ok || !payload.id) {
       throw new Error(`Resend request failed (HTTP ${response.status}): ${cleanString(payload.message, 300) || 'provider rejected request'}`);
     }
-    const { error: updateError } = await supabase.from('email_outbox').update({
+    const { data: completed, error: updateError } = await supabase.from('email_outbox').update({
       status: 'sent',
       provider_message_id: payload.id,
       sent_at: new Date().toISOString(),
       delivery_status: 'unknown',
       last_error: null,
       updated_at: new Date().toISOString(),
-    }).eq('id', id);
+    }).eq('id', id).eq('status', 'processing').eq('updated_at', claimAtIso).select('id').maybeSingle();
     if (updateError) throw updateError;
-    return true;
+    // A newer worker owns the row. Do not report this stale completion as saved.
+    return Boolean(completed?.id);
   } catch (error) {
     const safeError = cleanString(error instanceof Error ? error.message : 'Email delivery failed.', 500);
     const attempts = Number(row.attempts || 0) + 1;
@@ -229,7 +233,7 @@ export async function deliverQueuedEmail(supabase: SupabaseClient, id: string): 
       next_attempt_at: retryAt(attempts),
       last_error: safeError,
       updated_at: new Date().toISOString(),
-    }).eq('id', id);
+    }).eq('id', id).eq('status', 'processing').eq('updated_at', claimAtIso);
     if (updateError) throw updateError;
     return false;
   }
