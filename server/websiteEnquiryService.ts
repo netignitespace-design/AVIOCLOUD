@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-
 export type WebsiteEnquiryInput = {
   contactName: string;
   email: string;
@@ -36,7 +34,12 @@ export function normalizeWebsiteEnquiry(body: unknown): WebsiteEnquiryInput | nu
   const rawMessage = data.message ?? data.requirements;
   if (typeof rawName !== 'string' || rawName.trim().length > 160 ||
       typeof rawEmail !== 'string' || rawEmail.trim().length > 254 ||
-      typeof rawMessage !== 'string' || rawMessage.trim().length > 10000) return null;
+      typeof rawMessage !== 'string' || rawMessage.trim().length > 10000 ||
+      (typeof data.phone === 'string' && data.phone.trim().length > 40) ||
+      (typeof data.subject === 'string' && data.subject.trim().length > 160) ||
+      (typeof data.requestedService === 'string' && data.requestedService.trim().length > 160) ||
+      (typeof (data.sourcePath ?? data.sourcePage) === 'string' && String(data.sourcePath ?? data.sourcePage).trim().length > 500) ||
+      (typeof data.idempotencyKey === 'string' && data.idempotencyKey.trim().length > 128)) return null;
   const contactName = clean(rawName, 160);
   const email = clean(rawEmail, 254).toLowerCase();
   const phone = clean(data.phone, 40) || null;
@@ -130,6 +133,3 @@ export async function createTenantWebsiteEnquiry(
   return { ok: true, enquiryId: data.id, duplicate: false };
 }
 
-export function websiteEnquiryRequestFingerprint(ip: string, host: string): string {
-  return createHash('sha256').update(ip + '|' + host).digest('hex');
-}
