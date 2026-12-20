@@ -82,7 +82,8 @@ export async function createTenantWebsiteEnquiry(
   if (!normalized) return { ok: false, status: 400, code: 'INVALID_ENQUIRY', error: 'Enter your name, a valid email address and a message.' };
   if (normalized.honeypot) return { ok: false, status: 400, code: 'SPAM_DETECTED', error: 'Submission could not be accepted.' };
   const host = typeof input.origin === 'string' && input.origin.trim()
-    ? normalizeWebsiteOrigin(input.origin)\n    : normalizeWebsiteOrigin(input.referer);
+    ? normalizeWebsiteOrigin(input.origin)
+    : normalizeWebsiteOrigin(input.referer);
   if (!host) return { ok: false, status: 403, code: 'UNVERIFIED_ORIGIN', error: 'This website is not authorised to submit enquiries.' };
 
   const domainResult = await supabase.from('website_site_domains')
