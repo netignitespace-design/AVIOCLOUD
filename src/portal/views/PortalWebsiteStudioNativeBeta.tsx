@@ -5,6 +5,7 @@ import { PortalLoadingScreen } from '../../components/portal-ui';
 import { supabase } from '../../lib/supabase';
 import { AvioNativeEditor, type AvioNativeRevisionOption } from '../website-builder/engine/AvioNativeEditor';
 import { createEmptyAvioSiteManifest, validateAvioSiteManifest } from '../website-builder/engine/site';
+import { createAvioSiteStarter } from '../website-builder/engine/siteStarters';
 import { validateAvioPageDocument } from '../website-builder/engine/document';
 import { validateAvioAssetFile } from '../website-builder/engine/assets';
 import { importLegacyWebsitePage } from '../website-builder/engine/legacyImport';
@@ -320,6 +321,107 @@ export function PortalWebsiteStudioNativeBeta() {
       installPage(result.page, site);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Unable to open this page.');
+    }
+  };
+
+  const applySiteStarter = async (starterId: string) => {
+    if (!site || !page) return;
+    if (site.manifest_revision === undefined) {
+      setErrorMessage('Complete website starters require the AVIO site-management schema extension. No pages were created.');
+      return;
+    }
+    if (saving || savingRef.current || dirtyRef.current) {
+      setErrorMessage('Save the current page before applying a complete website starter.');
+      return;
+    }
+    const starter = AVIO_SITE_STARTERS.find((item) => item.id === starterId);
+    if (!starter) {
+      setErrorMessage('The selected website starter is unavailable.');
+      return;
+    }
+    if (typeof window !== 'undefined' && !window.confirm(
+      'Build the ' + starter.name + ' starter? This adds four new pages and makes its Home page the website homepage. Existing pages will be kept.'
+    )) return;
+
+    setSaving(true);
+    savingRef.current = true;
+    setErrorMessage('');
+    const createdPages: PageRecord[] = [];
+    try {
+      const usedSlugs = new Set(pages.map((item) => item.slug));
+      for (const definition of starter.pages) {
+        const baseSlug = definition.slug;
+        let slug = baseSlug;
+        let suffix = 2;
+        while (usedSlugs.has(slug)) slug = baseSlug + '-' + suffix++;
+        usedSlugs.add(slug);
+        const created = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/sites/' + site.id + '/pages', {
+          method: 'POST',
+          body: JSON.stringify({ title: definition.title, slug, data: EMPTY_LEGACY_PAGE, sortOrder: pages.length + createdPages.length }),
+        });
+        createdPages.push(created.page);
+      }
+
+      let pageIdIndex = 0;
+      const starterResult = createAvioSiteStarter(
+        starterId,
+        site.id,
+        () => {
+          const created = createdPages[pageIdIndex++];
+          if (!created) throw new Error('The website starter page allocation is incomplete.');
+          return created.id;
+        },
+        makeId,
+      );
+      const savedPages: PageRecord[] = [];
+      for (let index = 0; index < starterResult.pages.length; index += 1) {
+        const target = createdPages[index];
+        const definition = starterResult.pages[index];
+        const saved = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + target.id, {
+          method: 'PUT',
+          body: JSON.stringify({
+            expectedRevision: target.revision,
+            data: definition.document,
+            changeNote: 'Created from ' + starter.name + ' site starter',
+          }),
+        });
+        savedPages.push(saved.page);
+      }
+
+      starterResult.manifest.pageOrder = [
+        ...savedPages.map((item) => item.id),
+        ...pages.map((item) => item.id).filter((id) => !savedPages.some((item) => item.id === id)),
+      ];
+      const manifestSaved = await websiteBuilderRequest<{ site: SiteRecord }>('/website-builder/sites/' + site.id + '/manifest', {
+        method: 'PUT',
+        body: JSON.stringify({
+          expectedRevision: site.manifest_revision,
+          manifest: starterResult.manifest,
+          changeNote: 'Applied ' + starter.name + ' complete website starter',
+        }),
+      });
+      const home = savedPages[0];
+      const homepageResult = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + home.id + '/homepage', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      const finalPages = [
+        ...pages.map((item) => ({ ...item, is_homepage: false })),
+        ...savedPages.map((item) => ({ ...item, is_homepage: item.id === home.id })),
+      ];
+      setSite(manifestSaved.site);
+      setPages(finalPages);
+      installPage(homepageResult.page, manifestSaved.site);
+      setSaveMessage(starter.name + ' website created');
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message + (createdPages.length ? ' Any pages already created remain as drafts and can be removed from the Pages panel.' : '')
+          : 'Unable to apply the website starter.',
+      );
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
@@ -840,6 +942,7 @@ export function PortalWebsiteStudioNativeBeta() {
       onLoadPreviewPage={loadPreviewPage}
       onSelectPage={(pageId) => void selectPage(pageId)}
       onCreatePage={createPage}
+      onApplySiteStarter={applySiteStarter}
       onDeletePage={deletePage}
       onRenamePage={renamePage}
       onDuplicatePage={duplicatePage}
