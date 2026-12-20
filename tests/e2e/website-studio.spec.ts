@@ -545,7 +545,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
 
 test('builds a complete multi-page native website from a starter pack', async ({ page }) => {
   const { requests, getSite, getPages } = await installWebsiteStudioMocks(page);
-  await page.goto('/portal/website/studio/native-lab');
+  await page.goto('/portal/website/studio');
   await expect(page.locator('.avio-native-editor')).toBeVisible();
 
   await page.getByRole('button', { name: 'Templates', exact: true }).click();
