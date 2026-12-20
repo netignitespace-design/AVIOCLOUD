@@ -27,11 +27,11 @@ const siteEngine = read('src/portal/website-builder/engine/site.ts');
 const documentEngine = read('src/portal/website-builder/engine/document.ts');
 
 
-assert.match(enquiryMigration, /create table if not exists public\\.website_enquiries/);
+assert.match(enquiryMigration, /create table if not exists public\.website_enquiries/);
 assert.match(enquiryMigration, /enable row level security/);
 assert.match(enquiryMigration, /force row level security/);
-assert.match(enquiryMigration, /revoke all on table public\\.website_enquiries from public, anon, authenticated/);
-assert.match(enquiryMigration, /grant all on table public\\.website_enquiries to service_role/);
+assert.match(enquiryMigration, /revoke all on table public\.website_enquiries from public, anon, authenticated/);
+assert.match(enquiryMigration, /grant all on table public\.website_enquiries to service_role/);
 assert.ok(enquiryService.includes("eq('verification_status', 'verified')"));
 assert.ok(enquiryService.includes("eq('ssl_status', 'active')"));
 assert.ok(enquiryService.includes("site.status !== 'published'"));
