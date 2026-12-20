@@ -1383,7 +1383,12 @@ export function AvioNativeEditor({
                   {AVIO_SITE_STARTERS.map((starter) => (
                     <article key={starter.id} className="avio-native-site-starter-card">
                       <div className="avio-native-template-card__copy"><strong>{starter.name}</strong><p>{starter.description}</p></div>
-                      <button type="button" disabled={!onApplySiteStarter || saving || externalDirty} onClick={() => void onApplySiteStarter?.(starter.id)}>Build site</button>
+                      <button
+                        type="button"
+                        disabled={!onApplySiteStarter || saving || externalDirty}
+                        title={!onApplySiteStarter ? 'Site starter actions are unavailable.' : saving ? 'Wait for the current save to finish.' : externalDirty ? 'Save your current changes before applying a site starter.' : undefined}
+                        onClick={() => void onApplySiteStarter?.(starter.id)}
+                      >Build site</button>
                     </article>
                   ))}
                 </section>
