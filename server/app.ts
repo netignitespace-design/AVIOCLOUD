@@ -1849,8 +1849,15 @@ export function createExpressApp() {
         origin,
         referer,
       });
+      const wantsHtml = String(req.get('accept') || '').toLowerCase().includes('text/html');
       if (!result.ok) {
+        if (wantsHtml) {
+          return res.status(result.status).type('html').send('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enquiry not submitted</title><body><main><h1>We could not submit your enquiry</h1><p>Please return to the website and check your details before trying again.</p></main></body></html>');
+        }
         return res.status(result.status).json({ success: false, code: result.code, error: result.error });
+      }
+      if (wantsHtml) {
+        return res.status(200).type('html').send('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enquiry received</title><body><main><h1>Thank you</h1><p>Your enquiry has been received. The website team will follow up with you.</p><a href="javascript:history.back()">Return to the website</a></main></body></html>');
       }
       return res.status(201).json({
         success: true,
