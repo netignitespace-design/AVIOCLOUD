@@ -368,6 +368,14 @@ function createAtomicMockSupabase() {
           state.payload = payload;
           return builder;
         },
+        upsert(payload: any, _options?: { onConflict?: string; ignoreDuplicates?: boolean }) {
+          // This mock exercises the successful insert path for idempotent
+          // automated follow-ups. Duplicate conflict behavior is covered by
+          // the dedicated service and database integration tests.
+          state.op = 'insert';
+          state.payload = payload;
+          return builder;
+        },
         update(payload: any) {
           state.op = 'update';
           state.payload = payload;
