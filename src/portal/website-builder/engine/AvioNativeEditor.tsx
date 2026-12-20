@@ -1383,7 +1383,7 @@ export function AvioNativeEditor({
                   {AVIO_SITE_STARTERS.map((starter) => (
                     <article key={starter.id} className="avio-native-template-card avio-native-site-starter-card">
                       <div className="avio-native-template-card__copy"><strong>{starter.name}</strong><p>{starter.description}</p></div>
-                      <button type="button" disabled={!onApplySiteStarter} onClick={() => void onApplySiteStarter?.(starter.id)}>Build site</button>
+                      <button type="button" disabled={!onApplySiteStarter || saving || externalDirty} onClick={() => void onApplySiteStarter?.(starter.id)}>Build site</button>
                     </article>
                   ))}
                 </section>
