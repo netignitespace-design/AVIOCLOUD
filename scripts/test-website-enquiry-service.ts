@@ -82,7 +82,7 @@ if (!missing.ok) assert.equal(missing.status, 503);
 
 const goodDb = fakeDb();
 const accepted = await createTenantWebsiteEnquiry(goodDb.db, {
-  body: { ...valid, idempotencyKey: 'submission_key_123456' },
+  body: valid,
   origin: 'https://www.example.co.za',
   referer: null,
   nowIso: '2026-12-20T10:00:00.000Z',
