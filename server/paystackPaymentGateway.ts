@@ -107,7 +107,6 @@ export interface PaystackAuthorizationChargeResult {
 
 class PaystackPaymentGateway {
   private activeSessions: Map<string, PaystackCheckoutSession> = new Map();
-  private static readonly SANDBOX_FALLBACK_SECRET = 'whsec_aviocloud_paystack_sandbox_2026';
 
   /**
    * Initialize a Paystack transaction and return the access code for embedded checkout
@@ -420,9 +419,7 @@ class PaystackPaymentGateway {
 
     const creds = paystackConfigService.getActiveCredentials();
     const configuredSecrets = creds.webhookSecret || process.env.PAYSTACK_WEBHOOK_SECRET || process.env.PAYSTACK_SECRET_KEY || '';
-    const secretsString = configuredSecrets || (
-      process.env.NODE_ENV !== 'production' ? PaystackPaymentGateway.SANDBOX_FALLBACK_SECRET : ''
-    );
+    const secretsString = configuredSecrets;
     const secrets = secretsString.split(',').map((s) => s.trim()).filter(Boolean);
 
     if (secrets.length === 0) {
