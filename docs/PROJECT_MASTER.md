@@ -3013,3 +3013,10 @@ Catalog privilege checks returned no direct SELECT/INSERT/UPDATE/DELETE table pr
 - PR #95 is a draft stacked on PR #94, based on PR #94 head `f23999992d5fa0c33ce152819c5d3ce3208b4fc9`. Current PR head at report time: `ab98ff7abacd9611f260d1887cf7c82208a77790`. Exact-head CI was not yet returned; no local test execution is claimed.
 - This is source-only. No provider request, payment, refund, payout, production configuration, SQL/migration, deployment, customer email, backup or restore occurred. Vercel secrets were not accessed. Migrations 0001–0013 remain deferred.
 - Remaining high-priority work: atomic Resend webhook status transitions; stale-worker failure/recovery tests; cross-client invoice/project/document and signed-URL tests; affiliate reversal/payout reconciliation; Website Studio production dependency plan; Vercel cron evidence and final release checklist.
+
+
+### 22 December 2026 — PR #95 final head reconciliation
+
+- PR #95 remains a draft, open and unmerged; it is stacked on PR #94's candidate head and changes only the Paystack webhook verifier, its focused test, the test script registration, and audit documentation.
+- Final branch head after documentation reconciliation: `b05a782e417163a4dd122f3cf4b5ed1c7500d485` (five commits ahead of PR #94 base, zero behind at comparison time).
+- The PR currently reports `mergeable=false`; do not force-update or merge. Exact-head GitHub Actions runs were not returned for the final head, so validation remains pending.
