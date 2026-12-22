@@ -35,7 +35,7 @@ function createMockSupabase(seed: Record<string, Row[]>) {
           }
           const currentMatching = rows.filter((row) => filters.every((filter) => filter(row)));
           currentMatching.forEach((row) => Object.assign(row, payload));
-          return { data: matching, error: null };
+          return { data: currentMatching, error: null };
         }
         return { data: matching.map((row) => ({ ...row })), error: null };
       };
