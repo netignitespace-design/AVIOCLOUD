@@ -2810,3 +2810,46 @@ The temporary rollback to `5c53e7b` restored service while the fix was prepared.
 
 
 
+
+
+---
+
+## 41. Resend delivery reliability hardening — draft PR #97 (22 December 2026)
+
+**Status: IMPLEMENTED IN SOURCE AND REGRESSION TESTS; EXACT-HEAD CI PENDING; DRAFT / UNMERGED / UNDEPLOYED.**
+
+- PR #97: https://github.com/netignitespace-design/AVIOCLOUD/pull/97
+- Branch: `fix/resend-delivery-reliability-2026-12-22`.
+- Base: `main` at `4ba307ef12d11126784be8f448cbfae7ce566a17`.
+- Application/test source head before documentation: `9d8fde39b4673a0e2cc9dd4f53fdcba94cddb1a0`; audit documentation commit: `ef03ace0fa24eb2926dd40c9567f26920c7892fb`.
+
+### Implemented source changes
+
+- Conditional outbox worker claims based on eligible status and retry due time.
+- Claim timestamp fencing on worker success and failure writes.
+- Duplicate idempotent enqueue cannot bypass an existing retry schedule.
+- Recovery of abandoned processing leases and handling of null retry timestamps.
+- Atomic webhook status compare-and-set using observed `delivery_status` and `updated_at`, with bounded reread/retry and provider-retry error on persistent contention.
+- Existing provider event deduplication, replay repair and severity ordering retained.
+
+### Regression tests
+
+- Due/future/null retry scheduling and worker claim behaviour.
+- Duplicate enqueue schedule preservation.
+- Stale worker success and failure fencing.
+- Abandoned processing lease recovery.
+- Webhook event precedence and duplicate replay.
+- Deterministic lower-priority and higher-priority concurrent webhook races.
+
+The new outbox test is registered in the standard test chain.
+
+### Validation and safety
+
+- Focused diff compared against current `main`; PR targets `main` so the repository CI workflow can run.
+- No local checkout or test execution is available; no local pass is claimed.
+- Exact-head GitHub Actions result is pending and must be checked after the final documentation commit.
+- No Resend API request, email, production database write, SQL/migration, provider setting, secret read, payment, payout, backup, restore or deployment occurred.
+- Migration repair 0001–0013 remains deferred. Backups remain paused. Vercel Hobby and Supabase Free constraints remain unchanged.
+- PR #97 is draft, open and unmerged. No merge or deployment is authorised.
+
+See `docs/audits/2026-12-22-resend-delivery-reliability.md` for the focused evidence record.
