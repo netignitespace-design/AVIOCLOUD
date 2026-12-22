@@ -23,7 +23,7 @@ Code-only Paystack webhook signing hardening, based on PR #94's validated develo
 ## Current PR
 - PR #95: https://github.com/netignitespace-design/AVIOCLOUD/pull/95
 - Branch: `fix/paystack-webhook-secret-2026-12-22`
-- Final documented PR head: `b05a782e417163a4dd122f3cf4b5ed1c7500d485`
+- Application and test changes commit: `b05a782e417163a4dd122f3cf4b5ed1c7500d485` (documentation commits follow)
 - Base: PR #94 head `f23999992d5fa0c33ce152819c5d3ce3208b4fc9`
 - Draft, open, unmerged, undeployed.
 - PR #94 remains open and unmerged.
