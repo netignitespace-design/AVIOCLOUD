@@ -4,7 +4,11 @@ type Row = Record<string, any>;
 
 function createMockSupabase(seed: Record<string, Row[]>) {
   const tables = structuredClone(seed);
+  let failNextOutboxUpdate = false;
+  let beforeNextOutboxUpdate: (() => void) | null = null;
   const client: any = {
+    failNextOutboxUpdate() { failNextOutboxUpdate = true; },
+    beforeNextOutboxUpdate(callback: () => void) { beforeNextOutboxUpdate = callback; },
     tables,
     from(table: string) {
       let operation: 'select' | 'insert' | 'update' = 'select';
@@ -20,16 +24,27 @@ function createMockSupabase(seed: Record<string, Row[]>) {
         }
         const matching = rows.filter((row) => filters.every((filter) => filter(row)));
         if (operation === 'update') {
-          matching.forEach((row) => Object.assign(row, payload));
-          return { data: matching, error: null };
+          if (table === 'email_outbox' && failNextOutboxUpdate) {
+            failNextOutboxUpdate = false;
+            return { data: null, error: { message: 'Simulated outbox update failure.' } };
+          }
+          if (table === 'email_outbox' && beforeNextOutboxUpdate) {
+            const callback = beforeNextOutboxUpdate;
+            beforeNextOutboxUpdate = null;
+            callback();
+          }
+          const currentMatching = rows.filter((row) => filters.every((filter) => filter(row)));
+          currentMatching.forEach((row) => Object.assign(row, payload));
+          return { data: currentMatching, error: null };
         }
         return { data: matching.map((row) => ({ ...row })), error: null };
       };
       const builder: any = {
-        select() { operation = 'select'; return builder; },
+        select() { if (operation !== 'update' && operation !== 'insert') operation = 'select'; return builder; },
         insert(value: any) { operation = 'insert'; payload = value; return builder; },
         update(value: any) { operation = 'update'; payload = value; return builder; },
         eq(column: string, value: any) { filters.push((row) => row[column] === value); return builder; },
+        is(column: string, value: any) { filters.push((row) => value === null ? row[column] == null : row[column] === value); return builder; },
         async maybeSingle() {
           const result = execute();
           return { data: Array.isArray(result.data) ? result.data[0] || null : result.data, error: result.error };
@@ -110,6 +125,48 @@ async function run() {
   });
   assert(bounced.matched && supabase.tables.email_outbox[0].delivery_status === 'bounced', 'Bounce event updates the outbox status');
 
+  const lowerPriorityRace = createMockSupabase({
+    email_outbox: [{
+      id: 'outbox-race-lower',
+      provider_message_id: 'resend-message-race-lower',
+      delivery_status: 'unknown',
+      updated_at: null,
+    }],
+    email_delivery_events: [],
+  });
+  lowerPriorityRace.beforeNextOutboxUpdate(() => {
+    // Another concurrent webhook commits a higher-ranked bounce after our read.
+    lowerPriorityRace.tables.email_outbox[0].delivery_status = 'bounced';
+  });
+  const racedDelivered = await processResendWebhook(lowerPriorityRace, {
+    id: 'svix-race-delivered',
+    type: 'email.delivered',
+    data: { email_id: 'resend-message-race-lower', created_at: '2026-11-17T00:02:30.000Z' },
+  });
+  assert(racedDelivered.matched && lowerPriorityRace.tables.email_outbox[0].delivery_status === 'bounced',
+    'A delayed lower-priority CAS cannot overwrite a concurrent bounce');
+
+  const higherPriorityRace = createMockSupabase({
+    email_outbox: [{
+      id: 'outbox-race-higher',
+      provider_message_id: 'resend-message-race-higher',
+      delivery_status: 'unknown',
+      updated_at: null,
+    }],
+    email_delivery_events: [],
+  });
+  higherPriorityRace.beforeNextOutboxUpdate(() => {
+    // Another concurrent webhook commits delivered after our initial read.
+    higherPriorityRace.tables.email_outbox[0].delivery_status = 'delivered';
+  });
+  const racedComplaint = await processResendWebhook(higherPriorityRace, {
+    id: 'svix-race-complained',
+    type: 'email.complained',
+    data: { email_id: 'resend-message-race-higher', created_at: '2026-11-17T00:02:45.000Z' },
+  });
+  assert(racedComplaint.matched && higherPriorityRace.tables.email_outbox[0].delivery_status === 'complained',
+    'A higher-priority event retries after a CAS conflict and takes precedence');
+
   const complained = await processResendWebhook(supabase, {
     id: 'svix-complained-1',
     type: 'email.complained',
@@ -124,6 +181,36 @@ async function run() {
     data: { email_id: 'resend-message-1', created_at: '2026-11-17T00:03:00.000Z' },
   });
   assert(duplicate.duplicate && supabase.tables.email_delivery_events.length === countBeforeDuplicate, 'Duplicate provider event is idempotently ignored');
+
+  const replaySupabase = createMockSupabase({
+    email_outbox: [{
+      id: 'outbox-replay',
+      provider_message_id: 'resend-message-replay',
+      delivery_status: 'unknown',
+      updated_at: null,
+    }],
+    email_delivery_events: [],
+  });
+  replaySupabase.failNextOutboxUpdate();
+  const replayPayload = {
+    id: 'svix-replay-after-partial-failure',
+    type: 'email.delivered',
+    data: { email_id: 'resend-message-replay', created_at: '2026-11-17T00:04:00.000Z' },
+  };
+  let firstReplayFailed = false;
+  try {
+    await processResendWebhook(replaySupabase, replayPayload);
+  } catch {
+    firstReplayFailed = true;
+  }
+  assert(firstReplayFailed && replaySupabase.tables.email_delivery_events.length === 1 &&
+    replaySupabase.tables.email_outbox[0].delivery_status === 'unknown',
+    'Webhook event remains recorded when the first outbox reconciliation fails');
+  const recoveredReplay = await processResendWebhook(replaySupabase, replayPayload);
+  assert(recoveredReplay.duplicate && recoveredReplay.matched &&
+    replaySupabase.tables.email_delivery_events.length === 1 &&
+    replaySupabase.tables.email_outbox[0].delivery_status === 'delivered',
+    'Duplicate webhook replay repairs an outbox update without inserting a second event');
 
   let missingIdRejected = false;
   try {
