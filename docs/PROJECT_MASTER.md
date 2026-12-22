@@ -3020,3 +3020,47 @@ Catalog privilege checks returned no direct SELECT/INSERT/UPDATE/DELETE table pr
 - PR #95 remains a draft, open and unmerged; it is stacked on PR #94's candidate head and changes only the Paystack webhook verifier, its focused test, the test script registration, and audit documentation.
 - Final branch head after documentation reconciliation: `b05a782e417163a4dd122f3cf4b5ed1c7500d485` (five commits ahead of PR #94 base, zero behind at comparison time).
 - The PR currently reports `mergeable=false`; do not force-update or merge. Exact-head GitHub Actions runs were not returned for the final head, so validation remains pending.
+
+
+---
+
+## 41. Resend webhook concurrency hardening — draft PR #96 (22 December 2026)
+
+**Status: IMPLEMENTED IN SOURCE AND REGRESSION TESTS; EXACT-HEAD CI PENDING; DRAFT / UNMERGED / UNDEPLOYED.**
+
+- PR #96: https://github.com/netignitespace-design/AVIOCLOUD/pull/96
+- Branch: `fix/resend-webhook-atomic-status-2026-12-22`.
+- Base: PR #95 branch at `969463cd96d723e0a2ab8d30723f7e64cdd55666`; PR #95 and PR #94 remain open and unmerged.
+- Initial implementation/test head: `71deb570141f9d662540602d9e05f1dcdcff0038`; audit/documentation commits follow.
+
+### Finding and remediation
+
+The prior Resend webhook handler compared the incoming delivery-state rank against a previously read status, then updated by outbox ID alone. Concurrent events could race and overwrite a higher-ranked state.
+
+The handler now re-reads the row and performs a compare-and-set update using both the observed `delivery_status` and `updated_at`. A lost race causes a fresh read and precedence check. The retry loop is bounded to five attempts; repeated contention returns an error so the provider can retry rather than receiving a false acknowledgement. No database schema change is required.
+
+### Tests added
+
+- Lower-priority delivered event cannot overwrite a concurrent bounce.
+- Higher-priority complaint retries after a concurrent delivered event and takes precedence.
+- Stale provider failure cannot overwrite a newer worker claim/retry state.
+- Abandoned processing lease is recovered without exceeding the configured attempt limit.
+- Existing duplicate/replay and stale-worker success fencing tests remain.
+
+### Validation and constraints
+
+- Source and test diffs reviewed through GitHub.
+- No local checkout; local tests and typecheck were not run.
+- Exact-head GitHub Actions result is pending and must be checked against the final PR head.
+- PR #96 was created as a draft stacked on PR #95. GitHub initially reported `mergeable=false`; recheck after asynchronous mergeability calculation. Do not force-update or merge while unresolved.
+- No Resend API request, email, production database write, SQL/migration, provider configuration, secret access, payment, payout, backup, restore or deployment occurred.
+- Migration repair 0001–0013 remains deferred. Backups remain paused. Vercel Hobby and Supabase Free constraints remain unchanged.
+
+### Next work
+
+1. Verify exact-head CI and mergeability for PR #96.
+2. Test client invoice/project/document tenant isolation and signed URL issuance.
+3. Test affiliate reversal, payout eligibility and reconciliation.
+4. Complete Website Studio production dependency checks, Vercel Hobby cron evidence and final release checklist.
+
+See `docs/audits/2026-12-22-resend-webhook-concurrency.md` for the focused evidence record.
