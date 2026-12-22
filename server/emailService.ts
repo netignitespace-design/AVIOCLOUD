@@ -364,28 +364,42 @@ export async function processResendWebhook(
     // wins first, re-read and re-evaluate precedence instead of overwriting it.
     // This preserves the rank ordering under concurrent delivery events.
     const maxStatusRetries = 5;
+    let reconciled = false;
     for (let attempt = 0; attempt < maxStatusRetries; attempt += 1) {
       const { data: currentRow, error: currentError } = await supabase
         .from('email_outbox')
-        .select('id, delivery_status')
+        .select('id, delivery_status, updated_at')
         .eq('id', outbox.id)
         .maybeSingle();
       if (currentError) throw currentError;
-      if (!currentRow?.id) break;
+      if (!currentRow?.id) {
+        reconciled = true;
+        break;
+      }
 
       const currentStatus = String(currentRow.delivery_status || 'unknown');
       const currentRank = rank[currentStatus] ?? 0;
-      if (incomingRank < currentRank) break;
+      if (incomingRank < currentRank) {
+        reconciled = true;
+        break;
+      }
 
       let updateQuery = supabase.from('email_outbox').update(update).eq('id', outbox.id);
       updateQuery = currentRow.delivery_status == null
         ? updateQuery.is('delivery_status', null)
         : updateQuery.eq('delivery_status', currentRow.delivery_status);
+      updateQuery = currentRow.updated_at == null
+        ? updateQuery.is('updated_at', null)
+        : updateQuery.eq('updated_at', currentRow.updated_at);
       const { data: updated, error: updateError } = await updateQuery.select('id').maybeSingle();
       if (updateError) throw updateError;
-      if (updated?.id) break;
-      // No row means the status changed after our read. Retry from fresh state.
+      if (updated?.id) {
+        reconciled = true;
+        break;
+      }
+      // No row means the row version changed after our read. Retry from fresh state.
     }
+    if (!reconciled) throw new Error('Resend delivery status changed repeatedly; webhook reconciliation should be retried.');
   }
   return { received: true, duplicate, matched: Boolean(outbox?.id) };
 }
