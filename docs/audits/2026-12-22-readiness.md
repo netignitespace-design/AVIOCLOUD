@@ -15,7 +15,7 @@ Code-only Paystack webhook signing hardening, based on PR #94's validated develo
 
 ## Validation
 - Reviewed the exact PR diff and fetched the committed source and test files.
-- GitHub PR #95 created as a draft stacked on PR #94.
+- GitHub PR #95 created as a draft stacked on PR #94; final reviewed branch contains five commits and five changed files.
 - Exact-head GitHub Actions run was not yet returned at report time.
 - No local test execution is claimed.
 - No Paystack provider request, transaction, refund, payout or live webhook was performed.
@@ -23,7 +23,7 @@ Code-only Paystack webhook signing hardening, based on PR #94's validated develo
 ## Current PR
 - PR #95: https://github.com/netignitespace-design/AVIOCLOUD/pull/95
 - Branch: `fix/paystack-webhook-secret-2026-12-22`
-- Head at report time: `ab98ff7abacd9611f260d1887cf7c82208a77790`
+- Final documented PR head: `b05a782e417163a4dd122f3cf4b5ed1c7500d485`
 - Base: PR #94 head `f23999992d5fa0c33ce152819c5d3ce3208b4fc9`
 - Draft, open, unmerged, undeployed.
 - PR #94 remains open and unmerged.
