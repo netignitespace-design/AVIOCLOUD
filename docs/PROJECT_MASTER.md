@@ -3004,3 +3004,12 @@ Catalog privilege checks returned no direct SELECT/INSERT/UPDATE/DELETE table pr
 - This is a sensible row-level object boundary on inspection, but signed-URL issuance, exact object path generation and negative cross-client download tests remain unverified. Do not mark document access fully signed off.
 - The latest GitHub PR response reports #88 still open and draft, unmerged, with `mergeable=false`. Treat this as a merge blocker until the current base/head conflict state is understood and resolved on the branch; do not force-update or merge as part of this audit.
 - No GitHub Actions run was returned for documentation commit `a71a4c027cc1fdfc6aeecaf2ff406a617e7d81ee`. The prior successful exact-head CI run remains evidence for its earlier code head only, not this documentation-only commit.
+
+
+## 22 December 2026 — Paystack webhook signing hardening
+
+- **PR #95** (`fix/paystack-webhook-secret-2026-12-22`) removes the shared sandbox webhook signing fallback from `server/paystackPaymentGateway.ts`. Verification now fails closed unless an explicitly configured signing secret is available.
+- Added `scripts/test-paystack-webhook-secret.ts` for missing-secret rejection, explicit test-secret HMAC-SHA512 verification, and raw-body tampering rejection; registered it in the standard test script.
+- PR #95 is a draft stacked on PR #94, based on PR #94 head `f23999992d5fa0c33ce152819c5d3ce3208b4fc9`. Current PR head at report time: `ab98ff7abacd9611f260d1887cf7c82208a77790`. Exact-head CI was not yet returned; no local test execution is claimed.
+- This is source-only. No provider request, payment, refund, payout, production configuration, SQL/migration, deployment, customer email, backup or restore occurred. Vercel secrets were not accessed. Migrations 0001–0013 remain deferred.
+- Remaining high-priority work: atomic Resend webhook status transitions; stale-worker failure/recovery tests; cross-client invoice/project/document and signed-URL tests; affiliate reversal/payout reconciliation; Website Studio production dependency plan; Vercel cron evidence and final release checklist.
