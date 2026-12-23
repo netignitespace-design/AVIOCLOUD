@@ -304,7 +304,11 @@ async function runTests() {
   console.log('====================================================================\n');
 
   const origNodeEnv = process.env.NODE_ENV;
+  const origPaystackWebhookSecret = process.env.PAYSTACK_WEBHOOK_SECRET;
   process.env.NODE_ENV = 'test';
+  // The production gateway no longer accepts a shared sandbox fallback.
+  // Use an explicit per-test secret for all signed webhook fixtures.
+  process.env.PAYSTACK_WEBHOOK_SECRET = 'unit-test-explicit-paystack-webhook-secret';
 
   const portalDbPath = path.join(process.cwd(), 'server', 'data', 'portal-db.json');
   const originalPortalDbSnapshot = fs.existsSync(portalDbPath)
@@ -1915,6 +1919,8 @@ async function runTests() {
   } finally {
     globalThis.fetch = originalFetch;
     process.env.NODE_ENV = origNodeEnv;
+    if (origPaystackWebhookSecret === undefined) delete process.env.PAYSTACK_WEBHOOK_SECRET;
+    else process.env.PAYSTACK_WEBHOOK_SECRET = origPaystackWebhookSecret;
     rawData.clients = rawData.clients.filter((c: any) => !createdClientIds.includes(c.id));
     rawData.invoices = rawData.invoices.filter((i: any) => !createdInvoiceIds.includes(i.id));
     rawData.directOrders = rawData.directOrders.filter((o: any) => !createdOrderIds.includes(o.id));
