@@ -383,6 +383,16 @@ export function AdminAffiliates() {
         () => {
           fetchOverview();
           fetchCommissions();
+          fetchAffiliates();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'affiliate_commission_reversals' },
+        () => {
+          fetchOverview();
+          fetchCommissions();
+          fetchAffiliates();
         }
       )
       .subscribe();
