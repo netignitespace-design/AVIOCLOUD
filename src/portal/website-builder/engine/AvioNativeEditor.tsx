@@ -1335,7 +1335,7 @@ export function AvioNativeEditor({
             ))}
           </nav>
           <div className="avio-native-panel-content">
-            <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel === 'settings' ? 'Site settings' : activePanel === 'templates' ? 'Start here' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => { setPanelOpen(false); setDesktopPanelCollapsed(true); }} aria-label="Close builder panel">×</button></div>
+            <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel === 'settings' ? 'Site settings' : activePanel === 'templates' ? 'Start here' : activePanel === 'add' ? 'Blocks' : activePanel === 'assets' ? 'Media' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => { setPanelOpen(false); setDesktopPanelCollapsed(true); }} aria-label="Close builder panel">×</button></div>
             {activePanel === 'add' && (
               <>
                 <p className="avio-native-panel-copy">Drag a block onto the canvas, or select a suitable area and click + to insert it.</p>
