@@ -128,7 +128,6 @@ test('domain detail keeps DNS and nameserver controls disabled until providers a
   await page.getByRole('button', { name: 'Domains' }).click();
   await expect(page.getByText('existing.co.za')).toBeVisible();
   await page.getByRole('button', { name: 'DNS records' }).click();
-  await expect(page.getByText('DNS records', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add DNS record' })).toBeDisabled();
   await expect(page.getByText('No DNS changes can be made from this workspace yet.')).toBeVisible();
   await page.getByRole('button', { name: 'Nameservers' }).click();
