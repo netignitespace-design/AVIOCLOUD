@@ -1463,6 +1463,12 @@ export function AvioNativeEditor({
                   </div>
                   {AVIO_PAGE_LAYOUTS.map((layout) => (
                     <article key={layout.id} className="avio-native-page-layout-card">
+                      <div className="avio-native-page-layout-preview" data-layout-id={layout.id} aria-hidden="true">
+                        <span className="avio-native-page-layout-preview__hero" />
+                        <span className="avio-native-page-layout-preview__line" />
+                        <span className="avio-native-page-layout-preview__line is-short" />
+                        <span className="avio-native-page-layout-preview__grid"><i /><i /><i /></span>
+                      </div>
                       <div className="avio-native-template-card__copy"><strong>{layout.name}</strong><p>{layout.description}</p><small>{layout.sections.length} editable sections</small></div>
                       <button type="button" disabled={saving || Boolean(globalPartEditingKind)} onClick={() => applyPageLayout(layout.id)}>Use layout</button>
                     </article>
