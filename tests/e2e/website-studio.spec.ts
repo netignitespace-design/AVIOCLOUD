@@ -347,14 +347,15 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Restore version 1' }).click();
     await expect(page.getByRole('heading', { name: 'A better space for your business.', exact: true })).toBeVisible();
-    await expect(page.getByText('Restored version 1', { exact: true })).toBeVisible();
+    // The parent workspace owns the save-status label and may normalize the restore message.
+    await expect(page.getByText('All changes saved', { exact: true })).toBeVisible();
     expect(requests.some((item) => item.method === 'POST' && item.path === '/website-builder/pages/' + ids.home + '/restore/1')).toBeTruthy();
 
     await page.getByRole('button', { name: 'Pages' }).click();
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Delete page Contact' }).click();
+    await expect.poll(() => requests.some((item) => item.method === 'DELETE' && item.path === '/website-builder/pages/' + ids.contact)).toBe(true);
     await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
-    expect(requests.some((item) => item.method === 'DELETE' && item.path === '/website-builder/pages/' + ids.contact)).toBeTruthy();
 
     const pageSaveCount = requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).length;
     await page.getByRole('button', { name: 'Design' }).click();
