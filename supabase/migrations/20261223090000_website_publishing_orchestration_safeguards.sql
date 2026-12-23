@@ -50,6 +50,61 @@ on conflict (id) do update
       file_size_limit = excluded.file_size_limit,
       allowed_mime_types = excluded.allowed_mime_types;
 
+-- Read all Website Studio source rows in one SQL statement so the
+-- publishing snapshot cannot combine different committed versions of the
+-- site manifest, page drafts and asset metadata.
+create or replace function public.get_website_publishing_source_snapshot(p_site_id uuid)
+returns jsonb
+language sql
+security invoker
+set search_path = public, pg_temp
+as $
+  select jsonb_build_object(
+    'site', jsonb_build_object(
+      'id', s.id,
+      'name', s.name,
+      'client_id', s.client_id,
+      'status', s.status,
+      'manifest', s.manifest,
+      'manifest_revision', s.manifest_revision
+    ),
+    'pages', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', p.id,
+        'slug', p.slug,
+        'title', p.title,
+        'is_homepage', p.is_homepage,
+        'sort_order', p.sort_order,
+        'draft_data', p.draft_data,
+        'revision', p.revision,
+        'updated_at', p.updated_at
+      ) order by p.sort_order, p.created_at)
+      from public.website_pages p
+      where p.site_id = s.id
+    ), '[]'::jsonb),
+    'assets', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', a.id,
+        'storage_path', a.storage_path,
+        'file_name', a.file_name,
+        'mime_type', a.mime_type,
+        'size_bytes', a.size_bytes,
+        'alt_text', a.alt_text
+      ) order by a.created_at)
+      from public.website_assets a
+      where a.site_id = s.id
+    ), '[]'::jsonb)
+  )
+  from public.website_sites s
+  where s.id = p_site_id;
+$;
+
+revoke all on function public.get_website_publishing_source_snapshot(uuid) from public, anon, authenticated;
+grant execute on function public.get_website_publishing_source_snapshot(uuid) to service_role;
+
+comment on function public.get_website_publishing_source_snapshot(uuid) is
+  'Returns one MVCC-consistent snapshot of a website manifest, page drafts and private asset metadata. Service-role only.';
+
 create or replace function public.reserve_website_release_and_deployment(
   p_site_id uuid,
   p_release_id uuid,
