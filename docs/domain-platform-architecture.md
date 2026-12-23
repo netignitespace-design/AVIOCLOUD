@@ -164,3 +164,6 @@ These limits affect capacity planning, domain connection UX and the registrar/DN
 - Cloudflare issues a certificate for the exact hostname, which may appear in public Certificate Transparency logs. Explain this before activation.
 - For DNS records, use the Cloudflare DNS Records API for list/create/update/delete. Enforce record-type conflicts (A/AAAA cannot coexist with CNAME at the same name; NS cannot coexist with other types), normalize internationalized names to Punycode, and show a before/after confirmation for destructive edits.
 - Source: https://developers.cloudflare.com/workers/configuration/routing/custom-domains/ and https://developers.cloudflare.com/api/dns/records/methods/create/.
+
+
+**HOSTAFRICA request authentication contract:** send the reseller account email in the `username` header and a fresh `token` header calculated as Base64(HMAC-SHA256(apiKey, `email:UTC-hour`)), where the UTC hour uses the provider's documented `yy-mm-dd HH` format. Generate it for every request; never persist the raw API key in the database or cache the derived token. Source: https://help.hostafrica.com/article/hostafrica-domain-reseller.
