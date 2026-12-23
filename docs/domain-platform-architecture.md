@@ -2,7 +2,7 @@
 
 **Status:** Architecture approved for implementation planning; provider credentials and live registrar operations are not configured.
 **Owner:** AVIO CLOUD engineering
-**Last updated:** 24 December 2026
+**Last updated:** 23 December 2026
 
 ## Product outcome
 
@@ -99,7 +99,7 @@ Every adapter must declare its capabilities per TLD and operation. The UI must b
 - `domain_transfer_jobs`: transfer state, required action, provider/registry response and retry schedule.
 - `domain_verification_challenges`: challenge hash, expiry, attempt count and verified timestamp.
 
-The existing `website_site_domains` table is currently only custom-domain verification/SSL metadata. It is not a complete registrar inventory or DNS zone model. Extend or replace it only through a reviewed, reversible migration after schema design and data reconciliation.
+The existing `website_site_domains` table contains `site_id`, `domain`, `verification_token`, `verification_status`, `ssl_status`, `provider_zone_id`, `verified_at` and timestamps. It is custom-domain verification/SSL metadata, not a registrar inventory or DNS zone/record model. `website_sites.primary_domain` remains a compatibility field. Both `website_site_domains`, `website_sites` and `website_deployments` currently have RLS enabled and forced with no direct client policies (default deny); keep provider-sensitive access server-side. Treat the existing `verification_token` as sensitive and never return it in general client responses. New ownership challenges should store a hash of a high-entropy token with expiry/attempt limits. Extend or replace existing structures only through a reviewed, reversible migration after schema design and data reconciliation.
 
 ### Credential and API security
 - Store provider secrets only in Vercel server-side environment variables or an approved secret manager; never in Supabase tables, browser bundles, logs, error messages or client-visible API responses.
