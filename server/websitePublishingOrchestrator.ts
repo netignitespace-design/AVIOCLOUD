@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { buildWebsitePublishingSnapshot } from './websitePublishingSnapshot.js';
 import {
@@ -85,6 +85,19 @@ export type WebsitePreviewPublishResult = {
 function requireData<T>(result: { data: T; error: any }, message: string): T {
   if (result.error) throw new Error(message);
   return result.data;
+}
+
+function stableSerialize(value: unknown): string {
+  if (Array.isArray(value)) return '[' + value.map(stableSerialize).join(',') + ']';
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    return '{' + Object.keys(record).sort().map((key) => JSON.stringify(key) + ':' + stableSerialize(record[key])).join(',') + '}';
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+function fingerprintReleaseSnapshot(releaseManifest: Record<string, unknown>): string {
+  return createHash('sha256').update(stableSerialize(releaseManifest), 'utf8').digest('hex');
 }
 
 function contentTypeForPath(path: string): string {
@@ -322,6 +335,7 @@ export async function publishWebsitePreview(
   }
 
   const previous = await loadPreviousReadyDeployment(supabase, input.siteId, workerName);
+  const requestFingerprint = fingerprintReleaseSnapshot(snapshot.releaseManifest);
   const releaseId = randomUUID();
   const deploymentId = randomUUID();
   const artifactPrefix = input.siteId + '/' + releaseId;
@@ -337,7 +351,7 @@ export async function publishWebsitePreview(
     p_release_id: releaseId,
     p_deployment_id: deploymentId,
     p_idempotency_key: input.idempotencyKey,
-    p_request_fingerprint: snapshot.exportSha256,
+    p_request_fingerprint: requestFingerprint,
     p_release_manifest: releaseManifest,
     p_export_sha256: snapshot.exportSha256,
     p_renderer_version: 'avio-native-website-studio-v1',
