@@ -561,7 +561,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Done editing header' }).click();
   await expect(page.locator('.avio-native-canvas')).toContainText('AVIO Global Header');
   await page.getByRole('button', { name: 'Footer' }).click();
-  await page.getByRole('button', { name: 'Templates', exact: true }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByRole('button', { name: 'Footers' }).click();
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Add' }).click();
   await page.getByRole('button', { name: 'Edit in canvas' }).click();
@@ -582,7 +582,7 @@ test('builds a complete multi-page native website from a starter pack', async ({
   await page.goto('/portal/website/studio');
   await expect(page.locator('.avio-native-editor')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Templates', exact: true }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.getByText('Complete website starters')).toBeVisible();
   const buildSiteButton = page.getByRole('button', { name: 'Build site' }).first();
   const disabledReason = await buildSiteButton.getAttribute('title');
