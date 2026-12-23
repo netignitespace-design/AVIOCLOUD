@@ -2462,3 +2462,30 @@
 .avio-native-page-start .avio-native-page-create > button {
   min-height: 38px;
 }
+
+.avio-native-template-search {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 16px;
+}
+.avio-native-template-search span {
+  color: var(--avio-studio-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+.avio-native-template-search input {
+  width: 100%;
+  min-height: 38px;
+  border: 1px solid var(--avio-studio-border);
+  border-radius: 9px;
+  background: var(--avio-studio-input);
+  color: var(--avio-studio-text);
+  padding: 8px 11px;
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+.avio-native-template-search input:focus {
+  border-color: var(--avio-studio-accent);
+  box-shadow: 0 0 0 3px var(--avio-studio-accent-soft);
+}
