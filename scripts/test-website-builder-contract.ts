@@ -312,6 +312,8 @@ assert.ok(nativeEditor.includes("draggable={template.category === 'section'}") &
   'Section template cards must support drag-and-drop insertion onto the page canvas.');
 assert.ok(nativePageRenderer.includes("componentType?.startsWith('template:') ? 'Section' : componentType"),
   'The canvas must validate section template drops against Section-compatible targets.');
+assert.ok(nativePageRenderer.includes("const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';") && nativePageRenderer.includes('onInsertComponent?.(componentType, targetId, position);'),
+  'The final drop must recompute its target position synchronously instead of depending on asynchronous hover state.');
 assert.ok(nativeEditor.includes("type: 'restore-subtree'"),
   'Dropped section templates must insert the full editable subtree, not a placeholder block.');
 
