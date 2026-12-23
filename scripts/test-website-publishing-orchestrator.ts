@@ -7,9 +7,11 @@ import { publishWebsitePreview, WebsitePublishingError, type WebsitePreviewProvi
 const migration = readFileSync(new URL('../supabase/migrations/20261223090000_website_publishing_orchestration_safeguards.sql', import.meta.url), 'utf8');
 assert.match(migration, /get_website_publishing_source_snapshot/, 'The source rows must be loaded through a single consistent database snapshot.');
 assert.match(migration, /complete_website_release_deployment/, 'Verified release and deployment state must finalize atomically.');
-assert.match(migration, /fail_website_release_deployment/, 'Failure and rollback state must persist atomically.');
+assert.match(migration, /fail_website_release_deployment/, 'Failure state must persist atomically.');
+assert.match(migration, /record_website_rollback/, 'Verified rollback events must be recorded atomically.');
 assert.match(migration, /grant execute on function public\.complete_website_release_deployment\(uuid, uuid, text, text, text, text\) to service_role/i, 'Only service_role may finalize a deployment.');
 assert.match(migration, /grant execute on function public\.fail_website_release_deployment\(uuid, uuid, text, text, text, text, text\) to service_role/i, 'Only service_role may persist failure and rollback states.');
+assert.match(migration, /grant execute on function public\.record_website_rollback\(uuid, uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, uuid\) to service_role/i, 'Only service_role may record verified rollback events.');
 assert.match(migration, /revoke all on function public\.get_website_publishing_source_snapshot\(uuid\) from public, anon, authenticated/i, 'The source snapshot RPC must not be browser-callable.');
 assert.match(migration, /grant execute on function public\.get_website_publishing_source_snapshot\(uuid\) to service_role/i, 'Only the service role may load private website source snapshots.');
 assert.match(migration, /for update/i, 'The reservation RPC must lock the site row.');
@@ -94,7 +96,7 @@ class FakeSupabase {
     if (name === 'get_website_publishing_source_snapshot') {
       return Promise.resolve({ data: { site, pages: [page], assets: [] }, error: null });
     }
-    if (name === 'complete_website_release_deployment' || name === 'fail_website_release_deployment') {
+    if (name === 'complete_website_release_deployment' || name === 'fail_website_release_deployment' || name === 'record_website_rollback') {
       return Promise.resolve({ data: null, error: null });
     }
     return Promise.resolve({ data: this.reservation, error: null });
@@ -258,7 +260,10 @@ await assert.rejects(
 );
 assert.ok(rollbackAdapters.calls.includes('rollback:923e4567-e89b-42d3-a456-426614174008'));
 assert.ok(rollbackAdapters.calls.includes('verify:' + previousReleaseId));
-assert.ok(rollbackDb.inserts.some((row) => row.table === 'website_deployments' && row.payload.release_id === previousReleaseId && row.payload.preview_url === rollbackDb.previousDeployment.preview_url && row.payload.commit_sha === rollbackDb.previousDeployment.commit_sha));
-assert.equal(rollbackDb.rpcCalls.find((call) => call.name === 'fail_website_release_deployment')?.args.p_status, 'rolled_back');
+const rollbackRecordCall = rollbackDb.rpcCalls.find((call) => call.name === 'record_website_rollback');
+assert.equal(rollbackRecordCall?.args.p_previous_release_id, previousReleaseId);
+assert.equal(rollbackRecordCall?.args.p_previous_preview_url, rollbackDb.previousDeployment.preview_url);
+assert.equal(rollbackRecordCall?.args.p_previous_commit_sha, rollbackDb.previousDeployment.commit_sha);
+assert.equal(rollbackRecordCall?.args.p_failed_provider_version_id, '823e4567-e89b-42d3-a456-426614174007');
 
 console.log('Website preview publishing orchestration, idempotency, disabled guard and rollback tests passed.');
