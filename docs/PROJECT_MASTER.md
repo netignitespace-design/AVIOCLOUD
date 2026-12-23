@@ -2810,3 +2810,10 @@ The temporary rollback to `5c53e7b` restored service while the fix was prepared.
 
 
 
+
+
+---
+
+## 44. Website Studio E2E CI assertion corrections — draft PR #100 candidate (23 December 2026)
+
+Two browser tests failed repeatedly on PR #97 and PR #98, while TypeScript and regression suites passed. The page-deletion test now waits for the completed restore state before continuing; the revision-conflict test now asserts the designed `Save failed` status and verifies the user's local edit remains visible. Test-only change; exact-head CI pending. See `docs/audits/2026-12-23-website-studio-e2e-ci-fixes.md`.
