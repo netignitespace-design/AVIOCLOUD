@@ -85,5 +85,52 @@ test('domain workspace explains buy, connect, transfer and DNS setup without mak
   await page.getByRole('button', { name: 'Check transfer readiness' }).click();
   await expect(page.getByRole('status')).toContainText('reseller connection is configured');
 
-  await expect(page.getByText('No DNS changes can be made from this workspace yet.')).not.toBeVisible();
+});
+
+test('domain detail keeps DNS and nameserver controls disabled until providers are connected', async ({ page }) => {
+  const session = {
+    access_token: token,
+    token_type: 'bearer',
+    expires_in: 3600,
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+    refresh_token: 'synthetic-domain-test-refresh-token',
+    user: { id: profile.authUserId, aud: 'authenticated', role: 'authenticated', email: profile.email },
+  };
+  await page.addInitScript(({ storedSession, accessToken }) => {
+    localStorage.setItem('sb-avio-playwright-auth-token', JSON.stringify(storedSession));
+    localStorage.setItem('avio_portal_token', accessToken);
+    localStorage.setItem('avio_portal_selected_role', 'client');
+  }, { storedSession: session, accessToken: token });
+
+  await page.route('**/api/portal/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace('/api/portal', '');
+    if (path === '/auth/me' && request.method() === 'GET') return json(route, 200, { success: true, user: profile });
+    if (path === '/domains' && request.method() === 'GET') {
+      return json(route, 200, {
+        success: true,
+        websites: [{ id: '33333333-3333-4333-8333-333333333333', name: 'Primary website' }],
+        domains: [{
+          id: '99999999-9999-4999-8999-999999999999',
+          siteId: '33333333-3333-4333-8333-333333333333',
+          siteName: 'Primary website',
+          domain: 'existing.co.za',
+          verificationStatus: 'verified',
+          sslStatus: 'pending',
+          verifiedAt: new Date().toISOString(),
+        }],
+      });
+    }
+    return json(route, 200, { success: true });
+  });
+
+  await page.goto('/portal/website/platform');
+  await page.getByRole('button', { name: 'Domains' }).click();
+  await expect(page.getByText('existing.co.za')).toBeVisible();
+  await page.getByRole('button', { name: 'DNS records' }).click();
+  await expect(page.getByText('DNS records', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add DNS record' })).toBeDisabled();
+  await expect(page.getByText('No DNS changes can be made from this workspace yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Nameservers' }).click();
+  await expect(page.getByText('No managed DNS zone connected')).toBeVisible();
 });
