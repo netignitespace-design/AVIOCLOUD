@@ -108,7 +108,7 @@ function adapters(options: {
     },
     deploy: async (input) => {
       calls.push('deploy');
-      return { workerName: input.workerName, releaseId: input.releaseId, versionId: '823e4567-e89b-42d3-a456-426614174007', deploymentId: 'cf-deploy-1', previousVersionId: options.previousVersionId, uploadedFileCount: Object.keys(input.files).length, totalBytes: 1234 };
+      return { workerName: input.workerName, releaseId: input.releaseId, versionId: '823e4567-e89b-42d3-a456-426614174007', deploymentId: 'cf-deploy-1', previousVersionId: options.previousVersionId, createdWorker: !options.previousVersionId, uploadedFileCount: Object.keys(input.files).length, totalBytes: 1234 };
     },
     getWorkersDevSubdomain: async () => { calls.push('subdomain'); return 'avio-preview'; },
     verifyRelease: async (_worker, targetRelease) => {
