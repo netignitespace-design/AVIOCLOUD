@@ -533,13 +533,13 @@ test('client can switch between owned websites without mixing page content', asy
   await expect(selector).toHaveValue(ids.site);
 
   await selector.selectOption(ids.secondSite);
-  await expect(page.locator('.avio-native-canvas')).toContainText('Second website content stays separate.');
+  await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Second website content stays separate.');
   await page.getByRole('button', { name: 'Pages' }).click();
   await expect(page.locator('.avio-native-page-list')).toContainText('Second Home');
   await expect(page.locator('.avio-native-page-list')).not.toContainText('About');
 
   await selector.selectOption(ids.site);
-  await expect(page.locator('.avio-native-canvas')).toContainText('A better space for your business.');
+  await expect(page.locator('.avio-native-canvas-scroll')).toContainText('A better space for your business.');
   await page.getByRole('button', { name: 'Pages' }).click();
   await expect(page.locator('.avio-native-page-list')).toContainText('About');
   await expect(page.locator('.avio-native-page-list')).not.toContainText('Second Home');
@@ -601,7 +601,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.getByText('Northstar Demo / Editing global header')).toBeVisible();
   await page.getByLabel('Navigation brand name').fill('AVIO Global Header');
   await page.getByRole('button', { name: 'Done editing header' }).click();
-  await expect(page.locator('.avio-native-canvas')).toContainText('AVIO Global Header');
+  await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Header');
   await page.getByRole('button', { name: 'Footer' }).click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByRole('button', { name: 'Footers' }).click();
@@ -609,7 +609,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Edit in canvas' }).click();
   await page.getByLabel('Footer brand name').fill('AVIO Global Footer');
   await page.getByRole('button', { name: 'Done editing footer' }).click();
-  await expect(page.locator('.avio-native-canvas')).toContainText('AVIO Global Footer');
+  await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Footer');
 
   await page.getByRole('button', { name: 'Assets' }).click();
   await expect(page.locator('.avio-native-coming-soon')).toContainText('No images yet');
