@@ -3063,3 +3063,8 @@ Do not replay or repair migration history 0001–0013. Do not run `supabase db p
 Website Studio global design persistence, private media upload lifecycle, publishing orchestration, preview/rollback lifecycle, and custom-domain SSL lifecycle remain unverified until the native extension is applied and the corresponding end-to-end workflows are implemented and tested. Keep these controls fail-closed. Do not present these capabilities as provisioned or verified.
 
 Keep Vercel Hobby and Supabase Free. Do not upgrade either plan. Keep the existing public-site infrastructure claims unchanged until separately reviewed.
+
+
+### Public baseline smoke check — current production
+
+Live public fetches returned HTTP 200 for the apex and canonical www homepage, `/website-design`, `/managed-hosting`, `/work`, `/contact`, `/portal`, and `/portal/login`. The portal entry routes resolve to the sign-in page. No sign-in was attempted, so Admin, Client and Affiliate authenticated workflows remain unverified. No payment, payout, customer email, or form submission was performed. Existing public infrastructure claims remain unchanged and unverified, as requested, pending separate review.
