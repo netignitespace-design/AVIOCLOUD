@@ -299,3 +299,29 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - **Final Migration Check (`20261126010200_website_builder_native_extensions.sql`):**
   - Removed the redundant `unique (site_id, domain)` constraint on `public.website_site_domains` (already covered by `domain text not null unique` and `idx_website_site_domains_site`). Already-applied `20261126010146_website_builder_core.sql` remains untouched.
 - **Next Gate:** Owner review and explicit authorization before applying `20261126010200_website_builder_native_extensions.sql` cleanly in production, followed by Stage 3 publishing orchestration.
+
+
+## Current implementation session — 10 December 2026
+
+- Canonical baseline was re-read in full: `AGENTS.md`, `docs/PROJECT_MASTER.md`, and `README.md`.
+- Current main at implementation start: `0d5ba9e1a9fdcfb50b05fda4c0e19dd92f236924`.
+- Owner has directed code-only readiness hardening. Work is isolated on `fix/readiness-hardening-2026-12-10`; do not merge or deploy without a separate explicit instruction.
+- First implementation batch addresses PAY-01/PAY-02 source fail-closed behavior, PM-12 client-visible progress calculation, and MAIL-01 Resend retry/webhook recovery. Local JSON payment/ownership compatibility is restricted to development and tests; hosted production is Supabase-only.
+- Keep PM-02 legacy migration repair 0001–0013 deferred. No production SQL, schema, RLS, grants, Auth, Storage, secrets, backups, payments, payouts, customer emails, invitations, Vercel settings or deployments are authorised by this batch.
+- Run the repository's exact CI on the PR head. Do not claim local test/build execution when no local checkout is available.
+- Draft PR #88 remains open. Early CI exposed and corrected a resolver signature error, a stale affiliate-click test fixture, and outdated Website Studio browser-test assumptions. The Website Studio page-delete flow and editor dirty-state handling were hardened. Exact-head CI run #48543685834 on `5f1def321b1331bce4997f1218b65b5fcfcea632` passed TypeScript validation, the full regression suite, browser smoke tests, and the production build. Do not merge or deploy without separate explicit owner approval.
+
+
+## Readiness hardening and production preflight — 10 December 2026
+
+- Current branch: `fix/readiness-hardening-2026-12-10`; draft PR #88. Latest validated head: `6163b9c7e98be312f7c1d870117e3efa22fa32e0`.
+- Exact-head CI run #48552175665 passed TypeScript validation, full regression suite, Website Studio browser smoke tests, and production build. Backup workflow #48555140522 passed validation but skipped encrypted backup/restore; no backup was created. Supabase Free has no automatic daily backup, so obtain a manual CLI dump/off-site copy or explicit owner risk acceptance before production DDL.
+- Added hardening for Paystack fail-closed initialization and Supabase client ownership; client-visible project progress; Resend retry eligibility, NULL retry timestamp handling, webhook replay reconciliation and request timeout; verified affiliate click attribution and first-touch retry; commission replay from persisted snapshots; direct-order self-referral exclusion; follow-up notification idempotency; and Website Studio dirty-state/page deletion safety.
+- The production preflight is documented in `supabase/production-rollout/05_production_preflight_and_migration_reconciliation.md`. It was read-only. The owner’s safe baseline test steps are in `supabase/production-rollout/06_owner_production_smoke_test_checklist.md`. No production migration, SQL/DML, storage write, payment, payout, customer email, merge or deployment has been performed.
+- Production Supabase has 46 public tables with RLS enabled. The legacy 0001–0013 files are non-timestamped and absent from the migration ledger, but the declared object-name inventory reconciles with live objects; eight missing policies are explicitly dropped by later hardening SQL. Do not replay or blindly stamp these files.
+- Pending targeted migrations are `20261126010200_website_builder_native_extensions.sql` and `20261127010000_resources_cms.sql`. Both passed read-only preflight; apply in version order only after the owner completes production tests. The Resources CMS migration does not seed articles.
+- Production company settings have VAT disabled and no VAT registration/effective date; preserve that state.
+- Vercel project is Hobby, custom domains verified, Git deployment disabled, and one daily cron runs at 06:00 UTC. Required production environment variable names are present; no secret values were read or copied.
+- Current live Vercel deployment is commit `95fd1e538dcf03ea9b9283e9de84b7f698c6c531`; main is `0d5ba9e1a9fdcfb50b05fda4c0e19dd92f236924`; PR #88 is 51 commits ahead of main. The owner’s live tests exercise the currently deployed commit, not PR #88.
+- Supabase advisor review: no critical findings; leaked-password protection is disabled and must be enabled in Dashboard before final launch. Four authenticated SECURITY DEFINER functions were reviewed as intentional auth-scoped helpers; 23 multiple-permissive-policy notices are expected admin/self-service OR policies; Website Builder core has six unindexed FK notices addressed by the pending extension migration.
+- Owner has authorized the production release sequence conditionally: wait for the owner’s production test results, then apply the two targeted migrations, verify them, rerun CI, merge PR #88 and manually deploy to Vercel. Do not execute those writes or deploy until the owner confirms the production tests are satisfactory. Never expose secrets or run live customer payments/emails as tests.

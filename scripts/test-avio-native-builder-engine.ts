@@ -13,6 +13,7 @@ import { applyAvioCommand, AvioCommandError } from '../src/portal/website-builde
 import { AvioDocumentHistory } from '../src/portal/website-builder/engine/history';
 import { importLegacyWebsitePage } from '../src/portal/website-builder/engine/legacyImport';
 import { createAvioTemplateSubtree, getAvioTemplates } from '../src/portal/website-builder/engine/templates';
+import { createAvioSiteStarter, AVIO_SITE_STARTERS } from '../src/portal/website-builder/engine/siteStarters';
 import { composeAvioPageWithGlobalParts, createAvioGlobalPartFromTemplate, validateAvioSiteManifest } from '../src/portal/website-builder/engine/site';
 import { DEFAULT_AVIO_SITE_THEME, createAvioThemeCssVariables, mergeAvioSiteTheme, validateAvioSiteTheme } from '../src/portal/website-builder/engine/theme';
 import { validateAvioAsset, validateAvioAssetFile } from '../src/portal/website-builder/engine/assets';
@@ -487,6 +488,14 @@ for (const template of getAvioTemplates()) {
 assert.equal(validateAvioPageDocument(templateDocument).valid, true);
 assert.equal(templateDocument.nodes[templateDocument.rootNodeId].slots.content.length, getAvioTemplates().length);
 
+const navigationTemplate = createAvioTemplateSubtree('header-clean-split', () => 'navigation-check-' + (++templateId));
+const navigationProps = navigationTemplate.nodes[navigationTemplate.rootId].props as Record<string, any>;
+assert.deepEqual(navigationProps.links.map((link: { url: string }) => link.url), ['/', '/services', '/about', '/contact']);
+assert.equal(navigationProps.buttonUrl, '/contact');
+const footerTemplate = createAvioTemplateSubtree('footer-columns', () => 'footer-check-' + (++templateId));
+const footerProps = footerTemplate.nodes[footerTemplate.rootId].props as Record<string, any>;
+assert.ok(footerProps.links.some((link: { label: string; url: string }) => link.label === 'Contact' && link.url === '/contact'));
+
 console.log('AVIO native header footer and section template checks passed.');
 
 
@@ -673,4 +682,41 @@ const conflictEval = evaluateAvioLocalDraftRecovery(parsedDraft, 5, legacyImport
 assert.equal(conflictEval.recoverable, true);
 assert.equal(conflictEval.isRevisionConflict, true);
 
-console.log('AVIO native Stage 1 manifest settings, ceiling, and draft-recovery checks passed.');
+for (const starter of AVIO_SITE_STARTERS) {
+  let pageSequence = 0;
+  let nodeSequence = 0;
+  const generated = createAvioSiteStarter(
+    starter.id,
+    'site-' + starter.id,
+    () => 'page-' + starter.id + '-' + (++pageSequence),
+    () => 'node-' + starter.id + '-' + (++nodeSequence),
+  );
+  assert.equal(generated.pages.length, 4, starter.name + ' must create a complete four-page website.');
+  assert.equal(generated.pages[0].title, 'Home');
+  assert.equal(generated.pages[0].isHomepage, true);
+  assert.deepEqual(generated.manifest.pageOrder, generated.pages.map((page) => page.document.pageId));
+  assert.ok(generated.manifest.globalParts.header?.enabled, starter.name + ' must include an enabled global header.');
+  assert.ok(generated.manifest.globalParts.footer?.enabled, starter.name + ' must include an enabled global footer.');
+  assert.equal(validateAvioSiteManifest(generated.manifest).valid, true, starter.name + ' manifest must validate.');
+  for (const page of generated.pages) {
+    assert.equal(validateAvioPageDocument(page.document).valid, true, starter.name + ' page ' + page.title + ' must validate.');
+    assert.ok(page.document.nodes[page.document.rootNodeId].slots.content.length >= 2, starter.name + ' pages must include composed sections.');
+  }
+  const contactPage = generated.pages.find((page) => page.slug === 'contact');
+  assert.ok(contactPage, starter.name + ' must include a Contact page.');
+  const publishedContact = renderAvioSiteToHtml(contactPage!.document, generated.manifest);
+  assert.ok(publishedContact.startsWith('<!doctype html>'), starter.name + ' Contact page must render as a complete HTML document.');
+  assert.ok(publishedContact.includes('<form'), starter.name + ' Contact page must include a rendered enquiry form.');
+  if (starter.category === 'property') {
+    assert.ok(publishedContact.includes('Property type') && publishedContact.includes('Number of units') && publishedContact.includes('Property location'), 'Property starter must render property-specific enquiry fields.');
+  }
+  if (starter.category === 'professional') {
+    assert.ok(publishedContact.includes('Business name') && publishedContact.includes('Team size') && publishedContact.includes('When do you need help?'), 'Professional starter must render professional-services enquiry fields.');
+  }
+}
+assert.throws(
+  () => createAvioSiteStarter('unknown-starter', 'site-demo', () => 'page-x', () => 'node-x'),
+  /Unknown AVIO site starter/,
+);
+
+console.log('AVIO native Website Studio templates, site starters, manifest settings, and draft-recovery checks passed.');

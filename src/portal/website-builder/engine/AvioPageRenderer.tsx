@@ -221,6 +221,50 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       if (!href) return <span {...common} className={`avio-native-button avio-native-button--${variant}`}>{label}</span>;
       return <a {...common} className={`avio-native-button avio-native-button--${variant}`} href={href}>{label}</a>;
     }
+    case 'ContactForm': {
+      const endpoint = safeUrl(node.props.endpoint) || 'https://aviocloud.space/api/website-builder/enquiries';
+      const fields = (Array.isArray(node.props.fields) ? node.props.fields : [])
+        .filter((field) => Boolean(field) && typeof field === 'object' && !Array.isArray(field)) as unknown as Array<Record<string, unknown>>;
+      const title = stringProp(node, 'title', 'Tell us about your project');
+      const description = stringProp(node, 'description');
+      const submitLabel = stringProp(node, 'submitLabel', 'Send enquiry');
+      const serviceLabel = stringProp(node, 'serviceLabel', 'Website enquiry');
+      return (
+        <section {...common} className="avio-native-contact-form">
+          {title && <h2>{title}</h2>}
+          {description && <p>{description}</p>}
+          <form action={endpoint} method="POST" acceptCharset="UTF-8">
+            <input type="hidden" name="requestedService" value={serviceLabel} />
+            <input type="hidden" name="sourcePage" value={stringProp(node, "sourcePage")} />
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="avio-native-contact-form__honeypot" />
+            {fields.map((field, index) => {
+              const name = typeof field.name === 'string' ? field.name : 'field' + index;
+              const label = typeof field.label === 'string' ? field.label : 'Field';
+              const type = typeof field.type === 'string' ? field.type : 'text';
+              const required = field.required === true;
+              const placeholder = typeof field.placeholder === 'string' ? field.placeholder : '';
+              const options = Array.isArray(field.options) ? (field.options as unknown[]).filter((option): option is string => typeof option === 'string') : [];
+              return (
+                <label key={name} className="avio-native-contact-form__field">
+                  <span>{label}{required ? ' *' : ''}</span>
+                  {type === 'textarea' ? (
+                    <textarea name={name} placeholder={placeholder} required={required} rows={4} maxLength={4000} />
+                  ) : type === 'select' ? (
+                    <select name={name} required={required} defaultValue="">
+                      <option value="" disabled>Select an option</option>
+                      {options.map((option) => <option key={option} value={option}>{option}</option>)}
+                    </select>
+                  ) : (
+                    <input name={name} type={['text', 'email', 'tel', 'number'].includes(type) ? type : 'text'} placeholder={placeholder} required={required} maxLength={500} />
+                  )}
+                </label>
+              );
+            })}
+            <button type="submit" className="avio-native-button avio-native-button--primary">{submitLabel}</button>
+          </form>
+        </section>
+      );
+    }
     case 'Image': {
       const assetId = stringProp(node, 'assetId');
       const resolved = assetId ? resolveAsset?.(assetId) : undefined;

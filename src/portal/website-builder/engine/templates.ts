@@ -62,12 +62,12 @@ function navigationTemplate(
     logoUrl: '/',
     links: [
       { label: 'Home', url: '/' },
-      { label: 'Services', url: '#services' },
-      { label: 'About', url: '#about' },
-      { label: 'Contact', url: '#contact' },
+      { label: 'Services', url: '/services' },
+      { label: 'About', url: '/about' },
+      { label: 'Contact', url: '/contact' },
     ],
     buttonLabel,
-    buttonUrl: '#contact',
+    buttonUrl: '/contact',
     background,
     textColor,
     sticky,
@@ -90,7 +90,7 @@ function footerTemplate(
     links: [
       { label: 'Privacy', url: '/privacy' },
       { label: 'Terms', url: '/terms' },
-      { label: 'Contact', url: '#contact' },
+      { label: 'Contact', url: '/contact' },
     ],
     copyright: '© 2026 Your Company. All rights reserved.',
     background,
@@ -269,14 +269,38 @@ function pricingTemplate(createId: () => string): AvioTemplateSubtree {
   return { rootId, nodes: builder.nodes };
 }
 
-function contactTemplate(createId: () => string): AvioTemplateSubtree {
+type ContactFormField = {
+  name: string;
+  label: string;
+  type: 'text' | 'email' | 'tel' | 'number' | 'textarea' | 'select';
+  required: boolean;
+  options?: string[];
+};
+
+const defaultContactFields: ContactFormField[] = [
+  { name: 'fullName', label: 'Full name', type: 'text', required: true },
+  { name: 'email', label: 'Email address', type: 'email', required: true },
+  { name: 'phone', label: 'Phone or WhatsApp', type: 'tel', required: true },
+  { name: 'businessName', label: 'Business name', type: 'text', required: false },
+  { name: 'serviceType', label: 'What do you need help with?', type: 'select', required: true, options: ['Website design', 'Hosting', 'Digital services', 'Other'] },
+  { name: 'location', label: 'Your location', type: 'text', required: false },
+  { name: 'message', label: 'Tell us more', type: 'textarea', required: true },
+];
+
+function contactTemplate(createId: () => string, fields: ContactFormField[] = defaultContactFields): AvioTemplateSubtree {
   const builder = createNodeBuilder(createId);
   const rootId = builder.add('Section', {}, { base: { backgroundColor: '#172438', color: '#ffffff', paddingBlock: '72px', paddingInline: '5%' } }, { content: [] }, 'Contact');
   const flex = builder.add('Flex', { direction: 'row', gap: '40px', wrap: true, align: 'start', justify: 'between' }, {}, { items: [] }, 'Contact layout');
   const copy = builder.add('Stack', { direction: 'column', gap: '16px', align: 'start' }, {}, { items: [] }, 'Contact introduction');
   const title = builder.add('Heading', { text: 'Let’s talk about what you need.', level: 'h2', align: 'left' }, { base: { color: '#ffffff', fontSize: 'clamp(30px, 4vw, 46px)' } }, {}, 'Contact heading');
   const body = builder.add('RichText', { content: 'Tell us a little about your project and we will help you work out the next step.' }, { base: { color: '#d5deea', lineHeight: 1.7 } }, {}, 'Contact description');
-  const action = builder.add('Button', { label: 'Send an enquiry', url: 'mailto:hello@example.com', variant: 'secondary' }, {}, {}, 'Contact action');
+  const action = builder.add('ContactForm', {
+    title: 'Send us an enquiry',
+    description: 'Share a few details and the team will follow up with you.',
+    submitLabel: 'Send enquiry',
+    serviceLabel: 'Website enquiry',
+    fields,
+  }, {}, {}, 'Contact enquiry form');
   builder.nodes[rootId].slots.content.push(flex);
   builder.nodes[flex].slots.items.push(copy);
   builder.nodes[copy].slots.items.push(title, body, action);
@@ -287,6 +311,32 @@ function contactTemplate(createId: () => string): AvioTemplateSubtree {
   builder.nodes[details].slots.items.push(email, phone, location);
   builder.nodes[flex].slots.items.push(details);
   return { rootId, nodes: builder.nodes };
+}
+
+function professionalContactTemplate(createId: () => string): AvioTemplateSubtree {
+  return contactTemplate(createId, [
+    { name: 'fullName', label: 'Full name', type: 'text', required: true },
+    { name: 'email', label: 'Work email', type: 'email', required: true },
+    { name: 'phone', label: 'Phone or WhatsApp', type: 'tel', required: true },
+    { name: 'businessName', label: 'Business name', type: 'text', required: true },
+    { name: 'serviceType', label: 'Service required', type: 'select', required: true, options: ['Consulting', 'Professional services', 'Technology', 'Operations support', 'Other'] },
+    { name: 'teamSize', label: 'Team size', type: 'select', required: false, options: ['Just me', '2–10', '11–50', '51–200', '200+'] },
+    { name: 'timeline', label: 'When do you need help?', type: 'select', required: false, options: ['Immediately', 'Within 30 days', 'Within 3 months', 'Just researching'] },
+    { name: 'message', label: 'Project details', type: 'textarea', required: true },
+  ]);
+}
+
+function propertyContactTemplate(createId: () => string): AvioTemplateSubtree {
+  return contactTemplate(createId, [
+    { name: 'fullName', label: 'Full name', type: 'text', required: true },
+    { name: 'email', label: 'Email address', type: 'email', required: true },
+    { name: 'phone', label: 'Phone or WhatsApp', type: 'tel', required: true },
+    { name: 'propertyType', label: 'Property type', type: 'select', required: true, options: ['Residential', 'Commercial', 'Industrial', 'Holiday accommodation'] },
+    { name: 'numberOfUnits', label: 'Number of units', type: 'number', required: false },
+    { name: 'location', label: 'Property location', type: 'text', required: true },
+    { name: 'serviceType', label: 'Service required', type: 'select', required: true, options: ['Full property management', 'Tenant placement', 'Maintenance', 'Inspections', 'Other'] },
+    { name: 'message', label: 'Tell us about the property', type: 'textarea', required: true },
+  ]);
 }
 
 const headerTemplates: AvioTemplateDefinition[] = [
@@ -328,6 +378,8 @@ const sectionTemplates: AvioTemplateDefinition[] = [
   { id: 'section-pricing', name: 'Pricing cards', category: 'section', description: 'Three pricing options with clear actions.', create: pricingTemplate },
   { id: 'section-cta', name: 'Call to action band', category: 'section', description: 'A strong closing message with one next step.', create: (id) => sectionTemplate(id, { title: 'Ready to take the next step?', body: 'Start a conversation and find the right way forward.', buttonLabel: 'Contact us', align: 'center', background: '#eaf0f6' }) },
   { id: 'section-contact', name: 'Contact details', category: 'section', description: 'A contact introduction with practical details.', create: contactTemplate },
+  { id: 'section-contact-property', name: 'Property enquiry form', category: 'section', description: 'A property enquiry form with property type, unit count, location and service fields.', create: propertyContactTemplate },
+  { id: 'section-contact-professional', name: 'Professional services enquiry form', category: 'section', description: 'A business enquiry form with service, team size and project timeline fields.', create: professionalContactTemplate },
 ];
 
 export const avioTemplateLibrary: readonly AvioTemplateDefinition[] = [

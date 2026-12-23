@@ -4,7 +4,9 @@ type Row = Record<string, any>;
 
 function createMockSupabase(seed: Record<string, Row[]>) {
   const tables = structuredClone(seed);
+  let failNextOutboxUpdate = false;
   const client: any = {
+    failNextOutboxUpdate() { failNextOutboxUpdate = true; },
     tables,
     from(table: string) {
       let operation: 'select' | 'insert' | 'update' = 'select';
@@ -20,6 +22,10 @@ function createMockSupabase(seed: Record<string, Row[]>) {
         }
         const matching = rows.filter((row) => filters.every((filter) => filter(row)));
         if (operation === 'update') {
+          if (table === 'email_outbox' && failNextOutboxUpdate) {
+            failNextOutboxUpdate = false;
+            return { data: null, error: { message: 'Simulated outbox update failure.' } };
+          }
           matching.forEach((row) => Object.assign(row, payload));
           return { data: matching, error: null };
         }
@@ -124,6 +130,36 @@ async function run() {
     data: { email_id: 'resend-message-1', created_at: '2026-11-17T00:03:00.000Z' },
   });
   assert(duplicate.duplicate && supabase.tables.email_delivery_events.length === countBeforeDuplicate, 'Duplicate provider event is idempotently ignored');
+
+  const replaySupabase = createMockSupabase({
+    email_outbox: [{
+      id: 'outbox-replay',
+      provider_message_id: 'resend-message-replay',
+      delivery_status: 'unknown',
+      updated_at: null,
+    }],
+    email_delivery_events: [],
+  });
+  replaySupabase.failNextOutboxUpdate();
+  const replayPayload = {
+    id: 'svix-replay-after-partial-failure',
+    type: 'email.delivered',
+    data: { email_id: 'resend-message-replay', created_at: '2026-11-17T00:04:00.000Z' },
+  };
+  let firstReplayFailed = false;
+  try {
+    await processResendWebhook(replaySupabase, replayPayload);
+  } catch {
+    firstReplayFailed = true;
+  }
+  assert(firstReplayFailed && replaySupabase.tables.email_delivery_events.length === 1 &&
+    replaySupabase.tables.email_outbox[0].delivery_status === 'unknown',
+    'Webhook event remains recorded when the first outbox reconciliation fails');
+  const recoveredReplay = await processResendWebhook(replaySupabase, replayPayload);
+  assert(recoveredReplay.duplicate && recoveredReplay.matched &&
+    replaySupabase.tables.email_delivery_events.length === 1 &&
+    replaySupabase.tables.email_outbox[0].delivery_status === 'delivered',
+    'Duplicate webhook replay repairs an outbox update without inserting a second event');
 
   let missingIdRejected = false;
   try {

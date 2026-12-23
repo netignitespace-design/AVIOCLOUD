@@ -1232,9 +1232,21 @@ export async function createDeduplicatedAdminNotification(
     message: string;
     link: string;
     dedupeWindowMinutes?: number;
+    idempotencyKey?: string;
   }
 ) {
   try {
+    const idempotencyKey = String(params.idempotencyKey || '').trim();
+    if (idempotencyKey) {
+      const { data: existingByKey, error: idempotencyLookupError } = await supabase
+        .from('notifications')
+        .select('id')
+        .eq('idempotency_key', idempotencyKey)
+        .maybeSingle();
+      if (idempotencyLookupError) throw idempotencyLookupError;
+      if (existingByKey?.id) return existingByKey;
+    }
+
     const windowMs = (params.dedupeWindowMinutes ?? 720) * 60 * 1000;
     const sinceIso = new Date(Date.now() - windowMs).toISOString();
 
@@ -1267,6 +1279,7 @@ export async function createDeduplicatedAdminNotification(
         message: params.message,
         link: params.link,
         is_read: false,
+        ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
       })
       .select()
       .single();
@@ -1280,6 +1293,66 @@ export async function createDeduplicatedAdminNotification(
     console.warn('Notice creating admin followup notification:', err);
     return null;
   }
+}
+
+/**
+ * Creates (or confirms an existing) reminder notification, then marks the
+ * follow-up as reminded. If the marker write fails, a later cron run can safely
+ * reconcile against the existing notification without sending another one.
+ */
+export async function createFollowupReminderNotificationOnce(
+  supabase: SupabaseClient,
+  followup: { id: string; title: string; priority: string; scheduled_at: string },
+  assignedAdmin: AdminUserRef | null,
+  nowIso: string,
+): Promise<boolean> {
+  const title = `${String(followup.priority).toUpperCase()} Follow-up Due Soon`;
+  const link = `/admin/followups?followupId=${followup.id}`;
+  const notification = await createDeduplicatedAdminNotification(supabase, {
+    assignedAdmin,
+    type: 'followup_reminder',
+    title,
+    message: `"${followup.title}" is scheduled for ${new Date(followup.scheduled_at).toLocaleString('en-ZA', { timeZone: TIME_ZONE })}.`,
+    link,
+    dedupeWindowMinutes: 1440,
+    idempotencyKey: `followup-reminder:${followup.id}:${followup.scheduled_at}`,
+  });
+
+  if (!notification) {
+    const idempotencyKey = `followup-reminder:${followup.id}:${followup.scheduled_at}`;
+    const { data: existingByKey, error: idempotencyLookupError } = await supabase
+      .from('notifications')
+      .select('id')
+      .eq('idempotency_key', idempotencyKey)
+      .maybeSingle();
+    if (idempotencyLookupError) throw idempotencyLookupError;
+
+    // Compatibility recovery for reminders created before idempotency keys were added.
+    if (!existingByKey?.id) {
+      const sinceIso = new Date(Date.parse(nowIso) - 24 * 60 * 60 * 1000).toISOString();
+      const { data: existing, error: lookupError } = await supabase
+        .from('notifications')
+        .select('id')
+        .eq('role', 'admin')
+        .eq('type', 'followup_reminder')
+        .eq('link', link)
+        .eq('title', title)
+        .gte('created_at', sinceIso)
+        .limit(1);
+      if (lookupError) throw lookupError;
+      if (!existing?.length) throw new Error('Follow-up reminder notification could not be created.');
+    }
+  }
+
+  const { data: marked, error: markError } = await supabase
+    .from('crm_followups')
+    .update({ reminder_sent_at: nowIso })
+    .eq('id', followup.id)
+    .is('reminder_sent_at', null)
+    .select('id')
+    .maybeSingle();
+  if (markError) throw markError;
+  return Boolean(marked?.id);
 }
 
 export async function getFollowupDetailFromSupabase(
@@ -2188,22 +2261,12 @@ export async function runFollowupAutomationsAndReminders(
         }
       }
 
-      await createDeduplicatedAdminNotification(supabase, {
-        assignedAdmin,
-        type: 'followup_reminder',
-        title: `${String(fol.priority).toUpperCase()} Follow-up Due Soon`,
-        message: `"${fol.title}" is scheduled for ${new Date(fol.scheduled_at).toLocaleString('en-ZA', { timeZone: TIME_ZONE })}.`,
-        link: `/admin/followups?followupId=${fol.id}`,
-        dedupeWindowMinutes: 1440,
-      });
-
-      await supabase
-        .from('crm_followups')
-        .update({ reminder_sent_at: nowIso })
-        .eq('id', fol.id)
-        .is('reminder_sent_at', null);
-
-      remindersSent++;
+      try {
+        const marked = await createFollowupReminderNotificationOnce(supabase, fol, assignedAdmin, nowIso);
+        if (marked) remindersSent++;
+      } catch (reminderError: any) {
+        errors.push(`approaching_reminders:${fol.id}: ${reminderError?.message || reminderError}`);
+      }
     }
   } catch (err: any) {
     errors.push(`approaching_reminders: ${err?.message || err}`);

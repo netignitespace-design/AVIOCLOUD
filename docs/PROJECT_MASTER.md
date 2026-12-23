@@ -1,8 +1,8 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.19 — Website Studio blank-screen hook-order defect fixed; fix merged and production deployment READY  
-**Audit snapshot:** 26 November 2026 (South Africa, Africa/Johannesburg)  
+**Version:** 3.20 — Paystack, project-progress and Resend readiness hardening in PR #88  
+**Audit snapshot:** 10 December 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
 **Production application release commit:** `db20c2e8c5304cca60f6e75688b42957bf0e1747` (PR #66 admin services/pricing hardening and consent-based recurring billing; merged to `main`)  
@@ -2810,3 +2810,197 @@ The temporary rollback to `5c53e7b` restored service while the fix was prepared.
 
 
 
+
+
+---
+
+## 38. Readiness hardening — PAY-01, PM-12, MAIL-01 (10 December 2026)
+
+**Status at documentation update:** source changes implemented on isolated branch `fix/readiness-hardening-2026-12-10`; not merged, not deployed, no production database/provider changes. Exact-head GitHub CI is the validation gate. Main baseline: `0d5ba9e1a9fdcfb50b05fda4c0e19dd92f236924`.
+
+### 38.1 PAY-01 — Paystack production database authority
+
+- Production Paystack initialization now returns HTTP 503 immediately if the Supabase service-role client is unavailable. The check occurs before invoice lookup, local JSON fallback, ownership resolution or provider contact.
+- Local JSON fallback remains limited to isolated tests and local development; production checkout cannot be authorized from `dbManager`.
+- Client invoice ownership resolution uses the active `client_profiles` row linked to the verified Supabase Auth UUID when Supabase is present. Local JSON ownership mappings are permitted only in development/tests; hosted production uses Supabase exclusively.
+- Regression test `scripts/test-paystack-initialize-fail-closed.ts` asserts the production handler returns 503 and never calls the provider when Supabase is unavailable.
+- No Paystack request, charge, refund, payout or live webhook was performed.
+
+### 38.2 PM-12 — client-visible milestone progress
+
+- `mapProject` now derives client progress percentage and configured state from the same filtered client-visible milestone rows returned to the client.
+- Admin views retain the full milestone calculation.
+- Regression test `scripts/test-project-workspace-progress.ts` covers mixed internal/client-visible milestones and internal-only milestones.
+
+### 38.3 MAIL-01 — Resend retry and webhook recovery
+
+- The email worker checks `next_attempt_at` before attempting delivery and includes due-time in the conditional atomic claim.
+- Duplicate idempotent enqueue requests no longer trigger an immediate provider attempt; the existing row's delivery state is returned and the scheduled worker remains responsible for retry timing.
+- Resend requests use a bounded 15-second abort timeout.
+- Duplicate webhook events no longer return before outbox reconciliation. Existing event IDs are checked against the persisted message ID/type, and replay re-applies the delivery state without inserting another event.
+- `scripts/test-email-outbox-hardening.ts` covers future-vs-due retry eligibility, timeout signal, and duplicate enqueue backoff. `scripts/test-resend-webhook-lifecycle.ts` adds a partial-failure/replay recovery case.
+- No recipient records or message bodies were queried; no customer email was sent.
+
+### 38.4 Validation and release boundary
+
+- **Current validated source head:** `5f1def321b1331bce4997f1218b65b5fcfcea632` on `fix/readiness-hardening-2026-12-10`.
+- **Exact-head CI run:** #48543685834 — TypeScript validation passed; full regression suite passed; Website Studio browser smoke tests passed; production build passed.
+- **Backup workflow:** #48543688199 — backup script and workflow syntax validation passed; encrypted backup/restore job was skipped. No backup was created.
+- Earlier CI failures were dispositioned: the Paystack resolver call signature and affiliate-click fixture were corrected; Website Studio dirty-state/page-delete behavior was hardened; the browser test's native-dialog handler and schema-gated design-controls expectation were corrected.
+- **PR:** #88, draft, open. **Merged:** no. **Deployed:** no. **Production verified:** no.
+- No production SQL/migrations, payment operations, payouts, customer emails, invitations, secrets, backups or restores were performed. No local test/typecheck/build execution is claimed; the validation evidence is GitHub Actions.
+- Vercel Git deployment remains disabled in repository configuration; no Vercel settings or deployment actions were changed.
+- Global Website Studio design tokens remain intentionally unavailable while `20261126010200_website_builder_native_extensions.sql` is unapplied. The browser test now asserts that disabled state rather than attempting a write against an absent schema.
+- Do not merge or deploy without separate explicit owner approval.
+
+### 38.5 Next work
+
+1. Review the complete PR diff once more and validate the documentation-only commit on its exact head.
+2. Complete targeted negative tests for client document object-level access and cross-client isolation; existing route review shows client-scoped reads, but production object access has not been verified.
+3. Continue read-only source review of privileged database functions, grants, RLS policies, Storage policies, affiliate commission/reversal lifecycle, and CRM reminder scheduling.
+4. Complete the production launch checklist for Supabase service-role availability, Paystack webhook configuration, Resend sender/webhook configuration, and Vercel Hobby cron behavior without exposing secrets.
+5. Obtain separate owner approval for any production preflight requiring access beyond repository source. Do not apply migration repair 0001–0013 or `20261126010200` as part of this task.
+6. Keep PR #88 draft until the owner approves the reviewed changes. Passing CI does not authorize merge, migration, or deployment.
+
+### 38.6 Additional source hardening completed
+
+- **Website Studio:** save-conflict UI keeps the unsaved indicator visible; destructive page actions use the synchronous dirty-state reference; page deletion refreshes the authoritative server page list. E2E coverage verifies the confirmation dialog, DELETE request, list removal, and intentionally disabled global design controls while the schema extension is absent.
+- **Email outbox:** new rows receive an immediate `next_attempt_at`; worker selection includes legacy NULL timestamps; the atomic claim accepts NULL as immediately due; duplicate enqueue cannot bypass retry backoff; Resend requests have a 15-second timeout. Tests cover immediate delivery, scheduled retry, NULL timestamp worker pickup, and duplicate enqueue behavior.
+- **Resend webhook recovery:** duplicate event replay reconciles incomplete outbox updates, rejects event-ID reuse with conflicting message/type data, and does not insert a second event.
+- **Affiliate attribution:** management and design leads require a valid server-issued click ID instead of trusting a referral code alone. Client capture accepts hyphenated codes, retries failed click tracking without extending the original attribution window, and preserves first-touch attribution. Reused pending direct-checkout orders retry a referral write that failed during the original request.
+- **Affiliate commission replay:** audit and notification recovery uses the persisted commission financial snapshot rather than recalculating with potentially changed settings.
+- **CRM follow-up reminders:** a failed reminder marker write no longer falsely increments the sent count; a later run confirms the existing notification and reconciles the marker without duplicating it.
+- New focused regression scripts are registered in `package.json` for Paystack initialization, project progress visibility, email outbox hardening, referral click capture, follow-up reminder recovery, and the existing Resend webhook lifecycle. Exact-head CI run #48543685834 passed the full chain.
+
+
+### 38.7 Production preflight and conditional release authorization — 10 December 2026
+
+- Read-only production preflight is recorded in `supabase/production-rollout/05_production_preflight_and_migration_reconciliation.md`.
+- Live Supabase has 46 public tables, all RLS-enabled. The ledger contains 19 timestamped migrations, latest `20261126010146_website_builder_core`.
+- Legacy migrations 0001–0013 are non-timestamped and not present in the ledger. Object-name inventory reconciliation found all 29 declared tables, 21 functions, 105 indexes and 21 triggers present. Eight absent policy names are explicitly dropped by later hardening SQL. Because several legacy files changed substantially after their first commit, do not replay, timestamp-copy or blindly mark them applied.
+- Pending migrations: `20261126010200_website_builder_native_extensions.sql` and `20261127010000_resources_cms.sql`. Read-only preflight found no target-object collisions and all dependencies present. Apply in version order after owner production tests; the Resources CMS migration creates no seed content.
+- Company settings VAT remains disabled with registration/effective date absent. Do not enable VAT without verified registration and effective-date data.
+- Vercel Hobby production domains are verified; `aviocloud.space` redirects to `www.aviocloud.space`. Git deployment is disabled; manual deployment is required. Production env variable names are present, with no secret values read.
+- Live deployment commit `95fd1e5` is behind main `0d5ba9e` by three commits. PR #88 head `6163b9c` is 51 commits ahead of main and includes the release candidate. Tests run against the current production domain do not test PR #88.
+- Latest PR head CI #48552175665 passed TypeScript, regression, browser smoke and production build. Backup workflow #48555140522 skipped backup/restore; no backup exists. Supabase Free has no automatic daily backups; obtain a manual CLI dump/off-site copy or explicit owner acceptance before production DDL.
+- Supabase advisors report no critical findings. Leaked-password protection remains disabled and must be enabled manually in Dashboard before final launch. Reviewed SECURITY DEFINER warnings and multiple permissive policies are documented in the production preflight report.
+- Owner authorized the conditional release sequence. Wait for owner confirmation that production tests passed before applying targeted migrations, merging, or deploying. No production writes or deployment have yet occurred.
+
+
+### 38.8 Owner production smoke-test handoff
+
+- Safe baseline checklist: `supabase/production-rollout/06_owner_production_smoke_test_checklist.md`.
+- The owner’s production tests run against the currently deployed commit `95fd1e5`, not the PR candidate. Do not interpret a successful baseline test as verification of PR #88.
+- Do not manually invoke the daily operations cron: it performs monthly renewals, email outbox delivery, direct-order fulfilment, follow-up reminders and scheduled resource publishing.
+- Resend domain `aviocloud.space` is verified with sending enabled. The production webhook is enabled for delivered, bounced, complained and delivery-delayed events; all nine retained events succeeded.
+- Paystack public/secret environment variable names are present, but no live transaction/provider call was made.
+- Owner test completion is the next gate. After the owner reports pass/fail, reconcile failures, then apply only the two pending timestamped migrations in order, verify, merge PR #88 and manually deploy.
+
+
+---
+
+## 39. Readiness audit continuation — live advisor and release-gate review (11 December 2026)
+
+### 39.1 Scope and change boundary
+
+- Read-only inspection of the Supabase project status, public table/RLS inventory, Supabase Security Advisor, Performance Advisor and Health Advisor.
+- Reviewed PR #88's changed-file inventory and targeted patches for Paystack initialization/ownership, project milestone visibility, affiliate attribution/commission replay, Resend outbox/webhook recovery, CRM reminder recovery, and Website Studio browser coverage.
+- Reviewed GitHub Actions validation run #48552175665: TypeScript validation, full regression suite, Website Studio browser smoke tests and production build all completed successfully.
+- No source-code changes, SQL execution, migration, provider mutation, secret inspection, payment, payout, customer email, invitation, backup, restore, merge or deployment was performed in this audit.
+
+### 39.2 Current read-only Supabase observations
+
+- Project `pplamrgldcnslslmhdoo` reported `ACTIVE_HEALTHY`; PostgreSQL 17.11.
+- Public schema inventory returned 46 tables; all 46 report RLS enabled.
+- Security Advisor returned four authenticated-executable SECURITY DEFINER warnings:
+  - `commission_payment_is_settled(uuid)`
+  - `get_current_affiliate_id()`
+  - `get_current_client_id()`
+  - `is_admin()`
+- These warnings do not by themselves prove an exploitable defect. Their function bodies, pinned search paths, grants and intended caller boundaries still need a targeted source/grant review. Do not revoke access blindly: some helpers may be intentionally used by RLS policies.
+- Eleven RLS-enabled tables have no policies: `api_rate_limits`, `email_delivery_events`, `email_outbox`, `portal_invitations`, `recurring_payment_attempts`, `service_agreements`, `service_payment_authorizations`, `website_assets`, `website_page_revisions`, `website_pages`, and `website_sites`. This is consistent with a possible service-role-only design, but table grants were not inspected; verify that `anon` and `authenticated` have no direct privileges before treating this as closed.
+- Leaked-password protection remains disabled (warning). Existing Free-plan constraint is unchanged; no plan upgrade or third-party substitute is proposed.
+- Performance Advisor currently reports 23 multiple-permissive-policy warnings, 6 unindexed foreign keys (all on Website Studio creator/updater references), and 72 unused indexes. These are optimization/inventory findings, not authorization proof. Do not remove or consolidate policies/indexes without query-plan and role-isolation evidence.
+- Health Advisor returned no issues. Advisor status was complete for security and health.
+
+### 39.3 PR #88 review disposition
+
+- The reviewed changes materially improve fail-closed Paystack initialization, client invoice ownership resolution, client-visible project progress, email retry timing/atomic claims, duplicate webhook replay recovery, referral first-touch capture, commission replay snapshots, and CRM reminder idempotency.
+- Latest recorded validation run #48552175665 passed all four substantive gates (TypeScript, regression, browser smoke, production build). Earlier browser-test failures were followed by a corrected successful run; do not treat the earlier failure as the current CI result.
+- No merge/deployment authorization is inferred from passing CI. PR #88 remains subject to owner review and the existing explicit release gate; verify live PR state before any disposition.
+
+### 39.4 Remaining blockers and next actions
+
+1. Review the four SECURITY DEFINER functions and effective grants; confirm whether authenticated execution is required by policies or clients, then prepare the smallest safe source/migration proposal. No production SQL or grant changes in this run.
+2. Verify effective table privileges for the eleven no-policy tables; preserve service-role-only boundaries where intended.
+3. Complete negative tests for client document object-level access, signed Storage URL ownership, cross-client and cross-affiliate isolation. Production object access has not been exercised.
+4. Finish source review and tests for affiliate reversal/refund adjustments, payout eligibility/approval, and concurrent commission/payout handling. PR #88's commission replay work does not constitute payout lifecycle sign-off.
+5. Extend CRM tests for stage transitions, assignment boundaries, rescheduling, cron overlap and failed notification recovery.
+6. Verify Paystack webhook signature/idempotency, Resend webhook secret/configuration presence (without reading values), and Vercel Hobby cron/runtime limits through safe configuration inspection. Do not invoke the daily operations cron because it can perform financial, email and publishing work.
+7. Keep launch status **NOT SIGNED OFF** until owner acceptance of the current production baseline and separate approval for any production migrations, payment/provider tests, merge or manual deployment.
+
+### 39.5 Explicit deferred items
+
+- Migration repair for 0001–0013 remains deferred and must not be attempted.
+- `20261126010200_website_builder_native_extensions.sql` and other pending migrations remain unapplied unless separately authorized.
+- Backups remain paused; no backup/restore readiness claim is made.
+- No production SQL, payment/payout, customer email, invitation, secret read, merge or deployment was performed.
+
+
+---
+
+## 40. Readiness audit continuation — function grants and service-only table boundaries (12 December 2026)
+
+### 40.1 Scope and evidence
+
+- Rechecked live Supabase project status and current Security, Performance and Health issue feeds. Project remains `ACTIVE_HEALTHY`; Security and Performance checks completed; Health returned no issues.
+- Read-only catalog query inspected the four SECURITY DEFINER function definitions, pinned search paths and effective `anon`/`authenticated` EXECUTE privileges. No function or grant was changed.
+- Read-only privilege checks covered all eleven RLS-enabled/no-policy tables identified in Section 39. No application rows or secrets were queried.
+- Supabase Edge Function inventory returned zero deployed Edge Functions.
+- Rechecked PR #88: open, draft, unmerged, mergeable; head `0c26921e025f30d017f8d3eff64b7c50adc14fc5`. Changed-file inventory remains scoped to readiness hardening, regression tests and documentation. No merge or deployment performed.
+
+### 40.2 SECURITY DEFINER function review — PARTIAL / NO IMMEDIATE GRANT CHANGE
+
+All four functions deny `anon` execution and permit `authenticated` execution. The inspected bodies are identity-scoped:
+
+- `get_current_affiliate_id()` resolves only the approved, non-archived affiliate row for `auth.uid()`.
+- `get_current_client_id()` resolves only the active client profile for `auth.uid()`.
+- `is_admin()` returns whether the current `auth.uid()` has an active admin row.
+- `commission_payment_is_settled(uuid)` returns a boolean only when the commission belongs to the current affiliate, or the caller is an admin/service role; the payment must be successful.
+
+All four functions are SECURITY DEFINER. Their search paths are pinned, but three use `public, pg_temp`; the commission helper uses `pg_catalog, public, pg_temp`. Table and function references in the inspected bodies are schema-qualified; the Auth identity helper is called as `auth.uid()`. No unqualified application-table reference was observed. These findings reduce obvious search-path and cross-account exposure concerns but do not replace negative role tests. The four Advisor warnings remain open as intentional authenticated-callable privileged helpers pending policy dependency and cross-user tests. Do not revoke EXECUTE blindly because RLS policies may depend on these helpers.
+
+### 40.3 Eleven no-policy tables — DIRECT ACCESS BOUNDARY VERIFIED
+
+Catalog privilege checks returned no direct SELECT/INSERT/UPDATE/DELETE table privileges for either `anon` or `authenticated` on all eleven tables: `api_rate_limits`, `email_delivery_events`, `email_outbox`, `portal_invitations`, `recurring_payment_attempts`, `service_agreements`, `service_payment_authorizations`, `website_assets`, `website_page_revisions`, `website_pages`, and `website_sites`. Their no-policy state is therefore consistent with the intended privileged-server-only access boundary. RLS remains enabled. This check does not assess indirect access through SECURITY DEFINER functions or server API routes; those remain separate controls.
+
+### 40.4 Current advisor and repository status
+
+- Security Advisor still reports one leaked-password-protection warning and four authenticated SECURITY DEFINER warnings. The Free-plan limitation remains accepted; no upgrade attempted.
+- Performance Advisor still reports 23 multiple-permissive-policy findings. No policy consolidation or index removal is justified without workload/query-plan and authorization evidence.
+- Health Advisor returned zero issues.
+- No deployed Supabase Edge Functions were listed; the application currently relies on its server/API and database/cron paths for these workflows.
+- PR #88 remains open, draft and unmerged. The latest recorded successful exact-head CI evidence remains run #48555668587 (TypeScript, regression suite, Website Studio browser smoke tests and production build). This audit did not start a new workflow or claim a fresh local build.
+
+### 40.5 Remaining blockers / next actions
+
+1. Inspect and test Storage bucket/object policies and signed URL issuance for cross-client document access; table privilege checks do not prove object isolation.
+2. Run targeted negative tests for cross-client invoices/projects/documents and cross-affiliate commission/referral/payout visibility, using non-production fixtures or isolated test doubles only.
+3. Review commission reversal/refund and payout eligibility/approval/concurrency paths; no payout lifecycle sign-off yet.
+4. Extend CRM stage/assignment/reschedule/cron-overlap tests and inspect Vercel Hobby scheduled execution boundaries without invoking the operational cron.
+5. Verify Paystack webhook signature/idempotency and Resend webhook/outbox behaviour from code/tests only; do not initiate transactions or send messages.
+6. Keep PR #88 draft and launch status **NOT SIGNED OFF** pending owner review and the existing release gates.
+
+### 40.6 Safety boundary
+
+- No production writes, DDL, migrations, storage changes, provider mutations, payments, payouts, customer emails, invitations, secret reads, backups/restores, merge or deployment were performed.
+- Migration history repair 0001–0013 remains deferred. Backups remain paused. Vercel Hobby and Supabase Free constraints remain unchanged.
+
+
+### 40.7 Storage policy inspection and current PR gate
+
+- Read-only inspection of `storage.objects` found one authenticated SELECT policy for `contracts-and-documents`: access is allowed to admins, or where a matching `client_documents` row is visible to the client, its `storage_bucket` and `storage_path` match the object, the first path folder matches the client profile ID, and the profile's `user_id` matches `auth.uid()`.
+- Authenticated INSERT/UPDATE/DELETE policies for this bucket are admin-only. No broad authenticated client upload/delete policy was observed.
+- This is a sensible row-level object boundary on inspection, but signed-URL issuance, exact object path generation and negative cross-client download tests remain unverified. Do not mark document access fully signed off.
+- The latest GitHub PR response reports #88 still open and draft, unmerged, with `mergeable=false`. Treat this as a merge blocker until the current base/head conflict state is understood and resolved on the branch; do not force-update or merge as part of this audit.
+- No GitHub Actions run was returned for documentation commit `a71a4c027cc1fdfc6aeecaf2ff406a617e7d81ee`. The prior successful exact-head CI run remains evidence for its earlier code head only, not this documentation-only commit.

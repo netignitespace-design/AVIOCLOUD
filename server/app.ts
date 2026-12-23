@@ -7,8 +7,10 @@ import { getSupabaseAdmin, getSupabaseClient, isSupabaseConfigured, isSupabasePr
 import { listPublicServicePackagesFromSupabase } from './packagesService.js';
 import { getPublicTaxSettingsFromSupabase } from './companySettingsService.js';
 import { contactLimiter, designLimiter, managementLimiter, affiliateTrackingLimiter, checkoutResumeLimiter } from './rateLimiter.js';
+import { createTenantWebsiteEnquiry } from './websiteEnquiryService.js';
 import {
   recordAffiliateReferralInSupabase,
+  resolveAffiliateClickAttributionInSupabase,
   trackAffiliateClickInSupabase,
   createNotificationInSupabase,
   createDirectOrderInSupabase,
@@ -401,6 +403,7 @@ export async function handleDirectCheckoutRequest(
       websiteUrl,
       requirements,
       referralCode,
+      referralClickId,
       honeypot,
     } = req.body || {};
 
@@ -450,6 +453,7 @@ export async function handleDirectCheckoutRequest(
           websiteUrl: websiteUrl?.trim(),
           requirements: requirements?.trim(),
           referralCode: referralCode ? String(referralCode) : undefined,
+          referralClickId: referralClickId ? String(referralClickId) : undefined,
           origin,
         });
         order = sbRes.order;
@@ -1255,6 +1259,8 @@ export function createExpressApp() {
       },
     })
   );
+  // Published AVIO enquiry forms submit native URL-encoded HTML form data.
+  app.use(express.urlencoded({ extended: false, limit: '20kb' }));
 
   // Mount portalRouter and Paystack routes (includes /api/payments/webhook/paystack & /standard)
   app.use('/api/portal', portalRouter);
@@ -1828,7 +1834,78 @@ export function createExpressApp() {
     return handleServiceChargeTokenRequest(req, res);
   });
 
+  // Tenant-aware customer website enquiries. This is deliberately separate
+  // from AVIO's own marketing funnel at /api/website-enquiries.
+  app.post('/api/website-builder/enquiries', contactLimiter, async (req: any, res) => {
+    try {
+      const supabase = getSupabaseAdmin();
+      if (!supabase || !isSupabasePrivilegedConfigured()) {
+        return res.status(503).json({ success: false, code: 'DATABASE_UNAVAILABLE', error: 'Enquiry service is temporarily unavailable.' });
+      }
+      const origin = req.get('origin');
+      const referer = req.get('referer');
+      const result = await createTenantWebsiteEnquiry(supabase, {
+        body: req.body,
+        origin,
+        referer,
+      });
+      const wantsHtml = String(req.get('accept') || '').toLowerCase().includes('text/html');
+      if (!result.ok) {
+        if (wantsHtml) {
+          return res.status(result.status).type('html').send('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enquiry not submitted</title><body><main><h1>We could not submit your enquiry</h1><p>Please return to the website and check your details before trying again.</p></main></body></html>');
+        }
+        return res.status(result.status).json({ success: false, code: result.code, error: result.error });
+      }
+      if (wantsHtml) {
+        return res.status(200).type('html').send('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enquiry received</title><body><main><h1>Thank you</h1><p>Your enquiry has been received. The website team will follow up with you.</p><p>You can close this page and return to the website.</p></main></body></html>');
+      }
+      return res.status(201).json({
+        success: true,
+        enquiryId: result.enquiryId,
+        duplicate: result.duplicate,
+        message: 'Thank you. Your enquiry has been received.',
+      });
+    } catch (error: any) {
+      console.error('[WebsiteEnquiry] Submission failed:', error?.message || error);
+      return res.status(500).json({ success: false, code: 'ENQUIRY_SAVE_FAILED', error: 'We could not submit your enquiry. Please try again later.' });
+    }
+  });
+
   // API Route: POST /api/management-leads: Public 3-Step Management Funnel Endpoint
+  // Native HTML forms from customer websites submit here. The request is
+  // normalised into the existing authoritative management-lead pipeline.
+  app.post('/api/website-enquiries', (req: any, _res, next) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const reserved = new Set([
+      'fullName', 'email', 'phone', 'businessName', 'requestedService',
+      'websiteUrl', 'preferredContactMethod', 'sourcePage', 'honeypot',
+      'website', 'requirements',
+    ]);
+    const additionalDetails = Object.entries(body)
+      .filter(([key, value]) => !reserved.has(key) && typeof value === 'string' && String(value).trim())
+      .map(([key, value]) => key.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase()) + ': ' + String(value).trim())
+      .join('\n');
+    const requirements = [typeof body.requirements === 'string' ? body.requirements.trim() : '', additionalDetails]
+      .filter(Boolean)
+      .join('\n\n');
+    req.body = {
+      fullName: body.fullName,
+      email: body.email,
+      phone: body.phone,
+      businessName: body.businessName,
+      requestedService: typeof body.requestedService === 'string' && body.requestedService.trim()
+        ? body.requestedService.trim()
+        : 'Website enquiry',
+      websiteUrl: body.websiteUrl,
+      preferredContactMethod: body.preferredContactMethod || 'Email',
+      sourcePage: typeof body.sourcePage === 'string' ? body.sourcePage.slice(0, 160) : 'AVIO Website Studio',
+      requirements,
+      honeypot: body.honeypot || body.website,
+    };
+    req.url = '/api/management-leads';
+    next();
+  });
+
   app.post('/api/management-leads', managementLimiter, async (req, res) => {
     try {
       const {
@@ -1842,6 +1919,7 @@ export function createExpressApp() {
         preferredContactMethod,
         sourcePage,
         referralCode,
+        referralClickId,
         honeypot,
       } = req.body || {};
 
@@ -1898,21 +1976,21 @@ export function createExpressApp() {
         let affCode: string | null = null;
         let affName: string | null = null;
 
-        if (referralCode) {
-          const codeStr = String(referralCode).toUpperCase().trim();
-          const { data: affData } = await supabase
-            .from('affiliates')
-            .select('id, referral_code, full_name, email, status')
-            .eq('referral_code', codeStr)
-            .maybeSingle();
-          if (
-            affData &&
-            String(affData.status || '').toLowerCase() === 'approved' &&
-            String(affData.email || '').toLowerCase().trim() !== emailTrim
-          ) {
-            affId = affData.id;
-            affCode = affData.referral_code;
-            affName = affData.full_name;
+        if (referralCode && referralClickId) {
+          try {
+            const codeStr = String(referralCode).toUpperCase().trim();
+            const attribution = await resolveAffiliateClickAttributionInSupabase(
+              supabase, codeStr, String(referralClickId).trim()
+            );
+            const affData = attribution?.affiliate;
+            if (affData && String(affData.email || '').toLowerCase().trim() !== emailTrim) {
+              affId = affData.id;
+              affCode = affData.referral_code;
+              affName = affData.full_name;
+            }
+          } catch (attributionError: any) {
+            // Referral tracking is optional; it must not block a valid lead submission.
+            console.warn('[ManagementLead] Optional affiliate attribution failed:', attributionError?.message);
           }
         }
 
@@ -1976,13 +2054,17 @@ export function createExpressApp() {
         });
 
         // Record authoritative referral record in Supabase
-        if (affCode && sbLead.id) {
-          await recordAffiliateReferralInSupabase(supabase, affCode, {
-            id: sbLead.id,
-            name: fullName.trim(),
-            email: emailTrim,
-            service: requestedService.trim(),
-          });
+        if (affCode && sbLead.id && referralClickId) {
+          try {
+            await recordAffiliateReferralInSupabase(supabase, affCode, {
+              id: sbLead.id,
+              name: fullName.trim(),
+              email: emailTrim,
+              service: requestedService.trim(),
+            }, String(referralClickId));
+          } catch (referralError: any) {
+            console.warn('[ManagementLead] Optional affiliate referral write failed:', referralError?.message);
+          }
         }
 
         // Create persistent admin notification in Supabase
@@ -2068,11 +2150,17 @@ export function createExpressApp() {
         }
       }
 
+      const successMessage = "Your enquiry has been received. The team will review your details and contact you soon.";
+      if (req.accepts('html')) {
+        return res.status(200).type('html').send(
+          '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enquiry received</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f3f6fa;color:#172438;font-family:system-ui,sans-serif}.card{max-width:520px;padding:36px;border:1px solid #dce3ec;border-radius:18px;background:#fff;text-align:center;box-shadow:0 16px 50px #17243812}h1{margin:0 0 12px;font-size:28px}p{line-height:1.6;color:#526176}a{display:inline-block;margin-top:12px;color:#1e5fb8}</style></head><body><main class="card"><h1>Thank you</h1><p>' + successMessage + '</p><p>You can close this page now.</p></main></body></html>'
+        );
+      }
       return res.status(200).json({
         success: true,
         leadId: responseLeadId,
         lead: responseLead,
-        message: "Your request has been received. We'll review your requirements and contact you to discuss the next steps.",
+        message: successMessage,
       });
     } catch (err: any) {
       return res.status(500).json({
@@ -2099,6 +2187,7 @@ export function createExpressApp() {
         preferredContactMethod,
         sourcePage,
         referralCode,
+        referralClickId,
         honeypot,
         idempotencyKey,
       } = req.body || {};
@@ -2174,20 +2263,22 @@ export function createExpressApp() {
         let affCode: string | null = null;
         let affName: string | null = null;
 
-        if (referralCode) {
-          const { data: affData } = await supabase
-            .from('affiliates')
-            .select('id, referral_code, full_name, email, status')
-            .eq('referral_code', String(referralCode).toUpperCase().trim())
-            .maybeSingle();
-          if (
-            affData &&
-            affData.status === 'Approved' &&
-            String(affData.email || '').toLowerCase().trim() !== emailTrim.toLowerCase()
-          ) {
-            affId = affData.id;
-            affCode = affData.referral_code;
-            affName = affData.full_name;
+        if (referralCode && referralClickId) {
+          try {
+            const attribution = await resolveAffiliateClickAttributionInSupabase(
+              supabase,
+              String(referralCode).toUpperCase().trim(),
+              String(referralClickId).trim()
+            );
+            const affData = attribution?.affiliate;
+            if (affData && String(affData.email || '').toLowerCase().trim() !== emailTrim.toLowerCase()) {
+              affId = affData.id;
+              affCode = affData.referral_code;
+              affName = affData.full_name;
+            }
+          } catch (attributionError: any) {
+            // Referral tracking is optional; it must not block a valid design inquiry.
+            console.warn('[DesignLead] Optional affiliate attribution failed:', attributionError?.message);
           }
         }
 
@@ -2253,13 +2344,17 @@ export function createExpressApp() {
         });
 
         // Record authoritative referral record in Supabase
-        if (affCode && sbInserted.id) {
-          await recordAffiliateReferralInSupabase(supabase, affCode, {
-            id: sbInserted.id,
-            name: fullName.trim(),
-            email: emailTrim,
-            service: requestedService.trim(),
-          });
+        if (affCode && sbInserted.id && referralClickId) {
+          try {
+            await recordAffiliateReferralInSupabase(supabase, affCode, {
+              id: sbInserted.id,
+              name: fullName.trim(),
+              email: emailTrim,
+              service: requestedService.trim(),
+            }, String(referralClickId));
+          } catch (referralError: any) {
+            console.warn('[DesignLead] Optional affiliate referral write failed:', referralError?.message);
+          }
         }
 
         // Create persistent admin notification in Supabase

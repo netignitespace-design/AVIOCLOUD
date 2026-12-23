@@ -10,6 +10,8 @@ import {
 import {
   createDirectOrderInSupabase,
   recordCheckoutSessionInSupabase,
+  trackAffiliateClickInSupabase,
+  triggerAffiliateCommissionInSupabase,
 } from '../server/supabasePortalService.js';
 
 let passed = 0;
@@ -88,6 +90,9 @@ const CANONICAL_COLUMNS: Record<string, Set<string>> = {
     'id', 'user_id', 'full_name', 'email', 'phone', 'referral_code', 'status',
     'banking_details', 'commission_rate', 'created_at', 'updated_at',
   ]),
+  affiliate_clicks: new Set([
+    'id', 'affiliate_id', 'referral_code', 'landing_page', 'ip_hash', 'created_at',
+  ]),
   affiliate_referrals: new Set([
     'id', 'affiliate_id', 'lead_id', 'client_id', 'referred_email', 'status',
     'is_locked', 'attribution_expires_at', 'converted_at', 'created_at', 'updated_at',
@@ -125,7 +130,7 @@ const CANONICAL_COLUMNS: Record<string, Set<string>> = {
  * Throws real Postgres-equivalent errors for unknown columns (PGRST204 / 42703),
  * NOT NULL violations (23502), CHECK violations (23514), FK violations (23503), and UNIQUE violations (23505).
  */
-function createCanonicalSupabaseMock(options?: { seedEnterprisePackage?: boolean; failCheckoutSessionInsert?: boolean }) {
+function createCanonicalSupabaseMock(options?: { seedEnterprisePackage?: boolean; failCheckoutSessionInsert?: boolean; failAffiliateReferralInsertOnce?: boolean }) {
   const packages = [
     { id: 'hosting-essential', name: 'Managed Hosting Essential', subtotal_cents: 20000, total_cents: 23000, billing_interval: 'monthly', is_active: true },
     { id: 'hosting-plus', name: 'Managed Hosting Plus', subtotal_cents: 100000, total_cents: 115000, billing_interval: 'monthly', is_active: true },
@@ -143,6 +148,8 @@ function createCanonicalSupabaseMock(options?: { seedEnterprisePackage?: boolean
   }
 
   const affiliateId = 'aaaaaaaa-1111-4111-8111-111111111111';
+
+  let failAffiliateReferralInsertOnce = options?.failAffiliateReferralInsertOnce === true;
 
   const state: Record<string, any[]> = {
     service_packages: packages,
@@ -165,6 +172,7 @@ function createCanonicalSupabaseMock(options?: { seedEnterprisePackage?: boolean
         commission_rate: 0.2,
       },
     ],
+    affiliate_clicks: [],
     affiliate_referrals: [],
     affiliate_commissions: [],
     affiliate_settings: [
@@ -225,6 +233,11 @@ function createCanonicalSupabaseMock(options?: { seedEnterprisePackage?: boolean
 
     const nowIso = new Date().toISOString();
     const row: Record<string, any> = { id: crypto.randomUUID(), created_at: nowIso, updated_at: nowIso, ...payload };
+
+    if (table === 'affiliate_referrals' && failAffiliateReferralInsertOnce) {
+      failAffiliateReferralInsertOnce = false;
+      return { data: null, error: { code: 'XX000', message: 'Simulated transient affiliate referral insert failure' } };
+    }
 
     if (table === 'client_profiles') {
       if (!row.business_name || !row.contact_name || !row.email) {
@@ -655,11 +668,133 @@ async function runTests() {
   console.log('PHASE 3.4A: PUBLIC ONBOARDING CHECKOUT PERSISTENCE TESTS');
   console.log('============================================================\n');
 
+  const appSource = fs.readFileSync(path.join(process.cwd(), 'server/app.ts'), 'utf8');
+  const designRouteStart = appSource.indexOf("app.post('/api/design-leads'");
+  const nextRouteStart = appSource.indexOf("app.post(", designRouteStart + 1);
+  const designRouteSource = designRouteStart >= 0
+    ? appSource.slice(designRouteStart, nextRouteStart > designRouteStart ? nextRouteStart : undefined)
+    : '';
+  check(
+    designRouteSource.includes('referralClickId') &&
+      designRouteSource.includes('resolveAffiliateClickAttributionInSupabase') &&
+      designRouteSource.includes('String(referralClickId)') &&
+      !/\.from\('affiliates'\)[\s\S]{0,300}\.eq\('referral_code'/.test(designRouteSource),
+    '0a. Public design leads use server-verified click attribution rather than trusting a referral code alone'
+  );
+
+  // Self-referrals and unverified referral codes must never be persisted as order attribution.
+  {
+    const selfReferral = createCanonicalSupabaseMock({ seedEnterprisePackage: true });
+    const click = await trackAffiliateClickInSupabase(
+      selfReferral.client,
+      'AVIO20',
+      '/managed-hosting',
+      undefined,
+      '203.0.113.11'
+    );
+    const result = await createDirectOrderInSupabase(selfReferral.client, {
+      packageId: 'hosting-essential',
+      fullName: 'Partner One',
+      email: 'partner@example.com',
+      phone: '+27820000001',
+      referralCode: 'AVIO20',
+      referralClickId: click.clickId,
+    });
+    const invoice = selfReferral.state.invoices[0];
+    const order = selfReferral.state.direct_orders[0];
+    check(
+      result.success === true &&
+        !invoice?.metadata?.affiliateId &&
+        !invoice?.metadata?.referralCode &&
+        !String(order?.notes || '').includes('Referral:') &&
+        selfReferral.state.affiliate_referrals.length === 0,
+      '0b. Affiliate self-referrals are excluded from invoice metadata, order notes and referral records'
+    );
+  }
+
+  // Existing commission recovery must not depend on today's programme eligibility/settings.
+  {
+    const replay = createCanonicalSupabaseMock();
+    const clientId = 'bbbbbbbb-2222-4222-8222-222222222222';
+    const paymentId = 'cccccccc-3333-4333-8333-333333333333';
+    const referralId = 'dddddddd-4444-4444-8444-444444444444';
+    const commissionId = 'eeeeeeee-5555-4555-8555-555555555555';
+    replay.state.client_profiles.push({
+      id: clientId,
+      business_name: 'Replay Client',
+      contact_name: 'Replay Client',
+      email: 'replay@example.com',
+      status: 'active',
+    });
+    replay.state.affiliate_settings[0].programme_enabled = false;
+    replay.state.affiliate_settings[0].commission_rate = 0.8;
+    replay.state.affiliate_referrals.push({
+      id: referralId,
+      affiliate_id: 'aaaaaaaa-1111-4111-8111-111111111111',
+      client_id: clientId,
+      referred_email: 'replay@example.com',
+      status: 'Lead',
+      is_locked: false,
+      attribution_expires_at: new Date(Date.now() - 60_000).toISOString(),
+      converted_at: null,
+    });
+    replay.state.affiliates[0].status = 'Archived';
+    replay.state.affiliate_commissions.push({
+      id: commissionId,
+      affiliate_id: 'aaaaaaaa-1111-4111-8111-111111111111',
+      referral_id: referralId,
+      payment_id: paymentId,
+      invoice_id: 'ffffffff-6666-4666-8666-666666666666',
+      invoice_number: 'INV-REPLAY-001',
+      qualifying_amount_cents: 115000,
+      vat_rate: 15,
+      net_amount_cents: 100000,
+      commission_rate: 0.2,
+      commission_amount_cents: 20000,
+      currency: 'ZAR',
+      status: 'Pending',
+    });
+
+    const replayed = await triggerAffiliateCommissionInSupabase(
+      replay.client,
+      {
+        id: paymentId,
+        payment_status: 'success',
+        amount_cents: 115000,
+        allocated_vat_cents: 15000,
+      },
+      {
+        id: 'ffffffff-6666-4666-8666-666666666666',
+        client_id: clientId,
+        invoice_number: 'INV-REPLAY-001',
+        vat_rate_bps: 1500,
+      },
+    );
+    check(
+      replayed?.id === commissionId &&
+        replay.state.affiliate_referrals[0].status === 'Active Client' &&
+        replay.state.audit_logs.length === 1 &&
+        replay.state.notifications.length === 1 &&
+        replay.state.notifications[0].message.includes('R 200.00'),
+      '0c. Existing commission audit and notification replay uses its stored snapshot after programme, affiliate and attribution status changes'
+    );
+  }
+
   // 1. Canonical Direct Checkout Success Path (New Client -> pending_onboarding -> invoices -> invoice_items -> direct_orders -> checkout_sessions)
   {
-    const sb = createCanonicalSupabaseMock({ seedEnterprisePackage: true });
+    const sb = createCanonicalSupabaseMock({ seedEnterprisePackage: true, failAffiliateReferralInsertOnce: true });
     const mockRes = createMockRes();
     const createdRefs: string[] = [];
+    // Attribution is now server-verified from a persisted affiliate click, not
+    // accepted from a referral code alone. Mirror the public click-tracking flow.
+    const trackedClick = await trackAffiliateClickInSupabase(
+      sb.client,
+      'AVIO20',
+      '/managed-hosting',
+      undefined,
+      '203.0.113.10'
+    );
+    check(Boolean(trackedClick.success && trackedClick.clickId), '0. Approved affiliate click is recorded with a server-issued click ID');
 
     await handleDirectCheckoutRequest(
       {
@@ -674,6 +809,7 @@ async function runTests() {
           phone: '+27821234567',
           websiteUrl: 'thabologistics.co.za',
           referralCode: 'AVIO20',
+          referralClickId: trackedClick.clickId,
         },
       } as any,
       mockRes.res,
@@ -743,10 +879,8 @@ async function runTests() {
     );
 
     check(
-      Boolean(affiliateReferral) &&
-        affiliateReferral.client_id === clientProfile.id &&
-        affiliateReferral.lead_id === null,
-      '3. Affiliate referral recorded cleanly against client_id (never inserting direct_orders.id into lead_id FK)'
+      !affiliateReferral,
+      '3. A transient optional referral-write failure does not block the customer checkout'
     );
 
     // 2. Double-click / Duplicate checkout-direct for same client, package & website reuses existing pending order/invoice/checkout_session
@@ -764,6 +898,8 @@ async function runTests() {
           email: 'thabo@logistics.co.za',
           phone: '+27821234567',
           websiteUrl: 'thabologistics.co.za',
+          referralCode: 'AVIO20',
+          referralClickId: trackedClick.clickId,
         },
       } as any,
       dupRes.res,
@@ -787,6 +923,13 @@ async function runTests() {
         sb.state.checkout_sessions.length === 1 &&
         secondPaystackCalls === 0,
       '4. Duplicate onboarding checkout-direct reuses pending order, issued invoice, and active checkout_session idempotently'
+    );
+    const recoveredReferral = sb.state.affiliate_referrals[0];
+    check(
+      Boolean(recoveredReferral) &&
+        recoveredReferral.client_id === clientProfile.id &&
+        recoveredReferral.lead_id === null,
+      '4a. Reused pending checkout repairs a referral write that failed during the original request'
     );
 
     // 3. Repeated /api/services/paystack/initialize reuses active session & verifies email ownership

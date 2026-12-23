@@ -5,6 +5,7 @@ import { PortalLoadingScreen } from '../../components/portal-ui';
 import { supabase } from '../../lib/supabase';
 import { AvioNativeEditor, type AvioNativeRevisionOption } from '../website-builder/engine/AvioNativeEditor';
 import { createEmptyAvioSiteManifest, validateAvioSiteManifest } from '../website-builder/engine/site';
+import { createAvioSiteStarter, AVIO_SITE_STARTERS } from '../website-builder/engine/siteStarters';
 import { validateAvioPageDocument } from '../website-builder/engine/document';
 import { validateAvioAssetFile } from '../website-builder/engine/assets';
 import { importLegacyWebsitePage } from '../website-builder/engine/legacyImport';
@@ -33,6 +34,19 @@ type PageRecord = {
   revision: number;
   draft_data: unknown;
 };
+type WebsiteEnquiryRecord = {
+  id: string;
+  contact_name: string;
+  email: string;
+  phone?: string | null;
+  subject: string;
+  message: string;
+  form_data?: Record<string, string>;
+  source_path?: string | null;
+  status: 'new' | 'read' | 'replied' | 'archived' | 'spam';
+  created_at: string;
+};
+
 
 const EMPTY_LEGACY_PAGE = { root: { props: {} }, content: [] };
 
@@ -137,6 +151,10 @@ export function PortalWebsiteStudioNativeBeta() {
   const [manifest, setManifest] = React.useState<AvioSiteManifest | null>(null);
   const [manifestBaseline, setManifestBaseline] = React.useState<string>('');
   const [assets, setAssets] = React.useState<AvioAsset[]>([]);
+  const [showEnquiries, setShowEnquiries] = React.useState(false);
+  const [enquiries, setEnquiries] = React.useState<WebsiteEnquiryRecord[]>([]);
+  const [enquiriesLoading, setEnquiriesLoading] = React.useState(false);
+  const [enquiriesError, setEnquiriesError] = React.useState('');
   const [hasChanges, setHasChanges] = React.useState(false);
   const dirtyRef = React.useRef(false);
   const savingRef = React.useRef(false);
@@ -323,6 +341,109 @@ export function PortalWebsiteStudioNativeBeta() {
     }
   };
 
+  const applySiteStarter = async (starterId: string) => {
+    if (!site || !page) return;
+    if (site.manifest_revision === undefined) {
+      setErrorMessage('Complete website starters require the AVIO site-management schema extension. No pages were created.');
+      return;
+    }
+    if (saving || savingRef.current || dirtyRef.current) {
+      setErrorMessage('Save the current page before applying a complete website starter.');
+      return;
+    }
+    const starter = AVIO_SITE_STARTERS.find((item) => item.id === starterId);
+    if (!starter) {
+      setErrorMessage('The selected website starter is unavailable.');
+      return;
+    }
+    if (typeof window !== 'undefined' && !window.confirm(
+      'Build the ' + starter.name + ' starter? This adds four new pages and makes its Home page the website homepage. Existing pages will be kept.'
+    )) return;
+
+    setSaving(true);
+    savingRef.current = true;
+    setErrorMessage('');
+    const createdPages: PageRecord[] = [];
+    try {
+      const usedSlugs = new Set(pages.map((item) => item.slug));
+      for (const definition of starter.pages) {
+        const baseSlug = definition.slug;
+        let slug = baseSlug;
+        let suffix = 2;
+        while (usedSlugs.has(slug)) slug = baseSlug + '-' + suffix++;
+        usedSlugs.add(slug);
+        const created = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/sites/' + site.id + '/pages', {
+          method: 'POST',
+          body: JSON.stringify({ title: definition.title, slug, data: EMPTY_LEGACY_PAGE, sortOrder: pages.length + createdPages.length }),
+        });
+        createdPages.push(created.page);
+      }
+
+      let pageIdIndex = 0;
+      const starterResult = createAvioSiteStarter(
+        starterId,
+        site.id,
+        () => {
+          const created = createdPages[pageIdIndex++];
+          if (!created) throw new Error('The website starter page allocation is incomplete.');
+          return created.id;
+        },
+        makeId,
+      );
+      const savedPages: PageRecord[] = [];
+      for (let index = 0; index < starterResult.pages.length; index += 1) {
+        const target = createdPages[index];
+        const definition = starterResult.pages[index];
+        const saved = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + target.id, {
+          method: 'PUT',
+          body: JSON.stringify({
+            expectedRevision: target.revision,
+            data: definition.document,
+            changeNote: 'Created from ' + starter.name + ' site starter',
+          }),
+        });
+        savedPages.push(saved.page);
+      }
+
+      const finalPageOrder = [
+        ...savedPages.map((item) => item.id),
+        ...pages.map((item) => item.id).filter((id) => !savedPages.some((item) => item.id === id)),
+      ];
+      starterResult.manifest.pageOrder = finalPageOrder;
+      const manifestSaved = await websiteBuilderRequest<{ site: SiteRecord }>('/website-builder/sites/' + site.id + '/manifest', {
+        method: 'PUT',
+        body: JSON.stringify({
+          expectedRevision: site.manifest_revision,
+          manifest: starterResult.manifest,
+          changeNote: 'Applied ' + starter.name + ' complete website starter',
+        }),
+      });
+      const home = savedPages[0];
+      const homepageResult = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + home.id + '/homepage', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      const reordered = await websiteBuilderRequest<{ pages: PageRecord[] }>('/website-builder/sites/' + site.id + '/pages/reorder', {
+        method: 'POST',
+        body: JSON.stringify({ pageIds: finalPageOrder }),
+      });
+      const finalPages = reordered.pages.map((item) => ({ ...item, is_homepage: item.id === home.id }));
+      setSite(manifestSaved.site);
+      setPages(finalPages);
+      installPage(homepageResult.page, manifestSaved.site);
+      setSaveMessage(starter.name + ' website created');
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message + (createdPages.length ? ' Any pages already created remain as drafts and can be removed from the Pages panel.' : '')
+          : 'Unable to apply the website starter.',
+      );
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
   const createPage = async (title: string) => {
     if (!site || dirtyRef.current || savingRef.current) {
       if (dirtyRef.current) setErrorMessage('Save your current page before creating another page.');
@@ -380,8 +501,10 @@ export function PortalWebsiteStudioNativeBeta() {
   }, [page, site, installPage]);
 
   const deletePage = async (pageId: string) => {
-    if (!site || saving) return;
-    if (hasChanges) {
+    if (!site || saving || savingRef.current) return;
+    // Use the synchronous dirty ref for destructive actions; React state may
+    // still be one render behind immediately after a revision restore.
+    if (dirtyRef.current) {
       setErrorMessage('Save your current page before deleting another page.');
       return;
     }
@@ -400,10 +523,17 @@ export function PortalWebsiteStudioNativeBeta() {
     setErrorMessage('');
     try {
       await websiteBuilderRequest('/website-builder/pages/' + pageId, { method: 'DELETE' });
-      const remaining = pages.filter((item) => item.id !== pageId);
+      // Re-read the page collection after the destructive request so the editor
+      // reflects the server's authoritative state, even if another session
+      // changed the page list while this workspace was open.
+      const refreshed = await websiteBuilderRequest<{ pages: PageRecord[] }>(
+        '/website-builder/sites/' + site.id + '/pages',
+      );
+      const remaining = refreshed.pages || [];
       setPages(remaining);
       if (page?.id === pageId) {
         const nextPage = remaining.find((item) => item.is_homepage) ?? remaining[0];
+        if (!nextPage) throw new Error('The website must retain at least one page.');
         const loaded = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + nextPage.id);
         installPage(loaded.page, site);
       }
@@ -416,8 +546,8 @@ export function PortalWebsiteStudioNativeBeta() {
   };
 
   const renamePage = async (pageId: string, title: string, slug: string) => {
-    if (!site || saving || hasChanges) {
-      if (hasChanges) setErrorMessage('Save your current page before changing page settings.');
+    if (!site || saving || savingRef.current || dirtyRef.current) {
+      if (dirtyRef.current) setErrorMessage('Save your current page before changing page settings.');
       return;
     }
     setSaving(true);
@@ -444,8 +574,8 @@ export function PortalWebsiteStudioNativeBeta() {
   };
 
   const duplicatePage = async (pageId: string) => {
-    if (!site || saving || hasChanges) {
-      if (hasChanges) setErrorMessage('Save your current page before duplicating it.');
+    if (!site || savingRef.current || dirtyRef.current) {
+      if (dirtyRef.current) setErrorMessage('Save your current page before duplicating it.');
       return;
     }
     setSaving(true);
@@ -563,6 +693,12 @@ export function PortalWebsiteStudioNativeBeta() {
       dirtyRef.current = false;
       setHasChanges(false);
       setSaveMessage('All changes saved');
+    } catch (error) {
+      // Keep the workspace status honest when the page or site save fails.
+      // The editor retains the dirty document; the parent status must not
+      // continue to display the previous successful-save message.
+      setSaveMessage('Unsaved changes');
+      throw error;
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -705,6 +841,34 @@ export function PortalWebsiteStudioNativeBeta() {
     }
   };
 
+  const loadEnquiries = React.useCallback(async () => {
+    if (!site) return;
+    setEnquiriesLoading(true);
+    setEnquiriesError('');
+    try {
+      const result = await websiteBuilderRequest<{ enquiries: WebsiteEnquiryRecord[] }>(
+        '/website-builder/sites/' + site.id + '/enquiries?limit=100',
+      );
+      setEnquiries(result.enquiries || []);
+    } catch (error) {
+      setEnquiriesError(error instanceof Error ? error.message : 'Unable to load website enquiries.');
+    } finally {
+      setEnquiriesLoading(false);
+    }
+  }, [site]);
+
+  const updateEnquiryStatus = async (enquiryId: string, status: WebsiteEnquiryRecord['status']) => {
+    try {
+      const result = await websiteBuilderRequest<{ enquiry: { id: string; status: WebsiteEnquiryRecord['status'] } }>(
+        '/website-builder/enquiries/' + enquiryId + '/status',
+        { method: 'PATCH', body: JSON.stringify({ status }) },
+      );
+      setEnquiries((current) => current.map((item) => item.id === enquiryId ? { ...item, status: result.enquiry.status } : item));
+    } catch (error) {
+      setEnquiriesError(error instanceof Error ? error.message : 'Unable to update this enquiry.');
+    }
+  };
+
   const handleDirtyChange = React.useCallback((dirty: boolean) => {
     dirtyRef.current = dirty;
     setHasChanges(dirty);
@@ -810,6 +974,42 @@ export function PortalWebsiteStudioNativeBeta() {
           <button type="button" onClick={() => { setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected client'); }} disabled={saving || hasChanges}>＋ New website</button>
         </div>
       )}
+      <div className="avio-native-enquiry-toolbar">
+        <button type="button" onClick={() => {
+          const next = !showEnquiries;
+          setShowEnquiries(next);
+          if (next) void loadEnquiries();
+        }}>
+          {showEnquiries ? 'Close enquiries' : 'Website enquiries'}
+          {enquiries.length > 0 ? ' (' + enquiries.length + ')' : ''}
+        </button>
+      </div>
+      {showEnquiries && (
+        <section className="avio-native-enquiry-panel" aria-label="Website enquiries">
+          <header>
+            <div><h2>Website enquiries</h2><p>Messages submitted through this website’s verified domain.</p></div>
+            <button type="button" onClick={() => void loadEnquiries()} disabled={enquiriesLoading}>{enquiriesLoading ? 'Refreshing…' : 'Refresh'}</button>
+          </header>
+          {enquiriesError && <p role="alert">{enquiriesError}</p>}
+          {enquiriesLoading && enquiries.length === 0 && <p>Loading enquiries…</p>}
+          {!enquiriesLoading && enquiries.length === 0 && !enquiriesError && <p>No customer enquiries have been received yet.</p>}
+          <div className="avio-native-enquiry-list">
+            {enquiries.map((item) => (
+              <article key={item.id} className="avio-native-enquiry-item">
+                <div className="avio-native-enquiry-item__top">
+                  <div><strong>{item.contact_name}</strong><span>{item.email}{item.phone ? ' · ' + item.phone : ''}</span></div>
+                  <select aria-label={'Status for ' + item.contact_name} value={item.status} onChange={(event) => void updateEnquiryStatus(item.id, event.target.value as WebsiteEnquiryRecord['status'])}>
+                    {['new', 'read', 'replied', 'archived', 'spam'].map((status) => <option key={status} value={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</option>)}
+                  </select>
+                </div>
+                <strong>{item.subject}</strong>
+                <p>{item.message}</p>
+                <footer><span>{new Date(item.created_at).toLocaleString()}</span>{item.source_path && <span>Source: {item.source_path}</span>}</footer>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
       <AvioNativeEditor
       key={page.id + ':' + page.title + ':' + page.slug}
       initialDocument={document}
@@ -825,6 +1025,7 @@ export function PortalWebsiteStudioNativeBeta() {
       onLoadPreviewPage={loadPreviewPage}
       onSelectPage={(pageId) => void selectPage(pageId)}
       onCreatePage={createPage}
+      onApplySiteStarter={applySiteStarter}
       onDeletePage={deletePage}
       onRenamePage={renamePage}
       onDuplicatePage={duplicatePage}

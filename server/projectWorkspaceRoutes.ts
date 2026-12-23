@@ -69,10 +69,13 @@ function mapClientRequest(row: any) {
   };
 }
 
-function mapProject(row: any, includeInternal = false) {
+export function mapProject(row: any, includeInternal = false) {
   const milestoneRows = Array.isArray(row.project_milestones) ? row.project_milestones : [];
-  const milestones = milestoneRows
-    .filter((item: any) => includeInternal || item.client_visible === true)
+  const progressRows = includeInternal
+    ? milestoneRows
+    : milestoneRows.filter((item: any) => item.client_visible === true);
+  const milestones = progressRows
+    .slice()
     .sort((a: any, b: any) => Number(a.sort_order || 0) - Number(b.sort_order || 0))
     .map((item: any) => ({
       id: item.id,
@@ -126,8 +129,8 @@ function mapProject(row: any, includeInternal = false) {
     estimatedCompletion: row.target_delivery_date || '',
     targetDeliveryDate: row.target_delivery_date || null,
     completedAt: row.completed_at || null,
-    progressPercent: progressFromMilestones(milestoneRows),
-    progressConfigured: milestoneRows.length > 0,
+    progressPercent: progressFromMilestones(progressRows),
+    progressConfigured: progressRows.length > 0,
     milestones,
     deliverables,
     updates,

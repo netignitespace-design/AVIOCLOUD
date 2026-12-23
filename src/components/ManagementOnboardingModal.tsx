@@ -28,7 +28,7 @@ import {
   resolvePackageIdFromInitial,
   type OnboardingPackageOption,
 } from './onboarding/pricing';
-import { getStoredReferralCode } from '../lib/referral';
+import { getStoredReferralCode, getStoredReferralClickId } from '../lib/referral';
 import type { ServicePackage } from '../portal/types';
 
 export interface ManagementOnboardingModalProps {
@@ -379,6 +379,7 @@ export function ManagementOnboardingModal({
           websiteUrl: websiteUrl.trim() || undefined,
           requirements: requirements.trim() || undefined,
           referralCode: getStoredReferralCode() || undefined,
+          referralClickId: getStoredReferralClickId() || undefined,
           honeypot,
         }),
       });
@@ -427,6 +428,7 @@ export function ManagementOnboardingModal({
           preferredContactMethod,
           sourcePage: typeof window !== 'undefined' ? window.location.pathname : '/managed-hosting',
           referralCode: getStoredReferralCode() || undefined,
+          referralClickId: getStoredReferralClickId() || undefined,
           honeypot,
         }),
       });

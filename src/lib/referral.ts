@@ -14,6 +14,7 @@ interface StoredReferral {
   code: string;
   expiresAt: number;
   trackedAt: number;
+  clickId?: string;
 }
 
 /**
@@ -90,6 +91,22 @@ export function getStoredReferralCode(): string | null {
   return null;
 }
 
+/** Retrieves the server-issued click ID associated with the active referral. */
+export function getStoredReferralClickId(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: StoredReferral = JSON.parse(raw);
+    if (!parsed.expiresAt || Date.now() >= parsed.expiresAt || !parsed.clickId) return null;
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(parsed.clickId)
+      ? parsed.clickId
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Explicitly clears any active referral attribution
  */
@@ -113,55 +130,68 @@ export async function captureReferralCode(): Promise<string | null> {
   try {
     const urlParams = new URLSearchParams(window.location.search);
     const rawCode = urlParams.get('ref') || urlParams.get('aff') || urlParams.get('referral');
-
-    if (!rawCode || !rawCode.trim()) {
-      return getStoredReferralCode();
-    }
-
-    const cleanCode = rawCode.toUpperCase().trim();
-
-    // Basic format validation: alphanumeric with optional hyphens/underscores
-    if (!/^[A-Z0-9\-_]{3,32}$/.test(cleanCode)) {
-      return getStoredReferralCode();
-    }
-
     const currentActiveCode = getStoredReferralCode();
+    const currentClickId = getStoredReferralClickId();
 
-    // If already active with the exact same referral code, no need to duplicate tracking immediately
-    if (currentActiveCode === cleanCode) {
-      return cleanCode;
-    }
+    // Preserve the first valid server-recorded click for the current attribution window.
+    if (currentActiveCode && currentClickId) return currentActiveCode;
 
+    // Retry a failed first-click write on later pages even when the referral query
+    // parameter is no longer present. Never replace an already stored first touch.
+    const cleanCode = rawCode && rawCode.trim()
+      ? rawCode.toUpperCase().trim()
+      : currentActiveCode;
+    if (!cleanCode || !/^[A-Z0-9_-]{3,32}$/.test(cleanCode)) return currentActiveCode;
+
+    const codeToTrack = currentActiveCode || cleanCode;
     const now = Date.now();
+    let previousStored: StoredReferral | null = null;
+    try {
+      const previousRaw = localStorage.getItem(STORAGE_KEY);
+      if (previousRaw) previousStored = JSON.parse(previousRaw) as StoredReferral;
+    } catch {
+      previousStored = null;
+    }
     const storedData: StoredReferral = {
-      code: cleanCode,
-      expiresAt: now + ATTRIBUTION_WINDOW_MS,
-      trackedAt: now,
+      code: codeToTrack,
+      expiresAt: previousStored?.expiresAt && previousStored.expiresAt > now
+        ? previousStored.expiresAt
+        : now + ATTRIBUTION_WINDOW_MS,
+      trackedAt: previousStored?.trackedAt || now,
     };
 
-    // Store attribution in localStorage and cookie
     localStorage.setItem(STORAGE_KEY, JSON.stringify(storedData));
-    setCookie(COOKIE_NAME, cleanCode, 30);
+    setCookie(COOKIE_NAME, codeToTrack, 30);
 
-    // Track click on backend server
     try {
-      const sessionRef = getSessionRef();
-      const landingPage = window.location.pathname + window.location.search;
-
-      await fetch('/api/affiliates/track-click', {
+      const response = await fetch('/api/affiliates/track-click', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          referralCode: cleanCode,
-          landingPage,
-          sessionRef,
+          referralCode: codeToTrack,
+          landingPage: window.location.pathname + window.location.search,
+          sessionRef: getSessionRef(),
         }),
       });
+      if (response.ok) {
+        const result = await response.json();
+        if (result?.success && typeof result.clickId === 'string' &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(result.clickId)) {
+          storedData.clickId = result.clickId;
+          const serverExpiry = Date.parse(String(result.expiresAt || ''));
+          if (Number.isFinite(serverExpiry) && serverExpiry > Date.now()) {
+            storedData.expiresAt = serverExpiry;
+            const cookieDays = Math.max(1, Math.ceil((serverExpiry - Date.now()) / (24 * 60 * 60 * 1000)));
+            setCookie(COOKIE_NAME, codeToTrack, cookieDays);
+          }
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(storedData));
+        }
+      }
     } catch (trackErr) {
       console.warn('Notice tracking affiliate click:', trackErr);
     }
 
-    return cleanCode;
+    return codeToTrack;
   } catch (err) {
     console.warn('Error capturing affiliate code:', err);
     return null;
