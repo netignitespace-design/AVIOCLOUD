@@ -8,7 +8,7 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { calculateNextRenewalDate } from '../shared/billingDates.js';
 import crypto from 'crypto';
-import { maskBankAccountNumber, decryptBankAccountNumber, encryptSensitivePaymentCredential, decryptSensitivePaymentCredential } from './db.js';
+import { maskBankAccountNumber, encryptSensitivePaymentCredential, decryptSensitivePaymentCredential } from './db.js';
 import { paystackPaymentGateway } from './paystackPaymentGateway.js';
 import { AUTO_BILLING_CONSENT_VERSION, MAX_RECURRING_PAYMENT_ATTEMPTS, calculateRecurringRetryAt, isReusableCardAuthorization, isRecurringAmountAuthorized } from '../shared/recurringBilling.js';
 import { isUsablePaystackSecretKey, paystackConfigService } from './paystackConfigService.js';
@@ -6317,8 +6317,10 @@ export async function processAffiliatePayoutEftInSupabase(
   if (!bankName || !accountHolder || !accountNumberStored || !branchCode) {
     throw new ValidationError('Complete EFT banking details must be saved before a payout can be recorded.');
   }
-  const accountNumberPlain = decryptBankAccountNumber(accountNumberStored).trim();
-  if (!accountNumberPlain || accountNumberPlain === '••••••••') {
+  const accountNumberPlain = (accountNumberStored.startsWith('enc:')
+    ? decryptSensitivePaymentCredential(accountNumberStored)
+    : accountNumberStored).trim();
+  if (!accountNumberPlain) {
     throw new ValidationError('The saved EFT account number could not be verified. Ask the affiliate to update their banking details before recording a payout.');
   }
 
