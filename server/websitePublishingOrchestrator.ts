@@ -54,6 +54,7 @@ export type WebsitePreviewProviderAdapters = {
     releaseId: string;
     commitSha: string;
     previewToken: string;
+    previousVersionId?: string;
     files: Record<string, string | Uint8Array>;
   }) => Promise<{
     workerName: string;
