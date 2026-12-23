@@ -3098,3 +3098,24 @@ The original source timestamps were replaced with the exact MCP-generated ledger
 ### Release boundary
 
 Production application deployment remains a separate step. Public unauthenticated routes were smoke-checked and returned HTTP 200. Authenticated Admin, Client and Affiliate workflows were not exercised because no test-account credentials were supplied; do not claim those paths are verified. Keep Website Studio publishing, custom-domain SSL and other provider integrations marked unverified until their full workflows are implemented and tested.
+
+
+---
+
+## 43. Affiliate EFT payout banking-details gate — draft source fix (23 December 2026)
+
+**Status: IMPLEMENTED IN SOURCE AND REGRESSION TEST; EXACT-HEAD CI PENDING; DRAFT / UNMERGED / UNDEPLOYED.**
+
+The admin EFT payout runner previously displayed a warning for missing affiliate banking details but did not disable settlement. The backend also called the atomic payout RPC without verifying that all required banking fields were present and that an encrypted account number could be decrypted.
+
+Changes on `fix/affiliate-payout-bank-details-gate-2026-12-23`:
+
+- Admin UI blocks payout when bank name, account holder, branch code or a verified masked account number is missing.
+- Server-side payout service repeats the validation and fails closed on banking-details read errors.
+- Encrypted account numbers are strictly decrypted before the atomic payout RPC is called.
+- Regression coverage verifies missing details, database read errors, malformed encrypted values, and a valid encrypted account number reaching the RPC.
+- The test is registered in the standard `npm test` chain.
+
+Production currently has zero affiliate commission records, zero payout records and zero reversal records; no live financial reconciliation was necessary or performed. No payout or reversal was executed. No database write, SQL/migration, backup, restore or deployment occurred.
+
+See `docs/audits/2026-12-23-affiliate-payout-bank-details-gate.md` for the focused evidence record.
