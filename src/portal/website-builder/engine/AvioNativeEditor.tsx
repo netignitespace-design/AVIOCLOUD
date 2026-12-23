@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { Blocks, FileText, History, Images, Layers3, Palette, PanelsTopLeft, Settings2, Sparkles } from 'lucide-react';
+import { Blocks, FileText, Globe2, History, Images, Layers3, Palette, PanelsTopLeft, Settings2, Sparkles } from 'lucide-react';
 import { AvioDocumentHistory } from './history';
 import type { AvioCommand } from './commands';
 import { getAvioComponent } from './registry';
