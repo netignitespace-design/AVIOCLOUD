@@ -182,8 +182,7 @@ await assert.rejects(
     siteId, actorId, idempotencyKey: key, env: enabledEnv,
     adapters: failedAdapters, installationId: 123, repositoryOwner: 'avio',
   }),
-  (error: unknown) => error instanceof WebsitePublishingError && error.code === 'PREVIEW_ROLLED_BACK' === false
-    && error.code === 'CLOUDFLARE_PUBLISH_FAILED',
+  (error: unknown) => error instanceof WebsitePublishingError && error.code === 'CLOUDFLARE_PUBLISH_FAILED',
 );
 assert.ok(failedAdapters.calls.includes('delete-worker'));
 assert.ok(failedDb.updates.some((row) => row.table === 'website_deployments' && row.payload.status === 'failed'));
