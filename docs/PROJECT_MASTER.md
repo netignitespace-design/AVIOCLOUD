@@ -3257,3 +3257,6 @@ The first publishing foundation adds:
 - The inventory API explicitly excludes `verification_token` and `provider_zone_id`; it scopes domains through the authenticated client's website IDs.
 
 **Next activation gates:** implement and test the Cloudflare DNS/Worker custom-domain adapter and the selected registrar adapter; complete the domain inventory/operation schema migration; configure provider credentials server-side; test in isolated zones/sandbox; then enable operations only after explicit rollout approval. Registrar candidate remains HOSTAFRICA Domain Reseller, pending technical confirmation. Cloudflare is the provisional DNS and customer-site hosting layer. Backups remain paused; production migrations require explicit no-backup risk acceptance.
+
+
+**Domain feature flags:** `DOMAIN_REGISTRAR_ENABLED`, `DOMAIN_MANAGEMENT_ENABLED` and `CLOUDFLARE_DNS_MANAGEMENT_ENABLED` are documented in `.env.example` and remain blank/off. The current stage exposes only a read-only inventory and explicit no-op/503 responses for provider actions. No EPP authorisation code is collected by the UI.
