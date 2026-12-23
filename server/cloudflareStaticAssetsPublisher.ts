@@ -261,6 +261,43 @@ export class CloudflareStaticAssetsPublisher {
     };
   }
 
+  async getWorkersDevSubdomain(): Promise<string> {
+    const result = await this.request<{ subdomain?: string }>(
+      '/accounts/' + this.accountId + '/workers/subdomain',
+    );
+    const subdomain = result.data.result?.subdomain;
+    if (typeof subdomain !== 'string' || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(subdomain)) {
+      throw new Error('Cloudflare Workers.dev subdomain is not configured for this account.');
+    }
+    return subdomain.toLowerCase();
+  }
+
+  async verifyRelease(workerName: string, releaseId: string, subdomain: string): Promise<{ url: string }> {
+    if (!WORKER_NAME_RE.test(workerName)) throw new Error('Cloudflare Worker name is invalid.');
+    if (!RELEASE_ID_RE.test(releaseId)) throw new Error('Deployment release ID is invalid.');
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(subdomain)) {
+      throw new Error('Cloudflare Workers.dev subdomain is invalid.');
+    }
+
+    const url = 'https://' + workerName + '.' + subdomain.toLowerCase() + '.workers.dev/_avio/release.json';
+    const response = await this.fetcher(url, {
+      method: 'GET',
+      redirect: 'error',
+      cache: 'no-store',
+      headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error('The published website release marker could not be fetched over HTTPS.');
+    let marker: unknown;
+    try { marker = await response.json(); } catch {
+      throw new Error('The published website returned an invalid release marker.');
+    }
+    if (!marker || typeof marker !== 'object' || (marker as { releaseId?: unknown }).releaseId !== releaseId) {
+      throw new Error('The published website release marker does not match the requested release.');
+    }
+    return { url: 'https://' + workerName + '.' + subdomain.toLowerCase() + '.workers.dev/' };
+  }
+
   async rollback(workerName: string, versionId: string, message = 'AVIO rollback'): Promise<{ deploymentId: string }> {
     if (!WORKER_NAME_RE.test(workerName)) throw new Error('Cloudflare Worker name is invalid.');
     if (!VERSION_ID_RE.test(versionId)) throw new Error('Cloudflare version ID is invalid.');
