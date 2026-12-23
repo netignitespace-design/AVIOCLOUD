@@ -3119,7 +3119,7 @@ This section supersedes earlier historical notes above that described GitHub rep
 - AVIO-owned private GitHub repository creation and export commits.
 - Cloudflare Workers Static Assets preview publishing, HTTPS release-marker verification, and deployment version tracking.
 - Per-release 256-bit preview bearer tokens stored as Cloudflare `secret_text` bindings. The Worker runs before static assets, exchanges the token for an HttpOnly/Secure cookie, requires the cookie for site content, disables shared caching, and leaves only the non-sensitive release marker public.
-- Failure-state persistence, rollback only to the last ledger-verified provider version, and a new deployment event for a verified rollback. A Worker created by a failed first deployment is removed; an untracked pre-existing Worker is not deleted.
+- Failure-state persistence, rollback only to the last ledger-verified provider version, and a new deployment event for a verified rollback. A Worker created by a failed first deployment is removed; an untracked pre-existing Worker is not deleted. Abandoned queued/building reservations expire after ten minutes so serverless timeouts do not permanently block a site.
 - Five preview publish attempts per authenticated portal user per hour by default.
 - Vercel API function maximum duration set to 300 seconds, within the current Hobby plan ceiling.
 
