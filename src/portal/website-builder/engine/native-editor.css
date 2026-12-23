@@ -513,6 +513,10 @@
 .avio-native-rail {
   width: 76px;
   flex: 0 0 76px;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
   padding: 10px 6px;
   display: flex;
   flex-direction: column;
