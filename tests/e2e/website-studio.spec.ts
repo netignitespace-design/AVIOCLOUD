@@ -11,6 +11,8 @@ const ids = {
   starterAbout: '88888888-8888-4888-8888-888888888888',
   starterServices: '99999999-9999-4999-8999-999999999999',
   starterContact: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  secondSite: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  secondHome: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
 };
 
 const accessToken = [
@@ -73,7 +75,7 @@ function jsonResponse(route: Route, status: number, payload: unknown) {
   });
 }
 
-async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
+async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, multiSite = false) {
   const now = Math.floor(Date.now() / 1000);
   const session = {
     access_token: accessToken,
@@ -130,9 +132,20 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
     updated_at: new Date().toISOString(),
   };
 
-  const makePage = (id: string, title: string, slug: string, data: unknown, homepage = false) => ({
+  const secondSite: any = {
+    id: ids.secondSite,
+    client_id: ids.client,
+    name: 'Second Studio Site',
+    primary_domain: null,
+    ...(manifestEnabled ? { manifest_revision: 0 } : {}),
+    manifest: undefined,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+
+  const makePage = (id: string, title: string, slug: string, data: unknown, homepage = false, siteId = ids.site) => ({
     id,
-    site_id: ids.site,
+    site_id: siteId,
     title,
     slug,
     is_homepage: homepage,
@@ -147,6 +160,10 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
     makePage(ids.home, 'Home', 'home', homeData, true),
     makePage(ids.about, 'About', 'about', aboutData),
   ];
+  const secondPages = [makePage(ids.secondHome, 'Second Home', 'home', {
+    root: { props: { pageTitle: 'Second Home', seoDescription: 'Second website fixture' } },
+    content: [{ type: 'HeroSection', props: { id: 'hero-second-site', eyebrow: 'SECOND SITE', title: 'Second website content stays separate.', description: 'This content belongs only to the second website.' } }],
+  }, true, ids.secondSite)];
   const createdPageIds = [ids.contact, ids.starterHome, ids.starterAbout, ids.starterServices, ids.starterContact];
   let createdPageCount = 0;
   let revisions: Array<{ id: string; page_id: string; revision: number; data: any; change_note: string; created_at: string }> = [
@@ -182,15 +199,19 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
     }
 
     if (path === '/website-builder/sites' && method === 'GET') {
-      return jsonResponse(route, 200, { success: true, sites: [site] });
+      return jsonResponse(route, 200, { success: true, sites: multiSite ? [site, secondSite] : [site] });
     }
 
-    if (path === '/website-builder/sites/' + ids.site + '/assets' && method === 'GET') {
+    if ((path === '/website-builder/sites/' + ids.site + '/assets' || path === '/website-builder/sites/' + ids.secondSite + '/assets') && method === 'GET') {
       return jsonResponse(route, 200, { success: true, assets: [] });
     }
 
     if (path === '/website-builder/sites/' + ids.site + '/pages' && method === 'GET') {
       return jsonResponse(route, 200, { success: true, pages: clone(pages) });
+    }
+
+    if (path === '/website-builder/sites/' + ids.secondSite + '/pages' && method === 'GET') {
+      return jsonResponse(route, 200, { success: true, pages: clone(secondPages) });
     }
 
     if (path === '/website-builder/sites/' + ids.site + '/pages' && method === 'POST') {
@@ -231,7 +252,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
 
     const pageMatch = path.match(/^\/website-builder\/pages\/([0-9a-f-]+)$/i);
     if (pageMatch && method === 'GET') {
-      const found = pages.find((item) => item.id === pageMatch[1]);
+      const found = [...pages, ...secondPages].find((item) => item.id === pageMatch[1]);
       return found
         ? jsonResponse(route, 200, { success: true, page: clone(found) })
         : jsonResponse(route, 404, { success: false, error: 'Page not found' });
