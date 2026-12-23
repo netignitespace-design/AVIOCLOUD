@@ -275,24 +275,19 @@ export async function publishWebsitePreview(
     throw new WebsitePublishingError(400, 'IDEMPOTENCY_KEY_REQUIRED', 'A valid Idempotency-Key header is required to publish a preview.');
   }
 
-  const siteResult = await supabase.from('website_sites')
-    .select('id, name, client_id, status, manifest')
-    .eq('id', input.siteId)
-    .maybeSingle();
-  if (siteResult.error) throw new Error('Unable to load the saved website.');
-  const site = siteResult.data;
+  const sourceResult = await supabase.rpc('get_website_publishing_source_snapshot', {
+    p_site_id: input.siteId,
+  });
+  if (sourceResult.error) throw new Error('Unable to load the saved website publishing snapshot.');
+  const source = sourceResult.data;
+  const site = source?.site;
   if (!site) throw new WebsitePublishingError(404, 'WEBSITE_NOT_FOUND', 'Website not found.');
   if (site.status === 'archived') throw new WebsitePublishingError(409, 'WEBSITE_ARCHIVED', 'Archived websites cannot be published.');
-
-  const [pagesResult, assetsResult] = await Promise.all([
-    supabase.from('website_pages').select('id, slug, title, is_homepage, sort_order, draft_data')
-      .eq('site_id', input.siteId).order('sort_order', { ascending: true }).order('created_at', { ascending: true }).limit(100),
-    supabase.from('website_assets').select('id, storage_path, file_name, mime_type, size_bytes')
-      .eq('site_id', input.siteId).order('created_at', { ascending: true }).limit(250),
-  ]);
-  if (pagesResult.error || assetsResult.error) throw new Error('Unable to load the saved website pages and media.');
-  const pages = pagesResult.data || [];
-  const assets = assetsResult.data || [];
+  const pages = Array.isArray(source.pages) ? source.pages : [];
+  const assets = Array.isArray(source.assets) ? source.assets : [];
+  if (pages.length > 100 || assets.length > 250) {
+    throw new WebsitePublishingError(422, 'WEBSITE_RELEASE_LIMIT_EXCEEDED', 'This website exceeds the current page or media publishing limit.');
+  }
 
   let snapshot: Awaited<ReturnType<typeof buildWebsitePublishingSnapshot>>;
   try {
