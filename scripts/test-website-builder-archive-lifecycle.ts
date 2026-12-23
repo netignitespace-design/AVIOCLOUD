@@ -759,7 +759,7 @@ async function run() {
       assert.equal(item.res.status, item.expected, `${item.label} expected ${item.expected}, got ${item.res.status}: ${JSON.stringify(item.res.json)}`);
     }
 
-    // 7. Pre-migration compatibility mode (when 20261126010200 extension tables & archived_at column do not exist)
+    // 7. Pre-migration compatibility mode (when 20261223074612 extension tables & archived_at column do not exist)
     for (const missingCode of ['42P01', 'PGRST205'] as const) {
       currentDb = createMockSupabase({ preMigrationMode: true, missingTableCode: missingCode });
       const preMigSite = seedSiteWithHistory(currentDb, {
