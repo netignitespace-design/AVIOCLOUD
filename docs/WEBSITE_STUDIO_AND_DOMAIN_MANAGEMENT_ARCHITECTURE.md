@@ -42,6 +42,7 @@ The current Website Studio branch introduces:
 - Stale response protection for website/page/asset and enquiry loading.
 - A guided **Start here** panel for empty pages.
 - Complete editable single-page layouts (Landing, About, Services, Contact).
+- Drag-and-drop insertion of complete section-template subtrees onto compatible canvas targets, with click-to-add retained as an accessible alternative.
 - A clearer named-page creation action.
 - Existing complete multi-page website starters remain available in the same starting area.
 
