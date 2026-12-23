@@ -48,7 +48,12 @@ assert.equal(capturedUrl, 'https://api.github.com/app/installations/987654/acces
 assert.equal(capturedHeaders?.get('Accept'), 'application/vnd.github+json');
 assert.match(capturedHeaders?.get('Authorization') || '', /^Bearer /);
 assert.equal(token.token, 'ghs_' + 'x'.repeat(40));
-assert.equal(token.expiresAt, '2027-01-01T00:00:00Z');
+assert.equal(token.expiresAt, '2027-02-01T00:00:00Z');
+
+await assert.rejects(() => createGitHubInstallationToken(config, {
+  nowSeconds: now,
+  fetcher: async () => new Response(JSON.stringify({ token: 'ghs_' + 'y'.repeat(40), expires_at: '2026-01-01T00:00:00Z' }), { status: 201 }),
+}), /invalid installation-token response/);
 
 await assert.rejects(() => createGitHubInstallationToken(config, {
   fetcher: async () => new Response('sensitive provider detail', { status: 403 }),
