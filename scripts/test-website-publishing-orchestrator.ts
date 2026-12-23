@@ -226,6 +226,7 @@ await assert.rejects(
 );
 assert.ok(failedAdapters.calls.includes('delete-worker'));
 assert.ok(failedDb.updates.some((row) => row.table === 'website_deployments' && row.payload.status === 'failed'));
+assert.ok(failedDb.updates.some((row) => row.table === 'website_deployments' && row.payload.provider_version_id === '823e4567-e89b-42d3-a456-426614174007'));
 assert.ok(failedDb.updates.some((row) => row.table === 'website_releases' && row.payload.status === 'failed'));
 
 const rollbackDb = new FakeSupabase();
