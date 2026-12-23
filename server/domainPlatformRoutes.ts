@@ -161,9 +161,13 @@ export function registerDomainPlatformRoutes(
   router.post('/domains/transfer', ...authenticated, async (req: PortalRequest, res: Response) => {
     if (!isAdmin(req) && !isClient(req)) return fail(res, 403, 'Your portal role cannot transfer domains.');
     const domain = normaliseDomain(req.body?.domain);
+    if (!domain) return fail(res, 400, 'Enter a valid domain name.');
+    if (process.env.DOMAIN_REGISTRAR_ENABLED !== 'true') {
+      return featureUnavailable(res, 'Registrar transfers are not enabled until the reseller connection is configured.');
+    }
     const authCode = String(req.body?.authCode || '').trim();
-    if (!domain || !authCode || authCode.length > 256) return fail(res, 400, 'Enter a valid domain and transfer authorisation code.');
-    return featureUnavailable(res, 'Registrar transfers are not enabled until the reseller connection is configured.');
+    if (!authCode || authCode.length > 256) return fail(res, 400, 'Enter the transfer authorisation code.');
+    return featureUnavailable(res, 'The registrar transfer adapter is not configured.');
   });
 
   router.get('/domains/:domainId/dns-records', ...authenticated, async (req: PortalRequest, res: Response) => {
