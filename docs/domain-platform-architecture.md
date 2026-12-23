@@ -136,3 +136,14 @@ The existing `website_site_domains` table is currently only custom-domain verifi
 - End-to-end tests for register, import, transfer, DNS changes, nameserver changes, renewal and rollback.
 - Explicit no-downtime migration plan for any existing customer DNS zone.
 - No live customer registration, transfer, renewal, nameserver or DNS operation until provider credentials are connected, sandbox evidence passes, customer-facing terms/pricing are reviewed and the production release is explicitly approved.
+
+## Current hosting-plan constraints (reviewed 24 December 2026)
+
+The current project constraint is Vercel Hobby and Cloudflare Free; do not propose an upgrade as an implementation prerequisite.
+
+- Vercel documents a limit of **50 custom domains per project** on Hobby. A shared multi-tenant publishing project therefore needs a hard capacity check and a routing design before approaching that limit. Do not promise unlimited custom domains or create one Vercel project per client as a workaround. Source: https://vercel.com/docs/plans/hobby
+- Vercel documents static outbound IPs as a Pro/Enterprise feature. Without static IPs, Vercel does not publish a fixed egress range for allowlisting. HOSTAFRICA's reseller API guide describes optional source-IP allowlisting; before using it from Vercel Hobby, confirm that leaving the allowlist disabled is acceptable. If it is mandatory, route registrar calls through a separately operated fixed-egress service only if that service fits the no-upgrade budget and is approved. Do not weaken provider authentication to compensate. Sources: https://vercel.com/docs/networking/static-ips and https://help.hostafrica.com/article/hostafrica-domain-reseller
+- Cloudflare Free provides authoritative DNS, but zones created on or after 1 September 2024 have a default **200 DNS-record per-zone quota**. Read usage from the API and enforce the provider quota before writes. Source: https://developers.cloudflare.com/dns/manage-dns-records/
+- Cloudflare Free full/primary DNS setup requires the domain to use the assigned Cloudflare nameservers. The nameserver change is at the registrar; it is not an editable DNS record and must be shown as a separate high-impact step. Source: https://developers.cloudflare.com/dns/zone-setups/full-setup/
+
+These limits affect capacity planning, domain connection UX and the registrar/DNS adapter design. Recheck current provider documentation before release because vendor plans and quotas can change.
