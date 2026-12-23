@@ -99,3 +99,13 @@ The bearer URL is stored only in the server-only `website_deployments.preview_ur
 field and returned to the authenticated site owner. Treat it like a password:
 do not log it or publish it. Each new release rotates the token; a rollback
 restores the previous release's preview URL and token.
+
+
+## Stale invocation recovery
+
+The reservation RPC expires abandoned `queued`/`building` deployment rows
+after ten minutes (twice the Vercel Hobby five-minute function ceiling), marks
+their prepared releases failed, and frees the per-site active-deployment guard.
+The old provider version remains untrusted; the next publish uses the last
+ledger-verified version as its rollback target. A retry with the same
+Idempotency-Key returns the final failed result and requires a new key.
