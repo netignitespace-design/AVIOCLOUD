@@ -144,19 +144,16 @@ async function markDeploymentFailed(
   supabase: any,
   input: { deploymentId: string; releaseId: string; status?: 'failed' | 'rolled_back'; errorCode: string; errorMessage: string; providerDeploymentId?: string | null; providerVersionId?: string | null },
 ): Promise<void> {
-  const deploymentResult = await supabase.from('website_deployments').update({
-    status: input.status || 'failed',
-    error_code: input.errorCode,
-    error_message: input.errorMessage,
-    ...(input.providerDeploymentId !== undefined ? { provider_deployment_id: input.providerDeploymentId } : {}),
-    ...(input.providerVersionId !== undefined ? { provider_version_id: input.providerVersionId } : {}),
-    updated_at: new Date().toISOString(),
-  }).eq('id', input.deploymentId);
-  if (deploymentResult.error) throw new Error('Unable to persist the failed deployment state.');
-  const releaseResult = await supabase.from('website_releases').update({
-    status: 'failed',
-  }).eq('id', input.releaseId);
-  if (releaseResult.error) throw new Error('Unable to persist the failed release state.');
+  const result = await supabase.rpc('fail_website_release_deployment', {
+    p_deployment_id: input.deploymentId,
+    p_release_id: input.releaseId,
+    p_status: input.status || 'failed',
+    p_error_code: input.errorCode,
+    p_error_message: input.errorMessage,
+    p_provider_deployment_id: input.providerDeploymentId || null,
+    p_provider_version_id: input.providerVersionId || null,
+  });
+  if (result.error) throw new Error('Unable to persist the failed website deployment state.');
 }
 
 async function uploadImmutableReleaseFiles(
@@ -446,22 +443,15 @@ export async function publishWebsitePreview(
     const verified = await activeAdapters.verifyRelease(workerName, reservation.release_id, subdomain);
     const previewUrl = verified.url + '?__avio_preview=' + encodeURIComponent(previewToken);
 
-    const published = await supabase.from('website_releases').update({
-      status: 'published',
-      published_at: new Date().toISOString(),
-    }).eq('id', reservation.release_id);
-    if (published.error) throw new Error('Unable to persist the verified release status.');
-    const completed = await supabase.from('website_deployments').update({
-      status: 'ready',
-      provider_deployment_id: cloudflareDeployment.deploymentId,
-      provider_version_id: cloudflareDeployment.versionId,
-      commit_sha: commit.commitSha,
-      preview_url: previewUrl,
-      error_code: null,
-      error_message: null,
-      updated_at: new Date().toISOString(),
-    }).eq('id', reservation.deployment_id);
-    if (completed.error) throw new Error('Unable to persist the verified deployment result.');
+    const completed = await supabase.rpc('complete_website_release_deployment', {
+      p_deployment_id: reservation.deployment_id,
+      p_release_id: reservation.release_id,
+      p_provider_deployment_id: cloudflareDeployment.deploymentId,
+      p_provider_version_id: cloudflareDeployment.versionId,
+      p_commit_sha: commit.commitSha,
+      p_preview_url: previewUrl,
+    });
+    if (completed.error) throw new Error('Unable to atomically persist the verified deployment result.');
 
     return {
       success: true,
