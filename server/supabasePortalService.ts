@@ -6317,10 +6317,15 @@ export async function processAffiliatePayoutEftInSupabase(
   if (!bankName || !accountHolder || !accountNumberStored || !branchCode) {
     throw new ValidationError('Complete EFT banking details must be saved before a payout can be recorded.');
   }
-  const accountNumberPlain = (accountNumberStored.startsWith('enc:')
-    ? decryptSensitivePaymentCredential(accountNumberStored)
-    : accountNumberStored).trim();
-  if (!accountNumberPlain) {
+  let accountNumberPlain = accountNumberStored;
+  try {
+    if (accountNumberStored.startsWith('enc:')) {
+      accountNumberPlain = decryptSensitivePaymentCredential(accountNumberStored);
+    }
+  } catch {
+    throw new ValidationError('The saved EFT account number could not be verified. Ask the affiliate to update their banking details before recording a payout.');
+  }
+  if (!accountNumberPlain.trim()) {
     throw new ValidationError('The saved EFT account number could not be verified. Ask the affiliate to update their banking details before recording a payout.');
   }
 
