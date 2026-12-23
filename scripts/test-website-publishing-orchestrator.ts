@@ -142,7 +142,7 @@ function adapters(options: {
     verifyRelease: async (_worker, targetRelease) => {
       calls.push('verify:' + targetRelease);
       if (targetRelease === options.failRelease) throw new Error('release marker mismatch');
-      return { url: 'https://avio-preview.workers.dev/' };
+      return { url: 'https://avio-site-123.avio-preview.workers.dev/' };
     },
     rollback: async (_worker, versionId) => {
       calls.push('rollback:' + versionId);
@@ -179,7 +179,7 @@ assert.ok(successDb.rpcCalls.some((call) => call.name === 'get_website_publishin
 assert.ok(successDb.rpcCalls.some((call) => call.name === 'reserve_website_release_and_deployment'));
 assert.equal(success.status, 'ready');
 assert.equal(success.environment, 'preview');
-assert.match(success.previewUrl || '', /^https:\/\/avio-preview\.workers\.dev\/\?__avio_preview=[A-Za-z0-9_-]{43}$/);
+assert.match(success.previewUrl || '', /^https:\/\/avio-site-123\.avio-preview\.workers\.dev\/\?__avio_preview=[A-Za-z0-9_-]{43}$/);
 assert.deepEqual(successAdapters.calls, ['ensure-repository', 'commit-export', 'deploy', 'subdomain', 'verify:' + releaseId]);
 assert.ok(successDb.uploads.some((path) => path.endsWith('/index.html')));
 assert.ok(successDb.updates.some((row) => row.table === 'website_deployments' && row.payload.status === 'building'));
@@ -244,7 +244,7 @@ rollbackDb.previousDeployment = {
   release_id: previousReleaseId,
   provider_version_id: '923e4567-e89b-42d3-a456-426614174008',
   provider_deployment_id: 'old-deployment',
-  preview_url: 'https://avio-preview.workers.dev/?__avio_preview=' + 'z'.repeat(43),
+  preview_url: 'https://avio-site-123.avio-preview.workers.dev/?__avio_preview=' + 'z'.repeat(43),
   commit_sha: 'b'.repeat(40),
 };
 rollbackDb.previousRelease = { id: previousReleaseId, release_number: 4 };
