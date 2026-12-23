@@ -10,6 +10,18 @@ export type CloudflareStaticDeploymentInput = {
   files: Record<string, CloudflareStaticFile>;
 };
 
+export class CloudflareStaticDeploymentError extends Error {
+  constructor(
+    message: string,
+    readonly versionId: string,
+    readonly previousVersionId: string | undefined,
+    readonly createdWorker: boolean,
+  ) {
+    super(message);
+    this.name = 'CloudflareStaticDeploymentError';
+  }
+}
+
 export type CloudflareStaticDeploymentResult = {
   workerName: string;
   releaseId: string;
@@ -237,19 +249,32 @@ export class CloudflareStaticAssetsPublisher {
       throw new Error('Cloudflare accepted the asset upload but no deployable Worker version could be identified.');
     }
 
-    const deployment = await this.request<{ id?: string }>(
-      basePath + '/deployments',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          strategy: 'percentage',
-          versions: [{ version_id: newVersion.id, percentage: 100 }],
-          annotations: { 'workers/message': 'AVIO publish ' + releaseId },
-        }),
-      },
-    );
-    const deploymentId = deployment.data.result?.id;
-    if (!deploymentId) throw new Error('Cloudflare did not return a deployment ID.');
+    let deploymentId: string | undefined;
+    try {
+      const deployment = await this.request<{ id?: string }>(
+        basePath + '/deployments',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            strategy: 'percentage',
+            versions: [{ version_id: newVersion.id, percentage: 100 }],
+            annotations: { 'workers/message': 'AVIO publish ' + releaseId },
+          }),
+        },
+      );
+      deploymentId = deployment.data.result?.id;
+      if (!deploymentId) throw new Error('Missing deployment ID.');
+    } catch {
+      // The request may have timed out after Cloudflare accepted it. Return
+      // the exact version context so the orchestrator can restore a verified
+      // ledger version or remove a Worker created by this first attempt.
+      throw new CloudflareStaticDeploymentError(
+        'Cloudflare deployment activation could not be confirmed.',
+        newVersion.id,
+        previousVersionId,
+        previousVersions.length === 0,
+      );
+    }
 
     return {
       workerName: input.workerName,
