@@ -148,7 +148,7 @@ export function registerDomainPlatformRoutes(
     const siteId = String(req.body?.siteId || '').trim();
     if (!domain) return fail(res, 400, 'Enter a valid domain name.');
     if (!UUID_RE.test(siteId)) return fail(res, 400, 'Choose a website for this domain.');
-    if (process.env.DOMAIN_MANAGEMENT_ENABLED !== 'true') {
+    if (process.env.DOMAIN_MANAGEMENT_ENABLED !== 'true' || process.env.CLOUDFLARE_DNS_MANAGEMENT_ENABLED !== 'true') {
       return featureUnavailable(res, 'Domain connection is not enabled until the domain inventory and provider credentials are configured.');
     }
     const supabase = getSupabaseAdmin();
@@ -175,12 +175,18 @@ export function registerDomainPlatformRoutes(
   router.get('/domains/:domainId/dns-records', ...authenticated, async (req: PortalRequest, res: Response) => {
     if (!isAdmin(req) && !isClient(req)) return fail(res, 403, 'Your portal role cannot view DNS records.');
     if (!UUID_RE.test(req.params.domainId)) return fail(res, 400, 'Invalid domain identifier.');
-    return featureUnavailable(res, 'DNS record management is not enabled until the Cloudflare DNS connection is configured.');
+    if (process.env.CLOUDFLARE_DNS_MANAGEMENT_ENABLED !== 'true') {
+      return featureUnavailable(res, 'DNS record management is not enabled until the Cloudflare DNS connection is configured.');
+    }
+    return featureUnavailable(res, 'The Cloudflare DNS adapter is not configured.');
   });
 
   router.post('/domains/:domainId/dns-records', ...authenticated, async (req: PortalRequest, res: Response) => {
     if (!isAdmin(req) && !isClient(req)) return fail(res, 403, 'Your portal role cannot change DNS records.');
     if (!UUID_RE.test(req.params.domainId)) return fail(res, 400, 'Invalid domain identifier.');
-    return featureUnavailable(res, 'DNS record changes are not enabled until the Cloudflare DNS connection is configured.');
+    if (process.env.CLOUDFLARE_DNS_MANAGEMENT_ENABLED !== 'true') {
+      return featureUnavailable(res, 'DNS record changes are not enabled until the Cloudflare DNS connection is configured.');
+    }
+    return featureUnavailable(res, 'The Cloudflare DNS adapter is not configured.');
   });
 }
