@@ -257,7 +257,7 @@ assert.ok(!nativeCss.includes('top:64px') && !nativeCss.includes('top: 64px'),
 assert.ok(nativeCss.includes('.avio-native-canvas-frame') && nativeCss.includes('background: #ffffff') && nativeCss.includes('color-scheme: light'),
   'Inner website canvas frame must remain isolated to the client website theme/background.');
 
-assert.match(nativeCss, /\.avio-immersive-portal\\s*\\{[^}]*position:\\s*fixed;[^}]*inset:\\s*0;/s,
+assert.match(nativeCss, /\.avio-immersive-portal\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;/s,
   'Immersive Studio must be fixed to the browser viewport, not constrained by portal parent containers.');
 assert.ok(portalLayout.includes("label: 'Website Studio'") && portalLayout.includes("path: '/portal/website/studio'"),
   'Client portal navigation must provide one-click direct access to Website Studio.');
