@@ -5,6 +5,7 @@ import { createEmptyAvioSiteManifest } from '../src/portal/website-builder/engin
 import { publishWebsitePreview, WebsitePublishingError, type WebsitePreviewProviderAdapters } from '../server/websitePublishingOrchestrator';
 
 const migration = readFileSync(new URL('../supabase/migrations/20261223090000_website_publishing_orchestration_safeguards.sql', import.meta.url), 'utf8');
+assert.match(migration, /get_website_publishing_source_snapshot/, 'The source rows must be loaded through a single consistent database snapshot.');
 assert.match(migration, /for update/i, 'The reservation RPC must lock the site row.');
 assert.match(migration, /idx_website_deployments_site_idempotency/, 'Idempotency must be enforced by a database unique index.');
 assert.match(migration, /idx_website_deployments_one_active_per_site/, 'Concurrent publishes must be prevented at the database layer.');
@@ -65,6 +66,7 @@ class FakeQuery {
 
 class FakeSupabase {
   updates: any[] = [];
+  rpcCalls: Array<{ name: string; args: any }> = [];
   inserts: any[] = [];
   upserts: any[] = [];
   uploads: string[] = [];
@@ -79,7 +81,13 @@ class FakeSupabase {
     deployment_status: 'queued',
   }];
   from(table: string) { return new FakeQuery(this, table); }
-  rpc(_name: string, _args: unknown) { return Promise.resolve({ data: this.reservation, error: null }); }
+  rpc(name: string, args: any) {
+    this.rpcCalls.push({ name, args });
+    if (name === 'get_website_publishing_source_snapshot') {
+      return Promise.resolve({ data: { site, pages: [page], assets: [] }, error: null });
+    }
+    return Promise.resolve({ data: this.reservation, error: null });
+  }
   storage = {
     from: (bucket: string) => ({
       download: async (_path: string) => bucket === 'website-assets'
@@ -155,6 +163,8 @@ const success = await publishWebsitePreview(successDb, {
   siteId, actorId, idempotencyKey: key, env: enabledEnv,
   adapters: successAdapters, installationId: 123, repositoryOwner: 'avio',
 });
+assert.ok(successDb.rpcCalls.some((call) => call.name === 'get_website_publishing_source_snapshot'));
+assert.ok(successDb.rpcCalls.some((call) => call.name === 'reserve_website_release_and_deployment'));
 assert.equal(success.status, 'ready');
 assert.equal(success.environment, 'preview');
 assert.equal(success.previewUrl, 'https://avio-preview.workers.dev/');
