@@ -257,6 +257,15 @@ assert.ok(!nativeCss.includes('top:64px') && !nativeCss.includes('top: 64px'),
 assert.ok(nativeCss.includes('.avio-native-canvas-frame') && nativeCss.includes('background: #ffffff') && nativeCss.includes('color-scheme: light'),
   'Inner website canvas frame must remain isolated to the client website theme/background.');
 
+assert.match(nativeCss, /\.avio-immersive-portal\\s*\\{[^}]*position:\\s*fixed;[^}]*inset:\\s*0;/s,
+  'Immersive Studio must be fixed to the browser viewport, not constrained by portal parent containers.');
+assert.ok(portalLayout.includes("label: 'Website Studio'") && portalLayout.includes("path: '/portal/website/studio'"),
+  'Client portal navigation must provide one-click direct access to Website Studio.');
+assert.ok(adminLayout.includes("label: 'Website Studio'") && adminLayout.includes("path: '/admin/website-studio'"),
+  'Admin portal navigation must provide one-click direct access to Website Studio.');
+assert.ok(portalApp.includes('activeTab="website-studio"') && adminStudioSlice.includes('activeTab="website-studio"'),
+  'Both client and admin Studio routes must use the dedicated Website Studio navigation identity.');
+
 // Stage 2.2: Explicit archive lifecycle, deduplicated migration constraints, and Studio restore UI
 const lifecycleService = read('server/websiteBuilderLifecycleService.ts');
 assert.ok(routes.includes("from './websiteBuilderLifecycleService.js'"), 'websiteBuilderRoutes must use explicit .js ESM import for lifecycle service.');
