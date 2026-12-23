@@ -347,6 +347,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Restore version 1' }).click();
     await expect(page.getByRole('heading', { name: 'A better space for your business.', exact: true })).toBeVisible();
+    await expect(page.getByText('Restored version 1', { exact: true })).toBeVisible();
     expect(requests.some((item) => item.method === 'POST' && item.path === '/website-builder/pages/' + ids.home + '/restore/1')).toBeTruthy();
 
     await page.getByRole('button', { name: 'Pages' }).click();
@@ -383,7 +384,9 @@ test('native page save keeps edits unsaved when another session wins the revisio
   forceNextPageSaveConflict(ids.home);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Revision conflict in mock API');
-  await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible();
+  // The editor surfaces the failed save state while retaining the user's local edit.
+  await expect(page.getByText('Save failed', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'An edit from a stale session', exact: true })).toBeVisible();
   expect(requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toHaveLength(1);
 
   await page.getByRole('button', { name: 'History', exact: true }).click();
