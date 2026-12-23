@@ -13,6 +13,7 @@ const portalApp = read('src/portal/PortalApp.tsx');
 const adminPortal = read('src/admin/AdminPortal.tsx');
 const adminWebsites = read('src/admin/AdminWebsites.tsx');
 const nativeEditor = read('src/portal/website-builder/engine/AvioNativeEditor.tsx');
+const nativePageRenderer = read('src/portal/website-builder/engine/AvioPageRenderer.tsx');
 const nativeWorkspace = read('src/portal/website-builder/engine/AvioNativeSiteWorkspace.tsx');
 const siteStarters = read('src/portal/website-builder/engine/siteStarters.ts');
 const registry = read('src/portal/website-builder/engine/registry.ts');
@@ -300,6 +301,12 @@ assert.ok(nativeEditor.includes("activePanel === 'templates' ? 'Start here'"),
   'The template library must be presented as a guided starting point.');
 assert.ok(nativeEditor.includes('Page name') && nativeEditor.includes('Create page'),
   'New pages must have an explicit name field and create action.');
+assert.ok(nativeEditor.includes("draggable={template.category === 'section'}") && nativeEditor.includes("type.startsWith('template:')"),
+  'Section template cards must support drag-and-drop insertion onto the page canvas.');
+assert.ok(nativePageRenderer.includes("componentType?.startsWith('template:') ? 'Section' : componentType"),
+  'The canvas must validate section template drops against Section-compatible targets.');
+assert.ok(nativeEditor.includes("type: 'restore-subtree'"),
+  'Dropped section templates must insert the full editable subtree, not a placeholder block.');
 
 
 // Stage 2.2: Explicit archive lifecycle, deduplicated migration constraints, and Studio restore UI
