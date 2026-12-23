@@ -16,6 +16,7 @@ export type CloudflareStaticDeploymentResult = {
   versionId: string;
   deploymentId: string;
   previousVersionId?: string;
+  createdWorker: boolean;
   uploadedFileCount: number;
   totalBytes: number;
 };
@@ -256,6 +257,7 @@ export class CloudflareStaticAssetsPublisher {
       versionId: newVersion.id,
       deploymentId,
       previousVersionId,
+      createdWorker: previousVersions.length === 0,
       uploadedFileCount: files.size,
       totalBytes,
     };
