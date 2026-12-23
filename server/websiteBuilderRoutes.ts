@@ -1,6 +1,7 @@
 import type { Router, Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { getSupabaseAdmin } from './supabase.js';
+import { createRateLimiter, getClientIp } from './rateLimiter.js';
 import { validateAvioSiteManifest } from '../src/portal/website-builder/engine/site.js';
 import { publishWebsitePreview, WebsitePublishingError } from './websitePublishingOrchestrator.js';
 import { AVIO_ASSET_ALLOWED_MIME_TYPES, AVIO_ASSET_MAX_BYTES, hasValidAvioImageSignature, validateAvioAsset } from '../src/portal/website-builder/engine/assets.js';
@@ -161,6 +162,15 @@ export function registerWebsiteBuilderRoutes(
   const { requirePortalAuth } = middleware;
   const getDb = () => (middleware.getDb ? middleware.getDb() : getSupabaseAdmin());
   const authenticated = [requirePortalAuth] as const;
+  const publishLimiter = createRateLimiter({
+    windowMs: 60 * 60 * 1000,
+    max: Number(process.env.RATE_LIMIT_WEBSITE_PUBLISH_MAX) || 5,
+    name: 'website-publish',
+    message: 'Website preview publishing is limited. Wait before starting another release.',
+    keyGenerator: (req: any) => 'website-publish:' + (
+      req.clientUser?.authUserId || req.clientUser?.id || getClientIp(req)
+    ),
+  });
 
   router.get('/website-builder/sites', ...authenticated, async (_req: PortalRequest, res: Response) => {
     try {
@@ -287,7 +297,7 @@ export function registerWebsiteBuilderRoutes(
     }
   });
 
-  router.post('/website-builder/sites/:siteId/publish', ...authenticated, async (req: PortalRequest, res: Response) => {
+  router.post('/website-builder/sites/:siteId/publish', ...authenticated, publishLimiter, async (req: PortalRequest, res: Response) => {
     try {
       if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
       const supabase = getDb();
