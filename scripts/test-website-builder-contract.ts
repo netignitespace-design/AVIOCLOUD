@@ -312,6 +312,8 @@ assert.ok(nativeEditor.includes('aria-label="Search templates"') && nativeEditor
   'The Start here panel must provide a working search across page layouts and section templates.');
 assert.ok(nativeEditor.includes("draggable={template.category === 'section'}") && nativeEditor.includes("type.startsWith('template:')"),
   'Section template cards must support drag-and-drop insertion onto the page canvas.');
+assert.ok(nativePageRenderer.includes("event.dataTransfer.dropEffect = componentType ? 'copy' : 'move';"),
+  'Section template copy drags must use a compatible copy drop effect instead of being rejected as move operations.');
 assert.ok(nativePageRenderer.includes("componentType?.startsWith('template:') ? 'Section' : componentType"),
   'The canvas must validate section template drops against Section-compatible targets.');
 assert.ok(nativePageRenderer.includes("const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';") && nativePageRenderer.includes('onInsertComponent?.(componentType, targetId, position);'),
