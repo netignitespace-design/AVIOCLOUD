@@ -349,17 +349,57 @@ export async function processResendWebhook(
 
   if (outbox?.id) {
     const rank: Record<string, number> = { unknown: 0, delivery_delayed: 1, delivered: 2, bounced: 3, complained: 4 };
-    const current = String(outbox.delivery_status || 'unknown');
-    // Do not allow an older or less severe event to overwrite a terminal event.
-    if ((rank[deliveryStatus] || 0) >= (rank[current] || 0)) {
-      const stamp = new Date(occurredAt).toISOString();
-      const update: Record<string, unknown> = { delivery_status: deliveryStatus, last_event_at: stamp, updated_at: new Date().toISOString() };
-      if (deliveryStatus === 'delivered') update.delivered_at = stamp;
-      if (deliveryStatus === 'bounced') update.bounced_at = stamp;
-      if (deliveryStatus === 'complained') update.complained_at = stamp;
-      const { error: updateError } = await supabase.from('email_outbox').update(update).eq('id', outbox.id);
+    const incomingRank = rank[deliveryStatus] ?? 0;
+    const stamp = new Date(occurredAt).toISOString();
+    const update: Record<string, unknown> = {
+      delivery_status: deliveryStatus,
+      last_event_at: stamp,
+      updated_at: new Date().toISOString(),
+    };
+    if (deliveryStatus === 'delivered') update.delivered_at = stamp;
+    if (deliveryStatus === 'bounced') update.bounced_at = stamp;
+    if (deliveryStatus === 'complained') update.complained_at = stamp;
+
+    // Compare-and-set the status observed in the database. If another webhook
+    // wins first, re-read and re-evaluate precedence instead of overwriting it.
+    // This preserves the rank ordering under concurrent delivery events.
+    const maxStatusRetries = 5;
+    let reconciled = false;
+    for (let attempt = 0; attempt < maxStatusRetries; attempt += 1) {
+      const { data: currentRow, error: currentError } = await supabase
+        .from('email_outbox')
+        .select('id, delivery_status, updated_at')
+        .eq('id', outbox.id)
+        .maybeSingle();
+      if (currentError) throw currentError;
+      if (!currentRow?.id) {
+        reconciled = true;
+        break;
+      }
+
+      const currentStatus = String(currentRow.delivery_status || 'unknown');
+      const currentRank = rank[currentStatus] ?? 0;
+      if (incomingRank < currentRank) {
+        reconciled = true;
+        break;
+      }
+
+      let updateQuery = supabase.from('email_outbox').update(update).eq('id', outbox.id);
+      updateQuery = currentRow.delivery_status == null
+        ? updateQuery.is('delivery_status', null)
+        : updateQuery.eq('delivery_status', currentRow.delivery_status);
+      updateQuery = currentRow.updated_at == null
+        ? updateQuery.is('updated_at', null)
+        : updateQuery.eq('updated_at', currentRow.updated_at);
+      const { data: updated, error: updateError } = await updateQuery.select('id').maybeSingle();
       if (updateError) throw updateError;
+      if (updated?.id) {
+        reconciled = true;
+        break;
+      }
+      // No row means the row version changed after our read. Retry from fresh state.
     }
+    if (!reconciled) throw new Error('Resend delivery status changed repeatedly; webhook reconciliation should be retried.');
   }
   return { received: true, duplicate, matched: Boolean(outbox?.id) };
 }
