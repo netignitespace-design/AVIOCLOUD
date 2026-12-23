@@ -73,6 +73,8 @@ export interface AffiliateItem {
   referralsCount?: number;
   convertedCount?: number;
   approvedUnpaidCents?: number;
+  pendingClawbackCents?: number;
+  rawApprovedUnpaidCents?: number;
   totalPaidCents?: number;
   createdAt: string;
   updatedAt: string;
@@ -810,6 +812,9 @@ export function AdminAffiliates() {
   const totalSelectedPayoutCents = eligibleCommissionsForSelectedAffiliate
     .filter((c) => selectedCommissionIds.includes(c.id))
     .reduce((sum, c) => sum + c.commissionAmountCents, 0);
+  const pendingClawbackCents = Math.max(0, Number(selectedAffiliateForPayout?.pendingClawbackCents || 0));
+  const netSelectedPayoutCents = totalSelectedPayoutCents - pendingClawbackCents;
+  const netPayoutMeetsMinimum = netSelectedPayoutCents >= settings.minPayoutThresholdCents;
 
   const handleToggleSelectAllCommissions = () => {
     if (selectedCommissionIds.length === eligibleCommissionsForSelectedAffiliate.length) {
@@ -838,6 +843,14 @@ export function AdminAffiliates() {
     }
     if (!hasVerifiedPayoutBankDetails) {
       setErrorNotice('Complete and verified EFT banking details are required before recording a payout.');
+      return;
+    }
+    if (netSelectedPayoutCents <= 0) {
+      setErrorNotice('Pending clawbacks fully offset the selected commissions. No positive EFT payout is available.');
+      return;
+    }
+    if (!netPayoutMeetsMinimum) {
+      setErrorNotice(`Net payout is below the minimum threshold of R ${(settings.minPayoutThresholdCents / 100).toFixed(2)}.`);
       return;
     }
     if (!bankReferenceInput.trim()) {
@@ -1905,19 +1918,40 @@ export function AdminAffiliates() {
                   padding="sm"
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
-                  <div>
+                  <div className="space-y-1">
                     <div className="text-[11px] uppercase tracking-wider text-[var(--portal-text-muted)]">
-                      Total Payout Amount
+                      EFT payout reconciliation
                     </div>
-                    <div className="text-2xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
-                      R{' '}
-                      {(totalSelectedPayoutCents / 100).toLocaleString(undefined, {
-                        minimumFractionDigits: 2,
-                      })}
+                    <div className="flex items-center justify-between gap-6 text-xs text-[var(--portal-text-secondary)]">
+                      <span>Gross selected commissions</span>
+                      <span className="font-mono tabular-nums">R {(totalSelectedPayoutCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                    </div>
+                    {pendingClawbackCents > 0 && (
+                      <div className="flex items-center justify-between gap-6 text-xs text-amber-700 dark:text-amber-400">
+                        <span>Pending clawback offset</span>
+                        <span className="font-mono tabular-nums">−R {(pendingClawbackCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-6 pt-1">
+                      <span className="text-xs font-semibold text-[var(--portal-text)]">Net EFT payout</span>
+                      <span className={cn(
+                        'text-2xl font-bold font-mono tabular-nums',
+                        netSelectedPayoutCents > 0 && netPayoutMeetsMinimum
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-amber-700 dark:text-amber-400'
+                      )}>
+                        R {Math.max(0, netSelectedPayoutCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </span>
                     </div>
                     <div className="text-[11px] text-[var(--portal-text-secondary)]">
-                      {selectedCommissionIds.length} commission item(s) selected
+                      {selectedCommissionIds.length} commission item(s) selected · Minimum R {(settings.minPayoutThresholdCents / 100).toFixed(2)}
                     </div>
+                    {selectedCommissionIds.length > 0 && netSelectedPayoutCents <= 0 && (
+                      <NoticeBanner tone="warning" message="Pending clawbacks fully offset the selected commissions. No payout can be recorded." />
+                    )}
+                    {selectedCommissionIds.length > 0 && netSelectedPayoutCents > 0 && !netPayoutMeetsMinimum && (
+                      <NoticeBanner tone="warning" message="Net payout is below the configured minimum threshold." />
+                    )}
                   </div>
 
                   <Button
@@ -1928,6 +1962,8 @@ export function AdminAffiliates() {
                       isExecutingPayout ||
                       selectedCommissionIds.length === 0 ||
                       !hasVerifiedPayoutBankDetails ||
+                      netSelectedPayoutCents <= 0 ||
+                      !netPayoutMeetsMinimum ||
                       !bankReferenceInput.trim()
                     }
                     onClick={handleExecutePayout}
