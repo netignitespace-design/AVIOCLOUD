@@ -587,8 +587,47 @@ export function AvioNativeEditor({
     return () => window.removeEventListener('keydown', handleKeys);
   });
 
+  const insertTemplateAtTarget = (templateId: string, targetId: string, position: 'inside' | 'before' | 'after') => {
+    const template = getAvioTemplates().find((item) => item.id === templateId);
+    const target = document.nodes[targetId];
+    if (!template || template.category !== 'section' || !target) return;
+    let destination: { parentId: string; slot: string; index: number } | null = null;
+    if (position === 'inside') {
+      const definition = getAvioComponent(target.type);
+      const accepted = definition && Object.entries(definition.slots).find(([, slot]) => slot.accepts.includes('Section'));
+      if (accepted) destination = { parentId: target.id, slot: accepted[0], index: target.slots[accepted[0]]?.length ?? 0 };
+    }
+    if (!destination) {
+      const parent = Object.values(document.nodes).find((item) => Object.values(item.slots).some((ids) => ids.includes(targetId)));
+      const slot = parent && Object.entries(parent.slots).find(([, ids]) => ids.includes(targetId))?.[0];
+      if (parent && slot) {
+        const targetIndex = parent.slots[slot].indexOf(targetId);
+        destination = { parentId: parent.id, slot, index: targetIndex + (position === 'after' ? 1 : 0) };
+      }
+    }
+    if (!destination) return;
+    try {
+      const subtree = createAvioTemplateSubtree(templateId, makeId);
+      const result = commit({
+        type: 'restore-subtree',
+        ...destination,
+        nodes: subtree.nodes,
+      }, 'Add ' + template.name);
+      if (result) {
+        setSelectedId(subtree.rootId);
+        setActivePanel('layers');
+      }
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'This section could not be added.');
+    }
+  };
+
   const handleInsertComponent = (type: string, targetId: string, position: 'inside' | 'before' | 'after') => {
     if (globalPartEditingKind) return;
+    if (type.startsWith('template:')) {
+      insertTemplateAtTarget(type.slice('template:'.length), targetId, position);
+      return;
+    }
     const node = defaultNode(type);
     const target = document.nodes[targetId];
     if (!node || !target) return;
@@ -1448,7 +1487,7 @@ export function AvioNativeEditor({
                 </div>
                 <div className="avio-native-template-list">
                   {getAvioTemplates(templateCategory).map((template) => (
-                    <article key={template.id} className="avio-native-template-card">
+                    <article key={template.id} className="avio-native-template-card" draggable={template.category === 'section'} onDragStart={template.category === 'section' ? (event) => { const dragType = 'template:' + template.id; setDraggingComponentType(dragType); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', dragType); } : undefined} onDragEnd={() => setDraggingComponentType(null)}>
                       <div className={`avio-native-template-preview avio-native-template-preview--${template.category}`} data-template-id={template.id} aria-hidden="true">
                         <span className="avio-native-template-preview__bar" />
                         <span className="avio-native-template-preview__line" />
