@@ -19,6 +19,7 @@ type DomainRecord = {
 };
 
 type WebsiteOption = { id: string; name: string };
+type ClientOption = { id: string; businessName: string; status?: string };
 type DomainAction = 'buy' | 'connect' | 'transfer' | null;
 type DomainDetailTab = 'overview' | 'dns' | 'nameservers' | 'ssl' | 'activity';
 
@@ -58,6 +59,9 @@ function readableStatus(value?: string): string {
 }
 
 export function PortalDomainManager() {
+  const isAdminPortal = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin/');
+  const [clients, setClients] = useState<ClientOption[]>([]);
+  const [selectedClientId, setSelectedClientId] = useState('');
   const [domains, setDomains] = useState<DomainRecord[]>([]);
   const [websites, setWebsites] = useState<WebsiteOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -78,14 +82,20 @@ export function PortalDomainManager() {
   );
 
   const loadDomains = async () => {
+    if (isAdminPortal && !selectedClientId) {
+      setDomains([]);
+      setWebsites([]);
+      return;
+    }
     setLoading(true);
     setLoadError('');
     try {
-      const result = await domainRequest<{ domains: DomainRecord[]; websites: WebsiteOption[] }>('/domains');
+      const query = isAdminPortal ? '?clientId=' + encodeURIComponent(selectedClientId) : '';
+      const result = await domainRequest<{ domains: DomainRecord[]; websites: WebsiteOption[] }>('/domains' + query);
       setDomains(result.domains || []);
       setWebsites(result.websites || []);
-      if (!selectedDomainId && result.domains?.[0]) setSelectedDomainId(result.domains[0].id);
-      if (!connectSiteId && result.websites?.[0]) setConnectSiteId(result.websites[0].id);
+      setSelectedDomainId(result.domains?.[0]?.id || '');
+      setConnectSiteId(result.websites?.[0]?.id || '');
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Unable to load your domains.');
     } finally {
@@ -99,12 +109,25 @@ export function PortalDomainManager() {
       setLoading(true);
       setLoadError('');
       try {
-        const result = await domainRequest<{ domains: DomainRecord[]; websites: WebsiteOption[] }>('/domains');
-        if (!active) return;
-        setDomains(result.domains || []);
-        setWebsites(result.websites || []);
-        if (result.domains?.[0]) setSelectedDomainId((current) => current || result.domains[0].id);
-        if (result.websites?.[0]) setConnectSiteId((current) => current || result.websites[0].id);
+        if (isAdminPortal) {
+          const result = await domainRequest<{ clients: ClientOption[] }>('/domains/clients');
+          if (!active) return;
+          setClients(result.clients || []);
+          if (!result.clients?.length) {
+            setSelectedClientId('');
+            setDomains([]);
+            setWebsites([]);
+          } else {
+            setSelectedClientId((current) => current || result.clients[0].id);
+          }
+        } else {
+          const result = await domainRequest<{ domains: DomainRecord[]; websites: WebsiteOption[] }>('/domains');
+          if (!active) return;
+          setDomains(result.domains || []);
+          setWebsites(result.websites || []);
+          if (result.domains?.[0]) setSelectedDomainId((current) => current || result.domains[0].id);
+          if (result.websites?.[0]) setConnectSiteId((current) => current || result.websites[0].id);
+        }
       } catch (error) {
         if (active) setLoadError(error instanceof Error ? error.message : 'Unable to load your domains.');
       } finally {
@@ -113,7 +136,34 @@ export function PortalDomainManager() {
     };
     void load();
     return () => { active = false; };
-  }, []);
+  }, [isAdminPortal]);
+
+  useEffect(() => {
+    if (!isAdminPortal || !selectedClientId) return;
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      setLoadError('');
+      setDomains([]);
+      setWebsites([]);
+      setSelectedDomainId('');
+      setConnectSiteId('');
+      try {
+        const result = await domainRequest<{ domains: DomainRecord[]; websites: WebsiteOption[] }>('/domains?clientId=' + encodeURIComponent(selectedClientId));
+        if (!active) return;
+        setDomains(result.domains || []);
+        setWebsites(result.websites || []);
+        setSelectedDomainId(result.domains?.[0]?.id || '');
+        setConnectSiteId(result.websites?.[0]?.id || '');
+      } catch (error) {
+        if (active) setLoadError(error instanceof Error ? error.message : 'Unable to load this client’s domains.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
+    return () => { active = false; };
+  }, [isAdminPortal, selectedClientId]);
 
   const submitBuySearch = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -122,7 +172,7 @@ export function PortalDomainManager() {
     try {
       const result = await domainRequest<{ message?: string }>('/domains/search', {
         method: 'POST',
-        body: JSON.stringify({ domain: buyDomain }),
+        body: JSON.stringify({ domain: buyDomain, clientId: isAdminPortal ? selectedClientId : undefined }),
       });
       setNotice(result.message || 'Availability search completed.');
     } catch (error) {
@@ -139,7 +189,7 @@ export function PortalDomainManager() {
     try {
       const result = await domainRequest<{ message?: string }>('/domains/connect', {
         method: 'POST',
-        body: JSON.stringify({ domain: connectDomain, siteId: connectSiteId }),
+        body: JSON.stringify({ domain: connectDomain, siteId: connectSiteId, clientId: isAdminPortal ? selectedClientId : undefined }),
       });
       setNotice(result.message || 'Domain connection started.');
       await loadDomains();
@@ -157,7 +207,7 @@ export function PortalDomainManager() {
     try {
       const result = await domainRequest<{ message?: string }>('/domains/transfer', {
         method: 'POST',
-        body: JSON.stringify({ domain: transferDomain }),
+        body: JSON.stringify({ domain: transferDomain, clientId: isAdminPortal ? selectedClientId : undefined }),
       });
       setNotice(result.message || 'Transfer eligibility checked.');
     } catch (error) {
@@ -193,13 +243,21 @@ export function PortalDomainManager() {
             <h3 className="text-lg sm:text-xl font-semibold text-[var(--portal-text)]">Domains, DNS and website connections.</h3>
             <p className="text-sm leading-relaxed text-[var(--portal-text-secondary)]">Register a new domain, connect one you already own, or manage DNS and SSL from one place. Your domain remains yours; AVIO manages the service.</p>
           </div>
-          <Button variant="secondary" size="sm" leftIcon={<RefreshCw className="w-4 h-4" />} onClick={() => void loadDomains()} disabled={loading}>Refresh domains</Button>
+          <div className="flex flex-col sm:flex-row sm:items-end gap-2">
+            {isAdminPortal && <label className="flex flex-col gap-1 text-xs text-[var(--portal-text-secondary)]">Client account
+              <select value={selectedClientId} onChange={(event) => { setSelectedClientId(event.target.value); setDomains([]); setWebsites([]); setSelectedDomainId(''); setConnectSiteId(''); setAction(null); setNotice(''); }} className="h-10 min-w-56 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3 text-sm text-[var(--portal-text)] outline-none focus:border-[var(--portal-accent)]">
+                <option value="">Choose a client</option>
+                {clients.map((client) => <option key={client.id} value={client.id}>{client.businessName}</option>)}
+              </select>
+            </label>}
+            <Button variant="secondary" size="sm" leftIcon={<RefreshCw className="w-4 h-4" />} onClick={() => void loadDomains()} disabled={loading || (isAdminPortal && !selectedClientId)}>Refresh domains</Button>
+          </div>
         </div>
       </Card>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {actions.map((item) => (
-          <button key={item.id} type="button" onClick={() => { setAction(action === item.id ? null : item.id); setNotice(''); }}
+          <button key={item.id} type="button" onClick={() => { setAction(action === item.id ? null : item.id); setNotice(''); }} disabled={isAdminPortal && !selectedClientId}
             className={`text-left rounded-xl border p-4 transition-colors ${action === item.id ? 'border-[var(--portal-accent)] bg-[var(--portal-surface-subtle)]' : 'border-[var(--portal-border)] bg-[var(--portal-surface)] hover:border-[var(--portal-border-strong)]'}`}>
             <div className="flex items-center justify-between gap-3">
               <span className="w-9 h-9 rounded-lg bg-[var(--portal-surface-subtle)] flex items-center justify-center text-[var(--portal-text-secondary)]">{item.icon}</span>
@@ -268,7 +326,9 @@ export function PortalDomainManager() {
           <Badge tone={domains.length ? 'success' : 'neutral'}>{domains.length} connected</Badge>
         </div>
 
-        {loading ? (
+        {isAdminPortal && !selectedClientId ? (
+          <div className="py-10 text-center text-xs text-[var(--portal-text-muted)]">Choose a client account to view its websites and domains.</div>
+        ) : loading ? (
           <div className="py-10 text-center text-xs text-[var(--portal-text-muted)]">Loading domain inventory…</div>
         ) : loadError ? (
           <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-[var(--portal-text-secondary)]" role="alert">{loadError}</div>
