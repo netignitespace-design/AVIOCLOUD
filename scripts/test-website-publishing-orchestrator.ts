@@ -11,6 +11,8 @@ assert.match(migration, /grant execute on function public\.get_website_publishin
 assert.match(migration, /for update/i, 'The reservation RPC must lock the site row.');
 assert.match(migration, /idx_website_deployments_site_idempotency/, 'Idempotency must be enforced by a database unique index.');
 assert.match(migration, /idx_website_deployments_one_active_per_site/, 'Concurrent publishes must be prevented at the database layer.');
+assert.match(migration, /PUBLISH_STALE_TIMEOUT/, 'Abandoned serverless reservations must be expired safely.');
+assert.match(migration, /interval '10 minutes'/, 'Stale reservation expiry must exceed the five-minute Vercel execution ceiling.');
 assert.match(migration, /grant execute on function public\.reserve_website_release_and_deployment[\s\S]*?to service_role/i, 'Only the server service role may reserve releases.');
 assert.match(migration, /'website-releases'[\s\S]*?false/i, 'Release artifacts must be stored in a private bucket.');
 
