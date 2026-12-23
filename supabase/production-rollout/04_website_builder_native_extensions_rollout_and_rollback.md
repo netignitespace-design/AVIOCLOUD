@@ -2,7 +2,7 @@
 
 **Target Supabase Project:** `pplamrgldcnslslmhdoo` (Production PostgreSQL 17)  
 **Migration File:** `supabase/migrations/20261126010200_website_builder_native_extensions.sql`  
-**Status:** **SOURCE-ONLY / UNAPPLIED.** Do **not** apply to production, run `supabase db push`, run `supabase migration up`, run `supabase migration repair`, or modify Storage buckets without separate explicit owner authorization.
+**Status:** **APPLIED TO PRODUCTION 2026-12-23.** See the execution record at the end of this document. The pre-apply instructions below are historical and must not be rerun.
 
 ---
 
@@ -155,3 +155,22 @@ If any of the following exist in production, **do not run Case A**:
    - Dropping `manifest` / `manifest_revision` discards global header/footer/design-token data (`src/portal/website-builder/engine/site.ts`), reverting the editor to page-only mode (`20261126010146`). Export or snapshot `website_sites.manifest` before any column removal.
 4. **Application-safe forward fix preferred over destructive DDL:**
    - Because `20261126010200` is strictly additive and existing API code already gates manifest/asset features cleanly on `manifest_revision !== undefined` and `503` missing-schema checks, fixing any post-rollout SQL defect via a narrow additive forward migration (`CREATE OR REPLACE FUNCTION`, index adjustment, or route hotfix) is vastly safer than rolling back populated release or asset state.
+
+
+---
+
+## Execution record — 2026-12-23
+
+**This document's pre-apply instructions are historical and must not be rerun.** The migration was applied successfully to production project `pplamrgldcnslslmhdoo` using Supabase MCP. The generated ledger version is `20261223074612`; the repository file has been renamed to `supabase/migrations/20261223074612_website_builder_native_extensions.sql`.
+
+Owner explicitly accepted proceeding without a fresh backup. Backups remain paused; no backup/restore was executed.
+
+Post-apply verification:
+- Existing data preserved: 1 site, 1 page, 5 revisions, 0 assets.
+- Manifest column and revision support exist.
+- Repository, release, deployment and domain extension tables exist.
+- Private `website-assets` bucket exists.
+- All four extension tables have RLS enabled and forced, with zero browser-facing policies.
+- Existing Website Builder core tables remain RLS-enabled and forced.
+
+Do not reapply this migration. The other three production migrations were subsequently applied under ledger versions `20261223074622`, `20261223074632`, and `20261223074641`. The `0001–0013` historical migration gap remains intentionally untouched.
