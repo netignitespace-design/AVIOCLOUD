@@ -42,7 +42,9 @@ function normaliseDomain(value: unknown): string | null {
   const ascii = domainToASCII(raw);
   if (!ascii || ascii.length > 253) return null;
   const labels = ascii.split('.');
-  if (labels.length < 2 || labels.some((label) => !label || label.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label))) return null;
+  const topLevelDomain = labels[labels.length - 1] || '';
+  if (labels.length < 2 || topLevelDomain.length < 2 || !/^[a-z]/.test(topLevelDomain)
+    || labels.some((label) => !label || label.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label))) return null;
   return ascii;
 }
 
