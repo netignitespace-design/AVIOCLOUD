@@ -85,7 +85,10 @@ const fetcher: typeof fetch = async (input, init = {}) => {
     metadataUploads.push(metadata);
     const workerPart = form.get('worker.js');
     assert.ok(workerPart instanceof Blob);
-    assert.match(await workerPart.text(), /env\.ASSETS\.fetch\(request\)/);
+    const workerSource = await workerPart.text();
+    assert.match(workerSource, /env\.ASSETS\.fetch\(request\)/);
+    assert.match(workerSource, /AVIO_PREVIEW_TOKEN/);
+    assert.match(workerSource, /Preview access required/);
     scriptUploadMethods.push('PUT');
     versions.unshift({ id: versionOne, number: 1 });
     return json({ id: 'avio-site-test' });
