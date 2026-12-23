@@ -7,8 +7,23 @@ export type CloudflareStaticDeploymentInput = {
   workerName: string;
   releaseId?: string;
   commitSha?: string;
+  previewToken: string;
+  previousVersionId?: string;
+  previousDeploymentId?: string;
   files: Record<string, CloudflareStaticFile>;
 };
+
+export class CloudflareStaticDeploymentError extends Error {
+  constructor(
+    message: string,
+    readonly versionId: string,
+    readonly previousVersionId: string | undefined,
+    readonly createdWorker: boolean,
+  ) {
+    super(message);
+    this.name = 'CloudflareStaticDeploymentError';
+  }
+}
 
 export type CloudflareStaticDeploymentResult = {
   workerName: string;
@@ -16,6 +31,7 @@ export type CloudflareStaticDeploymentResult = {
   versionId: string;
   deploymentId: string;
   previousVersionId?: string;
+  createdWorker: boolean;
   uploadedFileCount: number;
   totalBytes: number;
 };
@@ -95,18 +111,25 @@ export class CloudflareStaticAssetsPublisher {
     this.fetcher = config.fetcher ?? fetch;
   }
 
-  private async request<T>(path: string, init: RequestInit = {}, token = this.apiToken): Promise<{ status: number; data: CloudflareApiResponse<T> }> {
+  private async request<T>(path: string, init: RequestInit = {}, token = this.apiToken, allowNotFound = false): Promise<{ status: number; data: CloudflareApiResponse<T> }> {
     const headers = new Headers(init.headers || {});
     headers.set('Authorization', 'Bearer ' + token);
     if (init.body && typeof init.body === 'string' && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-    const response = await this.fetcher(API_BASE + path, { ...init, headers });
+    const response = await this.fetcher(API_BASE + path, { ...init, headers, signal: init.signal ?? AbortSignal.timeout(120_000) });
     let data: CloudflareApiResponse<T> = {};
     try { data = await response.json() as CloudflareApiResponse<T>; } catch { /* Cloudflare error handled below. */ }
+    if (allowNotFound && response.status === 404) return { status: response.status, data };
     if (!response.ok || data.success === false) {
       const detail = (data.errors || []).map((item) => item.message).filter(Boolean).join('; ');
       throw new Error(detail || 'Cloudflare API request failed with status ' + response.status + '.');
     }
     return { status: response.status, data };
+  }
+
+  private async workerExists(workerName: string): Promise<boolean> {
+    const path = '/accounts/' + this.accountId + '/workers/scripts/' + encodeURIComponent(workerName);
+    const result = await this.request<unknown>(path, {}, this.apiToken, true);
+    return result.status !== 404;
   }
 
   private async listVersions(workerName: string): Promise<WorkerVersion[]> {
@@ -135,6 +158,7 @@ export class CloudflareStaticAssetsPublisher {
     if (!WORKER_NAME_RE.test(input.workerName)) throw new Error('Cloudflare Worker name is invalid.');
     const releaseId = input.releaseId || randomUUID();
     if (!RELEASE_ID_RE.test(releaseId)) throw new Error('Deployment release ID is invalid.');
+    if (!/^[A-Za-z0-9_-]{43}$/.test(input.previewToken)) throw new Error('Preview access token is invalid.');
 
     const files = new Map<string, { bytes: Buffer; contentType: string }>();
     for (const [path, file] of Object.entries(input.files)) {
@@ -166,11 +190,26 @@ export class CloudflareStaticAssetsPublisher {
       totalBytes += file.bytes.byteLength;
     }
 
+    const workerExists = await this.workerExists(input.workerName);
     const previousVersions = await this.listVersions(input.workerName);
     const previousIds = new Set(previousVersions.map((version) => version.id));
     const previousDeployments = await this.listDeployments(input.workerName);
-    const previousVersionId = previousDeployments[0]?.versions.find((version) => version.percentage === 100)?.version_id
-      || previousDeployments[0]?.versions[0]?.version_id;
+    const activeDeployment = previousDeployments[0];
+    const fullyActiveVersions = activeDeployment?.versions.filter((version) => version.percentage === 100) || [];
+    const activeProviderVersionId = fullyActiveVersions.length === 1 ? fullyActiveVersions[0].version_id : undefined;
+    if (workerExists && (!input.previousVersionId || !input.previousDeploymentId)) {
+      throw new Error('Cloudflare Worker already exists without a verified AVIO deployment ledger entry; refusing to overwrite it.');
+    }
+    if (!workerExists && (input.previousVersionId || input.previousDeploymentId)) {
+      throw new Error('AVIO deployment ledger references a missing Cloudflare Worker; refusing to create a replacement.');
+    }
+    if (input.previousVersionId && (!previousVersions.some((version) => version.id === input.previousVersionId) || activeProviderVersionId !== input.previousVersionId || activeDeployment?.id !== input.previousDeploymentId)) {
+      throw new Error('Cloudflare Worker does not match the last verified AVIO deployment; refusing to overwrite it.');
+    }
+    if (!workerExists && (previousVersions.length > 0 || previousDeployments.length > 0)) {
+      throw new Error('Cloudflare returned deployment history for a missing Worker; refusing to overwrite it.');
+    }
+    const previousVersionId = input.previousVersionId;
     const basePath = '/accounts/' + this.accountId + '/workers/scripts/' + encodeURIComponent(input.workerName);
 
     const session = await this.request<{ jwt?: string; buckets?: string[][] }>(
@@ -209,9 +248,13 @@ export class CloudflareStaticAssetsPublisher {
         config: {
           html_handling: 'auto-trailing-slash',
           not_found_handling: '404-page',
+          run_worker_first: true,
         },
       },
-      bindings: [{ name: 'ASSETS', type: 'assets' }],
+      bindings: [
+        { name: 'ASSETS', type: 'assets' },
+        { name: 'AVIO_PREVIEW_TOKEN', type: 'secret_text', text: input.previewToken },
+      ],
       annotations: {
         'workers/message': 'AVIO website release ' + releaseId,
         ...(input.commitSha ? { 'workers/commit_sha': input.commitSha } : {}),
@@ -219,15 +262,69 @@ export class CloudflareStaticAssetsPublisher {
     };
     const workerForm = new FormData();
     workerForm.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+    const previewWorkerScript = `function tokenMatches(candidate, expected) {
+  if (typeof candidate !== 'string' || typeof expected !== 'string' || candidate.length !== expected.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < expected.length; i += 1) mismatch |= candidate.charCodeAt(i) ^ expected.charCodeAt(i);
+  return mismatch === 0;
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const noIndex = { 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' };
+
+    // Release metadata is non-sensitive and remains reachable to the
+    // orchestrator so it can verify the currently deployed immutable release.
+    if (url.pathname === '/_avio/release.json') {
+      const response = await env.ASSETS.fetch(request);
+      const headers = new Headers(response.headers);
+      headers.set('Cache-Control', 'no-store');
+      headers.set('X-Robots-Tag', 'noindex, nofollow');
+      return new Response(response.body, { status: response.status, headers });
+    }
+
+    const cookie = request.headers.get('Cookie') || '';
+    const cookieMatch = cookie.match(/(?:^|;\\s*)avio_preview=([A-Za-z0-9_-]{43})(?:;|$)/);
+    if (cookieMatch && tokenMatches(cookieMatch[1], env.AVIO_PREVIEW_TOKEN)) {
+      const response = await env.ASSETS.fetch(request);
+      const headers = new Headers(response.headers);
+      headers.set('Cache-Control', 'private, no-store');
+      headers.set('Vary', 'Cookie');
+      headers.set('X-Robots-Tag', 'noindex, nofollow');
+      return new Response(response.body, { status: response.status, headers });
+    }
+
+    const suppliedToken = url.searchParams.get('__avio_preview');
+    if (suppliedToken && tokenMatches(suppliedToken, env.AVIO_PREVIEW_TOKEN)) {
+      const cleanUrl = new URL(url);
+      cleanUrl.searchParams.delete('__avio_preview');
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: cleanUrl.pathname + cleanUrl.search,
+          'Set-Cookie': 'avio_preview=' + suppliedToken + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=86400',
+          'Cache-Control': 'no-store',
+          ...noIndex,
+        },
+      });
+    }
+
+    return new Response('Preview access required.', {
+      status: 401,
+      headers: { 'Cache-Control': 'no-store', ...noIndex },
+    });
+  },
+};`;
     workerForm.append('worker.js', new Blob([
-      'export default { async fetch(request, env) { return env.ASSETS.fetch(request); } };',
+      previewWorkerScript,
     ], { type: 'application/javascript+module' }), 'worker.js');
 
     // The first version creates the assets-only Worker. Later releases use
     // the versions endpoint so the existing live deployment is not replaced
     // until the explicit 100% deployment request below.
-    const versionPath = previousVersions.length === 0 ? basePath : basePath + '/versions';
-    const versionMethod = previousVersions.length === 0 ? 'PUT' : 'POST';
+    const versionPath = workerExists ? basePath + '/versions' : basePath;
+    const versionMethod = workerExists ? 'POST' : 'PUT';
     await this.request(versionPath, { method: versionMethod, body: workerForm });
 
     const versions = await this.listVersions(input.workerName);
@@ -236,19 +333,32 @@ export class CloudflareStaticAssetsPublisher {
       throw new Error('Cloudflare accepted the asset upload but no deployable Worker version could be identified.');
     }
 
-    const deployment = await this.request<{ id?: string }>(
-      basePath + '/deployments',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          strategy: 'percentage',
-          versions: [{ version_id: newVersion.id, percentage: 100 }],
-          annotations: { 'workers/message': 'AVIO publish ' + releaseId },
-        }),
-      },
-    );
-    const deploymentId = deployment.data.result?.id;
-    if (!deploymentId) throw new Error('Cloudflare did not return a deployment ID.');
+    let deploymentId: string | undefined;
+    try {
+      const deployment = await this.request<{ id?: string }>(
+        basePath + '/deployments',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            strategy: 'percentage',
+            versions: [{ version_id: newVersion.id, percentage: 100 }],
+            annotations: { 'workers/message': 'AVIO publish ' + releaseId },
+          }),
+        },
+      );
+      deploymentId = deployment.data.result?.id;
+      if (!deploymentId) throw new Error('Missing deployment ID.');
+    } catch {
+      // The request may have timed out after Cloudflare accepted it. Return
+      // the exact version context so the orchestrator can restore a verified
+      // ledger version or remove a Worker created by this first attempt.
+      throw new CloudflareStaticDeploymentError(
+        'Cloudflare deployment activation could not be confirmed.',
+        newVersion.id,
+        previousVersionId,
+        !workerExists,
+      );
+    }
 
     return {
       workerName: input.workerName,
@@ -256,9 +366,53 @@ export class CloudflareStaticAssetsPublisher {
       versionId: newVersion.id,
       deploymentId,
       previousVersionId,
+      createdWorker: !workerExists,
       uploadedFileCount: files.size,
       totalBytes,
     };
+  }
+
+  async deleteWorker(workerName: string): Promise<void> {
+    if (!WORKER_NAME_RE.test(workerName)) throw new Error('Cloudflare Worker name is invalid.');
+    const path = '/accounts/' + this.accountId + '/workers/scripts/' + encodeURIComponent(workerName);
+    await this.request(path, { method: 'DELETE' });
+  }
+
+  async getWorkersDevSubdomain(): Promise<string> {
+    const result = await this.request<{ subdomain?: string }>(
+      '/accounts/' + this.accountId + '/workers/subdomain',
+    );
+    const subdomain = result.data.result?.subdomain;
+    if (typeof subdomain !== 'string' || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(subdomain)) {
+      throw new Error('Cloudflare Workers.dev subdomain is not configured for this account.');
+    }
+    return subdomain.toLowerCase();
+  }
+
+  async verifyRelease(workerName: string, releaseId: string, subdomain: string): Promise<{ url: string }> {
+    if (!WORKER_NAME_RE.test(workerName)) throw new Error('Cloudflare Worker name is invalid.');
+    if (!RELEASE_ID_RE.test(releaseId)) throw new Error('Deployment release ID is invalid.');
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(subdomain)) {
+      throw new Error('Cloudflare Workers.dev subdomain is invalid.');
+    }
+
+    const url = 'https://' + workerName + '.' + subdomain.toLowerCase() + '.workers.dev/_avio/release.json';
+    const response = await this.fetcher(url, {
+      method: 'GET',
+      redirect: 'error',
+      cache: 'no-store',
+      headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error('The published website release marker could not be fetched over HTTPS.');
+    let marker: unknown;
+    try { marker = await response.json(); } catch {
+      throw new Error('The published website returned an invalid release marker.');
+    }
+    if (!marker || typeof marker !== 'object' || (marker as { releaseId?: unknown }).releaseId !== releaseId) {
+      throw new Error('The published website release marker does not match the requested release.');
+    }
+    return { url: 'https://' + workerName + '.' + subdomain.toLowerCase() + '.workers.dev/' };
   }
 
   async rollback(workerName: string, versionId: string, message = 'AVIO rollback'): Promise<{ deploymentId: string }> {

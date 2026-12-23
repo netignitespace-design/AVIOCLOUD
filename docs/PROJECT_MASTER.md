@@ -3211,3 +3211,33 @@ HOSTAFRICA Domain Reseller is the leading candidate from preliminary public-docs
 - The section-template drag test exposed an HTML drag-and-drop mismatch: template cards advertise `effectAllowed = copy`, while the canvas previously requested `dropEffect = move`. The canvas now requests `copy` for component/template drags and `move` only for existing node reordering.
 - Added a contract assertion to prevent this mismatch returning.
 - Previous head: TypeScript and regression passed; browser smoke failed on those two issues. The fixes are committed and require a fresh exact-head CI run before merge.
+
+
+### Preview publishing orchestration — staged foundation (23 December 2026)
+
+**Implementation branch:** `feat/website-studio-publishing-v2-2026-12-23`  
+**Source PR being superseded:** #112  
+**Release mode:** preview-only; disabled by default.
+
+The first publishing foundation adds:
+- GitHub App RS256 JWT signing and short-lived installation tokens.
+- Private per-site GitHub repositories and deterministic static export commits.
+- Validated website snapshots, private release storage, content hashes and idempotent release/deployment reservations.
+- Cloudflare Workers Static Assets preview deployments with a per-release bearer token, release-marker verification and ledger-verified rollback.
+- Rate limiting and failure-state persistence.
+- An additive migration for deployment idempotency, provider version tracking and the private `website-releases` bucket.
+
+**Security hardening:** GitHub installation tokens are explicitly requested with only `administration:write` and `contents:write`, required for private repository creation and export commits. Provider credentials remain server-only and are not added by this branch.
+
+**Live schema preflight (read-only, 23 December 2026):**
+- `website_releases`: 0 rows.
+- `website_deployments`: 0 rows; 0 queued/building rows and no duplicate active deployments.
+- `website-releases` Storage bucket: not present.
+- `website_releases`, `website_deployments` and `website_sites` have RLS enabled and forced with no direct client policies.
+- Migration `20261223090000_website_publishing_orchestration_safeguards.sql` is not in the production migration ledger and has not been applied.
+
+**Activation boundary:** the API route is feature-gated by `WEBSITE_STUDIO_PREVIEW_PUBLISHING=true`. It must remain unset until the migration is reviewed/applied, scoped GitHub App and Cloudflare credentials are deliberately configured, and an isolated preview deployment is tested. This workflow does not attach custom domains, alter DNS, publish to customer production domains, send emails or process payments.
+
+**Operational limitation:** preview publishing currently runs synchronously inside a Vercel Hobby function (maximum configured duration 300 seconds). The migration's stale-reservation recovery prevents a timed-out attempt from permanently locking a site, but the initial release should use conservative export limits and be monitored. A durable asynchronous worker/queue is a required scale improvement before large releases or high-volume use.
+
+**Production migration safeguard:** backups remain paused. The migration is additive and the current release/deployment tables are empty, but production application still requires an approved no-backup risk decision and a documented feature-flag/forward-recovery plan. Do not run the migration as part of a routine deployment.
