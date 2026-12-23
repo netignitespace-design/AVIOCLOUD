@@ -231,7 +231,7 @@ Vercel Hobby's 50-custom-domain-per-project limit applies to the AVIO portal pro
 3. Show a record-by-record import preview. Preserve MX, SPF, DKIM, DMARC, CAA and existing verification records; flag conflicts instead of overwriting them.
 4. Display Cloudflare's assigned nameservers and either update them through the registrar adapter (if the domain is held at HOSTAFRICA) or guide the customer to update them at their existing registrar.
 5. Wait for authoritative NS and DNS verification. Do not report active merely because the API accepted the change.
-6. Add the domain to the website publishing project, complete Vercel's ownership/DNS checks, apply the exact A/CNAME records or delegated nameservers returned by Vercel, and wait for the certificate to be provisioned.
+6. Attach the verified hostname to the correct per-site Cloudflare Worker Custom Domain (or the selected Pages project). Verify the provider returned the expected hostname/zone binding and certificate state.
 7. Mark the domain active only after ownership, DNS routing and TLS checks all pass.
 
-If the customer keeps DNS with their current provider, AVIO can still connect the domain by showing the exact Vercel A/CNAME/TXT requirements and verifying them. In that mode, DNS record editing remains at the customer's DNS provider; AVIO must not pretend it controls that zone.
+If the customer keeps DNS with their current provider, AVIO can only support the exact external-DNS records returned by a tested Cloudflare custom-hostname/SaaS mode. Otherwise, explain that AVIO-managed DNS requires moving authoritative nameservers to Cloudflare. In either case, never show editable DNS controls unless AVIO controls the authoritative zone.
