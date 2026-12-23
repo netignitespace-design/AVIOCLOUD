@@ -74,7 +74,7 @@ test('domain workspace explains buy, connect, transfer and DNS setup without mak
   await page.getByRole('button', { name: 'Check availability' }).click();
   await expect(page.getByRole('status')).toContainText('registrar connection is not configured');
 
-  await page.getByRole('button', { name: /Connect an existing domain/ }).click();
+  await page.getByRole('button', { name: /Connect an existing domain Bring a domain/ }).click();
   await page.getByLabel('Existing domain').fill('example.co.za');
   await page.getByLabel('Website to connect').selectOption('33333333-3333-4333-8333-333333333333');
   await page.getByRole('button', { name: 'Start connection' }).click();
@@ -126,7 +126,7 @@ test('domain detail keeps DNS and nameserver controls disabled until providers a
 
   await page.goto('/portal/website/platform');
   await page.getByRole('button', { name: 'Domains' }).click();
-  await expect(page.getByText('existing.co.za')).toBeVisible();
+  await expect(page.getByRole('button', { name: /existing\\.co\\.za/ })).toBeVisible();
   await page.getByRole('button', { name: 'DNS records' }).click();
   await expect(page.getByRole('button', { name: 'Add DNS record' })).toBeDisabled();
   await expect(page.getByText('No DNS changes can be made from this workspace yet.')).toBeVisible();
