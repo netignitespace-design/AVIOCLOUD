@@ -6142,6 +6142,9 @@ export async function getAffiliateCommissionsFromSupabase(
       : supabase.from('affiliate_commission_reversals').select('*'),
   ]);
   if (error) throw error;
+  if (reversalsRes?.error) {
+    throw new Error('Affiliate commission reversal records could not be loaded safely.');
+  }
 
   const reversalMap = new Map<string, any>();
   for (const rev of (reversalsRes?.data || [])) {
