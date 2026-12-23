@@ -75,3 +75,11 @@ preview feature flag is not enabled in production, provider credentials are
 not configured by this PR, and the public production website/custom domains
 are not targeted by this workflow. Run the orchestrator's mocked tests and
 full CI before enabling it in an isolated preview environment.
+
+
+## Request protection
+
+The preview publish endpoint is rate-limited to five attempts per authenticated
+portal user per hour by default. Production uses the shared Supabase-backed
+rate-limit store; `RATE_LIMIT_WEBSITE_PUBLISH_MAX` can lower or raise the
+threshold without changing the database reservation guarantees.
