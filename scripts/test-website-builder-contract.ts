@@ -282,6 +282,8 @@ assert.ok(nativeStudio.includes("enquiriesSiteIdRef.current = selectedSite.id;")
   'Switching websites must reset the enquiry panel to the newly selected site.');
 assert.ok(nativeStudio.includes('const loadId = ++workspaceLoadIdRef.current;') && nativeStudio.includes('if (workspaceLoadIdRef.current !== loadId) return;'),
   'Late page/asset loads from a previously selected website must not replace the current workspace.');
+assert.ok(nativeStudio.includes('if (workspaceLoadIdRef.current === loadId) throw error;'),
+  'Failures from stale website workspace requests must not surface as errors for the newly selected site.');
 assert.ok(nativeStudio.includes("if (enquiriesSiteIdRef.current === site.id) setEnquiries(result.enquiries || []);"),
   'A delayed enquiry response from the previous site must not overwrite the selected site’s enquiry list.');
 assert.ok(nativeStudio.includes('if (dirtyRef.current || saving || savingRef.current)'),
