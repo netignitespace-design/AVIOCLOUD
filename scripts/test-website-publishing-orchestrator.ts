@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createEmptyAvioPageDocument } from '../src/portal/website-builder/engine/document';
 import { createEmptyAvioSiteManifest } from '../src/portal/website-builder/engine/site';
 import { publishWebsitePreview, WebsitePublishingError, type WebsitePreviewProviderAdapters } from '../server/websitePublishingOrchestrator';
+
+const migration = readFileSync(new URL('../supabase/migrations/20261223090000_website_publishing_orchestration_safeguards.sql', import.meta.url), 'utf8');
+assert.match(migration, /for update/i, 'The reservation RPC must lock the site row.');
+assert.match(migration, /idx_website_deployments_site_idempotency/, 'Idempotency must be enforced by a database unique index.');
+assert.match(migration, /idx_website_deployments_one_active_per_site/, 'Concurrent publishes must be prevented at the database layer.');
+assert.match(migration, /grant execute on function public\\.reserve_website_release_and_deployment[\\s\\S]*?to service_role/i, 'Only the server service role may reserve releases.');
+assert.match(migration, /'website-releases'[\\s\\S]*?false/i, 'Release artifacts must be stored in a private bucket.');
 
 const siteId = '123e4567-e89b-42d3-a456-426614174000';
 const pageId = '223e4567-e89b-42d3-a456-426614174001';
