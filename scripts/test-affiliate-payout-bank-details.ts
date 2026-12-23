@@ -73,6 +73,7 @@ async function run() {
   });
   await assert.rejects(
     () => processAffiliatePayoutEftInSupabase(malformedEncrypted.client, payoutInput),
+    /saved EFT account number could not be verified/,
   );
   assert.equal(malformedEncrypted.rpcCalls, 0);
   console.log('[PASS] An invalid encrypted account number blocks payout before the RPC.');
