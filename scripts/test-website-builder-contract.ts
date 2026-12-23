@@ -16,6 +16,7 @@ const nativeEditor = read('src/portal/website-builder/engine/AvioNativeEditor.ts
 const nativePageRenderer = read('src/portal/website-builder/engine/AvioPageRenderer.tsx');
 const nativeWorkspace = read('src/portal/website-builder/engine/AvioNativeSiteWorkspace.tsx');
 const siteStarters = read('src/portal/website-builder/engine/siteStarters.ts');
+const nativeTemplates = read('src/portal/website-builder/engine/templates.ts');
 const registry = read('src/portal/website-builder/engine/registry.ts');
 const templates = read('src/portal/website-builder/engine/templates.ts');
 const manifest = read('src/portal/website-builder/engine/site.ts');
@@ -292,6 +293,8 @@ assert.ok(nativeStudio.includes("label: 'Website Studio'") || portalLayout.inclu
 assert.ok(siteStarters.includes('export const AVIO_PAGE_LAYOUTS'), 'The builder must expose complete, editable single-page layouts.');
 assert.ok(['Landing page', 'About page', 'Services page', 'Contact page'].every((name) => siteStarters.includes("name: '" + name + "'")),
   'The initial page layout library must cover common business page types.');
+assert.ok(['section-hero-split', 'section-features-three', 'section-stats', 'section-testimonials', 'section-cta', 'section-hero-centred', 'section-split-content', 'section-hero-dark', 'section-features-four', 'section-pricing', 'section-faq', 'section-contact-professional'].every((id) => nativeTemplates.includes(id)),
+  'Every section referenced by a complete page layout must exist in the editable template catalogue.');
 assert.ok(nativeEditor.includes('const applyPageLayout = (layoutId: string)'), 'Users must be able to apply a complete page layout from the Start panel.');
 assert.ok(nativeEditor.includes("type: 'batch', commands"), 'Applying a page layout must be one undoable operation.');
 assert.ok(nativeEditor.includes('Replace the current page content with the '), 'Replacing an existing page with a layout must require confirmation.');
