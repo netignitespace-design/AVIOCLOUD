@@ -597,6 +597,9 @@ export function AvioNativeEditor({
       const accepted = definition && Object.entries(definition.slots).find(([, slot]) => slot.accepts.includes('Section'));
       if (accepted) destination = { parentId: target.id, slot: accepted[0], index: target.slots[accepted[0]]?.length ?? 0 };
     }
+    if (!destination && targetId === document.rootNodeId) {
+      destination = { parentId: target.id, slot: 'content', index: position === 'before' ? 0 : (target.slots.content?.length ?? 0) };
+    }
     if (!destination) {
       const parent = Object.values(document.nodes).find((item) => Object.values(item.slots).some((ids) => ids.includes(targetId)));
       const slot = parent && Object.entries(parent.slots).find(([, ids]) => ids.includes(targetId))?.[0];
