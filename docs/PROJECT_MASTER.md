@@ -2810,3 +2810,16 @@ The temporary rollback to `5c53e7b` restored service while the fix was prepared.
 
 
 
+
+
+---
+
+## 43. Project deliverable write-privilege hardening — draft PR #99 candidate (23 December 2026)
+
+**Status: FORWARD MIGRATION AND REGRESSION TEST PROPOSED; CI PENDING; NOT EXECUTED IN PRODUCTION.**
+
+Migration 0006 grants table-level UPDATE on `project_deliverables` to all authenticated users while the client policy limits only row ownership. That does not limit updateable columns. The proposed forward migration revokes direct UPDATE from PUBLIC, anon and authenticated, retains authenticated SELECT, preserves service_role mutation access, and removes the now-unneeded client UPDATE policy.
+
+Client approvals and revision feedback remain handled through authenticated server routes. The proposed migration is not executed. The test is registered in `npm test`.
+
+See `docs/audits/2026-12-23-project-deliverable-write-privileges.md`. No production SQL, migration, RLS, grants, Auth, Storage, deployment or customer-data actions occurred.
