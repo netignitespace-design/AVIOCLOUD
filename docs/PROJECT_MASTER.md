@@ -3241,3 +3241,22 @@ The first publishing foundation adds:
 **Operational limitation:** preview publishing currently runs synchronously inside a Vercel Hobby function (maximum configured duration 300 seconds). The migration's stale-reservation recovery prevents a timed-out attempt from permanently locking a site, but the initial release should use conservative export limits and be monitored. A durable asynchronous worker/queue is a required scale improvement before large releases or high-volume use.
 
 **Production migration safeguard:** backups remain paused. The migration is additive and the current release/deployment tables are empty, but production application still requires an approved no-backup risk decision and a documented feature-flag/forward-recovery plan. Do not run the migration as part of a routine deployment.
+
+
+### Studio production release and domain workspace foundation — 23 December 2026
+
+**Website Studio UX:** PR #114 was merged and deployed to production. The immersive full-screen Studio, direct Client/Admin entry, multi-website switching, guided page creation, searchable page layouts/sections and drag-and-drop section insertion are live. Production deployment: `dpl_ASAuiNCbuBt5UWwyL9i7uc8qYKpD` (READY).
+
+**Preview publishing API:** PR #115 was merged and deployed to production. It adds the private per-site repository and protected Cloudflare Workers preview foundation, but the feature remains disabled by default. Production deployment: `dpl_EtFb2c9oUVh6zettgt7QvsRXJoBG` (READY). The migration `20261223090000_website_publishing_orchestration_safeguards.sql` is in the repository but has not been applied. No GitHub App or Cloudflare provider credentials were added.
+
+**Domain workspace UI:** the current branch adds a Client domain workspace with:
+- a read-only, tenant-scoped inventory view backed by the existing `website_site_domains` table;
+- distinct flows for buying a new domain, connecting an existing domain and transferring a domain;
+- per-domain Overview, DNS Records, Nameservers, SSL/Security and Activity panels;
+- explicit provider-pending states and server-side feature gates. No availability lookup, purchase, transfer, DNS edit or nameserver change can run in this stage.
+- The inventory API explicitly excludes `verification_token` and `provider_zone_id`; it scopes domains through the authenticated client's website IDs.
+
+**Next activation gates:** implement and test the Cloudflare DNS/Worker custom-domain adapter and the selected registrar adapter; complete the domain inventory/operation schema migration; configure provider credentials server-side; test in isolated zones/sandbox; then enable operations only after explicit rollout approval. Registrar candidate remains HOSTAFRICA Domain Reseller, pending technical confirmation. Cloudflare is the provisional DNS and customer-site hosting layer. Backups remain paused; production migrations require explicit no-backup risk acceptance.
+
+
+**Domain feature flags:** `DOMAIN_REGISTRAR_ENABLED`, `DOMAIN_MANAGEMENT_ENABLED` and `CLOUDFLARE_DNS_MANAGEMENT_ENABLED` are documented in `.env.example` and remain blank/off. The current stage exposes only a read-only inventory and explicit no-op/503 responses for provider actions. No EPP authorisation code is collected by the UI.
