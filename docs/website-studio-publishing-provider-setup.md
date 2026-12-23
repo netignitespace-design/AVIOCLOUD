@@ -52,3 +52,26 @@ No customer DNS records or custom domains are changed by this initial publishing
 ## Current state
 
 The current production endpoint returns `PUBLISHING_STAGE_3_PENDING`. The presence of provider adapters and database tables does not mean that publishing, rollback, domain verification or SSL provisioning is active.
+
+
+## Preview orchestration implementation status
+
+The server-side preview orchestrator now has a disabled-by-default feature gate
+(`WEBSITE_STUDIO_PREVIEW_PUBLISHING=true` is required). It loads the saved site,
+page drafts and private media through the service-role Supabase client; builds
+the static export; reserves the immutable release/deployment atomically using
+`reserve_website_release_and_deployment`; stores release files in the private
+`website-releases` bucket; commits to an AVIO-owned private GitHub repository;
+deploys to the site's AVIO Workers.dev preview endpoint; and verifies the
+release marker over HTTPS.
+
+If verification fails after a deployment, it rolls back only to a version
+recorded in the AVIO deployment ledger and verifies the previous release marker.
+A successful rollback is recorded as a new deployment event. If no prior
+ledger-verified version exists, the new unverified Worker is deleted.
+
+The additive migration in this PR has not been applied to production. The
+preview feature flag is not enabled in production, provider credentials are
+not configured by this PR, and the public production website/custom domains
+are not targeted by this workflow. Run the orchestrator's mocked tests and
+full CI before enabling it in an isolated preview environment.
