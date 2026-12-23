@@ -311,6 +311,7 @@ export function registerWebsiteBuilderRoutes(
       const result = await publishWebsitePreview(supabase, {
         siteId: req.params.siteId,
         actorId: actor,
+        expectedClientId: auth.site.client_id,
         idempotencyKey,
       });
       return res.status(result.status === 'queued' || result.status === 'building' ? 202 : 200).json(result);
