@@ -17,6 +17,7 @@ assert.ok(!routes.includes('verification_token'), 'Verification tokens must neve
 assert.ok(!routes.includes('provider_zone_id'), 'Provider zone identifiers must remain server-side.');
 assert.ok(routes.includes("process.env.DOMAIN_REGISTRAR_ENABLED !== 'true'"));
 assert.ok(routes.includes("process.env.DOMAIN_MANAGEMENT_ENABLED !== 'true'"));
+assert.ok(routes.includes("process.env.CLOUDFLARE_DNS_MANAGEMENT_ENABLED !== 'true'"));
 assert.ok(routes.includes('No registrar, DNS or nameserver request was sent.'));
 assert.ok(manager.includes("domainRequest<{ domains: DomainRecord[]; websites: WebsiteOption[] }>('/domains')"));
 assert.ok(manager.includes("'/domains/search'"));
