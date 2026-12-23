@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import { getSupabaseAdmin } from './supabase.js';
 import { createRateLimiter, getClientIp } from './rateLimiter.js';
 import { validateAvioSiteManifest } from '../src/portal/website-builder/engine/site.js';
-import { publishWebsitePreview, WebsitePublishingError } from './websitePublishingOrchestrator.js';
 import { AVIO_ASSET_ALLOWED_MIME_TYPES, AVIO_ASSET_MAX_BYTES, hasValidAvioImageSignature, validateAvioAsset } from '../src/portal/website-builder/engine/assets.js';
 import {
   archiveWebsiteSite,
@@ -299,6 +298,9 @@ export function registerWebsiteBuilderRoutes(
 
   router.post('/website-builder/sites/:siteId/publish', ...authenticated, publishLimiter, async (req: PortalRequest, res: Response) => {
     try {
+      // Keep the optional provider integration out of the portal's startup import
+      // graph. A provider module failure must never take down unrelated portal APIs.
+      const { publishWebsitePreview } = await import('./websitePublishingOrchestrator.js');
       if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
       const supabase = getDb();
       if (!supabase) return fail(res, 503, 'Website Builder storage is unavailable.');
@@ -316,8 +318,12 @@ export function registerWebsiteBuilderRoutes(
       });
       return res.status(result.status === 'queued' || result.status === 'building' ? 202 : 200).json(result);
     } catch (error: any) {
-      if (error instanceof WebsitePublishingError) {
+      if (error?.name === 'WebsitePublishingError' && Number.isInteger(error.statusCode) && typeof error.code === 'string') {
         return res.status(error.statusCode).json({ success: false, code: error.code, error: error.message });
+      }
+      if (error?.code === 'ERR_MODULE_NOT_FOUND' || error?.code === 'ERR_UNKNOWN_FILE_EXTENSION' || error?.code === 'ERR_UNSUPPORTED_DIR_IMPORT') {
+        console.error('[WebsiteBuilder] Preview publishing module failed to load:', error?.message || error);
+        return fail(res, 503, 'Website preview publishing is temporarily unavailable. Other Website Studio features remain available.');
       }
       return storageFailure(res, 'Publish site failed', error, 'Unable to publish the website.');
     }
