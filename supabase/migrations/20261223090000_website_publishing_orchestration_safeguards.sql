@@ -58,7 +58,7 @@ returns jsonb
 language sql
 security invoker
 set search_path = public, pg_temp
-as $
+as $snapshot$
   select jsonb_build_object(
     'site', jsonb_build_object(
       'id', s.id,
@@ -97,7 +97,7 @@ as $
   )
   from public.website_sites s
   where s.id = p_site_id;
-$;
+$snapshot$;
 
 revoke all on function public.get_website_publishing_source_snapshot(uuid) from public, anon, authenticated;
 grant execute on function public.get_website_publishing_source_snapshot(uuid) to service_role;
