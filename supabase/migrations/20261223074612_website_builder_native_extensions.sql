@@ -1,6 +1,5 @@
 -- AVIO-native Website Builder extensions.
--- SOURCE-ONLY CHANGE: do not apply to production until the owner explicitly
--- approves the schema/Storage rollout and the preflight/rollback review.
+-- Applied to production 2026-12-23; Supabase migration ledger version 20261223074612.
 --
 -- Reconciled following production read-only preflight on pplamrgldcnslslmhdoo:
 --   - Preserves existing 1 site, 1 page, 5 page revisions, 0 assets intact.
