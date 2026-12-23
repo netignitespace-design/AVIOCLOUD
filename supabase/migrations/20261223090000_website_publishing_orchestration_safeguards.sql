@@ -47,8 +47,6 @@ on conflict (id) do update
       file_size_limit = excluded.file_size_limit,
       allowed_mime_types = excluded.allowed_mime_types;
 
--- One SQL statement gives the site manifest, page drafts and asset metadata
--- the same MVCC snapshot. The function is callable only by service_role.
 create or replace function public.get_website_publishing_source_snapshot(p_site_id uuid)
 returns jsonb
 language sql
@@ -57,38 +55,25 @@ set search_path = public, pg_temp
 as $snapshot$
   select jsonb_build_object(
     'site', jsonb_build_object(
-      'id', s.id,
-      'name', s.name,
-      'client_id', s.client_id,
-      'status', s.status,
-      'manifest', s.manifest,
+      'id', s.id, 'name', s.name, 'client_id', s.client_id,
+      'status', s.status, 'manifest', s.manifest,
       'manifest_revision', s.manifest_revision
     ),
     'pages', coalesce((
       select jsonb_agg(jsonb_build_object(
-        'id', p.id,
-        'slug', p.slug,
-        'title', p.title,
-        'is_homepage', p.is_homepage,
-        'sort_order', p.sort_order,
-        'draft_data', p.draft_data,
-        'revision', p.revision,
+        'id', p.id, 'slug', p.slug, 'title', p.title,
+        'is_homepage', p.is_homepage, 'sort_order', p.sort_order,
+        'draft_data', p.draft_data, 'revision', p.revision,
         'updated_at', p.updated_at
       ) order by p.sort_order, p.created_at)
-      from public.website_pages p
-      where p.site_id = s.id
+      from public.website_pages p where p.site_id = s.id
     ), '[]'::jsonb),
     'assets', coalesce((
       select jsonb_agg(jsonb_build_object(
-        'id', a.id,
-        'storage_path', a.storage_path,
-        'file_name', a.file_name,
-        'mime_type', a.mime_type,
-        'size_bytes', a.size_bytes,
-        'alt_text', a.alt_text
+        'id', a.id, 'storage_path', a.storage_path, 'file_name', a.file_name,
+        'mime_type', a.mime_type, 'size_bytes', a.size_bytes, 'alt_text', a.alt_text
       ) order by a.created_at)
-      from public.website_assets a
-      where a.site_id = s.id
+      from public.website_assets a where a.site_id = s.id
     ), '[]'::jsonb)
   )
   from public.website_sites s
@@ -99,23 +84,14 @@ revoke all on function public.get_website_publishing_source_snapshot(uuid) from 
 grant execute on function public.get_website_publishing_source_snapshot(uuid) to service_role;
 
 create or replace function public.reserve_website_release_and_deployment(
-  p_site_id uuid,
-  p_release_id uuid,
-  p_deployment_id uuid,
-  p_idempotency_key text,
-  p_request_fingerprint text,
-  p_release_manifest jsonb,
-  p_export_sha256 text,
-  p_renderer_version text,
-  p_actor_id uuid,
-  p_provider_project_id text
+  p_site_id uuid, p_release_id uuid, p_deployment_id uuid,
+  p_idempotency_key text, p_request_fingerprint text,
+  p_release_manifest jsonb, p_export_sha256 text,
+  p_renderer_version text, p_actor_id uuid, p_provider_project_id text
 )
 returns table (
-  release_id uuid,
-  deployment_id uuid,
-  release_number integer,
-  created boolean,
-  deployment_status text
+  release_id uuid, deployment_id uuid, release_number integer,
+  created boolean, deployment_status text
 )
 language plpgsql
 security invoker
@@ -130,14 +106,11 @@ begin
      or p_idempotency_key !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{15,127}$' then
     raise exception 'invalid_website_publish_idempotency_key' using errcode = '22023';
   end if;
-  if p_request_fingerprint is null
-     or p_request_fingerprint !~ '^[a-f0-9]{64}$'
-     or p_export_sha256 is null
-     or p_export_sha256 !~ '^[a-f0-9]{64}$' then
+  if p_request_fingerprint is null or p_request_fingerprint !~ '^[a-f0-9]{64}$'
+     or p_export_sha256 is null or p_export_sha256 !~ '^[a-f0-9]{64}$' then
     raise exception 'invalid_website_publish_fingerprint' using errcode = '22023';
   end if;
-  if p_release_manifest is null
-     or jsonb_typeof(p_release_manifest) <> 'object'
+  if p_release_manifest is null or jsonb_typeof(p_release_manifest) <> 'object'
      or octet_length(p_release_manifest::text) > 2097152 then
     raise exception 'invalid_website_release_manifest' using errcode = '22023';
   end if;
@@ -145,19 +118,10 @@ begin
     raise exception 'invalid_website_provider_project' using errcode = '22023';
   end if;
 
-  select * into site_row
-    from public.website_sites
-   where id = p_site_id
-   for update;
-  if not found then
-    raise exception 'website_not_found' using errcode = 'P0002';
-  end if;
-  if site_row.status = 'archived' then
-    raise exception 'website_archived' using errcode = '55000';
-  end if;
+  select * into site_row from public.website_sites where id = p_site_id for update;
+  if not found then raise exception 'website_not_found' using errcode = 'P0002'; end if;
+  if site_row.status = 'archived' then raise exception 'website_archived' using errcode = '55000'; end if;
 
-  -- Expire abandoned reservations after twice the Vercel Hobby execution
-  -- ceiling so a killed serverless invocation cannot block this site forever.
   update public.website_deployments d
      set status = 'failed',
          error_code = 'PUBLISH_STALE_TIMEOUT',
@@ -170,44 +134,35 @@ begin
   update public.website_releases r
      set status = 'failed'
     from public.website_deployments d
-   where d.site_id = p_site_id
-     and d.release_id = r.id
-     and d.status = 'failed'
-     and d.error_code = 'PUBLISH_STALE_TIMEOUT'
+   where d.site_id = p_site_id and d.release_id = r.id
+     and d.status = 'failed' and d.error_code = 'PUBLISH_STALE_TIMEOUT'
      and r.status in ('prepared', 'published');
 
-  select * into existing_row
-    from public.website_deployments
-   where site_id = p_site_id
-     and idempotency_key = p_idempotency_key;
+  select * into existing_row from public.website_deployments
+   where site_id = p_site_id and idempotency_key = p_idempotency_key;
   if found then
     if existing_row.request_fingerprint <> p_request_fingerprint then
       raise exception 'website_publish_idempotency_key_reused' using errcode = '22023';
     end if;
-    return query
-      select existing_row.release_id, existing_row.id,
-             r.release_number, false, existing_row.status::text
-        from public.website_releases r
-       where r.id = existing_row.release_id;
+    return query select existing_row.release_id, existing_row.id,
+      r.release_number, false, existing_row.status::text
+      from public.website_releases r where r.id = existing_row.release_id;
     return;
   end if;
 
   if exists (
     select 1 from public.website_deployments d
-     where d.site_id = p_site_id
-       and d.status in ('queued', 'building')
+     where d.site_id = p_site_id and d.status in ('queued', 'building')
   ) then
     raise exception 'website_publish_already_in_progress' using errcode = '55006';
   end if;
 
-  select coalesce(max(r.release_number), 0) + 1
-    into next_release_number
-    from public.website_releases r
-   where r.site_id = p_site_id;
+  select coalesce(max(r.release_number), 0) + 1 into next_release_number
+    from public.website_releases r where r.site_id = p_site_id;
 
   insert into public.website_releases (
-    id, site_id, release_number, release_manifest,
-    export_sha256, renderer_version, status, created_by
+    id, site_id, release_number, release_manifest, export_sha256,
+    renderer_version, status, created_by
   ) values (
     p_release_id, p_site_id, next_release_number, p_release_manifest,
     p_export_sha256, p_renderer_version, 'prepared', p_actor_id
@@ -222,25 +177,17 @@ begin
     p_idempotency_key, p_request_fingerprint
   );
 
-  return query
-    select p_release_id, p_deployment_id, next_release_number, true, 'queued'::text;
+  return query select p_release_id, p_deployment_id, next_release_number, true, 'queued'::text;
 end;
 $reserve$;
 
-revoke all on function public.reserve_website_release_and_deployment(
-  uuid, uuid, uuid, text, text, jsonb, text, text, uuid, text
-) from public, anon, authenticated;
-grant execute on function public.reserve_website_release_and_deployment(
-  uuid, uuid, uuid, text, text, jsonb, text, text, uuid, text
-) to service_role;
+revoke all on function public.reserve_website_release_and_deployment(uuid, uuid, uuid, text, text, jsonb, text, text, uuid, text) from public, anon, authenticated;
+grant execute on function public.reserve_website_release_and_deployment(uuid, uuid, uuid, text, text, jsonb, text, text, uuid, text) to service_role;
 
 create or replace function public.complete_website_release_deployment(
-  p_deployment_id uuid,
-  p_release_id uuid,
-  p_provider_deployment_id text,
-  p_provider_version_id text,
-  p_commit_sha text,
-  p_preview_url text
+  p_deployment_id uuid, p_release_id uuid,
+  p_provider_deployment_id text, p_provider_version_id text,
+  p_commit_sha text, p_preview_url text
 )
 returns void
 language plpgsql
@@ -257,30 +204,17 @@ begin
     raise exception 'invalid_verified_website_deployment' using errcode = '22023';
   end if;
 
-  update public.website_releases
-     set status = 'published',
-         published_at = now()
-   where id = p_release_id
-     and status = 'prepared';
-  if not found then
-    raise exception 'website_release_not_prepared' using errcode = '55000';
-  end if;
+  update public.website_releases set status = 'published', published_at = now()
+   where id = p_release_id and status = 'prepared';
+  if not found then raise exception 'website_release_not_prepared' using errcode = '55000'; end if;
 
   update public.website_deployments
-     set status = 'ready',
-         provider_deployment_id = p_provider_deployment_id,
-         provider_version_id = p_provider_version_id,
-         commit_sha = p_commit_sha,
-         preview_url = p_preview_url,
-         error_code = null,
-         error_message = null,
+     set status = 'ready', provider_deployment_id = p_provider_deployment_id,
+         provider_version_id = p_provider_version_id, commit_sha = p_commit_sha,
+         preview_url = p_preview_url, error_code = null, error_message = null,
          updated_at = now()
-   where id = p_deployment_id
-     and release_id = p_release_id
-     and status = 'building';
-  if not found then
-    raise exception 'website_deployment_not_building' using errcode = '55000';
-  end if;
+   where id = p_deployment_id and release_id = p_release_id and status = 'building';
+  if not found then raise exception 'website_deployment_not_building' using errcode = '55000'; end if;
 end;
 $complete$;
 
@@ -288,13 +222,9 @@ revoke all on function public.complete_website_release_deployment(uuid, uuid, te
 grant execute on function public.complete_website_release_deployment(uuid, uuid, text, text, text, text) to service_role;
 
 create or replace function public.fail_website_release_deployment(
-  p_deployment_id uuid,
-  p_release_id uuid,
-  p_status text,
-  p_error_code text,
-  p_error_message text,
-  p_provider_deployment_id text default null,
-  p_provider_version_id text default null
+  p_deployment_id uuid, p_release_id uuid, p_status text,
+  p_error_code text, p_error_message text,
+  p_provider_deployment_id text default null, p_provider_version_id text default null
 )
 returns void
 language plpgsql
@@ -309,22 +239,15 @@ begin
   end if;
 
   update public.website_deployments
-     set status = p_status,
-         error_code = p_error_code,
-         error_message = p_error_message,
+     set status = p_status, error_code = p_error_code, error_message = p_error_message,
          provider_deployment_id = coalesce(nullif(p_provider_deployment_id, ''), provider_deployment_id),
          provider_version_id = coalesce(nullif(p_provider_version_id, ''), provider_version_id),
          updated_at = now()
-   where id = p_deployment_id
-     and release_id = p_release_id;
-  if not found then
-    raise exception 'website_deployment_not_found' using errcode = 'P0002';
-  end if;
+   where id = p_deployment_id and release_id = p_release_id;
+  if not found then raise exception 'website_deployment_not_found' using errcode = 'P0002'; end if;
 
-  update public.website_releases
-     set status = 'failed'
-   where id = p_release_id
-     and status in ('prepared', 'published');
+  update public.website_releases set status = 'failed'
+   where id = p_release_id and status in ('prepared', 'published');
   if not found and not exists (
     select 1 from public.website_releases r where r.id = p_release_id and r.status = 'failed'
   ) then
@@ -341,11 +264,14 @@ create or replace function public.record_website_rollback(
   p_failed_deployment_id uuid,
   p_failed_release_id uuid,
   p_site_id uuid,
+  p_previous_release_id uuid,
   p_provider_project_id text,
   p_rollback_provider_deployment_id text,
   p_previous_provider_version_id text,
   p_previous_preview_url text,
   p_previous_commit_sha text,
+  p_failed_provider_deployment_id text,
+  p_failed_provider_version_id text,
   p_actor_id uuid
 )
 returns void
@@ -357,74 +283,20 @@ begin
   if p_provider_project_id is null or char_length(btrim(p_provider_project_id)) not between 1 and 255
      or p_rollback_provider_deployment_id is null or char_length(btrim(p_rollback_provider_deployment_id)) not between 1 and 255
      or p_previous_provider_version_id is null
-     or p_previous_provider_version_id !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
-  'Returns one MVCC-consistent snapshot of a website manifest, page drafts and private asset metadata. Service-role only.';
-comment on function public.reserve_website_release_and_deployment(
-  uuid, uuid, uuid, text, text, jsonb, text, text, uuid, text
-) is
-  'Atomically reserves an immutable website release and preview deployment, enforcing per-site idempotency and one active publish. Service-role only.';
-comment on function public.complete_website_release_deployment(uuid, uuid, text, text, text, text) is
-  'Atomically marks an immutable release published and its verified preview deployment ready. Service-role only.';
-comment on function public.fail_website_release_deployment(uuid, uuid, text, text, text, text, text) is
-  'Atomically records a failed or rolled-back preview deployment and marks its release failed. Service-role only.';
-
-comment on column public.website_deployments.preview_url is
-  'Contains a bearer-capability preview URL. This column is server-only; never expose it in logs or public site data.';
-comment on column public.website_deployments.provider_version_id is
-  'Provider-specific immutable version identifier used to verify a deployment and perform a controlled rollback.';
-comment on column public.website_deployments.idempotency_key is
-  'Client-supplied opaque key for deduplicating a publish request per website.';
-comment on column public.website_deployments.request_fingerprint is
-  'SHA-256 fingerprint of the complete immutable source snapshot, including manifest, page data, media metadata and exported file hashes.';
-
-commit;
-
+     or p_previous_provider_version_id !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
      or p_previous_preview_url is null
-     or p_previous_preview_url !~ '^https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev/\?__avio_preview=[A-Za-z0-9_-]{43}
-  'Returns one MVCC-consistent snapshot of a website manifest, page drafts and private asset metadata. Service-role only.';
-comment on function public.reserve_website_release_and_deployment(
-  uuid, uuid, uuid, text, text, jsonb, text, text, uuid, text
-) is
-  'Atomically reserves an immutable website release and preview deployment, enforcing per-site idempotency and one active publish. Service-role only.';
-comment on function public.complete_website_release_deployment(uuid, uuid, text, text, text, text) is
-  'Atomically marks an immutable release published and its verified preview deployment ready. Service-role only.';
-comment on function public.fail_website_release_deployment(uuid, uuid, text, text, text, text, text) is
-  'Atomically records a failed or rolled-back preview deployment and marks its release failed. Service-role only.';
-
-comment on column public.website_deployments.preview_url is
-  'Contains a bearer-capability preview URL. This column is server-only; never expose it in logs or public site data.';
-comment on column public.website_deployments.provider_version_id is
-  'Provider-specific immutable version identifier used to verify a deployment and perform a controlled rollback.';
-comment on column public.website_deployments.idempotency_key is
-  'Client-supplied opaque key for deduplicating a publish request per website.';
-comment on column public.website_deployments.request_fingerprint is
-  'SHA-256 fingerprint of the complete immutable source snapshot, including manifest, page data, media metadata and exported file hashes.';
-
-commit;
-
-     or (p_previous_commit_sha is not null and p_previous_commit_sha !~ '^[a-f0-9]{40,64}
-  'Returns one MVCC-consistent snapshot of a website manifest, page drafts and private asset metadata. Service-role only.';
-comment on function public.reserve_website_release_and_deployment(
-  uuid, uuid, uuid, text, text, jsonb, text, text, uuid, text
-) is
-  'Atomically reserves an immutable website release and preview deployment, enforcing per-site idempotency and one active publish. Service-role only.';
-comment on function public.complete_website_release_deployment(uuid, uuid, text, text, text, text) is
-  'Atomically marks an immutable release published and its verified preview deployment ready. Service-role only.';
-comment on function public.fail_website_release_deployment(uuid, uuid, text, text, text, text, text) is
-  'Atomically records a failed or rolled-back preview deployment and marks its release failed. Service-role only.';
-
-comment on column public.website_deployments.preview_url is
-  'Contains a bearer-capability preview URL. This column is server-only; never expose it in logs or public site data.';
-comment on column public.website_deployments.provider_version_id is
-  'Provider-specific immutable version identifier used to verify a deployment and perform a controlled rollback.';
-comment on column public.website_deployments.idempotency_key is
-  'Client-supplied opaque key for deduplicating a publish request per website.';
-comment on column public.website_deployments.request_fingerprint is
-  'SHA-256 fingerprint of the complete immutable source snapshot, including manifest, page data, media metadata and exported file hashes.';
-
-commit;
-) then
+     or p_previous_preview_url !~ '^https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev/\?__avio_preview=[A-Za-z0-9_-]{43}$'
+     or (p_previous_commit_sha is not null and p_previous_commit_sha !~ '^[a-f0-9]{40,64}$') then
     raise exception 'invalid_website_rollback_record' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.website_deployments d
+     where d.id = p_failed_deployment_id and d.site_id = p_site_id and d.release_id = p_failed_release_id
+  ) or not exists (
+    select 1 from public.website_releases r where r.id = p_previous_release_id and r.site_id = p_site_id
+  ) then
+    raise exception 'website_rollback_ledger_reference_missing' using errcode = 'P0002';
   end if;
 
   insert into public.website_deployments (
@@ -432,32 +304,24 @@ commit;
     provider_deployment_id, provider_version_id, environment,
     status, preview_url, commit_sha, created_by
   ) values (
-    p_rollback_deployment_id, p_site_id, (
-      select d.release_id from public.website_deployments d
-       where d.id = p_failed_deployment_id and d.site_id = p_site_id
-    ), 'cloudflare-workers', p_provider_project_id,
-    p_rollback_provider_deployment_id, p_previous_provider_version_id,
-    'preview', 'ready', p_previous_preview_url, p_previous_commit_sha, p_actor_id
-  )
-  on conflict (id) do nothing;
+    p_rollback_deployment_id, p_site_id, p_previous_release_id, 'cloudflare-workers',
+    p_provider_project_id, p_rollback_provider_deployment_id,
+    p_previous_provider_version_id, 'preview', 'ready',
+    p_previous_preview_url, p_previous_commit_sha, p_actor_id
+  ) on conflict (id) do nothing;
 
   update public.website_deployments
      set status = 'rolled_back',
          error_code = 'PREVIEW_ROLLED_BACK',
          error_message = 'The new preview failed verification. The last verified preview was restored.',
+         provider_deployment_id = coalesce(nullif(p_failed_provider_deployment_id, ''), provider_deployment_id),
+         provider_version_id = coalesce(nullif(p_failed_provider_version_id, ''), provider_version_id),
          updated_at = now()
-   where id = p_failed_deployment_id
-     and site_id = p_site_id
-     and release_id = p_failed_release_id;
-  if not found then
-    raise exception 'failed_website_deployment_not_found' using errcode = 'P0002';
-  end if;
+   where id = p_failed_deployment_id and site_id = p_site_id and release_id = p_failed_release_id;
+  if not found then raise exception 'failed_website_deployment_not_found' using errcode = 'P0002'; end if;
 
-  update public.website_releases
-     set status = 'failed'
-   where id = p_failed_release_id
-     and site_id = p_site_id
-     and status in ('prepared', 'published');
+  update public.website_releases set status = 'failed'
+   where id = p_failed_release_id and site_id = p_site_id and status in ('prepared', 'published');
   if not found and not exists (
     select 1 from public.website_releases r
      where r.id = p_failed_release_id and r.site_id = p_site_id and r.status = 'failed'
@@ -467,19 +331,19 @@ commit;
 end;
 $rollback$;
 
-revoke all on function public.record_website_rollback(uuid, uuid, uuid, uuid, text, text, text, text, text, uuid) from public, anon, authenticated;
-grant execute on function public.record_website_rollback(uuid, uuid, uuid, uuid, text, text, text, text, text, uuid) to service_role;
+revoke all on function public.record_website_rollback(uuid, uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, uuid) from public, anon, authenticated;
+grant execute on function public.record_website_rollback(uuid, uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, uuid) to service_role;
 
 comment on function public.get_website_publishing_source_snapshot(uuid) is
   'Returns one MVCC-consistent snapshot of a website manifest, page drafts and private asset metadata. Service-role only.';
-comment on function public.reserve_website_release_and_deployment(
-  uuid, uuid, uuid, text, text, jsonb, text, text, uuid, text
-) is
+comment on function public.reserve_website_release_and_deployment(uuid, uuid, uuid, text, text, jsonb, text, text, uuid, text) is
   'Atomically reserves an immutable website release and preview deployment, enforcing per-site idempotency and one active publish. Service-role only.';
 comment on function public.complete_website_release_deployment(uuid, uuid, text, text, text, text) is
   'Atomically marks an immutable release published and its verified preview deployment ready. Service-role only.';
 comment on function public.fail_website_release_deployment(uuid, uuid, text, text, text, text, text) is
-  'Atomically records a failed or rolled-back preview deployment and marks its release failed. Service-role only.';
+  'Atomically records a failed preview deployment and marks its release failed. Service-role only.';
+comment on function public.record_website_rollback(uuid, uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, uuid) is
+  'Atomically records a verified rollback deployment and marks the failed release rolled back. Service-role only.';
 
 comment on column public.website_deployments.preview_url is
   'Contains a bearer-capability preview URL. This column is server-only; never expose it in logs or public site data.';
