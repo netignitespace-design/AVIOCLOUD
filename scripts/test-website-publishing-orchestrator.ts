@@ -128,6 +128,7 @@ class FakeSupabase {
 function adapters(options: {
   failRelease?: string;
   previousVersionId?: string;
+  previousDeploymentId?: string;
 } = {}): WebsitePreviewProviderAdapters & { calls: string[] } {
   const calls: string[] = [];
   return {
@@ -144,6 +145,7 @@ function adapters(options: {
     deploy: async (input) => {
       calls.push('deploy');
       assert.equal(input.previousVersionId, options.previousVersionId);
+      assert.equal(input.previousDeploymentId, options.previousDeploymentId);
       assert.match(input.previewToken, /^[A-Za-z0-9_-]{43}$/);
       return { workerName: input.workerName, releaseId: input.releaseId, versionId: '823e4567-e89b-42d3-a456-426614174007', deploymentId: 'cf-deploy-1', previousVersionId: options.previousVersionId, createdWorker: !options.previousVersionId, uploadedFileCount: Object.keys(input.files).length, totalBytes: 1234 };
     },
@@ -206,7 +208,7 @@ previousDb.previousDeployment = {
   commit_sha: 'b'.repeat(40),
 };
 previousDb.previousRelease = { id: previousReleaseId, release_number: 1 };
-const previousAdapters = adapters({ previousVersionId: '823e4567-e89b-42d3-a456-426614174007' });
+const previousAdapters = adapters({ previousVersionId: '823e4567-e89b-42d3-a456-426614174007', previousDeploymentId: 'cf-previous-deployment' });
 const previousResult = await publishWebsitePreview(previousDb, {
   siteId, actorId, idempotencyKey: key + '-next', env: enabledEnv, adapters: previousAdapters, installationId: 123, repositoryOwner: 'avio',
 });
