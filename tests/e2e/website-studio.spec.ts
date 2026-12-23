@@ -503,6 +503,25 @@ test('native inspector exposes editable properties for layout and content compon
   await page.getByLabel('Google Maps embed URL').fill('https://www.google.com/maps?q=Johannesburg&output=embed');
 });
 
+test('guides an empty page with editable page layouts and draggable section templates', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await expect(page.locator('.avio-native-editor')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible();
+  await expect(page.locator('.avio-native-page-layout-card')).toHaveCount(4);
+
+  await page.getByRole('button', { name: 'Use layout' }).first().click();
+  await expect(page.locator('.avio-native-section')).toHaveCount(5);
+
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.getByText('Complete website starters')).toBeVisible();
+  const sectionTemplate = page.locator('.avio-native-template-card').first();
+  await expect(sectionTemplate).toHaveAttribute('draggable', 'true');
+  await sectionTemplate.dragTo(page.locator('.avio-native-page-root'));
+  await expect(page.locator('.avio-native-section')).toHaveCount(6);
+});
+
 test('native AVIO workspace manages pages, global parts, design tokens and media library', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
