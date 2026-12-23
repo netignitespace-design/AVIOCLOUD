@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { buildWebsitePublishingSnapshot } from './websitePublishingSnapshot.js';
 import {
@@ -53,6 +53,7 @@ export type WebsitePreviewProviderAdapters = {
     workerName: string;
     releaseId: string;
     commitSha: string;
+    previewToken: string;
     files: Record<string, string | Uint8Array>;
   }) => Promise<{
     workerName: string;
@@ -186,7 +187,7 @@ async function uploadImmutableReleaseFiles(
 
 async function loadPreviousReadyDeployment(supabase: any, siteId: string, workerName: string) {
   const result = await supabase.from('website_deployments')
-    .select('id, release_id, provider_version_id, provider_deployment_id')
+    .select('id, release_id, provider_version_id, provider_deployment_id, preview_url')
     .eq('site_id', siteId)
     .eq('provider_project_id', workerName)
     .eq('status', 'ready')
@@ -428,21 +429,24 @@ export async function publishWebsitePreview(
     }, { onConflict: 'site_id' });
     if (repositoryUpsert.error) throw new Error('Unable to persist the private source repository mapping.');
 
+    const previewToken = randomBytes(32).toString('base64url');
     cloudflareDeployment = await activeAdapters.deploy({
       workerName,
       releaseId: reservation.release_id,
       commitSha: commit.commitSha,
+      previewToken,
       files: snapshot.files,
     });
     const subdomain = await activeAdapters.getWorkersDevSubdomain();
     const verified = await activeAdapters.verifyRelease(workerName, reservation.release_id, subdomain);
+    const previewUrl = verified.url + '?__avio_preview=' + encodeURIComponent(previewToken);
 
     const completed = await supabase.from('website_deployments').update({
       status: 'ready',
       provider_deployment_id: cloudflareDeployment.deploymentId,
       provider_version_id: cloudflareDeployment.versionId,
       commit_sha: commit.commitSha,
-      preview_url: verified.url,
+      preview_url: previewUrl,
       error_code: null,
       error_message: null,
       updated_at: new Date().toISOString(),
@@ -462,7 +466,7 @@ export async function publishWebsitePreview(
       deploymentId: reservation.deployment_id,
       status: 'ready',
       environment: 'preview',
-      previewUrl: verified.url,
+      previewUrl,
       commitSha: commit.commitSha,
     };
   } catch (error) {
@@ -502,7 +506,7 @@ export async function publishWebsitePreview(
             provider_version_id: previousVersionId,
             environment: 'preview',
             status: 'ready',
-            preview_url: verifiedPrevious.url,
+            preview_url: previous.preview_url,
             commit_sha: null,
             created_by: input.actorId,
           });
