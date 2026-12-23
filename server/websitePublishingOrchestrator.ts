@@ -306,6 +306,7 @@ export async function publishWebsitePreview(
     throw new WebsitePublishingError(503, 'PUBLISHING_PROVIDER_CONFIGURATION_MISSING', 'The preview publishing providers are not configured correctly.');
   }
 
+  const previous = await loadPreviousReadyDeployment(supabase, input.siteId, workerName);
   const releaseId = randomUUID();
   const deploymentId = randomUUID();
   const artifactPrefix = input.siteId + '/' + releaseId;
@@ -354,7 +355,6 @@ export async function publishWebsitePreview(
     };
   }
 
-  const previous = await loadPreviousReadyDeployment(supabase, input.siteId, workerName);
   let cloudflareDeployment: Awaited<ReturnType<WebsitePreviewProviderAdapters['deploy']>> | null = null;
   try {
     await uploadImmutableReleaseFiles(supabase, artifactPrefix, snapshot.files);
@@ -431,7 +431,7 @@ export async function publishWebsitePreview(
     let rolledBack = false;
     if (cloudflareDeployment) {
       try {
-        const previousVersionId = cloudflareDeployment.previousVersionId || previous?.provider_version_id;
+        const previousVersionId = previous?.provider_version_id;
         if (previousVersionId) {
           const rollback = await adapters.rollback(workerName, previousVersionId, 'AVIO automatic rollback after failed release verification');
           if (!previous) throw new Error('Previous deployment ledger record is missing.');
