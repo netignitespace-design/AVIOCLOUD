@@ -248,6 +248,80 @@ async function run() {
     globalThis.fetch = originalWorkerFetch;
     console.log('[PASS] A stale email worker cannot overwrite a row reclaimed by a newer worker.');
 
+    // A stale provider failure must not reset a row that a newer worker has reclaimed.
+    let signalFailureFetchStarted!: () => void;
+    let rejectProviderRequest!: (error: Error) => void;
+    const failureFetchStarted = new Promise<void>((resolve) => { signalFailureFetchStarted = resolve; });
+    const failingProviderResponse = new Promise<Response>((_resolve, reject) => { rejectProviderRequest = reject; });
+    const fetchBeforeStaleFailure = globalThis.fetch;
+    globalThis.fetch = (async () => {
+      signalFailureFetchStarted();
+      return failingProviderResponse;
+    }) as typeof fetch;
+    const failureSupabase = createMockSupabase({
+      email_outbox: [{
+        id: 'outbox-stale-failure',
+        idempotency_key: 'stale-failure-key',
+        recipient_email: 'test@example.com',
+        recipient_name: null,
+        subject: 'Stale worker failure test',
+        html_body: '<p>Test</p>',
+        text_body: null,
+        email_type: 'general_notification',
+        status: 'pending',
+        attempts: 0,
+        max_attempts: 5,
+        next_attempt_at: due,
+        updated_at: due,
+        metadata: {},
+      }],
+      email_delivery_events: [],
+    });
+    const staleFailureWorker = deliverQueuedEmail(failureSupabase, 'outbox-stale-failure');
+    await failureFetchStarted;
+    const failureReclaimedAt = new Date(Date.now() + 2_000).toISOString();
+    Object.assign(failureSupabase.tables.email_outbox[0], {
+      status: 'pending',
+      updated_at: failureReclaimedAt,
+      attempts: 2,
+      next_attempt_at: due,
+    });
+    rejectProviderRequest(new Error('simulated stale provider failure'));
+    const staleFailureResult = await staleFailureWorker;
+    assert.equal(staleFailureResult, false);
+    assert.equal(failureSupabase.tables.email_outbox[0].status, 'pending');
+    assert.equal(failureSupabase.tables.email_outbox[0].updated_at, failureReclaimedAt);
+    assert.equal(failureSupabase.tables.email_outbox[0].last_error, undefined);
+    globalThis.fetch = fetchBeforeStaleFailure;
+    console.log('[PASS] A stale worker failure cannot overwrite a newer worker claim or retry state.');
+
+    const staleUpdatedAt = new Date(Date.now() - 11 * 60 * 1000).toISOString();
+    const recoverySupabase = createMockSupabase({
+      email_outbox: [{
+        id: 'outbox-abandoned-processing',
+        idempotency_key: 'abandoned-processing-key',
+        recipient_email: 'test@example.com',
+        recipient_name: null,
+        subject: 'Abandoned worker recovery test',
+        html_body: '<p>Test</p>',
+        text_body: null,
+        email_type: 'general_notification',
+        status: 'processing',
+        attempts: 5,
+        max_attempts: 5,
+        next_attempt_at: due,
+        updated_at: staleUpdatedAt,
+        metadata: {},
+      }],
+      email_delivery_events: [],
+    });
+    const recoveryResult = await processEmailOutbox(recoverySupabase, 5);
+    assert.equal(recoveryResult.processed, 0);
+    assert.equal(recoveryResult.sent, 0);
+    assert.equal(recoverySupabase.tables.email_outbox[0].status, 'pending');
+    assert.ok(Date.parse(recoverySupabase.tables.email_outbox[0].updated_at) > Date.parse(staleUpdatedAt));
+    console.log('[PASS] An abandoned processing lease is recovered without exceeding the attempt limit.');
+
   } finally {
     globalThis.fetch = originalFetch;
     if (originalApiKey === undefined) delete process.env.RESEND_API_KEY;
