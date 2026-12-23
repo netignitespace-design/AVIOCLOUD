@@ -3260,3 +3260,18 @@ The first publishing foundation adds:
 
 
 **Domain feature flags:** `DOMAIN_REGISTRAR_ENABLED`, `DOMAIN_MANAGEMENT_ENABLED` and `CLOUDFLARE_DNS_MANAGEMENT_ENABLED` are documented in `.env.example` and remain blank/off. The current stage exposes only a read-only inventory and explicit no-op/503 responses for provider actions. No EPP authorisation code is collected by the UI.
+
+
+### Studio builder navigation and guided-start refresh — 23 December 2026
+
+The next Studio UX pass addresses discoverability and the long, crowded Start panel:
+
+- Replace the icon-only rail with labelled Lucide tools and a clearer order: Start, Pages, Blocks, Layers, Site parts, Media, Design, History and Settings.
+- Give Start four focused modes: Page, Full website, Sections, and Header & footer.
+- Keep page creation in one place. The Pages panel's New page action opens the guided Page mode instead of duplicating the form.
+- Put page naming before page-layout import; make the action explicitly say Import full page.
+- Search page layouts, complete website starters, sections, headers and footers within their own mode.
+- Make section insertion explicit with Add section while preserving drag-and-drop.
+- Add visual website-starter previews and dark-theme styling for consistency.
+
+Validation is pending on the rebased branch. The production website_sites.manifest_revision column was confirmed present by read-only schema inspection, so the complete-website starter capability is available in the current database. No database or production data changes are part of this UX refresh.
