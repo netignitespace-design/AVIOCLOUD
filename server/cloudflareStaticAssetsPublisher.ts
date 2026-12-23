@@ -99,7 +99,7 @@ export class CloudflareStaticAssetsPublisher {
     const headers = new Headers(init.headers || {});
     headers.set('Authorization', 'Bearer ' + token);
     if (init.body && typeof init.body === 'string' && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-    const response = await this.fetcher(API_BASE + path, { ...init, headers });
+    const response = await this.fetcher(API_BASE + path, { ...init, headers, signal: init.signal ?? AbortSignal.timeout(120_000) });
     let data: CloudflareApiResponse<T> = {};
     try { data = await response.json() as CloudflareApiResponse<T>; } catch { /* Cloudflare error handled below. */ }
     if (!response.ok || data.success === false) {
@@ -259,6 +259,12 @@ export class CloudflareStaticAssetsPublisher {
       uploadedFileCount: files.size,
       totalBytes,
     };
+  }
+
+  async deleteWorker(workerName: string): Promise<void> {
+    if (!WORKER_NAME_RE.test(workerName)) throw new Error('Cloudflare Worker name is invalid.');
+    const path = '/accounts/' + this.accountId + '/workers/scripts/' + encodeURIComponent(workerName);
+    await this.request(path, { method: 'DELETE' });
   }
 
   async getWorkersDevSubdomain(): Promise<string> {
