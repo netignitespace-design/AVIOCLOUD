@@ -266,6 +266,18 @@ assert.ok(adminLayout.includes("label: 'Website Studio'") && adminLayout.include
 assert.ok(portalApp.includes('activeTab="website-studio"') && adminStudioSlice.includes('activeTab="website-studio"'),
   'Both client and admin Studio routes must use the dedicated Website Studio navigation identity.');
 
+// Multi-website account contract: a single client account may own multiple independent sites.
+assert.ok((nativeStudio.match(/aria-label="Website selector"/g) || []).length >= 2,
+  'Active and archived Studio states must both expose the account website selector.');
+assert.ok(nativeStudio.includes("allSites.filter((item) => item.client_id === selectedClientId)"),
+  'Website switching must be scoped to the selected client account, never a cross-client site list.');
+assert.ok(nativeStudio.includes("const existingForAccount = isAdmin ? allSites.filter((item) => item.client_id === selectedClientId) : allSites;"),
+  'New website naming must count only the selected admin client’s sites or the authenticated client’s accessible sites.');
+assert.ok(nativeStudio.includes("setSelectedClientId(created.site.client_id);"),
+  'Creating the first website must establish the client account context for subsequent site switching.');
+assert.ok(nativeStudio.includes("label: 'Website Studio'") || portalLayout.includes("label: 'Website Studio'"),
+  'Website Studio remains a direct entry point independent of the selected website.');
+
 // Stage 2.2: Explicit archive lifecycle, deduplicated migration constraints, and Studio restore UI
 const lifecycleService = read('server/websiteBuilderLifecycleService.ts');
 assert.ok(routes.includes("from './websiteBuilderLifecycleService.js'"), 'websiteBuilderRoutes must use explicit .js ESM import for lifecycle service.');
