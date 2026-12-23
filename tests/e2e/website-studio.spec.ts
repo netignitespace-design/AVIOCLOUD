@@ -550,9 +550,11 @@ test('guides an empty page with editable page layouts and draggable section temp
   await page.goto('/portal/website/studio/native-lab');
 
   await expect(page.locator('.avio-native-editor')).toBeVisible();
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible();
   await page.getByLabel('New page name').fill('Landing');
-  await page.locator('.avio-native-page-create button').click();
+  await page.getByRole('button', { name: 'Create page' }).click();
+  await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible();
   await page.getByRole('button', { name: 'Pages' }).click();
   await expect(page.locator('.avio-native-page-list')).toContainText('Landing');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
