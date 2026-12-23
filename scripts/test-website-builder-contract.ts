@@ -111,7 +111,7 @@ assert.ok(nativeStudio.includes('onLoadPreviewPage={loadPreviewPage}'));
 assert.ok(nativeStudio.includes('onLoadHistory={loadHistory}'));
 assert.ok(nativeStudio.includes('uploadToSignedUrl'));
 assert.ok(nativeStudio.includes('expectedRevision: currentPage.revision'));
-assert.ok(nativeStudio.includes('hasChanges || saving'));
+assert.ok(nativeStudio.includes('dirtyRef.current || saving || savingRef.current'), 'Website/client switching must block synchronously when edits are dirty or a save is active.');
 assert.ok(!platformBeta.toLowerCase().includes('puck'), 'PortalWebsitePlatformBeta must describe AVIO native Website Studio rather than Puck.');
 assert.ok(portalApp.includes('PortalWebsiteStudioNativeBeta'));
 assert.ok(adminPortal.includes("path === '/admin/website-studio'"));
