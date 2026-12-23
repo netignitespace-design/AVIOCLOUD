@@ -455,6 +455,7 @@ export async function publishWebsitePreview(
       releaseId: reservation.release_id,
       commitSha: commit.commitSha,
       previewToken,
+      previousVersionId: previous?.provider_version_id || undefined,
       files: snapshot.files,
     });
     const subdomain = await activeAdapters.getWorkersDevSubdomain();
