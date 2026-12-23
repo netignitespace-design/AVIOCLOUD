@@ -147,7 +147,7 @@ assert.equal(metadataUploads[0].assets.jwt, 'completed-assets-jwt');
 assert.equal(metadataUploads[0].assets.config.html_handling, 'auto-trailing-slash');
 assert.equal(metadataUploads[0].assets.config.not_found_handling, '404-page');
 assert.equal(metadataUploads[0].assets.config.run_worker_first, true);
-assert.match(metadataUploads[0].bindings[1].text, /^[A-Za-z0-9_-]{43}$/);
+assert.match(String(metadataUploads[0].bindings[1].text), /^[A-Za-z0-9_-]{43}$/);
 assert.equal(metadataUploads[0].annotations['workers/commit_sha'], 'a'.repeat(40));
 assert.deepEqual(deployments[0].versions, [{ version_id: versionOne, percentage: 100 }]);
 
