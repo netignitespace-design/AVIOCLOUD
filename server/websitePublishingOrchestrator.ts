@@ -257,6 +257,7 @@ export async function publishWebsitePreview(
   input: {
     siteId: string;
     actorId: string;
+    expectedClientId?: string;
     idempotencyKey: string;
     env?: NodeJS.ProcessEnv;
     adapters?: WebsitePreviewProviderAdapters;
@@ -282,6 +283,9 @@ export async function publishWebsitePreview(
   const source = sourceResult.data;
   const site = source?.site;
   if (!site) throw new WebsitePublishingError(404, 'WEBSITE_NOT_FOUND', 'Website not found.');
+  if (input.expectedClientId && site.client_id !== input.expectedClientId) {
+    throw new WebsitePublishingError(409, 'WEBSITE_OWNERSHIP_CHANGED', 'Website ownership changed during the publish request. Reload the portal and try again.');
+  }
   if (site.status === 'archived') throw new WebsitePublishingError(409, 'WEBSITE_ARCHIVED', 'Archived websites cannot be published.');
   const pages = Array.isArray(source.pages) ? source.pages : [];
   const assets = Array.isArray(source.assets) ? source.assets : [];
