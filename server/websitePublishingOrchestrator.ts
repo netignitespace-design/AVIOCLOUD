@@ -142,12 +142,14 @@ function sanitisedProviderError(error: unknown): { code: string; message: string
 
 async function markDeploymentFailed(
   supabase: any,
-  input: { deploymentId: string; releaseId: string; status?: 'failed' | 'rolled_back'; errorCode: string; errorMessage: string },
+  input: { deploymentId: string; releaseId: string; status?: 'failed' | 'rolled_back'; errorCode: string; errorMessage: string; providerDeploymentId?: string | null; providerVersionId?: string | null },
 ): Promise<void> {
   const deploymentResult = await supabase.from('website_deployments').update({
     status: input.status || 'failed',
     error_code: input.errorCode,
     error_message: input.errorMessage,
+    ...(input.providerDeploymentId !== undefined ? { provider_deployment_id: input.providerDeploymentId } : {}),
+    ...(input.providerVersionId !== undefined ? { provider_version_id: input.providerVersionId } : {}),
     updated_at: new Date().toISOString(),
   }).eq('id', input.deploymentId);
   if (deploymentResult.error) throw new Error('Unable to persist the failed deployment state.');
@@ -532,6 +534,8 @@ export async function publishWebsitePreview(
       errorMessage: rolledBack
         ? 'The new preview failed verification. The last verified preview was restored.'
         : safeError.message,
+      providerDeploymentId: cloudflareDeployment?.deploymentId || null,
+      providerVersionId: cloudflareDeployment?.versionId || null,
     });
     throw new WebsitePublishingError(
       502,
