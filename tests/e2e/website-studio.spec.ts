@@ -529,7 +529,7 @@ test('client can switch between owned websites without mixing page content', asy
   await page.goto('/portal/website/studio');
 
   await expect(page.locator('.avio-native-editor')).toBeVisible();
-  const selector = page.getByLabel('Website selector');
+  const selector = page.getByLabel('Select website');
   await expect(selector).toHaveValue(ids.site);
 
   await selector.selectOption(ids.secondSite);
