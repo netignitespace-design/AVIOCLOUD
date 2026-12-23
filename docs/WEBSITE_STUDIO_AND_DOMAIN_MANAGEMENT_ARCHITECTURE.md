@@ -43,10 +43,11 @@ The current Website Studio branch introduces:
 - A guided **Start here** panel for empty pages.
 - Complete editable single-page layouts (Landing, About, Services, Contact).
 - Drag-and-drop insertion of complete section-template subtrees onto compatible canvas targets, with click-to-add retained as an accessible alternative.
-- A clearer named-page creation action.
+- A clearer named-page creation action directly in the Start panel, without first opening Pages.
+- A searchable page-layout and section-template library.
 - Existing complete multi-page website starters remain available in the same starting area.
 
-The following remain future UX work: true template preview thumbnails, a searchable/filterable template catalogue, page-level starter previews before applying, first-run onboarding for existing sites, and a fully responsive mobile builder interaction review.
+The following remain future UX work: true template preview thumbnails, page-level starter previews before applying, first-run onboarding for existing sites, and a fully responsive mobile builder interaction review. The Start panel now includes direct named-page creation and a search field that filters page layouts and section templates.
 
 ## 2. Domain product model
 
