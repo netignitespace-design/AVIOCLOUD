@@ -32,7 +32,7 @@ const fetcher: typeof fetch = async (input, init = {}) => {
 
   if (url.pathname.endsWith('/workers/subdomain') && method === 'GET') return json({ subdomain: 'avio-preview' });
 
-  if (/\\/workers\\/scripts\\/[^/]+$/.test(url.pathname) && method === 'GET') {
+  if (/\/workers\/scripts\/[^/]+$/.test(url.pathname) && method === 'GET') {
     return workerExists ? json({ id: workerName }) : new Response(JSON.stringify({ success: false, errors: [{ message: 'Worker not found' }] }), { status: 404 });
   }
 
