@@ -24,7 +24,7 @@ Never prefix these variables with `VITE_`. Never place provider credentials in S
 
 ## Minimum permissions
 
-- GitHub App: repository administration only where required to create private repositories; repository contents read/write for publishing. Limit installation access to the AVIO-owned account.
+- GitHub App: grant only `Administration: write` (required to create private repositories) and `Contents: write` (required to commit exports). Installation tokens explicitly request only `administration:write` and `contents:write`. Limit installation access to the AVIO-owned account.
 - Cloudflare: Workers Scripts read/write and Workers Deployments read/write for the intended account. Avoid account-wide unrelated permissions.
 - Use dedicated provider credentials. Rotate them if they have been exposed.
 
@@ -37,7 +37,7 @@ Before enabling the preview publishing feature flag:
 3. [x] Build a validated static export from persisted Website Studio manifest/page records and private media bytes; compute a deterministic SHA-256 digest. Supabase loading and release persistence remain pending.
 4. [x] Persist a prepared immutable release and queued deployment record atomically before contacting Cloudflare, with per-site idempotency and one-active-deployment enforcement.
 5. [x] Deploy to the AVIO Workers.dev preview endpoint and verify the release marker over HTTPS.
-6. [x] On failure, persist sanitized status and either restore the last ledger-verified version or remove a Worker created by the failed first publish. Existing untracked Workers are never deleted.
+6. [x] On failure, persist sanitized status and either restore the last ledger-verified version or remove a Worker created by the failed first publish. Before deployment, the publisher checks whether the Worker already exists and requires its active provider version to match the last ledger-verified AVIO deployment. An existing Worker without a matching AVIO ledger entry is never overwritten or deleted.
 7. [x] Add database safeguards for request idempotency and one in-flight deployment per site. The additive migration is proposed in this PR and has not been applied to production.
 8. [x] Implement rollback from a previously verified deployment version and record the rollback as a new deployment event.
 9. [x] Add mocked orchestration tests for disabled publishing, invalid idempotency keys, successful preview publishing, duplicate requests, failed verification, first-deployment cleanup and ledger-verified rollback. Snapshot validation, missing-media, asset integrity and deterministic digest tests are also included.
