@@ -349,8 +349,9 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.getByText('About this test site', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Pages' }).click();
+    await page.getByRole('button', { name: /New page/ }).click();
     await page.getByLabel('New page name').fill('Contact');
-    await page.locator('.avio-native-page-create button').click();
+    await page.getByRole('button', { name: 'Create page' }).click();
     await expect(page.getByText('Studio Test Site / Contact')).toBeVisible();
 
     await page.getByRole('button', { name: 'Pages' }).click();
@@ -565,11 +566,12 @@ test('guides an empty page with editable page layouts and draggable section temp
   await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible();
   await expect(page.locator('.avio-native-page-layout-card')).toHaveCount(4);
 
-  await page.getByRole('button', { name: 'Use layout' }).first().click();
+  await page.getByRole('button', { name: 'Import full page' }).first().click();
   await expect(page.locator('.avio-native-section')).toHaveCount(5);
 
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await expect(page.getByText('Complete website starters')).toBeVisible();
+  await page.getByRole('button', { name: 'Full website' }).click();
+  await expect(page.getByText('Start with a complete website')).toBeVisible();
   const sectionTemplate = page.locator('.avio-native-template-card').first();
   await expect(sectionTemplate).toHaveAttribute('draggable', 'true');
   await sectionTemplate.dragTo(page.locator('.avio-native-page-root'));
@@ -599,8 +601,9 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.locator('.avio-native-page-list')).not.toContainText('About');
 
   await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Header & footer' }).click();
   await page.getByRole('button', { name: 'Headers' }).click();
-  await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Add' }).click();
+  await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Use template' }).click();
   await expect(page.locator('.avio-native-global-part-card')).toContainText('Active site-wide header');
   await page.getByRole('button', { name: 'Edit in canvas' }).click();
   await expect(page.getByText('Northstar Demo / Editing global header')).toBeVisible();
@@ -609,6 +612,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Header');
   await page.getByRole('button', { name: 'Footer' }).click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Header & footer' }).click();
   await page.getByRole('button', { name: 'Footers' }).click();
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Add' }).click();
   await page.getByRole('button', { name: 'Edit in canvas' }).click();
@@ -616,7 +620,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Done editing footer' }).click();
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Footer');
 
-  await page.getByRole('button', { name: 'Assets' }).click();
+  await page.getByRole('button', { name: 'Media' }).click();
   await expect(page.locator('.avio-native-coming-soon')).toContainText('No images yet');
 
   await page.getByRole('button', { name: 'Design' }).click();
@@ -631,7 +635,7 @@ test('builds a complete multi-page native website from a starter pack', async ({
 
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.getByText('Complete website starters')).toBeVisible();
-  const buildSiteButton = page.getByRole('button', { name: 'Build site' }).first();
+  const buildSiteButton = page.getByRole('button', { name: 'Build website' }).first();
   const disabledReason = await buildSiteButton.getAttribute('title');
   expect(disabledReason, 'Site starter action is disabled: ' + (disabledReason || 'no reason supplied')).toBeFalsy();
   await expect(buildSiteButton).toBeEnabled();
