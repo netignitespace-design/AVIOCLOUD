@@ -25,7 +25,7 @@ const json = (result: unknown, status = 200) => new Response(JSON.stringify({ su
 const fetcher: typeof fetch = async (input, init = {}) => {
   const url = new URL(String(input));
   const method = (init.method || 'GET').toUpperCase();
-  if (url.hostname.endsWith('.workers.dev')) return json({ releaseId: markerRelease });
+  if (url.hostname.endsWith('.workers.dev')) return new Response(JSON.stringify({ releaseId: markerRelease }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   calls.push({ method, path: url.pathname + url.search, authorization: new Headers(init.headers).get('Authorization') || undefined });
 
   if (url.pathname.endsWith('/workers/subdomain') && method === 'GET') return json({ subdomain: 'avio-preview' });
