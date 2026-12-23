@@ -110,7 +110,7 @@ CREATE INDEX IF NOT EXISTS idx_resource_article_revisions_created_by
 -- 3. Publication & cron audit logs (server-only)
 CREATE TABLE IF NOT EXISTS public.resource_publication_logs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  article_id uuid REFERENCES public.resource_articles(id) ON DELETE CASCADE,
+  article_id uuid REFERENCES public.resource_articles(id) ON DELETE SET NULL,
   article_slug text,
   article_title text,
   action text NOT NULL CHECK (
