@@ -159,6 +159,7 @@ export function PortalWebsiteStudioNativeBeta() {
   const dirtyRef = React.useRef(false);
   const savingRef = React.useRef(false);
   const enquiriesSiteIdRef = React.useRef('');
+  const workspaceLoadIdRef = React.useRef(0);
   const [errorMessage, setErrorMessage] = React.useState('');
   const [saveMessage, setSaveMessage] = React.useState('Loading native editor');
 
@@ -176,6 +177,7 @@ export function PortalWebsiteStudioNativeBeta() {
   }, []);
 
   const loadSiteWorkspace = React.useCallback(async (selectedSite: SiteRecord) => {
+    const loadId = ++workspaceLoadIdRef.current;
     enquiriesSiteIdRef.current = selectedSite.id;
     setShowEnquiries(false);
     setEnquiries([]);
@@ -197,8 +199,10 @@ export function PortalWebsiteStudioNativeBeta() {
       return;
     }
     const assetResult = await websiteBuilderRequest<{ assets: AvioAsset[] }>('/website-builder/sites/' + selectedSite.id + '/assets').catch(() => ({ assets: [] }));
+    if (workspaceLoadIdRef.current !== loadId) return;
     setAssets(assetResult.assets || []);
     const pagesResult = await websiteBuilderRequest<{ pages: PageRecord[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
+    if (workspaceLoadIdRef.current !== loadId) return;
     const loadedPages = pagesResult.pages || [];
     setPages(loadedPages);
     let selectedPage = loadedPages.find((item) => item.is_homepage) ?? loadedPages[0] ?? null;
@@ -208,11 +212,14 @@ export function PortalWebsiteStudioNativeBeta() {
         body: JSON.stringify({ title: 'Home', slug: 'home', data: EMPTY_LEGACY_PAGE }),
       });
       selectedPage = created.page;
+      if (workspaceLoadIdRef.current !== loadId) return;
       setPages([created.page]);
     } else {
       const loaded = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + selectedPage.id);
+      if (workspaceLoadIdRef.current !== loadId) return;
       selectedPage = loaded.page;
     }
+    if (workspaceLoadIdRef.current !== loadId) return;
     installPage(selectedPage, selectedSite);
   }, [installPage]);
 
@@ -311,6 +318,11 @@ export function PortalWebsiteStudioNativeBeta() {
     setErrorMessage('');
     const matchingSites = allSites.filter((item) => item.client_id === clientId);
     if (!matchingSites.length) {
+      workspaceLoadIdRef.current += 1;
+      enquiriesSiteIdRef.current = '';
+      setShowEnquiries(false);
+      setEnquiries([]);
+      setEnquiriesError('');
       setSite(null);
       setPage(null);
       setDocument(null);
@@ -914,7 +926,7 @@ export function PortalWebsiteStudioNativeBeta() {
               ))}
             </select>
           </label>
-          <button type="button" onClick={() => { setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected account'); }} disabled={saving}>＋ New website</button>
+          <button type="button" onClick={() => { workspaceLoadIdRef.current += 1; enquiriesSiteIdRef.current = ''; setShowEnquiries(false); setEnquiries([]); setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected account'); }} disabled={saving}>＋ New website</button>
         </div>
         <section className="avio-native-editor-setup avio-native-studio-host">
           <div className="avio-native-editor-setup__header">
