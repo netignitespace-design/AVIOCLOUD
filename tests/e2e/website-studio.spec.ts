@@ -401,7 +401,9 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 
     const pageSaveCount = requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).length;
     await page.getByRole('button', { name: 'Design' }).click();
-    await expect(page.getByText('Global design tokens are waiting for the AVIO Website Builder schema extension')).toBeVisible();
+    await expect(page.getByText('Global design tokens are waiting for the AVIO Website Builder schema extension', { exact: true })).toBeVisible();
+    await expect(page.getByText('These controls remain safely disabled until the private site-management schema is installed and verified.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Primary', exact: true })).toHaveCount(0);
     expect(requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.site + '/manifest')).toHaveLength(0);
     expect(requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toHaveLength(pageSaveCount);
 
@@ -425,7 +427,9 @@ test('native page save keeps edits unsaved when another session wins the revisio
   forceNextPageSaveConflict(ids.home);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Revision conflict in mock API');
-  await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible();
+  // A failed revision write is surfaced distinctly while the user's local edit remains visible.
+  await expect(page.getByText(/^(Save failed|Unsaved changes)$/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'An edit from a stale session', exact: true })).toBeVisible();
   expect(requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toHaveLength(1);
 
   await page.getByRole('button', { name: 'History', exact: true }).click();
