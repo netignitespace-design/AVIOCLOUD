@@ -171,6 +171,7 @@ Public vendor documentation was reviewed as an initial screening exercise. This 
 - Authentication uses a reseller username and a time-sensitive token generated per request from the API key, account email and current UTC hour. This means the API key must remain in server-side secret storage and the token must be generated at request time; never cache or send it to the browser.
 - Public reseller information states no minimum number of domains, an upfront reseller-credit wallet, and a R299 setup fee. The published ZAR table currently lists .co.za at R85 per year to register and R85 per year to renew. These prices and setup terms must be reconfirmed directly before commercial approval.
 - HOSTAFRICA states that DNS zones can be edited and domains registered, transferred and renewed through its domain administration interface. API-level DNS and nameserver operations still need to be tested with the reseller account before committing to a provider adapter.
+- The Domain Reseller integration panel includes an optional source-IP allowlist. Vercel Hobby functions use dynamic outbound IPs; Vercel static egress IPs are only available on Pro/Enterprise. Therefore, do not enable the HOSTAFRICA IP allowlist for a Vercel Hobby integration unless AVIO first introduces a separate fixed-egress gateway. The reseller must confirm that the per-request time-sensitive HMAC token is sufficient when the allowlist is left empty. If IP allowlisting is mandatory, HOSTAFRICA may not fit the current no-upgrade hosting constraint.
 
 ### Domains.co.za — comparison candidate
 
