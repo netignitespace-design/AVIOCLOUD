@@ -331,7 +331,10 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: 'Reset Font size to inherited' }).click();
     await expect(fontSize).toHaveValue('40px');
 
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    // The editor autosaves after the final style edit. By the time this flow
+    // reaches the toolbar, Save may correctly be disabled because the change
+    // has already been persisted.
+    await expect.poll(() => requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).length).toBeGreaterThan(0);
     await expect(page.getByText('All changes saved', { exact: true })).toBeVisible();
     const nativeSave = requests.find((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home);
     expect(nativeSave?.body?.data?.schemaVersion).toBe(1);
