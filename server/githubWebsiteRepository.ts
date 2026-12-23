@@ -23,6 +23,7 @@ export type WebsiteRepositoryCommitResult = {
 type GitHubResponse<T> = { status: number; data: T };
 
 type GitHubRepository = {
+  id: number;
   name: string;
   full_name: string;
   html_url: string;
@@ -95,7 +96,7 @@ export class GitHubWebsiteRepository {
     headers.set('Accept', 'application/vnd.github+json');
     headers.set('X-GitHub-Api-Version', '2022-11-28');
     if (init.body && typeof init.body === 'string') headers.set('Content-Type', 'application/json');
-    const response = await this.fetcher(API_BASE + path, { ...init, headers });
+    const response = await this.fetcher(API_BASE + path, { ...init, headers, signal: init.signal ?? AbortSignal.timeout(30_000) });
     let data: any = {};
     try { data = await response.json(); } catch { /* handled below */ }
     if (allowNotFound && response.status === 404) return { status: response.status, data };
