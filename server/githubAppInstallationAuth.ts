@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { createSign } from 'node:crypto';
 
 type FetchLike = typeof fetch;
@@ -69,7 +70,7 @@ export async function createGitHubInstallationToken(
         'Content-Type': 'application/json',
       },
       body: '{}',
-      signal: options.signal,
+      signal: options.signal ?? AbortSignal.timeout(15_000),
     },
   );
 
@@ -81,7 +82,8 @@ export async function createGitHubInstallationToken(
 
   const result = await response.json() as { token?: unknown; expires_at?: unknown };
   if (typeof result.token !== 'string' || result.token.length < 20
-    || typeof result.expires_at !== 'string' || !Number.isFinite(Date.parse(result.expires_at))) {
+    || typeof result.expires_at !== 'string' || !Number.isFinite(Date.parse(result.expires_at))
+    || Date.parse(result.expires_at) <= (options.nowSeconds ?? Math.floor(Date.now() / 1000)) * 1000) {
     throw new Error('GitHub returned an invalid installation-token response.');
   }
   return { token: result.token, expiresAt: result.expires_at };
