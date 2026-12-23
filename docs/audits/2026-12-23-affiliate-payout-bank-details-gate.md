@@ -40,7 +40,7 @@ A second review found that the admin runner displayed the gross selected commiss
 - Added a pure integer-cents payout preview calculation: gross selected commissions minus pending clawback offsets equals the net EFT amount.
 - The admin UI now displays gross, clawback offset and net EFT amount separately.
 - The button is blocked when the net amount is non-positive or below the configured minimum payout threshold.
-- The UI refreshes affiliate balances after payout and subscribes to reversal-table changes, so paid-commission clawbacks update the preview in real time.
+- The UI refreshes affiliate balances after payout and when entering the payout tab, and now exposes an explicit refresh action before an EFT is arranged. The live `supabase_realtime` publication currently contains no affiliate business tables, so cross-session realtime refresh is not available until publication configuration is separately approved and applied.
 - Added five unit cases for normal offset, fully offset, negative balance, minimum threshold and invalid cent values.
 
 This is a display and preflight guard; the atomic database function remains the final settlement authority.
