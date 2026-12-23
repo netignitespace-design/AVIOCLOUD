@@ -3068,3 +3068,33 @@ Keep Vercel Hobby and Supabase Free. Do not upgrade either plan. Keep the existi
 ### Public baseline smoke check — current production
 
 Live public fetches returned HTTP 200 for the apex and canonical www homepage, `/website-design`, `/managed-hosting`, `/work`, `/contact`, `/portal`, and `/portal/login`. The portal entry routes resolve to the sign-in page. No sign-in was attempted, so Admin, Client and Affiliate authenticated workflows remain unverified. No payment, payout, customer email, or form submission was performed. Existing public infrastructure claims remain unchanged and unverified, as requested, pending separate review.
+
+
+---
+
+## Production migration execution checkpoint — 2026-12-23
+
+**Authoritative current state:** the four targeted migrations below have been applied successfully to production Supabase project `pplamrgldcnslslmhdoo`. The owner explicitly accepted proceeding without a fresh backup; backups remain paused and no backup/restore was run.
+
+| Repository migration file | Supabase ledger version | Result |
+|---|---:|---|
+| `20261223074612_website_builder_native_extensions.sql` | `20261223074612` | Applied |
+| `20261223074622_resources_cms.sql` | `20261223074622` | Applied |
+| `20261223074632_website_enquiries.sql` | `20261223074632` | Applied |
+| `20261223074641_restrict_project_deliverable_client_updates.sql` | `20261223074641` | Applied |
+
+The original source timestamps were replaced with the exact MCP-generated ledger versions. Do not re-run these migrations, do not run `supabase db push` until the historical `0001–0013` gap is separately reconciled, and do not use migration repair as a shortcut.
+
+### Post-migration verification
+
+- Existing Website Builder data remains unchanged: 1 site, 1 page, 5 revisions, 0 assets.
+- Native extension tables and private `website-assets` bucket exist.
+- Native extension tables have RLS enabled + forced and zero browser-facing policies.
+- Resources CMS tables exist with RLS enabled + forced; public/authenticated reads are column-scoped to article fields, and author identity columns are not exposed.
+- Website Enquiries exists with RLS enabled + forced, no anon/authenticated table privileges, and zero existing rows.
+- `project_deliverables`: authenticated retains SELECT but has no UPDATE/INSERT/DELETE; service_role retains write access. The client UPDATE policy is removed.
+- No live payment, payout, customer email, CRM lead, enquiry, or customer record was created or changed.
+
+### Release boundary
+
+Production application deployment remains a separate step. Public unauthenticated routes were smoke-checked and returned HTTP 200. Authenticated Admin, Client and Affiliate workflows were not exercised because no test-account credentials were supplied; do not claim those paths are verified. Keep Website Studio publishing, custom-domain SSL and other provider integrations marked unverified until their full workflows are implemented and tested.
