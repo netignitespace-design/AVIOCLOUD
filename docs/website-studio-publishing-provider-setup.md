@@ -34,13 +34,13 @@ Before removing the HTTP 501 publishing guard:
 
 1. [x] Implement server-side GitHub App JWT signing and short-lived installation-token exchange. Tokens are validated, never logged, and requested with a bounded timeout.
 2. [ ] Add an orchestration service that loads and validates the site's saved manifest, pages and private media using the service-role Supabase client.
-3. [ ] Generate a deterministic immutable export and SHA-256 digest.
+3. [x] Build a validated static export from persisted Website Studio manifest/page records and private media bytes; compute a deterministic SHA-256 digest. Supabase loading and release persistence remain pending.
 4. [ ] Persist a prepared immutable release and queued deployment record before contacting Cloudflare.
 5. [x] Add Cloudflare Workers.dev release-marker lookup and HTTPS verification helpers. They are not wired into the production route yet.
 6. [ ] On any failure, persist a sanitized error and leave the previous deployment untouched or perform a verified rollback.
 7. [x] Add database safeguards for request idempotency and one in-flight deployment per site. The additive migration is proposed in this PR and has not been applied to production.
 8. [ ] Implement rollback from a previously verified deployment version and record the rollback as a new deployment event.
-9. [ ] Test missing credentials, invalid manifests, missing media, provider timeouts, concurrent requests, failed verification and rollback with mocked provider APIs.
+9. [ ] Complete mocked orchestration tests for missing credentials, invalid manifests, missing media, provider timeouts, concurrent requests, failed verification and rollback. Snapshot validation, missing-media, asset integrity and deterministic digest tests are now included.
 10. [ ] Run the full CI suite and a preview-only provider test before any production activation.
 
 ## Rollback and operational safety
