@@ -242,7 +242,7 @@ export function PortalDomainManager() {
                 </select>
               </label>
               <div className="sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <p className="text-xs text-[var(--portal-text-muted)]">Connecting is not the same as transferring. Your current registrar remains unchanged unless you choose a transfer.</p>
+                <p className="text-xs text-[var(--portal-text-muted)]">Connecting is not the same as transferring. Your current registrar remains unchanged. When DNS import is enabled, AVIO will scan your current records and ask you to review them before any nameserver switch; existing email records are not removed automatically.</p>
                 <Button type="submit" variant="primary" disabled={busy || !connectDomain.trim() || !connectSiteId}>Start connection</Button>
               </div>
             </form>
