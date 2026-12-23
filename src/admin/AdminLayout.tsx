@@ -33,6 +33,7 @@ import {
   Bell,
   Tags,
   FileText,
+  WandSparkles,
 } from 'lucide-react';
 
 interface AdminLayoutProps {
@@ -43,6 +44,7 @@ interface AdminLayoutProps {
     | 'clients'
     | 'followups'
     | 'projects'
+    | 'website-studio'
     | 'services'
     | 'pricing'
     | 'websites'
@@ -203,6 +205,7 @@ export function AdminLayout({
         { id: 'clients', label: 'Clients', path: '/admin/clients', icon: Users },
         { id: 'followups', label: 'Follow-ups', path: '/admin/followups', icon: Clock },
         { id: 'projects', label: 'Projects', path: '/admin/projects', icon: FolderGit2 },
+        { id: 'website-studio', label: 'Website Studio', path: '/admin/website-studio', icon: WandSparkles },
         { id: 'resources', label: 'Resources & SEO', path: '/admin/resources', icon: FileText },
       ],
     },
