@@ -156,6 +156,24 @@ async function markDeploymentFailed(
   if (result.error) throw new Error('Unable to persist the failed website deployment state.');
 }
 
+async function verifyReleaseWithRetry(
+  adapters: WebsitePreviewProviderAdapters,
+  workerName: string,
+  releaseId: string,
+  subdomain: string,
+): Promise<{ url: string }> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      return await adapters.verifyRelease(workerName, releaseId, subdomain);
+    } catch (error) {
+      lastError = error;
+      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 500 * (2 ** attempt)));
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Cloudflare preview release verification failed.');
+}
+
 async function uploadImmutableReleaseFiles(
   supabase: any,
   prefix: string,
@@ -440,7 +458,7 @@ export async function publishWebsitePreview(
       files: snapshot.files,
     });
     const subdomain = await activeAdapters.getWorkersDevSubdomain();
-    const verified = await activeAdapters.verifyRelease(workerName, reservation.release_id, subdomain);
+    const verified = await verifyReleaseWithRetry(activeAdapters, workerName, reservation.release_id, subdomain);
     const previewUrl = verified.url + '?__avio_preview=' + encodeURIComponent(previewToken);
 
     const completed = await supabase.rpc('complete_website_release_deployment', {
@@ -486,7 +504,7 @@ export async function publishWebsitePreview(
         try {
           const rollback = await activeAdapters.rollback(workerName, previousVersionId, 'AVIO automatic rollback after failed release verification');
           const subdomain = await activeAdapters.getWorkersDevSubdomain();
-          await activeAdapters.verifyRelease(workerName, previous.release_id, subdomain);
+          await verifyReleaseWithRetry(activeAdapters, workerName, previous.release_id, subdomain);
           rollbackVerified = true;
           const rollbackRecord = await supabase.rpc('record_website_rollback', {
             p_rollback_deployment_id: randomUUID(),
