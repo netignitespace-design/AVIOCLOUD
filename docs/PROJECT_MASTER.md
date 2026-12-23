@@ -3169,3 +3169,12 @@ Production application deployment remains a separate step. Public unauthenticate
 - Contract assertions cover enquiry isolation, stale-response rejection and synchronous dirty-state blocking.
 
 **Validation boundary:** source and contract assertions updated on the WEB-03 branch. Exact-head CI and authenticated multi-site browser acceptance remain pending. No database, production data, deployment or provider changes were made.
+
+
+### Multi-site workspace load race protection — 2026-12-23
+
+- Added a monotonically increasing workspace-load token. When a user selects another website, responses from older page/asset loads are discarded before they can update the active editor state.
+- Starting a new website flow or switching an admin to a client with no sites invalidates outstanding workspace loads.
+- Added a contract assertion for stale workspace-load rejection.
+
+This complements the site-ID enquiry response guard. It prevents a rapid site switch from allowing an earlier website's page or asset response to replace the currently selected website's workspace. Exact-head CI and authenticated browser verification remain pending; no production or database changes were made.
