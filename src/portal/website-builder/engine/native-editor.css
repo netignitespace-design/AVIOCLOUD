@@ -2437,3 +2437,28 @@
   .avio-native-page-layout-card { gap: 8px; }
   .avio-native-page-layout-card button { padding-inline: 8px; }
 }
+
+/* Guided page creation in the Studio start panel */
+.avio-native-page-start {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 14px;
+  border: 1px solid var(--avio-studio-accent-border);
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--avio-studio-accent-soft), var(--avio-studio-panel));
+}
+.avio-native-page-start .avio-native-site-starters__heading strong {
+  font-size: 13px;
+}
+.avio-native-page-start .avio-native-page-create {
+  align-items: end;
+  margin: 0;
+}
+.avio-native-page-start .avio-native-page-create input {
+  min-height: 38px;
+  font-size: 13px;
+}
+.avio-native-page-start .avio-native-page-create > button {
+  min-height: 38px;
+}
