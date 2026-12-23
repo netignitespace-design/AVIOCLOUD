@@ -3178,3 +3178,16 @@ Production application deployment remains a separate step. Public unauthenticate
 - Added a contract assertion for stale workspace-load rejection.
 
 This complements the site-ID enquiry response guard. It prevents a rapid site switch from allowing an earlier website's page or asset response to replace the currently selected website's workspace. Exact-head CI and authenticated browser verification remain pending; no production or database changes were made.
+
+
+## Product direction — Studio usability and customer domain management (23 December 2026)
+
+The owner has authorised project-lead execution, including merge and production deployment when a change is verified and release-safe. Apply the normal CI, source review, tenant-isolation and production release gates; do not treat broad product authority as permission to expose credentials or run untested registrar, DNS, payment, transfer or customer-data operations.
+
+The active Studio UX work adds a guided starting point for empty pages, complete editable page layouts, complete multi-page website starters, clearer named-page creation, direct Studio entry and multi-site account switching. Full details and follow-on acceptance criteria are in `docs/WEBSITE_STUDIO_AND_DOMAIN_MANAGEMENT_ARCHITECTURE.md`.
+
+Domain management is a new product workstream. The current Website Builder stores only a `primary_domain` string on `website_sites`; this is not a registrar, DNS or transfer management system. Build a provider-independent model that separates registrar, authoritative DNS and website hosting. Support three clearly distinct journeys: buy a new domain, connect an existing domain without transferring it, and transfer a domain to AVIO. DNS zone import, nameserver changes and record editing must be explicit and audited. Provider credentials remain server-only and are not connected until the selected reseller and API are verified.
+
+No registrar vendor has been selected. Do not assume "HostAfrica" is the final provider until the owner confirms the exact reseller product/API and the technical/commercial review is complete. Do not claim domain purchase, transfer, DNS editing or TLS automation is available until implemented and tested.
+
+**Domain release gates:** additive schema review; tenant-isolation tests; ownership TXT verification; DNS record validation and conflict preview; idempotent provider operations; registrar/DNS adapter contract tests; Paystack one-time checkout/fulfilment review; audit log and reconciliation; test-provider acceptance. The current project constraints remain: Vercel Hobby and Supabase Free; no provider upgrades. Backups remain paused; any production schema release must explicitly document the no-backup risk and have an approved rollout/rollback plan.
