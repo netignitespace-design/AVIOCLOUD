@@ -82,8 +82,11 @@ begin
      or p_idempotency_key !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{15,127}$' then
     raise exception 'invalid_website_publish_idempotency_key' using errcode = '22023';
   end if;
-  if p_request_fingerprint is null or p_request_fingerprint !~ '^[a-f0-9]{64}$'
-     or p_export_sha256 is null or p_export_sha256 !~ '^[a-f0-9]{64}    raise exception 'invalid_website_publish_fingerprint' using errcode = '22023';
+  if p_request_fingerprint is null
+     or p_request_fingerprint !~ '^[a-f0-9]{64}$'
+     or p_export_sha256 is null
+     or p_export_sha256 !~ '^[a-f0-9]{64}$' then
+    raise exception 'invalid_website_publish_fingerprint' using errcode = '22023';
   end if;
   if p_release_manifest is null
      or jsonb_typeof(p_release_manifest) <> 'object'
