@@ -277,7 +277,7 @@ rollbackDb.previousDeployment = {
   commit_sha: 'b'.repeat(40),
 };
 rollbackDb.previousRelease = { id: previousReleaseId, release_number: 4 };
-const rollbackAdapters = adapters({ failRelease: releaseId });
+const rollbackAdapters = adapters({ failRelease: releaseId, previousVersionId: '923e4567-e89b-42d3-a456-426614174008', previousDeploymentId: 'old-deployment' });
 await assert.rejects(
   () => publishWebsitePreview(rollbackDb, {
     siteId, actorId, idempotencyKey: key, env: enabledEnv,
