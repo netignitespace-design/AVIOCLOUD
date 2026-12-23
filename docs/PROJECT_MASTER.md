@@ -3191,3 +3191,16 @@ Domain management is a new product workstream. The current Website Builder store
 No registrar vendor has been selected. Do not assume "HostAfrica" is the final provider until the owner confirms the exact reseller product/API and the technical/commercial review is complete. Do not claim domain purchase, transfer, DNS editing or TLS automation is available until implemented and tested.
 
 **Domain release gates:** additive schema review; tenant-isolation tests; ownership TXT verification; DNS record validation and conflict preview; idempotent provider operations; registrar/DNS adapter contract tests; Paystack one-time checkout/fulfilment review; audit log and reconciliation; test-provider acceptance. The current project constraints remain: Vercel Hobby and Supabase Free; no provider upgrades. Backups remain paused; any production schema release must explicitly document the no-backup risk and have an approved rollout/rollback plan.
+
+
+### Studio guided page creation — 2026-12-24
+- Added a quick-create page flow directly inside the Studio "Start here" panel. A customer can name a page without navigating to the separate Pages panel, then immediately use a complete page layout or drag editable sections into the canvas.
+- Reused the existing save-before-page-switch behaviour; the new flow saves dirty work before requesting page creation.
+- Added focused visual treatment for the quick-create panel and a contract assertion that protects this low-friction entry point.
+- Complete page layouts and complete multi-page website starters remain distinct choices: page layouts populate the current page; website starters create a connected multi-page site with global parts.
+
+### Domain and DNS platform direction — 2026-12-24
+- Added [Domain Platform Architecture](./domain-platform-architecture.md), defining provider-neutral registrar, DNS, transfer, import, verification, lifecycle, audit and security boundaries.
+- HOSTAFRICA Domain Reseller is the first candidate based on its published custom API and advertised domain/DNS management capabilities. It is not hard-coded; confirm reseller account access, exact API coverage, TLD terms and sandbox behaviour before integration.
+- Existing `website_site_domains` is only custom-domain verification/SSL metadata. It is not sufficient for domain inventory, registrar orders, DNS zones/records or transfers.
+- No registrar credentials, DNS zones, customer domains, DNS records or nameservers were changed. No domain migration or provider API call was performed.
