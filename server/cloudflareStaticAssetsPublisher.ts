@@ -8,6 +8,7 @@ export type CloudflareStaticDeploymentInput = {
   releaseId?: string;
   commitSha?: string;
   previewToken: string;
+  previousVersionId?: string;
   files: Record<string, CloudflareStaticFile>;
 };
 
@@ -109,18 +110,25 @@ export class CloudflareStaticAssetsPublisher {
     this.fetcher = config.fetcher ?? fetch;
   }
 
-  private async request<T>(path: string, init: RequestInit = {}, token = this.apiToken): Promise<{ status: number; data: CloudflareApiResponse<T> }> {
+  private async request<T>(path: string, init: RequestInit = {}, token = this.apiToken, allowNotFound = false): Promise<{ status: number; data: CloudflareApiResponse<T> }> {
     const headers = new Headers(init.headers || {});
     headers.set('Authorization', 'Bearer ' + token);
     if (init.body && typeof init.body === 'string' && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
     const response = await this.fetcher(API_BASE + path, { ...init, headers, signal: init.signal ?? AbortSignal.timeout(120_000) });
     let data: CloudflareApiResponse<T> = {};
     try { data = await response.json() as CloudflareApiResponse<T>; } catch { /* Cloudflare error handled below. */ }
+    if (allowNotFound && response.status === 404) return { status: response.status, data };
     if (!response.ok || data.success === false) {
       const detail = (data.errors || []).map((item) => item.message).filter(Boolean).join('; ');
       throw new Error(detail || 'Cloudflare API request failed with status ' + response.status + '.');
     }
     return { status: response.status, data };
+  }
+
+  private async workerExists(workerName: string): Promise<boolean> {
+    const path = '/accounts/' + this.accountId + '/workers/scripts/' + encodeURIComponent(workerName);
+    const result = await this.request<unknown>(path, {}, this.apiToken, true);
+    return result.status !== 404;
   }
 
   private async listVersions(workerName: string): Promise<WorkerVersion[]> {
@@ -181,11 +189,25 @@ export class CloudflareStaticAssetsPublisher {
       totalBytes += file.bytes.byteLength;
     }
 
+    const workerExists = await this.workerExists(input.workerName);
     const previousVersions = await this.listVersions(input.workerName);
     const previousIds = new Set(previousVersions.map((version) => version.id));
     const previousDeployments = await this.listDeployments(input.workerName);
-    const previousVersionId = previousDeployments[0]?.versions.find((version) => version.percentage === 100)?.version_id
+    const activeProviderVersionId = previousDeployments[0]?.versions.find((version) => version.percentage === 100)?.version_id
       || previousDeployments[0]?.versions[0]?.version_id;
+    if (workerExists && !input.previousVersionId) {
+      throw new Error('Cloudflare Worker already exists without a verified AVIO deployment ledger entry; refusing to overwrite it.');
+    }
+    if (!workerExists && input.previousVersionId) {
+      throw new Error('AVIO deployment ledger references a missing Cloudflare Worker; refusing to create a replacement.');
+    }
+    if (input.previousVersionId && (!previousVersions.some((version) => version.id === input.previousVersionId) || activeProviderVersionId !== input.previousVersionId)) {
+      throw new Error('Cloudflare Worker does not match the last verified AVIO deployment; refusing to overwrite it.');
+    }
+    if (!workerExists && (previousVersions.length > 0 || previousDeployments.length > 0)) {
+      throw new Error('Cloudflare returned deployment history for a missing Worker; refusing to overwrite it.');
+    }
+    const previousVersionId = input.previousVersionId;
     const basePath = '/accounts/' + this.accountId + '/workers/scripts/' + encodeURIComponent(input.workerName);
 
     const session = await this.request<{ jwt?: string; buckets?: string[][] }>(
@@ -299,8 +321,8 @@ export default {
     // The first version creates the assets-only Worker. Later releases use
     // the versions endpoint so the existing live deployment is not replaced
     // until the explicit 100% deployment request below.
-    const versionPath = previousVersions.length === 0 ? basePath : basePath + '/versions';
-    const versionMethod = previousVersions.length === 0 ? 'PUT' : 'POST';
+    const versionPath = workerExists ? basePath + '/versions' : basePath;
+    const versionMethod = workerExists ? 'POST' : 'PUT';
     await this.request(versionPath, { method: versionMethod, body: workerForm });
 
     const versions = await this.listVersions(input.workerName);
@@ -332,7 +354,7 @@ export default {
         'Cloudflare deployment activation could not be confirmed.',
         newVersion.id,
         previousVersionId,
-        previousVersions.length === 0,
+        !workerExists,
       );
     }
 
@@ -342,7 +364,7 @@ export default {
       versionId: newVersion.id,
       deploymentId,
       previousVersionId,
-      createdWorker: previousVersions.length === 0,
+      createdWorker: !workerExists,
       uploadedFileCount: files.size,
       totalBytes,
     };
