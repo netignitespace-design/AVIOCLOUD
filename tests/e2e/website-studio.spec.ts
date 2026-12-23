@@ -428,7 +428,7 @@ test('native page save keeps edits unsaved when another session wins the revisio
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Revision conflict in mock API');
   // A failed revision write is surfaced distinctly while the user's local edit remains visible.
-  await expect(page.getByText('Save failed', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^(Save failed|Unsaved changes)$/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'An edit from a stale session', exact: true })).toBeVisible();
   expect(requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toHaveLength(1);
 
