@@ -162,6 +162,7 @@ const second = await publisher.deploy({
   releaseId: 'release-002',
   previewToken: 'q'.repeat(43),
   previousVersionId: first.versionId,
+  previousDeploymentId: first.deploymentId,
   files,
 });
 assert.equal(second.versionId, versionTwo);
