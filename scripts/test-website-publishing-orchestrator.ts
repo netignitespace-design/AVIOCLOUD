@@ -8,6 +8,8 @@ const migration = readFileSync(new URL('../supabase/migrations/20261223090000_we
 assert.match(migration, /get_website_publishing_source_snapshot/, 'The source rows must be loaded through a single consistent database snapshot.');
 assert.match(migration, /complete_website_release_deployment/, 'Verified release and deployment state must finalize atomically.');
 assert.match(migration, /fail_website_release_deployment/, 'Failure and rollback state must persist atomically.');
+assert.match(migration, /grant execute on function public\.complete_website_release_deployment\(uuid, uuid, text, text, text, text\) to service_role/i, 'Only service_role may finalize a deployment.');
+assert.match(migration, /grant execute on function public\.fail_website_release_deployment\(uuid, uuid, text, text, text, text, text\) to service_role/i, 'Only service_role may persist failure and rollback states.');
 assert.match(migration, /revoke all on function public\.get_website_publishing_source_snapshot\(uuid\) from public, anon, authenticated/i, 'The source snapshot RPC must not be browser-callable.');
 assert.match(migration, /grant execute on function public\.get_website_publishing_source_snapshot\(uuid\) to service_role/i, 'Only the service role may load private website source snapshots.');
 assert.match(migration, /for update/i, 'The reservation RPC must lock the site row.');
