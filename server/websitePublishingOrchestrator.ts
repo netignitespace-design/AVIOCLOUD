@@ -274,17 +274,25 @@ export async function publishWebsitePreview(
   const pages = pagesResult.data || [];
   const assets = assetsResult.data || [];
 
-  const snapshot = await buildWebsitePublishingSnapshot({
-    siteId: input.siteId,
-    manifest: site.manifest,
-    pages,
-    assets,
-    downloadAsset: async (storagePath) => {
-      const { data, error } = await supabase.storage.from('website-assets').download(storagePath);
-      if (error || !data) throw new Error('A required private website image could not be downloaded.');
-      return new Uint8Array(await data.arrayBuffer());
-    },
-  });
+  let snapshot: Awaited<ReturnType<typeof buildWebsitePublishingSnapshot>>;
+  try {
+    snapshot = await buildWebsitePublishingSnapshot({
+      siteId: input.siteId,
+      manifest: site.manifest,
+      pages,
+      assets,
+      downloadAsset: async (storagePath) => {
+        const { data, error } = await supabase.storage.from('website-assets').download(storagePath);
+        if (error || !data) throw new Error('A required private website image could not be downloaded.');
+        return new Uint8Array(await data.arrayBuffer());
+      },
+    });
+  } catch (error) {
+    if (error instanceof Error && /private website image could not be downloaded/i.test(error.message)) {
+      throw new WebsitePublishingError(503, 'WEBSITE_MEDIA_UNAVAILABLE', 'A required private website image could not be loaded. No release was created.');
+    }
+    throw new WebsitePublishingError(422, 'WEBSITE_RELEASE_INVALID', 'The saved website pages, design or media failed publishing validation. Review the content and try again.');
+  }
 
   const workerName = getAvioCloudflareWorkerName(input.siteId);
   const repositoryName = getAvioGitHubRepositoryName(input.siteId);
@@ -345,6 +353,11 @@ export async function publishWebsitePreview(
     throw new Error('The database did not return a valid website release reservation.');
   }
   if (reservation.created === false) {
+    const existing = await supabase.from('website_deployments')
+      .select('preview_url, commit_sha')
+      .eq('id', reservation.deployment_id)
+      .maybeSingle();
+    if (existing.error) throw new Error('Unable to load the existing idempotent deployment result.');
     return {
       success: true,
       created: false,
@@ -353,6 +366,8 @@ export async function publishWebsitePreview(
       deploymentId: reservation.deployment_id,
       status: reservation.deployment_status,
       environment: 'preview',
+      previewUrl: existing.data?.preview_url || null,
+      commitSha: existing.data?.commit_sha || null,
     };
   }
 
