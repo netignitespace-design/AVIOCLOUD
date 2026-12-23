@@ -54,3 +54,19 @@ Website Studio global design persistence, private media upload lifecycle, publis
 ### Public baseline smoke check — current production
 
 Live public fetches returned HTTP 200 for the apex and canonical www homepage, `/website-design`, `/managed-hosting`, `/work`, `/contact`, `/portal`, and `/portal/login`. The portal entry routes resolve to the sign-in page. No sign-in was attempted, so Admin, Client and Affiliate authenticated workflows remain unverified. No payment, payout, customer email, or form submission was performed. Existing public infrastructure claims remain unchanged and unverified, as requested, pending separate review.
+
+
+## Production migration execution — 2026-12-23
+
+Owner explicitly accepted applying the reviewed migrations without a fresh backup. Backups remain paused; no backup or restore was run.
+
+Applied sequentially to project `pplamrgldcnslslmhdoo` using Supabase MCP. The MCP-generated timestamps were recorded and the repository migration files renamed to match:
+
+- `20261223074612_website_builder_native_extensions.sql`
+- `20261223074622_resources_cms.sql`
+- `20261223074632_website_enquiries.sql`
+- `20261223074641_restrict_project_deliverable_client_updates.sql`
+
+Post-migration checks confirmed the Website Builder's 1 site / 1 page / 5 revisions / 0 assets remained intact; private bucket exists; native extension tables are service-only with forced RLS and no browser policies; Resources CMS has forced RLS and column-scoped public article reads; Website Enquiries is private with no public/authenticated table privileges; and project_deliverables has no authenticated UPDATE/INSERT/DELETE privilege and no client UPDATE policy.
+
+No payment, payout, customer email, customer data mutation, backup or restore action occurred. Public routes were smoke-checked. Authenticated Admin/Client/Affiliate workflows remain unverified pending controlled test-account checks.

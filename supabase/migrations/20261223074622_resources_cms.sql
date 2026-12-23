@@ -1,5 +1,5 @@
 -- AVIO CLOUD — Migration: Resources, Articles, SEO & Content Management System
--- Forward-only additive migration. Do NOT apply to production without explicit owner review.
+-- Forward-only additive migration. Applied to production 2026-12-23; Supabase migration ledger version 20261223074622.
 -- No new Supabase Storage buckets are created by this migration.
 
 BEGIN;

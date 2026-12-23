@@ -1,6 +1,5 @@
 -- Tenant-isolated public enquiries submitted by customer websites.
--- SOURCE-ONLY: do not apply to production until the owner approves the
--- complete enquiry workflow, RLS review, portal UI and rollout/rollback plan.
+-- Applied to production 2026-12-23; Supabase migration ledger version 20261223074632.
 
 begin;
 

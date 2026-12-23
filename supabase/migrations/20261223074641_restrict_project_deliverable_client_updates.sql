@@ -1,6 +1,6 @@
 -- AVIO CLOUD security hardening: clients must not directly mutate project deliverables.
 -- Client approvals and revision feedback are recorded through authenticated server routes.
--- This migration is proposed for review and is NOT executed against production here.
+-- Applied to production 2026-12-23; Supabase migration ledger version 20261223074641.
 
 begin;
 

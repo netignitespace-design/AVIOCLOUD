@@ -91,7 +91,7 @@ async function runTests() {
   check(!headerSource.includes('/resources') && !headerSource.includes('Resources'), '13. Header navigation does NOT contain Resources link');
   check(footerSource.includes('href="/resources"') && footerSource.includes('Resources'), '14. Footer navigation contains Resources link');
 
-  const migrationSql = fs.readFileSync('supabase/migrations/20261127010000_resources_cms.sql', 'utf8');
+  const migrationSql = fs.readFileSync('supabase/migrations/20261223074622_resources_cms.sql', 'utf8');
   check(
     migrationSql.includes('ENABLE ROW LEVEL SECURITY') &&
       migrationSql.includes('FORCE ROW LEVEL SECURITY') &&

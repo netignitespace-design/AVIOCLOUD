@@ -1,3 +1,6 @@
+-- HISTORICAL PREFLIGHT: successfully run before the 2026-12-23 production rollout.
+-- Resources CMS is now applied under ledger version 20261223074622.
+-- Do not use this pre-apply collision/version check as a post-migration status check.
 -- ============================================================================
 -- AVIO CLOUD — Resources CMS Production Migration Preflight (100% READ-ONLY)
 -- Target: Production Supabase PostgreSQL (pplamrgldcnslslmhdoo)
