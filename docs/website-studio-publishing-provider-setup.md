@@ -30,17 +30,17 @@ Never prefix these variables with `VITE_`. Never place provider credentials in S
 
 ## Activation gates
 
-Before removing the HTTP 501 publishing guard:
+Before enabling the preview publishing feature flag:
 
 1. [x] Implement server-side GitHub App JWT signing and short-lived installation-token exchange. Tokens are validated, never logged, and requested with a bounded timeout.
-2. [ ] Add an orchestration service that loads and validates the site's saved manifest, pages and private media using the service-role Supabase client.
+2. [x] Add an orchestration service that loads and validates the site's saved manifest, pages and private media using the service-role Supabase client.
 3. [x] Build a validated static export from persisted Website Studio manifest/page records and private media bytes; compute a deterministic SHA-256 digest. Supabase loading and release persistence remain pending.
-4. [ ] Persist a prepared immutable release and queued deployment record before contacting Cloudflare.
-5. [x] Add Cloudflare Workers.dev release-marker lookup and HTTPS verification helpers. They are not wired into the production route yet.
-6. [ ] On any failure, persist a sanitized error and leave the previous deployment untouched or perform a verified rollback.
+4. [x] Persist a prepared immutable release and queued deployment record atomically before contacting Cloudflare, with per-site idempotency and one-active-deployment enforcement.
+5. [x] Deploy to the AVIO Workers.dev preview endpoint and verify the release marker over HTTPS.
+6. [x] On failure, persist sanitized status and either restore the last ledger-verified version or remove a Worker created by the failed first publish. Existing untracked Workers are never deleted.
 7. [x] Add database safeguards for request idempotency and one in-flight deployment per site. The additive migration is proposed in this PR and has not been applied to production.
-8. [ ] Implement rollback from a previously verified deployment version and record the rollback as a new deployment event.
-9. [ ] Complete mocked orchestration tests for missing credentials, invalid manifests, missing media, provider timeouts, concurrent requests, failed verification and rollback. Snapshot validation, missing-media, asset integrity and deterministic digest tests are now included.
+8. [x] Implement rollback from a previously verified deployment version and record the rollback as a new deployment event.
+9. [x] Add mocked orchestration tests for disabled publishing, invalid idempotency keys, successful preview publishing, duplicate requests, failed verification, first-deployment cleanup and ledger-verified rollback. Snapshot validation, missing-media, asset integrity and deterministic digest tests are also included.
 10. [ ] Run the full CI suite and a preview-only provider test before any production activation.
 
 ## Rollback and operational safety
@@ -51,7 +51,7 @@ No customer DNS records or custom domains are changed by this initial publishing
 
 ## Current state
 
-The current production endpoint returns `PUBLISHING_STAGE_3_PENDING`. The presence of provider adapters and database tables does not mean that publishing, rollback, domain verification or SSL provisioning is active.
+The publish route is now wired to the preview orchestrator but returns `503 PREVIEW_PUBLISHING_DISABLED` unless `WEBSITE_STUDIO_PREVIEW_PUBLISHING=true` is explicitly set. The feature flag is currently unset/false. The migration is proposed in this PR only and has not been applied to production. No provider credentials were added and no provider operation has been run. Production domains, custom-domain verification and SSL provisioning remain out of scope.
 
 
 ## Preview orchestration implementation status
