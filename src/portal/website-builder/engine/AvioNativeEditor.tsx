@@ -1322,8 +1322,8 @@ export function AvioNativeEditor({
                       setNewPageTitle('');
                     })();
                   }}>
-                    <input value={newPageTitle} onChange={(event) => setNewPageTitle(event.target.value)} placeholder="New page name" aria-label="New page name" maxLength={80} />
-                    <button type="submit" disabled={saving || !newPageTitle.trim()}>＋</button>
+                    <label className="avio-native-page-create__field"><span>Page name</span><input value={newPageTitle} onChange={(event) => setNewPageTitle(event.target.value)} placeholder="e.g. About us" aria-label="New page name" maxLength={80} /></label>
+                    <button type="submit" disabled={saving || !newPageTitle.trim()}>Create page</button>
                   </form>
                 )}
                 <div className="avio-native-page-list">
@@ -1422,7 +1422,7 @@ export function AvioNativeEditor({
                   {AVIO_PAGE_LAYOUTS.map((layout) => (
                     <article key={layout.id} className="avio-native-page-layout-card">
                       <div className="avio-native-template-card__copy"><strong>{layout.name}</strong><p>{layout.description}</p><small>{layout.sections.length} editable sections</small></div>
-                      <button type="button" disabled={saving} onClick={() => applyPageLayout(layout.id)}>Use layout</button>
+                      <button type="button" disabled={saving || Boolean(globalPartEditingKind)} onClick={() => applyPageLayout(layout.id)}>Use layout</button>
                     </article>
                   ))}
                 </section>
@@ -1436,7 +1436,7 @@ export function AvioNativeEditor({
                       <div className="avio-native-template-card__copy"><strong>{starter.name}</strong><p>{starter.description}</p></div>
                       <button
                         type="button"
-                        disabled={!onApplySiteStarter || saving || externalDirty}
+                        disabled={!siteManifestEnabled || !onApplySiteStarter || saving || externalDirty}
                         title={!onApplySiteStarter ? 'Site starter actions are unavailable.' : saving ? 'Wait for the current save to finish.' : externalDirty ? 'Save your current changes before applying a site starter.' : undefined}
                         onClick={() => void onApplySiteStarter?.(starter.id)}
                       >Build site</button>
