@@ -7,6 +7,7 @@ import {
 const accountId = 'a8eacd2c2de2a535a64488bbc08a80b4';
 const versionOne = '123e4567-e89b-42d3-a456-426614174000';
 const versionTwo = '223e4567-e89b-42d3-a456-426614174001';
+const previewToken = 'p'.repeat(43);
 const calls: Array<{ method: string; path: string; authorization?: string }> = [];
 const versions: Array<{ id: string; number: number }> = [];
 const deployments: Array<{ id: string; created_on: string; versions: Array<{ version_id: string; percentage: number }> }> = [];
@@ -113,6 +114,7 @@ const first = await publisher.deploy({
   workerName,
   releaseId: 'release-001',
   commitSha: 'a'.repeat(40),
+  previewToken,
   files,
 });
 
@@ -121,6 +123,7 @@ assert.equal(first.releaseId, 'release-001');
 assert.equal(first.versionId, versionOne);
 assert.equal(first.deploymentId, 'deployment-1');
 assert.equal(first.previousVersionId, undefined);
+assert.equal(first.createdWorker, true);
 assert.equal(first.uploadedFileCount, 4, 'The release marker must be included in every deployment.');
 assert.ok(first.totalBytes > 0);
 assert.ok(uploadedManifest);
@@ -130,19 +133,27 @@ assert.ok(uploadedManifest['/_avio/release.json']);
 assert.equal(uploadedFields.length, 4);
 assert.ok(calls.some((call) => call.path.endsWith('/workers/assets/upload?base64=true') && call.authorization === 'Bearer upload-session-jwt'));
 assert.equal(metadataUploads[0].main_module, 'worker.js');
-assert.deepEqual(metadataUploads[0].bindings, [{ name: 'ASSETS', type: 'assets' }]);
+assert.deepEqual(metadataUploads[0].bindings, [
+  { name: 'ASSETS', type: 'assets' },
+  { name: 'AVIO_PREVIEW_TOKEN', type: 'secret_text', text: previewToken },
+]);
 assert.equal(metadataUploads[0].assets.jwt, 'completed-assets-jwt');
 assert.equal(metadataUploads[0].assets.config.html_handling, 'auto-trailing-slash');
 assert.equal(metadataUploads[0].assets.config.not_found_handling, '404-page');
+assert.equal(metadataUploads[0].assets.config.run_worker_first, true);
+assert.match(metadataUploads[0].bindings[1].text, /^[A-Za-z0-9_-]{43}$/);
 assert.equal(metadataUploads[0].annotations['workers/commit_sha'], 'a'.repeat(40));
 assert.deepEqual(deployments[0].versions, [{ version_id: versionOne, percentage: 100 }]);
 
 const second = await publisher.deploy({
   workerName,
   releaseId: 'release-002',
+  previewToken: 'q'.repeat(43),
   files,
 });
 assert.equal(second.versionId, versionTwo);
+assert.equal(second.createdWorker, false);
+assert.equal(metadataUploads[1].bindings[1].text, 'q'.repeat(43));
 assert.equal(second.previousVersionId, versionOne);
 assert.equal(second.deploymentId, 'deployment-2');
 assert.equal(scriptUploadMethods.join(','), 'PUT,POST', 'Only the first release creates the Worker; later releases upload an undeployed version.');
@@ -163,12 +174,16 @@ assert.equal(rollback.deploymentId, 'deployment-3');
 assert.deepEqual(deployments[0].versions, [{ version_id: versionOne, percentage: 100 }]);
 
 await assert.rejects(
-  () => publisher.deploy({ workerName, files: { '../escape.html': 'bad' } }),
+  () => publisher.deploy({ workerName, previewToken, files: { '../escape.html': 'bad' } }),
   /unsafe file path/,
 );
 await assert.rejects(
-  () => publisher.deploy({ workerName, files: { 'index.html': 'missing 404' } }),
+  () => publisher.deploy({ workerName, previewToken, files: { 'index.html': 'missing 404' } }),
   /index.html and 404.html/,
+);
+await assert.rejects(
+  () => publisher.deploy({ workerName, previewToken: 'bad', files }),
+  /Preview access token is invalid/,
 );
 await assert.rejects(
   () => publisher.rollback(workerName, 'not-a-version'),
