@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const baseline = fs.readFileSync('supabase/migrations/0006_rls_and_security.sql', 'utf8');
-const hardening = fs.readFileSync('supabase/migrations/20261223090000_restrict_project_deliverable_client_updates.sql', 'utf8');
+const hardening = fs.readFileSync('supabase/migrations/20261223074641_restrict_project_deliverable_client_updates.sql', 'utf8');
 const routes = fs.readFileSync('server/portalRoutes.ts', 'utf8');
 const service = fs.readFileSync('server/supabasePortalService.ts', 'utf8');
 
