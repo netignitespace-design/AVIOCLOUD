@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { usePortalAuth } from '../context/PortalAuthContext';
+import { calculateAffiliatePayoutPreview } from '../../shared/affiliatePayoutMath.js';
 import { useRouter } from '../router/RouterContext';
 import { supabase, isClientSupabaseConfigured } from '../lib/supabase';
 import { RecordFollowupsPanel } from './components/RecordFollowupsPanel';
@@ -814,8 +815,13 @@ export function AdminAffiliates() {
     .filter((c) => selectedCommissionIds.includes(c.id))
     .reduce((sum, c) => sum + c.commissionAmountCents, 0);
   const pendingClawbackCents = Math.max(0, Number(selectedAffiliateForPayout?.pendingClawbackCents || 0));
-  const netSelectedPayoutCents = totalSelectedPayoutCents - pendingClawbackCents;
-  const netPayoutMeetsMinimum = netSelectedPayoutCents >= settings.minPayoutThresholdCents;
+  const payoutPreview = calculateAffiliatePayoutPreview(
+    totalSelectedPayoutCents,
+    pendingClawbackCents,
+    settings.minPayoutThresholdCents,
+  );
+  const netSelectedPayoutCents = payoutPreview.netPayoutCents;
+  const netPayoutMeetsMinimum = payoutPreview.meetsMinimum;
 
   const handleToggleSelectAllCommissions = () => {
     if (selectedCommissionIds.length === eligibleCommissionsForSelectedAffiliate.length) {
