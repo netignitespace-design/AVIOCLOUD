@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useRouter } from '../../router/RouterContext';
 import { Badge, Button, Card } from '../../components/portal-ui';
+import { PortalDomainManager } from './PortalDomainManager';
 import {
-  ArrowRight, Globe, Layers3, Search, Server, ShieldCheck, WandSparkles,
+  ArrowRight, Globe, Layers3, Server, ShieldCheck, WandSparkles,
   GitBranch, Cloud, Clock3, CircleCheck,
 } from 'lucide-react';
 
@@ -11,18 +12,6 @@ type PlatformTab = 'overview' | 'domains' | 'builder' | 'hosting';
 export function PortalWebsitePlatformBeta() {
   const { navigate } = useRouter();
   const [tab, setTab] = useState<PlatformTab>('overview');
-  const [domain, setDomain] = useState('');
-  const [lookupNotice, setLookupNotice] = useState('');
-
-  const submitDomainSearch = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setLookupNotice(
-      domain.trim()
-        ? 'Domain availability is not connected yet. No registrar request has been sent and no domain has been reserved.'
-        : 'Enter a domain name to continue.'
-    );
-  };
-
   const tabs: Array<{ id: PlatformTab; label: string }> = [
     { id: 'overview', label: 'Overview' },
     { id: 'builder', label: 'Website builder' },
@@ -123,27 +112,7 @@ export function PortalWebsitePlatformBeta() {
         </div>
       )}
 
-      {tab === 'domains' && (
-        <div className="grid grid-cols-1 xl:grid-cols-[1.3fr_0.7fr] gap-4">
-          <Card padding="lg" className="flex flex-col gap-5">
-            <div className="flex flex-col gap-1"><Badge tone="info" size="sm">PLANNED</Badge><h3 className="text-lg font-semibold text-[var(--portal-text)] mt-2">Find a domain for your business</h3><p className="text-sm text-[var(--portal-text-secondary)]">Search, compare registration and renewal pricing, then place an order through AVIO CLOUD.</p></div>
-            <form onSubmit={submitDomainSearch} className="flex flex-col sm:flex-row gap-2">
-              <label className="sr-only" htmlFor="beta-domain-search">Domain name</label>
-              <input id="beta-domain-search" value={domain} onChange={(event) => { setDomain(event.target.value); setLookupNotice(''); }} placeholder="yourbusiness.co.za" className="min-w-0 flex-1 h-11 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3 text-sm text-[var(--portal-text)] outline-none focus:border-[var(--portal-accent)]" />
-              <Button type="submit" variant="primary" size="md" leftIcon={<Search className="w-4 h-4" />}>Check domain</Button>
-            </form>
-            {lookupNotice && <div role="status" className="rounded-xl border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] px-4 py-3 text-xs leading-relaxed text-[var(--portal-text-secondary)]">{lookupNotice}</div>}
-            <div className="rounded-xl border border-dashed border-[var(--portal-border-strong)] p-5 flex flex-col items-center text-center gap-2"><Globe className="w-6 h-6 text-[var(--portal-text-muted)]" /><p className="text-sm font-semibold text-[var(--portal-text)]">Your domains will appear here</p><p className="max-w-md text-xs text-[var(--portal-text-secondary)]">Registered domains, renewal dates and connection status will be shown here when the registrar integration is active.</p></div>
-          </Card>
-          <Card padding="lg" className="flex flex-col gap-3">
-            <h3 className="text-sm font-semibold text-[var(--portal-text)]">Domain ownership</h3>
-            <div className="flex gap-3"><ShieldCheck className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" /><p className="text-xs leading-relaxed text-[var(--portal-text-secondary)]">Domains are registered with the client's legal registrant details. AVIO manages the service; ownership remains with the client.</p></div>
-            <div className="flex gap-3"><ShieldCheck className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" /><p className="text-xs leading-relaxed text-[var(--portal-text-secondary)]">Registration, renewal and hosting prices are presented separately before an order is confirmed.</p></div>
-            <div className="flex gap-3"><ShieldCheck className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" /><p className="text-xs leading-relaxed text-[var(--portal-text-secondary)]">A paid invoice is not proof of registration. The registrar must confirm the domain before it is marked active.</p></div>
-            <div className="mt-auto pt-3 border-t border-[var(--portal-border)] text-[11px] text-[var(--portal-text-muted)]">HostAfrica reseller integration planned. No availability lookup or order is sent from this preview.</div>
-          </Card>
-        </div>
-      )}
+      {tab === 'domains' && <PortalDomainManager />}
 
       {tab === 'hosting' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
