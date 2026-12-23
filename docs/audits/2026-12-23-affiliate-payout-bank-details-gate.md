@@ -44,3 +44,7 @@ A second review found that the admin runner displayed the gross selected commiss
 - Added five unit cases for normal offset, fully offset, negative balance, minimum threshold and invalid cent values.
 
 This is a display and preflight guard; the atomic database function remains the final settlement authority.
+
+## CI regression fixture correction
+
+The first CI attempt correctly exposed an existing financial-integrity test mock that did not model an affiliate's encrypted banking details. The mock now supplies a valid encrypted test account, so the new fail-closed precondition is exercised without weakening the production guard. This test fixture uses a synthetic account value only; no production account data is read or written.
