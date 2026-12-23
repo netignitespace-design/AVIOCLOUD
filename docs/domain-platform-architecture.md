@@ -154,3 +154,13 @@ These limits affect capacity planning, domain connection UX and the registrar/DN
 
 
 **Reseller funding and payment implication:** HOSTAFRICA states that reseller purchases are charged from a pre-funded reseller account balance, and the reseller sets its own retail prices. This means customer Paystack payment and registrar registration are two separate financial operations. Before enabling purchases, AVIO needs a reseller-credit ledger and low-balance control, an idempotent order saga, and a defined refund/reconciliation path if customer payment succeeds but the registrar rejects or cannot complete the registration. Never treat a successful Paystack payment as proof that the domain was registered. Source: https://hostafrica.co.za/reseller-program/domain-reseller/.
+
+
+### Worker custom-domain binding and DNS safeguards
+
+- Use Cloudflare Workers **Custom Domains** for hostnames whose active DNS zone is on Cloudflare. The domain must have an active Cloudflare zone and an existing Worker; Cloudflare creates the required DNS record and provisions the TLS certificate automatically. Do not pre-create a competing CNAME for the same hostname.
+- A hostname with an existing CNAME cannot be attached as a Worker Custom Domain until the conflict is resolved. Show the conflicting record and require the client to review it; never delete it automatically.
+- Reassigning a hostname already attached to another Worker requires Cloudflare's `override_existing_origin: true`. Do not set this by default. Require an explicit, audited admin action after verifying the existing binding and intended site.
+- Cloudflare issues a certificate for the exact hostname, which may appear in public Certificate Transparency logs. Explain this before activation.
+- For DNS records, use the Cloudflare DNS Records API for list/create/update/delete. Enforce record-type conflicts (A/AAAA cannot coexist with CNAME at the same name; NS cannot coexist with other types), normalize internationalized names to Punycode, and show a before/after confirmation for destructive edits.
+- Source: https://developers.cloudflare.com/workers/configuration/routing/custom-domains/ and https://developers.cloudflare.com/api/dns/records/methods/create/.
