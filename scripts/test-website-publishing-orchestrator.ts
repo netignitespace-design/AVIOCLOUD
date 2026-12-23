@@ -6,6 +6,8 @@ import { publishWebsitePreview, WebsitePublishingError, type WebsitePreviewProvi
 
 const migration = readFileSync(new URL('../supabase/migrations/20261223090000_website_publishing_orchestration_safeguards.sql', import.meta.url), 'utf8');
 assert.match(migration, /get_website_publishing_source_snapshot/, 'The source rows must be loaded through a single consistent database snapshot.');
+assert.match(migration, /complete_website_release_deployment/, 'Verified release and deployment state must finalize atomically.');
+assert.match(migration, /fail_website_release_deployment/, 'Failure and rollback state must persist atomically.');
 assert.match(migration, /revoke all on function public\.get_website_publishing_source_snapshot\(uuid\) from public, anon, authenticated/i, 'The source snapshot RPC must not be browser-callable.');
 assert.match(migration, /grant execute on function public\.get_website_publishing_source_snapshot\(uuid\) to service_role/i, 'Only the service role may load private website source snapshots.');
 assert.match(migration, /for update/i, 'The reservation RPC must lock the site row.');
@@ -89,6 +91,9 @@ class FakeSupabase {
     this.rpcCalls.push({ name, args });
     if (name === 'get_website_publishing_source_snapshot') {
       return Promise.resolve({ data: { site, pages: [page], assets: [] }, error: null });
+    }
+    if (name === 'complete_website_release_deployment' || name === 'fail_website_release_deployment') {
+      return Promise.resolve({ data: null, error: null });
     }
     return Promise.resolve({ data: this.reservation, error: null });
   }
@@ -176,8 +181,8 @@ assert.match(success.previewUrl || '', /^https:\/\/avio-preview\.workers\.dev\/\
 assert.deepEqual(successAdapters.calls, ['ensure-repository', 'commit-export', 'deploy', 'subdomain', 'verify:' + releaseId]);
 assert.ok(successDb.uploads.some((path) => path.endsWith('/index.html')));
 assert.ok(successDb.updates.some((row) => row.table === 'website_deployments' && row.payload.status === 'building'));
-assert.ok(successDb.updates.some((row) => row.table === 'website_deployments' && row.payload.status === 'ready'));
-assert.ok(successDb.updates.some((row) => row.table === 'website_releases' && row.payload.status === 'published'));
+assert.ok(successDb.rpcCalls.some((call) => call.name === 'complete_website_release_deployment'));
+assert.equal(successDb.rpcCalls.find((call) => call.name === 'complete_website_release_deployment')?.args.p_preview_url, success.previewUrl);
 assert.equal(successDb.upserts.length, 1);
 
 const duplicateDb = new FakeSupabase();
@@ -227,9 +232,9 @@ await assert.rejects(
   (error: unknown) => error instanceof WebsitePublishingError && error.code === 'CLOUDFLARE_PUBLISH_FAILED',
 );
 assert.ok(failedAdapters.calls.includes('delete-worker'));
-assert.ok(failedDb.updates.some((row) => row.table === 'website_deployments' && row.payload.status === 'failed'));
-assert.ok(failedDb.updates.some((row) => row.table === 'website_deployments' && row.payload.provider_version_id === '823e4567-e89b-42d3-a456-426614174007'));
-assert.ok(failedDb.updates.some((row) => row.table === 'website_releases' && row.payload.status === 'failed'));
+const failedStateCall = failedDb.rpcCalls.find((call) => call.name === 'fail_website_release_deployment');
+assert.equal(failedStateCall?.args.p_status, 'failed');
+assert.equal(failedStateCall?.args.p_provider_version_id, '823e4567-e89b-42d3-a456-426614174007');
 
 const rollbackDb = new FakeSupabase();
 rollbackDb.previousDeployment = {
@@ -251,6 +256,6 @@ await assert.rejects(
 assert.ok(rollbackAdapters.calls.includes('rollback:923e4567-e89b-42d3-a456-426614174008'));
 assert.ok(rollbackAdapters.calls.includes('verify:' + previousReleaseId));
 assert.ok(rollbackDb.inserts.some((row) => row.table === 'website_deployments' && row.payload.release_id === previousReleaseId && row.payload.preview_url === rollbackDb.previousDeployment.preview_url));
-assert.ok(rollbackDb.updates.some((row) => row.table === 'website_deployments' && row.payload.status === 'rolled_back'));
+assert.equal(rollbackDb.rpcCalls.find((call) => call.name === 'fail_website_release_deployment')?.args.p_status, 'rolled_back');
 
 console.log('Website preview publishing orchestration, idempotency, disabled guard and rollback tests passed.');
