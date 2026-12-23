@@ -9,6 +9,7 @@ export type CloudflareStaticDeploymentInput = {
   commitSha?: string;
   previewToken: string;
   previousVersionId?: string;
+  previousDeploymentId?: string;
   files: Record<string, CloudflareStaticFile>;
 };
 
@@ -193,15 +194,16 @@ export class CloudflareStaticAssetsPublisher {
     const previousVersions = await this.listVersions(input.workerName);
     const previousIds = new Set(previousVersions.map((version) => version.id));
     const previousDeployments = await this.listDeployments(input.workerName);
-    const activeProviderVersionId = previousDeployments[0]?.versions.find((version) => version.percentage === 100)?.version_id
-      || previousDeployments[0]?.versions[0]?.version_id;
-    if (workerExists && !input.previousVersionId) {
+    const activeDeployment = previousDeployments[0];
+    const fullyActiveVersions = activeDeployment?.versions.filter((version) => version.percentage === 100) || [];
+    const activeProviderVersionId = fullyActiveVersions.length === 1 ? fullyActiveVersions[0].version_id : undefined;
+    if (workerExists && (!input.previousVersionId || !input.previousDeploymentId)) {
       throw new Error('Cloudflare Worker already exists without a verified AVIO deployment ledger entry; refusing to overwrite it.');
     }
-    if (!workerExists && input.previousVersionId) {
+    if (!workerExists && (input.previousVersionId || input.previousDeploymentId)) {
       throw new Error('AVIO deployment ledger references a missing Cloudflare Worker; refusing to create a replacement.');
     }
-    if (input.previousVersionId && (!previousVersions.some((version) => version.id === input.previousVersionId) || activeProviderVersionId !== input.previousVersionId)) {
+    if (input.previousVersionId && (!previousVersions.some((version) => version.id === input.previousVersionId) || activeProviderVersionId !== input.previousVersionId || activeDeployment?.id !== input.previousDeploymentId)) {
       throw new Error('Cloudflare Worker does not match the last verified AVIO deployment; refusing to overwrite it.');
     }
     if (!workerExists && (previousVersions.length > 0 || previousDeployments.length > 0)) {
