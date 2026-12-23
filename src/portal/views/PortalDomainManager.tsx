@@ -2,9 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card } from '../../components/portal-ui';
 import { supabase } from '../../lib/supabase';
 import {
-  ArrowLeftRight, ArrowRight, CheckCircle2, Clock3, Cloud, ExternalLink,
+  ArrowLeftRight, ArrowRight, CheckCircle2, Clock3, Cloud,
   Globe, LockKeyhole, Plus, RefreshCw, Search, Server, ShieldCheck,
-  Trash2, UploadCloud,
+  UploadCloud,
 } from 'lucide-react';
 
 type DomainRecord = {
@@ -218,7 +218,7 @@ export function PortalDomainManager() {
               <p className="text-xs uppercase tracking-wide text-[var(--portal-text-muted)]">Domain setup</p>
               <h4 className="mt-1 text-base font-semibold text-[var(--portal-text)]">{action === 'buy' ? 'Find a domain' : action === 'connect' ? 'Connect an existing domain' : 'Transfer a domain'}</h4>
             </div>
-            <Button size="sm" variant="ghost" onClick={() => setAction(null)}>Close</Button>
+            <Button size="sm" variant="secondary" onClick={() => setAction(null)}>Close</Button>
           </div>
 
           {action === 'buy' && (
