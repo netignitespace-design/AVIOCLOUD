@@ -245,6 +245,7 @@ rollbackDb.previousDeployment = {
   provider_version_id: '923e4567-e89b-42d3-a456-426614174008',
   provider_deployment_id: 'old-deployment',
   preview_url: 'https://avio-preview.workers.dev/?__avio_preview=' + 'z'.repeat(43),
+  commit_sha: 'b'.repeat(40),
 };
 rollbackDb.previousRelease = { id: previousReleaseId, release_number: 4 };
 const rollbackAdapters = adapters({ failRelease: releaseId });
@@ -257,7 +258,7 @@ await assert.rejects(
 );
 assert.ok(rollbackAdapters.calls.includes('rollback:923e4567-e89b-42d3-a456-426614174008'));
 assert.ok(rollbackAdapters.calls.includes('verify:' + previousReleaseId));
-assert.ok(rollbackDb.inserts.some((row) => row.table === 'website_deployments' && row.payload.release_id === previousReleaseId && row.payload.preview_url === rollbackDb.previousDeployment.preview_url));
+assert.ok(rollbackDb.inserts.some((row) => row.table === 'website_deployments' && row.payload.release_id === previousReleaseId && row.payload.preview_url === rollbackDb.previousDeployment.preview_url && row.payload.commit_sha === rollbackDb.previousDeployment.commit_sha));
 assert.equal(rollbackDb.rpcCalls.find((call) => call.name === 'fail_website_release_deployment')?.args.p_status, 'rolled_back');
 
 console.log('Website preview publishing orchestration, idempotency, disabled guard and rollback tests passed.');
