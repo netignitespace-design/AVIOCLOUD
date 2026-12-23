@@ -386,15 +386,6 @@ export function AdminAffiliates() {
           fetchAffiliates();
         }
       )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'affiliate_commission_reversals' },
-        () => {
-          fetchOverview();
-          fetchCommissions();
-          fetchAffiliates();
-        }
-      )
       .subscribe();
 
     return () => {
@@ -1762,6 +1753,26 @@ export function AdminAffiliates() {
             <CardDescription className="mt-1 max-w-2xl">
               Select an approved affiliate partner to view their unpaid approved commissions. Confirm their South African EFT banking details, select line items to settle, enter the bank payment confirmation reference, and record the payout atomically.
             </CardDescription>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] px-3 py-2">
+            <p className="text-[11px] text-[var(--portal-text-secondary)]">
+              Refresh before arranging an EFT so the net amount includes the latest commission reversals and clawbacks.
+            </p>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={isLoadingPartners || isLoadingCommissions}
+              isLoading={isLoadingPartners || isLoadingCommissions}
+              onClick={() => {
+                void fetchOverview();
+                void fetchAffiliates();
+                void fetchCommissions();
+              }}
+              leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+            >
+              Refresh payout data
+            </Button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
