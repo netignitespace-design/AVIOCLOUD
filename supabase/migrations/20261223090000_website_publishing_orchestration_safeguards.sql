@@ -302,7 +302,7 @@ security invoker
 set search_path = public, pg_temp
 as $fail$
 begin
-  if p_status not in ('failed', 'rolled_back')
+  if p_status is null or p_status not in ('failed', 'rolled_back')
      or p_error_code is null or char_length(btrim(p_error_code)) not between 1 and 100
      or p_error_message is null or char_length(p_error_message) > 500 then
     raise exception 'invalid_website_deployment_failure_state' using errcode = '22023';
