@@ -83,3 +83,19 @@ The preview publish endpoint is rate-limited to five attempts per authenticated
 portal user per hour by default. Production uses the shared Supabase-backed
 rate-limit store; `RATE_LIMIT_WEBSITE_PUBLISH_MAX` can lower or raise the
 threshold without changing the database reservation guarantees.
+
+
+## Preview access protection
+
+Workers.dev previews are protected by a per-release 256-bit random bearer token
+stored as a Cloudflare `secret_text` binding. The first authorized preview
+request exchanges the token for an HttpOnly, Secure, SameSite cookie; the
+Worker requires that cookie for all site assets and pages. The non-sensitive
+`/_avio/release.json` marker remains public so AVIO can verify the active
+release. The asset binding runs the Worker first and authenticated responses
+are marked private/no-store to avoid shared-cache leakage.
+
+The bearer URL is stored only in the server-only `website_deployments.preview_url`
+field and returned to the authenticated site owner. Treat it like a password:
+do not log it or publish it. Each new release rotates the token; a rollback
+restores the previous release's preview URL and token.
