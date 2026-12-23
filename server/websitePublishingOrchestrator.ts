@@ -60,6 +60,7 @@ export type WebsitePreviewProviderAdapters = {
     versionId: string;
     deploymentId: string;
     previousVersionId?: string;
+    createdWorker: boolean;
     uploadedFileCount: number;
     totalBytes: number;
   }>;
@@ -457,7 +458,7 @@ export async function publishWebsitePreview(
           });
           if (rollbackRecord.error) throw new Error('Unable to record the verified rollback deployment.');
           rolledBack = true;
-        } else {
+        } else if (cloudflareDeployment.createdWorker) {
           await adapters.deleteWorker(workerName);
         }
       } catch {
