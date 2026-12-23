@@ -13,9 +13,13 @@ const profile = {
   email: 'domain-test@example.invalid',
   fullName: 'Domain Test User',
   businessName: 'Domain Test Company',
+  phone: '+27000000000',
   role: 'client',
   availableRoles: ['client'],
   portalAccess: { admin: false, client: true, affiliate: false },
+  avatarInitials: 'DT',
+  notificationsEnabled: { projectMilestones: true, supportReplies: true, invoices: true, maintenanceNotices: true },
+  createdAt: new Date().toISOString(),
 };
 
 function json(route: Route, status: number, payload: unknown) {
