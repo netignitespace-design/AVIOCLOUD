@@ -92,3 +92,17 @@ These checks establish object presence and selected policy/function settings. Th
 - No backup was run or re-enabled.
 - No secrets were copied out of Vercel.
 - No Vercel deployment, payment or customer email was initiated.
+
+
+---
+
+## Production ledger update — 2026-12-23
+
+The four targeted production migrations were applied using Supabase MCP. The MCP-generated versions are now the canonical local migration filenames:
+
+- `20261223074612_website_builder_native_extensions.sql`
+- `20261223074622_resources_cms.sql`
+- `20261223074632_website_enquiries.sql`
+- `20261223074641_restrict_project_deliverable_client_updates.sql`
+
+The corresponding original timestamp filenames have been removed from the active migration directory. Do not run these migrations again. Do not use `supabase db push` while the historical `0001–0013` mismatch remains unresolved; do not use `migration repair` to paper over that mismatch.
