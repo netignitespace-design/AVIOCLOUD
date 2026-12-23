@@ -2,7 +2,7 @@
 
 ## Current release boundary
 
-The production publishing endpoint remains deliberately disabled (HTTP 501) until the server-side orchestration workflow is implemented, reviewed, and tested. The GitHub repository and Cloudflare Workers Static Assets adapters are not, by themselves, a complete publishing workflow.
+The publishing route is wired to the server-side preview orchestrator but remains disabled by default (HTTP 503) until the additive database migration, provider configuration and isolated preview validation are complete. The GitHub repository and Cloudflare Workers Static Assets adapters are not, by themselves, a complete publishing workflow.
 
 Do not enable customer publishing by adding credentials alone.
 
