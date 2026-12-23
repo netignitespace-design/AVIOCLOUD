@@ -478,61 +478,78 @@ export async function publishWebsitePreview(
       };
     }
     const safeError = sanitisedProviderError(error);
-    let rolledBack = false;
-    if (cloudflareDeployment) {
-      try {
-        const previousVersionId = previous?.provider_version_id;
-        if (previousVersionId) {
-          const rollback = await activeAdapters!.rollback(workerName, previousVersionId, 'AVIO automatic rollback after failed release verification');
-          if (!previous) throw new Error('Previous deployment ledger record is missing.');
-          const previousRelease = await supabase.from('website_releases')
-            .select('release_number')
-            .eq('id', previous.release_id)
-            .maybeSingle();
-          if (previousRelease.error || !previousRelease.data) throw new Error('Previous release ledger record is missing.');
-          const subdomain = await activeAdapters!.getWorkersDevSubdomain();
-          const verifiedPrevious = await activeAdapters!.verifyRelease(workerName, previous.release_id, subdomain);
-          const rollbackRecord = await supabase.from('website_deployments').insert({
-            site_id: input.siteId,
-            release_id: previous.release_id,
-            provider: 'cloudflare-workers',
-            provider_project_id: workerName,
-            provider_deployment_id: rollback.deploymentId,
-            provider_version_id: previousVersionId,
-            environment: 'preview',
-            status: 'ready',
-            preview_url: previous.preview_url,
-            commit_sha: previous.commit_sha,
-            created_by: input.actorId,
+    let rollbackVerified = false;
+    let rollbackRecorded = false;
+    if (cloudflareDeployment && activeAdapters) {
+      const previousVersionId = previous?.provider_version_id;
+      if (previousVersionId && previous) {
+        try {
+          const rollback = await activeAdapters.rollback(workerName, previousVersionId, 'AVIO automatic rollback after failed release verification');
+          const subdomain = await activeAdapters.getWorkersDevSubdomain();
+          await activeAdapters.verifyRelease(workerName, previous.release_id, subdomain);
+          rollbackVerified = true;
+          const rollbackRecord = await supabase.rpc('record_website_rollback', {
+            p_rollback_deployment_id: randomUUID(),
+            p_failed_deployment_id: reservation.deployment_id,
+            p_failed_release_id: reservation.release_id,
+            p_site_id: input.siteId,
+            p_previous_release_id: previous.release_id,
+            p_provider_project_id: workerName,
+            p_rollback_provider_deployment_id: rollback.deploymentId,
+            p_previous_provider_version_id: previousVersionId,
+            p_previous_preview_url: previous.preview_url,
+            p_previous_commit_sha: previous.commit_sha,
+            p_failed_provider_deployment_id: cloudflareDeployment.deploymentId || null,
+            p_failed_provider_version_id: cloudflareDeployment.versionId || null,
+            p_actor_id: input.actorId,
           });
-          if (rollbackRecord.error) throw new Error('Unable to record the verified rollback deployment.');
-          rolledBack = true;
-        } else if (cloudflareDeployment.createdWorker) {
-          await activeAdapters!.deleteWorker(workerName);
+          if (rollbackRecord.error) throw new Error('Unable to atomically record the verified rollback.');
+          rollbackRecorded = true;
+        } catch {
+          // The provider rollback may have succeeded even if its audit RPC failed.
+          // Keep that distinction so the response never claims a failed rollback.
         }
-      } catch {
-        // Do not leak provider diagnostics or claim rollback succeeded.
-        rolledBack = false;
+      } else if (cloudflareDeployment.createdWorker) {
+        try { await activeAdapters.deleteWorker(workerName); } catch {
+          // A failed first publish is still marked failed; no public preview URL is returned.
+        }
       }
     }
 
-    await markDeploymentFailed(supabase, {
-      deploymentId: reservation.deployment_id,
-      releaseId: reservation.release_id,
-      status: rolledBack ? 'rolled_back' : 'failed',
-      errorCode: rolledBack ? 'PREVIEW_ROLLED_BACK' : safeError.code,
-      errorMessage: rolledBack
-        ? 'The new preview failed verification. The last verified preview was restored.'
-        : safeError.message,
-      providerDeploymentId: cloudflareDeployment?.deploymentId || null,
-      providerVersionId: cloudflareDeployment?.versionId || null,
-    });
+    if (rollbackVerified && !rollbackRecorded) {
+      await markDeploymentFailed(supabase, {
+        deploymentId: reservation.deployment_id,
+        releaseId: reservation.release_id,
+        status: 'rolled_back',
+        errorCode: 'ROLLBACK_AUDIT_RECORD_FAILED',
+        errorMessage: 'The previous preview was restored, but the rollback history could not be saved. Admin review is required.',
+        providerDeploymentId: cloudflareDeployment?.deploymentId || null,
+        providerVersionId: cloudflareDeployment?.versionId || null,
+      });
+      throw new WebsitePublishingError(
+        502,
+        'PREVIEW_RESTORED_AUDIT_PENDING',
+        'The previous preview was restored, but its rollback history could not be saved. Admin review is required.',
+      );
+    }
+
+    if (!rollbackRecorded) {
+      await markDeploymentFailed(supabase, {
+        deploymentId: reservation.deployment_id,
+        releaseId: reservation.release_id,
+        status: 'failed',
+        errorCode: safeError.code,
+        errorMessage: safeError.message,
+        providerDeploymentId: cloudflareDeployment?.deploymentId || null,
+        providerVersionId: cloudflareDeployment?.versionId || null,
+      });
+      throw new WebsitePublishingError(502, safeError.code, safeError.message);
+    }
+
     throw new WebsitePublishingError(
       502,
-      rolledBack ? 'PREVIEW_ROLLED_BACK' : safeError.code,
-      rolledBack
-        ? 'The new preview could not be verified. The previous verified preview has been restored.'
-        : safeError.message,
+      'PREVIEW_ROLLED_BACK',
+      'The new preview could not be verified. The previous verified preview has been restored.',
     );
   }
 }
