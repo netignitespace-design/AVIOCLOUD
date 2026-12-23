@@ -196,6 +196,25 @@ assert.equal(duplicate.status, 'ready');
 assert.deepEqual(duplicateAdapters.calls, []);
 assert.equal(duplicateDb.uploads.length, 0);
 
+const finalDuplicateDb = new FakeSupabase();
+finalDuplicateDb.reservation = [{
+  release_id: releaseId,
+  deployment_id: deploymentId,
+  release_number: 1,
+  created: false,
+  deployment_status: 'failed',
+}];
+const finalDuplicateAdapters = adapters();
+await assert.rejects(
+  () => publishWebsitePreview(finalDuplicateDb, {
+    siteId, actorId, idempotencyKey: key, env: enabledEnv,
+    adapters: finalDuplicateAdapters, installationId: 123, repositoryOwner: 'avio',
+  }),
+  (error: unknown) => error instanceof WebsitePublishingError && error.code === 'IDEMPOTENT_PUBLISH_ATTEMPT_FINAL',
+);
+assert.deepEqual(finalDuplicateAdapters.calls, []);
+assert.equal(finalDuplicateDb.uploads.length, 0);
+
 const failedDb = new FakeSupabase();
 const failedAdapters = adapters({ failRelease: releaseId });
 await assert.rejects(
