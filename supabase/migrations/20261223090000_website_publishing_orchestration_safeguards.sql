@@ -183,7 +183,7 @@ begin
      and d.release_id = r.id
      and d.status = 'failed'
      and d.error_code = 'PUBLISH_STALE_TIMEOUT'
-     and r.status = 'prepared';
+     and r.status in ('prepared', 'published');
 
   select * into existing_row
     from public.website_deployments
