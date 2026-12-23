@@ -198,29 +198,33 @@ export function PortalWebsiteStudioNativeBeta() {
       setSaveMessage('Website is archived');
       return;
     }
-    const assetResult = await websiteBuilderRequest<{ assets: AvioAsset[] }>('/website-builder/sites/' + selectedSite.id + '/assets').catch(() => ({ assets: [] }));
-    if (workspaceLoadIdRef.current !== loadId) return;
-    setAssets(assetResult.assets || []);
-    const pagesResult = await websiteBuilderRequest<{ pages: PageRecord[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
-    if (workspaceLoadIdRef.current !== loadId) return;
-    const loadedPages = pagesResult.pages || [];
-    setPages(loadedPages);
-    let selectedPage = loadedPages.find((item) => item.is_homepage) ?? loadedPages[0] ?? null;
-    if (!selectedPage) {
-      const created = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/sites/' + selectedSite.id + '/pages', {
-        method: 'POST',
-        body: JSON.stringify({ title: 'Home', slug: 'home', data: EMPTY_LEGACY_PAGE }),
-      });
-      selectedPage = created.page;
+    try {
+      const assetResult = await websiteBuilderRequest<{ assets: AvioAsset[] }>('/website-builder/sites/' + selectedSite.id + '/assets').catch(() => ({ assets: [] }));
       if (workspaceLoadIdRef.current !== loadId) return;
-      setPages([created.page]);
-    } else {
-      const loaded = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + selectedPage.id);
+      setAssets(assetResult.assets || []);
+      const pagesResult = await websiteBuilderRequest<{ pages: PageRecord[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
       if (workspaceLoadIdRef.current !== loadId) return;
-      selectedPage = loaded.page;
+      const loadedPages = pagesResult.pages || [];
+      setPages(loadedPages);
+      let selectedPage = loadedPages.find((item) => item.is_homepage) ?? loadedPages[0] ?? null;
+      if (!selectedPage) {
+        const created = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/sites/' + selectedSite.id + '/pages', {
+          method: 'POST',
+          body: JSON.stringify({ title: 'Home', slug: 'home', data: EMPTY_LEGACY_PAGE }),
+        });
+        selectedPage = created.page;
+        if (workspaceLoadIdRef.current !== loadId) return;
+        setPages([created.page]);
+      } else {
+        const loaded = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + selectedPage.id);
+        if (workspaceLoadIdRef.current !== loadId) return;
+        selectedPage = loaded.page;
+      }
+      if (workspaceLoadIdRef.current !== loadId) return;
+      installPage(selectedPage, selectedSite);
+    } catch (error) {
+      if (workspaceLoadIdRef.current === loadId) throw error;
     }
-    if (workspaceLoadIdRef.current !== loadId) return;
-    installPage(selectedPage, selectedSite);
   }, [installPage]);
 
   const [selectedSiteId, setSelectedSiteId] = React.useState('');
