@@ -8,7 +8,8 @@ const migration = readFileSync(new URL('../supabase/migrations/20261223090000_we
 assert.match(migration, /get_website_publishing_source_snapshot/, 'The source rows must be loaded through a single consistent database snapshot.');
 assert.match(migration, /^begin;/i, 'The additive migration must be transactional.');
 assert.match(migration, /commit;\s*$/i, 'The additive migration must close its transaction.');
-for (const delimiter of [$snapshot$, $reserve$, $complete$, $fail$, $rollback$]) {
+const dollar = String.fromCharCode(36);
+for (const delimiter of [dollar + 'snapshot' + dollar, dollar + 'reserve' + dollar, dollar + 'complete' + dollar, dollar + 'fail' + dollar, dollar + 'rollback' + dollar]) {
   assert.equal(migration.split(delimiter).length - 1, 2, 'SQL function delimiter must be balanced: ' + delimiter);
 }
 assert.match(migration, /complete_website_release_deployment/, 'Verified release and deployment state must finalize atomically.');
