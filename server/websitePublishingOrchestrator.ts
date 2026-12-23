@@ -191,11 +191,15 @@ async function loadPreviousReadyDeployment(supabase: any, siteId: string, worker
   return { ...result.data, release: release.data };
 }
 
-async function createDefaultProviderAdapters(env: NodeJS.ProcessEnv): Promise<{
-  adapters: WebsitePreviewProviderAdapters;
+type WebsitePreviewProviderConfiguration = {
+  githubConfig: ReturnType<typeof readGitHubAppConfiguration>;
+  repositoryConfig: ReturnType<typeof readGitHubRepositoryOwnerConfiguration>;
+  accountId: string;
+  apiToken: string;
   installationId: number;
-  owner: string;
-}> {
+};
+
+function readDefaultProviderConfiguration(env: NodeJS.ProcessEnv): WebsitePreviewProviderConfiguration {
   const githubConfig = readGitHubAppConfiguration(env);
   const repositoryConfig = readGitHubRepositoryOwnerConfiguration(env);
   const accountId = String(env.CLOUDFLARE_ACCOUNT_ID || '').trim();
@@ -207,24 +211,27 @@ async function createDefaultProviderAdapters(env: NodeJS.ProcessEnv): Promise<{
   if (!Number.isSafeInteger(installationId) || installationId <= 0) {
     throw new WebsitePublishingError(503, 'PUBLISHING_PROVIDER_CONFIGURATION_MISSING', 'The GitHub App installation ID is invalid.');
   }
-  const installationToken = await createGitHubInstallationToken(githubConfig);
+  return { githubConfig, repositoryConfig, accountId, apiToken, installationId };
+}
+
+async function createDefaultProviderAdapters(config: WebsitePreviewProviderConfiguration): Promise<WebsitePreviewProviderAdapters> {
+  const installationToken = await createGitHubInstallationToken(config.githubConfig);
   const github = new GitHubWebsiteRepository({
-    ...repositoryConfig,
+    ...config.repositoryConfig,
     installationToken: installationToken.token,
   });
-  const cloudflare = new CloudflareStaticAssetsPublisher({ accountId, apiToken });
+  const cloudflare = new CloudflareStaticAssetsPublisher({
+    accountId: config.accountId,
+    apiToken: config.apiToken,
+  });
   return {
-    installationId,
-    owner: repositoryConfig.owner,
-    adapters: {
-      ensureRepository: (name) => github.ensurePrivateRepository(name),
-      commitExport: (input) => github.commitExport(input),
-      deploy: (input) => cloudflare.deploy(input),
-      getWorkersDevSubdomain: () => cloudflare.getWorkersDevSubdomain(),
-      verifyRelease: (workerName, releaseId, subdomain) => cloudflare.verifyRelease(workerName, releaseId, subdomain),
-      rollback: (workerName, versionId, message) => cloudflare.rollback(workerName, versionId, message),
-      deleteWorker: (workerName) => cloudflare.deleteWorker(workerName),
-    },
+    ensureRepository: (name) => github.ensurePrivateRepository(name),
+    commitExport: (input) => github.commitExport(input),
+    deploy: (input) => cloudflare.deploy(input),
+    getWorkersDevSubdomain: () => cloudflare.getWorkersDevSubdomain(),
+    verifyRelease: (workerName, releaseId, subdomain) => cloudflare.verifyRelease(workerName, releaseId, subdomain),
+    rollback: (workerName, versionId, message) => cloudflare.rollback(workerName, versionId, message),
+    deleteWorker: (workerName) => cloudflare.deleteWorker(workerName),
   };
 }
 
@@ -296,22 +303,21 @@ export async function publishWebsitePreview(
 
   const workerName = getAvioCloudflareWorkerName(input.siteId);
   const repositoryName = getAvioGitHubRepositoryName(input.siteId);
-  let providerSetup: Awaited<ReturnType<typeof createDefaultProviderAdapters>> | null = null;
-  let adapters = input.adapters;
+  let activeAdapters = input.adapters;
   let installationId = input.installationId;
   let repositoryOwner = input.repositoryOwner;
-  if (!adapters) {
+  let providerConfiguration: WebsitePreviewProviderConfiguration | null = null;
+  if (!activeAdapters) {
     try {
-      providerSetup = await createDefaultProviderAdapters(env);
-      adapters = providerSetup.adapters;
-      installationId = providerSetup.installationId;
-      repositoryOwner = providerSetup.owner;
+      providerConfiguration = readDefaultProviderConfiguration(env);
+      installationId = providerConfiguration.installationId;
+      repositoryOwner = providerConfiguration.repositoryConfig.owner;
     } catch (error) {
       if (error instanceof WebsitePublishingError) throw error;
-      throw new WebsitePublishingError(503, 'PUBLISHING_PROVIDER_CONFIGURATION_MISSING', 'The preview publishing providers could not be initialised.');
+      throw new WebsitePublishingError(503, 'PUBLISHING_PROVIDER_CONFIGURATION_MISSING', 'The preview publishing providers are not configured correctly.');
     }
   }
-  if (!adapters || !repositoryOwner || !Number.isSafeInteger(installationId)) {
+  if ((!activeAdapters && !providerConfiguration) || !repositoryOwner || !Number.isSafeInteger(installationId)) {
     throw new WebsitePublishingError(503, 'PUBLISHING_PROVIDER_CONFIGURATION_MISSING', 'The preview publishing providers are not configured correctly.');
   }
 
@@ -371,8 +377,12 @@ export async function publishWebsitePreview(
     };
   }
 
-  let cloudflareDeployment: Awaited<ReturnType<WebsitePreviewProviderAdapters['deploy']>> | null = null;
+  let cloudflareDeployment: (Awaited<ReturnType<WebsitePreviewProviderAdapters['deploy']>>) | null = null;
   try {
+    if (!activeAdapters && providerConfiguration) {
+      activeAdapters = await createDefaultProviderAdapters(providerConfiguration);
+    }
+    if (!activeAdapters) throw new Error('Preview provider adapters are unavailable.');
     await uploadImmutableReleaseFiles(supabase, artifactPrefix, snapshot.files);
     const building = await supabase.from('website_deployments').update({
       status: 'building',
@@ -380,11 +390,11 @@ export async function publishWebsitePreview(
     }).eq('id', reservation.deployment_id);
     if (building.error) throw new Error('Unable to advance the deployment to building.');
 
-    const repository = await adapters.ensureRepository(repositoryName);
+    const repository = await activeAdapters.ensureRepository(repositoryName);
     if (repository.private !== true || repository.archived || repository.full_name.split('/')[0].toLowerCase() !== repositoryOwner.toLowerCase()) {
       throw new Error('GitHub repository security verification failed.');
     }
-    const commit = await adapters.commitExport({
+    const commit = await activeAdapters.commitExport({
       repositoryName,
       releaseId: reservation.release_id,
       files: snapshot.files,
@@ -405,14 +415,14 @@ export async function publishWebsitePreview(
     }, { onConflict: 'site_id' });
     if (repositoryUpsert.error) throw new Error('Unable to persist the private source repository mapping.');
 
-    cloudflareDeployment = await adapters.deploy({
+    cloudflareDeployment = await activeAdapters.deploy({
       workerName,
       releaseId: reservation.release_id,
       commitSha: commit.commitSha,
       files: snapshot.files,
     });
-    const subdomain = await adapters.getWorkersDevSubdomain();
-    const verified = await adapters.verifyRelease(workerName, reservation.release_id, subdomain);
+    const subdomain = await activeAdapters.getWorkersDevSubdomain();
+    const verified = await activeAdapters.verifyRelease(workerName, reservation.release_id, subdomain);
 
     const completed = await supabase.from('website_deployments').update({
       status: 'ready',
@@ -461,15 +471,15 @@ export async function publishWebsitePreview(
       try {
         const previousVersionId = previous?.provider_version_id;
         if (previousVersionId) {
-          const rollback = await adapters.rollback(workerName, previousVersionId, 'AVIO automatic rollback after failed release verification');
+          const rollback = await activeAdapters!.rollback(workerName, previousVersionId, 'AVIO automatic rollback after failed release verification');
           if (!previous) throw new Error('Previous deployment ledger record is missing.');
           const previousRelease = await supabase.from('website_releases')
             .select('release_number')
             .eq('id', previous.release_id)
             .maybeSingle();
           if (previousRelease.error || !previousRelease.data) throw new Error('Previous release ledger record is missing.');
-          const subdomain = await adapters.getWorkersDevSubdomain();
-          const verifiedPrevious = await adapters.verifyRelease(workerName, previous.release_id, subdomain);
+          const subdomain = await activeAdapters!.getWorkersDevSubdomain();
+          const verifiedPrevious = await activeAdapters!.verifyRelease(workerName, previous.release_id, subdomain);
           const rollbackRecord = await supabase.from('website_deployments').insert({
             site_id: input.siteId,
             release_id: previous.release_id,
@@ -486,7 +496,7 @@ export async function publishWebsitePreview(
           if (rollbackRecord.error) throw new Error('Unable to record the verified rollback deployment.');
           rolledBack = true;
         } else if (cloudflareDeployment.createdWorker) {
-          await adapters.deleteWorker(workerName);
+          await activeAdapters!.deleteWorker(workerName);
         }
       } catch {
         // Do not leak provider diagnostics or claim rollback succeeded.
