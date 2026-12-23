@@ -32,3 +32,15 @@ This is especially important because a payout record represents an already-compl
 - No payout, reversal, refund, bank transfer, customer/affiliate email, production SQL, migration, database write, backup, restore or deployment was performed.
 - No bank account values were exposed in logs or output.
 - Vercel Hobby and Supabase Free constraints remain unchanged.
+
+## Payout amount reconciliation
+
+A second review found that the admin runner displayed the gross selected commission total even though the atomic payout RPC subtracts all unapplied clawback reversals from previously paid commissions. The amount shown before the EFT could therefore differ from the amount actually settled.
+
+- Added a pure integer-cents payout preview calculation: gross selected commissions minus pending clawback offsets equals the net EFT amount.
+- The admin UI now displays gross, clawback offset and net EFT amount separately.
+- The button is blocked when the net amount is non-positive or below the configured minimum payout threshold.
+- The UI refreshes affiliate balances after payout and subscribes to reversal-table changes, so paid-commission clawbacks update the preview in real time.
+- Added five unit cases for normal offset, fully offset, negative balance, minimum threshold and invalid cent values.
+
+This is a display and preflight guard; the atomic database function remains the final settlement authority.
