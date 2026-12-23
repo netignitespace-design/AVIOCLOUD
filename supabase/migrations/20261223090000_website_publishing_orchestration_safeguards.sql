@@ -163,6 +163,28 @@ begin
     raise exception 'website_archived' using errcode = '55000';
   end if;
 
+  -- A Vercel invocation is bounded to five minutes. If a process dies after
+  -- reserving a deployment, expire the abandoned reservation after ten
+  -- minutes so it cannot block future publishes indefinitely. Any provider
+  -- version from that attempt remains untrusted until a new release verifies.
+  update public.website_deployments d
+     set status = 'failed',
+         error_code = 'PUBLISH_STALE_TIMEOUT',
+         error_message = 'The previous preview publish exceeded its execution window. Start a new attempt.',
+         updated_at = now()
+   where d.site_id = p_site_id
+     and d.status in ('queued', 'building')
+     and coalesce(d.updated_at, d.created_at) < now() - interval '10 minutes';
+
+  update public.website_releases r
+     set status = 'failed'
+    from public.website_deployments d
+   where d.site_id = p_site_id
+     and d.release_id = r.id
+     and d.status = 'failed'
+     and d.error_code = 'PUBLISH_STALE_TIMEOUT'
+     and r.status = 'prepared';
+
   select * into existing_row
     from public.website_deployments
    where site_id = p_site_id
