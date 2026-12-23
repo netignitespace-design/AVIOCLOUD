@@ -3,9 +3,9 @@
 import React from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { AvioNode, AvioPageDocument, AvioSiteTheme, AvioStyleProperty } from './types';
-import { createAvioThemeCssVariables, validateAvioSiteTheme } from './theme';
-import { isSafeAvioCssColor, validateAvioPageDocument } from './document';
-import { getAvioComponent } from './registry';
+import { createAvioThemeCssVariables, validateAvioSiteTheme } from './theme.js';
+import { isSafeAvioCssColor, validateAvioPageDocument } from './document.js';
+import { getAvioComponent } from './registry.js';
 
 export type AvioPageRendererProps = {
   document: AvioPageDocument;

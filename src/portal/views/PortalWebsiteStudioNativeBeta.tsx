@@ -80,7 +80,21 @@ async function websiteBuilderRequest<T>(path: string, options: RequestInit = {})
       ...(options.headers || {}),
     },
   });
-  const result = await response.json();
+  const responseText = await response.text();
+  let result: any = null;
+  try {
+    result = responseText ? JSON.parse(responseText) : null;
+  } catch {
+    const requestId = response.headers.get('x-vercel-id');
+    const detail = response.status
+      ? `Website Studio API returned a non-JSON response (HTTP ${response.status}).`
+      : 'Website Studio API returned an unreadable response.';
+    throw new WebsiteBuilderApiError(
+      requestId ? `${detail} Reference: ${requestId}` : detail,
+      response.status || 502,
+      'INVALID_API_RESPONSE',
+    );
+  }
   if (!response.ok || !result?.success) {
     throw new WebsiteBuilderApiError(result?.error || 'Website Studio request failed.', response.status, result?.code);
   }

@@ -1,12 +1,12 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AvioSiteRenderer } from './AvioSiteRenderer';
-import { validateAvioPageDocument } from './document';
-import { AVIO_ASSET_ALLOWED_MIME_TYPES, AVIO_ASSET_MAX_BYTES, hasValidAvioImageSignature } from './assets';
-import { validateAvioSiteManifest, isValidAvioSiteDomain } from './site';
-import { createAvioThemeCssVariables } from './theme';
+import { AvioSiteRenderer } from './AvioSiteRenderer.js';
+import { validateAvioPageDocument } from './document.js';
+import { AVIO_ASSET_ALLOWED_MIME_TYPES, AVIO_ASSET_MAX_BYTES, hasValidAvioImageSignature } from './assets.js';
+import { validateAvioSiteManifest, isValidAvioSiteDomain } from './site.js';
+import { createAvioThemeCssVariables } from './theme.js';
 import type { AvioPageDocument, AvioSiteManifest } from './types';
-import { AVIO_PUBLISHED_STYLES } from './publishedStyles';
+import { AVIO_PUBLISHED_STYLES } from './publishedStyles.js';
 
 export type AvioExportPage = {
   id: string;
