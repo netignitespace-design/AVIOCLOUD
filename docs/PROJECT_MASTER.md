@@ -3113,8 +3113,10 @@ Changes on `fix/affiliate-payout-bank-details-gate-2026-12-23`:
 - Admin UI blocks payout when bank name, account holder, branch code or a verified masked account number is missing.
 - Server-side payout service repeats the validation and fails closed on banking-details read errors.
 - Encrypted account numbers are strictly decrypted before the atomic payout RPC is called.
-- Regression coverage verifies missing details, database read errors, malformed encrypted values, and a valid encrypted account number reaching the RPC.
-- The test is registered in the standard `npm test` chain.
+- The payout runner now displays gross selected commissions, pending clawback offset and net EFT amount separately; it blocks zero/negative net balances and amounts below the configured minimum.
+- A tested integer-cents preview helper calculates the net amount, and the UI refreshes affiliate balances after settlement and on realtime commission/reversal changes.
+- Regression coverage verifies missing details, database read errors, malformed encrypted values, valid encrypted details reaching the RPC, and payout-preview arithmetic.
+- The tests are registered in the standard `npm test` chain.
 
 Production currently has zero affiliate commission records, zero payout records and zero reversal records; no live financial reconciliation was necessary or performed. No payout or reversal was executed. No database write, SQL/migration, backup, restore or deployment occurred.
 
