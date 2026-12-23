@@ -3158,3 +3158,14 @@ Production application deployment remains a separate step. Public unauthenticate
 - Contract tests assert selector presence, account-scoped filtering and first-site account context.
 
 **Validation boundary:** exact-head CI and authenticated multi-site acceptance tests are pending. Verify with at least two websites under one client account and at least two different client accounts; confirm pages/assets/enquiries/status remain isolated when switching. No production data or schema was changed.
+
+
+### Multi-site switching isolation hardening — 2026-12-23
+
+- Website Studio now clears the previous site's enquiry panel state whenever a different site workspace is loaded, including archive/restore transitions.
+- Enquiry requests are guarded by the currently selected site ID. A delayed response from the previous site cannot repopulate the new site's enquiry list or clear its loading state.
+- Client/site switching checks the synchronous dirty and saving refs, not only React state, reducing the window where a rapid click could bypass the unsaved-work guard.
+- The New Website action is disabled when the synchronous dirty ref is set.
+- Contract assertions cover enquiry isolation, stale-response rejection and synchronous dirty-state blocking.
+
+**Validation boundary:** source and contract assertions updated on the WEB-03 branch. Exact-head CI and authenticated multi-site browser acceptance remain pending. No database, production data, deployment or provider changes were made.
