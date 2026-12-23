@@ -40,7 +40,7 @@ const token = await createGitHubInstallationToken(config, {
     capturedHeaders = new Headers(init?.headers);
     return new Response(JSON.stringify({
       token: 'ghs_' + 'x'.repeat(40),
-      expires_at: '2027-01-01T00:00:00Z',
+      expires_at: '2027-02-01T00:00:00Z',
     }), { status: 201, headers: { 'Content-Type': 'application/json' } });
   },
 });
