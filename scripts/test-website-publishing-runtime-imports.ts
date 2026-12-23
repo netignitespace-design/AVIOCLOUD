@@ -28,4 +28,8 @@ for (const [file, expectedImports] of Object.entries(importContracts)) {
   }
 }
 
+const routes = await readFile('server/websiteBuilderRoutes.ts', 'utf8');
+assert.match(routes, /await import\('\.\/websitePublishingOrchestrator\.js'\)/, 'Preview publishing must be loaded only inside its own route.');
+assert.doesNotMatch(routes, /^import .*websitePublishingOrchestrator/m, 'Optional publishing provider imports must not break portal startup.');
+
 console.log('Website publishing renderer Node ESM import contracts passed.');
