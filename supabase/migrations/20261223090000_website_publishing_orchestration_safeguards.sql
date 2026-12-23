@@ -374,7 +374,7 @@ comment on function public.complete_website_release_deployment(uuid, uuid, text,
 comment on function public.fail_website_release_deployment(uuid, uuid, text, text, text, text, text) is
   'Atomically records a failed preview deployment and marks its release failed. Service-role only.';
 comment on function public.record_website_rollback(uuid, uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, uuid) is
-  'Atomically records a verified rollback deployment and marks the failed release rolled back. Service-role only.';
+  'Atomically records a verified rollback deployment, marks the failed deployment rolled_back and marks its release failed. Service-role only.';
 
 comment on column public.website_deployments.preview_url is
   'Contains a bearer-capability preview URL. This column is server-only; never expose it in logs or public site data.';
