@@ -17,6 +17,7 @@ let uploadedManifest: Record<string, { hash: string; size: number }> | undefined
 let uploadedFields: string[] = [];
 let sessionCount = 0;
 let markerRelease = 'release-002';
+let workerExists = false;
 
 const json = (result: unknown, status = 200) => new Response(JSON.stringify({ success: true, errors: [], result }), {
   status,
@@ -30,6 +31,10 @@ const fetcher: typeof fetch = async (input, init = {}) => {
   calls.push({ method, path: url.pathname + url.search, authorization: new Headers(init.headers).get('Authorization') || undefined });
 
   if (url.pathname.endsWith('/workers/subdomain') && method === 'GET') return json({ subdomain: 'avio-preview' });
+
+  if (/\\/workers\\/scripts\\/[^/]+$/.test(url.pathname) && method === 'GET') {
+    return workerExists ? json({ id: workerName }) : new Response(JSON.stringify({ success: false, errors: [{ message: 'Worker not found' }] }), { status: 404 });
+  }
 
   if (url.pathname.endsWith('/assets-upload-session') && method === 'POST') {
     sessionCount += 1;
@@ -90,6 +95,7 @@ const fetcher: typeof fetch = async (input, init = {}) => {
     assert.match(workerSource, /AVIO_PREVIEW_TOKEN/);
     assert.match(workerSource, /Preview access required/);
     scriptUploadMethods.push('PUT');
+    workerExists = true;
     versions.unshift({ id: versionOne, number: 1 });
     return json({ id: 'avio-site-test' });
   }
@@ -155,6 +161,7 @@ const second = await publisher.deploy({
   workerName,
   releaseId: 'release-002',
   previewToken: 'q'.repeat(43),
+  previousVersionId: first.versionId,
   files,
 });
 assert.equal(second.versionId, versionTwo);
@@ -166,6 +173,27 @@ assert.equal(scriptUploadMethods.join(','), 'PUT,POST', 'Only the first release 
 assert.equal(metadataUploads[1].assets.jwt, 'already-complete-jwt', 'An empty asset bucket list returns the completion token directly.');
 assert.equal(calls.filter((call) => call.path.endsWith('/workers/assets/upload?base64=true')).length, 1, 'Unchanged assets must not be uploaded twice.');
 assert.deepEqual(deployments[0].versions, [{ version_id: versionTwo, percentage: 100 }]);
+
+const untrackedCalls: string[] = [];
+const untrackedPublisher = new CloudflareStaticAssetsPublisher({
+  accountId,
+  apiToken: 'test-token-not-real',
+  fetcher: async (input, init = {}) => {
+    const url = new URL(String(input));
+    const method = (init.method || 'GET').toUpperCase();
+    untrackedCalls.push(method + ' ' + url.pathname);
+    if (url.pathname.endsWith('/workers/scripts/avio-site-untracked') && method === 'GET') return json({ id: 'avio-site-untracked' });
+    if (url.pathname.endsWith('/workers/scripts/avio-site-untracked/versions') && method === 'GET') return json({ items: [] });
+    if (url.pathname.endsWith('/workers/scripts/avio-site-untracked/deployments') && method === 'GET') return json({ deployments: [] });
+    throw new Error('Unexpected untracked Worker request: ' + method + ' ' + url.pathname);
+  },
+});
+await assert.rejects(
+  () => untrackedPublisher.deploy({ workerName: 'avio-site-untracked', previewToken, files }),
+  /already exists without a verified AVIO deployment ledger entry/,
+);
+assert.equal(untrackedCalls.some((call) => call.startsWith('PUT ') || call.startsWith('POST ')), false,
+  'An existing Worker without an AVIO ledger version must never be overwritten or deleted.');
 
 const subdomain = await publisher.getWorkersDevSubdomain();
 assert.equal(subdomain, 'avio-preview');
