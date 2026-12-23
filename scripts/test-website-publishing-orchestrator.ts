@@ -6,6 +6,8 @@ import { publishWebsitePreview, WebsitePublishingError, type WebsitePreviewProvi
 
 const migration = readFileSync(new URL('../supabase/migrations/20261223090000_website_publishing_orchestration_safeguards.sql', import.meta.url), 'utf8');
 assert.match(migration, /get_website_publishing_source_snapshot/, 'The source rows must be loaded through a single consistent database snapshot.');
+assert.match(migration, /revoke all on function public\\.get_website_publishing_source_snapshot\\(uuid\\) from public, anon, authenticated/i, 'The source snapshot RPC must not be browser-callable.');
+assert.match(migration, /grant execute on function public\\.get_website_publishing_source_snapshot\\(uuid\\) to service_role/i, 'Only the service role may load private website source snapshots.');
 assert.match(migration, /for update/i, 'The reservation RPC must lock the site row.');
 assert.match(migration, /idx_website_deployments_site_idempotency/, 'Idempotency must be enforced by a database unique index.');
 assert.match(migration, /idx_website_deployments_one_active_per_site/, 'Concurrent publishes must be prevented at the database layer.');
