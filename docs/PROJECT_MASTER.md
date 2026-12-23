@@ -2810,3 +2810,22 @@ The temporary rollback to `5c53e7b` restored service while the fix was prepared.
 
 
 
+
+
+---
+
+## 42. Client tenant isolation regression coverage — draft PR #98 (23 December 2026)
+
+**Status: TEST-ONLY CHANGE ADDED; EXACT-HEAD CI PENDING; DRAFT / UNMERGED / UNDEPLOYED.**
+
+- PR #98: https://github.com/netignitespace-design/AVIOCLOUD/pull/98
+- Branch: `test/client-tenant-isolation-2026-12-23`.
+- New suite: `scripts/test-client-tenant-isolation.ts`, registered in `npm test`.
+
+The suite uses a mock Supabase client with two client profiles to check invoice and project list scoping, document list scoping, and that signed URLs are requested only for the caller's visible document rows. Static route-contract checks cover project detail ownership, invoice listing, document listing, receipt ownership checks, project workspace detail ownership, and Storage RLS conditions.
+
+No production application code, SQL, migrations, RLS, grants, Auth, Storage configuration or customer records were changed. Mock tests do not establish production database correctness; the deferred migrations still require separate review and explicit authorization before any execution.
+
+No local checkout/test execution was available. Exact-head CI is pending. PR #98 remains draft and unmerged.
+
+See `docs/audits/2026-12-23-client-tenant-isolation.md` for detailed scope and validation status.
