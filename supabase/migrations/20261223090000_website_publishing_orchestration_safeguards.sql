@@ -292,9 +292,26 @@ begin
 
   if not exists (
     select 1 from public.website_deployments d
-     where d.id = p_failed_deployment_id and d.site_id = p_site_id and d.release_id = p_failed_release_id
+     where d.id = p_failed_deployment_id
+       and d.site_id = p_site_id
+       and d.release_id = p_failed_release_id
+       and d.provider = 'cloudflare-workers'
+       and d.provider_project_id = p_provider_project_id
+       and d.environment = 'preview'
   ) or not exists (
-    select 1 from public.website_releases r where r.id = p_previous_release_id and r.site_id = p_site_id
+    select 1
+      from public.website_deployments d
+      join public.website_releases r on r.id = d.release_id and r.site_id = d.site_id
+     where d.site_id = p_site_id
+       and d.release_id = p_previous_release_id
+       and d.provider = 'cloudflare-workers'
+       and d.provider_project_id = p_provider_project_id
+       and d.environment = 'preview'
+       and d.status = 'ready'
+       and d.provider_version_id = p_previous_provider_version_id
+       and d.preview_url = p_previous_preview_url
+       and d.commit_sha is not distinct from p_previous_commit_sha
+       and r.status = 'published'
   ) then
     raise exception 'website_rollback_ledger_reference_missing' using errcode = 'P0002';
   end if;
