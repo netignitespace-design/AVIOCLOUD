@@ -221,6 +221,8 @@ grant execute on function public.reserve_website_release_and_deployment(
   uuid, uuid, uuid, text, text, jsonb, text, text, uuid, text
 ) to service_role;
 
+comment on column public.website_deployments.preview_url is
+  'Contains a bearer-capability preview URL. This column is server-only; never expose it in logs or public site data.';
 comment on column public.website_deployments.provider_version_id is
   'Provider-specific immutable version identifier used to verify a deployment and perform a controlled rollback.';
 comment on column public.website_deployments.idempotency_key is
