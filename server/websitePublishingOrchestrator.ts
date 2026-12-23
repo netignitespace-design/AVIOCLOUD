@@ -186,7 +186,7 @@ async function uploadImmutableReleaseFiles(
 
 async function loadPreviousReadyDeployment(supabase: any, siteId: string, workerName: string) {
   const result = await supabase.from('website_deployments')
-    .select('id, release_id, provider_version_id, provider_deployment_id, preview_url')
+    .select('id, release_id, provider_version_id, provider_deployment_id, preview_url, commit_sha')
     .eq('site_id', siteId)
     .eq('provider_project_id', workerName)
     .eq('status', 'ready')
@@ -502,7 +502,7 @@ export async function publishWebsitePreview(
             environment: 'preview',
             status: 'ready',
             preview_url: previous.preview_url,
-            commit_sha: null,
+            commit_sha: previous.commit_sha,
             created_by: input.actorId,
           });
           if (rollbackRecord.error) throw new Error('Unable to record the verified rollback deployment.');
