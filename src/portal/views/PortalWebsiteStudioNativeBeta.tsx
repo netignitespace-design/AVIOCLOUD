@@ -158,6 +158,7 @@ export function PortalWebsiteStudioNativeBeta() {
   const [hasChanges, setHasChanges] = React.useState(false);
   const dirtyRef = React.useRef(false);
   const savingRef = React.useRef(false);
+  const enquiriesSiteIdRef = React.useRef('');
   const [errorMessage, setErrorMessage] = React.useState('');
   const [saveMessage, setSaveMessage] = React.useState('Loading native editor');
 
@@ -175,6 +176,11 @@ export function PortalWebsiteStudioNativeBeta() {
   }, []);
 
   const loadSiteWorkspace = React.useCallback(async (selectedSite: SiteRecord) => {
+    enquiriesSiteIdRef.current = selectedSite.id;
+    setShowEnquiries(false);
+    setEnquiries([]);
+    setEnquiriesError('');
+    setEnquiriesLoading(false);
     setSite(selectedSite);
     setSelectedClientId(selectedSite.client_id);
     setSelectedSiteId(selectedSite.id);
@@ -297,8 +303,8 @@ export function PortalWebsiteStudioNativeBeta() {
   };
 
   const selectClient = async (clientId: string) => {
-    if (hasChanges || saving) {
-      if (hasChanges) setErrorMessage('Save your current page before switching clients.');
+    if (dirtyRef.current || saving || savingRef.current) {
+      if (dirtyRef.current) setErrorMessage('Save your current page before switching clients.');
       return;
     }
     setSelectedClientId(clientId);
@@ -323,8 +329,8 @@ export function PortalWebsiteStudioNativeBeta() {
   };
 
   const selectSite = async (siteId: string) => {
-    if (hasChanges || saving) {
-      if (hasChanges) setErrorMessage('Save your current page before switching websites.');
+    if (dirtyRef.current || saving || savingRef.current) {
+      if (dirtyRef.current) setErrorMessage('Save your current page before switching websites.');
       return;
     }
     const selected = allSites.find((item) => item.id === siteId && item.client_id === selectedClientId);
@@ -858,11 +864,13 @@ export function PortalWebsiteStudioNativeBeta() {
       const result = await websiteBuilderRequest<{ enquiries: WebsiteEnquiryRecord[] }>(
         '/website-builder/sites/' + site.id + '/enquiries?limit=100',
       );
-      setEnquiries(result.enquiries || []);
+      if (enquiriesSiteIdRef.current === site.id) setEnquiries(result.enquiries || []);
     } catch (error) {
-      setEnquiriesError(error instanceof Error ? error.message : 'Unable to load website enquiries.');
+      if (enquiriesSiteIdRef.current === site.id) {
+        setEnquiriesError(error instanceof Error ? error.message : 'Unable to load website enquiries.');
+      }
     } finally {
-      setEnquiriesLoading(false);
+      if (enquiriesSiteIdRef.current === site.id) setEnquiriesLoading(false);
     }
   }, [site]);
 
@@ -977,7 +985,7 @@ export function PortalWebsiteStudioNativeBeta() {
             ))}
           </select>
         </label>
-        <button type="button" onClick={() => { setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected account'); }} disabled={saving || hasChanges}>＋ New website</button>
+        <button type="button" onClick={() => { setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected account'); }} disabled={saving || hasChanges || dirtyRef.current}>＋ New website</button>
       </div>
       <div className="avio-native-enquiry-toolbar">
         <button type="button" onClick={() => {
