@@ -570,8 +570,7 @@ test('guides an empty page with editable page layouts and draggable section temp
   await expect(page.locator('.avio-native-section')).toHaveCount(5);
 
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await page.getByRole('button', { name: 'Full website' }).click();
-  await expect(page.getByText('Start with a complete website')).toBeVisible();
+  await page.getByRole('button', { name: 'Sections' }).click();
   const sectionTemplate = page.locator('.avio-native-template-card').first();
   await expect(sectionTemplate).toHaveAttribute('draggable', 'true');
   await sectionTemplate.dragTo(page.locator('.avio-native-page-root'));
@@ -584,8 +583,9 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
 
   await expect(page.locator('.avio-native-editor')).toBeVisible();
   await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: /New page/ }).click();
   await page.getByLabel('New page name').fill('About');
-  await page.locator('.avio-native-page-create button').click();
+  await page.getByRole('button', { name: 'Create page' }).click();
   // New blank pages open the guided Start panel; reopen Pages to manage the list.
   await page.getByRole('button', { name: 'Pages' }).click();
   await expect(page.locator('.avio-native-page-list')).toContainText('About');
@@ -614,7 +614,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByRole('button', { name: 'Header & footer' }).click();
   await page.getByRole('button', { name: 'Footers' }).click();
-  await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Add' }).click();
+  await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Use template' }).click();
   await page.getByRole('button', { name: 'Edit in canvas' }).click();
   await page.getByLabel('Footer brand name').fill('AVIO Global Footer');
   await page.getByRole('button', { name: 'Done editing footer' }).click();
@@ -634,7 +634,8 @@ test('builds a complete multi-page native website from a starter pack', async ({
   await expect(page.locator('.avio-native-editor')).toBeVisible();
 
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await expect(page.getByText('Complete website starters')).toBeVisible();
+  await page.getByRole('button', { name: 'Full website' }).click();
+  await expect(page.getByText('Start with a complete website')).toBeVisible();
   const buildSiteButton = page.getByRole('button', { name: 'Build website' }).first();
   const disabledReason = await buildSiteButton.getAttribute('title');
   expect(disabledReason, 'Site starter action is disabled: ' + (disabledReason || 'no reason supplied')).toBeFalsy();
