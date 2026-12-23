@@ -3098,3 +3098,38 @@ The original source timestamps were replaced with the exact MCP-generated ledger
 ### Release boundary
 
 Production application deployment remains a separate step. Public unauthenticated routes were smoke-checked and returned HTTP 200. Authenticated Admin, Client and Affiliate workflows were not exercised because no test-account credentials were supplied; do not claim those paths are verified. Keep Website Studio publishing, custom-domain SSL and other provider integrations marked unverified until their full workflows are implemented and tested.
+
+
+---
+
+## Website Studio preview publishing orchestration — 2026-12-23
+
+**Current implementation branch:** `feat/website-studio-publishing-orchestration-2026-12-23`  
+**Draft PR:** [#112 — secure Website Studio publishing orchestration](https://github.com/netignitespace-design/AVIOCLOUD/pull/112)
+
+This section supersedes earlier historical notes above that described GitHub repository provisioning and Cloudflare publishing as unimplemented. The first-pass preview-only orchestration is now implemented on the PR branch, but it is not merged, deployed or enabled.
+
+### Implemented on the PR branch
+
+- GitHub App RS256 JWT signing and short-lived installation-token exchange; server-only credentials and bounded provider requests.
+- A service-role-only SQL RPC that loads the website manifest, page drafts and asset metadata as one consistent database snapshot.
+- Saved-site validation, deterministic static export, per-file SHA-256 hashes and a full-source idempotency fingerprint.
+- Atomic database reservation of immutable releases and queued deployments, database-enforced idempotency, and one in-flight publish per site.
+- Proposed private `website-releases` Storage bucket for immutable generated files.
+- AVIO-owned private GitHub repository creation and export commits.
+- Cloudflare Workers Static Assets preview publishing, HTTPS release-marker verification, and deployment version tracking.
+- Per-release 256-bit preview bearer tokens stored as Cloudflare `secret_text` bindings. The Worker runs before static assets, exchanges the token for an HttpOnly/Secure cookie, requires the cookie for site content, disables shared caching, and leaves only the non-sensitive release marker public.
+- Failure-state persistence, rollback only to the last ledger-verified provider version, and a new deployment event for a verified rollback. A Worker created by a failed first deployment is removed; an untracked pre-existing Worker is not deleted.
+- Five preview publish attempts per authenticated portal user per hour by default.
+- Vercel API function maximum duration set to 300 seconds, within the current Hobby plan ceiling.
+
+### Not yet active or verified
+
+- The route is wired to the orchestrator but returns `503 PREVIEW_PUBLISHING_DISABLED` unless `WEBSITE_STUDIO_PREVIEW_PUBLISHING=true` is explicitly set. The flag remains unset/false.
+- Migration `20261223090000_website_publishing_orchestration_safeguards.sql` is proposed on PR #112 only. It has not been applied to production.
+- GitHub App and Cloudflare publishing credentials were not added or changed. No provider API calls were made.
+- No customer GitHub repositories, Cloudflare Workers, preview deployments, custom domains, DNS, SSL certificates or production website deployments were created or changed.
+- Current-head CI and isolated preview integration testing remain release gates. Keep PR #112 in draft until those checks pass.
+- Custom-domain verification, SSL provisioning and production-domain promotion remain separate future work.
+
+The production Website Studio data and public website remain unchanged. Do not enable the preview feature flag or apply the proposed migration to production without a separately scoped approval and a verified preview-only test.
