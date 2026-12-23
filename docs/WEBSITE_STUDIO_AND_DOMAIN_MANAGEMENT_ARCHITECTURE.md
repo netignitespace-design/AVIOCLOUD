@@ -158,3 +158,36 @@ The dashboard should show the next required action rather than just a raw status
 - TLS/publishing provider and exact certificate lifecycle.
 
 No provider credentials, DNS changes, purchases, transfers, payment operations or production schema changes are included in this architecture document.
+
+
+## 8. Preliminary South African reseller assessment (23 December 2026)
+
+Public vendor documentation was reviewed as an initial screening exercise. This is not a final contract or API acceptance.
+
+### HOSTAFRICA Domain Reseller — preferred first candidate
+
+- HOSTAFRICA documents a custom implementation API, separate from its WHMCS/Blesta modules. The reseller panel exposes API Docs with Information, Calls and Models tabs; the Models include Nameservers, Contacts and DNS Records.
+- Its public API guide identifies operations for register, transfer, renew, DNS, nameservers, lookup and pricing.
+- Authentication uses a reseller username and a time-sensitive token generated per request from the API key, account email and current UTC hour. This means the API key must remain in server-side secret storage and the token must be generated at request time; never cache or send it to the browser.
+- Public reseller information states no minimum number of domains, an upfront reseller-credit wallet, and a R299 setup fee. The published ZAR table currently lists .co.za at R85 per year to register and R85 per year to renew. These prices and setup terms must be reconfirmed directly before commercial approval.
+- HOSTAFRICA states that DNS zones can be edited and domains registered, transferred and renewed through its domain administration interface. API-level DNS and nameserver operations still need to be tested with the reseller account before committing to a provider adapter.
+
+### Domains.co.za — comparison candidate
+
+- Its reseller API is documented as REST with JWT authentication and includes domain lifecycle operations.
+- Its public reseller page currently advertises .co.za at R89, no monthly fee, a minimum of 25 domains within 90 days and a minimum R250 top-up.
+- Its reseller control panel offers nameserver changes and Premium DNS. The exact API coverage for DNS-zone record CRUD and event polling should be confirmed from its API reference.
+
+### Decision
+
+HOSTAFRICA is the leading candidate for an early AVIO reseller launch because its published offer has no domain-volume minimum and its custom API documentation explicitly references DNS records and nameservers. The R299 setup fee and prepaid reseller-credit model must be included in the margin and cash-flow calculation. Domains.co.za remains a fallback if its API, support or commercial terms prove better after a technical test.
+
+Before implementation is bound to either provider, obtain the reseller API reference and written confirmation of:
+- allowed source IP and authentication/token rotation requirements;
+- TLD coverage, registration/renewal/transfer prices and any setup/wallet minimums;
+- availability lookup, register, transfer, renew, lock, contact update, nameserver update and DNS record operations;
+- DNS zone import/export, record CRUD, DNSSEC and API polling/webhooks;
+- API rate limits, idempotency semantics, error codes, sandbox/test mode and support escalation;
+- .co.za registry-specific eligibility, registrant requirements and transfer rules.
+
+Do not use a personal domain account API key as the production reseller credential. The correct product is the dedicated Domain Reseller account and its API integration credentials.
