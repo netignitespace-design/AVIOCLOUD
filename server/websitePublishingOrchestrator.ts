@@ -7,7 +7,7 @@ import {
   readGitHubRepositoryOwnerConfiguration,
 } from './githubAppInstallationAuth.js';
 import { GitHubWebsiteRepository, getAvioGitHubRepositoryName } from './githubWebsiteRepository.js';
-import { CloudflareStaticAssetsPublisher, getAvioCloudflareWorkerName } from './cloudflareStaticAssetsPublisher.js';
+import { CloudflareStaticAssetsPublisher, CloudflareStaticDeploymentError, getAvioCloudflareWorkerName } from './cloudflareStaticAssetsPublisher.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const IDEMPOTENCY_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,127}$/;
@@ -428,6 +428,18 @@ export async function publishWebsitePreview(
       commitSha: commit.commitSha,
     };
   } catch (error) {
+    if (!cloudflareDeployment && error instanceof CloudflareStaticDeploymentError) {
+      cloudflareDeployment = {
+        workerName,
+        releaseId: reservation.release_id,
+        versionId: error.versionId,
+        deploymentId: '',
+        previousVersionId: error.previousVersionId,
+        createdWorker: error.createdWorker,
+        uploadedFileCount: Object.keys(snapshot.files).length,
+        totalBytes: snapshot.totalBytes,
+      };
+    }
     const safeError = sanitisedProviderError(error);
     let rolledBack = false;
     if (cloudflareDeployment) {
