@@ -5,7 +5,7 @@ import { hasValidAvioImageSignature } from '../src/portal/website-builder/engine
 const read = (path: string) => readFileSync(path, 'utf8');
 const routes = read('server/websiteBuilderRoutes.ts');
 const nativeStudio = read('src/portal/views/PortalWebsiteStudioNativeBeta.tsx');
-const enquiryMigration = read('supabase/migrations/20261220090000_website_enquiries.sql');
+const enquiryMigration = read('supabase/migrations/20261223074632_website_enquiries.sql');
 const enquiryService = read('server/websiteEnquiryService.ts');
 const appServer = read('server/app.ts');
 const platformBeta = read('src/portal/views/PortalWebsitePlatformBeta.tsx');
@@ -22,7 +22,7 @@ const repository = read('server/githubWebsiteRepository.ts');
 const packageJson = JSON.parse(read('package.json'));
 const bunLock = read('bun.lock');
 const migration = read('supabase/migrations/20261126010146_website_builder_core.sql');
-const nativeExtensions = read('supabase/migrations/20261126010200_website_builder_native_extensions.sql');
+const nativeExtensions = read('supabase/migrations/20261223074612_website_builder_native_extensions.sql');
 const siteEngine = read('src/portal/website-builder/engine/site.ts');
 const documentEngine = read('src/portal/website-builder/engine/document.ts');
 
