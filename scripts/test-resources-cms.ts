@@ -118,7 +118,7 @@ async function runTests() {
   );
 
   check(
-    /article_id uuid REFERENCES public\\.resource_articles\\(id\\) ON DELETE SET NULL/i.test(migrationSql) &&
+    /article_id uuid REFERENCES public\.resource_articles\(id\) ON DELETE SET NULL/i.test(migrationSql) &&
       migrationSql.includes('article_slug text') &&
       migrationSql.includes('article_title text'),
     '15c. Publication history survives hard deletion of its article through retained slug/title snapshots'
