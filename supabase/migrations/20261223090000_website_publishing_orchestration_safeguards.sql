@@ -336,6 +336,140 @@ $fail$;
 revoke all on function public.fail_website_release_deployment(uuid, uuid, text, text, text, text, text) from public, anon, authenticated;
 grant execute on function public.fail_website_release_deployment(uuid, uuid, text, text, text, text, text) to service_role;
 
+create or replace function public.record_website_rollback(
+  p_rollback_deployment_id uuid,
+  p_failed_deployment_id uuid,
+  p_failed_release_id uuid,
+  p_site_id uuid,
+  p_provider_project_id text,
+  p_rollback_provider_deployment_id text,
+  p_previous_provider_version_id text,
+  p_previous_preview_url text,
+  p_previous_commit_sha text,
+  p_actor_id uuid
+)
+returns void
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $rollback$
+begin
+  if p_provider_project_id is null or char_length(btrim(p_provider_project_id)) not between 1 and 255
+     or p_rollback_provider_deployment_id is null or char_length(btrim(p_rollback_provider_deployment_id)) not between 1 and 255
+     or p_previous_provider_version_id is null
+     or p_previous_provider_version_id !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
+  'Returns one MVCC-consistent snapshot of a website manifest, page drafts and private asset metadata. Service-role only.';
+comment on function public.reserve_website_release_and_deployment(
+  uuid, uuid, uuid, text, text, jsonb, text, text, uuid, text
+) is
+  'Atomically reserves an immutable website release and preview deployment, enforcing per-site idempotency and one active publish. Service-role only.';
+comment on function public.complete_website_release_deployment(uuid, uuid, text, text, text, text) is
+  'Atomically marks an immutable release published and its verified preview deployment ready. Service-role only.';
+comment on function public.fail_website_release_deployment(uuid, uuid, text, text, text, text, text) is
+  'Atomically records a failed or rolled-back preview deployment and marks its release failed. Service-role only.';
+
+comment on column public.website_deployments.preview_url is
+  'Contains a bearer-capability preview URL. This column is server-only; never expose it in logs or public site data.';
+comment on column public.website_deployments.provider_version_id is
+  'Provider-specific immutable version identifier used to verify a deployment and perform a controlled rollback.';
+comment on column public.website_deployments.idempotency_key is
+  'Client-supplied opaque key for deduplicating a publish request per website.';
+comment on column public.website_deployments.request_fingerprint is
+  'SHA-256 fingerprint of the complete immutable source snapshot, including manifest, page data, media metadata and exported file hashes.';
+
+commit;
+
+     or p_previous_preview_url is null
+     or p_previous_preview_url !~ '^https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev/\?__avio_preview=[A-Za-z0-9_-]{43}
+  'Returns one MVCC-consistent snapshot of a website manifest, page drafts and private asset metadata. Service-role only.';
+comment on function public.reserve_website_release_and_deployment(
+  uuid, uuid, uuid, text, text, jsonb, text, text, uuid, text
+) is
+  'Atomically reserves an immutable website release and preview deployment, enforcing per-site idempotency and one active publish. Service-role only.';
+comment on function public.complete_website_release_deployment(uuid, uuid, text, text, text, text) is
+  'Atomically marks an immutable release published and its verified preview deployment ready. Service-role only.';
+comment on function public.fail_website_release_deployment(uuid, uuid, text, text, text, text, text) is
+  'Atomically records a failed or rolled-back preview deployment and marks its release failed. Service-role only.';
+
+comment on column public.website_deployments.preview_url is
+  'Contains a bearer-capability preview URL. This column is server-only; never expose it in logs or public site data.';
+comment on column public.website_deployments.provider_version_id is
+  'Provider-specific immutable version identifier used to verify a deployment and perform a controlled rollback.';
+comment on column public.website_deployments.idempotency_key is
+  'Client-supplied opaque key for deduplicating a publish request per website.';
+comment on column public.website_deployments.request_fingerprint is
+  'SHA-256 fingerprint of the complete immutable source snapshot, including manifest, page data, media metadata and exported file hashes.';
+
+commit;
+
+     or (p_previous_commit_sha is not null and p_previous_commit_sha !~ '^[a-f0-9]{40,64}
+  'Returns one MVCC-consistent snapshot of a website manifest, page drafts and private asset metadata. Service-role only.';
+comment on function public.reserve_website_release_and_deployment(
+  uuid, uuid, uuid, text, text, jsonb, text, text, uuid, text
+) is
+  'Atomically reserves an immutable website release and preview deployment, enforcing per-site idempotency and one active publish. Service-role only.';
+comment on function public.complete_website_release_deployment(uuid, uuid, text, text, text, text) is
+  'Atomically marks an immutable release published and its verified preview deployment ready. Service-role only.';
+comment on function public.fail_website_release_deployment(uuid, uuid, text, text, text, text, text) is
+  'Atomically records a failed or rolled-back preview deployment and marks its release failed. Service-role only.';
+
+comment on column public.website_deployments.preview_url is
+  'Contains a bearer-capability preview URL. This column is server-only; never expose it in logs or public site data.';
+comment on column public.website_deployments.provider_version_id is
+  'Provider-specific immutable version identifier used to verify a deployment and perform a controlled rollback.';
+comment on column public.website_deployments.idempotency_key is
+  'Client-supplied opaque key for deduplicating a publish request per website.';
+comment on column public.website_deployments.request_fingerprint is
+  'SHA-256 fingerprint of the complete immutable source snapshot, including manifest, page data, media metadata and exported file hashes.';
+
+commit;
+) then
+    raise exception 'invalid_website_rollback_record' using errcode = '22023';
+  end if;
+
+  insert into public.website_deployments (
+    id, site_id, release_id, provider, provider_project_id,
+    provider_deployment_id, provider_version_id, environment,
+    status, preview_url, commit_sha, created_by
+  ) values (
+    p_rollback_deployment_id, p_site_id, (
+      select d.release_id from public.website_deployments d
+       where d.id = p_failed_deployment_id and d.site_id = p_site_id
+    ), 'cloudflare-workers', p_provider_project_id,
+    p_rollback_provider_deployment_id, p_previous_provider_version_id,
+    'preview', 'ready', p_previous_preview_url, p_previous_commit_sha, p_actor_id
+  )
+  on conflict (id) do nothing;
+
+  update public.website_deployments
+     set status = 'rolled_back',
+         error_code = 'PREVIEW_ROLLED_BACK',
+         error_message = 'The new preview failed verification. The last verified preview was restored.',
+         updated_at = now()
+   where id = p_failed_deployment_id
+     and site_id = p_site_id
+     and release_id = p_failed_release_id;
+  if not found then
+    raise exception 'failed_website_deployment_not_found' using errcode = 'P0002';
+  end if;
+
+  update public.website_releases
+     set status = 'failed'
+   where id = p_failed_release_id
+     and site_id = p_site_id
+     and status in ('prepared', 'published');
+  if not found and not exists (
+    select 1 from public.website_releases r
+     where r.id = p_failed_release_id and r.site_id = p_site_id and r.status = 'failed'
+  ) then
+    raise exception 'failed_website_release_not_found' using errcode = 'P0002';
+  end if;
+end;
+$rollback$;
+
+revoke all on function public.record_website_rollback(uuid, uuid, uuid, uuid, text, text, text, text, text, uuid) from public, anon, authenticated;
+grant execute on function public.record_website_rollback(uuid, uuid, uuid, uuid, text, text, text, text, text, uuid) to service_role;
+
 comment on function public.get_website_publishing_source_snapshot(uuid) is
   'Returns one MVCC-consistent snapshot of a website manifest, page drafts and private asset metadata. Service-role only.';
 comment on function public.reserve_website_release_and_deployment(
