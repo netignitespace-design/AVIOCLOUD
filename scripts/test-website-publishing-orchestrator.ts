@@ -143,6 +143,7 @@ function adapters(options: {
     },
     deploy: async (input) => {
       calls.push('deploy');
+      assert.equal(input.previousVersionId, options.previousVersionId);
       assert.match(input.previewToken, /^[A-Za-z0-9_-]{43}$/);
       return { workerName: input.workerName, releaseId: input.releaseId, versionId: '823e4567-e89b-42d3-a456-426614174007', deploymentId: 'cf-deploy-1', previousVersionId: options.previousVersionId, createdWorker: !options.previousVersionId, uploadedFileCount: Object.keys(input.files).length, totalBytes: 1234 };
     },
@@ -194,6 +195,24 @@ assert.ok(successDb.updates.some((row) => row.table === 'website_deployments' &&
 assert.ok(successDb.rpcCalls.some((call) => call.name === 'complete_website_release_deployment'));
 assert.equal(successDb.rpcCalls.find((call) => call.name === 'complete_website_release_deployment')?.args.p_preview_url, success.previewUrl);
 assert.equal(successDb.upserts.length, 1);
+
+const previousDb = new FakeSupabase();
+previousDb.previousDeployment = {
+  id: previousDeploymentId,
+  release_id: previousReleaseId,
+  provider_version_id: '823e4567-e89b-42d3-a456-426614174007',
+  provider_deployment_id: 'cf-previous-deployment',
+  preview_url: 'https://avio-site-123.avio-preview.workers.dev/?__avio_preview=old-token',
+  commit_sha: 'b'.repeat(40),
+};
+previousDb.previousRelease = { id: previousReleaseId, release_number: 1 };
+const previousAdapters = adapters({ previousVersionId: '823e4567-e89b-42d3-a456-426614174007' });
+const previousResult = await publishWebsitePreview(previousDb, {
+  siteId, actorId, idempotencyKey: key + '-next', env: enabledEnv, adapters: previousAdapters, installationId: 123, repositoryOwner: 'avio',
+});
+assert.equal(previousResult.success, true);
+assert.ok(previousAdapters.calls.includes('deploy'));
+assert.equal(previousDb.upserts[0].payload.site_id, siteId);
 
 const duplicateDb = new FakeSupabase();
 duplicateDb.reservation = [{
