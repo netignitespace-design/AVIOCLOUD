@@ -7,6 +7,7 @@ export type CloudflareStaticDeploymentInput = {
   workerName: string;
   releaseId?: string;
   commitSha?: string;
+  previewToken: string;
   files: Record<string, CloudflareStaticFile>;
 };
 
@@ -148,6 +149,7 @@ export class CloudflareStaticAssetsPublisher {
     if (!WORKER_NAME_RE.test(input.workerName)) throw new Error('Cloudflare Worker name is invalid.');
     const releaseId = input.releaseId || randomUUID();
     if (!RELEASE_ID_RE.test(releaseId)) throw new Error('Deployment release ID is invalid.');
+    if (!/^[A-Za-z0-9_-]{43}$/.test(input.previewToken)) throw new Error('Preview access token is invalid.');
 
     const files = new Map<string, { bytes: Buffer; contentType: string }>();
     for (const [path, file] of Object.entries(input.files)) {
@@ -222,9 +224,13 @@ export class CloudflareStaticAssetsPublisher {
         config: {
           html_handling: 'auto-trailing-slash',
           not_found_handling: '404-page',
+          run_worker_first: true,
         },
       },
-      bindings: [{ name: 'ASSETS', type: 'assets' }],
+      bindings: [
+        { name: 'ASSETS', type: 'assets' },
+        { name: 'AVIO_PREVIEW_TOKEN', type: 'secret_text', text: input.previewToken },
+      ],
       annotations: {
         'workers/message': 'AVIO website release ' + releaseId,
         ...(input.commitSha ? { 'workers/commit_sha': input.commitSha } : {}),
@@ -232,8 +238,62 @@ export class CloudflareStaticAssetsPublisher {
     };
     const workerForm = new FormData();
     workerForm.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+    const previewWorkerScript = `function tokenMatches(candidate, expected) {
+  if (typeof candidate !== 'string' || typeof expected !== 'string' || candidate.length !== expected.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < expected.length; i += 1) mismatch |= candidate.charCodeAt(i) ^ expected.charCodeAt(i);
+  return mismatch === 0;
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const noIndex = { 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' };
+
+    // Release metadata is non-sensitive and remains reachable to the
+    // orchestrator so it can verify the currently deployed immutable release.
+    if (url.pathname === '/_avio/release.json') {
+      const response = await env.ASSETS.fetch(request);
+      const headers = new Headers(response.headers);
+      headers.set('Cache-Control', 'no-store');
+      headers.set('X-Robots-Tag', 'noindex, nofollow');
+      return new Response(response.body, { status: response.status, headers });
+    }
+
+    const cookie = request.headers.get('Cookie') || '';
+    const cookieMatch = cookie.match(/(?:^|;\\s*)avio_preview=([A-Za-z0-9_-]{43})(?:;|$)/);
+    if (cookieMatch && tokenMatches(cookieMatch[1], env.AVIO_PREVIEW_TOKEN)) {
+      const response = await env.ASSETS.fetch(request);
+      const headers = new Headers(response.headers);
+      headers.set('Cache-Control', 'private, no-store');
+      headers.set('Vary', 'Cookie');
+      headers.set('X-Robots-Tag', 'noindex, nofollow');
+      return new Response(response.body, { status: response.status, headers });
+    }
+
+    const suppliedToken = url.searchParams.get('__avio_preview');
+    if (suppliedToken && tokenMatches(suppliedToken, env.AVIO_PREVIEW_TOKEN)) {
+      const cleanUrl = new URL(url);
+      cleanUrl.searchParams.delete('__avio_preview');
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: cleanUrl.pathname + cleanUrl.search,
+          'Set-Cookie': 'avio_preview=' + suppliedToken + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=86400',
+          'Cache-Control': 'no-store',
+          ...noIndex,
+        },
+      });
+    }
+
+    return new Response('Preview access required.', {
+      status: 401,
+      headers: { 'Cache-Control': 'no-store', ...noIndex },
+    });
+  },
+};`;
     workerForm.append('worker.js', new Blob([
-      'export default { async fetch(request, env) { return env.ASSETS.fetch(request); } };',
+      previewWorkerScript,
     ], { type: 'application/javascript+module' }), 'worker.js');
 
     // The first version creates the assets-only Worker. Later releases use
