@@ -30,7 +30,7 @@ export function PortalWebsitePlatformBeta() {
             </div>
             <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--portal-text)]">Your website, managed in one place.</h2>
             <p className="text-sm leading-relaxed text-[var(--portal-text-secondary)]">
-              Edit your website, manage domains and follow publishing activity without leaving your AVIO CLOUD account.
+              Edit pages, connect domains and follow hosting activity without leaving your AVIO CLOUD account.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -54,7 +54,7 @@ export function PortalWebsitePlatformBeta() {
         <div className="flex flex-col gap-5">
           <Card padding="lg" className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-3 flex-wrap">
-              <div><h3 className="text-sm font-semibold text-[var(--portal-text)]">Website workspace</h3><p className="text-xs text-[var(--portal-text-secondary)] mt-1">Your website's editing and publishing controls will appear here.</p></div>
+              <div><h3 className="text-sm font-semibold text-[var(--portal-text)]">Website workspace</h3><p className="text-xs text-[var(--portal-text-secondary)] mt-1">Open Website Studio to edit pages, and use the tabs above to manage domains and hosting.</p></div>
               <Badge tone="warning" size="sm">Platform beta</Badge>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
