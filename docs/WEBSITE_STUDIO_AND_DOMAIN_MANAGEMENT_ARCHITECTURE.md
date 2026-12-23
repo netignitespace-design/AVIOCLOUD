@@ -191,3 +191,41 @@ Before implementation is bound to either provider, obtain the reseller API refer
 - .co.za registry-specific eligibility, registrant requirements and transfer rules.
 
 Do not use a personal domain account API key as the production reseller credential. The correct product is the dedicated Domain Reseller account and its API integration credentials.
+
+
+## 9. DNS and publishing stack assessment
+
+### 9.1 Provisional stack for the pilot
+
+The existing AVIO stack makes this a practical starting architecture, subject to account/plan and API tests:
+
+- **Registrar:** HOSTAFRICA Domain Reseller for registration, renewals and transfers.
+- **Authoritative DNS:** Cloudflare zones for customers who choose AVIO-managed DNS.
+- **Website hosting/publishing:** Vercel for the AVIO application and the current website publishing path.
+- **Customer billing:** existing Paystack integration, only after domain checkout and idempotent fulfilment are separately reviewed.
+
+This keeps the registrar, DNS provider and website host independently replaceable. A customer can also connect an existing domain without transferring the registration.
+
+### 9.2 Cloudflare DNS capability and limits
+
+Cloudflare's API supports zone creation and DNS record create/update/delete operations. A new zone is pending until the domain's nameservers are changed to the Cloudflare-assigned pair (or a supported partial/CNAME setup is completed). The normal full-setup nameservers are assigned by Cloudflare; customers copy those values to their registrar rather than editing the assigned pair in AVIO.
+
+For Cloudflare Free zones created on or after 1 September 2024, the published DNS record quota is 200 records per zone. AVIO should display current usage and reject writes cleanly before a quota is exceeded. API tokens should be least-privilege and scoped to the zones/account required for the service; never use a Global API Key.
+
+### 9.3 Vercel custom-domain capacity
+
+Vercel's current documentation states that Hobby teams are limited to 50 custom domains per project. A single shared Vercel project serving all customer websites therefore has a finite domain ceiling. The first pilot can use this architecture if we enforce a capacity gate, but the product must not promise unlimited custom domains under the current Hobby plan.
+
+Before onboarding approaches the limit, evaluate a different multi-tenant publishing topology (for example, a dedicated edge/domain-routing layer or isolated site projects) against Hobby project/build limits and Cloudflare plan limits. Do not silently create many Vercel projects or upgrade the plan. The publishing adapter must keep the routing strategy replaceable.
+
+### 9.4 Recommended connection flow
+
+1. Create/verify the domain record in AVIO and verify ownership with a TXT challenge.
+2. If AVIO-managed DNS is selected, create the Cloudflare zone and import/scan the current DNS records.
+3. Show a record-by-record import preview. Preserve MX, SPF, DKIM, DMARC, CAA and existing verification records; flag conflicts instead of overwriting them.
+4. Display Cloudflare's assigned nameservers and either update them through the registrar adapter (if the domain is held at HOSTAFRICA) or guide the customer to update them at their existing registrar.
+5. Wait for authoritative NS and DNS verification. Do not report active merely because the API accepted the change.
+6. Add the domain to the website publishing project, complete Vercel's ownership/DNS checks, apply the exact A/CNAME records or delegated nameservers returned by Vercel, and wait for the certificate to be provisioned.
+7. Mark the domain active only after ownership, DNS routing and TLS checks all pass.
+
+If the customer keeps DNS with their current provider, AVIO can still connect the domain by showing the exact Vercel A/CNAME/TXT requirements and verifying them. In that mode, DNS record editing remains at the customer's DNS provider; AVIO must not pretend it controls that zone.
