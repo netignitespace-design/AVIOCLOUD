@@ -455,10 +455,21 @@ export function AvioPageRenderer({
           const targetId = element?.dataset.avioNodeId;
           const sourceId = event.dataTransfer.getData('application/x-avio-node') || draggingNodeRef.current;
           const componentType = externalDragType || event.dataTransfer.getData('application/x-avio-component');
-          if (sourceId && targetId && sourceId !== targetId && dropTarget?.nodeId === targetId) {
-            onMoveNode?.(sourceId, targetId, dropTarget.position);
-          } else if (componentType && targetId && dropTarget?.nodeId === targetId) {
-            onInsertComponent?.(componentType, targetId, dropTarget.position);
+          const sourceType = sourceId
+            ? document.nodes[sourceId]?.type
+            : componentType?.startsWith('template:') ? 'Section' : componentType;
+          const targetNode = targetId ? document.nodes[targetId] : undefined;
+          if (targetId && element && targetNode && sourceType) {
+            const targetDefinition = getAvioComponent(targetNode.type);
+            const acceptsInside = targetDefinition && Object.values(targetDefinition.slots).some((slot) => slot.accepts.includes(sourceType));
+            const rect = element.getBoundingClientRect();
+            const ratio = rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5;
+            const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';
+            if (sourceId && sourceId !== targetId) {
+              onMoveNode?.(sourceId, targetId, position);
+            } else if (componentType) {
+              onInsertComponent?.(componentType, targetId, position);
+            }
           }
           draggingNodeRef.current = null;
           setDropTarget(null);
