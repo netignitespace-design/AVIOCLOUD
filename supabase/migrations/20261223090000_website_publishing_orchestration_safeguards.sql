@@ -66,14 +66,28 @@ as $snapshot$
         'draft_data', p.draft_data, 'revision', p.revision,
         'updated_at', p.updated_at
       ) order by p.sort_order, p.created_at)
-      from public.website_pages p where p.site_id = s.id
+      from (
+        select p.id, p.slug, p.title, p.is_homepage, p.sort_order,
+               p.draft_data, p.revision, p.updated_at, p.created_at
+          from public.website_pages p
+         where p.site_id = s.id
+         order by p.sort_order, p.created_at
+         limit 101
+      ) p
     ), '[]'::jsonb),
     'assets', coalesce((
       select jsonb_agg(jsonb_build_object(
         'id', a.id, 'storage_path', a.storage_path, 'file_name', a.file_name,
         'mime_type', a.mime_type, 'size_bytes', a.size_bytes, 'alt_text', a.alt_text
       ) order by a.created_at)
-      from public.website_assets a where a.site_id = s.id
+      from (
+        select a.id, a.storage_path, a.file_name, a.mime_type,
+               a.size_bytes, a.alt_text, a.created_at
+          from public.website_assets a
+         where a.site_id = s.id
+         order by a.created_at
+         limit 251
+      ) a
     ), '[]'::jsonb)
   )
   from public.website_sites s
