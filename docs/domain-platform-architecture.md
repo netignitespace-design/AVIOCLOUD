@@ -151,3 +151,19 @@ The current project constraint is Vercel Hobby and Cloudflare Free; do not propo
 - Cloudflare full/primary DNS setup requires the domain to use the assigned Cloudflare nameservers. The nameserver change is at the registrar; it is not an editable DNS record and must be shown as a separate high-impact step. Source: https://developers.cloudflare.com/dns/zone-setups/full-setup/
 
 These limits affect capacity planning, domain connection UX and the registrar/DNS adapter design. Recheck current provider documentation before release because vendor plans and quotas can change.
+
+
+**Reseller funding and payment implication:** HOSTAFRICA states that reseller purchases are charged from a pre-funded reseller account balance, and the reseller sets its own retail prices. This means customer Paystack payment and registrar registration are two separate financial operations. Before enabling purchases, AVIO needs a reseller-credit ledger and low-balance control, an idempotent order saga, and a defined refund/reconciliation path if customer payment succeeds but the registrar rejects or cannot complete the registration. Never treat a successful Paystack payment as proof that the domain was registered. Source: https://hostafrica.co.za/reseller-program/domain-reseller/.
+
+
+### Worker custom-domain binding and DNS safeguards
+
+- Use Cloudflare Workers **Custom Domains** for hostnames whose active DNS zone is on Cloudflare. The domain must have an active Cloudflare zone and an existing Worker; Cloudflare creates the required DNS record and provisions the TLS certificate automatically. Do not pre-create a competing CNAME for the same hostname.
+- A hostname with an existing CNAME cannot be attached as a Worker Custom Domain until the conflict is resolved. Show the conflicting record and require the client to review it; never delete it automatically.
+- Reassigning a hostname already attached to another Worker requires Cloudflare's `override_existing_origin: true`. Do not set this by default. Require an explicit, audited admin action after verifying the existing binding and intended site.
+- Cloudflare issues a certificate for the exact hostname, which may appear in public Certificate Transparency logs. Explain this before activation.
+- For DNS records, use the Cloudflare DNS Records API for list/create/update/delete. Enforce record-type conflicts (A/AAAA cannot coexist with CNAME at the same name; NS cannot coexist with other types), normalize internationalized names to Punycode, and show a before/after confirmation for destructive edits.
+- Source: https://developers.cloudflare.com/workers/configuration/routing/custom-domains/ and https://developers.cloudflare.com/api/dns/records/methods/create/.
+
+
+**HOSTAFRICA request authentication contract:** send the reseller account email in the `username` header and a fresh `token` header calculated as Base64(HMAC-SHA256(apiKey, `email:UTC-hour`)), where the UTC hour uses the provider's documented `yy-mm-dd HH` format. Generate it for every request; never persist the raw API key in the database or cache the derived token. Source: https://help.hostafrica.com/article/hostafrica-domain-reseller.
