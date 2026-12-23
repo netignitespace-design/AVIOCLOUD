@@ -55,6 +55,7 @@ export type WebsitePreviewProviderAdapters = {
     commitSha: string;
     previewToken: string;
     previousVersionId?: string;
+    previousDeploymentId?: string;
     files: Record<string, string | Uint8Array>;
   }) => Promise<{
     workerName: string;
@@ -457,6 +458,7 @@ export async function publishWebsitePreview(
       commitSha: commit.commitSha,
       previewToken,
       previousVersionId: previous?.provider_version_id || undefined,
+      previousDeploymentId: previous?.provider_deployment_id || undefined,
       files: snapshot.files,
     });
     const subdomain = await activeAdapters.getWorkersDevSubdomain();
