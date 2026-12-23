@@ -39,3 +39,19 @@ For each failure, record:
 - Screenshot with names, emails, IDs, balances, tokens and other private information redacted.
 
 When the baseline tests are complete, report whether they passed or list the failures. I will then reconcile the failures, apply the two targeted migrations in order after sign-off, verify the database, merge PR #88 and manually deploy the reviewed commit.
+
+
+---
+
+## Post-migration release status — 2026-12-23
+
+The pre-migration baseline checklist was only partially executable without owner-supplied test-account credentials. Public unauthenticated routes were smoke-checked and returned HTTP 200. Admin, Client and Affiliate sign-in workflows, private document access and authenticated portal reads were not exercised; those remain unverified and must not be reported as passed.
+
+The owner explicitly authorized production migrations and accepted proceeding without a fresh backup. The four targeted migrations have now been applied and verified under ledger versions:
+
+- `20261223074612` — Website Builder native extensions
+- `20261223074622` — Resources CMS
+- `20261223074632` — Website Enquiries
+- `20261223074641` — project deliverable client write restrictions
+
+No backup/restore, payment, payout, customer email, or customer record mutation was performed. The original pre-apply instructions above are historical and must not be used to re-run migrations.
