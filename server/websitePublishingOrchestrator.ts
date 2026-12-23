@@ -373,6 +373,9 @@ export async function publishWebsitePreview(
     throw new Error('The database did not return a valid website release reservation.');
   }
   if (reservation.created === false) {
+    if (['failed', 'rolled_back', 'cancelled'].includes(String(reservation.deployment_status))) {
+      throw new WebsitePublishingError(409, 'IDEMPOTENT_PUBLISH_ATTEMPT_FINAL', 'This Idempotency-Key already belongs to a finished preview attempt. Use a new key to start another release.');
+    }
     const existing = await supabase.from('website_deployments')
       .select('preview_url, commit_sha')
       .eq('id', reservation.deployment_id)
