@@ -306,6 +306,8 @@ Status terms: **Implemented in source** means code appears in current `main`; **
 
 **Known programme decision from earlier product planning:** 30-day lock-on-inquiry attribution and 20% net commission (gross divided by 1.15 excluding VAT) were discussed as intended rules. **Current live configured values must be read from `affiliate_settings` before relying on these values**; do not hardcode them from conversation memory.
 
+**Financial read safeguard (23 Dec 2026):** `getAffiliateCommissionsFromSupabase` must fail closed if either the commission query or the append-only `affiliate_commission_reversals` query fails. Returning commissions without a readable reversal ledger can hide clawbacks from affiliate history. Regression coverage is added in `scripts/test-affiliate-reversal-read-fail-closed.ts`; see `docs/audits/2026-12-23-affiliate-reversal-read-fail-closed.md`.
+
 **Acceptance criteria:**
 - Only approved affiliates can access affiliate portal.
 - Duplicate attribution is rejected by DB uniqueness rules.
