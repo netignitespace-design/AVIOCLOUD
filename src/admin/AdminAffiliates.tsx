@@ -795,6 +795,14 @@ export function AdminAffiliates() {
 
   // Payout runner actions
   const selectedAffiliateForPayout = affiliates.find((a) => a.id === selectedPayoutAffiliateId);
+  const payoutBankDetails = selectedAffiliateForPayout?.payoutDetails;
+  const hasVerifiedPayoutBankDetails = Boolean(
+    payoutBankDetails?.bankName?.trim() &&
+    payoutBankDetails?.accountHolder?.trim() &&
+    payoutBankDetails?.branchCode?.trim() &&
+    payoutBankDetails?.accountNumberMasked?.trim() &&
+    payoutBankDetails.accountNumberMasked !== '••••••••'
+  );
   const eligibleCommissionsForSelectedAffiliate = commissions.filter(
     (c) => c.affiliateId === selectedPayoutAffiliateId && c.status === 'Approved'
   );
@@ -826,6 +834,10 @@ export function AdminAffiliates() {
     }
     if (selectedCommissionIds.length === 0) {
       setErrorNotice('Please select at least one approved commission item to pay.');
+      return;
+    }
+    if (!hasVerifiedPayoutBankDetails) {
+      setErrorNotice('Complete and verified EFT banking details are required before recording a payout.');
       return;
     }
     if (!bankReferenceInput.trim()) {
@@ -1915,6 +1927,7 @@ export function AdminAffiliates() {
                     disabled={
                       isExecutingPayout ||
                       selectedCommissionIds.length === 0 ||
+                      !hasVerifiedPayoutBankDetails ||
                       !bankReferenceInput.trim()
                     }
                     onClick={handleExecutePayout}
