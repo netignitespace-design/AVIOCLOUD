@@ -126,6 +126,7 @@ function adapters(options: {
     },
     deploy: async (input) => {
       calls.push('deploy');
+      assert.match(input.previewToken, /^[A-Za-z0-9_-]{43}$/);
       return { workerName: input.workerName, releaseId: input.releaseId, versionId: '823e4567-e89b-42d3-a456-426614174007', deploymentId: 'cf-deploy-1', previousVersionId: options.previousVersionId, createdWorker: !options.previousVersionId, uploadedFileCount: Object.keys(input.files).length, totalBytes: 1234 };
     },
     getWorkersDevSubdomain: async () => { calls.push('subdomain'); return 'avio-preview'; },
@@ -169,7 +170,7 @@ assert.ok(successDb.rpcCalls.some((call) => call.name === 'get_website_publishin
 assert.ok(successDb.rpcCalls.some((call) => call.name === 'reserve_website_release_and_deployment'));
 assert.equal(success.status, 'ready');
 assert.equal(success.environment, 'preview');
-assert.equal(success.previewUrl, 'https://avio-preview.workers.dev/');
+assert.match(success.previewUrl || '', /^https:\/\/avio-preview\.workers\.dev\/\?__avio_preview=[A-Za-z0-9_-]{43}$/);
 assert.deepEqual(successAdapters.calls, ['ensure-repository', 'commit-export', 'deploy', 'subdomain', 'verify:' + releaseId]);
 assert.ok(successDb.uploads.some((path) => path.endsWith('/index.html')));
 assert.ok(successDb.updates.some((row) => row.table === 'website_deployments' && row.payload.status === 'building'));
@@ -214,6 +215,7 @@ rollbackDb.previousDeployment = {
   release_id: previousReleaseId,
   provider_version_id: '923e4567-e89b-42d3-a456-426614174008',
   provider_deployment_id: 'old-deployment',
+  preview_url: 'https://avio-preview.workers.dev/?__avio_preview=' + 'z'.repeat(43),
 };
 rollbackDb.previousRelease = { id: previousReleaseId, release_number: 4 };
 const rollbackAdapters = adapters({ failRelease: releaseId });
@@ -226,7 +228,7 @@ await assert.rejects(
 );
 assert.ok(rollbackAdapters.calls.includes('rollback:923e4567-e89b-42d3-a456-426614174008'));
 assert.ok(rollbackAdapters.calls.includes('verify:' + previousReleaseId));
-assert.ok(rollbackDb.inserts.some((row) => row.table === 'website_deployments' && row.payload.release_id === previousReleaseId));
+assert.ok(rollbackDb.inserts.some((row) => row.table === 'website_deployments' && row.payload.release_id === previousReleaseId && row.payload.preview_url === rollbackDb.previousDeployment.preview_url));
 assert.ok(rollbackDb.updates.some((row) => row.table === 'website_deployments' && row.payload.status === 'rolled_back'));
 
 console.log('Website preview publishing orchestration, idempotency, disabled guard and rollback tests passed.');
