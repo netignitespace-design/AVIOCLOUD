@@ -524,6 +524,27 @@ test('native inspector exposes editable properties for layout and content compon
   await page.getByLabel('Google Maps embed URL').fill('https://www.google.com/maps?q=Johannesburg&output=embed');
 });
 
+test('client can switch between owned websites without mixing page content', async ({ page }) => {
+  await installWebsiteStudioMocks(page, true, true);
+  await page.goto('/portal/website/studio');
+
+  await expect(page.locator('.avio-native-editor')).toBeVisible();
+  const selector = page.getByLabel('Website selector');
+  await expect(selector).toHaveValue(ids.site);
+
+  await selector.selectOption(ids.secondSite);
+  await expect(page.locator('.avio-native-canvas')).toContainText('Second website content stays separate.');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await expect(page.locator('.avio-native-page-list')).toContainText('Second Home');
+  await expect(page.locator('.avio-native-page-list')).not.toContainText('About');
+
+  await selector.selectOption(ids.site);
+  await expect(page.locator('.avio-native-canvas')).toContainText('A better space for your business.');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await expect(page.locator('.avio-native-page-list')).toContainText('About');
+  await expect(page.locator('.avio-native-page-list')).not.toContainText('Second Home');
+});
+
 test('guides an empty page with editable page layouts and draggable section templates', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
