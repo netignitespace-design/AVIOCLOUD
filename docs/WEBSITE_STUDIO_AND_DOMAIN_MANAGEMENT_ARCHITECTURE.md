@@ -53,7 +53,7 @@ The following remain future UX work: true template preview thumbnails, page-leve
 
 Domains are account-owned resources, not fields that belong exclusively to one website. One client can own multiple domains and multiple websites; one website may have one primary domain and additional aliases.
 
-The existing `website_sites.primary_domain` field should remain as a compatibility field during rollout. New domain ownership and binding data should live in dedicated tables and be reconciled before removing the legacy field.
+The existing `website_sites.primary_domain` field should remain as a compatibility field during rollout. The current `website_site_domains` table stores custom-domain verification and SSL lifecycle metadata (`site_id`, domain, verification token/status, SSL status and provider zone ID); it is not a registrar inventory or a DNS-zone/record manager. New domain ownership, registrar orders and DNS zone data should be added through a reviewed additive model and reconciled before removing or repurposing either existing structure.
 
 ### 2.1 Three distinct customer journeys
 
@@ -203,7 +203,7 @@ The existing AVIO stack makes this a practical starting architecture, subject to
 
 - **Registrar:** HOSTAFRICA Domain Reseller for registration, renewals and transfers.
 - **Authoritative DNS:** Cloudflare zones for customers who choose AVIO-managed DNS.
-- **Website hosting/publishing:** Vercel for the AVIO application and the current website publishing path.
+- **Website hosting/publishing:** Cloudflare Workers Static Assets for the current per-site publishing path; Vercel hosts the AVIO portal application. The existing deployment ledger supports `cloudflare-workers` and `cloudflare-pages` providers.
 - **Customer billing:** existing Paystack integration, only after domain checkout and idempotent fulfilment are separately reviewed.
 
 This keeps the registrar, DNS provider and website host independently replaceable. A customer can also connect an existing domain without transferring the registration.
@@ -214,11 +214,15 @@ Cloudflare's API supports zone creation and DNS record create/update/delete oper
 
 For Cloudflare Free zones created on or after 1 September 2024, the published DNS record quota is 200 records per zone. AVIO should display current usage and reject writes cleanly before a quota is exceeded. API tokens should be least-privilege and scoped to the zones/account required for the service; never use a Global API Key.
 
-### 9.3 Vercel custom-domain capacity
+### 9.3 Cloudflare customer-site publishing capacity
 
-Vercel's current documentation states that Hobby teams are limited to 50 custom domains per project. A single shared Vercel project serving all customer websites therefore has a finite domain ceiling. The first pilot can use this architecture if we enforce a capacity gate, but the product must not promise unlimited custom domains under the current Hobby plan.
+The current publishing orchestrator deploys one Cloudflare Worker with Static Assets per website. Cloudflare Workers Free allows 100 Workers per account; custom domains are limited to 100 per zone. With one Worker per site, treat 100 customer websites as the initial account capacity ceiling and enforce it before creating a new Worker. Do not silently exceed the account limit or create a second Cloudflare account to evade it.
 
-Before onboarding approaches the limit, evaluate a different multi-tenant publishing topology (for example, a dedicated edge/domain-routing layer or isolated site projects) against Hobby project/build limits and Cloudflare plan limits. Do not silently create many Vercel projects or upgrade the plan. The publishing adapter must keep the routing strategy replaceable.
+Cloudflare Pages is an alternative: Free accounts allow 100 Pages projects, 100 custom domains per project, 500 builds per month and one concurrent build. This may fit static sites but has a different build/deployment model and should be evaluated against the existing Worker publisher before changing providers.
+
+For a larger SaaS domain footprint, Cloudflare for SaaS documents 100 included custom hostnames on Free and a maximum of 50,000, with additional hostnames priced at $0.10 each. A shared Worker that routes requests by hostname could reduce the one-Worker-per-site constraint, but it needs a tested architecture and cost review. Workers for Platforms dispatch namespaces are not available on the Free tier, so do not design around them without an explicit plan change.
+
+Vercel Hobby's 50-custom-domain-per-project limit applies to the AVIO portal project, not the current customer-site publishing path. It is not the customer website domain ceiling while client sites publish through Cloudflare Workers.
 
 ### 9.4 Recommended connection flow
 
