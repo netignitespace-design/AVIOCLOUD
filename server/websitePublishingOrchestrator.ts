@@ -444,6 +444,11 @@ export async function publishWebsitePreview(
     const verified = await activeAdapters.verifyRelease(workerName, reservation.release_id, subdomain);
     const previewUrl = verified.url + '?__avio_preview=' + encodeURIComponent(previewToken);
 
+    const published = await supabase.from('website_releases').update({
+      status: 'published',
+      published_at: new Date().toISOString(),
+    }).eq('id', reservation.release_id);
+    if (published.error) throw new Error('Unable to persist the verified release status.');
     const completed = await supabase.from('website_deployments').update({
       status: 'ready',
       provider_deployment_id: cloudflareDeployment.deploymentId,
@@ -455,11 +460,6 @@ export async function publishWebsitePreview(
       updated_at: new Date().toISOString(),
     }).eq('id', reservation.deployment_id);
     if (completed.error) throw new Error('Unable to persist the verified deployment result.');
-    const published = await supabase.from('website_releases').update({
-      status: 'published',
-      published_at: new Date().toISOString(),
-    }).eq('id', reservation.release_id);
-    if (published.error) throw new Error('Unable to persist the verified release status.');
 
     return {
       success: true,
