@@ -506,7 +506,7 @@ export async function publishWebsitePreview(
           const subdomain = await activeAdapters.getWorkersDevSubdomain();
           await verifyReleaseWithRetry(activeAdapters, workerName, previous.release_id, subdomain);
           rollbackVerified = true;
-          const rollbackRecord = await supabase.rpc('record_website_rollback', {
+          const rollbackArgs = {
             p_rollback_deployment_id: randomUUID(),
             p_failed_deployment_id: reservation.deployment_id,
             p_failed_release_id: reservation.release_id,
@@ -520,7 +520,11 @@ export async function publishWebsitePreview(
             p_failed_provider_deployment_id: cloudflareDeployment.deploymentId || null,
             p_failed_provider_version_id: cloudflareDeployment.versionId || null,
             p_actor_id: input.actorId,
-          });
+          };
+          // The RPC is idempotent by rollback deployment ID; retry once if the
+          // response is lost after the database transaction may have committed.
+          let rollbackRecord = await supabase.rpc('record_website_rollback', rollbackArgs);
+          if (rollbackRecord.error) rollbackRecord = await supabase.rpc('record_website_rollback', rollbackArgs);
           if (rollbackRecord.error) throw new Error('Unable to atomically record the verified rollback.');
           rollbackRecorded = true;
         } catch {
