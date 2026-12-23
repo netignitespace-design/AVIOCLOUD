@@ -3136,3 +3136,25 @@ Production application deployment remains a separate step. Public unauthenticate
 2. Verify the Studio occupies the full viewport at desktop and mobile widths and that body scroll is restored on Exit/Back.
 3. Verify Client and Admin can open Studio directly from their navigation without passing through the website overview.
 4. Continue builder improvements only after the full-screen and entry-point acceptance checks pass.
+
+
+### Multi-website client account model — 2026-12-23
+
+**Requirement:** One client/user account can own multiple websites. Website Studio must never assume one website per account.
+
+**UX direction**
+- The client enters Studio once and sees a website selector scoped to their authenticated account.
+- The selector switches between that account's sites without returning to the website overview.
+- Each website retains its own pages, assets, design manifest, revisions, enquiries, archive state and publishing lifecycle.
+- Creating another website is available from the Studio site bar. Names are distinguishable by default; the user can rename them later.
+- Admins first select a client account, then see only that client's websites in the website selector.
+- Switching sites while the current page has unsaved changes remains blocked until the user saves; do not silently discard work.
+- Empty accounts receive a clear create-first-website state; archived sites remain selectable and restorable.
+
+**Source implementation in WEB-03 branch**
+- The website selector is now visible in both Client and Admin Studio, including the archived-site state.
+- Admin selection remains two-level (Client, then Website); client selection is account-scoped.
+- Creating a website sets the selected account context and assigns a distinguishable default name for additional sites.
+- Contract tests assert selector presence, account-scoped filtering and first-site account context.
+
+**Validation boundary:** exact-head CI and authenticated multi-site acceptance tests are pending. Verify with at least two websites under one client account and at least two different client accounts; confirm pages/assets/enquiries/status remain isolated when switching. No production data or schema was changed.
