@@ -726,7 +726,8 @@ async function run() {
       token: 'test_client_owner_a',
       body: {},
     });
-    assert.equal(publishActiveRes.status, 501, 'Restored site passes archive guard and fails closed until Stage 3 publish execution.');
+    assert.equal(publishActiveRes.status, 503, 'Restored site passes archive guard and fails closed while preview publishing is disabled.');
+    assert.equal(publishActiveRes.json.code, 'PREVIEW_PUBLISHING_DISABLED');
     assert.equal(currentDb.store.get('website_deployments')!.filter((d) => d.site_id === deployedSite.siteId).length, 1);
     assert.equal(currentDb.store.get('website_releases')!.filter((r) => r.site_id === deployedSite.siteId).length, 1);
     assert.equal(currentDb.store.get('website_releases')!.length, 2);
