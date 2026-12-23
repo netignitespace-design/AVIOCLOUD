@@ -269,6 +269,23 @@ assert.ok(adminLayout.includes("label: 'Website Studio'") && adminLayout.include
 assert.ok(portalApp.includes('activeTab="website-studio"') && adminStudioSlice.includes('activeTab="website-studio"'),
   'Both client and admin Studio routes must use the dedicated Website Studio navigation identity.');
 
+// Guided builder UX contract: clear tool labels and one focused starting mode at a time.
+assert.ok(nativeEditor.includes("['templates', <Sparkles size={17}"), 'The Start tool must be first in the labelled editor rail.');
+assert.ok(nativeEditor.includes('className="avio-native-rail-label"') && nativeCss.includes('.avio-native-rail-label'),
+  'The editor tool rail must show visible labels instead of icon-only navigation.');
+assert.ok(nativeEditor.includes("startMode === 'page'") && nativeEditor.includes("startMode === 'website'") && nativeEditor.includes("startMode === 'sections'"),
+  'Start must separate page creation, full website starters and section building into focused modes.');
+assert.ok(nativeEditor.includes('Import full page') && nativeEditor.includes('Build website') && nativeEditor.includes('Add section'),
+  'Template actions must describe the result clearly.');
+assert.ok(nativeEditor.includes('AVIO_SITE_STARTERS.filter((starter) => !templateSearch.trim()'),
+  'The website starter library must respect the template search query.');
+assert.ok(nativeEditor.includes('avio-native-page-create-trigger') && nativeEditor.includes("setStartMode('page')"),
+  'The Pages panel must route new-page creation into the guided Start flow.');
+assert.equal((nativeEditor.match(/className="avio-native-page-create"/g) || []).length, 1,
+  'The page creation form must exist in one place, not be duplicated across panels.');
+assert.ok(nativeCss.includes('.avio-native-start-mode-tabs') && nativeCss.includes('grid-template-columns: 76px'),
+  'Guided start modes and the wider labelled rail must have matching responsive styles.');
+
 // Multi-website account contract: a single client account may own multiple independent sites.
 assert.ok((nativeStudio.match(/aria-label="Website selector"/g) || []).length >= 2,
   'Active and archived Studio states must both expose the account website selector.');
