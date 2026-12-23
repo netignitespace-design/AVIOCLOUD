@@ -788,6 +788,7 @@ export function AdminAffiliates() {
       setDisputeReasonInput('');
       fetchCommissions();
       fetchOverview();
+      fetchAffiliates();
     } catch (err: any) {
       setErrorNotice(err.message || 'Error updating commission.');
     } finally {
