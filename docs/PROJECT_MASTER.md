@@ -3204,3 +3204,10 @@ HOSTAFRICA Domain Reseller is the leading candidate from preliminary public-docs
 - HOSTAFRICA Domain Reseller is the first candidate based on its published custom API and advertised domain/DNS management capabilities. It is not hard-coded; confirm reseller account access, exact API coverage, TLD terms and sandbox behaviour before integration.
 - Existing `website_site_domains` is only custom-domain verification/SSL metadata. It is not sufficient for domain inventory, registrar orders, DNS zones/records or transfers.
 - No registrar credentials, DNS zones, customer domains, DNS records or nameservers were changed. No domain migration or provider API call was performed.
+
+
+### Browser acceptance corrections — 2026-12-24
+- The first Playwright run exposed two test failures. The multi-site test was selecting the labelled wrapper instead of the actual `Select website` control; the test now targets the real select element.
+- The section-template drag test exposed an HTML drag-and-drop mismatch: template cards advertise `effectAllowed = copy`, while the canvas previously requested `dropEffect = move`. The canvas now requests `copy` for component/template drags and `move` only for existing node reordering.
+- Added a contract assertion to prevent this mismatch returning.
+- Previous head: TypeScript and regression passed; browser smoke failed on those two issues. The fixes are committed and require a fresh exact-head CI run before merge.
