@@ -1,7 +1,9 @@
 import type { Router, Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { getSupabaseAdmin } from './supabase.js';
+import { createRateLimiter, getClientIp } from './rateLimiter.js';
 import { validateAvioSiteManifest } from '../src/portal/website-builder/engine/site.js';
+import { publishWebsitePreview, WebsitePublishingError } from './websitePublishingOrchestrator.js';
 import { AVIO_ASSET_ALLOWED_MIME_TYPES, AVIO_ASSET_MAX_BYTES, hasValidAvioImageSignature, validateAvioAsset } from '../src/portal/website-builder/engine/assets.js';
 import {
   archiveWebsiteSite,
@@ -160,6 +162,15 @@ export function registerWebsiteBuilderRoutes(
   const { requirePortalAuth } = middleware;
   const getDb = () => (middleware.getDb ? middleware.getDb() : getSupabaseAdmin());
   const authenticated = [requirePortalAuth] as const;
+  const publishLimiter = createRateLimiter({
+    windowMs: 60 * 60 * 1000,
+    max: Number(process.env.RATE_LIMIT_WEBSITE_PUBLISH_MAX) || 5,
+    name: 'website-publish',
+    message: 'Website preview publishing is limited. Wait before starting another release.',
+    keyGenerator: (req: any) => 'website-publish:' + (
+      req.clientUser?.authUserId || req.clientUser?.id || getClientIp(req)
+    ),
+  });
 
   router.get('/website-builder/sites', ...authenticated, async (_req: PortalRequest, res: Response) => {
     try {
@@ -286,7 +297,7 @@ export function registerWebsiteBuilderRoutes(
     }
   });
 
-  router.post('/website-builder/sites/:siteId/publish', ...authenticated, async (req: PortalRequest, res: Response) => {
+  router.post('/website-builder/sites/:siteId/publish', ...authenticated, publishLimiter, async (req: PortalRequest, res: Response) => {
     try {
       if (!UUID_RE.test(req.params.siteId)) return fail(res, 400, 'Invalid site identifier.');
       const supabase = getDb();
@@ -296,12 +307,18 @@ export function registerWebsiteBuilderRoutes(
       const actor = actorId(req);
       if (!actor) return fail(res, 401, 'Your account identity could not be verified.');
       await assertSitePublishable(supabase, { siteId: req.params.siteId });
-      return res.status(501).json({
-        success: false,
-        code: 'PUBLISHING_STAGE_3_PENDING',
-        error: 'Website publishing execution is scheduled for Stage 3. No GitHub or Cloudflare deployment was triggered.',
+      const idempotencyKey = String(req.get('Idempotency-Key') || '').trim();
+      const result = await publishWebsitePreview(supabase, {
+        siteId: req.params.siteId,
+        actorId: actor,
+        expectedClientId: auth.site.client_id,
+        idempotencyKey,
       });
+      return res.status(result.status === 'queued' || result.status === 'building' ? 202 : 200).json(result);
     } catch (error: any) {
+      if (error instanceof WebsitePublishingError) {
+        return res.status(error.statusCode).json({ success: false, code: error.code, error: error.message });
+      }
       return storageFailure(res, 'Publish site failed', error, 'Unable to publish the website.');
     }
   });
