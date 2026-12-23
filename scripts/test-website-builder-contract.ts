@@ -14,6 +14,7 @@ const adminPortal = read('src/admin/AdminPortal.tsx');
 const adminWebsites = read('src/admin/AdminWebsites.tsx');
 const nativeEditor = read('src/portal/website-builder/engine/AvioNativeEditor.tsx');
 const nativeWorkspace = read('src/portal/website-builder/engine/AvioNativeSiteWorkspace.tsx');
+const siteStarters = read('src/portal/website-builder/engine/siteStarters.ts');
 const registry = read('src/portal/website-builder/engine/registry.ts');
 const templates = read('src/portal/website-builder/engine/templates.ts');
 const manifest = read('src/portal/website-builder/engine/site.ts');
@@ -285,6 +286,21 @@ assert.ok(nativeStudio.includes('if (dirtyRef.current || saving || savingRef.cur
   'Client and website switching must synchronously block while the current page is dirty or saving.');
 assert.ok(nativeStudio.includes("label: 'Website Studio'") || portalLayout.includes("label: 'Website Studio'"),
   'Website Studio remains a direct entry point independent of the selected website.');
+
+// Simplified page creation and visual starting-point contract.
+assert.ok(siteStarters.includes('export const AVIO_PAGE_LAYOUTS'), 'The builder must expose complete, editable single-page layouts.');
+assert.ok(['Landing page', 'About page', 'Services page', 'Contact page'].every((name) => siteStarters.includes("name: '" + name + "'")),
+  'The initial page layout library must cover common business page types.');
+assert.ok(nativeEditor.includes('const applyPageLayout = (layoutId: string)'), 'Users must be able to apply a complete page layout from the Start panel.');
+assert.ok(nativeEditor.includes("type: 'batch', commands"), 'Applying a page layout must be one undoable operation.');
+assert.ok(nativeEditor.includes('Replace the current page content with the '), 'Replacing an existing page with a layout must require confirmation.');
+assert.ok(nativeEditor.includes("useState<NativePanel>(initialCanvasIsEmpty ? 'templates' : 'add')"),
+  'An empty page must open the starting choices instead of an empty component list.');
+assert.ok(nativeEditor.includes("activePanel === 'templates' ? 'Start here'"),
+  'The template library must be presented as a guided starting point.');
+assert.ok(nativeEditor.includes('Page name') && nativeEditor.includes('Create page'),
+  'New pages must have an explicit name field and create action.');
+
 
 // Stage 2.2: Explicit archive lifecycle, deduplicated migration constraints, and Studio restore UI
 const lifecycleService = read('server/websiteBuilderLifecycleService.ts');
