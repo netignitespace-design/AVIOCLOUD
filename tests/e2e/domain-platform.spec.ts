@@ -69,7 +69,7 @@ test('domain workspace explains buy, connect, transfer and DNS setup without mak
   });
 
   await page.goto('/portal/website/platform');
-  await page.getByRole('button', { name: 'Domains' }).click();
+  await page.getByRole('button', { name: 'Domains', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Domains, DNS and website connections.' })).toBeVisible();
   await expect(page.getByText('No domains connected yet')).toBeVisible();
 
@@ -129,7 +129,7 @@ test('domain detail keeps DNS and nameserver controls disabled until providers a
   });
 
   await page.goto('/portal/website/platform');
-  await page.getByRole('button', { name: 'Domains' }).click();
+  await page.getByRole('button', { name: 'Domains', exact: true }).click();
   await expect(page.getByRole('button', { name: /existing\.co\.za/ })).toBeVisible();
   await page.getByRole('button', { name: 'DNS records' }).click();
   await expect(page.getByRole('button', { name: 'Add DNS record' })).toBeDisabled();
