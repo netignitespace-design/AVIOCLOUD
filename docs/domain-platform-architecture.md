@@ -151,3 +151,6 @@ The current project constraint is Vercel Hobby and Cloudflare Free; do not propo
 - Cloudflare full/primary DNS setup requires the domain to use the assigned Cloudflare nameservers. The nameserver change is at the registrar; it is not an editable DNS record and must be shown as a separate high-impact step. Source: https://developers.cloudflare.com/dns/zone-setups/full-setup/
 
 These limits affect capacity planning, domain connection UX and the registrar/DNS adapter design. Recheck current provider documentation before release because vendor plans and quotas can change.
+
+
+**Reseller funding and payment implication:** HOSTAFRICA states that reseller purchases are charged from a pre-funded reseller account balance, and the reseller sets its own retail prices. This means customer Paystack payment and registrar registration are two separate financial operations. Before enabling purchases, AVIO needs a reseller-credit ledger and low-balance control, an idempotent order saga, and a defined refund/reconciliation path if customer payment succeeds but the registrar rejects or cannot complete the registration. Never treat a successful Paystack payment as proof that the domain was registered. Source: https://hostafrica.co.za/reseller-program/domain-reseller/.
