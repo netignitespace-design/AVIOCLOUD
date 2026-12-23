@@ -1,0 +1,138 @@
+# AVIO CLOUD — Domain, DNS and registrar platform architecture
+
+**Status:** Architecture approved for implementation planning; provider credentials and live registrar operations are not configured.
+**Owner:** AVIO CLOUD engineering
+**Last updated:** 24 December 2026
+
+## Product outcome
+
+A client should be able to manage the domain lifecycle from AVIO CLOUD without needing to visit a registrar control panel for ordinary operations:
+
+1. Search availability and pricing, register a new domain, and renew it.
+2. Import an existing domain without transferring its registration.
+3. Transfer a domain registration to AVIO CLOUD's reseller account when the customer explicitly requests it.
+4. Connect a domain to one of the customer's websites.
+5. Edit DNS records and nameservers when the active DNS provider supports those operations.
+6. See verification, transfer, renewal, DNS propagation and SSL status with clear next actions.
+
+The interface must distinguish **registrar**, **DNS host**, and **website host**. They are separate services and may be different providers.
+
+## Provider research and integration candidate
+
+HOSTAFRICA's current Domain Reseller programme advertises a custom API as well as WHMCS and Blesta modules. Its reseller documentation describes domain registration, transfers, renewals, domain administration, DNS-zone management, nameservers and DNS record models. The custom API guide documents a reseller-specific endpoint and a time-sensitive request token derived from the reseller API key, account email and current UTC hour.
+
+References reviewed 24 December 2026:
+- HOSTAFRICA Domain Reseller: https://hostafrica.co.za/reseller-program/domain-reseller/
+- HOSTAFRICA custom Domain Reseller API setup: https://help.hostafrica.com/article/hostafrica-domain-reseller
+- HOSTAFRICA reseller package overview: https://hostafrica.co.za/blog/reseller/getting-started-domain-reseller-package/
+
+**Decision:** Treat HOSTAFRICA Domain Reseller as the first integration candidate, not a hard-coded dependency. Confirm the actual reseller product, API access, supported TLDs, DNS endpoints, rate limits, IP allowlisting, pricing, credit requirements and support terms before enabling production transactions. The separate HOSTAFRICA VPS public API is not the same integration as its Domain Reseller API.
+
+## Domain lifecycle and UX
+
+### A. Buy a domain
+- Search a normalized domain name and supported TLDs.
+- Display availability, registration price, renewal price, transfer price, term, taxes and any paid add-ons separately.
+- Recheck availability and price immediately before checkout.
+- Require registrant contact details and the required TLD-specific declarations.
+- Create an idempotent order and reserve the requested domain operation.
+- Confirm provider completion before marking the domain active.
+- Never report a domain as registered from an order-accepted or payment-success response alone.
+
+### B. Import / connect an existing domain
+- "Import" means adding a domain the customer already owns to AVIO's control panel. It does **not** transfer the registration.
+- Verify control using a unique TXT challenge (or a supported alternative). Do not rely on a user-entered domain name alone.
+- Let the customer connect the verified domain to one website.
+- Show the exact DNS records and nameserver choices needed for the chosen hosting configuration.
+- Preserve the existing registrar and DNS provider unless the customer separately requests a change.
+- Offer an optional transfer-in flow as a separate action.
+
+### C. Transfer a domain to AVIO
+- Explain transfer eligibility, lock status, authorization/EPP code, registrant email approval, expiry timing and any registry-specific restrictions.
+- Capture explicit customer authorization before submitting a transfer.
+- Keep existing authoritative nameservers and DNS records intact through the transfer wherever supported.
+- Poll or process provider events until the registry confirms completion.
+- Do not promise immediate completion; display provider/registry state and expected next action.
+
+### D. DNS and nameserver management
+- DNS record editing is available only when AVIO has control of the authoritative DNS zone through a supported provider.
+- If the domain remains on an external DNS host, AVIO can display connection instructions and verification status, but must not present non-functional edit controls.
+- Support common record types first: A, AAAA, CNAME, MX, TXT, CAA, SRV and NS, subject to provider capabilities.
+- Validate owner/name, type, target/value, TTL, priority and record-specific constraints server-side.
+- Protect apex records, CNAME exclusivity, MX priorities, SPF/DKIM/DMARC TXT records, verification records and provider-managed records.
+- Require confirmation for nameserver changes and show their impact on website, email and other DNS services.
+- Provide an audit trail, previous-value view and safe rollback where the provider supports it.
+
+## Architecture boundaries
+
+### Provider-neutral application services
+- `DomainCatalogService`: availability, TLD rules, pricing and quote expiry.
+- `DomainOrderService`: idempotent registration, renewal and transfer orders.
+- `DomainInventoryService`: client-owned domain records, ownership verification and site attachment.
+- `DnsZoneService`: zones, records, nameservers, validation and change history.
+- `DomainLifecycleWorker`: asynchronous polling, retries, provider events and reconciliation.
+- `DomainAuditService`: actor, customer, domain, action, before/after state, provider reference and outcome.
+
+### Provider adapter contract
+Define a provider interface before implementing a vendor:
+- `checkAvailability`
+- `getQuote`
+- `registerDomain`
+- `getDomain`
+- `renewDomain`
+- `startTransfer`
+- `getTransferStatus`
+- `getNameservers` / `updateNameservers`
+- `getDnsZone` / `listDnsRecords` / `createDnsRecord` / `updateDnsRecord` / `deleteDnsRecord`
+- `verifyDomainControl` where supported
+
+Every adapter must declare its capabilities per TLD and operation. The UI must be capability-driven; do not assume all registrars support the same records, transfers or nameserver operations.
+
+### Suggested data model (future migration; not applied)
+- `domain_provider_accounts`: provider identifier, status and non-secret account metadata. Never store API keys or reseller passwords here.
+- `client_domains`: normalized FQDN, client owner, registrar, registration/expiry state, registrant profile reference, transfer lock/status and verification state.
+- `domain_site_bindings`: domain-to-site relationship, primary/redirect role and validation state.
+- `dns_zones`: provider zone identity, authoritative state, DNSSEC state and sync cursor.
+- `dns_records`: normalized record data, provider record ID, TTL, priority, proxy state and sync version.
+- `dns_change_events`: immutable actor/action/before/after/provider-result audit log.
+- `domain_orders`: quote snapshot, operation, idempotency key, customer approval, payment reference, provider reference and lifecycle status.
+- `domain_transfer_jobs`: transfer state, required action, provider/registry response and retry schedule.
+- `domain_verification_challenges`: challenge hash, expiry, attempt count and verified timestamp.
+
+The existing `website_site_domains` table is currently only custom-domain verification/SSL metadata. It is not a complete registrar inventory or DNS zone model. Extend or replace it only through a reviewed, reversible migration after schema design and data reconciliation.
+
+### Credential and API security
+- Store provider secrets only in Vercel server-side environment variables or an approved secret manager; never in Supabase tables, browser bundles, logs, error messages or client-visible API responses.
+- Use least-privilege reseller credentials, source-IP allowlisting where available, rotation and revocation procedures.
+- Generate time-sensitive provider request authentication at request time; never cache a derived hourly token.
+- Enforce authenticated client ownership and admin role checks on every domain, zone, record and order endpoint.
+- Rate-limit availability checks and mutations; validate all input on the server.
+- Use idempotency keys for purchases, renewals, transfers and DNS mutations.
+- Treat provider webhooks as untrusted until signature/authenticity is verified; reconcile final state against provider APIs.
+- Audit every nameserver and DNS mutation. Require step-up confirmation for high-impact changes.
+
+## DNS safety and customer experience
+
+- Before changing nameservers, inspect and export the existing zone when possible.
+- Warn customers to copy MX, SPF, DKIM, DMARC, verification and service records before switching DNS providers.
+- Offer a preflight checklist and compare the proposed zone against the current records.
+- Never silently change nameservers as a side effect of buying a domain or connecting a website.
+- Use conservative TTL defaults and explain propagation; do not claim that DNS updates are instant.
+- Provide a domain health panel: registration, renewal date, registrar, DNS provider, nameserver delegation, website target, verification, SSL and outstanding actions.
+- Provide renewal reminders and customer-controlled auto-renew only after payment authorization and provider support are proven.
+
+## Delivery phases
+
+1. **Foundation:** provider adapter types, domain inventory model, ownership verification, audit contract, lifecycle state machines and threat model.
+2. **Read-only UI:** domain list, import/connect workflow, current registrar/DNS/expiry details, verification status and DNS diagnostics. No registrar credentials required.
+3. **DNS management:** provider adapter and zone/record UI; mutations disabled until provider capability and authoritative-zone ownership are confirmed.
+4. **Registrar commerce:** availability, quotes, checkout, registration, renewals, transfers, provider event reconciliation and customer notifications.
+5. **Operations:** renewal automation, failed-payment handling, registrar outage recovery, support tooling, audit review and disaster-recovery exercises.
+
+## Release gates
+
+- Automated tests for cross-client IDOR, IDNA normalization, DNS record validation, duplicate/idempotent orders, retry safety and stale provider events.
+- Sandbox tests for each supported TLD and each advertised API capability.
+- End-to-end tests for register, import, transfer, DNS changes, nameserver changes, renewal and rollback.
+- Explicit no-downtime migration plan for any existing customer DNS zone.
+- No live customer registration, transfer, renewal, nameserver or DNS operation until provider credentials are connected, sandbox evidence passes, customer-facing terms/pricing are reviewed and the production release is explicitly approved.
