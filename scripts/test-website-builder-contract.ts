@@ -306,6 +306,8 @@ assert.ok(nativeEditor.includes('Page name') && nativeEditor.includes('Create pa
   'New pages must have an explicit name field and create action.');
 assert.ok(nativeEditor.includes('avio-native-page-start') && nativeEditor.includes('aria-label="Create a page"'),
   'The Start here panel must let users name and create a page without first navigating to the Pages panel.');
+assert.ok(nativeEditor.includes('aria-label="Search templates"') && nativeEditor.includes('templateSearch.trim().toLowerCase()'),
+  'The Start here panel must provide a working search across page layouts and section templates.');
 assert.ok(nativeEditor.includes("draggable={template.category === 'section'}") && nativeEditor.includes("type.startsWith('template:')"),
   'Section template cards must support drag-and-drop insertion onto the page canvas.');
 assert.ok(nativePageRenderer.includes("componentType?.startsWith('template:') ? 'Section' : componentType"),
