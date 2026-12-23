@@ -11,6 +11,8 @@ const ids = {
   starterAbout: '88888888-8888-4888-8888-888888888888',
   starterServices: '99999999-9999-4999-8999-999999999999',
   starterContact: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  secondSite: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  secondHome: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
 };
 
 const accessToken = [
@@ -73,7 +75,7 @@ function jsonResponse(route: Route, status: number, payload: unknown) {
   });
 }
 
-async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
+async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, multiSite = false) {
   const now = Math.floor(Date.now() / 1000);
   const session = {
     access_token: accessToken,
@@ -130,9 +132,20 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
     updated_at: new Date().toISOString(),
   };
 
-  const makePage = (id: string, title: string, slug: string, data: unknown, homepage = false) => ({
+  const secondSite: any = {
+    id: ids.secondSite,
+    client_id: ids.client,
+    name: 'Second Studio Site',
+    primary_domain: null,
+    ...(manifestEnabled ? { manifest_revision: 0 } : {}),
+    manifest: undefined,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+
+  const makePage = (id: string, title: string, slug: string, data: unknown, homepage = false, siteId = ids.site) => ({
     id,
-    site_id: ids.site,
+    site_id: siteId,
     title,
     slug,
     is_homepage: homepage,
@@ -147,6 +160,10 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
     makePage(ids.home, 'Home', 'home', homeData, true),
     makePage(ids.about, 'About', 'about', aboutData),
   ];
+  const secondPages = [makePage(ids.secondHome, 'Second Home', 'home', {
+    root: { props: { pageTitle: 'Second Home', seoDescription: 'Second website fixture' } },
+    content: [{ type: 'HeroSection', props: { id: 'hero-second-site', eyebrow: 'SECOND SITE', title: 'Second website content stays separate.', description: 'This content belongs only to the second website.' } }],
+  }, true, ids.secondSite)];
   const createdPageIds = [ids.contact, ids.starterHome, ids.starterAbout, ids.starterServices, ids.starterContact];
   let createdPageCount = 0;
   let revisions: Array<{ id: string; page_id: string; revision: number; data: any; change_note: string; created_at: string }> = [
@@ -182,15 +199,19 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
     }
 
     if (path === '/website-builder/sites' && method === 'GET') {
-      return jsonResponse(route, 200, { success: true, sites: [site] });
+      return jsonResponse(route, 200, { success: true, sites: multiSite ? [site, secondSite] : [site] });
     }
 
-    if (path === '/website-builder/sites/' + ids.site + '/assets' && method === 'GET') {
+    if ((path === '/website-builder/sites/' + ids.site + '/assets' || path === '/website-builder/sites/' + ids.secondSite + '/assets') && method === 'GET') {
       return jsonResponse(route, 200, { success: true, assets: [] });
     }
 
     if (path === '/website-builder/sites/' + ids.site + '/pages' && method === 'GET') {
       return jsonResponse(route, 200, { success: true, pages: clone(pages) });
+    }
+
+    if (path === '/website-builder/sites/' + ids.secondSite + '/pages' && method === 'GET') {
+      return jsonResponse(route, 200, { success: true, pages: clone(secondPages) });
     }
 
     if (path === '/website-builder/sites/' + ids.site + '/pages' && method === 'POST') {
@@ -231,7 +252,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true) {
 
     const pageMatch = path.match(/^\/website-builder\/pages\/([0-9a-f-]+)$/i);
     if (pageMatch && method === 'GET') {
-      const found = pages.find((item) => item.id === pageMatch[1]);
+      const found = [...pages, ...secondPages].find((item) => item.id === pageMatch[1]);
       return found
         ? jsonResponse(route, 200, { success: true, page: clone(found) })
         : jsonResponse(route, 404, { success: false, error: 'Page not found' });
@@ -503,6 +524,58 @@ test('native inspector exposes editable properties for layout and content compon
   await page.getByLabel('Google Maps embed URL').fill('https://www.google.com/maps?q=Johannesburg&output=embed');
 });
 
+test('client can switch between owned websites without mixing page content', async ({ page }) => {
+  await installWebsiteStudioMocks(page, true, true);
+  await page.goto('/portal/website/studio');
+
+  await expect(page.locator('.avio-native-editor')).toBeVisible();
+  const selector = page.getByLabel('Select website');
+  await expect(selector).toHaveValue(ids.site);
+
+  await selector.selectOption(ids.secondSite);
+  await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Second website content stays separate.');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await expect(page.locator('.avio-native-page-list')).toContainText('Second Home');
+  await expect(page.locator('.avio-native-page-list')).not.toContainText('About');
+
+  await selector.selectOption(ids.site);
+  await expect(page.locator('.avio-native-canvas-scroll')).toContainText('A better space for your business.');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await expect(page.locator('.avio-native-page-list')).toContainText('About');
+  await expect(page.locator('.avio-native-page-list')).not.toContainText('Second Home');
+});
+
+test('guides an empty page with editable page layouts and draggable section templates', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await expect(page.locator('.avio-native-editor')).toBeVisible();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible();
+  await page.getByLabel('Search templates').fill('Landing page');
+  await expect(page.locator('.avio-native-page-layout-card')).toHaveCount(1);
+  await page.getByLabel('Search templates').clear();
+  await page.getByLabel('New page name').fill('Landing');
+  await page.getByRole('button', { name: 'Create page' }).click();
+  await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible();
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await expect(page.locator('.avio-native-page-list')).toContainText('Landing');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+
+  await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible();
+  await expect(page.locator('.avio-native-page-layout-card')).toHaveCount(4);
+
+  await page.getByRole('button', { name: 'Use layout' }).first().click();
+  await expect(page.locator('.avio-native-section')).toHaveCount(5);
+
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.getByText('Complete website starters')).toBeVisible();
+  const sectionTemplate = page.locator('.avio-native-template-card').first();
+  await expect(sectionTemplate).toHaveAttribute('draggable', 'true');
+  await sectionTemplate.dragTo(page.locator('.avio-native-page-root'));
+  await expect(page.locator('.avio-native-section')).toHaveCount(6);
+});
+
 test('native AVIO workspace manages pages, global parts, design tokens and media library', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
@@ -511,17 +584,21 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Pages' }).click();
   await page.getByLabel('New page name').fill('About');
   await page.locator('.avio-native-page-create button').click();
+  // New blank pages open the guided Start panel; reopen Pages to manage the list.
+  await page.getByRole('button', { name: 'Pages' }).click();
   await expect(page.locator('.avio-native-page-list')).toContainText('About');
 
   const homeRow = page.locator('.avio-native-page-row').filter({ hasText: 'Home' });
   await homeRow.locator('button').first().click();
+  await page.getByRole('button', { name: 'Pages' }).click();
   const aboutRow = page.locator('.avio-native-page-row').filter({ hasText: 'About' });
   await aboutRow.locator('button').first().click();
+  await page.getByRole('button', { name: 'Pages' }).click();
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Delete page About' }).click();
   await expect(page.locator('.avio-native-page-list')).not.toContainText('About');
 
-  await page.getByRole('button', { name: 'Templates', exact: true }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByRole('button', { name: 'Headers' }).click();
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Add' }).click();
   await expect(page.locator('.avio-native-global-part-card')).toContainText('Active site-wide header');
@@ -529,15 +606,15 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.getByText('Northstar Demo / Editing global header')).toBeVisible();
   await page.getByLabel('Navigation brand name').fill('AVIO Global Header');
   await page.getByRole('button', { name: 'Done editing header' }).click();
-  await expect(page.locator('.avio-native-canvas')).toContainText('AVIO Global Header');
+  await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Header');
   await page.getByRole('button', { name: 'Footer' }).click();
-  await page.getByRole('button', { name: 'Templates', exact: true }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByRole('button', { name: 'Footers' }).click();
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Add' }).click();
   await page.getByRole('button', { name: 'Edit in canvas' }).click();
   await page.getByLabel('Footer brand name').fill('AVIO Global Footer');
   await page.getByRole('button', { name: 'Done editing footer' }).click();
-  await expect(page.locator('.avio-native-canvas')).toContainText('AVIO Global Footer');
+  await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Footer');
 
   await page.getByRole('button', { name: 'Assets' }).click();
   await expect(page.locator('.avio-native-coming-soon')).toContainText('No images yet');
@@ -552,7 +629,7 @@ test('builds a complete multi-page native website from a starter pack', async ({
   await page.goto('/portal/website/studio');
   await expect(page.locator('.avio-native-editor')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Templates', exact: true }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.getByText('Complete website starters')).toBeVisible();
   const buildSiteButton = page.getByRole('button', { name: 'Build site' }).first();
   const disabledReason = await buildSiteButton.getAttribute('title');

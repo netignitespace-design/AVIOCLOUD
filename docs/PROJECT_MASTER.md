@@ -3098,3 +3098,116 @@ The original source timestamps were replaced with the exact MCP-generated ledger
 ### Release boundary
 
 Production application deployment remains a separate step. Public unauthenticated routes were smoke-checked and returned HTTP 200. Authenticated Admin, Client and Affiliate workflows were not exercised because no test-account credentials were supplied; do not claim those paths are verified. Keep Website Studio publishing, custom-domain SSL and other provider integrations marked unverified until their full workflows are implemented and tested.
+
+
+---
+
+## Website Studio full-screen entry and navigation friction — 2026-12-23
+
+**Workstream:** WEB-03 — Studio workspace usability  
+**Branch:** `fix/website-studio-fullscreen-entry-2026-12-23`  
+**Status:** Implemented in source; exact-head CI and browser verification pending. Not merged or deployed.
+
+### Owner-reported issues
+
+- Website Studio did not occupy the full browser page consistently when opened.
+- Reaching Studio required navigating through the general website workspace or Services & Subscriptions page.
+
+### Source changes
+
+1. The shared `.avio-immersive-portal` shell is now fixed to the viewport (`inset: 0`, `100vw`, `100dvh`) with a high stacking order, hidden overflow and overscroll containment. Both Client and Admin immersive routes use this shell, so the editor no longer depends on a parent portal container's width or height.
+2. Client portal navigation now exposes a dedicated **Website Studio** item linking directly to `/portal/website/studio`. The existing **My Website** route remains available for service and infrastructure details.
+3. Admin navigation now exposes a dedicated **Website Studio** item linking directly to `/admin/website-studio`. The existing Services & Subscriptions route and its Studio shortcut remain available.
+4. Client and Admin Studio routes use the dedicated `website-studio` navigation identity.
+5. Extended `scripts/test-website-builder-contract.ts` to assert the fixed viewport shell, direct Client/Admin navigation entries and route identities.
+
+### Validation and release boundary
+
+- Source/diff review: pending final branch comparison.
+- Exact-head TypeScript, full regression suite, Website Studio browser tests and production build: pending GitHub Actions.
+- Signed-in browser acceptance at desktop and mobile sizes: not performed; requires an authenticated test session.
+- Committed / merged / deployed / production browser-verified: no / no / no / no.
+- No Supabase schema, data, RLS, grants, Auth, Storage, provider settings, DNS, payments, payouts, customer email, backup/restore or Vercel deployment changes were performed.
+- Existing authentication, role checks, site ownership and Studio APIs are unchanged.
+
+### Next steps
+
+1. Review the final diff and exact-head CI.
+2. Verify the Studio occupies the full viewport at desktop and mobile widths and that body scroll is restored on Exit/Back.
+3. Verify Client and Admin can open Studio directly from their navigation without passing through the website overview.
+4. Continue builder improvements only after the full-screen and entry-point acceptance checks pass.
+
+
+### Multi-website client account model — 2026-12-23
+
+**Requirement:** One client/user account can own multiple websites. Website Studio must never assume one website per account.
+
+**UX direction**
+- The client enters Studio once and sees a website selector scoped to their authenticated account.
+- The selector switches between that account's sites without returning to the website overview.
+- Each website retains its own pages, assets, design manifest, revisions, enquiries, archive state and publishing lifecycle.
+- Creating another website is available from the Studio site bar. Names are distinguishable by default; the user can rename them later.
+- Admins first select a client account, then see only that client's websites in the website selector.
+- Switching sites while the current page has unsaved changes remains blocked until the user saves; do not silently discard work.
+- Empty accounts receive a clear create-first-website state; archived sites remain selectable and restorable.
+
+**Source implementation in WEB-03 branch**
+- The website selector is now visible in both Client and Admin Studio, including the archived-site state.
+- Admin selection remains two-level (Client, then Website); client selection is account-scoped.
+- Creating a website sets the selected account context and assigns a distinguishable default name for additional sites.
+- Contract tests assert selector presence, account-scoped filtering and first-site account context.
+
+**Validation boundary:** exact-head CI and authenticated multi-site acceptance tests are pending. Verify with at least two websites under one client account and at least two different client accounts; confirm pages/assets/enquiries/status remain isolated when switching. No production data or schema was changed.
+
+
+### Multi-site switching isolation hardening — 2026-12-23
+
+- Website Studio now clears the previous site's enquiry panel state whenever a different site workspace is loaded, including archive/restore transitions.
+- Enquiry requests are guarded by the currently selected site ID. A delayed response from the previous site cannot repopulate the new site's enquiry list or clear its loading state.
+- Client/site switching checks the synchronous dirty and saving refs, not only React state, reducing the window where a rapid click could bypass the unsaved-work guard.
+- The New Website action is disabled when the synchronous dirty ref is set.
+- Contract assertions cover enquiry isolation, stale-response rejection and synchronous dirty-state blocking.
+
+**Validation boundary:** source and contract assertions updated on the WEB-03 branch. Exact-head CI and authenticated multi-site browser acceptance remain pending. No database, production data, deployment or provider changes were made.
+
+
+### Multi-site workspace load race protection — 2026-12-23
+
+- Added a monotonically increasing workspace-load token. When a user selects another website, responses from older page/asset loads are discarded before they can update the active editor state.
+- Starting a new website flow or switching an admin to a client with no sites invalidates outstanding workspace loads.
+- Added a contract assertion for stale workspace-load rejection.
+
+This complements the site-ID enquiry response guard. It prevents a rapid site switch from allowing an earlier website's page or asset response to replace the currently selected website's workspace. Exact-head CI and authenticated browser verification remain pending; no production or database changes were made.
+
+
+## Product direction — Studio usability and customer domain management (23 December 2026)
+
+The owner has authorised project-lead execution, including merge and production deployment when a change is verified and release-safe. Apply the normal CI, source review, tenant-isolation and production release gates; do not treat broad product authority as permission to expose credentials or run untested registrar, DNS, payment, transfer or customer-data operations.
+
+The active Studio UX work adds a guided starting point for empty pages, complete editable page layouts, complete multi-page website starters, clearer named-page creation, direct Studio entry and multi-site account switching. Studio interaction requirements are in `docs/WEBSITE_STUDIO_AND_DOMAIN_MANAGEMENT_ARCHITECTURE.md`; registrar, DNS and domain lifecycle architecture is in `docs/domain-platform-architecture.md`.
+
+Domain management is a new product workstream. The current schema has `website_sites.primary_domain` plus `website_site_domains` for custom-domain verification and SSL lifecycle metadata. It does not yet provide a complete registrar inventory, domain purchase/transfer workflow or DNS-zone/record manager. Customer website publishing is designed around Cloudflare Workers Static Assets (with Cloudflare Pages as an allowed provider); Vercel hosts the AVIO portal. Build a provider-independent model that separates registrar, authoritative DNS and website hosting. Support three clearly distinct journeys: buy a new domain, connect an existing domain without transferring it, and transfer a domain to AVIO. DNS zone import, nameserver changes and record editing must be explicit and audited. Provider credentials remain server-only and are not connected until the selected reseller and API are verified.
+
+HOSTAFRICA Domain Reseller is the leading candidate from preliminary public-docs research, not a selected or connected provider. Confirm the exact reseller product/API and complete technical/commercial review before committing. Do not claim domain purchase, transfer, DNS editing or TLS automation is available until implemented and tested.
+
+**Domain release gates:** additive schema review; tenant-isolation tests; ownership TXT verification; DNS record validation and conflict preview; idempotent provider operations; registrar/DNS adapter contract tests; Paystack one-time checkout/fulfilment review; audit log and reconciliation; test-provider acceptance. The current project constraints remain: Vercel Hobby and Supabase Free; no provider upgrades. Backups remain paused; any production schema release must explicitly document the no-backup risk and have an approved rollout/rollback plan.
+
+
+### Studio guided page creation — 2026-12-24
+- Added a quick-create page flow directly inside the Studio "Start here" panel. A customer can name a page without navigating to the separate Pages panel, then immediately use a complete page layout or drag editable sections into the canvas.
+- Reused the existing save-before-page-switch behaviour; the new flow saves dirty work before requesting page creation.
+- Added focused visual treatment for the quick-create panel and a contract assertion that protects this low-friction entry point.
+- Complete page layouts and complete multi-page website starters remain distinct choices: page layouts populate the current page; website starters create a connected multi-page site with global parts.
+
+### Domain and DNS platform direction — 2026-12-24
+- Added [Domain Platform Architecture](./domain-platform-architecture.md), defining provider-neutral registrar, DNS, transfer, import, verification, lifecycle, audit and security boundaries.
+- HOSTAFRICA Domain Reseller is the first candidate based on its published custom API and advertised domain/DNS management capabilities. It is not hard-coded; confirm reseller account access, exact API coverage, TLD terms and sandbox behaviour before integration.
+- Existing `website_site_domains` is only custom-domain verification/SSL metadata. It is not sufficient for domain inventory, registrar orders, DNS zones/records or transfers.
+- No registrar credentials, DNS zones, customer domains, DNS records or nameservers were changed. No domain migration or provider API call was performed.
+
+
+### Browser acceptance corrections — 2026-12-24
+- The first Playwright run exposed two test failures. The multi-site test was selecting the labelled wrapper instead of the actual `Select website` control; the test now targets the real select element.
+- The section-template drag test exposed an HTML drag-and-drop mismatch: template cards advertise `effectAllowed = copy`, while the canvas previously requested `dropEffect = move`. The canvas now requests `copy` for component/template drags and `move` only for existing node reordering.
+- Added a contract assertion to prevent this mismatch returning.
+- Previous head: TypeScript and regression passed; browser smoke failed on those two issues. The fixes are committed and require a fresh exact-head CI run before merge.

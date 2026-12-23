@@ -13,7 +13,10 @@ const portalApp = read('src/portal/PortalApp.tsx');
 const adminPortal = read('src/admin/AdminPortal.tsx');
 const adminWebsites = read('src/admin/AdminWebsites.tsx');
 const nativeEditor = read('src/portal/website-builder/engine/AvioNativeEditor.tsx');
+const nativePageRenderer = read('src/portal/website-builder/engine/AvioPageRenderer.tsx');
 const nativeWorkspace = read('src/portal/website-builder/engine/AvioNativeSiteWorkspace.tsx');
+const siteStarters = read('src/portal/website-builder/engine/siteStarters.ts');
+const nativeTemplates = read('src/portal/website-builder/engine/templates.ts');
 const registry = read('src/portal/website-builder/engine/registry.ts');
 const templates = read('src/portal/website-builder/engine/templates.ts');
 const manifest = read('src/portal/website-builder/engine/site.ts');
@@ -111,7 +114,7 @@ assert.ok(nativeStudio.includes('onLoadPreviewPage={loadPreviewPage}'));
 assert.ok(nativeStudio.includes('onLoadHistory={loadHistory}'));
 assert.ok(nativeStudio.includes('uploadToSignedUrl'));
 assert.ok(nativeStudio.includes('expectedRevision: currentPage.revision'));
-assert.ok(nativeStudio.includes('hasChanges || saving'));
+assert.ok(nativeStudio.includes('dirtyRef.current || saving || savingRef.current'), 'Website/client switching must block synchronously when edits are dirty or a save is active.');
 assert.ok(!platformBeta.toLowerCase().includes('puck'), 'PortalWebsitePlatformBeta must describe AVIO native Website Studio rather than Puck.');
 assert.ok(portalApp.includes('PortalWebsiteStudioNativeBeta'));
 assert.ok(adminPortal.includes("path === '/admin/website-studio'"));
@@ -256,6 +259,68 @@ assert.ok(!nativeCss.includes('top:64px') && !nativeCss.includes('top: 64px'),
   'Responsive studio drawers must be scoped relative to .avio-native-workspace rather than hardcoded top:64px.');
 assert.ok(nativeCss.includes('.avio-native-canvas-frame') && nativeCss.includes('background: #ffffff') && nativeCss.includes('color-scheme: light'),
   'Inner website canvas frame must remain isolated to the client website theme/background.');
+
+assert.match(nativeCss, /\.avio-immersive-portal\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;/s,
+  'Immersive Studio must be fixed to the browser viewport, not constrained by portal parent containers.');
+assert.ok(portalLayout.includes("label: 'Website Studio'") && portalLayout.includes("path: '/portal/website/studio'"),
+  'Client portal navigation must provide one-click direct access to Website Studio.');
+assert.ok(adminLayout.includes("label: 'Website Studio'") && adminLayout.includes("path: '/admin/website-studio'"),
+  'Admin portal navigation must provide one-click direct access to Website Studio.');
+assert.ok(portalApp.includes('activeTab="website-studio"') && adminStudioSlice.includes('activeTab="website-studio"'),
+  'Both client and admin Studio routes must use the dedicated Website Studio navigation identity.');
+
+// Multi-website account contract: a single client account may own multiple independent sites.
+assert.ok((nativeStudio.match(/aria-label="Website selector"/g) || []).length >= 2,
+  'Active and archived Studio states must both expose the account website selector.');
+assert.ok(nativeStudio.includes("allSites.filter((item) => item.client_id === selectedClientId)"),
+  'Website switching must be scoped to the selected client account, never a cross-client site list.');
+assert.ok(nativeStudio.includes("const existingForAccount = isAdmin ? allSites.filter((item) => item.client_id === selectedClientId) : allSites;"),
+  'New website naming must count only the selected admin client’s sites or the authenticated client’s accessible sites.');
+assert.ok(nativeStudio.includes("setSelectedClientId(created.site.client_id);"),
+  'Creating the first website must establish the client account context for subsequent site switching.');
+assert.ok(nativeStudio.includes("enquiriesSiteIdRef.current = selectedSite.id;"),
+  'Switching websites must reset the enquiry panel to the newly selected site.');
+assert.ok(nativeStudio.includes('const loadId = ++workspaceLoadIdRef.current;') && nativeStudio.includes('if (workspaceLoadIdRef.current !== loadId) return;'),
+  'Late page/asset loads from a previously selected website must not replace the current workspace.');
+assert.ok(nativeStudio.includes('if (workspaceLoadIdRef.current === loadId) throw error;'),
+  'Failures from stale website workspace requests must not surface as errors for the newly selected site.');
+assert.ok(nativeStudio.includes("if (enquiriesSiteIdRef.current === site.id) setEnquiries(result.enquiries || []);"),
+  'A delayed enquiry response from the previous site must not overwrite the selected site’s enquiry list.');
+assert.ok(nativeStudio.includes('if (dirtyRef.current || saving || savingRef.current)'),
+  'Client and website switching must synchronously block while the current page is dirty or saving.');
+assert.ok(nativeStudio.includes("label: 'Website Studio'") || portalLayout.includes("label: 'Website Studio'"),
+  'Website Studio remains a direct entry point independent of the selected website.');
+
+// Simplified page creation and visual starting-point contract.
+assert.ok(siteStarters.includes('export const AVIO_PAGE_LAYOUTS'), 'The builder must expose complete, editable single-page layouts.');
+assert.ok(['Landing page', 'About page', 'Services page', 'Contact page'].every((name) => siteStarters.includes("name: '" + name + "'")),
+  'The initial page layout library must cover common business page types.');
+assert.ok(['section-hero-split', 'section-features-three', 'section-stats', 'section-testimonials', 'section-cta', 'section-hero-centred', 'section-split-content', 'section-hero-dark', 'section-features-four', 'section-pricing', 'section-faq', 'section-contact-professional'].every((id) => nativeTemplates.includes(id)),
+  'Every section referenced by a complete page layout must exist in the editable template catalogue.');
+assert.ok(nativeEditor.includes('const applyPageLayout = (layoutId: string)'), 'Users must be able to apply a complete page layout from the Start panel.');
+assert.ok(nativeEditor.includes("type: 'batch', commands"), 'Applying a page layout must be one undoable operation.');
+assert.ok(nativeEditor.includes('Replace the current page content with the '), 'Replacing an existing page with a layout must require confirmation.');
+assert.ok(nativeEditor.includes("useState<NativePanel>(initialCanvasIsEmpty ? 'templates' : 'add')"),
+  'An empty page must open the starting choices instead of an empty component list.');
+assert.ok(nativeEditor.includes("activePanel === 'templates' ? 'Start here'"),
+  'The template library must be presented as a guided starting point.');
+assert.ok(nativeEditor.includes('Page name') && nativeEditor.includes('Create page'),
+  'New pages must have an explicit name field and create action.');
+assert.ok(nativeEditor.includes('avio-native-page-start') && nativeEditor.includes('aria-label="Create a page"'),
+  'The Start here panel must let users name and create a page without first navigating to the Pages panel.');
+assert.ok(nativeEditor.includes('aria-label="Search templates"') && nativeEditor.includes('templateSearch.trim().toLowerCase()'),
+  'The Start here panel must provide a working search across page layouts and section templates.');
+assert.ok(nativeEditor.includes("draggable={template.category === 'section'}") && nativeEditor.includes("type.startsWith('template:')"),
+  'Section template cards must support drag-and-drop insertion onto the page canvas.');
+assert.ok(nativePageRenderer.includes("event.dataTransfer.dropEffect = componentType ? 'copy' : 'move';"),
+  'Section template copy drags must use a compatible copy drop effect instead of being rejected as move operations.');
+assert.ok(nativePageRenderer.includes("componentType?.startsWith('template:') ? 'Section' : componentType"),
+  'The canvas must validate section template drops against Section-compatible targets.');
+assert.ok(nativePageRenderer.includes("const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';") && nativePageRenderer.includes('onInsertComponent?.(componentType, targetId, position);'),
+  'The final drop must recompute its target position synchronously instead of depending on asynchronous hover state.');
+assert.ok(nativeEditor.includes("type: 'restore-subtree'"),
+  'Dropped section templates must insert the full editable subtree, not a placeholder block.');
+
 
 // Stage 2.2: Explicit archive lifecycle, deduplicated migration constraints, and Studio restore UI
 const lifecycleService = read('server/websiteBuilderLifecycleService.ts');

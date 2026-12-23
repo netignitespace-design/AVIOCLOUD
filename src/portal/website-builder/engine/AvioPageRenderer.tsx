@@ -435,7 +435,7 @@ export function AvioPageRenderer({
           const targetId = element?.dataset.avioNodeId;
           const sourceId = draggingNodeRef.current || event.dataTransfer.getData('application/x-avio-node');
           const componentType = externalDragType || event.dataTransfer.getData('application/x-avio-component');
-          const sourceType = sourceId ? document.nodes[sourceId]?.type : componentType;
+          const sourceType = sourceId ? document.nodes[sourceId]?.type : componentType?.startsWith('template:') ? 'Section' : componentType;
           if ((!sourceId && !componentType) || !targetId || sourceId === targetId) { setDropTarget(null); return; }
           const targetNode = document.nodes[targetId];
           if (!targetNode || !sourceType) return;
@@ -445,7 +445,7 @@ export function AvioPageRenderer({
           const ratio = rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5;
           const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';
           event.preventDefault();
-          event.dataTransfer.dropEffect = 'move';
+          event.dataTransfer.dropEffect = componentType ? 'copy' : 'move';
           setDropTarget((current) => current?.nodeId === targetId && current.position === position ? current : { nodeId: targetId, position });
         } : undefined}
         onDrop={interactive ? (event) => {
@@ -455,10 +455,21 @@ export function AvioPageRenderer({
           const targetId = element?.dataset.avioNodeId;
           const sourceId = event.dataTransfer.getData('application/x-avio-node') || draggingNodeRef.current;
           const componentType = externalDragType || event.dataTransfer.getData('application/x-avio-component');
-          if (sourceId && targetId && sourceId !== targetId && dropTarget?.nodeId === targetId) {
-            onMoveNode?.(sourceId, targetId, dropTarget.position);
-          } else if (componentType && targetId && dropTarget?.nodeId === targetId) {
-            onInsertComponent?.(componentType, targetId, dropTarget.position);
+          const sourceType = sourceId
+            ? document.nodes[sourceId]?.type
+            : componentType?.startsWith('template:') ? 'Section' : componentType;
+          const targetNode = targetId ? document.nodes[targetId] : undefined;
+          if (targetId && element && targetNode && sourceType) {
+            const targetDefinition = getAvioComponent(targetNode.type);
+            const acceptsInside = targetDefinition && Object.values(targetDefinition.slots).some((slot) => slot.accepts.includes(sourceType));
+            const rect = element.getBoundingClientRect();
+            const ratio = rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5;
+            const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';
+            if (sourceId && sourceId !== targetId) {
+              onMoveNode?.(sourceId, targetId, position);
+            } else if (componentType) {
+              onInsertComponent?.(componentType, targetId, position);
+            }
           }
           draggingNodeRef.current = null;
           setDropTarget(null);

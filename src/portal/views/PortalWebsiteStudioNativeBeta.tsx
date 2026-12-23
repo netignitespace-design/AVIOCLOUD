@@ -158,6 +158,8 @@ export function PortalWebsiteStudioNativeBeta() {
   const [hasChanges, setHasChanges] = React.useState(false);
   const dirtyRef = React.useRef(false);
   const savingRef = React.useRef(false);
+  const enquiriesSiteIdRef = React.useRef('');
+  const workspaceLoadIdRef = React.useRef(0);
   const [errorMessage, setErrorMessage] = React.useState('');
   const [saveMessage, setSaveMessage] = React.useState('Loading native editor');
 
@@ -175,6 +177,12 @@ export function PortalWebsiteStudioNativeBeta() {
   }, []);
 
   const loadSiteWorkspace = React.useCallback(async (selectedSite: SiteRecord) => {
+    const loadId = ++workspaceLoadIdRef.current;
+    enquiriesSiteIdRef.current = selectedSite.id;
+    setShowEnquiries(false);
+    setEnquiries([]);
+    setEnquiriesError('');
+    setEnquiriesLoading(false);
     setSite(selectedSite);
     setSelectedClientId(selectedSite.client_id);
     setSelectedSiteId(selectedSite.id);
@@ -190,24 +198,33 @@ export function PortalWebsiteStudioNativeBeta() {
       setSaveMessage('Website is archived');
       return;
     }
-    const assetResult = await websiteBuilderRequest<{ assets: AvioAsset[] }>('/website-builder/sites/' + selectedSite.id + '/assets').catch(() => ({ assets: [] }));
-    setAssets(assetResult.assets || []);
-    const pagesResult = await websiteBuilderRequest<{ pages: PageRecord[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
-    const loadedPages = pagesResult.pages || [];
-    setPages(loadedPages);
-    let selectedPage = loadedPages.find((item) => item.is_homepage) ?? loadedPages[0] ?? null;
-    if (!selectedPage) {
-      const created = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/sites/' + selectedSite.id + '/pages', {
-        method: 'POST',
-        body: JSON.stringify({ title: 'Home', slug: 'home', data: EMPTY_LEGACY_PAGE }),
-      });
-      selectedPage = created.page;
-      setPages([created.page]);
-    } else {
-      const loaded = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + selectedPage.id);
-      selectedPage = loaded.page;
+    try {
+      const assetResult = await websiteBuilderRequest<{ assets: AvioAsset[] }>('/website-builder/sites/' + selectedSite.id + '/assets').catch(() => ({ assets: [] }));
+      if (workspaceLoadIdRef.current !== loadId) return;
+      setAssets(assetResult.assets || []);
+      const pagesResult = await websiteBuilderRequest<{ pages: PageRecord[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
+      if (workspaceLoadIdRef.current !== loadId) return;
+      const loadedPages = pagesResult.pages || [];
+      setPages(loadedPages);
+      let selectedPage = loadedPages.find((item) => item.is_homepage) ?? loadedPages[0] ?? null;
+      if (!selectedPage) {
+        const created = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/sites/' + selectedSite.id + '/pages', {
+          method: 'POST',
+          body: JSON.stringify({ title: 'Home', slug: 'home', data: EMPTY_LEGACY_PAGE }),
+        });
+        selectedPage = created.page;
+        if (workspaceLoadIdRef.current !== loadId) return;
+        setPages([created.page]);
+      } else {
+        const loaded = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + selectedPage.id);
+        if (workspaceLoadIdRef.current !== loadId) return;
+        selectedPage = loaded.page;
+      }
+      if (workspaceLoadIdRef.current !== loadId) return;
+      installPage(selectedPage, selectedSite);
+    } catch (error) {
+      if (workspaceLoadIdRef.current === loadId) throw error;
     }
-    installPage(selectedPage, selectedSite);
   }, [installPage]);
 
   const [selectedSiteId, setSelectedSiteId] = React.useState('');
@@ -261,9 +278,17 @@ export function PortalWebsiteStudioNativeBeta() {
     setErrorMessage('');
     try {
       if (isAdmin && !selectedClientId) throw new Error('Select a client before creating a website.');
+      const existingForAccount = isAdmin ? allSites.filter((item) => item.client_id === selectedClientId) : allSites;
+      const accountName = isAdmin
+        ? (adminClients.find((client) => client.id === selectedClientId)?.businessName || adminClients.find((client) => client.id === selectedClientId)?.business_name || 'Client')
+        : 'My';
+      const baseWebsiteName = accountName + ' Website';
+      const websiteName = existingForAccount.some((item) => item.name === baseWebsiteName)
+        ? baseWebsiteName + ' ' + (existingForAccount.length + 1)
+        : baseWebsiteName;
       const created = await websiteBuilderRequest<{ site: SiteRecord; page: PageRecord }>('/website-builder/sites', {
         method: 'POST',
-        body: JSON.stringify({ name: isAdmin ? ((adminClients.find((client) => client.id === selectedClientId)?.businessName || adminClients.find((client) => client.id === selectedClientId)?.business_name || 'Client') + ' Website') : 'My Website', homepageData: EMPTY_LEGACY_PAGE, ...(isAdmin ? { clientId: selectedClientId } : {}) }),
+        body: JSON.stringify({ name: websiteName, homepageData: EMPTY_LEGACY_PAGE, ...(isAdmin ? { clientId: selectedClientId } : {}) }),
       });
       const nativeDocument = toNativeDocument(created.page.draft_data, created.page.id, created.page.title);
       const saved = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + created.page.id, {
@@ -275,6 +300,7 @@ export function PortalWebsiteStudioNativeBeta() {
         }),
       });
       setSite(created.site);
+      setSelectedClientId(created.site.client_id);
       setAllSites((current) => [...current, created.site]);
       setSelectedSiteId(created.site.id);
       setPages([saved.page]);
@@ -288,14 +314,19 @@ export function PortalWebsiteStudioNativeBeta() {
   };
 
   const selectClient = async (clientId: string) => {
-    if (hasChanges || saving) {
-      if (hasChanges) setErrorMessage('Save your current page before switching clients.');
+    if (dirtyRef.current || saving || savingRef.current) {
+      if (dirtyRef.current) setErrorMessage('Save your current page before switching clients.');
       return;
     }
     setSelectedClientId(clientId);
     setErrorMessage('');
     const matchingSites = allSites.filter((item) => item.client_id === clientId);
     if (!matchingSites.length) {
+      workspaceLoadIdRef.current += 1;
+      enquiriesSiteIdRef.current = '';
+      setShowEnquiries(false);
+      setEnquiries([]);
+      setEnquiriesError('');
       setSite(null);
       setPage(null);
       setDocument(null);
@@ -314,8 +345,8 @@ export function PortalWebsiteStudioNativeBeta() {
   };
 
   const selectSite = async (siteId: string) => {
-    if (hasChanges || saving) {
-      if (hasChanges) setErrorMessage('Save your current page before switching websites.');
+    if (dirtyRef.current || saving || savingRef.current) {
+      if (dirtyRef.current) setErrorMessage('Save your current page before switching websites.');
       return;
     }
     const selected = allSites.find((item) => item.id === siteId && item.client_id === selectedClientId);
@@ -849,11 +880,13 @@ export function PortalWebsiteStudioNativeBeta() {
       const result = await websiteBuilderRequest<{ enquiries: WebsiteEnquiryRecord[] }>(
         '/website-builder/sites/' + site.id + '/enquiries?limit=100',
       );
-      setEnquiries(result.enquiries || []);
+      if (enquiriesSiteIdRef.current === site.id) setEnquiries(result.enquiries || []);
     } catch (error) {
-      setEnquiriesError(error instanceof Error ? error.message : 'Unable to load website enquiries.');
+      if (enquiriesSiteIdRef.current === site.id) {
+        setEnquiriesError(error instanceof Error ? error.message : 'Unable to load website enquiries.');
+      }
     } finally {
-      setEnquiriesLoading(false);
+      if (enquiriesSiteIdRef.current === site.id) setEnquiriesLoading(false);
     }
   }, [site]);
 
@@ -883,24 +916,22 @@ export function PortalWebsiteStudioNativeBeta() {
     const archivedDate = site.archived_at ? new Date(site.archived_at).toLocaleString() : null;
     return (
       <div className={isAdmin ? 'avio-native-admin-workspace avio-native-studio-host' : 'avio-native-studio-host'}>
-        {isAdmin && (
-          <div className="avio-native-admin-sitebar">
-            <span className="avio-native-admin-badge">Admin Studio</span>
-            <label>Client
-              <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
-                {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
-              </select>
-            </label>
-            <label>Website
-              <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
-                {allSites.filter((item) => item.client_id === selectedClientId).map((item) => (
-                  <option key={item.id} value={item.id}>{item.status === 'archived' ? item.name + ' (Archived)' : item.name}</option>
-                ))}
-              </select>
-            </label>
-            <button type="button" onClick={() => { setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected client'); }} disabled={saving}>＋ New website</button>
-          </div>
-        )}
+        <div className="avio-native-admin-sitebar" aria-label="Website selector">
+          {isAdmin && <span className="avio-native-admin-badge">Admin Studio</span>}
+          {isAdmin && <label>Client
+            <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
+              {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
+            </select>
+          </label>}
+          <label>Website
+            <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
+              {allSites.filter((item) => item.client_id === selectedClientId).map((item) => (
+                <option key={item.id} value={item.id}>{item.status === 'archived' ? item.name + ' (Archived)' : item.name}</option>
+              ))}
+            </select>
+          </label>
+          <button type="button" onClick={() => { workspaceLoadIdRef.current += 1; enquiriesSiteIdRef.current = ''; setShowEnquiries(false); setEnquiries([]); setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected account'); }} disabled={saving}>＋ New website</button>
+        </div>
         <section className="avio-native-editor-setup avio-native-studio-host">
           <div className="avio-native-editor-setup__header">
             <button type="button" onClick={() => navigate(exitDestination)} aria-label="Exit Website Studio">← Exit Studio</button>
@@ -956,24 +987,22 @@ export function PortalWebsiteStudioNativeBeta() {
 
   return (
     <div className={isAdmin ? 'avio-native-admin-workspace avio-native-studio-host' : 'avio-native-studio-host'}>
-      {isAdmin && (
-        <div className="avio-native-admin-sitebar">
-          <span className="avio-native-admin-badge">Admin Studio</span>
-          <label>Client
-            <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
-              {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
-            </select>
-          </label>
-          <label>Website
-            <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
-              {allSites.filter((item) => item.client_id === selectedClientId).map((item) => (
-                <option key={item.id} value={item.id}>{item.status === 'archived' ? item.name + ' (Archived)' : item.name}</option>
-              ))}
-            </select>
-          </label>
-          <button type="button" onClick={() => { setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected client'); }} disabled={saving || hasChanges}>＋ New website</button>
-        </div>
-      )}
+      <div className="avio-native-admin-sitebar" aria-label="Website selector">
+        {isAdmin && <span className="avio-native-admin-badge">Admin Studio</span>}
+        {isAdmin && <label>Client
+          <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
+            {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
+          </select>
+        </label>}
+        <label>Website
+          <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
+            {allSites.filter((item) => item.client_id === selectedClientId).map((item) => (
+              <option key={item.id} value={item.id}>{item.status === 'archived' ? item.name + ' (Archived)' : item.name}</option>
+            ))}
+          </select>
+        </label>
+        <button type="button" onClick={() => { setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected account'); }} disabled={saving || hasChanges || dirtyRef.current}>＋ New website</button>
+      </div>
       <div className="avio-native-enquiry-toolbar">
         <button type="button" onClick={() => {
           const next = !showEnquiries;

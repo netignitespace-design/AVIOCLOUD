@@ -108,3 +108,38 @@ export function createAvioSiteStarter(
   }
   return { starter, pages, manifest };
 }
+
+export type AvioPageLayout = {
+  id: string;
+  name: string;
+  description: string;
+  sections: string[];
+};
+
+/** Complete, single-page compositions. Each section remains editable after insertion. */
+export const AVIO_PAGE_LAYOUTS: readonly AvioPageLayout[] = [
+  {
+    id: 'page-landing',
+    name: 'Landing page',
+    description: 'A strong opening, key benefits, social proof and a clear next step.',
+    sections: ['section-hero-split', 'section-features-three', 'section-stats', 'section-testimonials', 'section-cta'],
+  },
+  {
+    id: 'page-about',
+    name: 'About page',
+    description: 'Introduce your story, explain your approach and build trust.',
+    sections: ['section-hero-centred', 'section-split-content', 'section-stats', 'section-testimonials', 'section-cta'],
+  },
+  {
+    id: 'page-services',
+    name: 'Services page',
+    description: 'Present your offer, outline the value and answer common questions.',
+    sections: ['section-hero-dark', 'section-features-four', 'section-pricing', 'section-faq', 'section-cta'],
+  },
+  {
+    id: 'page-contact',
+    name: 'Contact page',
+    description: 'Give visitors a clear way to reach your business or request a quote.',
+    sections: ['section-hero-centred', 'section-contact-professional', 'section-faq'],
+  },
+];

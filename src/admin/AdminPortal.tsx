@@ -292,7 +292,7 @@ export function AdminPortal() {
     if (path === '/admin/website-studio') {
       return (
         <AdminLayout
-          activeTab="websites"
+          activeTab="website-studio"
           pageTitle="Website Studio"
           pageSubtitle="Build and manage client websites inside AVIO CLOUD."
           breadcrumb="Website Studio"
