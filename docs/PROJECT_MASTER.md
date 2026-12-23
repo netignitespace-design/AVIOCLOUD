@@ -3098,3 +3098,41 @@ The original source timestamps were replaced with the exact MCP-generated ledger
 ### Release boundary
 
 Production application deployment remains a separate step. Public unauthenticated routes were smoke-checked and returned HTTP 200. Authenticated Admin, Client and Affiliate workflows were not exercised because no test-account credentials were supplied; do not claim those paths are verified. Keep Website Studio publishing, custom-domain SSL and other provider integrations marked unverified until their full workflows are implemented and tested.
+
+
+---
+
+## Website Studio full-screen entry and navigation friction — 2026-12-23
+
+**Workstream:** WEB-03 — Studio workspace usability  
+**Branch:** `fix/website-studio-fullscreen-entry-2026-12-23`  
+**Status:** Implemented in source; exact-head CI and browser verification pending. Not merged or deployed.
+
+### Owner-reported issues
+
+- Website Studio did not occupy the full browser page consistently when opened.
+- Reaching Studio required navigating through the general website workspace or Services & Subscriptions page.
+
+### Source changes
+
+1. The shared `.avio-immersive-portal` shell is now fixed to the viewport (`inset: 0`, `100vw`, `100dvh`) with a high stacking order, hidden overflow and overscroll containment. Both Client and Admin immersive routes use this shell, so the editor no longer depends on a parent portal container's width or height.
+2. Client portal navigation now exposes a dedicated **Website Studio** item linking directly to `/portal/website/studio`. The existing **My Website** route remains available for service and infrastructure details.
+3. Admin navigation now exposes a dedicated **Website Studio** item linking directly to `/admin/website-studio`. The existing Services & Subscriptions route and its Studio shortcut remain available.
+4. Client and Admin Studio routes use the dedicated `website-studio` navigation identity.
+5. Extended `scripts/test-website-builder-contract.ts` to assert the fixed viewport shell, direct Client/Admin navigation entries and route identities.
+
+### Validation and release boundary
+
+- Source/diff review: pending final branch comparison.
+- Exact-head TypeScript, full regression suite, Website Studio browser tests and production build: pending GitHub Actions.
+- Signed-in browser acceptance at desktop and mobile sizes: not performed; requires an authenticated test session.
+- Committed / merged / deployed / production browser-verified: no / no / no / no.
+- No Supabase schema, data, RLS, grants, Auth, Storage, provider settings, DNS, payments, payouts, customer email, backup/restore or Vercel deployment changes were performed.
+- Existing authentication, role checks, site ownership and Studio APIs are unchanged.
+
+### Next steps
+
+1. Review the final diff and exact-head CI.
+2. Verify the Studio occupies the full viewport at desktop and mobile widths and that body scroll is restored on Exit/Back.
+3. Verify Client and Admin can open Studio directly from their navigation without passing through the website overview.
+4. Continue builder improvements only after the full-screen and entry-point acceptance checks pass.
