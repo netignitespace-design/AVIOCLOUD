@@ -213,6 +213,7 @@ export function AvioNativeEditor({
   const [editingPageTitle, setEditingPageTitle] = React.useState('');
   const [editingPageSlug, setEditingPageSlug] = React.useState('');
   const [templateCategory, setTemplateCategory] = React.useState<AvioTemplateCategory>('section');
+  const [templateSearch, setTemplateSearch] = React.useState('');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
   const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
   const [assetLibrary, setAssetLibrary] = React.useState<AvioAsset[]>(assets);
@@ -1456,6 +1457,10 @@ export function AvioNativeEditor({
             {activePanel === 'templates' && (
               <>
                 <p className="avio-native-panel-copy">Start with a blank page, use a ready-made layout, build a complete website, or add individual sections. Everything stays editable.</p>
+                <label className="avio-native-template-search">
+                  <span>Find a starting point</span>
+                  <input value={templateSearch} onChange={(event) => setTemplateSearch(event.target.value)} placeholder="Search page layouts or sections" aria-label="Search templates" />
+                </label>
                 {onCreatePage && (
                   <section className="avio-native-page-start" aria-label="Create a page">
                     <div className="avio-native-site-starters__heading">
@@ -1485,7 +1490,7 @@ export function AvioNativeEditor({
                     <strong>Start with a complete page</strong>
                     <span>Pre-built page structures. Replace the copy and images, then make it yours.</span>
                   </div>
-                  {AVIO_PAGE_LAYOUTS.map((layout) => (
+                  {AVIO_PAGE_LAYOUTS.filter((layout) => !templateSearch.trim() || (layout.name + ' ' + layout.description).toLowerCase().includes(templateSearch.trim().toLowerCase())).map((layout) => (
                     <article key={layout.id} className="avio-native-page-layout-card">
                       <div className="avio-native-page-layout-preview" data-layout-id={layout.id} aria-hidden="true">
                         <span className="avio-native-page-layout-preview__hero" />
@@ -1519,7 +1524,7 @@ export function AvioNativeEditor({
                   {(siteManifestEnabled ? (['section', 'header', 'footer'] as const) : (['section'] as const)).map((category) => <button key={category} type="button" className={templateCategory === category ? 'is-active' : ''} onClick={() => setTemplateCategory(category)}>{category === 'section' ? 'Sections' : category === 'header' ? 'Headers' : 'Footers'}</button>)}
                 </div>
                 <div className="avio-native-template-list">
-                  {getAvioTemplates(templateCategory).map((template) => (
+                  {getAvioTemplates(templateCategory).filter((template) => !templateSearch.trim() || (template.name + ' ' + template.description).toLowerCase().includes(templateSearch.trim().toLowerCase())).map((template) => (
                     <article key={template.id} className="avio-native-template-card" draggable={template.category === 'section'} onDragStart={template.category === 'section' ? (event) => { const dragType = 'template:' + template.id; setDraggingComponentType(dragType); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', dragType); } : undefined} onDragEnd={() => setDraggingComponentType(null)}>
                       <div className={`avio-native-template-preview avio-native-template-preview--${template.category}`} data-template-id={template.id} aria-hidden="true">
                         <span className="avio-native-template-preview__bar" />
