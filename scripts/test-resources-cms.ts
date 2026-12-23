@@ -117,6 +117,13 @@ async function runTests() {
     '15b. Public Supabase SELECT column lists match least-privilege anon/authenticated column grant'
   );
 
+  check(
+    /article_id uuid REFERENCES public\.resource_articles\(id\) ON DELETE SET NULL/i.test(migrationSql) &&
+      migrationSql.includes('article_slug text') &&
+      migrationSql.includes('article_title text'),
+    '15c. Publication history survives hard deletion of its article through retained slug/title snapshots'
+  );
+
   // ------------------------------------------------------------------
   // 2. Integration HTTP checks against Express app
   // ------------------------------------------------------------------
