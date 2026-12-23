@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { exportAvioSite, type AvioExportAsset } from '../src/portal/website-builder/engine/export.js';
 import { validateAvioSiteManifest } from '../src/portal/website-builder/engine/site.js';
