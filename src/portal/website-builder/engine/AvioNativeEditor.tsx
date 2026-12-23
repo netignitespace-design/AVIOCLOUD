@@ -1455,7 +1455,31 @@ export function AvioNativeEditor({
             )}
             {activePanel === 'templates' && (
               <>
-                <p className="avio-native-panel-copy">Choose a ready-made page, build a complete website, or add individual sections. Everything stays editable.</p>
+                <p className="avio-native-panel-copy">Start with a blank page, use a ready-made layout, build a complete website, or add individual sections. Everything stays editable.</p>
+                {onCreatePage && (
+                  <section className="avio-native-page-start" aria-label="Create a page">
+                    <div className="avio-native-site-starters__heading">
+                      <strong>Create a page</strong>
+                      <span>Name it first, then build it with sections or a complete layout.</span>
+                    </div>
+                    <form className="avio-native-page-create" onSubmit={(event) => {
+                      event.preventDefault();
+                      const title = newPageTitle.trim();
+                      if (!title || saving) return;
+                      void (async () => {
+                        if (isDirty && onSave) {
+                          const ok = await save();
+                          if (!ok) return;
+                        }
+                        await onCreatePage(title);
+                        setNewPageTitle('');
+                      })();
+                    }}>
+                      <label className="avio-native-page-create__field"><span>Page name</span><input value={newPageTitle} onChange={(event) => setNewPageTitle(event.target.value)} placeholder="e.g. About us" aria-label="New page name" maxLength={80} /></label>
+                      <button type="submit" disabled={saving || !newPageTitle.trim()}>Create page</button>
+                    </form>
+                  </section>
+                )}
                 <section className="avio-native-page-layouts" aria-label="Complete page layouts">
                   <div className="avio-native-site-starters__heading">
                     <strong>Start with a complete page</strong>
