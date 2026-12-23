@@ -3004,3 +3004,67 @@ Catalog privilege checks returned no direct SELECT/INSERT/UPDATE/DELETE table pr
 - This is a sensible row-level object boundary on inspection, but signed-URL issuance, exact object path generation and negative cross-client download tests remain unverified. Do not mark document access fully signed off.
 - The latest GitHub PR response reports #88 still open and draft, unmerged, with `mergeable=false`. Treat this as a merge blocker until the current base/head conflict state is understood and resolved on the branch; do not force-update or merge as part of this audit.
 - No GitHub Actions run was returned for documentation commit `a71a4c027cc1fdfc6aeecaf2ff406a617e7d81ee`. The prior successful exact-head CI run remains evidence for its earlier code head only, not this documentation-only commit.
+
+
+---
+
+## Production release checkpoint — 2026-12-23
+
+### Merged source changes
+
+The following changes are merged to `main`. Each was validated on its exact PR head with TypeScript validation, the full regression suite, browser smoke tests, and the production build:
+
+- PR #94 — AVIO CLOUD readiness and Website Studio release candidate.
+- PR #102 — Website Studio schema-gated control and revision-conflict E2E assertions.
+- PR #104 — Resend outbox worker fencing and compare-and-set webhook transitions.
+- PR #105 — client tenant-isolation and signed-URL regression coverage.
+- PR #106 — explicit Paystack webhook signing secret; removed shared sandbox fallback.
+- PR #107 — server-only project-deliverable writes; client UPDATE policy removed in a forward migration.
+- PR #108 — Resources CMS publication history retained when an article is hard-deleted.
+- PR #109 — affiliate commission history fails closed when reversal-ledger reads fail.
+
+These merges changed source and tests only. They did not apply database migrations or deploy to production.
+
+### Live database preflight
+
+The production schema was inspected read-only. Current Website Builder data: 1 site, 1 page, 5 page revisions, 0 assets.
+
+- The four existing Website Builder core tables have RLS enabled and forced.
+- `anon` and `authenticated` have no table privileges on those core tables; `service_role` retains access.
+- Required baseline dependencies for the pending extensions and Resources CMS exist.
+- The Website Builder extension tables, Resources CMS tables, Website Enquiries table, and private `website-assets` bucket are absent.
+- The `project_deliverables` table currently has no effective UPDATE privilege for `authenticated`; PR #107 additionally removes the inert client UPDATE policy and records the intended server-only boundary.
+- The latest applied Website Builder migration remains `20261126010146_website_builder_core`.
+
+### Pending production migrations
+
+Apply only after the release gates below, in dependency order:
+
+1. `20261126010200_website_builder_native_extensions.sql`
+2. `20261127010000_resources_cms.sql` — publication log FK uses `ON DELETE SET NULL`.
+3. `20261220090000_website_enquiries.sql`
+4. `20261223090000_restrict_project_deliverable_client_updates.sql`
+
+Do not replay or repair migration history 0001–0013. Do not run `supabase db push` while that historical gap remains unresolved.
+
+**Migration-history note:** the Supabase MCP `apply_migration` operation generates its own server timestamp rather than accepting the repository file version. If it is used, capture each returned ledger version and rename the corresponding repository migration file to that exact version before any future CLI push. Do not use `migration repair` as a shortcut. See the upstream issue: https://github.com/supabase/mcp/issues/241.
+
+### Production release gates
+
+- Backups are paused. The rollout requires either a verified manual backup or an explicit owner risk acknowledgement to proceed without one. No backup or restore was run.
+- Complete the owner production smoke-test checklist before production schema writes.
+- Apply the pending migrations sequentially and verify the migration ledger and RLS/grants after each.
+- Run Supabase security advisors after the schema changes.
+- Deploy the exact merged `main` SHA to Vercel production only after migration verification.
+- Verify production deployment status, custom-domain routing, public homepage, and available portal health checks. No live payment, payout, customer email, or backup/restore action is authorized by this checkpoint.
+
+### Remaining product boundaries
+
+Website Studio global design persistence, private media upload lifecycle, publishing orchestration, preview/rollback lifecycle, and custom-domain SSL lifecycle remain unverified until the native extension is applied and the corresponding end-to-end workflows are implemented and tested. Keep these controls fail-closed. Do not present these capabilities as provisioned or verified.
+
+Keep Vercel Hobby and Supabase Free. Do not upgrade either plan. Keep the existing public-site infrastructure claims unchanged until separately reviewed.
+
+
+### Public baseline smoke check — current production
+
+Live public fetches returned HTTP 200 for the apex and canonical www homepage, `/website-design`, `/managed-hosting`, `/work`, `/contact`, `/portal`, and `/portal/login`. The portal entry routes resolve to the sign-in page. No sign-in was attempted, so Admin, Client and Affiliate authenticated workflows remain unverified. No payment, payout, customer email, or form submission was performed. Existing public infrastructure claims remain unchanged and unverified, as requested, pending separate review.
