@@ -275,6 +275,12 @@ assert.ok(nativeStudio.includes("const existingForAccount = isAdmin ? allSites.f
   'New website naming must count only the selected admin client’s sites or the authenticated client’s accessible sites.');
 assert.ok(nativeStudio.includes("setSelectedClientId(created.site.client_id);"),
   'Creating the first website must establish the client account context for subsequent site switching.');
+assert.ok(nativeStudio.includes("enquiriesSiteIdRef.current = selectedSite.id;"),
+  'Switching websites must reset the enquiry panel to the newly selected site.');
+assert.ok(nativeStudio.includes("if (enquiriesSiteIdRef.current === site.id) setEnquiries(result.enquiries || []);"),
+  'A delayed enquiry response from the previous site must not overwrite the selected site’s enquiry list.');
+assert.ok(nativeStudio.includes('if (dirtyRef.current || saving || savingRef.current)'),
+  'Client and website switching must synchronously block while the current page is dirty or saving.');
 assert.ok(nativeStudio.includes("label: 'Website Studio'") || portalLayout.includes("label: 'Website Studio'"),
   'Website Studio remains a direct entry point independent of the selected website.');
 
