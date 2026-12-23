@@ -261,7 +261,7 @@ export function PortalWebsiteStudioNativeBeta() {
     setErrorMessage('');
     try {
       if (isAdmin && !selectedClientId) throw new Error('Select a client before creating a website.');
-      const existingForAccount = allSites.filter((item) => item.client_id === (isAdmin ? selectedClientId : (user?.id || '')));
+      const existingForAccount = isAdmin ? allSites.filter((item) => item.client_id === selectedClientId) : allSites;
       const accountName = isAdmin
         ? (adminClients.find((client) => client.id === selectedClientId)?.businessName || adminClients.find((client) => client.id === selectedClientId)?.business_name || 'Client')
         : 'My';
@@ -283,6 +283,7 @@ export function PortalWebsiteStudioNativeBeta() {
         }),
       });
       setSite(created.site);
+      setSelectedClientId(created.site.client_id);
       setAllSites((current) => [...current, created.site]);
       setSelectedSiteId(created.site.id);
       setPages([saved.page]);
