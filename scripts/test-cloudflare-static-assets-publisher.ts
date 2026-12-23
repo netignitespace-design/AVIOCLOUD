@@ -15,6 +15,7 @@ const scriptUploadMethods: string[] = [];
 let uploadedManifest: Record<string, { hash: string; size: number }> | undefined;
 let uploadedFields: string[] = [];
 let sessionCount = 0;
+let markerRelease = 'release-002';
 
 const json = (result: unknown, status = 200) => new Response(JSON.stringify({ success: true, errors: [], result }), {
   status,
@@ -24,7 +25,10 @@ const json = (result: unknown, status = 200) => new Response(JSON.stringify({ su
 const fetcher: typeof fetch = async (input, init = {}) => {
   const url = new URL(String(input));
   const method = (init.method || 'GET').toUpperCase();
+  if (url.hostname.endsWith('.workers.dev')) return json({ releaseId: markerRelease });
   calls.push({ method, path: url.pathname + url.search, authorization: new Headers(init.headers).get('Authorization') || undefined });
+
+  if (url.pathname.endsWith('/workers/subdomain') && method === 'GET') return json({ subdomain: 'avio-preview' });
 
   if (url.pathname.endsWith('/assets-upload-session') && method === 'POST') {
     sessionCount += 1;
@@ -145,6 +149,14 @@ assert.equal(scriptUploadMethods.join(','), 'PUT,POST', 'Only the first release 
 assert.equal(metadataUploads[1].assets.jwt, 'already-complete-jwt', 'An empty asset bucket list returns the completion token directly.');
 assert.equal(calls.filter((call) => call.path.endsWith('/workers/assets/upload?base64=true')).length, 1, 'Unchanged assets must not be uploaded twice.');
 assert.deepEqual(deployments[0].versions, [{ version_id: versionTwo, percentage: 100 }]);
+
+const subdomain = await publisher.getWorkersDevSubdomain();
+assert.equal(subdomain, 'avio-preview');
+const verified = await publisher.verifyRelease(workerName, 'release-002', subdomain);
+assert.equal(verified.url, 'https://' + workerName + '.avio-preview.workers.dev/');
+markerRelease = 'unexpected-release';
+await assert.rejects(() => publisher.verifyRelease(workerName, 'release-002', subdomain), /does not match/);
+markerRelease = 'release-002';
 
 const rollback = await publisher.rollback(workerName, versionOne, 'Restore previous release');
 assert.equal(rollback.deploymentId, 'deployment-3');
