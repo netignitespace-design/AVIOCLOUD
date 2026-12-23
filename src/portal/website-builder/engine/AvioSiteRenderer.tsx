@@ -1,8 +1,8 @@
 "use client";
 
 import React from 'react';
-import { AvioPageRenderer, type AvioPageRendererProps } from './AvioPageRenderer';
-import { composeAvioPageWithGlobalParts } from './site';
+import { AvioPageRenderer, type AvioPageRendererProps } from './AvioPageRenderer.js';
+import { composeAvioPageWithGlobalParts } from './site.js';
 import type { AvioPageDocument, AvioSiteManifest } from './types';
 
 export type AvioSiteRendererProps = Omit<AvioPageRendererProps, 'document'> & {
