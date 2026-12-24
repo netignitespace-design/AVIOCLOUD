@@ -62,4 +62,8 @@ assert.ok(routes.includes("router.post('/domains/:domainId/dns-scan/import'"), '
 assert.ok(routes.includes("'/dns_records/scan/review'"), 'DNS discovery must use the provider scan review API.');
 assert.ok(manager.includes('Discovered DNS records') && manager.includes('Import selected'), 'Clients must review and select discovered records before import.');
 
+assert.ok(routes.includes("admin && !requestedClientId"), 'Admin domain inventory must require an explicit selected client scope.');
+assert.ok(routes.includes("const authenticated = [options.requirePortalAuth, domainPortalLimiter]"), 'Domain routes must apply role-specific portal rate limits.');
+assert.ok(routes.includes("res.setHeader('Cache-Control', 'no-store')"), 'Domain responses must not be cached by browsers or intermediaries.');
+
 console.log('Domain platform contract tests passed.');
