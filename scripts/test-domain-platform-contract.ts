@@ -66,4 +66,7 @@ assert.ok(routes.includes("admin && !requestedClientId"), 'Admin domain inventor
 assert.ok(routes.includes("const authenticated = [options.requirePortalAuth, domainPortalLimiter]"), 'Domain routes must apply role-specific portal rate limits.');
 assert.ok(routes.includes("res.setHeader('Cache-Control', 'no-store')"), 'Domain responses must not be cached by browsers or intermediaries.');
 
+assert.ok(routes.includes("router.get('/domains/status'") && routes.includes("registrarReady: false"), 'Registrar actions must remain disabled until a real reseller adapter is ready.');
+assert.ok(manager.includes("providerStatus.dnsReady") && manager.includes("providerStatus.registrarReady"), 'Domain actions must be gated by server-reported provider readiness.');
+
 console.log('Domain platform contract tests passed.');
