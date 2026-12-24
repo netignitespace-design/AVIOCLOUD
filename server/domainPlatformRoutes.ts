@@ -174,6 +174,7 @@ function validDnsRecordInput(input: any, domain: string): Record<string, unknown
   if (name === '@') name = domain;
   name = name.replace(/\.$/, '');
   if (!name || name.length > 253 || /[\s/@?#:]/.test(name)) return null;
+  if (name !== domain && !name.includes('.')) name = name + '.' + domain;
   const asciiName = domainToASCII(name);
   if (!asciiName || (asciiName !== domain && !asciiName.endsWith('.' + domain))) return null;
   const labels = asciiName.split('.');
