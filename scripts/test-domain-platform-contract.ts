@@ -69,4 +69,7 @@ assert.ok(routes.includes("res.setHeader('Cache-Control', 'no-store')"), 'Domain
 assert.ok(routes.includes("router.get('/domains/status'") && routes.includes("registrarReady: false"), 'Registrar actions must remain disabled until a real reseller adapter is ready.');
 assert.ok(manager.includes("providerStatus.dnsReady") && manager.includes("providerStatus.registrarReady"), 'Domain actions must be gated by server-reported provider readiness.');
 
+assert.ok(routes.includes("48 * 60 * 60 * 1000") && routes.includes("updated_at: new Date().toISOString()"), 'Domain ownership challenges must expire and rotate after 48 hours.');
+assert.ok(routes.includes("res.setHeader('Cache-Control', 'no-store')") && routes.includes("clientPortalLimiter"), 'Domain challenge responses must be uncached and rate limited.');
+
 console.log('Domain platform contract tests passed.');
