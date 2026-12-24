@@ -189,6 +189,9 @@ export function PortalDomainManager() {
     setDnsLoading(true);
     setDnsError('');
     setDnsNotice('');
+    setDnsRecords([]);
+    setDnsScanRecords([]);
+    setDnsScanSelected([]);
     setDnsEditor(null);
     void Promise.all([
       domainRequest<{ records: DnsRecord[] }>(`/domains/${encodeURIComponent(selectedDomain.id)}/dns-records`),
@@ -210,6 +213,8 @@ export function PortalDomainManager() {
     let active = true;
     if (!selectedDomain || detailTab !== 'nameservers') return () => { active = false; };
     setNameserverError('');
+    setNameservers([]);
+    setNameserverStatus('');
     void domainRequest<{ nameservers: string[]; status: string }>(`/domains/${encodeURIComponent(selectedDomain.id)}/nameservers`)
       .then((result) => { if (active) { setNameservers(result.nameservers || []); setNameserverStatus(result.status || ''); } })
       .catch((error) => { if (active) { setNameservers([]); setNameserverStatus(''); setNameserverError(error instanceof Error ? error.message : 'Unable to load nameservers.'); } });
