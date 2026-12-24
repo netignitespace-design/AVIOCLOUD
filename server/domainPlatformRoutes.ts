@@ -232,6 +232,21 @@ export function registerDomainPlatformRoutes(
 ) {
   const authenticated = [options.requirePortalAuth, domainPortalLimiter] as const;
 
+  router.get('/domains/status', ...authenticated, async (req: PortalRequest, res: Response) => {
+    if (!isAdmin(req) && !isClient(req)) return fail(res, 403, 'Your portal role cannot access domain provider status.');
+    const dnsReady = process.env.CLOUDFLARE_DNS_MANAGEMENT_ENABLED === 'true'
+      && Boolean(process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_API_TOKEN.length >= 20)
+      && /^[a-f0-9]{32}$/i.test(String(process.env.CLOUDFLARE_ACCOUNT_ID || '').trim());
+    const registrarConfigured = process.env.HOSTAFRICA_DOMAIN_RESELLER_ENABLED === 'true'
+      && Boolean(process.env.HOSTAFRICA_DOMAIN_RESELLER_USERNAME && process.env.HOSTAFRICA_DOMAIN_RESELLER_API_KEY);
+    return res.json({
+      success: true,
+      dnsReady,
+      registrarConfigured,
+      registrarReady: false,
+    });
+  });
+
   router.get('/domains/clients', ...authenticated, async (req: PortalRequest, res: Response) => {
     try {
       if (!isAdmin(req)) return fail(res, 403, 'Administrator access is required to choose a client account.');
