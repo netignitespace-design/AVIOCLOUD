@@ -1,5 +1,6 @@
 import type { Request, Response, Router, RequestHandler } from 'express';
 import { domainToASCII } from 'node:url';
+import { isIP } from 'node:net';
 import { getSupabaseAdmin } from './supabase.js';
 
 type PortalRequest = Request & {
@@ -50,6 +51,159 @@ function normaliseDomain(value: unknown): string | null {
 
 function featureUnavailable(res: Response, message: string) {
   return fail(res, 503, message + ' No registrar, DNS or nameserver request was sent.');
+}
+
+type CloudflareDnsRecord = {
+  id: string;
+  name: string;
+  type: string;
+  content: string;
+  ttl: number;
+  proxied?: boolean;
+  priority?: number;
+};
+
+type DomainContext = {
+  id: string;
+  site_id: string;
+  domain: string;
+  provider_zone_id: string | null;
+  client_id: string;
+};
+
+async function loadAuthorisedDomain(req: PortalRequest, domainId: string, res: Response): Promise<DomainContext | null> {
+  const admin = isAdmin(req);
+  const client = isClient(req);
+  if (!admin && !client) {
+    fail(res, 403, 'Your portal role cannot manage DNS for this domain.');
+    return null;
+  }
+  const supabase = getSupabaseAdmin();
+  if (!supabase) {
+    fail(res, 503, 'Domain management is temporarily unavailable.');
+    return null;
+  }
+  const { data: domain, error: domainError } = await supabase
+    .from('website_site_domains')
+    .select('id,site_id,domain,provider_zone_id')
+    .eq('id', domainId)
+    .maybeSingle();
+  if (domainError) {
+    console.error('[DomainPlatform] Domain access lookup failed:', domainError.message);
+    fail(res, 503, 'Unable to verify domain access.');
+    return null;
+  }
+  if (!domain) {
+    fail(res, 404, 'The requested domain was not found.');
+    return null;
+  }
+  const { data: site, error: siteError } = await supabase
+    .from('website_sites')
+    .select('id,client_id')
+    .eq('id', domain.site_id)
+    .maybeSingle();
+  if (siteError) {
+    console.error('[DomainPlatform] Website access lookup failed:', siteError.message);
+    fail(res, 503, 'Unable to verify website ownership.');
+    return null;
+  }
+  if (!site) {
+    fail(res, 404, 'The website linked to this domain was not found.');
+    return null;
+  }
+  if (!admin && site.client_id !== clientProfileId(req)) {
+    fail(res, 403, 'You can only manage DNS for domains attached to your own website.');
+    return null;
+  }
+  return {
+    id: domain.id,
+    site_id: domain.site_id,
+    domain: domain.domain,
+    provider_zone_id: domain.provider_zone_id || null,
+    client_id: site.client_id,
+  };
+}
+
+function cloudflareConfiguration(res: Response): string | null {
+  if (process.env.CLOUDFLARE_DNS_MANAGEMENT_ENABLED !== 'true') {
+    featureUnavailable(res, 'DNS management is disabled until the Cloudflare integration is enabled.');
+    return null;
+  }
+  const token = process.env.CLOUDFLARE_API_TOKEN;
+  if (!token || token.length < 20) {
+    featureUnavailable(res, 'The Cloudflare API token is not configured.');
+    return null;
+  }
+  return token;
+}
+
+async function cloudflareRequest<T>(
+  token: string,
+  path: string,
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  body?: Record<string, unknown>,
+): Promise<T> {
+  const response = await fetch('https://api.cloudflare.com/client/v4' + path, {
+    method,
+    headers: {
+      Authorization: 'Bearer ' + token,
+      Accept: 'application/json',
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(12000),
+  });
+  const payload = await response.json().catch(() => null) as {
+    success?: boolean;
+    result?: T;
+    errors?: Array<{ code?: number; message?: string }>;
+  } | null;
+  if (!response.ok || !payload?.success) {
+    const providerMessage = payload?.errors?.[0]?.message;
+    throw new Error(typeof providerMessage === 'string' && providerMessage.length < 180
+      ? providerMessage
+      : 'The DNS provider request failed.');
+  }
+  return payload.result as T;
+}
+
+function validDnsRecordInput(input: any, domain: string): Record<string, unknown> | null {
+  const type = String(input?.type || '').toUpperCase();
+  if (!['A', 'AAAA', 'CNAME', 'MX', 'TXT'].includes(type)) return null;
+  let name = String(input?.name || '').trim().toLowerCase();
+  if (name === '@') name = domain;
+  name = name.replace(/\.$/, '');
+  if (!name || name.length > 253 || /[\s/@?#:]/.test(name)) return null;
+  const asciiName = domainToASCII(name);
+  if (!asciiName || (asciiName !== domain && !asciiName.endsWith('.' + domain))) return null;
+  const labels = asciiName.split('.');
+  if (labels.some((label: string) => !label || label.length > 63 || (label !== '*' && !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)))) return null;
+
+  const content = String(input?.content ?? '').trim();
+  if (!content || content.length > 2048 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(content)) return null;
+  if (type === 'A' && isIP(content) !== 4) return null;
+  if (type === 'AAAA' && isIP(content) !== 6) return null;
+  if ((type === 'CNAME' || type === 'MX') && !normaliseDomain(content)) return null;
+
+  const ttl = Number(input?.ttl ?? 1);
+  if (!Number.isInteger(ttl) || (ttl !== 1 && (ttl < 60 || ttl > 86400))) return null;
+  const proxied = input?.proxied === true;
+  if (proxied && !['A', 'AAAA', 'CNAME'].includes(type)) return null;
+  const record: Record<string, unknown> = { type, name: asciiName, content, ttl, proxied };
+  if (type === 'MX') {
+    const priority = Number(input?.priority);
+    if (!Number.isInteger(priority) || priority < 0 || priority > 65535) return null;
+    record.priority = priority;
+  }
+  return record;
+}
+
+async function verifyCloudflareZone(token: string, domain: DomainContext): Promise<boolean> {
+  if (!domain.provider_zone_id || !/^[a-f0-9]{32}$/i.test(domain.provider_zone_id)) return false;
+  const zone = await cloudflareRequest<{ id: string; name: string; name_servers?: string[] }>(
+    token, '/zones/' + encodeURIComponent(domain.provider_zone_id), 'GET',
+  );
+  return zone.id === domain.provider_zone_id && String(zone.name || '').toLowerCase() === domain.domain.toLowerCase();
 }
 
 export function registerDomainPlatformRoutes(
@@ -172,21 +326,120 @@ export function registerDomainPlatformRoutes(
     return featureUnavailable(res, 'The registrar transfer adapter is not configured.');
   });
 
+
   router.get('/domains/:domainId/dns-records', ...authenticated, async (req: PortalRequest, res: Response) => {
-    if (!isAdmin(req) && !isClient(req)) return fail(res, 403, 'Your portal role cannot view DNS records.');
     if (!UUID_RE.test(req.params.domainId)) return fail(res, 400, 'Invalid domain identifier.');
-    if (process.env.CLOUDFLARE_DNS_MANAGEMENT_ENABLED !== 'true') {
-      return featureUnavailable(res, 'DNS record management is not enabled until the Cloudflare DNS connection is configured.');
+    const domain = await loadAuthorisedDomain(req, req.params.domainId, res);
+    if (!domain) return;
+    const token = cloudflareConfiguration(res);
+    if (!token) return;
+    if (!domain.provider_zone_id) return featureUnavailable(res, 'This domain has no managed Cloudflare DNS zone yet.');
+    try {
+      if (!await verifyCloudflareZone(token, domain)) return featureUnavailable(res, 'The linked Cloudflare zone does not match this domain.');
+      const records = await cloudflareRequest<CloudflareDnsRecord[]>(
+        token, '/zones/' + encodeURIComponent(domain.provider_zone_id) + '/dns_records?per_page=100', 'GET',
+      );
+      return res.json({
+        success: true,
+        records: (records || []).map((record) => ({
+          id: record.id, name: record.name, type: record.type, content: record.content,
+          ttl: record.ttl, proxied: Boolean(record.proxied), ...(record.priority !== undefined ? { priority: record.priority } : {}),
+        })),
+      });
+    } catch (error: any) {
+      console.error('[DomainPlatform] DNS list failed:', error?.message || 'provider error');
+      return fail(res, 502, 'Unable to load DNS records from the provider.');
     }
-    return featureUnavailable(res, 'The Cloudflare DNS adapter is not configured.');
   });
 
   router.post('/domains/:domainId/dns-records', ...authenticated, async (req: PortalRequest, res: Response) => {
-    if (!isAdmin(req) && !isClient(req)) return fail(res, 403, 'Your portal role cannot change DNS records.');
     if (!UUID_RE.test(req.params.domainId)) return fail(res, 400, 'Invalid domain identifier.');
-    if (process.env.CLOUDFLARE_DNS_MANAGEMENT_ENABLED !== 'true') {
-      return featureUnavailable(res, 'DNS record changes are not enabled until the Cloudflare DNS connection is configured.');
+    const domain = await loadAuthorisedDomain(req, req.params.domainId, res);
+    if (!domain) return;
+    const token = cloudflareConfiguration(res);
+    if (!token) return;
+    if (!domain.provider_zone_id) return featureUnavailable(res, 'This domain has no managed Cloudflare DNS zone yet.');
+    const record = validDnsRecordInput(req.body, domain.domain);
+    if (!record) return fail(res, 400, 'Check the DNS record type, hostname, value, TTL and priority.');
+    try {
+      if (!await verifyCloudflareZone(token, domain)) return featureUnavailable(res, 'The linked Cloudflare zone does not match this domain.');
+      const created = await cloudflareRequest<CloudflareDnsRecord>(
+        token, '/zones/' + encodeURIComponent(domain.provider_zone_id) + '/dns_records', 'POST', record,
+      );
+      return res.status(201).json({ success: true, record: {
+        id: created.id, name: created.name, type: created.type, content: created.content,
+        ttl: created.ttl, proxied: Boolean(created.proxied), ...(created.priority !== undefined ? { priority: created.priority } : {}),
+      } });
+    } catch (error: any) {
+      console.error('[DomainPlatform] DNS create failed:', error?.message || 'provider error');
+      return fail(res, 502, 'Unable to create the DNS record with the provider.');
     }
-    return featureUnavailable(res, 'The Cloudflare DNS adapter is not configured.');
   });
+
+  router.patch('/domains/:domainId/dns-records/:recordId', ...authenticated, async (req: PortalRequest, res: Response) => {
+    if (!UUID_RE.test(req.params.domainId)) return fail(res, 400, 'Invalid domain identifier.');
+    if (!/^[a-f0-9]{32}$/i.test(req.params.recordId)) return fail(res, 400, 'Invalid DNS record identifier.');
+    const domain = await loadAuthorisedDomain(req, req.params.domainId, res);
+    if (!domain) return;
+    const token = cloudflareConfiguration(res);
+    if (!token) return;
+    if (!domain.provider_zone_id) return featureUnavailable(res, 'This domain has no managed Cloudflare DNS zone yet.');
+    const record = validDnsRecordInput(req.body, domain.domain);
+    if (!record) return fail(res, 400, 'Check the DNS record type, hostname, value, TTL and priority.');
+    try {
+      if (!await verifyCloudflareZone(token, domain)) return featureUnavailable(res, 'The linked Cloudflare zone does not match this domain.');
+      const updated = await cloudflareRequest<CloudflareDnsRecord>(
+        token, '/zones/' + encodeURIComponent(domain.provider_zone_id) + '/dns_records/' + encodeURIComponent(req.params.recordId), 'PATCH', record,
+      );
+      return res.json({ success: true, record: {
+        id: updated.id, name: updated.name, type: updated.type, content: updated.content,
+        ttl: updated.ttl, proxied: Boolean(updated.proxied), ...(updated.priority !== undefined ? { priority: updated.priority } : {}),
+      } });
+    } catch (error: any) {
+      console.error('[DomainPlatform] DNS update failed:', error?.message || 'provider error');
+      return fail(res, 502, 'Unable to update the DNS record with the provider.');
+    }
+  });
+
+  router.delete('/domains/:domainId/dns-records/:recordId', ...authenticated, async (req: PortalRequest, res: Response) => {
+    if (!UUID_RE.test(req.params.domainId)) return fail(res, 400, 'Invalid domain identifier.');
+    if (!/^[a-f0-9]{32}$/i.test(req.params.recordId)) return fail(res, 400, 'Invalid DNS record identifier.');
+    const domain = await loadAuthorisedDomain(req, req.params.domainId, res);
+    if (!domain) return;
+    const token = cloudflareConfiguration(res);
+    if (!token) return;
+    if (!domain.provider_zone_id) return featureUnavailable(res, 'This domain has no managed Cloudflare DNS zone yet.');
+    try {
+      if (!await verifyCloudflareZone(token, domain)) return featureUnavailable(res, 'The linked Cloudflare zone does not match this domain.');
+      await cloudflareRequest<{ id: string }>(
+        token, '/zones/' + encodeURIComponent(domain.provider_zone_id) + '/dns_records/' + encodeURIComponent(req.params.recordId), 'DELETE',
+      );
+      return res.json({ success: true });
+    } catch (error: any) {
+      console.error('[DomainPlatform] DNS delete failed:', error?.message || 'provider error');
+      return fail(res, 502, 'Unable to delete the DNS record with the provider.');
+    }
+  });
+
+  router.get('/domains/:domainId/nameservers', ...authenticated, async (req: PortalRequest, res: Response) => {
+    if (!UUID_RE.test(req.params.domainId)) return fail(res, 400, 'Invalid domain identifier.');
+    const domain = await loadAuthorisedDomain(req, req.params.domainId, res);
+    if (!domain) return;
+    const token = cloudflareConfiguration(res);
+    if (!token) return;
+    if (!domain.provider_zone_id) return featureUnavailable(res, 'This domain has no managed Cloudflare DNS zone yet.');
+    try {
+      const zone = await cloudflareRequest<{ id: string; name: string; status: string; name_servers?: string[] }>(
+        token, '/zones/' + encodeURIComponent(domain.provider_zone_id), 'GET',
+      );
+      if (zone.id !== domain.provider_zone_id || String(zone.name || '').toLowerCase() !== domain.domain.toLowerCase()) {
+        return featureUnavailable(res, 'The linked Cloudflare zone does not match this domain.');
+      }
+      return res.json({ success: true, status: zone.status, nameservers: zone.name_servers || [] });
+    } catch (error: any) {
+      console.error('[DomainPlatform] Nameserver lookup failed:', error?.message || 'provider error');
+      return fail(res, 502, 'Unable to load assigned nameservers from the provider.');
+    }
+  });
+
 }
