@@ -273,7 +273,8 @@ export function registerDomainPlatformRoutes(
       if (!admin && !clientId) return fail(res, 401, 'Your client account could not be verified.');
 
       const requestedClientId = String(req.query.clientId || '').trim();
-      if (admin && requestedClientId && !UUID_RE.test(requestedClientId)) {
+      if (admin && !requestedClientId) return fail(res, 400, 'Choose a client account before loading its domains.');
+      if (admin && !UUID_RE.test(requestedClientId)) {
         return fail(res, 400, 'Invalid client identifier.');
       }
 
