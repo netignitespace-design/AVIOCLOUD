@@ -352,6 +352,12 @@ export function registerDomainPlatformRoutes(
     const siteId = String(req.body?.siteId || '').trim();
     if (!domain) return fail(res, 400, 'Enter a valid domain name.');
     if (!UUID_RE.test(siteId)) return fail(res, 400, 'Choose a website for this domain.');
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return fail(res, 503, 'Domain management is temporarily unavailable.');
+    const { data: site, error: siteError } = await supabase.from('website_sites').select('id,client_id').eq('id', siteId).maybeSingle();
+    if (siteError) return fail(res, 503, 'Unable to verify the selected website.');
+    if (!site) return fail(res, 404, 'The selected website was not found.');
+    if (!admin && site.client_id !== clientProfileId(req)) return fail(res, 403, 'You can only connect a domain to your own website.');
     if (process.env.DOMAIN_MANAGEMENT_ENABLED !== 'true' || process.env.CLOUDFLARE_DNS_MANAGEMENT_ENABLED !== 'true') {
       return featureUnavailable(res, 'Domain connection is not enabled until the domain and DNS provider are configured.');
     }
@@ -359,12 +365,6 @@ export function registerDomainPlatformRoutes(
     if (!token) return;
     const accountId = String(process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
     if (!/^[a-f0-9]{32}$/i.test(accountId)) return featureUnavailable(res, 'The Cloudflare account ID is not configured.');
-    const supabase = getSupabaseAdmin();
-    if (!supabase) return fail(res, 503, 'Domain management is temporarily unavailable.');
-    const { data: site, error: siteError } = await supabase.from('website_sites').select('id,client_id').eq('id', siteId).maybeSingle();
-    if (siteError) return fail(res, 503, 'Unable to verify the selected website.');
-    if (!site) return fail(res, 404, 'The selected website was not found.');
-    if (!admin && site.client_id !== clientProfileId(req)) return fail(res, 403, 'You can only connect a domain to your own website.');
     const { data: existing, error: existingError } = await supabase
       .from('website_site_domains').select('id,site_id,verification_status').eq('domain', domain).maybeSingle();
     if (existingError) return fail(res, 503, 'Unable to check whether this domain is already connected.');
