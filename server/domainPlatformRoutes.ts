@@ -62,6 +62,10 @@ type CloudflareDnsRecord = {
   ttl: number;
   proxied?: boolean;
   priority?: number;
+  data?: Record<string, unknown>;
+  comment?: string;
+  tags?: string[];
+  settings?: Record<string, unknown>;
 };
 
 type DomainContext = {
@@ -427,14 +431,22 @@ export function registerDomainPlatformRoutes(
         verified_at: new Date().toISOString(),
         ssl_status: 'pending',
       }).eq('id', domain.id);
+      let scanStarted = false;
+      try {
+        await cloudflareRequest<unknown>(token, '/zones/' + encodeURIComponent(zone.id) + '/dns_records/scan', 'POST');
+        scanStarted = true;
+      } catch (scanError: any) {
+        console.error('[DomainPlatform] Initial DNS scan could not be started:', scanError?.message || 'provider error');
+      }
       if (updateError) {
         console.error('[DomainPlatform] Verified domain could not be linked to its DNS zone:', updateError.message);
         return fail(res, 503, 'Ownership was verified, but the managed DNS zone could not be linked. Contact support before retrying.');
       }
       return res.json({
         success: true,
-        message: 'Domain ownership verified. Add the assigned nameservers at your registrar to activate managed DNS.',
+        message: scanStarted ? 'Domain ownership verified. Review the discovered DNS records, then add the assigned nameservers at your registrar.' : 'Domain ownership verified. Add the required DNS records, then add the assigned nameservers at your registrar.',
         nameservers: zone.name_servers || [],
+        scanStarted,
         providerStatus: zone.status || 'pending',
       });
     } catch (error: any) {
@@ -455,6 +467,69 @@ export function registerDomainPlatformRoutes(
     return featureUnavailable(res, 'The registrar transfer adapter is not configured.');
   });
 
+
+  router.get('/domains/:domainId/dns-scan', ...authenticated, async (req: PortalRequest, res: Response) => {
+    if (!UUID_RE.test(req.params.domainId)) return fail(res, 400, 'Invalid domain identifier.');
+    const domain = await loadAuthorisedDomain(req, req.params.domainId, res);
+    if (!domain) return;
+    const token = cloudflareConfiguration(res);
+    if (!token) return;
+    if (!domain.provider_zone_id) return featureUnavailable(res, 'This domain has no managed Cloudflare DNS zone yet.');
+    try {
+      if (!await verifyCloudflareZone(token, domain)) return featureUnavailable(res, 'The linked Cloudflare zone does not match this domain.');
+      const records = await cloudflareRequest<CloudflareDnsRecord[]>(
+        token, '/zones/' + encodeURIComponent(domain.provider_zone_id) + '/dns_records/scan/review', 'GET',
+      );
+      return res.json({ success: true, records: (records || []).map((record) => ({
+        id: record.id, type: record.type, name: record.name, content: record.content,
+        ttl: record.ttl, proxied: Boolean(record.proxied), ...(record.priority !== undefined ? { priority: record.priority } : {}),
+      })) });
+    } catch (error: any) {
+      console.error('[DomainPlatform] DNS scan review lookup failed:', error?.message || 'provider error');
+      return fail(res, 502, 'Unable to load discovered DNS records.');
+    }
+  });
+
+  router.post('/domains/:domainId/dns-scan/import', ...authenticated, async (req: PortalRequest, res: Response) => {
+    if (!UUID_RE.test(req.params.domainId)) return fail(res, 400, 'Invalid domain identifier.');
+    const domain = await loadAuthorisedDomain(req, req.params.domainId, res);
+    if (!domain) return;
+    const token = cloudflareConfiguration(res);
+    if (!token) return;
+    if (!domain.provider_zone_id) return featureUnavailable(res, 'This domain has no managed Cloudflare DNS zone yet.');
+    const requestedIds = Array.isArray(req.body?.acceptIds)
+      ? Array.from(new Set(req.body.acceptIds.map((id: unknown) => String(id || '')).filter((id: string) => /^[a-f0-9]{32}$/i.test(id))))
+      : [];
+    if (!requestedIds.length || requestedIds.length > 100) return fail(res, 400, 'Select between 1 and 100 discovered DNS records to import.');
+    try {
+      if (!await verifyCloudflareZone(token, domain)) return featureUnavailable(res, 'The linked Cloudflare zone does not match this domain.');
+      const scanned = await cloudflareRequest<CloudflareDnsRecord[]>(
+        token, '/zones/' + encodeURIComponent(domain.provider_zone_id) + '/dns_records/scan/review', 'GET',
+      );
+      const selected = (scanned || []).filter((record) => requestedIds.includes(record.id));
+      if (selected.length !== requestedIds.length) return fail(res, 409, 'Some selected DNS records are no longer available. Refresh the scan and try again.');
+      const accepts = selected.map((record) => ({
+        type: record.type,
+        name: record.name,
+        content: record.content,
+        ...(record.data ? { data: record.data } : {}),
+        ttl: record.ttl,
+        proxied: Boolean(record.proxied),
+        ...(record.priority !== undefined ? { priority: record.priority } : {}),
+        ...(record.comment ? { comment: record.comment } : {}),
+        ...(record.tags ? { tags: record.tags } : {}),
+        ...(record.settings ? { settings: record.settings } : {}),
+      }));
+      await cloudflareRequest<unknown>(
+        token, '/zones/' + encodeURIComponent(domain.provider_zone_id) + '/dns_records/scan/review', 'POST',
+        { accepts, rejects: [] },
+      );
+      return res.json({ success: true, imported: accepts.length });
+    } catch (error: any) {
+      console.error('[DomainPlatform] DNS scan import failed:', error?.message || 'provider error');
+      return fail(res, 502, 'Unable to import the selected DNS records.');
+    }
+  });
 
   router.get('/domains/:domainId/dns-records', ...authenticated, async (req: PortalRequest, res: Response) => {
     if (!UUID_RE.test(req.params.domainId)) return fail(res, 400, 'Invalid domain identifier.');
