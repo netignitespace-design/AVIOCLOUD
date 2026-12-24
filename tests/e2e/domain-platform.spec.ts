@@ -122,6 +122,7 @@ test('domain detail can list, create, update and delete DNS records and display 
   const records: Array<{ id: string; type: string; name: string; content: string; ttl: number; proxied: boolean; priority?: number }> = [
     { id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', type: 'A', name: 'existing.co.za', content: '192.0.2.10', ttl: 1, proxied: false },
   ];
+  const scannedRecords = [{ id: 'cccccccccccccccccccccccccccccccc', type: 'TXT', name: '_dmarc.existing.co.za', content: 'v=DMARC1; p=reject', ttl: 1, proxied: false }];
   await page.route('**/api/portal/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -135,6 +136,14 @@ test('domain detail can list, create, update and delete DNS records and display 
       });
     }
     if (path === `/domains/${domainId}/dns-records` && request.method() === 'GET') return json(route, 200, { success: true, records });
+    if (path === `/domains/${domainId}/dns-scan` && request.method() === 'GET') return json(route, 200, { success: true, records: scannedRecords });
+    if (path === `/domains/${domainId}/dns-scan/import` && request.method() === 'POST') {
+      const ids = request.postDataJSON().acceptIds as string[];
+      const accepted = scannedRecords.filter((record) => ids.includes(record.id));
+      records.push(...accepted);
+      for (const record of accepted) scannedRecords.splice(scannedRecords.indexOf(record), 1);
+      return json(route, 200, { success: true, imported: accepted.length });
+    }
     if (path === `/domains/${domainId}/dns-records` && request.method() === 'POST') {
       const body = request.postDataJSON();
       const record = { ...body, name: body.name === 'www' ? 'www.existing.co.za' : body.name, id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' };
@@ -164,6 +173,10 @@ test('domain detail can list, create, update and delete DNS records and display 
   await expect(page.getByRole('button', { name: /existing\.co\.za/ })).toBeVisible();
   await page.getByRole('button', { name: 'DNS records' }).click();
   await expect(page.getByText('192.0.2.10')).toBeVisible();
+  await expect(page.getByText('Discovered DNS records')).toBeVisible();
+  await page.getByLabel('Import _dmarc.existing.co.za TXT record').check();
+  await page.getByRole('button', { name: 'Import selected (1)' }).click();
+  await expect(page.getByText('v=DMARC1; p=reject')).toBeVisible();
 
   await page.getByRole('button', { name: 'Add DNS record' }).click();
   await page.getByLabel('Name', { exact: true }).fill('www');
