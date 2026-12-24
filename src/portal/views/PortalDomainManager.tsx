@@ -21,6 +21,7 @@ type DomainRecord = {
 type WebsiteOption = { id: string; name: string };
 type ClientOption = { id: string; businessName: string; status?: string };
 type DnsRecord = { id: string; type: string; name: string; content: string; ttl: number; proxied: boolean; priority?: number };
+type DnsScanRecord = DnsRecord;
 type DnsDraft = { id?: string; type: 'A' | 'AAAA' | 'CNAME' | 'MX' | 'TXT'; name: string; content: string; ttl: string; proxied: boolean; priority: string };
 type DomainVerificationChallenge = { domainId: string; challenge: { type: string; name: string; value: string } };
 type DomainAction = 'buy' | 'connect' | 'transfer' | null;
@@ -86,6 +87,8 @@ export function PortalDomainManager() {
   const [dnsNotice, setDnsNotice] = useState('');
   const [dnsSaving, setDnsSaving] = useState(false);
   const [dnsRefresh, setDnsRefresh] = useState(0);
+  const [dnsScanRecords, setDnsScanRecords] = useState<DnsScanRecord[]>([]);
+  const [dnsScanSelected, setDnsScanSelected] = useState<string[]>([]);
   const [dnsEditor, setDnsEditor] = useState<DnsDraft | null>(null);
   const [nameservers, setNameservers] = useState<string[]>([]);
   const [nameserverStatus, setNameserverStatus] = useState('');
@@ -187,8 +190,17 @@ export function PortalDomainManager() {
     setDnsError('');
     setDnsNotice('');
     setDnsEditor(null);
-    void domainRequest<{ records: DnsRecord[] }>(`/domains/${encodeURIComponent(selectedDomain.id)}/dns-records`)
-      .then((result) => { if (active) setDnsRecords(result.records || []); })
+    void Promise.all([
+      domainRequest<{ records: DnsRecord[] }>(`/domains/${encodeURIComponent(selectedDomain.id)}/dns-records`),
+      domainRequest<{ records: DnsScanRecord[] }>(`/domains/${encodeURIComponent(selectedDomain.id)}/dns-scan`).catch(() => ({ records: [] })),
+    ])
+      .then(([result, scan]) => {
+        if (active) {
+          setDnsRecords(result.records || []);
+          setDnsScanRecords(scan.records || []);
+          setDnsScanSelected([]);
+        }
+      })
       .catch((error) => { if (active) { setDnsRecords([]); setDnsError(error instanceof Error ? error.message : 'Unable to load DNS records.'); } })
       .finally(() => { if (active) setDnsLoading(false); });
     return () => { active = false; };
@@ -236,6 +248,27 @@ export function PortalDomainManager() {
       setDnsNotice(dnsEditor.id ? 'DNS record updated.' : 'DNS record created.');
     } catch (error) {
       setDnsError(error instanceof Error ? error.message : 'Unable to save this DNS record.');
+    } finally {
+      setDnsSaving(false);
+    }
+  };
+
+  const importScannedDnsRecords = async () => {
+    if (!selectedDomain || !dnsScanSelected.length) return;
+    setDnsSaving(true);
+    setDnsError('');
+    setDnsNotice('');
+    try {
+      const result = await domainRequest<{ imported: number }>(
+        `/domains/${encodeURIComponent(selectedDomain.id)}/dns-scan/import`,
+        { method: 'POST', body: JSON.stringify({ acceptIds: dnsScanSelected }) },
+      );
+      setDnsNotice(`Imported ${result.imported} DNS record(s). Review the active records before changing nameservers.`);
+      setDnsScanRecords((current) => current.filter((record) => !dnsScanSelected.includes(record.id)));
+      setDnsScanSelected([]);
+      setDnsRefresh((current) => current + 1);
+    } catch (error) {
+      setDnsError(error instanceof Error ? error.message : 'Unable to import the selected DNS records.');
     } finally {
       setDnsSaving(false);
     }
@@ -524,6 +557,11 @@ export function PortalDomainManager() {
                   {!dnsRecords.length && <p className="p-6 text-center text-xs text-[var(--portal-text-secondary)]">No DNS records found for this domain.</p>}
                 </div>
               )}
+              {dnsScanRecords.length > 0 && <div className="rounded-xl border border-[var(--portal-border)] p-4 flex flex-col gap-3">
+                <div><p className="text-sm font-semibold text-[var(--portal-text)]">Discovered DNS records</p><p className="mt-1 text-xs text-[var(--portal-text-secondary)]">Review records found during the DNS scan. Keep mail-related MX and TXT records if you use domain email. Only selected records will be imported.</p></div>
+                <div className="flex flex-col gap-2">{dnsScanRecords.map((record) => <label key={record.id} className="flex items-start gap-2 rounded-lg border border-[var(--portal-border)] p-3 text-xs"><input type="checkbox" checked={dnsScanSelected.includes(record.id)} disabled={dnsSaving} onChange={(event) => setDnsScanSelected((current) => event.target.checked ? [...current, record.id] : current.filter((id) => id !== record.id))} /><span className="min-w-0 flex-1"><strong>{record.type}</strong> · {record.name}<span className="mt-1 block break-all text-[var(--portal-text-secondary)]">{record.content}</span></span></label>)}</div>
+                <div className="flex justify-end"><Button size="sm" disabled={dnsSaving || !dnsScanSelected.length} onClick={() => void importScannedDnsRecords()}>{dnsSaving ? 'Importing…' : `Import selected (${dnsScanSelected.length})`}</Button></div>
+              </div>}
               {dnsEditor && <form onSubmit={saveDnsRecord} className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-[var(--portal-border)] p-4">
                 <div className="sm:col-span-2 flex items-center justify-between"><p className="text-sm font-semibold">{dnsEditor.id ? 'Edit DNS record' : 'New DNS record'}</p><button type="button" className="text-xs text-[var(--portal-text-secondary)]" onClick={() => setDnsEditor(null)}>Cancel</button></div>
                 <label className="flex flex-col gap-1 text-xs">Type<select value={dnsEditor.type} onChange={(event) => setDnsEditor((current) => current ? { ...current, type: event.target.value as DnsDraft['type'] } : current)} className="h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3"><option>A</option><option>AAAA</option><option>CNAME</option><option>MX</option><option>TXT</option></select></label>
