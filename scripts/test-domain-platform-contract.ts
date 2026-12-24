@@ -9,6 +9,9 @@ const platform = read('src/portal/views/PortalWebsitePlatformBeta.tsx');
 
 assert.ok(portalRoutes.includes("import { registerDomainPlatformRoutes } from './domainPlatformRoutes.js';"));
 assert.ok(portalRoutes.includes('registerDomainPlatformRoutes(portalRouter, { requirePortalAuth });'));
+assert.ok(routes.includes("router.get('/domains/clients'"), 'Admin domain management needs a client directory endpoint.');
+assert.ok(routes.includes("if (!isAdmin(req)) return fail(res, 403"), 'Client directory must be admin-only.');
+assert.ok(routes.includes(".from('client_profiles')"), 'Admin client selection must use the canonical client profile table.');
 assert.ok(routes.includes(".eq('client_id', clientId)"));
 assert.ok(routes.includes(".in('site_id', siteIds)"));
 assert.ok(routes.includes(".select('id,site_id,domain,verification_status,ssl_status,verified_at,created_at,updated_at')"));
@@ -30,5 +33,21 @@ assert.ok(manager.includes("label: 'Activity'"));
 assert.ok(!manager.includes('authCode'), 'The UI must not collect EPP transfer codes before registrar setup.');
 assert.ok(manager.includes('No DNS changes can be made from this workspace yet.'));
 assert.ok(platform.includes("<PortalDomainManager />"), 'The Domains tab must render the dedicated domain workspace.');
+
+const portalApp = read('src/portal/PortalApp.tsx');
+const adminPortal = read('src/admin/AdminPortal.tsx');
+const portalLayout = read('src/portal/PortalLayout.tsx');
+const adminLayout = read('src/admin/AdminLayout.tsx');
+assert.ok(portalApp.includes("path === '/portal/domains'") && portalApp.includes('<PortalDomainManager />'),
+  'Clients must have a dedicated Domains & DNS route.');
+assert.ok(adminPortal.includes("path === '/admin/domains'") && adminPortal.includes('<PortalDomainManager />'),
+  'Administrators must have a dedicated Domains & DNS route.');
+assert.ok(portalLayout.includes("path: '/portal/domains'") && portalLayout.includes("label: 'Domains & DNS'"),
+  'Clients must be able to discover Domains & DNS from workspace navigation.');
+assert.ok(adminLayout.includes("path: '/admin/domains'") && adminLayout.includes("label: 'Domains & DNS'"),
+  'Administrators must be able to discover Domains & DNS from workspace navigation.');
+assert.ok(manager.includes("'/domains/clients'") && manager.includes("'/domains?clientId='"),
+  'The admin workspace must load a client directory and scope inventory to the selected client.');
+
 
 console.log('Domain platform contract tests passed.');
