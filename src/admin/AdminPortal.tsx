@@ -12,6 +12,7 @@ const AdminClients = lazy(() => import('./AdminClients').then((module) => ({ def
 const AdminProjects = lazy(() => import('./AdminProjects').then((module) => ({ default: module.AdminProjects })));
 const AdminSupport = lazy(() => import('./AdminSupport').then((module) => ({ default: module.AdminSupport })));
 const AdminWebsites = lazy(() => import('./AdminWebsites').then((module) => ({ default: module.AdminWebsites })));
+const PortalDomainManager = lazy(() => import('../portal/views/PortalDomainManager').then((module) => ({ default: module.PortalDomainManager })));
 const PortalWebsiteStudioNativeBeta = lazy(() => import('../portal/views/PortalWebsiteStudioNativeBeta').then((module) => ({ default: module.PortalWebsiteStudioNativeBeta })));
 const AdminBilling = lazy(() => import('./AdminBilling').then((module) => ({ default: module.AdminBilling })));
 const AdminServicePricing = lazy(() => import('./AdminServicePricing').then((module) => ({ default: module.AdminServicePricing })));
@@ -284,6 +285,21 @@ export function AdminPortal() {
         >
           <Suspense fallback={<PortalLoadingScreen fullScreen={false} label="Loading support desk..." />}>
             <AdminSupport />
+          </Suspense>
+        </AdminLayout>
+      );
+    }
+
+    if (path === '/admin/domains') {
+      return (
+        <AdminLayout
+          activeTab="domains"
+          pageTitle="Domains & DNS"
+          pageSubtitle="Manage domain inventory and website connections across client accounts."
+          breadcrumb="Domains & DNS"
+        >
+          <Suspense fallback={<PortalLoadingScreen fullScreen={false} label="Loading domain workspace..." />}>
+            <PortalDomainManager />
           </Suspense>
         </AdminLayout>
       );

@@ -3275,3 +3275,49 @@ The next Studio UX pass addresses discoverability and the long, crowded Start pa
 - Add visual website-starter previews and dark-theme styling for consistency.
 
 Validation is pending on the rebased branch. The production website_sites.manifest_revision column was confirmed present by read-only schema inspection, so the complete-website starter capability is available in the current database. No database or production data changes are part of this UX refresh.
+
+
+Domain workspace routing and admin client scope — 24 December 2026
+
+The domain manager existed as a component and as a tab inside the Website Platform beta, but it was not exposed as a dedicated destination in either portal. This made the feature difficult to discover and left administrators without a direct operations entry point.
+
+Implemented on `feat/admin-domain-workspace-2026-12-23`:
+
+- Add **Domains & DNS** to the client workspace navigation at `/portal/domains`.
+- Add **Domains & DNS** to admin navigation at `/admin/domains`.
+- Load the shared domain manager lazily in both portal routes.
+- Add an authenticated, admin-only client directory endpoint backed by `client_profiles`.
+- Keep admin inventory scoped by the selected `clientId`; client inventory remains scoped to the authenticated client's `website_sites.client_id`.
+- Add contract assertions and an admin browser test that switches between two clients and verifies that the first client's domain is no longer displayed.
+
+The existing Website Platform beta Domains tab remains available for backward compatibility.
+
+Provider readiness is deliberately unchanged: registrar availability/purchase, transfers, DNS mutation, nameserver changes and Cloudflare zone operations remain disabled until the registrar and DNS providers are configured and separately validated. This change does not request provider credentials, alter DNS, perform purchases/transfers, or change production data/schema.
+
+
+### Domain DNS management implementation — 24 December 2026
+
+- The domain workspace now has a server-side Cloudflare DNS adapter for list/create/update/delete of A, AAAA, CNAME, MX and TXT records.
+- Every DNS operation resolves the domain record to its owning website before provider access. Client requests must match the authenticated client profile; admins use the admin portal and selected client inventory.
+- Cloudflare zone ID and zone name are checked against the domain before each operation. Provider tokens remain server-side in CLOUDFLARE_API_TOKEN.
+- Assigned nameservers are read from the verified Cloudflare zone and displayed for manual registrar configuration. AVIO does not silently change registrar nameservers.
+- DNS changes remain disabled until CLOUDFLARE_DNS_MANAGEMENT_ENABLED=true, the server-side Cloudflare token is configured, and a verified provider zone ID exists for the domain.
+- Registrar purchase, transfer, renewal and domain import still require the HOSTAFRICA Domain Reseller API endpoint/call models and reseller credentials. Do not enable registrar operations before the exact API contract and payment/idempotency safeguards are tested.
+
+
+### Domain workspace implementation and security review — 24 December 2026
+
+- Admin and client portal navigation now exposes a dedicated Domains & DNS workspace. Admins must select one client before the server returns that client's sites/domains; clients are always scoped by the authenticated client profile.
+- Existing-domain onboarding creates a high-entropy TXT ownership challenge, expires/rotates it after 48 hours, and creates/attaches a Cloudflare zone only after public DNS verification.
+- Cloudflare's DNS discovery scan is surfaced as a review queue. Customers explicitly select records before importing; mail-related MX/TXT records are not silently discarded.
+- DNS record CRUD is available for A, AAAA, CNAME, MX and TXT. Scanned record types outside that validated editor remain importable but read-only.
+- Nameservers are displayed for manual registrar changes. AVIO does not automatically switch registrar nameservers.
+- Domain routes use the portal role-specific rate limiters, no-store response headers, server-only provider tokens, explicit domain-to-site ownership checks and Cloudflare zone/account identity checks.
+- DNS operations are fail-closed until DOMAIN_MANAGEMENT_ENABLED, CLOUDFLARE_DNS_MANAGEMENT_ENABLED, CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are configured in Vercel server-side environment variables.
+- HOSTAFRICA reseller purchase, transfer and renewal remain disabled pending the reseller panel's authenticated Calls/Models reference and reseller API credentials. No action paths or request models are guessed.
+
+Read-only Supabase security review (24 Dec 2026):
+- No critical security issues reported by Supabase.
+- 18 RLS-enabled/no-policy tables have no direct anon/authenticated table grants. This includes website_sites and website_site_domains; their service-role-only access is intentional and server routes enforce tenant ownership.
+- Four SECURITY DEFINER functions are executable by authenticated users; their definitions were reviewed. They are identity/role helpers or a commission-settlement predicate, have fixed search_path settings, and are not executable by anon.
+- Remaining findings: leaked-password protection is disabled; 22 multiple-permissive-policy performance warnings remain. No health findings were reported. Do not bulk-change policies without a per-table authorization review.
