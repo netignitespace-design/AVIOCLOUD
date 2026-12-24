@@ -142,7 +142,7 @@ async function loadAuthorisedDomain(req: PortalRequest, domainId: string, res: R
 }
 
 function cloudflareConfiguration(res: Response): string | null {
-  if (process.env.CLOUDFLARE_DNS_MANAGEMENT_ENABLED !== 'true') {
+  if (process.env.DOMAIN_MANAGEMENT_ENABLED !== 'true' || process.env.CLOUDFLARE_DNS_MANAGEMENT_ENABLED !== 'true') {
     featureUnavailable(res, 'DNS management is disabled until the Cloudflare integration is enabled.');
     return null;
   }
@@ -234,7 +234,8 @@ export function registerDomainPlatformRoutes(
 
   router.get('/domains/status', ...authenticated, async (req: PortalRequest, res: Response) => {
     if (!isAdmin(req) && !isClient(req)) return fail(res, 403, 'Your portal role cannot access domain provider status.');
-    const dnsReady = process.env.CLOUDFLARE_DNS_MANAGEMENT_ENABLED === 'true'
+    const dnsReady = process.env.DOMAIN_MANAGEMENT_ENABLED === 'true'
+      && process.env.CLOUDFLARE_DNS_MANAGEMENT_ENABLED === 'true'
       && Boolean(process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_API_TOKEN.length >= 20)
       && /^[a-f0-9]{32}$/i.test(String(process.env.CLOUDFLARE_ACCOUNT_ID || '').trim());
     const registrarConfigured = process.env.HOSTAFRICA_DOMAIN_RESELLER_ENABLED === 'true'
