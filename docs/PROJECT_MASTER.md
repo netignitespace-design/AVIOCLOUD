@@ -3260,3 +3260,21 @@ The first publishing foundation adds:
 
 
 **Domain feature flags:** `DOMAIN_REGISTRAR_ENABLED`, `DOMAIN_MANAGEMENT_ENABLED` and `CLOUDFLARE_DNS_MANAGEMENT_ENABLED` are documented in `.env.example` and remain blank/off. The current stage exposes only a read-only inventory and explicit no-op/503 responses for provider actions. No EPP authorisation code is collected by the UI.
+
+
+### Domain workspace routing and admin client scope — 24 December 2026
+
+The domain manager existed as a component and as a tab inside the Website Platform beta, but it was not exposed as a dedicated destination in either portal. This made the feature difficult to discover and left administrators without a direct operations entry point.
+
+Implemented on `feat/admin-domain-workspace-2026-12-23`:
+
+- Add **Domains & DNS** to the client workspace navigation at `/portal/domains`.
+- Add **Domains & DNS** to admin navigation at `/admin/domains`.
+- Load the shared domain manager lazily in both portal routes.
+- Add an authenticated, admin-only client directory endpoint backed by `client_profiles`.
+- Keep admin inventory scoped by the selected `clientId`; client inventory remains scoped to the authenticated client's `website_sites.client_id`.
+- Add contract assertions and an admin browser test that switches between two clients and verifies that the first client's domain is no longer displayed.
+
+The existing Website Platform beta Domains tab remains available for backward compatibility.
+
+Provider readiness is deliberately unchanged: registrar availability/purchase, transfers, DNS mutation, nameserver changes and Cloudflare zone operations remain disabled until the registrar and DNS providers are configured and separately validated. This change does not request provider credentials, alter DNS, perform purchases/transfers, or change production data/schema.
