@@ -511,8 +511,7 @@ export function registerDomainPlatformRoutes(
       const accepts = selected.map((record) => ({
         type: record.type,
         name: record.name,
-        content: record.content,
-        data: record.data || {},
+        ...(record.data ? { data: record.data } : { content: record.content }),
         ttl: record.ttl || 1,
         proxied: Boolean(record.proxied),
         ...(record.priority !== undefined ? { priority: record.priority } : {}),
