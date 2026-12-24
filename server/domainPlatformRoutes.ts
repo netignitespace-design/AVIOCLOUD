@@ -512,13 +512,13 @@ export function registerDomainPlatformRoutes(
         type: record.type,
         name: record.name,
         content: record.content,
-        ...(record.data ? { data: record.data } : {}),
-        ttl: record.ttl,
+        data: record.data || {},
+        ttl: record.ttl || 1,
         proxied: Boolean(record.proxied),
         ...(record.priority !== undefined ? { priority: record.priority } : {}),
-        ...(record.comment ? { comment: record.comment } : {}),
-        ...(record.tags ? { tags: record.tags } : {}),
-        ...(record.settings ? { settings: record.settings } : {}),
+        comment: record.comment || '',
+        tags: record.tags || [],
+        settings: record.settings || {},
       }));
       await cloudflareRequest<unknown>(
         token, '/zones/' + encodeURIComponent(domain.provider_zone_id) + '/dns_records/scan/review', 'POST',
