@@ -1,6 +1,6 @@
 # AVIO CLOUD — Domain, DNS and registrar platform architecture
 
-**Status:** Architecture approved for implementation planning; provider credentials and live registrar operations are not configured.
+**Status:** Cloudflare DNS onboarding and reviewed record-import workflows are implemented in source and remain disabled until server-side provider configuration is present. HOSTAFRICA registrar transactions remain pending provider API documentation and credentials.
 **Owner:** AVIO CLOUD engineering
 **Last updated:** 23 December 2026
 
@@ -167,3 +167,22 @@ These limits affect capacity planning, domain connection UX and the registrar/DN
 
 
 **HOSTAFRICA request authentication contract:** send the reseller account email in the `username` header and a fresh `token` header calculated as Base64(HMAC-SHA256(apiKey, `email:UTC-hour`)), where the UTC hour uses the provider's documented `yy-mm-dd HH` format. Generate it for every request; never persist the raw API key in the database or cache the derived token. Source: https://help.hostafrica.com/article/hostafrica-domain-reseller.
+
+
+
+## Implemented Cloudflare DNS onboarding slice — 24 December 2026
+
+The current source implementation adds the following behind explicit feature flags:
+
+1. A client/admin requests to connect an existing domain to a selected website.
+2. The server checks that the selected website belongs to the authenticated client (or is accessible to an authenticated admin).
+3. AVIO creates a high-entropy TXT ownership challenge and stores it against the pending domain record.
+4. The owner adds the TXT record at the current DNS host. AVIO checks the public TXT answer before creating or attaching a Cloudflare zone.
+5. AVIO starts Cloudflare's DNS discovery scan. The owner reviews discovered records and explicitly selects which records to import.
+6. AVIO shows the assigned Cloudflare nameservers. The owner changes nameservers manually at the current registrar only after confirming website and email records.
+
+Server configuration is server-only: CLOUDFLARE_DNS_MANAGEMENT_ENABLED, CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. The token is never returned to the browser. No Cloudflare zone is created until the TXT ownership challenge passes. No registrar nameserver change is automated.
+
+The domain workspace supports server-side list/create/update/delete for A, AAAA, CNAME, MX and TXT records. Other scanned records can be reviewed/imported, but are read-only in the current editor until record-specific validation and forms are implemented. Every DNS API request checks the domain-to-website relationship and the Cloudflare zone identity before provider access.
+
+**Not yet implemented:** HOSTAFRICA availability search, quote/pricing, registration, registrar transfer, renewal, registrant-contact management, domain event reconciliation and payment idempotency. These operations must stay disabled until the actual Domain Reseller API Calls/Models documentation and reseller account credentials are available. Do not confuse the separate HOSTAFRICA VPS API with the Domain Reseller API.
