@@ -402,7 +402,7 @@ export function PortalDomainManager() {
               <Badge tone={providerStatus.dnsReady ? "success" : "warning"} size="sm">{providerStatus.dnsReady ? "DNS provider ready" : "DNS setup pending"}</Badge><Badge tone={providerStatus.registrarReady ? "success" : "warning"} size="sm">{providerStatus.registrarReady ? "Registrar ready" : "Registrar integration pending"}</Badge>
             </div>
             <h3 className="text-lg sm:text-xl font-semibold text-[var(--portal-text)]">Domains, DNS and website connections.</h3>
-            <p className="text-sm leading-relaxed text-[var(--portal-text-secondary)]">Register a new domain, connect one you already own, or manage DNS and SSL from one place. Your domain remains yours; AVIO manages the service.</p>
+            <p className="text-sm leading-relaxed text-[var(--portal-text-secondary)]">Manage connected domains, DNS and SSL from one place. Domain registration and transfers unlock once the reseller integration is configured.</p>
           </div>
           <div className="flex flex-col sm:flex-row sm:items-end gap-2">
             {isAdminPortal && <label className="flex flex-col gap-1 text-xs text-[var(--portal-text-secondary)]">Client account
