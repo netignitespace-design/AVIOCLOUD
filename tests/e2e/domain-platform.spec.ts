@@ -46,6 +46,7 @@ test('domain workspace explains buy, connect, transfer and DNS setup without mak
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace('/api/portal', '');
+    if (path === '/domains/status' && request.method() === 'GET') return json(route, 200, { success: true, dnsReady: true, registrarConfigured: false, registrarReady: true });
     if (path === '/auth/me' && request.method() === 'GET') {
       return json(route, 200, { success: true, user: profile });
     }
@@ -127,6 +128,7 @@ test('domain detail can list, create, update and delete DNS records and display 
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace('/api/portal', '');
+    if (path === '/domains/status' && request.method() === 'GET') return json(route, 200, { success: true, dnsReady: true, registrarConfigured: false, registrarReady: true });
     if (path === '/auth/me' && request.method() === 'GET') return json(route, 200, { success: true, user: profile });
     if (path === '/domains' && request.method() === 'GET') {
       return json(route, 200, {
@@ -229,6 +231,7 @@ test('admin domain workspace scopes inventory to the selected client account', a
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace('/api/portal', '');
+    if (path === '/domains/status' && request.method() === 'GET') return json(route, 200, { success: true, dnsReady: true, registrarConfigured: false, registrarReady: true });
     if (path === '/auth/me' && request.method() === 'GET') return json(route, 200, { success: true, user: adminProfile });
     if (path === '/domains/clients' && request.method() === 'GET') {
       return json(route, 200, { success: true, clients: [
