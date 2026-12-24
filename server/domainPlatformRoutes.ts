@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { domainToASCII } from 'node:url';
 import { isIP } from 'node:net';
 import { getSupabaseAdmin } from './supabase.js';
+import { adminPortalLimiter, clientPortalLimiter } from './rateLimiter.js';
 
 type PortalRequest = Request & {
   clientUser?: {
@@ -16,6 +17,13 @@ type PortalRequest = Request & {
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const domainPortalLimiter: RequestHandler = (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  return isAdmin(req as PortalRequest)
+    ? adminPortalLimiter(req, res, next)
+    : clientPortalLimiter(req, res, next);
+};
 
 function fail(res: Response, status: number, error: string) {
   return res.status(status).json({ success: false, error });
@@ -222,7 +230,7 @@ export function registerDomainPlatformRoutes(
   router: Router,
   options: { requirePortalAuth: RequestHandler },
 ) {
-  const authenticated = [options.requirePortalAuth] as const;
+  const authenticated = [options.requirePortalAuth, domainPortalLimiter] as const;
 
   router.get('/domains/clients', ...authenticated, async (req: PortalRequest, res: Response) => {
     try {
