@@ -178,7 +178,9 @@ function validDnsRecordInput(input: any, domain: string): Record<string, unknown
   const asciiName = domainToASCII(name);
   if (!asciiName || (asciiName !== domain && !asciiName.endsWith('.' + domain))) return null;
   const labels = asciiName.split('.');
-  if (labels.some((label: string) => !label || label.length > 63 || (label !== '*' && !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)))) return null;
+  if (labels.some((label: string) => !label || label.length > 63
+    || (label === '*' && !['A', 'AAAA', 'CNAME'].includes(type))
+    || (type === 'TXT' && /^_[a-z0-9_-]+$/.test(label) ? false : label === '*' ? false : !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)))) return null;
 
   const content = String(input?.content ?? '').trim();
   if (!content || content.length > 2048 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(content)) return null;
