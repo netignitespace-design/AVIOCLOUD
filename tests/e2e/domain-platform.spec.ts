@@ -91,7 +91,7 @@ test('domain workspace explains buy, connect, transfer and DNS setup without mak
 
 });
 
-test('domain detail keeps DNS and nameserver controls disabled until providers are connected', async ({ page }) => {
+test('domain detail can list, create, update and delete DNS records and display assigned nameservers', async ({ page }) => {
   const session = {
     access_token: token,
     token_type: 'bearer',
@@ -106,24 +106,43 @@ test('domain detail keeps DNS and nameserver controls disabled until providers a
     localStorage.setItem('avio_portal_selected_role', 'client');
   }, { storedSession: session, accessToken: token });
 
+  const domainId = '99999999-9999-4999-8999-999999999999';
+  const records: Array<{ id: string; type: string; name: string; content: string; ttl: number; proxied: boolean; priority?: number }> = [
+    { id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', type: 'A', name: 'existing.co.za', content: '192.0.2.10', ttl: 1, proxied: false },
+  ];
   await page.route('**/api/portal/**', async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname.replace('/api/portal', '');
+    const url = new URL(request.url());
+    const path = url.pathname.replace('/api/portal', '');
     if (path === '/auth/me' && request.method() === 'GET') return json(route, 200, { success: true, user: profile });
     if (path === '/domains' && request.method() === 'GET') {
       return json(route, 200, {
         success: true,
         websites: [{ id: '33333333-3333-4333-8333-333333333333', name: 'Primary website' }],
-        domains: [{
-          id: '99999999-9999-4999-8999-999999999999',
-          siteId: '33333333-3333-4333-8333-333333333333',
-          siteName: 'Primary website',
-          domain: 'existing.co.za',
-          verificationStatus: 'verified',
-          sslStatus: 'pending',
-          verifiedAt: new Date().toISOString(),
-        }],
+        domains: [{ id: domainId, siteId: '33333333-3333-4333-8333-333333333333', siteName: 'Primary website', domain: 'existing.co.za', verificationStatus: 'verified', sslStatus: 'pending' }],
       });
+    }
+    if (path === `/domains/${domainId}/dns-records` && request.method() === 'GET') return json(route, 200, { success: true, records });
+    if (path === `/domains/${domainId}/dns-records` && request.method() === 'POST') {
+      const body = request.postDataJSON();
+      const record = { ...body, id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' };
+      records.push(record);
+      return json(route, 201, { success: true, record });
+    }
+    if (path.startsWith(`/domains/${domainId}/dns-records/`) && request.method() === 'PATCH') {
+      const id = path.split('/').pop()!;
+      const index = records.findIndex((record) => record.id === id);
+      if (index >= 0) records[index] = { ...records[index], ...request.postDataJSON() };
+      return json(route, 200, { success: true, record: records[index] });
+    }
+    if (path.startsWith(`/domains/${domainId}/dns-records/`) && request.method() === 'DELETE') {
+      const id = path.split('/').pop()!;
+      const index = records.findIndex((record) => record.id === id);
+      if (index >= 0) records.splice(index, 1);
+      return json(route, 200, { success: true });
+    }
+    if (path === `/domains/${domainId}/nameservers` && request.method() === 'GET') {
+      return json(route, 200, { success: true, status: 'active', nameservers: ['ns1.cloudflare.com', 'ns2.cloudflare.com'] });
     }
     return json(route, 200, { success: true });
   });
@@ -132,8 +151,24 @@ test('domain detail keeps DNS and nameserver controls disabled until providers a
   await page.getByRole('button', { name: 'Domains', exact: true }).click();
   await expect(page.getByRole('button', { name: /existing\.co\.za/ })).toBeVisible();
   await page.getByRole('button', { name: 'DNS records' }).click();
-  await expect(page.getByRole('button', { name: 'Add DNS record' })).toBeDisabled();
-  await expect(page.getByText('No DNS changes can be made from this workspace yet.')).toBeVisible();
+  await expect(page.getByText('192.0.2.10')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add DNS record' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('www');
+  await page.getByLabel('Content / value').fill('192.0.2.20');
+  await page.getByRole('button', { name: 'Create record' }).click();
+  await expect(page.getByText('192.0.2.20')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit www.existing.co.za A record' }).click();
+  await page.getByLabel('Content / value').fill('192.0.2.30');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('192.0.2.30')).toBeVisible();
+
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Delete www.existing.co.za A record' }).click();
+  await expect(page.getByText('192.0.2.30')).toHaveCount(0);
+
   await page.getByRole('button', { name: 'Nameservers' }).click();
-  await expect(page.getByText('No managed DNS zone connected')).toBeVisible();
+  await expect(page.getByText('ns1.cloudflare.com')).toBeVisible();
+  await expect(page.getByText('ns2.cloudflare.com')).toBeVisible();
 });
