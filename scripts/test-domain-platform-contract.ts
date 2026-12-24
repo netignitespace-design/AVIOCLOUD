@@ -44,6 +44,6 @@ assert.ok(routes.includes("['A', 'AAAA', 'CNAME', 'MX', 'TXT']"), 'DNS input mus
 assert.ok(routes.includes("AbortSignal.timeout(12000)"), 'Provider requests must have a bounded timeout.');
 assert.ok(manager.includes("method: dnsEditor.id ? 'PATCH' : 'POST'"), 'The UI must create and update DNS records through authenticated server routes.');
 assert.ok(manager.includes("method: 'DELETE'"), 'The UI must delete DNS records through authenticated server routes.');
-assert.ok(manager.includes("'/nameservers'"), 'The UI must display provider-assigned nameservers.');
+assert.ok(manager.includes('/nameservers'), 'The UI must display provider-assigned nameservers.');
 
 console.log('Domain platform contract tests passed.');
