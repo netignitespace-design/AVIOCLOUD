@@ -3303,3 +3303,21 @@ Provider readiness is deliberately unchanged: registrar availability/purchase, t
 - Assigned nameservers are read from the verified Cloudflare zone and displayed for manual registrar configuration. AVIO does not silently change registrar nameservers.
 - DNS changes remain disabled until CLOUDFLARE_DNS_MANAGEMENT_ENABLED=true, the server-side Cloudflare token is configured, and a verified provider zone ID exists for the domain.
 - Registrar purchase, transfer, renewal and domain import still require the HOSTAFRICA Domain Reseller API endpoint/call models and reseller credentials. Do not enable registrar operations before the exact API contract and payment/idempotency safeguards are tested.
+
+
+### Domain workspace implementation and security review — 24 December 2026
+
+- Admin and client portal navigation now exposes a dedicated Domains & DNS workspace. Admins must select one client before the server returns that client's sites/domains; clients are always scoped by the authenticated client profile.
+- Existing-domain onboarding creates a high-entropy TXT ownership challenge, expires/rotates it after 48 hours, and creates/attaches a Cloudflare zone only after public DNS verification.
+- Cloudflare's DNS discovery scan is surfaced as a review queue. Customers explicitly select records before importing; mail-related MX/TXT records are not silently discarded.
+- DNS record CRUD is available for A, AAAA, CNAME, MX and TXT. Scanned record types outside that validated editor remain importable but read-only.
+- Nameservers are displayed for manual registrar changes. AVIO does not automatically switch registrar nameservers.
+- Domain routes use the portal role-specific rate limiters, no-store response headers, server-only provider tokens, explicit domain-to-site ownership checks and Cloudflare zone/account identity checks.
+- DNS operations are fail-closed until DOMAIN_MANAGEMENT_ENABLED, CLOUDFLARE_DNS_MANAGEMENT_ENABLED, CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are configured in Vercel server-side environment variables.
+- HOSTAFRICA reseller purchase, transfer and renewal remain disabled pending the reseller panel's authenticated Calls/Models reference and reseller API credentials. No action paths or request models are guessed.
+
+Read-only Supabase security review (24 Dec 2026):
+- No critical security issues reported by Supabase.
+- 18 RLS-enabled/no-policy tables have no direct anon/authenticated table grants. This includes website_sites and website_site_domains; their service-role-only access is intentional and server routes enforce tenant ownership.
+- Four SECURITY DEFINER functions are executable by authenticated users; their definitions were reviewed. They are identity/role helpers or a commission-settlement predicate, have fixed search_path settings, and are not executable by anon.
+- Remaining findings: leaked-password protection is disabled; 22 multiple-permissive-policy performance warnings remain. No health findings were reported. Do not bulk-change policies without a per-table authorization review.
