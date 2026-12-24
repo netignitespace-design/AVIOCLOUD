@@ -186,3 +186,18 @@ Server configuration is server-only: CLOUDFLARE_DNS_MANAGEMENT_ENABLED, CLOUDFLA
 The domain workspace supports server-side list/create/update/delete for A, AAAA, CNAME, MX and TXT records. Other scanned records can be reviewed/imported, but are read-only in the current editor until record-specific validation and forms are implemented. Every DNS API request checks the domain-to-website relationship and the Cloudflare zone identity before provider access.
 
 **Not yet implemented:** HOSTAFRICA availability search, quote/pricing, registration, registrar transfer, renewal, registrant-contact management, domain event reconciliation and payment idempotency. These operations must stay disabled until the actual Domain Reseller API Calls/Models documentation and reseller account credentials are available. Do not confuse the separate HOSTAFRICA VPS API with the Domain Reseller API.
+
+
+### HOSTAFRICA reseller credentials and API contract gate
+
+The custom reseller API guide identifies the API base URL as `https://my.hostafrica.com/modules/addons/DomainsReseller/api/index.php`. Each request uses a `username` header containing the reseller login email and a time-sensitive `token` header. The documented token is Base64 of the hexadecimal HMAC-SHA256 output using the API key as the HMAC key and `<email>:<UTC yy-mm-dd HH>` as the message. Generate it for every request; never cache it. The reseller API key is found in the Domain Reseller area under Integrations.
+
+The API guide puts the exact Calls and Models reference inside the authenticated reseller panel. Those call names and payload models are not public in the help article. Do not guess the register, transfer, availability, pricing, renew, nameserver or DNS action paths. Obtain the actual Calls and Models export from the reseller panel before implementing the transaction adapter.
+
+The reseller account also uses prepaid credit. Registration and renewals must be checked against reseller balance and current TLD pricing before the customer is charged. API credentials must be added only as Vercel server-side environment variables:
+- HOSTAFRICA_DOMAIN_RESELLER_ENABLED
+- HOSTAFRICA_DOMAIN_RESELLER_API_URL
+- HOSTAFRICA_DOMAIN_RESELLER_USERNAME
+- HOSTAFRICA_DOMAIN_RESELLER_API_KEY
+
+Never paste the API key into source code, browser storage, client-visible settings or chat. If the reseller API requires source-IP allowlisting, confirm whether Vercel Hobby's egress can satisfy the requirement before enabling it.
