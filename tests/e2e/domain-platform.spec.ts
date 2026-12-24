@@ -125,7 +125,7 @@ test('domain detail can list, create, update and delete DNS records and display 
     if (path === `/domains/${domainId}/dns-records` && request.method() === 'GET') return json(route, 200, { success: true, records });
     if (path === `/domains/${domainId}/dns-records` && request.method() === 'POST') {
       const body = request.postDataJSON();
-      const record = { ...body, id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' };
+      const record = { ...body, name: body.name === 'www' ? 'www.existing.co.za' : body.name, id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' };
       records.push(record);
       return json(route, 201, { success: true, record });
     }
