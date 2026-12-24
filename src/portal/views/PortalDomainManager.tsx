@@ -22,6 +22,7 @@ type WebsiteOption = { id: string; name: string };
 type ClientOption = { id: string; businessName: string; status?: string };
 type DnsRecord = { id: string; type: string; name: string; content: string; ttl: number; proxied: boolean; priority?: number };
 type DnsDraft = { id?: string; type: 'A' | 'AAAA' | 'CNAME' | 'MX' | 'TXT'; name: string; content: string; ttl: string; proxied: boolean; priority: string };
+type DomainVerificationChallenge = { domainId: string; challenge: { type: string; name: string; value: string } };
 type DomainAction = 'buy' | 'connect' | 'transfer' | null;
 type DomainDetailTab = 'overview' | 'dns' | 'nameservers' | 'ssl' | 'activity';
 
@@ -77,6 +78,8 @@ export function PortalDomainManager() {
   const [transferDomain, setTransferDomain] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [connectChallenge, setConnectChallenge] = useState<DomainVerificationChallenge | null>(null);
+  const [verificationNameservers, setVerificationNameservers] = useState<string[]>([]);
   const [dnsRecords, setDnsRecords] = useState<DnsRecord[]>([]);
   const [dnsLoading, setDnsLoading] = useState(false);
   const [dnsError, setDnsError] = useState('');
@@ -276,14 +279,35 @@ export function PortalDomainManager() {
     setBusy(true);
     setNotice('');
     try {
-      const result = await domainRequest<{ message?: string }>('/domains/connect', {
+      const result = await domainRequest<{ message?: string; domainId?: string; challenge?: DomainVerificationChallenge['challenge'] }>('/domains/connect', {
         method: 'POST',
         body: JSON.stringify({ domain: connectDomain, siteId: connectSiteId, clientId: isAdminPortal ? selectedClientId : undefined }),
       });
       setNotice(result.message || 'Domain connection started.');
+      if (result.domainId && result.challenge) setConnectChallenge({ domainId: result.domainId, challenge: result.challenge });
       await loadDomains();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Domain connection is not available yet.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verifyConnectedDomain = async () => {
+    if (!connectChallenge) return;
+    setBusy(true);
+    setNotice('');
+    try {
+      const result = await domainRequest<{ message?: string; nameservers?: string[] }>(
+        `/domains/${encodeURIComponent(connectChallenge.domainId)}/verify`,
+        { method: 'POST' },
+      );
+      setVerificationNameservers(result.nameservers || []);
+      setNotice(result.message || 'Domain ownership verified.');
+      setConnectChallenge(null);
+      await loadDomains();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Domain ownership could not be verified yet.');
     } finally {
       setBusy(false);
     }
@@ -334,7 +358,7 @@ export function PortalDomainManager() {
           </div>
           <div className="flex flex-col sm:flex-row sm:items-end gap-2">
             {isAdminPortal && <label className="flex flex-col gap-1 text-xs text-[var(--portal-text-secondary)]">Client account
-              <select value={selectedClientId} onChange={(event) => { setSelectedClientId(event.target.value); setDomains([]); setWebsites([]); setSelectedDomainId(''); setConnectSiteId(''); setAction(null); setNotice(''); }} className="h-10 min-w-56 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3 text-sm text-[var(--portal-text)] outline-none focus:border-[var(--portal-accent)]">
+              <select value={selectedClientId} onChange={(event) => { setSelectedClientId(event.target.value); setDomains([]); setWebsites([]); setSelectedDomainId(''); setConnectSiteId(''); setAction(null); setNotice(''); setConnectChallenge(null); setVerificationNameservers([]); }} className="h-10 min-w-56 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3 text-sm text-[var(--portal-text)] outline-none focus:border-[var(--portal-accent)]">
                 <option value="">Choose a client</option>
                 {clients.map((client) => <option key={client.id} value={client.id}>{client.businessName}</option>)}
               </select>
@@ -346,7 +370,7 @@ export function PortalDomainManager() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {actions.map((item) => (
-          <button key={item.id} type="button" onClick={() => { setAction(action === item.id ? null : item.id); setNotice(''); }} disabled={isAdminPortal && !selectedClientId}
+          <button key={item.id} type="button" onClick={() => { setAction(action === item.id ? null : item.id); setNotice(''); setConnectChallenge(null); }} disabled={isAdminPortal && !selectedClientId}
             className={`text-left rounded-xl border p-4 transition-colors ${action === item.id ? 'border-[var(--portal-accent)] bg-[var(--portal-surface-subtle)]' : 'border-[var(--portal-border)] bg-[var(--portal-surface)] hover:border-[var(--portal-border-strong)]'}`}>
             <div className="flex items-center justify-between gap-3">
               <span className="w-9 h-9 rounded-lg bg-[var(--portal-surface-subtle)] flex items-center justify-center text-[var(--portal-text-secondary)]">{item.icon}</span>
@@ -389,10 +413,22 @@ export function PortalDomainManager() {
                 </select>
               </label>
               <div className="sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <p className="text-xs text-[var(--portal-text-muted)]">Connecting is not the same as transferring. Your current registrar remains unchanged. When DNS import is enabled, AVIO will scan your current records and ask you to review them before any nameserver switch; existing email records are not removed automatically.</p>
+                <p className="text-xs text-[var(--portal-text-muted)]">Connecting does not transfer ownership or change your registrar. After TXT ownership verification, AVIO creates a managed DNS zone. Add the records your website and email need before you manually switch nameservers.</p>
                 <Button type="submit" variant="primary" disabled={busy || !connectDomain.trim() || !connectSiteId}>Start connection</Button>
               </div>
             </form>
+            {connectChallenge && (
+              <div className="rounded-xl border border-[var(--portal-border)] bg-[var(--portal-surface-subtle)] p-4 flex flex-col gap-3">
+                <div><p className="text-sm font-semibold text-[var(--portal-text)]">Verify domain ownership</p><p className="mt-1 text-xs text-[var(--portal-text-secondary)]">Add this TXT record at your current DNS provider. AVIO will not change your nameservers during verification.</p></div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-lg border border-[var(--portal-border)] p-3"><p className="text-[10px] text-[var(--portal-text-muted)]">Record type</p><p className="mt-1 text-xs font-semibold">{connectChallenge.challenge.type}</p></div>
+                  <div className="rounded-lg border border-[var(--portal-border)] p-3"><p className="text-[10px] text-[var(--portal-text-muted)]">Host / name</p><div className="mt-1 flex items-center justify-between gap-2"><code className="break-all text-xs">{connectChallenge.challenge.name}</code><button type="button" className="text-xs text-[var(--portal-accent)]" onClick={() => void navigator.clipboard?.writeText(connectChallenge.challenge.name)}>Copy</button></div></div>
+                  <div className="sm:col-span-2 rounded-lg border border-[var(--portal-border)] p-3"><p className="text-[10px] text-[var(--portal-text-muted)]">TXT value</p><div className="mt-1 flex items-center justify-between gap-2"><code className="break-all text-xs">{connectChallenge.challenge.value}</code><button type="button" className="text-xs text-[var(--portal-accent)]" onClick={() => void navigator.clipboard?.writeText(connectChallenge.challenge.value)}>Copy</button></div></div>
+                </div>
+                <div><Button size="sm" disabled={busy} onClick={() => void verifyConnectedDomain()}>{busy ? 'Checking…' : 'Verify ownership'}</Button></div>
+              </div>
+            )}
+            {verificationNameservers.length > 0 && <div className="rounded-xl border border-[var(--portal-border)] p-4"><p className="text-sm font-semibold text-[var(--portal-text)]">Managed DNS nameservers</p><p className="mt-1 text-xs text-[var(--portal-text-secondary)]">Copy these to your registrar only after confirming your required website and email DNS records are present.</p>{verificationNameservers.map((server) => <div key={server} className="mt-2 flex items-center justify-between gap-2"><code className="text-xs">{server}</code><button type="button" className="text-xs text-[var(--portal-accent)]" onClick={() => void navigator.clipboard?.writeText(server)}>Copy</button></div>)}</div>}
           )}
 
           {action === 'transfer' && (
