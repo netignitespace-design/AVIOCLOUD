@@ -450,6 +450,7 @@ export function PortalDomainManager() {
           )}
 
           {action === 'connect' && (
+            <>
             <form onSubmit={submitConnect} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="flex flex-col gap-1.5 text-xs text-[var(--portal-text-secondary)]">Existing domain
                 <input value={connectDomain} onChange={(event) => setConnectDomain(event.target.value)} placeholder="yourbusiness.co.za" className="h-11 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3 text-sm text-[var(--portal-text)] outline-none focus:border-[var(--portal-accent)]" required />
@@ -477,6 +478,7 @@ export function PortalDomainManager() {
               </div>
             )}
             {verificationNameservers.length > 0 && <div className="rounded-xl border border-[var(--portal-border)] p-4"><p className="text-sm font-semibold text-[var(--portal-text)]">Managed DNS nameservers</p><p className="mt-1 text-xs text-[var(--portal-text-secondary)]">Copy these to your registrar only after confirming your required website and email DNS records are present.</p>{verificationNameservers.map((server) => <div key={server} className="mt-2 flex items-center justify-between gap-2"><code className="text-xs">{server}</code><button type="button" className="text-xs text-[var(--portal-accent)]" onClick={() => void navigator.clipboard?.writeText(server)}>Copy</button></div>)}</div>}
+            </>
           )}
 
           {action === 'transfer' && (
