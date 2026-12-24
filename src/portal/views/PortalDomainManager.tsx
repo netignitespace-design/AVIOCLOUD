@@ -24,6 +24,7 @@ type DnsRecord = { id: string; type: string; name: string; content: string; ttl:
 type DnsScanRecord = DnsRecord;
 type DnsDraft = { id?: string; type: 'A' | 'AAAA' | 'CNAME' | 'MX' | 'TXT'; name: string; content: string; ttl: string; proxied: boolean; priority: string };
 type DomainVerificationChallenge = { domainId: string; challenge: { type: string; name: string; value: string } };
+type DomainProviderStatus = { dnsReady: boolean; registrarConfigured: boolean; registrarReady: boolean };
 type DomainAction = 'buy' | 'connect' | 'transfer' | null;
 type DomainDetailTab = 'overview' | 'dns' | 'nameservers' | 'ssl' | 'activity';
 
@@ -81,6 +82,7 @@ export function PortalDomainManager() {
   const [busy, setBusy] = useState(false);
   const [connectChallenge, setConnectChallenge] = useState<DomainVerificationChallenge | null>(null);
   const [verificationNameservers, setVerificationNameservers] = useState<string[]>([]);
+  const [providerStatus, setProviderStatus] = useState<DomainProviderStatus>({ dnsReady: false, registrarConfigured: false, registrarReady: false });
   const [dnsRecords, setDnsRecords] = useState<DnsRecord[]>([]);
   const [dnsLoading, setDnsLoading] = useState(false);
   const [dnsError, setDnsError] = useState('');
@@ -120,6 +122,14 @@ export function PortalDomainManager() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    let active = true;
+    void domainRequest<DomainProviderStatus>('/domains/status')
+      .then((status) => { if (active) setProviderStatus(status); })
+      .catch(() => { if (active) setProviderStatus({ dnsReady: false, registrarConfigured: false, registrarReady: false }); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -368,10 +378,10 @@ export function PortalDomainManager() {
     }
   };
 
-  const actions: Array<{ id: Exclude<DomainAction, null>; title: string; detail: string; icon: React.ReactNode }> = [
-    { id: 'buy', title: 'Find a new domain', detail: 'Search availability and compare registration pricing.', icon: <Search className="w-4 h-4" /> },
-    { id: 'connect', title: 'Connect an existing domain', detail: 'Bring a domain from another registrar or hosting company.', icon: <UploadCloud className="w-4 h-4" /> },
-    { id: 'transfer', title: 'Transfer a domain to AVIO', detail: 'Move registrar management while keeping ownership in your name.', icon: <ArrowLeftRight className="w-4 h-4" /> },
+  const actions: Array<{ id: Exclude<DomainAction, null>; title: string; detail: string; icon: React.ReactNode; disabled: boolean }> = [
+    { id: 'buy', title: 'Find a new domain', detail: providerStatus.registrarReady ? 'Search availability and compare registration pricing.' : 'Registrar integration is not configured yet.', icon: <Search className="w-4 h-4" />, disabled: !providerStatus.registrarReady },
+    { id: 'connect', title: 'Connect an existing domain', detail: providerStatus.dnsReady ? 'Bring a domain from another registrar or hosting company.' : 'Managed DNS provider setup is required first.', icon: <UploadCloud className="w-4 h-4" />, disabled: !providerStatus.dnsReady },
+    { id: 'transfer', title: 'Transfer a domain to AVIO', detail: providerStatus.registrarReady ? 'Move registrar management while keeping ownership in your name.' : 'Registrar transfer integration is not ready yet.', icon: <ArrowLeftRight className="w-4 h-4" />, disabled: !providerStatus.registrarReady },
   ];
 
   const detailTabs: Array<{ id: DomainDetailTab; label: string }> = [
@@ -389,7 +399,7 @@ export function PortalDomainManager() {
           <div className="flex flex-col gap-2 max-w-2xl">
             <div className="flex items-center gap-2 flex-wrap">
               <Badge tone="info" size="sm">DOMAIN WORKSPACE</Badge>
-              <Badge tone="warning" size="sm">Provider setup pending</Badge>
+              <Badge tone={providerStatus.dnsReady ? "success" : "warning"} size="sm">{providerStatus.dnsReady ? "DNS provider ready" : "DNS setup pending"}</Badge><Badge tone={providerStatus.registrarReady ? "success" : "warning"} size="sm">{providerStatus.registrarReady ? "Registrar ready" : "Registrar integration pending"}</Badge>
             </div>
             <h3 className="text-lg sm:text-xl font-semibold text-[var(--portal-text)]">Domains, DNS and website connections.</h3>
             <p className="text-sm leading-relaxed text-[var(--portal-text-secondary)]">Register a new domain, connect one you already own, or manage DNS and SSL from one place. Your domain remains yours; AVIO manages the service.</p>
@@ -408,7 +418,7 @@ export function PortalDomainManager() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {actions.map((item) => (
-          <button key={item.id} type="button" onClick={() => { setAction(action === item.id ? null : item.id); setNotice(''); setConnectChallenge(null); }} disabled={isAdminPortal && !selectedClientId}
+          <button key={item.id} type="button" onClick={() => { setAction(action === item.id ? null : item.id); setNotice(''); setConnectChallenge(null); }} disabled={(isAdminPortal && !selectedClientId) || item.disabled}
             className={`text-left rounded-xl border p-4 transition-colors ${action === item.id ? 'border-[var(--portal-accent)] bg-[var(--portal-surface-subtle)]' : 'border-[var(--portal-border)] bg-[var(--portal-surface)] hover:border-[var(--portal-border-strong)]'}`}>
             <div className="flex items-center justify-between gap-3">
               <span className="w-9 h-9 rounded-lg bg-[var(--portal-surface-subtle)] flex items-center justify-center text-[var(--portal-text-secondary)]">{item.icon}</span>
@@ -435,7 +445,7 @@ export function PortalDomainManager() {
               <label className="flex flex-col gap-1.5 text-xs text-[var(--portal-text-secondary)]">Domain name
                 <input value={buyDomain} onChange={(event) => setBuyDomain(event.target.value)} placeholder="yourbusiness.co.za" className="h-11 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3 text-sm text-[var(--portal-text)] outline-none focus:border-[var(--portal-accent)]" required />
               </label>
-              <div className="flex items-end"><Button type="submit" variant="primary" disabled={busy || !buyDomain.trim()} leftIcon={<Search className="w-4 h-4" />}>Check availability</Button></div>
+              <div className="flex items-end"><Button type="submit" variant="primary" disabled={busy || !buyDomain.trim() || !providerStatus.registrarReady} leftIcon={<Search className="w-4 h-4" />}>Check availability</Button></div>
             </form>
           )}
 
@@ -452,7 +462,7 @@ export function PortalDomainManager() {
               </label>
               <div className="sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-xs text-[var(--portal-text-muted)]">Connecting does not transfer ownership or change your registrar. After TXT ownership verification, AVIO creates a managed DNS zone. Add the records your website and email need before you manually switch nameservers.</p>
-                <Button type="submit" variant="primary" disabled={busy || !connectDomain.trim() || !connectSiteId}>Start connection</Button>
+                <Button type="submit" variant="primary" disabled={busy || !connectDomain.trim() || !connectSiteId || !providerStatus.dnsReady}>Start connection</Button>
               </div>
             </form>
             {connectChallenge && (
@@ -474,7 +484,7 @@ export function PortalDomainManager() {
               <label className="flex flex-col gap-1.5 text-xs text-[var(--portal-text-secondary)]">Domain to transfer
                 <input value={transferDomain} onChange={(event) => setTransferDomain(event.target.value)} placeholder="yourbusiness.co.za" className="h-11 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3 text-sm text-[var(--portal-text)] outline-none focus:border-[var(--portal-accent)]" required />
               </label>
-              <div className="flex items-end"><Button type="submit" variant="secondary" disabled={busy || !transferDomain.trim()}>Check transfer readiness</Button></div>
+              <div className="flex items-end"><Button type="submit" variant="secondary" disabled={busy || !transferDomain.trim() || !providerStatus.registrarReady}>Check transfer readiness</Button></div>
               <p className="sm:col-span-2 text-xs text-[var(--portal-text-muted)]">The EPP authorisation code is not requested or collected yet. Registrar credentials and transfer safeguards must be enabled first.</p>
             </form>
           )}
@@ -545,7 +555,7 @@ export function PortalDomainManager() {
                 <div><p className="text-sm font-semibold text-[var(--portal-text)]">DNS records</p><p className="text-xs text-[var(--portal-text-secondary)]">Manage the records for {selectedDomain?.domain || 'this domain'}.</p></div>
                 <div className="flex items-center gap-2">
                   <Button size="sm" variant="secondary" disabled={dnsLoading || dnsSaving} leftIcon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => setDnsRefresh((current) => current + 1)}>Refresh</Button>
-                  <Button size="sm" disabled={dnsLoading || dnsSaving || !selectedDomain} leftIcon={<Plus className="w-4 h-4" />} onClick={() => setDnsEditor({ type: 'A', name: '@', content: '', ttl: '1', proxied: false, priority: '10' })}>Add DNS record</Button>
+                  <Button size="sm" disabled={dnsLoading || dnsSaving || !selectedDomain || !providerStatus.dnsReady} leftIcon={<Plus className="w-4 h-4" />} onClick={() => setDnsEditor({ type: 'A', name: '@', content: '', ttl: '1', proxied: false, priority: '10' })}>Add DNS record</Button>
                 </div>
               </div>
               {dnsError && <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-xs text-red-600">{dnsError}</p>}
@@ -565,7 +575,7 @@ export function PortalDomainManager() {
               {dnsScanRecords.length > 0 && <div className="rounded-xl border border-[var(--portal-border)] p-4 flex flex-col gap-3">
                 <div><p className="text-sm font-semibold text-[var(--portal-text)]">Discovered DNS records</p><p className="mt-1 text-xs text-[var(--portal-text-secondary)]">Review records found during the DNS scan. Keep mail-related MX and TXT records if you use domain email. Only selected records will be imported.</p></div>
                 <div className="flex flex-col gap-2">{dnsScanRecords.map((record) => <label key={record.id} className="flex items-start gap-2 rounded-lg border border-[var(--portal-border)] p-3 text-xs"><input type="checkbox" aria-label={`Import ${record.name} ${record.type} record`} checked={dnsScanSelected.includes(record.id)} disabled={dnsSaving} onChange={(event) => setDnsScanSelected((current) => event.target.checked ? [...current, record.id] : current.filter((id) => id !== record.id))} /><span className="min-w-0 flex-1"><strong>{record.type}</strong> · {record.name}<span className="mt-1 block break-all text-[var(--portal-text-secondary)]">{record.content}</span></span></label>)}</div>
-                <div className="flex justify-end"><Button size="sm" disabled={dnsSaving || !dnsScanSelected.length} onClick={() => void importScannedDnsRecords()}>{dnsSaving ? 'Importing…' : `Import selected (${dnsScanSelected.length})`}</Button></div>
+                <div className="flex justify-end"><Button size="sm" disabled={dnsSaving || !dnsScanSelected.length || !providerStatus.dnsReady} onClick={() => void importScannedDnsRecords()}>{dnsSaving ? 'Importing…' : `Import selected (${dnsScanSelected.length})`}</Button></div>
               </div>}
               {dnsEditor && <form onSubmit={saveDnsRecord} className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-[var(--portal-border)] p-4">
                 <div className="sm:col-span-2 flex items-center justify-between"><p className="text-sm font-semibold">{dnsEditor.id ? 'Edit DNS record' : 'New DNS record'}</p><button type="button" className="text-xs text-[var(--portal-text-secondary)]" onClick={() => setDnsEditor(null)}>Cancel</button></div>
@@ -575,7 +585,7 @@ export function PortalDomainManager() {
                 <label className="flex flex-col gap-1 text-xs">TTL (1 = automatic; otherwise 60–86,400)<input type="number" min="1" max="86400" value={dnsEditor.ttl} onChange={(event) => setDnsEditor((current) => current ? { ...current, ttl: event.target.value } : current)} className="h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3" /></label>
                 {dnsEditor.type === 'MX' && <label className="flex flex-col gap-1 text-xs">Priority<input type="number" min="0" max="65535" value={dnsEditor.priority} onChange={(event) => setDnsEditor((current) => current ? { ...current, priority: event.target.value } : current)} className="h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3" /></label>}
                 {['A', 'AAAA', 'CNAME'].includes(dnsEditor.type) && <label className="flex items-center gap-2 text-xs sm:col-span-2"><input type="checkbox" checked={dnsEditor.proxied} onChange={(event) => setDnsEditor((current) => current ? { ...current, proxied: event.target.checked } : current)} /> Proxy through Cloudflare</label>}
-                <div className="sm:col-span-2 flex justify-end"><Button type="submit" disabled={dnsSaving}>{dnsSaving ? 'Saving…' : dnsEditor.id ? 'Save changes' : 'Create record'}</Button></div>
+                <div className="sm:col-span-2 flex justify-end"><Button type="submit" disabled={dnsSaving || !providerStatus.dnsReady}>{dnsSaving ? 'Saving…' : dnsEditor.id ? 'Save changes' : 'Create record'}</Button></div>
               </form>}
             </div>
           )}
