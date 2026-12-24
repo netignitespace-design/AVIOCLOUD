@@ -220,10 +220,12 @@ function validDnsRecordInput(input: any, domain: string): Record<string, unknown
 
 async function verifyCloudflareZone(token: string, domain: DomainContext): Promise<boolean> {
   if (!domain.provider_zone_id || !/^[a-f0-9]{32}$/i.test(domain.provider_zone_id)) return false;
-  const zone = await cloudflareRequest<{ id: string; name: string; name_servers?: string[] }>(
+  const zone = await cloudflareRequest<{ id: string; name: string; account?: { id?: string }; name_servers?: string[] }>(
     token, '/zones/' + encodeURIComponent(domain.provider_zone_id), 'GET',
   );
-  return zone.id === domain.provider_zone_id && String(zone.name || '').toLowerCase() === domain.domain.toLowerCase();
+  return zone.id === domain.provider_zone_id
+    && String(zone.name || '').toLowerCase() === domain.domain.toLowerCase()
+    && String(zone.account?.id || '') === String(process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
 }
 
 export function registerDomainPlatformRoutes(
@@ -437,16 +439,18 @@ export function registerDomainPlatformRoutes(
       );
       if (!found) return fail(res, 409, 'The ownership TXT record was not found yet. Check the record name and value, wait for DNS propagation, then try again.');
 
-      const zones = await cloudflareRequest<Array<{ id: string; name: string; name_servers?: string[]; status?: string }>>(
+      const zones = await cloudflareRequest<Array<{ id: string; name: string; account?: { id?: string }; name_servers?: string[]; status?: string }>>(
         token, '/zones?name=' + encodeURIComponent(domain.domain) + '&per_page=50', 'GET',
       );
-      let zone = (zones || []).find((item) => String(item.name || '').toLowerCase() === domain.domain.toLowerCase());
+      let zone = (zones || []).find((item) => String(item.name || '').toLowerCase() === domain.domain.toLowerCase()
+        && String(item.account?.id || '') === accountId);
       if (!zone) {
-        zone = await cloudflareRequest<{ id: string; name: string; name_servers?: string[]; status?: string }>(
+        zone = await cloudflareRequest<{ id: string; name: string; account?: { id?: string }; name_servers?: string[]; status?: string }>(
           token, '/zones', 'POST', { account: { id: accountId }, name: domain.domain, type: 'full' },
         );
       }
-      if (!zone?.id || String(zone.name || '').toLowerCase() !== domain.domain.toLowerCase()) {
+      if (!zone?.id || String(zone.name || '').toLowerCase() !== domain.domain.toLowerCase()
+        || String(zone.account?.id || '') !== accountId) {
         return fail(res, 502, 'The DNS provider did not return a matching zone for this domain.');
       }
       const supabase = getSupabaseAdmin();
@@ -658,10 +662,11 @@ export function registerDomainPlatformRoutes(
     if (!token) return;
     if (!domain.provider_zone_id) return featureUnavailable(res, 'This domain has no managed Cloudflare DNS zone yet.');
     try {
-      const zone = await cloudflareRequest<{ id: string; name: string; status: string; name_servers?: string[] }>(
+      const zone = await cloudflareRequest<{ id: string; name: string; account?: { id?: string }; status: string; name_servers?: string[] }>(
         token, '/zones/' + encodeURIComponent(domain.provider_zone_id), 'GET',
       );
-      if (zone.id !== domain.provider_zone_id || String(zone.name || '').toLowerCase() !== domain.domain.toLowerCase()) {
+      if (zone.id !== domain.provider_zone_id || String(zone.name || '').toLowerCase() !== domain.domain.toLowerCase()
+        || String(zone.account?.id || '') !== String(process.env.CLOUDFLARE_ACCOUNT_ID || '').trim()) {
         return featureUnavailable(res, 'The linked Cloudflare zone does not match this domain.');
       }
       return res.json({ success: true, status: zone.status, nameservers: zone.name_servers || [] });
