@@ -14,7 +14,7 @@ assert.ok(routes.includes(".in('site_id', siteIds)"));
 assert.ok(routes.includes(".select('id,site_id,domain,verification_status,ssl_status,verified_at,created_at,updated_at')"));
 assert.ok(!routes.includes(".select('*')"), 'Domain inventory must not use a wildcard select.');
 assert.ok(!routes.includes('verification_token'), 'Verification tokens must never be selected or returned to the portal.');
-assert.ok(!routes.includes('provider_zone_id'), 'Provider zone identifiers must remain server-side.');
+assert.ok(!routes.includes('provider_zone_id: row.'), 'Provider zone identifiers must never be returned in domain inventory responses.');
 assert.ok(routes.includes("process.env.DOMAIN_REGISTRAR_ENABLED !== 'true'"));
 assert.ok(routes.includes("process.env.DOMAIN_MANAGEMENT_ENABLED !== 'true'"));
 assert.ok(routes.includes("process.env.CLOUDFLARE_DNS_MANAGEMENT_ENABLED !== 'true'"));
@@ -28,7 +28,22 @@ assert.ok(manager.includes("label: 'Nameservers'"));
 assert.ok(manager.includes("label: 'SSL & security'"));
 assert.ok(manager.includes("label: 'Activity'"));
 assert.ok(!manager.includes('authCode'), 'The UI must not collect EPP transfer codes before registrar setup.');
-assert.ok(manager.includes('No DNS changes can be made from this workspace yet.'));
+assert.ok(manager.includes('New DNS record') && manager.includes('Edit DNS record'), 'DNS records must have create and edit workflows.');
 assert.ok(platform.includes("<PortalDomainManager />"), 'The Domains tab must render the dedicated domain workspace.');
+
+
+assert.ok(routes.includes("async function loadAuthorisedDomain("), 'DNS operations must resolve the domain and owning website before provider access.');
+assert.ok(routes.includes("site.client_id !== clientProfileId(req)"), 'Clients must not access another client\'s DNS zone.');
+assert.ok(routes.includes("process.env.CLOUDFLARE_API_TOKEN"), 'Cloudflare credentials must be read server-side from environment configuration.');
+assert.ok(routes.includes("https://api.cloudflare.com/client/v4"), 'DNS operations must use the official Cloudflare API endpoint.');
+assert.ok(routes.includes("verifyCloudflareZone(token, domain)"), 'The provider zone name and ID must be checked against the domain before DNS access.');
+assert.ok(routes.includes("router.patch('/domains/:domainId/dns-records/:recordId'"), 'DNS records must support updates.');
+assert.ok(routes.includes("router.delete('/domains/:domainId/dns-records/:recordId'"), 'DNS records must support deletion.');
+assert.ok(routes.includes("router.get('/domains/:domainId/nameservers'"), 'The workspace must retrieve nameservers assigned to a managed zone.');
+assert.ok(routes.includes("['A', 'AAAA', 'CNAME', 'MX', 'TXT']"), 'DNS input must be restricted to explicitly validated record types.');
+assert.ok(routes.includes("AbortSignal.timeout(12000)"), 'Provider requests must have a bounded timeout.');
+assert.ok(manager.includes("method: dnsEditor.id ? 'PATCH' : 'POST'"), 'The UI must create and update DNS records through authenticated server routes.');
+assert.ok(manager.includes("method: 'DELETE'"), 'The UI must delete DNS records through authenticated server routes.');
+assert.ok(manager.includes("'/nameservers'"), 'The UI must display provider-assigned nameservers.');
 
 console.log('Domain platform contract tests passed.');
