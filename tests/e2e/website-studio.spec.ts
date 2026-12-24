@@ -487,7 +487,10 @@ test('native inspector exposes editable properties for layout and content compon
   await page.goto('/portal/website/studio/native-lab');
   await expect(page.locator('.avio-native-editor')).toBeVisible();
 
-  const openAdd = () => page.getByRole('button', { name: 'Add', exact: true }).click();
+  const openAdd = async () => {
+    await page.getByRole('button', { name: 'Blocks', exact: true }).click();
+    await expect(page.locator('.avio-native-add-groups')).toBeVisible();
+  };
   const addBlock = async (name: string) => {
     await openAdd();
     await page.locator('.avio-native-add-groups button').filter({ hasText: name }).click();
