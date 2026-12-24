@@ -58,6 +58,34 @@ export function registerDomainPlatformRoutes(
 ) {
   const authenticated = [options.requirePortalAuth] as const;
 
+  router.get('/domains/clients', ...authenticated, async (req: PortalRequest, res: Response) => {
+    try {
+      if (!isAdmin(req)) return fail(res, 403, 'Administrator access is required to choose a client account.');
+      const supabase = getSupabaseAdmin();
+      if (!supabase) return fail(res, 503, 'Client directory is temporarily unavailable.');
+      const { data, error } = await supabase
+        .from('client_profiles')
+        .select('id,business_name,contact_name,status')
+        .order('business_name', { ascending: true })
+        .limit(500);
+      if (error) {
+        console.error('[DomainPlatform] Client directory lookup failed:', error.message);
+        return fail(res, 503, 'Client directory is temporarily unavailable.');
+      }
+      return res.json({
+        success: true,
+        clients: (data || []).map((client: any) => ({
+          id: client.id,
+          businessName: client.business_name || client.contact_name || 'Client account',
+          status: client.status || 'active',
+        })),
+      });
+    } catch (error: any) {
+      console.error('[DomainPlatform] Client directory failed:', error?.message || error);
+      return fail(res, 500, 'Unable to load the client directory.');
+    }
+  });
+
   // Read-only inventory from the existing site-domain table. Sensitive verification
   // tokens and provider zone identifiers are deliberately never selected or returned.
   router.get('/domains', ...authenticated, async (req: PortalRequest, res: Response) => {
