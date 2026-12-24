@@ -83,6 +83,7 @@ type DomainContext = {
   provider_zone_id: string | null;
   verification_token: string;
   verification_status: string;
+  created_at: string;
   client_id: string;
 };
 
@@ -100,7 +101,7 @@ async function loadAuthorisedDomain(req: PortalRequest, domainId: string, res: R
   }
   const { data: domain, error: domainError } = await supabase
     .from('website_site_domains')
-    .select('id,site_id,domain,provider_zone_id,verification_token,verification_status')
+    .select('id,site_id,domain,provider_zone_id,verification_token,verification_status,created_at')
     .eq('id', domainId)
     .maybeSingle();
   if (domainError) {
@@ -137,6 +138,7 @@ async function loadAuthorisedDomain(req: PortalRequest, domainId: string, res: R
     provider_zone_id: domain.provider_zone_id || null,
     verification_token: domain.verification_token,
     verification_status: domain.verification_status,
+    created_at: domain.created_at,
     client_id: site.client_id,
   };
 }
@@ -388,9 +390,17 @@ export function registerDomainPlatformRoutes(
     if (existingError) return fail(res, 503, 'Unable to check whether this domain is already connected.');
     if (existing) {
       if (existing.site_id === siteId && existing.verification_status === 'pending') {
-        const { data: pending } = await supabase.from('website_site_domains').select('id,verification_token').eq('id', existing.id).maybeSingle();
+        const { data: pending } = await supabase.from('website_site_domains').select('id,verification_token,created_at').eq('id', existing.id).maybeSingle();
+        if (!pending) return fail(res, 503, 'Unable to reload the pending domain verification challenge.');
+        let challengeToken = String(pending.verification_token || '');
+        if (!challengeToken || Date.now() - Date.parse(String(pending.created_at || '')) > 48 * 60 * 60 * 1000) {
+          challengeToken = randomBytes(32).toString('hex');
+          const { error: rotateError } = await supabase.from('website_site_domains')
+            .update({ verification_token: challengeToken, updated_at: new Date().toISOString() }).eq('id', existing.id);
+          if (rotateError) return fail(res, 503, 'Unable to renew the domain verification challenge.');
+        }
         return res.json({ success: true, domainId: existing.id, message: 'This domain is already awaiting ownership verification.', challenge: {
-          type: 'TXT', name: '_avio-verification.' + domain, value: 'avio-verification=' + String(pending?.verification_token || ''),
+          type: 'TXT', name: '_avio-verification.' + domain, value: 'avio-verification=' + challengeToken,
         } });
       }
       return fail(res, 409, 'This domain is already connected to another website or has already been verified.');
@@ -420,6 +430,10 @@ export function registerDomainPlatformRoutes(
     if (!domain) return;
     if (domain.verification_status === 'verified' && domain.provider_zone_id) {
       return res.json({ success: true, message: 'Domain ownership is already verified.', nameservers: [] });
+    }
+    const createdAt = Date.parse(domain.created_at);
+    if (!Number.isFinite(createdAt) || Date.now() - createdAt > 48 * 60 * 60 * 1000) {
+      return fail(res, 410, 'This ownership challenge has expired. Start the connection again to generate a new TXT record.');
     }
     const token = cloudflareConfiguration(res);
     if (!token) return;
