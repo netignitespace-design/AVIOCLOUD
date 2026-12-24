@@ -159,11 +159,17 @@ export function PortalDomainManager() {
     setDnsError('');
     setDnsNotice('');
     try {
+      const ttl = Number(dnsEditor.ttl || 1);
+      if (!Number.isInteger(ttl) || (ttl !== 1 && (ttl < 60 || ttl > 86400))) {
+        setDnsError('TTL must be Automatic (1) or between 60 and 86,400 seconds.');
+        setDnsSaving(false);
+        return;
+      }
       const body = {
         type: dnsEditor.type,
         name: dnsEditor.name,
         content: dnsEditor.content,
-        ttl: Number(dnsEditor.ttl || 1),
+        ttl,
         proxied: dnsEditor.proxied,
         ...(dnsEditor.type === 'MX' ? { priority: Number(dnsEditor.priority) } : {}),
       };
@@ -428,7 +434,7 @@ export function PortalDomainManager() {
                 <label className="flex flex-col gap-1 text-xs">Type<select value={dnsEditor.type} onChange={(event) => setDnsEditor((current) => current ? { ...current, type: event.target.value as DnsDraft['type'] } : current)} className="h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3"><option>A</option><option>AAAA</option><option>CNAME</option><option>MX</option><option>TXT</option></select></label>
                 <label className="flex flex-col gap-1 text-xs">Name<input required value={dnsEditor.name} onChange={(event) => setDnsEditor((current) => current ? { ...current, name: event.target.value } : current)} placeholder="@ or www" className="h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3" /></label>
                 <label className="sm:col-span-2 flex flex-col gap-1 text-xs">Content / value<input required value={dnsEditor.content} onChange={(event) => setDnsEditor((current) => current ? { ...current, content: event.target.value } : current)} placeholder={dnsEditor.type === 'A' ? '192.0.2.1' : dnsEditor.type === 'AAAA' ? '2001:db8::1' : dnsEditor.type === 'TXT' ? 'Verification or SPF value' : 'target.example.com'} className="h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3" /></label>
-                <label className="flex flex-col gap-1 text-xs">TTL (1 = automatic)<input type="number" min="1" max="86400" value={dnsEditor.ttl} onChange={(event) => setDnsEditor((current) => current ? { ...current, ttl: event.target.value } : current)} className="h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3" /></label>
+                <label className="flex flex-col gap-1 text-xs">TTL (1 = automatic; otherwise 60–86,400)<input type="number" min="1" max="86400" value={dnsEditor.ttl} onChange={(event) => setDnsEditor((current) => current ? { ...current, ttl: event.target.value } : current)} className="h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3" /></label>
                 {dnsEditor.type === 'MX' && <label className="flex flex-col gap-1 text-xs">Priority<input type="number" min="0" max="65535" value={dnsEditor.priority} onChange={(event) => setDnsEditor((current) => current ? { ...current, priority: event.target.value } : current)} className="h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3" /></label>}
                 {['A', 'AAAA', 'CNAME'].includes(dnsEditor.type) && <label className="flex items-center gap-2 text-xs sm:col-span-2"><input type="checkbox" checked={dnsEditor.proxied} onChange={(event) => setDnsEditor((current) => current ? { ...current, proxied: event.target.checked } : current)} /> Proxy through Cloudflare</label>}
                 <div className="sm:col-span-2 flex justify-end"><Button type="submit" disabled={dnsSaving}>{dnsSaving ? 'Saving…' : dnsEditor.id ? 'Save changes' : 'Create record'}</Button></div>
