@@ -3,8 +3,8 @@ import { Badge, Button, Card } from '../../components/portal-ui';
 import { supabase } from '../../lib/supabase';
 import {
   ArrowLeftRight, ArrowRight, CheckCircle2, Clock3, Cloud,
-  Globe, LockKeyhole, Plus, RefreshCw, Search, Server, ShieldCheck,
-  UploadCloud,
+  Globe, LockKeyhole, Pencil, Plus, RefreshCw, Search, Server, ShieldCheck,
+  Trash2, UploadCloud,
 } from 'lucide-react';
 
 type DomainRecord = {
@@ -19,6 +19,8 @@ type DomainRecord = {
 };
 
 type WebsiteOption = { id: string; name: string };
+type DnsRecord = { id: string; type: string; name: string; content: string; ttl: number; proxied: boolean; priority?: number };
+type DnsDraft = { id?: string; type: 'A' | 'AAAA' | 'CNAME' | 'MX' | 'TXT'; name: string; content: string; ttl: string; proxied: boolean; priority: string };
 type DomainAction = 'buy' | 'connect' | 'transfer' | null;
 type DomainDetailTab = 'overview' | 'dns' | 'nameservers' | 'ssl' | 'activity';
 
@@ -71,6 +73,16 @@ export function PortalDomainManager() {
   const [transferDomain, setTransferDomain] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [dnsRecords, setDnsRecords] = useState<DnsRecord[]>([]);
+  const [dnsLoading, setDnsLoading] = useState(false);
+  const [dnsError, setDnsError] = useState('');
+  const [dnsNotice, setDnsNotice] = useState('');
+  const [dnsSaving, setDnsSaving] = useState(false);
+  const [dnsEditor, setDnsEditor] = useState<DnsDraft | null>(null);
+  const [nameservers, setNameservers] = useState<string[]>([]);
+  const [nameserverStatus, setNameserverStatus] = useState('');
+  const [nameserverError, setNameserverError] = useState('');
+
 
   const selectedDomain = useMemo(
     () => domains.find((domain) => domain.id === selectedDomainId) || domains[0] || null,
@@ -114,6 +126,77 @@ export function PortalDomainManager() {
     void load();
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!selectedDomain || detailTab !== 'dns') return () => { active = false; };
+    setDnsLoading(true);
+    setDnsError('');
+    setDnsNotice('');
+    setDnsEditor(null);
+    void domainRequest<{ records: DnsRecord[] }>(`/domains/${encodeURIComponent(selectedDomain.id)}/dns-records`)
+      .then((result) => { if (active) setDnsRecords(result.records || []); })
+      .catch((error) => { if (active) { setDnsRecords([]); setDnsError(error instanceof Error ? error.message : 'Unable to load DNS records.'); } })
+      .finally(() => { if (active) setDnsLoading(false); });
+    return () => { active = false; };
+  }, [selectedDomain?.id, detailTab]);
+
+  useEffect(() => {
+    let active = true;
+    if (!selectedDomain || detailTab !== 'nameservers') return () => { active = false; };
+    setNameserverError('');
+    void domainRequest<{ nameservers: string[]; status: string }>(`/domains/${encodeURIComponent(selectedDomain.id)}/nameservers`)
+      .then((result) => { if (active) { setNameservers(result.nameservers || []); setNameserverStatus(result.status || ''); } })
+      .catch((error) => { if (active) { setNameservers([]); setNameserverStatus(''); setNameserverError(error instanceof Error ? error.message : 'Unable to load nameservers.'); } });
+    return () => { active = false; };
+  }, [selectedDomain?.id, detailTab]);
+
+  const saveDnsRecord = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedDomain || !dnsEditor) return;
+    setDnsSaving(true);
+    setDnsError('');
+    setDnsNotice('');
+    try {
+      const body = {
+        type: dnsEditor.type,
+        name: dnsEditor.name,
+        content: dnsEditor.content,
+        ttl: Number(dnsEditor.ttl || 1),
+        proxied: dnsEditor.proxied,
+        ...(dnsEditor.type === 'MX' ? { priority: Number(dnsEditor.priority) } : {}),
+      };
+      const result = await domainRequest<{ record: DnsRecord }>(
+        `/domains/${encodeURIComponent(selectedDomain.id)}/dns-records${dnsEditor.id ? '/' + encodeURIComponent(dnsEditor.id) : ''}`,
+        { method: dnsEditor.id ? 'PATCH' : 'POST', body: JSON.stringify(body) },
+      );
+      setDnsRecords((current) => dnsEditor.id
+        ? current.map((record) => record.id === result.record.id ? result.record : record)
+        : [...current, result.record]);
+      setDnsEditor(null);
+      setDnsNotice(dnsEditor.id ? 'DNS record updated.' : 'DNS record created.');
+    } catch (error) {
+      setDnsError(error instanceof Error ? error.message : 'Unable to save this DNS record.');
+    } finally {
+      setDnsSaving(false);
+    }
+  };
+
+  const deleteDnsRecord = async (record: DnsRecord) => {
+    if (!selectedDomain || !window.confirm(`Delete the ${record.type} record for ${record.name}?`)) return;
+    setDnsSaving(true);
+    setDnsError('');
+    setDnsNotice('');
+    try {
+      await domainRequest(`/domains/${encodeURIComponent(selectedDomain.id)}/dns-records/${encodeURIComponent(record.id)}`, { method: 'DELETE' });
+      setDnsRecords((current) => current.filter((item) => item.id !== record.id));
+      setDnsNotice('DNS record deleted.');
+    } catch (error) {
+      setDnsError(error instanceof Error ? error.message : 'Unable to delete this DNS record.');
+    } finally {
+      setDnsSaving(false);
+    }
+  };
 
   const submitBuySearch = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -317,20 +400,46 @@ export function PortalDomainManager() {
           )}
 
           {detailTab === 'dns' && (
-            <div className="rounded-xl border border-dashed border-[var(--portal-border-strong)] p-6 flex flex-col items-center text-center gap-2">
-              <Server className="w-6 h-6 text-[var(--portal-text-muted)]" />
-              <p className="text-sm font-semibold text-[var(--portal-text)]">DNS records</p>
-              <p className="max-w-lg text-xs text-[var(--portal-text-secondary)]">A, AAAA, CNAME, MX, TXT, CAA and other supported records will be editable here once AVIO-managed Cloudflare DNS is connected.</p>
-              <Button size="sm" variant="secondary" disabled leftIcon={<Plus className="w-4 h-4" />}>Add DNS record</Button>
-              <p className="text-[10px] text-[var(--portal-text-muted)]">No DNS changes can be made from this workspace yet.</p>
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div><p className="text-sm font-semibold text-[var(--portal-text)]">DNS records</p><p className="text-xs text-[var(--portal-text-secondary)]">Manage the records for {selectedDomain?.domain || 'this domain'}.</p></div>
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="secondary" disabled={dnsLoading || dnsSaving} leftIcon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => setDetailTab('overview')}>Refresh by reopening</Button>
+                  <Button size="sm" disabled={dnsLoading || dnsSaving || !selectedDomain} leftIcon={<Plus className="w-4 h-4" />} onClick={() => setDnsEditor({ type: 'A', name: '@', content: '', ttl: '1', proxied: false, priority: '10' })}>Add DNS record</Button>
+                </div>
+              </div>
+              {dnsError && <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-xs text-red-600">{dnsError}</p>}
+              {dnsNotice && <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-emerald-700">{dnsNotice}</p>}
+              {dnsLoading ? <p className="py-8 text-center text-xs text-[var(--portal-text-secondary)]">Loading DNS records…</p> : (
+                <div className="overflow-x-auto rounded-xl border border-[var(--portal-border)]">
+                  <table className="w-full min-w-[620px] text-left text-xs">
+                    <thead className="bg-[var(--portal-surface)] text-[var(--portal-text-secondary)]"><tr><th className="p-3">Type</th><th className="p-3">Name</th><th className="p-3">Content</th><th className="p-3">TTL</th><th className="p-3">Proxy</th><th className="p-3">Actions</th></tr></thead>
+                    <tbody>{dnsRecords.map((record) => <tr key={record.id} className="border-t border-[var(--portal-border)]">
+                      <td className="p-3 font-semibold">{record.type}</td><td className="p-3">{record.name}</td><td className="p-3 max-w-[260px] truncate">{record.content}</td><td className="p-3">{record.ttl === 1 ? 'Auto' : record.ttl + 's'}</td><td className="p-3">{record.proxied ? 'On' : 'Off'}</td>
+                      <td className="p-3"><div className="flex gap-2"><button type="button" aria-label={`Edit ${record.name} ${record.type} record`} disabled={dnsSaving} className="rounded-md border border-[var(--portal-border)] p-2" onClick={() => setDnsEditor({ id: record.id, type: record.type as DnsDraft['type'], name: record.name, content: record.content, ttl: String(record.ttl), proxied: record.proxied, priority: String(record.priority ?? 10) })}><Pencil className="h-3.5 w-3.5" /></button><button type="button" aria-label={`Delete ${record.name} ${record.type} record`} disabled={dnsSaving} className="rounded-md border border-[var(--portal-border)] p-2 text-red-600" onClick={() => void deleteDnsRecord(record)}><Trash2 className="h-3.5 w-3.5" /></button></div></td>
+                    </tr>)}</tbody>
+                  </table>
+                  {!dnsRecords.length && <p className="p-6 text-center text-xs text-[var(--portal-text-secondary)]">No DNS records found for this domain.</p>}
+                </div>
+              )}
+              {dnsEditor && <form onSubmit={saveDnsRecord} className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-[var(--portal-border)] p-4">
+                <div className="sm:col-span-2 flex items-center justify-between"><p className="text-sm font-semibold">{dnsEditor.id ? 'Edit DNS record' : 'New DNS record'}</p><button type="button" className="text-xs text-[var(--portal-text-secondary)]" onClick={() => setDnsEditor(null)}>Cancel</button></div>
+                <label className="flex flex-col gap-1 text-xs">Type<select value={dnsEditor.type} onChange={(event) => setDnsEditor((current) => current ? { ...current, type: event.target.value as DnsDraft['type'] } : current)} className="h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3"><option>A</option><option>AAAA</option><option>CNAME</option><option>MX</option><option>TXT</option></select></label>
+                <label className="flex flex-col gap-1 text-xs">Name<input required value={dnsEditor.name} onChange={(event) => setDnsEditor((current) => current ? { ...current, name: event.target.value } : current)} placeholder="@ or www" className="h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3" /></label>
+                <label className="sm:col-span-2 flex flex-col gap-1 text-xs">Content / value<input required value={dnsEditor.content} onChange={(event) => setDnsEditor((current) => current ? { ...current, content: event.target.value } : current)} placeholder={dnsEditor.type === 'A' ? '192.0.2.1' : dnsEditor.type === 'AAAA' ? '2001:db8::1' : dnsEditor.type === 'TXT' ? 'Verification or SPF value' : 'target.example.com'} className="h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3" /></label>
+                <label className="flex flex-col gap-1 text-xs">TTL (1 = automatic)<input type="number" min="1" max="86400" value={dnsEditor.ttl} onChange={(event) => setDnsEditor((current) => current ? { ...current, ttl: event.target.value } : current)} className="h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3" /></label>
+                {dnsEditor.type === 'MX' && <label className="flex flex-col gap-1 text-xs">Priority<input type="number" min="0" max="65535" value={dnsEditor.priority} onChange={(event) => setDnsEditor((current) => current ? { ...current, priority: event.target.value } : current)} className="h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3" /></label>}
+                {['A', 'AAAA', 'CNAME'].includes(dnsEditor.type) && <label className="flex items-center gap-2 text-xs sm:col-span-2"><input type="checkbox" checked={dnsEditor.proxied} onChange={(event) => setDnsEditor((current) => current ? { ...current, proxied: event.target.checked } : current)} /> Proxy through Cloudflare</label>}
+                <div className="sm:col-span-2 flex justify-end"><Button type="submit" disabled={dnsSaving}>{dnsSaving ? 'Saving…' : dnsEditor.id ? 'Save changes' : 'Create record'}</Button></div>
+              </form>}
             </div>
           )}
 
           {detailTab === 'nameservers' && (
             <div className="rounded-xl border border-[var(--portal-border)] p-5 flex flex-col gap-3">
               <div className="flex items-center gap-2"><Globe className="w-4 h-4 text-[var(--portal-text-secondary)]" /><p className="text-sm font-semibold text-[var(--portal-text)]">Nameserver configuration</p></div>
-              <p className="text-xs leading-relaxed text-[var(--portal-text-secondary)]">AVIO will show the exact nameservers assigned by Cloudflare after a DNS zone is created. You can copy them and update them at your registrar. AVIO will never silently change nameservers.</p>
-              <Badge tone="warning">No managed DNS zone connected</Badge>
+              <p className="text-xs leading-relaxed text-[var(--portal-text-secondary)]">Copy these assigned nameservers into your registrar. AVIO will not silently change registrar nameservers.</p>
+              {nameserverError ? <p role="alert" className="text-xs text-red-600">{nameserverError}</p> : nameservers.length ? <><Badge tone={statusTone(nameserverStatus)}>{readableStatus(nameserverStatus)}</Badge><div className="flex flex-col gap-2">{nameservers.map((server) => <div key={server} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--portal-border)] px-3 py-2"><code className="text-xs">{server}</code><button type="button" className="text-xs text-[var(--portal-accent)]" onClick={() => void navigator.clipboard?.writeText(server)}>Copy</button></div>)}</div></> : <Badge tone="warning">No managed DNS zone connected</Badge>}
             </div>
           )}
 
