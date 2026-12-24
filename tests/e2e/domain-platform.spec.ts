@@ -60,7 +60,15 @@ test('domain workspace explains buy, connect, transfer and DNS setup without mak
       return json(route, 503, { success: false, error: 'Domain availability search is not enabled because the registrar connection is not configured. No registrar, DNS or nameserver request was sent.' });
     }
     if (path === '/domains/connect' && request.method() === 'POST') {
-      return json(route, 503, { success: false, error: 'Domain connection is not enabled until the domain inventory and provider credentials are configured. No registrar, DNS or nameserver request was sent.' });
+      return json(route, 201, {
+        success: true,
+        domainId: '77777777-7777-4777-8777-777777777777',
+        message: 'Add this TXT record at your current DNS provider, then verify ownership here.',
+        challenge: { type: 'TXT', name: '_avio-verification.example.co.za', value: 'avio-verification=synthetic-domain-verification-token' },
+      });
+    }
+    if (path === '/domains/77777777-7777-4777-8777-777777777777/verify' && request.method() === 'POST') {
+      return json(route, 200, { success: true, message: 'Domain ownership verified. Add the assigned nameservers at your registrar to activate managed DNS.', nameservers: ['ns1.cloudflare.com', 'ns2.cloudflare.com'] });
     }
     if (path === '/domains/transfer' && request.method() === 'POST') {
       return json(route, 503, { success: false, error: 'Registrar transfers are not enabled until the reseller connection is configured. No registrar, DNS or nameserver request was sent.' });
@@ -82,7 +90,11 @@ test('domain workspace explains buy, connect, transfer and DNS setup without mak
   await page.getByLabel('Existing domain').fill('example.co.za');
   await page.getByLabel('Website to connect').selectOption('33333333-3333-4333-8333-333333333333');
   await page.getByRole('button', { name: 'Start connection' }).click();
-  await expect(page.getByRole('status')).toContainText('provider credentials are configured');
+  await expect(page.getByText('_avio-verification.example.co.za')).toBeVisible();
+  await expect(page.getByText('avio-verification=synthetic-domain-verification-token')).toBeVisible();
+  await page.getByRole('button', { name: 'Verify ownership' }).click();
+  await expect(page.getByText('Domain ownership verified. Add the assigned nameservers at your registrar to activate managed DNS.')).toBeVisible();
+  await expect(page.getByText('ns1.cloudflare.com')).toBeVisible();
 
   await page.getByRole('button', { name: /Transfer a domain/ }).click();
   await page.getByLabel('Domain to transfer').fill('example.co.za');
