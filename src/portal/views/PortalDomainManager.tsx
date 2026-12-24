@@ -78,6 +78,7 @@ export function PortalDomainManager() {
   const [dnsError, setDnsError] = useState('');
   const [dnsNotice, setDnsNotice] = useState('');
   const [dnsSaving, setDnsSaving] = useState(false);
+  const [dnsRefresh, setDnsRefresh] = useState(0);
   const [dnsEditor, setDnsEditor] = useState<DnsDraft | null>(null);
   const [nameservers, setNameservers] = useState<string[]>([]);
   const [nameserverStatus, setNameserverStatus] = useState('');
@@ -139,7 +140,7 @@ export function PortalDomainManager() {
       .catch((error) => { if (active) { setDnsRecords([]); setDnsError(error instanceof Error ? error.message : 'Unable to load DNS records.'); } })
       .finally(() => { if (active) setDnsLoading(false); });
     return () => { active = false; };
-  }, [selectedDomain?.id, detailTab]);
+  }, [selectedDomain?.id, detailTab, dnsRefresh]);
 
   useEffect(() => {
     let active = true;
@@ -404,7 +405,7 @@ export function PortalDomainManager() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><p className="text-sm font-semibold text-[var(--portal-text)]">DNS records</p><p className="text-xs text-[var(--portal-text-secondary)]">Manage the records for {selectedDomain?.domain || 'this domain'}.</p></div>
                 <div className="flex items-center gap-2">
-                  <Button size="sm" variant="secondary" disabled={dnsLoading || dnsSaving} leftIcon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => setDetailTab('overview')}>Refresh by reopening</Button>
+                  <Button size="sm" variant="secondary" disabled={dnsLoading || dnsSaving} leftIcon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => setDnsRefresh((current) => current + 1)}>Refresh</Button>
                   <Button size="sm" disabled={dnsLoading || dnsSaving || !selectedDomain} leftIcon={<Plus className="w-4 h-4" />} onClick={() => setDnsEditor({ type: 'A', name: '@', content: '', ttl: '1', proxied: false, priority: '10' })}>Add DNS record</Button>
                 </div>
               </div>
@@ -416,7 +417,7 @@ export function PortalDomainManager() {
                     <thead className="bg-[var(--portal-surface)] text-[var(--portal-text-secondary)]"><tr><th className="p-3">Type</th><th className="p-3">Name</th><th className="p-3">Content</th><th className="p-3">TTL</th><th className="p-3">Proxy</th><th className="p-3">Actions</th></tr></thead>
                     <tbody>{dnsRecords.map((record) => <tr key={record.id} className="border-t border-[var(--portal-border)]">
                       <td className="p-3 font-semibold">{record.type}</td><td className="p-3">{record.name}</td><td className="p-3 max-w-[260px] truncate">{record.content}</td><td className="p-3">{record.ttl === 1 ? 'Auto' : record.ttl + 's'}</td><td className="p-3">{record.proxied ? 'On' : 'Off'}</td>
-                      <td className="p-3"><div className="flex gap-2"><button type="button" aria-label={`Edit ${record.name} ${record.type} record`} disabled={dnsSaving} className="rounded-md border border-[var(--portal-border)] p-2" onClick={() => setDnsEditor({ id: record.id, type: record.type as DnsDraft['type'], name: record.name, content: record.content, ttl: String(record.ttl), proxied: record.proxied, priority: String(record.priority ?? 10) })}><Pencil className="h-3.5 w-3.5" /></button><button type="button" aria-label={`Delete ${record.name} ${record.type} record`} disabled={dnsSaving} className="rounded-md border border-[var(--portal-border)] p-2 text-red-600" onClick={() => void deleteDnsRecord(record)}><Trash2 className="h-3.5 w-3.5" /></button></div></td>
+                      <td className="p-3">{['A', 'AAAA', 'CNAME', 'MX', 'TXT'].includes(record.type) ? <div className="flex gap-2"><button type="button" aria-label={`Edit ${record.name} ${record.type} record`} disabled={dnsSaving} className="rounded-md border border-[var(--portal-border)] p-2" onClick={() => setDnsEditor({ id: record.id, type: record.type as DnsDraft['type'], name: record.name, content: record.content, ttl: String(record.ttl), proxied: record.proxied, priority: String(record.priority ?? 10) })}><Pencil className="h-3.5 w-3.5" /></button><button type="button" aria-label={`Delete ${record.name} ${record.type} record`} disabled={dnsSaving} className="rounded-md border border-[var(--portal-border)] p-2 text-red-600" onClick={() => void deleteDnsRecord(record)}><Trash2 className="h-3.5 w-3.5" /></button></div> : <span className="text-[10px] text-[var(--portal-text-muted)]">Read only</span>}</td>
                     </tr>)}</tbody>
                   </table>
                   {!dnsRecords.length && <p className="p-6 text-center text-xs text-[var(--portal-text-secondary)]">No DNS records found for this domain.</p>}
