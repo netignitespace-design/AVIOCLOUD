@@ -181,7 +181,7 @@ The current source implementation adds the following behind explicit feature fla
 5. AVIO starts Cloudflare's DNS discovery scan. The owner reviews discovered records and explicitly selects which records to import.
 6. AVIO shows the assigned Cloudflare nameservers. The owner changes nameservers manually at the current registrar only after confirming website and email records.
 
-Server configuration is server-only: CLOUDFLARE_DNS_MANAGEMENT_ENABLED, CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. The token is never returned to the browser. No Cloudflare zone is created until the TXT ownership challenge passes. No registrar nameserver change is automated.
+Server configuration is server-only: CLOUDFLARE_DNS_MANAGEMENT_ENABLED, CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. The token is never returned to the browser. Grant only the Cloudflare permissions needed for zone read/create and DNS record read/write (Zone:Read, Zone:Edit, DNS:Read and DNS:Edit, plus Account:Read for zone creation); do not use a global API key. No Cloudflare zone is created until the TXT ownership challenge passes. No registrar nameserver change is automated.
 
 The domain workspace supports server-side list/create/update/delete for A, AAAA, CNAME, MX and TXT records. Other scanned records can be reviewed/imported, but are read-only in the current editor until record-specific validation and forms are implemented. Every DNS API request checks the domain-to-website relationship and the Cloudflare zone identity before provider access.
 
