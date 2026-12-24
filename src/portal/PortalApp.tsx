@@ -10,6 +10,7 @@ const PortalProjects = lazy(() => import('./views/PortalProjects').then((module)
 const PortalSupport = lazy(() => import('./views/PortalSupport').then((module) => ({ default: module.PortalSupport })));
 const PortalServices = lazy(() => import('./views/PortalServices').then((module) => ({ default: module.PortalServices })));
 const PortalWebsite = lazy(() => import('./views/PortalWebsite').then((module) => ({ default: module.PortalWebsite })));
+const PortalDomainManager = lazy(() => import('./views/PortalDomainManager').then((module) => ({ default: module.PortalDomainManager })));
 const PortalWebsitePlatformBeta = lazy(() => import('./views/PortalWebsitePlatformBeta').then((module) => ({ default: module.PortalWebsitePlatformBeta })));
 const PortalWebsiteStudioNativeBeta = lazy(() => import('./views/PortalWebsiteStudioNativeBeta').then((module) => ({ default: module.PortalWebsiteStudioNativeBeta })));
 const PortalWebsiteStudioNativeLab = lazy(() => import('./views/PortalWebsiteStudioNativeLab').then((module) => ({ default: module.PortalWebsiteStudioNativeLab })));
@@ -129,6 +130,19 @@ function PortalAppContent() {
         breadcrumb="Explore Services"
       >
         <PortalServices />
+      </PortalLayout>
+    );
+  }
+
+  if (path === '/portal/domains') {
+    return (
+      <PortalLayout
+        activeTab="domains"
+        pageTitle="Domains & DNS"
+        pageSubtitle="Connect domains, review DNS and manage website security from one place."
+        breadcrumb="Domains & DNS"
+      >
+        <PortalDomainManager />
       </PortalLayout>
     );
   }
