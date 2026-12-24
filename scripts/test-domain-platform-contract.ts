@@ -57,4 +57,9 @@ assert.ok(routes.includes("cloudflare-dns.com/dns-query"), 'Domain ownership mus
 assert.ok(routes.includes("router.post('/domains/connect'") && routes.includes("verification_token: verificationToken"), 'Domain connection must persist a per-domain verification challenge.');
 assert.ok(manager.includes('Verify ownership') && manager.includes('TXT value'), 'The client must be guided through domain ownership verification.');
 
+assert.ok(routes.includes("router.get('/domains/:domainId/dns-scan'"), 'Domain onboarding must expose discovered DNS records for review.');
+assert.ok(routes.includes("router.post('/domains/:domainId/dns-scan/import'"), 'DNS import must require an explicit server-side accept list.');
+assert.ok(routes.includes("'/dns_records/scan/review'"), 'DNS discovery must use the provider scan review API.');
+assert.ok(manager.includes('Discovered DNS records') && manager.includes('Import selected'), 'Clients must review and select discovered records before import.');
+
 console.log('Domain platform contract tests passed.');
