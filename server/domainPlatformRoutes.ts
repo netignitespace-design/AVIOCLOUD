@@ -1,4 +1,5 @@
 import type { Request, Response, Router, RequestHandler } from 'express';
+import { randomBytes } from 'node:crypto';
 import { domainToASCII } from 'node:url';
 import { isIP } from 'node:net';
 import { getSupabaseAdmin } from './supabase.js';
@@ -68,6 +69,8 @@ type DomainContext = {
   site_id: string;
   domain: string;
   provider_zone_id: string | null;
+  verification_token: string;
+  verification_status: string;
   client_id: string;
 };
 
@@ -85,7 +88,7 @@ async function loadAuthorisedDomain(req: PortalRequest, domainId: string, res: R
   }
   const { data: domain, error: domainError } = await supabase
     .from('website_site_domains')
-    .select('id,site_id,domain,provider_zone_id')
+    .select('id,site_id,domain,provider_zone_id,verification_token,verification_status')
     .eq('id', domainId)
     .maybeSingle();
   if (domainError) {
@@ -120,6 +123,8 @@ async function loadAuthorisedDomain(req: PortalRequest, domainId: string, res: R
     site_id: domain.site_id,
     domain: domain.domain,
     provider_zone_id: domain.provider_zone_id || null,
+    verification_token: domain.verification_token,
+    verification_status: domain.verification_status,
     client_id: site.client_id,
   };
 }
@@ -335,15 +340,107 @@ export function registerDomainPlatformRoutes(
     if (!domain) return fail(res, 400, 'Enter a valid domain name.');
     if (!UUID_RE.test(siteId)) return fail(res, 400, 'Choose a website for this domain.');
     if (process.env.DOMAIN_MANAGEMENT_ENABLED !== 'true' || process.env.CLOUDFLARE_DNS_MANAGEMENT_ENABLED !== 'true') {
-      return featureUnavailable(res, 'Domain connection is not enabled until the domain inventory and provider credentials are configured.');
+      return featureUnavailable(res, 'Domain connection is not enabled until the domain and DNS provider are configured.');
     }
+    const token = cloudflareConfiguration(res);
+    if (!token) return;
+    const accountId = String(process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+    if (!/^[a-f0-9]{32}$/i.test(accountId)) return featureUnavailable(res, 'The Cloudflare account ID is not configured.');
     const supabase = getSupabaseAdmin();
     if (!supabase) return fail(res, 503, 'Domain management is temporarily unavailable.');
-    const { data: site, error } = await supabase.from('website_sites').select('id,client_id').eq('id', siteId).maybeSingle();
-    if (error) return fail(res, 503, 'Unable to verify the selected website.');
+    const { data: site, error: siteError } = await supabase.from('website_sites').select('id,client_id').eq('id', siteId).maybeSingle();
+    if (siteError) return fail(res, 503, 'Unable to verify the selected website.');
     if (!site) return fail(res, 404, 'The selected website was not found.');
     if (!admin && site.client_id !== clientProfileId(req)) return fail(res, 403, 'You can only connect a domain to your own website.');
-    return featureUnavailable(res, 'Domain connection is not enabled yet.');
+    const { data: existing, error: existingError } = await supabase
+      .from('website_site_domains').select('id,site_id,verification_status').eq('domain', domain).maybeSingle();
+    if (existingError) return fail(res, 503, 'Unable to check whether this domain is already connected.');
+    if (existing) {
+      if (existing.site_id === siteId && existing.verification_status === 'pending') {
+        const { data: pending } = await supabase.from('website_site_domains').select('id,verification_token').eq('id', existing.id).maybeSingle();
+        return res.json({ success: true, domainId: existing.id, message: 'This domain is already awaiting ownership verification.', challenge: {
+          type: 'TXT', name: '_avio-verification.' + domain, value: 'avio-verification=' + String(pending?.verification_token || ''),
+        } });
+      }
+      return fail(res, 409, 'This domain is already connected to another website or has already been verified.');
+    }
+    const verificationToken = randomBytes(32).toString('hex');
+    const { data: created, error: insertError } = await supabase
+      .from('website_site_domains')
+      .insert({ site_id: siteId, domain, verification_token: verificationToken })
+      .select('id')
+      .single();
+    if (insertError || !created) {
+      console.error('[DomainPlatform] Domain connection request could not be stored:', insertError?.message || 'unknown error');
+      return fail(res, 503, 'Unable to start domain ownership verification.');
+    }
+    return res.status(201).json({
+      success: true,
+      domainId: created.id,
+      message: 'Add this TXT record at your current DNS provider, then verify ownership here.',
+      challenge: { type: 'TXT', name: '_avio-verification.' + domain, value: 'avio-verification=' + verificationToken },
+    });
+  });
+
+  router.post('/domains/:domainId/verify', ...authenticated, async (req: PortalRequest, res: Response) => {
+    if (!UUID_RE.test(req.params.domainId)) return fail(res, 400, 'Invalid domain identifier.');
+    const domain = await loadAuthorisedDomain(req, req.params.domainId, res);
+    if (!domain) return;
+    if (domain.verification_status === 'verified' && domain.provider_zone_id) {
+      return res.json({ success: true, message: 'Domain ownership is already verified.', nameservers: [] });
+    }
+    const token = cloudflareConfiguration(res);
+    if (!token) return;
+    const accountId = String(process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+    if (!/^[a-f0-9]{32}$/i.test(accountId)) return featureUnavailable(res, 'The Cloudflare account ID is not configured.');
+    try {
+      const challengeName = '_avio-verification.' + domain.domain;
+      const dnsResponse = await fetch('https://cloudflare-dns.com/dns-query?name=' + encodeURIComponent(challengeName) + '&type=TXT', {
+        headers: { Accept: 'application/dns-json' },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!dnsResponse.ok) return fail(res, 502, 'Unable to check the domain ownership TXT record.');
+      const dnsPayload = await dnsResponse.json() as { Answer?: Array<{ type?: number; data?: string }> };
+      const expected = 'avio-verification=' + domain.verification_token;
+      const found = (dnsPayload.Answer || []).some((answer) =>
+        answer.type === 16 && String(answer.data || '').replace(/^"|"$/g, '').replace(/\\"/g, '"') === expected,
+      );
+      if (!found) return fail(res, 409, 'The ownership TXT record was not found yet. Check the record name and value, wait for DNS propagation, then try again.');
+
+      const zones = await cloudflareRequest<Array<{ id: string; name: string; name_servers?: string[]; status?: string }>>(
+        token, '/zones?name=' + encodeURIComponent(domain.domain) + '&per_page=50', 'GET',
+      );
+      let zone = (zones || []).find((item) => String(item.name || '').toLowerCase() === domain.domain.toLowerCase());
+      if (!zone) {
+        zone = await cloudflareRequest<{ id: string; name: string; name_servers?: string[]; status?: string }>(
+          token, '/zones', 'POST', { account: { id: accountId }, name: domain.domain, type: 'full' },
+        );
+      }
+      if (!zone?.id || String(zone.name || '').toLowerCase() !== domain.domain.toLowerCase()) {
+        return fail(res, 502, 'The DNS provider did not return a matching zone for this domain.');
+      }
+      const supabase = getSupabaseAdmin();
+      if (!supabase) return fail(res, 503, 'Domain management is temporarily unavailable.');
+      const { error: updateError } = await supabase.from('website_site_domains').update({
+        provider_zone_id: zone.id,
+        verification_status: 'verified',
+        verified_at: new Date().toISOString(),
+        ssl_status: 'pending',
+      }).eq('id', domain.id);
+      if (updateError) {
+        console.error('[DomainPlatform] Verified domain could not be linked to its DNS zone:', updateError.message);
+        return fail(res, 503, 'Ownership was verified, but the managed DNS zone could not be linked. Contact support before retrying.');
+      }
+      return res.json({
+        success: true,
+        message: 'Domain ownership verified. Add the assigned nameservers at your registrar to activate managed DNS.',
+        nameservers: zone.name_servers || [],
+        providerStatus: zone.status || 'pending',
+      });
+    } catch (error: any) {
+      console.error('[DomainPlatform] Domain verification failed:', error?.message || 'provider error');
+      return fail(res, 502, 'Unable to verify domain ownership or create the managed DNS zone.');
+    }
   });
 
   router.post('/domains/transfer', ...authenticated, async (req: PortalRequest, res: Response) => {
