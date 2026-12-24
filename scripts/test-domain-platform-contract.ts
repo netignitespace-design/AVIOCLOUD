@@ -51,4 +51,10 @@ assert.ok(routes.includes("if (!isAdmin(req)) return fail(res, 403"), 'Client di
 assert.ok(manager.includes("'/domains/clients'") && manager.includes("'/domains?clientId='"), 'Admin inventory must be scoped to the selected client account.');
 assert.ok(manager.includes('Client account'), 'Admin domain workspace must expose an accessible client selector.');
 
+assert.ok(routes.includes("router.post('/domains/:domainId/verify'"), 'Domain onboarding must verify ownership before zone creation.');
+assert.ok(routes.includes("randomBytes(32).toString('hex')"), 'Domain verification challenges must be cryptographically random.');
+assert.ok(routes.includes("cloudflare-dns.com/dns-query"), 'Domain ownership must be checked using public DNS TXT answers.');
+assert.ok(routes.includes("router.post('/domains/connect'") && routes.includes("verification_token: verificationToken"), 'Domain connection must persist a per-domain verification challenge.');
+assert.ok(manager.includes('Verify ownership') && manager.includes('TXT value'), 'The client must be guided through domain ownership verification.');
+
 console.log('Domain platform contract tests passed.');
