@@ -383,6 +383,7 @@ export function registerDomainPlatformRoutes(
       .insert({ site_id: siteId, domain, verification_token: verificationToken })
       .select('id')
       .single();
+    if (insertError?.code === '23505') return fail(res, 409, 'This domain was connected by another request. Refresh the domain list before continuing.');
     if (insertError || !created) {
       console.error('[DomainPlatform] Domain connection request could not be stored:', insertError?.message || 'unknown error');
       return fail(res, 503, 'Unable to start domain ownership verification.');
