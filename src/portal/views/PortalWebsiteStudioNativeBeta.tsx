@@ -394,7 +394,8 @@ export function PortalWebsiteStudioNativeBeta() {
       if (dirtyRef.current) setErrorMessage('Save your current page before switching websites.');
       return;
     }
-    const selected = allSites.find((item) => item.id === siteId && item.client_id === selectedClientId);
+    const ownerClientId = isAdmin ? selectedClientId : (site?.client_id ?? '');
+    const selected = allSites.find((item) => item.id === siteId && item.client_id === ownerClientId);
     if (!selected) return;
     try {
       await loadSiteWorkspace(selected);
@@ -953,6 +954,7 @@ export function PortalWebsiteStudioNativeBeta() {
     setSaveMessage(dirty ? 'Unsaved changes' : 'All changes saved');
   }, []);
   const displayPages = pages;
+  const activeClientId = isAdmin ? selectedClientId : (site?.client_id ?? '');
   const activePageTitle = page?.title ?? 'Home';
 
   if (loading) {
@@ -968,7 +970,7 @@ export function PortalWebsiteStudioNativeBeta() {
           </label>}
           <label>Website
             <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
-              {allSites.filter((item) => item.client_id === selectedClientId).map((item) => (
+              {allSites.filter((item) => item.client_id === activeClientId).map((item) => (
                 <option key={item.id} value={item.id}>{item.status === 'archived' ? item.name + ' (Archived)' : item.name}</option>
               ))}
             </select>
