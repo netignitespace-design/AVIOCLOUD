@@ -67,6 +67,9 @@ export type AvioNativeEditorProps = {
   saveStatus?: string;
   resolveAsset?: (assetId: string) => string | undefined;
   assets?: AvioAsset[];
+  assetLoading?: boolean;
+  assetLoadError?: string;
+  onRetryAssets?: () => void | Promise<void>;
   onUploadAsset?: (file: File, altText?: string) => Promise<AvioAsset>;
   onUpdateAssetAlt?: (assetId: string, altText: string) => Promise<AvioAsset>;
   onDeleteAsset?: (assetId: string) => Promise<void> | void;
@@ -184,6 +187,9 @@ export function AvioNativeEditor({
   saveStatus,
   resolveAsset,
   assets = EMPTY_ASSETS,
+  assetLoading = false,
+  assetLoadError = '',
+  onRetryAssets,
   onUploadAsset,
   onUpdateAssetAlt,
   onDeleteAsset,
@@ -1622,6 +1628,13 @@ export function AvioNativeEditor({
                     <input value={uploadAltText} onChange={(event) => setUploadAltText(event.target.value)} placeholder="Describe the image for accessibility" maxLength={500} />
                   </label>
                 )}
+                {assetLoadError && (
+                  <div className="avio-native-asset-error" role="alert">
+                    <p>{assetLoadError}</p>
+                    {onRetryAssets && <button type="button" onClick={() => void onRetryAssets()} disabled={assetLoading}>{assetLoading ? 'Retrying…' : 'Retry loading images'}</button>}
+                  </div>
+                )}
+                {assetLoading && assetLibrary.length === 0 && <div className="avio-native-coming-soon" role="status">Loading images…</div>}
                 <div className="avio-native-asset-toolbar">
                   <input value={assetSearch} onChange={(event) => setAssetSearch(event.target.value)} placeholder="Search filename or alt text…" aria-label="Search media assets" />
                   <select value={assetAltFilter} onChange={(event) => setAssetAltFilter(event.target.value as 'all' | 'missing' | 'complete')} aria-label="Filter images by alternative text">
@@ -1687,7 +1700,7 @@ export function AvioNativeEditor({
                     </article>
                   ))}
                 </div>
-                {assetLibrary.length === 0 && <div className="avio-native-coming-soon"><strong>No images yet</strong><p>Upload your first image to build this website's media library.</p></div>}
+                {!assetLoading && !assetLoadError && assetLibrary.length === 0 && <div className="avio-native-coming-soon"><strong>No images yet</strong><p>Upload your first image to build this website's media library.</p></div>}
                 {assetLibrary.length > 0 && filterAvioAssets(assetLibrary, assetSearch, assetAltFilter).length === 0 && <div className="avio-native-coming-soon">No images match these filters.</div>}
               </>
             )}
