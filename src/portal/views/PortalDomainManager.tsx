@@ -101,10 +101,12 @@ export function PortalDomainManager() {
   const [nameserverStatus, setNameserverStatus] = useState('');
   const [nameserverError, setNameserverError] = useState('');
 
-  const selectedDomain = useMemo(
-    () => domains.find((domain) => domain.id === selectedDomainId) || domains[0] || null,
-    [domains, selectedDomainId],
-  );
+  const selectedDomain = useMemo(() => {
+    const explicitSelection = domains.find((domain) => domain.id === selectedDomainId);
+    if (explicitSelection) return explicitSelection;
+    if (requestedSiteId) return domains.find((domain) => domain.siteId === requestedSiteId) || null;
+    return domains[0] || null;
+  }, [domains, selectedDomainId, requestedSiteId]);
   const canManageDns = Boolean(providerStatus.dnsReady && selectedDomain?.verificationStatus === 'verified');
 
   const loadDomains = async (preferredDomainId?: string) => {
@@ -122,14 +124,15 @@ export function PortalDomainManager() {
       const nextWebsites = result.websites || [];
       setDomains(nextDomains);
       setWebsites(nextWebsites);
-      setSelectedDomainId((current) => nextDomains.some((item) => item.id === preferredDomainId)
-        ? preferredDomainId!
-        : nextDomains.some((item) => item.id === current)
-          ? current
-          : nextDomains.find((item) => item.id === requestedDomainId)?.id
-          || nextDomains.find((item) => item.siteId === requestedSiteId)?.id
-          || nextDomains[0]?.id
-          || '');
+      setSelectedDomainId((current) => {
+        if (preferredDomainId && nextDomains.some((item) => item.id === preferredDomainId)) return preferredDomainId;
+        if (current && nextDomains.some((item) => item.id === current)) return current;
+        const requestedDomain = nextDomains.find((item) => item.id === requestedDomainId);
+        if (requestedDomain) return requestedDomain.id;
+        const requestedSiteDomain = nextDomains.find((item) => item.siteId === requestedSiteId);
+        if (requestedSiteDomain) return requestedSiteDomain.id;
+        return requestedSiteId ? '' : nextDomains[0]?.id || '';
+      });
       setConnectSiteId((current) => nextWebsites.some((item) => item.id === current)
         ? current
         : nextWebsites.find((item) => item.id === requestedSiteId)?.id
@@ -174,12 +177,14 @@ export function PortalDomainManager() {
           const nextWebsites = result.websites || [];
           setDomains(nextDomains);
           setWebsites(nextWebsites);
-          setSelectedDomainId((current) => nextDomains.some((item) => item.id === current)
-            ? current
-            : nextDomains.find((item) => item.id === requestedDomainId)?.id
-              || nextDomains.find((item) => item.siteId === requestedSiteId)?.id
-              || nextDomains[0]?.id
-              || '');
+          setSelectedDomainId((current) => {
+            if (current && nextDomains.some((item) => item.id === current)) return current;
+            const requestedDomain = nextDomains.find((item) => item.id === requestedDomainId);
+            if (requestedDomain) return requestedDomain.id;
+            const requestedSiteDomain = nextDomains.find((item) => item.siteId === requestedSiteId);
+            if (requestedSiteDomain) return requestedSiteDomain.id;
+            return requestedSiteId ? '' : nextDomains[0]?.id || '';
+          });
           setConnectSiteId((current) => nextWebsites.some((item) => item.id === current)
             ? current
             : nextWebsites.find((item) => item.id === requestedSiteId)?.id
