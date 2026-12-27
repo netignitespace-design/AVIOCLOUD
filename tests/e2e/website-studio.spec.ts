@@ -586,6 +586,8 @@ test('guides an empty page with editable page layouts and draggable section temp
 
   await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible();
   await expect(page.locator('.avio-native-page-layout-card')).toHaveCount(4);
+  await expect(page.locator('.avio-native-page-layout-card .avio-native-template-live-preview .avio-native-page-root')).toHaveCount(4);
+  await expect(page.locator('.avio-native-page-layout-card').first()).toContainText('A better way to move your business forward.');
 
   await page.getByRole('button', { name: 'Import full page' }).first().click();
   await expect(page.locator('.avio-native-section')).toHaveCount(5);
@@ -594,6 +596,8 @@ test('guides an empty page with editable page layouts and draggable section temp
   await page.getByRole('button', { name: 'Sections' }).click();
   const sectionTemplate = page.locator('.avio-native-template-card').first();
   await expect(sectionTemplate).toHaveAttribute('draggable', 'true');
+  await expect(sectionTemplate.locator('.avio-native-template-live-preview .avio-native-page-root')).toBeVisible();
+  await expect(sectionTemplate).toContainText('Make a strong first impression.');
   await sectionTemplate.dragTo(page.locator('.avio-native-page-root'));
   await expect(page.locator('.avio-native-section')).toHaveCount(6);
 });
@@ -659,6 +663,8 @@ test('builds a complete multi-page native website from a starter pack', async ({
   await openStudioTool(page, 'Start & templates');
   await page.getByRole('button', { name: 'Full website' }).click();
   await expect(page.getByText('Start with a complete website')).toBeVisible();
+  await expect(page.locator('.avio-native-site-starter-card .avio-native-template-live-preview .avio-native-page-root')).toHaveCount(3);
+  await expect(page.locator('.avio-native-site-starter-card').first()).toContainText('A better way to move your business forward.');
   const buildSiteButton = page.getByRole('button', { name: 'Build website' }).first();
   const disabledReason = await buildSiteButton.getAttribute('title');
   expect(disabledReason, 'Site starter action is disabled: ' + (disabledReason || 'no reason supplied')).toBeFalsy();
