@@ -407,69 +407,120 @@ class PaystackPaymentGateway {
   }
 
   /**
-   * Verify Paystack Webhook signature (HMAC-SHA512 over raw body using Paystack webhook signing secret / secret key with rotation support)
+   * Verify Paystack webhooks using the current timestamp-bound signing secret.
+   * The deprecated X-Paystack-Signature is accepted only when the modern
+   * Paystack-Signature header is absent.
    */
   public verifyPaystackWebhook(
     rawBody: Buffer | string,
-    signatureHeader: string | undefined
+    signatureHeader: string | undefined,
+    legacySignatureHeader?: string,
+    nowSeconds: number = Math.floor(Date.now() / 1000)
   ): { valid: boolean; reason?: string; event?: string; data?: any } {
-    if (!signatureHeader) {
-      return { valid: false, reason: 'Missing Paystack-Signature or x-paystack-signature header.' };
-    }
-
     const creds = paystackConfigService.getActiveCredentials();
-    const configuredSecrets = creds.webhookSecret || process.env.PAYSTACK_WEBHOOK_SECRET || process.env.PAYSTACK_SECRET_KEY || '';
-    const secretsString = configuredSecrets;
-    const secrets = secretsString.split(',').map((s) => s.trim()).filter(Boolean);
-
-    if (secrets.length === 0) {
-      return { valid: false, reason: 'Paystack webhook signing secret not configured.' };
-    }
-
     const rawBuffer = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(rawBody, 'utf8');
 
-    // Parse modern Paystack-Signature header (supports t=...,v1=... format or raw hex string)
-    let candidateSignatures: string[] = [];
-    const parts = signatureHeader.split(',').map((p) => p.trim());
-    for (const part of parts) {
-      if (part.startsWith('v1=')) {
-        candidateSignatures.push(part.substring(3));
-      } else if (!part.includes('=')) {
-        candidateSignatures.push(part);
+    // Modern Paystack-Signature: t=<unix-seconds>,v1=<key-id>:<hex-hmac>.
+    // Do not fall back to the deprecated header when a modern header is present
+    // but invalid; doing so would let a malformed modern signature bypass its
+    // timestamp and signing-secret requirements.
+    if (typeof signatureHeader === 'string' && signatureHeader.trim()) {
+      const signingSecrets = String(creds.webhookSecret || process.env.PAYSTACK_WEBHOOK_SECRET || '')
+        .split(',')
+        .map((secret) => secret.trim())
+        .filter(Boolean);
+      if (signingSecrets.length === 0) {
+        return { valid: false, reason: 'Paystack webhook signing secret not configured.' };
       }
-    }
 
-    if (candidateSignatures.length === 0) {
-      candidateSignatures.push(signatureHeader.trim());
-    }
+      let timestamp: number | null = null;
+      const signatures: Array<{ keyId: string; hex: string }> = [];
+      for (const part of signatureHeader.split(',')) {
+        const separator = part.indexOf('=');
+        if (separator < 0) continue;
+        const key = part.slice(0, separator).trim();
+        const value = part.slice(separator + 1).trim();
 
-    let parsedBody: any = null;
-    try {
-      parsedBody = JSON.parse(rawBuffer.toString('utf8'));
-    } catch {
-      // Allow verification even if json parse fails
-    }
+        if (key === 't') {
+          if (timestamp !== null || !/^[0-9]+$/.test(value)) {
+            return { valid: false, reason: 'Malformed Paystack-Signature timestamp.' };
+          }
+          timestamp = Number(value);
+        } else if (key === 'v1') {
+          const colon = value.indexOf(':');
+          if (colon < 0) continue;
+          signatures.push({
+            keyId: value.slice(0, colon),
+            hex: value.slice(colon + 1),
+          });
+        }
+      }
 
-    for (const secret of secrets) {
-      const computedHash = crypto.createHmac('sha512', secret).update(rawBuffer).digest('hex');
-      for (const sig of candidateSignatures) {
-        try {
-          const compBuf = Buffer.from(computedHash, 'utf8');
-          const sigBuf = Buffer.from(sig, 'utf8');
-          if (compBuf.length === sigBuf.length && crypto.timingSafeEqual(compBuf, sigBuf)) {
+      if (timestamp === null || !Number.isSafeInteger(timestamp) || signatures.length === 0) {
+        return { valid: false, reason: 'Malformed Paystack-Signature header.' };
+      }
+      if (!Number.isFinite(nowSeconds) || Math.abs(nowSeconds - timestamp) > 300) {
+        return { valid: false, reason: 'Paystack-Signature timestamp is outside the 300-second tolerance.' };
+      }
+
+      let parsedBody: any = null;
+      try {
+        parsedBody = JSON.parse(rawBuffer.toString('utf8'));
+      } catch {
+        // A valid signature is still checked against the exact bytes; JSON
+        // parsing is only used to extract the event after verification.
+      }
+
+      for (const secret of signingSecrets) {
+        const expected = crypto
+          .createHmac('sha512', secret)
+          .update(`${timestamp}.`)
+          .update(rawBuffer)
+          .digest();
+        for (const candidate of signatures) {
+          if (!/^whk_[A-Za-z0-9_-]+$/.test(candidate.keyId) || !/^[0-9a-f]{128}$/.test(candidate.hex)) {
+            continue;
+          }
+          const received = Buffer.from(candidate.hex, 'hex');
+          if (expected.length === received.length && crypto.timingSafeEqual(expected, received)) {
             return {
               valid: true,
               event: parsedBody?.event,
               data: parsedBody?.data,
             };
           }
-        } catch {
-          // Continue trying other candidate signatures or secrets
         }
       }
+
+      return { valid: false, reason: 'Paystack webhook HMAC signature mismatch.' };
     }
 
-    return { valid: false, reason: 'Paystack webhook HMAC signature mismatch.' };
+    // Deprecated X-Paystack-Signature: raw-body HMAC keyed with the Paystack
+    // secret API key. Keep this path only while the account still emits it.
+    const receivedLegacy = String(legacySignatureHeader || '').trim();
+    const legacySecret = String(creds.secretKey || process.env.PAYSTACK_SECRET_KEY || '').trim();
+    if (!receivedLegacy || !legacySecret || !/^[0-9a-f]{128}$/.test(receivedLegacy)) {
+      return { valid: false, reason: 'Missing or malformed Paystack webhook signature.' };
+    }
+
+    const expectedLegacy = crypto.createHmac('sha512', legacySecret).update(rawBuffer).digest();
+    const receivedLegacyBuffer = Buffer.from(receivedLegacy, 'hex');
+    if (expectedLegacy.length !== receivedLegacyBuffer.length ||
+        !crypto.timingSafeEqual(expectedLegacy, receivedLegacyBuffer)) {
+      return { valid: false, reason: 'Paystack webhook HMAC signature mismatch.' };
+    }
+
+    let parsedBody: any = null;
+    try {
+      parsedBody = JSON.parse(rawBuffer.toString('utf8'));
+    } catch {
+      // Signature verification does not depend on successful JSON parsing.
+    }
+    return {
+      valid: true,
+      event: parsedBody?.event,
+      data: parsedBody?.data,
+    };
   }
 
   /**
