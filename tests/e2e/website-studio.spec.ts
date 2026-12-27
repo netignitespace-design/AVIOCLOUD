@@ -414,14 +414,14 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 
     await page.getByRole('heading', { name: 'A stronger AVIO-native headline', exact: true }).click();
     await page.getByRole('button', { name: 'tablet' }).click();
-    const fontSize = page.getByRole('spinbutton', { name: 'Font size' });
+    const fontSize = page.getByRole('textbox', { name: 'Font size' });
     const fontSizeSlider = page.getByRole('slider', { name: 'Font size slider' });
     await setRangeValue(fontSizeSlider, '40');
-    await expect(fontSize).toHaveValue('40');
-    await fontSize.fill('40');
+    await expect(fontSize).toHaveValue('40px');
+    await fontSize.fill('40px');
     await page.getByRole('button', { name: 'mobile' }).click();
-    await expect(fontSize).toHaveValue('40');
-    await fontSize.fill('24');
+    await expect(fontSize).toHaveValue('40px');
+    await fontSize.fill('24px');
     await page.getByRole('button', { name: 'Reset Font size to inherited' }).click();
     await expect(fontSize).toHaveValue('40');
     await page.getByText('Advanced layout & styling', { exact: true }).click();
