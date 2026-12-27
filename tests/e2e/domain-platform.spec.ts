@@ -268,4 +268,11 @@ test('admin domain workspace scopes inventory to the selected client account', a
   await page.getByLabel('Client account').selectOption(clientB);
   await expect(page.getByRole('button', { name: /beta\.example\.co\.za/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /alpha\.example\.co\.za/ })).toHaveCount(0);
+
+  await page.goto('/admin/domains?clientId=' + clientB + '&siteId=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbc&domainId=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbd');
+  await page.reload();
+  await expect(page.getByLabel('Client account')).toHaveValue(clientB);
+  await expect(page.getByRole('button', { name: /beta\.example\.co\.za/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /alpha\.example\.co\.za/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'beta.example.co.za' })).toBeVisible();
 });
