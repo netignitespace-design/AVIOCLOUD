@@ -3412,3 +3412,14 @@ Playwright coverage now checks that all page layouts, section templates and comp
 - Extends the authenticated Website Studio Playwright journey to set a mobile-only minimum width and verify that the saved native document retains the mobile override independently from the tablet font-size override.
 - No schema or migration change is required. No production data, provider, DNS, payment, customer email, secret, Vercel setting or deployment action is included.
 - Exact-head CI is required after the complete batch; this entry does not claim a test/build pass until the workflow completes.
+
+
+### Website Studio media-reference deletion guard — 27 December 2026
+
+**Workstream:** WEB-06 — Prevent deletion of media still used by any page or shared site part
+
+- Asset deletion now checks every page document currently loaded in the multi-page Studio workspace, in addition to the active document and shared header/footer parts.
+- The reference check is a pure engine helper with regression coverage for non-active pages, shared global parts and genuinely unused assets.
+- This closes a destructive edge case where a valid asset reference on another page could be missed when deleting from the Media Library.
+- No storage schema, bucket, API, customer data or production setting change is required. The existing authenticated asset-delete route remains the only deletion path.
+- Exact-head CI must pass after the complete source batch; no production release is implied.
