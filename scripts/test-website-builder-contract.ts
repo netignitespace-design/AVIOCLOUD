@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { hasValidAvioImageSignature, isAvioAssetInUse } from '../src/portal/website-builder/engine/assets';
+import { filterAvioAssets, hasValidAvioImageSignature, isAvioAssetInUse } from '../src/portal/website-builder/engine/assets';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const routes = read('server/websiteBuilderRoutes.ts');
@@ -402,6 +402,18 @@ assert.ok(nativeEditor.includes('assetAltFilter'), 'Media Library must filter as
 assert.ok(nativeEditor.includes('asset.altText.toLowerCase().includes(query)'), 'Media search must match both filenames and alternative text.');
 assert.ok(nativeEditor.includes('Dimensions unavailable') && nativeEditor.includes('asset.sizeBytes'), 'Media cards must expose image dimensions and file size where available.');
 assert.ok(nativeEditor.includes('missing alternative text'), 'Media Library must summarize images that need accessibility descriptions.');
+
+
+const mediaAssets = [
+  { id: 'one', siteId: 'site', fileName: 'hero-team.jpg', mimeType: 'image/jpeg', sizeBytes: 1000, storageKey: 'one', url: '', altText: 'Our friendly team' },
+  { id: 'two', siteId: 'site', fileName: 'office.png', mimeType: 'image/png', sizeBytes: 2000, storageKey: 'two', url: '', altText: '' },
+] as any[];
+assert.deepEqual(filterAvioAssets(mediaAssets, 'FRIENDLY').map((asset) => asset.id), ['one'],
+  'Media search must be case-insensitive and match alt text.');
+assert.deepEqual(filterAvioAssets(mediaAssets, '', 'missing').map((asset) => asset.id), ['two'],
+  'Missing-alt filter must identify assets with empty alternative text.');
+assert.deepEqual(filterAvioAssets(mediaAssets, 'office', 'complete'), [],
+  'Search and alt-text filters must combine rather than override one another.');
 
 console.log('AVIO Website Builder persistence, security, native-runtime and publishing-contract checks passed.');
 
