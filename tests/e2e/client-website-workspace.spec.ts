@@ -119,6 +119,15 @@ test.describe('Client website and domain workspace', () => {
     await expect(page.getByLabel('Website to connect')).toHaveValue(ids.secondSite);
   });
 
+  test('Create website opens the Studio new-site flow instead of reopening an existing site', async ({ page }) => {
+    await installMocks(page);
+    await page.goto('/portal/website');
+    await page.getByRole('button', { name: 'Create website' }).click();
+    await expect(page).toHaveURL('/portal/website/studio?new=1');
+    await expect(page.getByRole('heading', { name: 'Create your website workspace' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Create website' })).toBeVisible();
+  });
+
   test('opens the linked website from a domain and blocks DNS calls until ownership is verified', async ({ page }) => {
     const requests = await installMocks(page, { includePendingDomain: true });
     await page.goto('/portal/domains?siteId=' + ids.secondSite + '&domainId=' + ids.pendingDomain);
