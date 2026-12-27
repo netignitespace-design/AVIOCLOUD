@@ -414,7 +414,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 
     await page.getByRole('heading', { name: 'A stronger AVIO-native headline', exact: true }).click();
     await page.getByRole('button', { name: 'tablet' }).click();
-    const fontSize = page.getByLabel('Font size');
+    const fontSize = page.getByRole('spinbutton', { name: 'Font size' });
     const fontSizeSlider = page.getByRole('slider', { name: 'Font size slider' });
     await setRangeValue(fontSizeSlider, '40');
     await expect(fontSize).toHaveValue('40');
@@ -548,7 +548,7 @@ test('native inspector exposes editable properties for layout and content compon
   await page.getByLabel('Maximum content width').fill('1080px');
 
   await addBlock('Spacer');
-  const spacerSize = page.getByLabel('Spacer size (px)');
+  const spacerSize = page.getByRole('spinbutton', { name: 'Spacer size (px)' });
   const spacerSlider = page.getByRole('slider', { name: 'Spacer size (px) slider' });
   await expect(spacerSize).toHaveValue('32');
   await setRangeValue(spacerSlider, '48');
