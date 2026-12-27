@@ -1611,7 +1611,11 @@ export function AvioNativeEditor({
               </>
             )}{activePanel === 'assets' && (
               <>
-                <p className="avio-native-panel-copy">Choose an image already stored for this website, or upload a new one when storage is connected.</p>
+                <p className="avio-native-panel-copy">
+                  {selectedNode?.type === 'Image'
+                    ? 'Choose an image to replace the selected image. The page layout stays in place.'
+                    : 'Choose an image already stored for this website to insert it into the selected section, or upload a new one.'}
+                </p>
                 {onUploadAsset && (
                   <label className="avio-native-field">
                     <span>Upload alternative text (optional)</span>
@@ -1634,9 +1638,16 @@ export function AvioNativeEditor({
                 <div className="avio-native-asset-grid">
                   {filterAvioAssets(assetLibrary, assetSearch, assetAltFilter).map((asset) => (
                     <article key={asset.id} className="avio-native-asset-card">
-                      <button type="button" className="avio-native-asset-select" onClick={() => selectAsset(asset)} title={'Use ' + asset.fileName}>
+                      <button
+                        type="button"
+                        className="avio-native-asset-select"
+                        onClick={() => selectAsset(asset)}
+                        title={(selectedNode?.type === 'Image' ? 'Replace selected image with ' : 'Insert ') + asset.fileName}
+                        aria-label={(selectedNode?.type === 'Image' ? 'Replace selected image with ' : 'Insert image ') + asset.fileName}
+                      >
                         <img src={asset.url} alt={asset.altText} loading="lazy" />
                         <span>{asset.fileName}</span>
+                        <small>{selectedNode?.type === 'Image' ? 'Replace selected image' : 'Insert image'}</small>
                       </button>
                       <p className="avio-native-asset-details">
                         {asset.width && asset.height ? asset.width + ' × ' + asset.height + ' px' : 'Dimensions unavailable'}
