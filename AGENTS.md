@@ -373,3 +373,11 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Show dimensions and file size where available without blocking selection when metadata is absent.
 - Reset the file input after upload selection so users can retry the same file.
 - Do not expose private storage URLs or bypass the existing authenticated asset API.
+
+
+## Website Studio drag-and-drop editing
+
+- Blocks and section templates can be dragged from the Studio panels onto compatible canvas nodes; existing nodes can be repositioned by dragging.
+- Preserve slot compatibility checks and the existing command/history path for all drops. Invalid targets must not mutate the document.
+- Keep click-to-add and section insertion controls as accessible alternatives to drag-and-drop.
+- Cover content-block drag insertion in Playwright; do not merge or deploy without scoped release approval.
