@@ -67,11 +67,12 @@ function readableStatus(value?: string): string {
 export function PortalDomainManager() {
   const { navigate, getSearchParam } = useRouter();
   const requestedSiteId = getSearchParam('siteId') || '';
+  const requestedClientId = getSearchParam('clientId') || '';
   const requestedDomainId = getSearchParam('domainId') || '';
   const requestedAction = getSearchParam('action') || '';
   const isAdminPortal = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin/');
   const [clients, setClients] = useState<ClientOption[]>([]);
-  const [selectedClientId, setSelectedClientId] = useState('');
+  const [selectedClientId, setSelectedClientId] = useState(requestedClientId);
   const [domains, setDomains] = useState<DomainRecord[]>([]);
   const [websites, setWebsites] = useState<WebsiteOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -168,7 +169,7 @@ export function PortalDomainManager() {
             setDomains([]);
             setWebsites([]);
           } else {
-            setSelectedClientId((current) => current || result.clients[0].id);
+            setSelectedClientId((current) => current || (result.clients.some((client) => client.id === requestedClientId) ? requestedClientId : result.clients[0].id));
           }
         } else {
           const result = await domainRequest<{ domains: DomainRecord[]; websites: WebsiteOption[] }>('/domains');
@@ -214,10 +215,17 @@ export function PortalDomainManager() {
       try {
         const result = await domainRequest<{ domains: DomainRecord[]; websites: WebsiteOption[] }>('/domains?clientId=' + encodeURIComponent(selectedClientId));
         if (!active) return;
-        setDomains(result.domains || []);
-        setWebsites(result.websites || []);
-        setSelectedDomainId(result.domains?.[0]?.id || '');
-        setConnectSiteId(result.websites?.[0]?.id || '');
+        const nextDomains = result.domains || [];
+        const nextWebsites = result.websites || [];
+        setDomains(nextDomains);
+        setWebsites(nextWebsites);
+        setSelectedDomainId(() => nextDomains.find((item) => item.id === requestedDomainId)?.id
+          || nextDomains.find((item) => item.siteId === requestedSiteId)?.id
+          || nextDomains[0]?.id
+          || '');
+        setConnectSiteId(() => nextWebsites.find((item) => item.id === requestedSiteId)?.id
+          || nextWebsites[0]?.id
+          || '');
       } catch (error) {
         if (active) setLoadError(error instanceof Error ? error.message : 'Unable to load this client’s domains.');
       } finally {
