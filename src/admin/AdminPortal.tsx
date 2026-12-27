@@ -14,6 +14,7 @@ const AdminSupport = lazy(() => import('./AdminSupport').then((module) => ({ def
 const AdminWebsites = lazy(() => import('./AdminWebsites').then((module) => ({ default: module.AdminWebsites })));
 const PortalDomainManager = lazy(() => import('../portal/views/PortalDomainManager').then((module) => ({ default: module.PortalDomainManager })));
 const PortalWebsiteStudioNativeBeta = lazy(() => import('../portal/views/PortalWebsiteStudioNativeBeta').then((module) => ({ default: module.PortalWebsiteStudioNativeBeta })));
+const PortalWebsiteEnquiries = lazy(() => import('../portal/views/PortalWebsiteEnquiries').then((module) => ({ default: module.PortalWebsiteEnquiries })));
 const AdminBilling = lazy(() => import('./AdminBilling').then((module) => ({ default: module.AdminBilling })));
 const AdminServicePricing = lazy(() => import('./AdminServicePricing').then((module) => ({ default: module.AdminServicePricing })));
 const AdminAffiliates = lazy(() => import('./AdminAffiliates').then((module) => ({ default: module.AdminAffiliates })));
@@ -301,6 +302,14 @@ export function AdminPortal() {
           <Suspense fallback={<PortalLoadingScreen fullScreen={false} label="Loading domain workspace..." />}>
             <PortalDomainManager />
           </Suspense>
+        </AdminLayout>
+      );
+    }
+
+    if (path === '/admin/website-inquiries') {
+      return (
+        <AdminLayout pageTitle="Website enquiries" pageSubtitle="Review messages submitted through client websites." activeTab="website-studio">
+          <PortalWebsiteEnquiries />
         </AdminLayout>
       );
     }
