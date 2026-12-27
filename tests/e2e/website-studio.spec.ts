@@ -404,10 +404,13 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('heading', { name: 'A stronger AVIO-native headline', exact: true }).click();
     await page.getByRole('button', { name: 'tablet' }).click();
     const fontSize = page.getByLabel('Font size');
-    await fontSize.fill('40px');
+    const fontSizeSlider = page.getByRole('slider', { name: 'Font size slider' });
+    await fontSizeSlider.fill('40');
+    await expect(fontSize).toHaveValue('40');
+    await fontSize.fill('40');
     await page.getByRole('button', { name: 'mobile' }).click();
-    await expect(fontSize).toHaveValue('40px');
-    await fontSize.fill('24px');
+    await expect(fontSize).toHaveValue('40');
+    await fontSize.fill('24');
     await page.getByRole('button', { name: 'Reset Font size to inherited' }).click();
     await expect(fontSize).toHaveValue('40px');
     await page.getByText('Advanced layout & styling', { exact: true }).click();
@@ -522,7 +525,11 @@ test('native inspector exposes editable properties for layout and content compon
 
   await addBlock('Section');
   await expect(page.getByLabel('Section background')).toBeVisible();
+  await expect(page.getByLabel('Section background color picker')).toBeVisible();
+  await page.getByRole('button', { name: 'Select Section background #2563EB' }).click();
+  await expect(page.getByLabel('Section background')).toHaveValue('#2563EB');
   await page.getByLabel('Section background').fill('#f7f8fa');
+  await expect(page.getByLabel('Section background color picker')).toHaveValue('#f7f8fa');
   await page.getByLabel('Content width').fill('1120px');
 
   await addBlock('Container');
@@ -530,8 +537,13 @@ test('native inspector exposes editable properties for layout and content compon
   await page.getByLabel('Maximum content width').fill('1080px');
 
   await addBlock('Spacer');
-  await expect(page.getByLabel('Spacer size (px)')).toHaveValue('32');
-  await page.getByLabel('Spacer size (px)').fill('48');
+  const spacerSize = page.getByLabel('Spacer size (px)');
+  const spacerSlider = page.getByRole('slider', { name: 'Spacer size (px) slider' });
+  await expect(spacerSize).toHaveValue('32');
+  await spacerSlider.fill('48');
+  await expect(spacerSize).toHaveValue('48');
+  await spacerSize.fill('64');
+  await expect(spacerSlider).toHaveValue('64');
 
   await addBlock('Divider');
   await expect(page.getByLabel('Divider thickness (px)')).toHaveValue('1');
