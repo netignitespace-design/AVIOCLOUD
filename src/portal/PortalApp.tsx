@@ -189,9 +189,9 @@ function PortalAppContent() {
     return (
       <PortalLayout
         activeTab="website"
-        pageTitle="My Website & Cloud Infrastructure"
+        pageTitle="Websites & Hosting"
         pageSubtitle="Verified specifications for your production web environments, SSL certificates, backup frequency, and hosting subscriptions."
-        breadcrumb="My Website"
+        breadcrumb="Websites"
       >
         <PortalWebsite />
       </PortalLayout>
