@@ -317,6 +317,12 @@
   font-weight: 600;
 }
 
+.avio-native-top-actions > .avio-native-theme-toggle {
+  width: 34px;
+  min-width: 34px;
+  padding: 0;
+}
+
 .avio-native-top-actions > .avio-native-preview-btn {
   padding: 0 12px;
   color: var(--avio-studio-text);
@@ -2327,21 +2333,6 @@
 }
 
 /* Customer website enquiry inbox */
-.avio-native-enquiry-toolbar{display:flex;justify-content:flex-end;padding:10px 18px 0}
-.avio-native-enquiry-toolbar>button,.avio-native-enquiry-panel header button{border:1px solid rgba(115,164,255,.28);background:rgba(23,39,64,.72);color:inherit;border-radius:10px;padding:9px 13px;font:inherit;cursor:pointer}
-.avio-native-enquiry-panel{margin:12px 18px 18px;padding:18px;border:1px solid rgba(115,164,255,.2);border-radius:16px;background:rgba(12,20,34,.94);color:inherit}
-.avio-native-enquiry-panel>header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
-.avio-native-enquiry-panel h2{margin:0 0 4px;font-size:18px}
-.avio-native-enquiry-panel header p,.avio-native-enquiry-panel>p{margin:0;opacity:.7;font-size:13px}
-.avio-native-enquiry-list{display:grid;gap:10px}
-.avio-native-enquiry-item{padding:14px;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(255,255,255,.025)}
-.avio-native-enquiry-item__top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:9px}
-.avio-native-enquiry-item__top>div{display:grid;gap:3px}
-.avio-native-enquiry-item__top span,.avio-native-enquiry-item footer{font-size:12px;opacity:.68}
-.avio-native-enquiry-item select{background:#111d30;color:inherit;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:7px}
-.avio-native-enquiry-item>p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font-size:14px;line-height:1.55}
-.avio-native-enquiry-item footer{display:flex;flex-wrap:wrap;gap:12px}
-@media(max-width:640px){.avio-native-enquiry-panel{margin:10px;padding:13px}.avio-native-enquiry-panel>header,.avio-native-enquiry-item__top{align-items:stretch;flex-direction:column}.avio-native-enquiry-item select{width:100%}}
 
 
 /* Clearer first-run and page-template starting points. */
