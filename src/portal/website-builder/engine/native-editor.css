@@ -53,6 +53,42 @@
   --avio-studio-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+html.light .avio-native-studio-host {
+  background-color: #f4f6fa;
+}
+
+html.light .avio-native-editor,
+html.light .avio-native-editor-setup {
+  --avio-studio-bg: #f4f6fa;
+  --avio-studio-surface: #ffffff;
+  --avio-studio-surface-glass: rgba(255, 255, 255, 0.94);
+  --avio-studio-panel: #ffffff;
+  --avio-studio-elevated: #f8fafc;
+  --avio-studio-hover: #eef2f7;
+  --avio-studio-input: #f8fafc;
+  --avio-studio-border: rgba(31, 48, 72, 0.12);
+  --avio-studio-border-strong: rgba(31, 48, 72, 0.22);
+  --avio-studio-text: #172438;
+  --avio-studio-text-secondary: #526984;
+  --avio-studio-text-muted: #718096;
+  --avio-studio-accent: #2563eb;
+  --avio-studio-accent-hover: #1d4ed8;
+  --avio-studio-accent-text: #1d4ed8;
+  --avio-studio-accent-soft: rgba(37, 99, 235, 0.09);
+  --avio-studio-accent-border: rgba(37, 99, 235, 0.24);
+  --avio-studio-accent-glow: rgba(37, 99, 235, 0.18);
+  --avio-studio-btn-text: #ffffff;
+}
+
+html.light .avio-native-editor {
+  color-scheme: light;
+}
+
+html.light .avio-native-canvas-scroll {
+  background-color: #eef2f7;
+  background-image: radial-gradient(ellipse 70% 45% at 50% 0%, rgba(37, 99, 235, 0.055), transparent 60%);
+}
+
 .avio-native-editor {
   flex: 1 1 auto;
   width: 100%;
