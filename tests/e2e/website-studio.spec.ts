@@ -423,7 +423,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(fontSize).toHaveValue('40px');
     await fontSize.fill('24px');
     await page.getByRole('button', { name: 'Reset Font size to inherited' }).click();
-    await expect(fontSize).toHaveValue('40');
+    await expect(fontSize).toHaveValue('40px');
     await page.getByText('Advanced layout & styling', { exact: true }).click();
     const mobileMinWidth = page.getByRole('textbox', { name: 'Minimum width' });
     await mobileMinWidth.fill('320px');
@@ -564,7 +564,7 @@ test('native inspector exposes editable properties for layout and content compon
   await expect(page.getByLabel('Progress value (%)')).toHaveValue('75');
   await page.getByLabel('Progress label').fill('Project completion');
   await page.getByLabel('Progress value (%)').fill('60');
-  await page.getByLabel('Progress colour').fill('#123456');
+  await page.getByRole('textbox', { name: 'Progress colour', exact: true }).fill('#123456');
 
   await addBlock('Video');
   await expect(page.getByLabel('YouTube or Vimeo embed URL')).toHaveValue('');
