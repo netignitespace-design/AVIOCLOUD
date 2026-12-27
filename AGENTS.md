@@ -348,3 +348,10 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - The webhook route requires the original Buffer captured by the Express JSON parser; never reconstruct signed webhook bytes with `JSON.stringify`.
 - Exact-head CI run #52159288585 passed TypeScript, regression, Playwright browser smoke and production build on commit `a83b9de051bd51261a911834681bd699dfb37217`.
 - Keep PR #129 draft/unmerged pending source review and a separate owner release decision. No production Paystack settings/secrets, payment transactions, database records/migrations, customer emails or deployment actions were changed. Backup/restore remains paused; the encrypted backup/restore job was skipped.
+
+
+## Paystack webhook signature downgrade guard — 27 December 2026
+
+- Treat a defined `Paystack-Signature` header as authoritative even when its value is empty. Reject an empty modern header; never treat it as permission to use deprecated legacy verification.
+- Preserve the exact raw request Buffer requirement. Legacy `X-Paystack-Signature` remains a compatibility path only when the modern header is genuinely absent.
+- Regression coverage must include an empty modern header paired with a valid legacy digest to prove downgrade is rejected.
