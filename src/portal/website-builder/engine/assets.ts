@@ -94,3 +94,25 @@ export function isAvioAssetInUse(
     Boolean(part && Object.values(part.nodes).some((node) => node.type === 'Image' && node.props.assetId === assetId)),
   );
 }
+
+
+export type AvioAssetAltFilter = 'all' | 'missing' | 'complete';
+
+/** Search media by filename or alt text and optionally triage accessibility metadata. */
+export function filterAvioAssets(
+  assets: readonly AvioAsset[],
+  search: string,
+  altFilter: AvioAssetAltFilter = 'all',
+): AvioAsset[] {
+  const query = search.trim().toLocaleLowerCase();
+  return assets.filter((asset) => {
+    const hasAlt = Boolean(asset.altText?.trim());
+    const matchesSearch = !query
+      || asset.fileName.toLocaleLowerCase().includes(query)
+      || asset.altText.toLocaleLowerCase().includes(query);
+    return matchesSearch && (
+      altFilter === 'all'
+      || (altFilter === 'missing' ? !hasAlt : hasAlt)
+    );
+  });
+}
