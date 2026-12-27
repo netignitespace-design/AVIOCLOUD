@@ -7,6 +7,7 @@ import type { AvioCommand } from './commands';
 import { getAvioComponent } from './registry';
 import { AvioSiteRenderer } from './AvioSiteRenderer';
 import { AvioPageRenderer } from './AvioPageRenderer';
+import { TemplateLivePreview } from './TemplateLivePreview';
 import { createAvioTemplateSubtree, getAvioTemplates, type AvioTemplateCategory } from './templates';
 import { AVIO_PAGE_LAYOUTS, AVIO_SITE_STARTERS } from './siteStarters';
 import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validateAvioSiteManifest } from './site';
@@ -1542,12 +1543,7 @@ export function AvioNativeEditor({
                       <div className="avio-native-page-layout-grid">
                         {AVIO_PAGE_LAYOUTS.filter((layout) => !templateSearch.trim() || (layout.name + ' ' + layout.description).toLowerCase().includes(templateSearch.trim().toLowerCase())).map((layout) => (
                           <article key={layout.id} className="avio-native-page-layout-card">
-                            <div className="avio-native-page-layout-preview" data-layout-id={layout.id} aria-hidden="true">
-                              <span className="avio-native-page-layout-preview__hero" />
-                              <span className="avio-native-page-layout-preview__line" />
-                              <span className="avio-native-page-layout-preview__line is-short" />
-                              <span className="avio-native-page-layout-preview__grid"><i /><i /><i /></span>
-                            </div>
+                            <TemplateLivePreview kind="page" templateId={layout.id} label={layout.name} />
                             <div className="avio-native-template-card__copy"><strong>{layout.name}</strong><p>{layout.description}</p><small>{layout.sections.length} editable sections</small></div>
                             <button type="button" disabled={saving || Boolean(globalPartEditingKind)} onClick={() => applyPageLayout(layout.id)}>Import full page</button>
                           </article>
@@ -1566,7 +1562,7 @@ export function AvioNativeEditor({
                     </div>
                     {AVIO_SITE_STARTERS.filter((starter) => !templateSearch.trim() || (starter.name + ' ' + starter.description).toLowerCase().includes(templateSearch.trim().toLowerCase())).map((starter) => (
                       <article key={starter.id} className="avio-native-site-starter-card">
-                        <div className="avio-native-site-starter-preview" aria-hidden="true"><span /><span /><span /><span /></div>
+                        <TemplateLivePreview kind="website" templateId={starter.id} label={starter.name} />
                         <div className="avio-native-template-card__copy"><strong>{starter.name}</strong><p>{starter.description}</p><small>Complete editable website</small></div>
                         <button type="button" disabled={!siteManifestEnabled || !onApplySiteStarter || saving || externalDirty} title={!onApplySiteStarter ? 'Site starter actions are unavailable.' : saving ? 'Wait for the current save to finish.' : externalDirty ? 'Save your current changes before applying a site starter.' : undefined} onClick={() => void onApplySiteStarter?.(starter.id)}>Build website</button>
                       </article>
@@ -1586,12 +1582,7 @@ export function AvioNativeEditor({
                     <div className="avio-native-template-list">
                       {getAvioTemplates(startMode === 'sections' ? 'section' : templateCategory).filter((template) => !templateSearch.trim() || (template.name + ' ' + template.description).toLowerCase().includes(templateSearch.trim().toLowerCase())).map((template) => (
                         <article key={template.id} className="avio-native-template-card" draggable={template.category === 'section'} onDragStart={template.category === 'section' ? (event) => { const dragType = 'template:' + template.id; setDraggingComponentType(dragType); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', dragType); } : undefined} onDragEnd={() => setDraggingComponentType(null)}>
-                          <div className={`avio-native-template-preview avio-native-template-preview--${template.category}`} data-template-id={template.id} aria-hidden="true">
-                            <span className="avio-native-template-preview__bar" />
-                            <span className="avio-native-template-preview__line" />
-                            <span className="avio-native-template-preview__line avio-native-template-preview__line--short" />
-                            <span className="avio-native-template-preview__block" />
-                          </div>
+                          <TemplateLivePreview kind={template.category} templateId={template.id} label={template.name} />
                           <div className="avio-native-template-card__copy"><strong>{template.name}</strong><p>{template.description}</p><small>{template.category === 'section' ? 'Drag or click to add' : 'Shared site-wide part'}</small></div>
                           <button type="button" onClick={() => addTemplate(template.id)}>{template.category === 'section' ? 'Add section' : 'Use template'}</button>
                         </article>
