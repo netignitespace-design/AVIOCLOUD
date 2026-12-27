@@ -3366,3 +3366,17 @@ The owner approved replacing the crowded multi-panel builder experience with a s
 **Current validation:** PR #127 source commit `f1ed75b92c4202d9d23190872b2223f60bada5f7` passed CI run [#52151877552](https://github.com/netignitespace-design/AVIOCLOUD/actions/runs/52151877552): TypeScript validation, regression tests, the full Playwright browser suite, and the production build all passed. The browser suite covers canvas-first editing, section insertion, contextual inspector behaviour, global parts, mobile layout, and multi-site switching. The multi-site release blocker was traced to the website selector being hidden by the redesign CSS; the selector is visible again and client website selection is scoped to the active client's account. The native-editor save/delete browser test also passed on this run.
 
 **Release boundary:** the owner has explicitly approved merging and deploying PR #127 to `https://aviocloud.space` once release gates pass. This approval is scoped to this Website Studio release only. No database migration/schema change, production data mutation, provider/DNS change, payment action, customer email action, secret change, or Vercel project-setting change is part of this work. The encrypted backup/restore drill remains skipped under the existing paused-backup instruction.
+
+
+### Website Studio workspace simplification and theme switcher — 27 December 2026
+
+**Implementation branch:** `feat/website-studio-clean-toolbar-theme-switcher-2026-12-27`  
+**Base:** `eb6d45e53c807c2186f46f6fe2b477b5463e0910` (PR #127 production release)
+
+Owner-approved follow-up to the canvas-first Studio release:
+- Remove the top Client/Website selector and New website bar from the builder, including loading, archived and active workspace states. Multi-site selection and website creation remain in the My Websites inventory before entering Studio.
+- Remove the Website enquiries toolbar and inline enquiry panel from the builder. Move enquiry review and status management into a dedicated Website enquiries workspace, linked from each website card in My Websites and from the admin website-management navigation.
+- Add the existing account-level light/dark theme toggle to the persistent Studio toolbar. Light mode now changes the Studio chrome, panels, controls and canvas desk while preserving the website canvas preview's own design/background.
+- Add Playwright coverage for the simplified builder chrome, theme persistence and light/dark editor color-scheme changes. Update the My Websites deep-link test to assert that Studio receives the selected site without exposing a second selector.
+
+This is code-only UI work. No database/schema/data, DNS, provider, payment, customer-email, secret or Vercel setting changes are included. Exact-head CI run [#52155087838](https://github.com/netignitespace-design/AVIOCLOUD/actions/runs/52155087838) passed TypeScript validation, the full regression suite, Playwright browser smoke tests and the production build on source commit `c86cdbcd6f2a726f8a34f05905b72acee04d4135`. Vercel preview `dpl_FiDoBTdzB8QBav9qRUd4x75yqAqq` is READY at https://aviocloud-iirevuslt-netignitespace-designs-projects.vercel.app; non-custom preview URLs are SSO-protected by the existing project policy. Production release requires a separate explicit owner instruction.

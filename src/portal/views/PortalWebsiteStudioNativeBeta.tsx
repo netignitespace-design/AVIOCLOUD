@@ -34,20 +34,6 @@ type PageRecord = {
   revision: number;
   draft_data: unknown;
 };
-type WebsiteEnquiryRecord = {
-  id: string;
-  contact_name: string;
-  email: string;
-  phone?: string | null;
-  subject: string;
-  message: string;
-  form_data?: Record<string, string>;
-  source_path?: string | null;
-  status: 'new' | 'read' | 'replied' | 'archived' | 'spam';
-  created_at: string;
-};
-
-
 const EMPTY_LEGACY_PAGE = { root: { props: {} }, content: [] };
 
 function makeId() {
@@ -168,14 +154,9 @@ export function PortalWebsiteStudioNativeBeta() {
   const [manifest, setManifest] = React.useState<AvioSiteManifest | null>(null);
   const [manifestBaseline, setManifestBaseline] = React.useState<string>('');
   const [assets, setAssets] = React.useState<AvioAsset[]>([]);
-  const [showEnquiries, setShowEnquiries] = React.useState(false);
-  const [enquiries, setEnquiries] = React.useState<WebsiteEnquiryRecord[]>([]);
-  const [enquiriesLoading, setEnquiriesLoading] = React.useState(false);
-  const [enquiriesError, setEnquiriesError] = React.useState('');
   const [hasChanges, setHasChanges] = React.useState(false);
   const dirtyRef = React.useRef(false);
   const savingRef = React.useRef(false);
-  const enquiriesSiteIdRef = React.useRef('');
   const workspaceLoadIdRef = React.useRef(0);
   const [errorMessage, setErrorMessage] = React.useState('');
   const [saveMessage, setSaveMessage] = React.useState('Loading native editor');
@@ -196,11 +177,6 @@ export function PortalWebsiteStudioNativeBeta() {
   const loadSiteWorkspace = React.useCallback(async (selectedSite: SiteRecord) => {
     const loadId = ++workspaceLoadIdRef.current;
     setLoading(true);
-    enquiriesSiteIdRef.current = selectedSite.id;
-    setShowEnquiries(false);
-    setEnquiries([]);
-    setEnquiriesError('');
-    setEnquiriesLoading(false);
     // Clear the previous site's editor state before changing the visible site context.
     // This prevents old page content from appearing under the newly selected website.
     setPages([]);
@@ -276,10 +252,6 @@ export function PortalWebsiteStudioNativeBeta() {
         if (isAdmin && targetClientId) setSelectedClientId(targetClientId);
         if (requestedNewWebsite) {
           workspaceLoadIdRef.current += 1;
-          enquiriesSiteIdRef.current = '';
-          setShowEnquiries(false);
-          setEnquiries([]);
-          setEnquiriesError('');
           setSite(null);
           setSelectedSiteId('');
           setPages([]);
@@ -368,10 +340,6 @@ export function PortalWebsiteStudioNativeBeta() {
     const matchingSites = allSites.filter((item) => item.client_id === clientId);
     if (!matchingSites.length) {
       workspaceLoadIdRef.current += 1;
-      enquiriesSiteIdRef.current = '';
-      setShowEnquiries(false);
-      setEnquiries([]);
-      setEnquiriesError('');
       setSite(null);
       setPage(null);
       setDocument(null);
@@ -918,36 +886,6 @@ export function PortalWebsiteStudioNativeBeta() {
     }
   };
 
-  const loadEnquiries = React.useCallback(async () => {
-    if (!site) return;
-    setEnquiriesLoading(true);
-    setEnquiriesError('');
-    try {
-      const result = await websiteBuilderRequest<{ enquiries: WebsiteEnquiryRecord[] }>(
-        '/website-builder/sites/' + site.id + '/enquiries?limit=100',
-      );
-      if (enquiriesSiteIdRef.current === site.id) setEnquiries(result.enquiries || []);
-    } catch (error) {
-      if (enquiriesSiteIdRef.current === site.id) {
-        setEnquiriesError(error instanceof Error ? error.message : 'Unable to load website enquiries.');
-      }
-    } finally {
-      if (enquiriesSiteIdRef.current === site.id) setEnquiriesLoading(false);
-    }
-  }, [site]);
-
-  const updateEnquiryStatus = async (enquiryId: string, status: WebsiteEnquiryRecord['status']) => {
-    try {
-      const result = await websiteBuilderRequest<{ enquiry: { id: string; status: WebsiteEnquiryRecord['status'] } }>(
-        '/website-builder/enquiries/' + enquiryId + '/status',
-        { method: 'PATCH', body: JSON.stringify({ status }) },
-      );
-      setEnquiries((current) => current.map((item) => item.id === enquiryId ? { ...item, status: result.enquiry.status } : item));
-    } catch (error) {
-      setEnquiriesError(error instanceof Error ? error.message : 'Unable to update this enquiry.');
-    }
-  };
-
   const handleDirtyChange = React.useCallback((dirty: boolean) => {
     dirtyRef.current = dirty;
     setHasChanges(dirty);
@@ -961,22 +899,7 @@ export function PortalWebsiteStudioNativeBeta() {
     if (!site) return <PortalLoadingScreen />;
     return (
       <div className={isAdmin ? 'avio-native-admin-workspace avio-native-studio-host' : 'avio-native-studio-host'}>
-        <div className="avio-native-admin-sitebar" aria-label="Website selector">
-          {isAdmin && <span className="avio-native-admin-badge">Admin Studio</span>}
-          {isAdmin && <label>Client
-            <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
-              {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
-            </select>
-          </label>}
-          <label>Website
-            <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
-              {allSites.filter((item) => item.client_id === activeClientId).map((item) => (
-                <option key={item.id} value={item.id}>{item.status === 'archived' ? item.name + ' (Archived)' : item.name}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <section className="avio-native-editor-setup avio-native-studio-host" aria-live="polite">
+          <section className="avio-native-editor-setup avio-native-studio-host" aria-live="polite">
           <div className="avio-native-editor-setup__content">
             <div className="avio-native-editor-setup__icon">A</div>
             <h1>Switching websites</h1>
@@ -991,23 +914,7 @@ export function PortalWebsiteStudioNativeBeta() {
     const archivedDate = site.archived_at ? new Date(site.archived_at).toLocaleString() : null;
     return (
       <div className={isAdmin ? 'avio-native-admin-workspace avio-native-studio-host' : 'avio-native-studio-host'}>
-        <div className="avio-native-admin-sitebar" aria-label="Website selector">
-          {isAdmin && <span className="avio-native-admin-badge">Admin Studio</span>}
-          {isAdmin && <label>Client
-            <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
-              {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
-            </select>
-          </label>}
-          <label>Website
-            <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
-              {allSites.filter((item) => item.client_id === selectedClientId).map((item) => (
-                <option key={item.id} value={item.id}>{item.status === 'archived' ? item.name + ' (Archived)' : item.name}</option>
-              ))}
-            </select>
-          </label>
-          <button type="button" onClick={() => { workspaceLoadIdRef.current += 1; enquiriesSiteIdRef.current = ''; setShowEnquiries(false); setEnquiries([]); setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected account'); }} disabled={saving}>＋ New website</button>
-        </div>
-        <section className="avio-native-editor-setup avio-native-studio-host">
+          <section className="avio-native-editor-setup avio-native-studio-host">
           <div className="avio-native-editor-setup__header">
             <button type="button" onClick={() => navigate(exitDestination)} aria-label="Exit Website Studio">← Exit Studio</button>
             <div><strong>AVIO Website Studio</strong><span>Archived Website</span></div>
@@ -1062,58 +969,6 @@ export function PortalWebsiteStudioNativeBeta() {
 
   return (
     <div className={isAdmin ? 'avio-native-admin-workspace avio-native-studio-host' : 'avio-native-studio-host'}>
-      <div className="avio-native-admin-sitebar" aria-label="Website selector">
-        {isAdmin && <span className="avio-native-admin-badge">Admin Studio</span>}
-        {isAdmin && <label>Client
-          <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
-            {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
-          </select>
-        </label>}
-        <label>Website
-          <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
-            {allSites.filter((item) => item.client_id === selectedClientId).map((item) => (
-              <option key={item.id} value={item.id}>{item.status === 'archived' ? item.name + ' (Archived)' : item.name}</option>
-            ))}
-          </select>
-        </label>
-        <button type="button" onClick={() => { setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected account'); }} disabled={saving || hasChanges || dirtyRef.current}>＋ New website</button>
-      </div>
-      <div className="avio-native-enquiry-toolbar">
-        <button type="button" onClick={() => {
-          const next = !showEnquiries;
-          setShowEnquiries(next);
-          if (next) void loadEnquiries();
-        }}>
-          {showEnquiries ? 'Close enquiries' : 'Website enquiries'}
-          {enquiries.length > 0 ? ' (' + enquiries.length + ')' : ''}
-        </button>
-      </div>
-      {showEnquiries && (
-        <section className="avio-native-enquiry-panel" aria-label="Website enquiries">
-          <header>
-            <div><h2>Website enquiries</h2><p>Messages submitted through this website’s verified domain.</p></div>
-            <button type="button" onClick={() => void loadEnquiries()} disabled={enquiriesLoading}>{enquiriesLoading ? 'Refreshing…' : 'Refresh'}</button>
-          </header>
-          {enquiriesError && <p role="alert">{enquiriesError}</p>}
-          {enquiriesLoading && enquiries.length === 0 && <p>Loading enquiries…</p>}
-          {!enquiriesLoading && enquiries.length === 0 && !enquiriesError && <p>No customer enquiries have been received yet.</p>}
-          <div className="avio-native-enquiry-list">
-            {enquiries.map((item) => (
-              <article key={item.id} className="avio-native-enquiry-item">
-                <div className="avio-native-enquiry-item__top">
-                  <div><strong>{item.contact_name}</strong><span>{item.email}{item.phone ? ' · ' + item.phone : ''}</span></div>
-                  <select aria-label={'Status for ' + item.contact_name} value={item.status} onChange={(event) => void updateEnquiryStatus(item.id, event.target.value as WebsiteEnquiryRecord['status'])}>
-                    {['new', 'read', 'replied', 'archived', 'spam'].map((status) => <option key={status} value={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</option>)}
-                  </select>
-                </div>
-                <strong>{item.subject}</strong>
-                <p>{item.message}</p>
-                <footer><span>{new Date(item.created_at).toLocaleString()}</span>{item.source_path && <span>Source: {item.source_path}</span>}</footer>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
       <AvioNativeEditor
       key={page.id + ':' + page.title + ':' + page.slug}
       initialDocument={document}

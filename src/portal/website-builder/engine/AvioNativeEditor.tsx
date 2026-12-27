@@ -22,6 +22,7 @@ import {
   type AvioDraftRecoveryEvaluation,
   type AvioLocalDraftSnapshot,
 } from './draftRecovery';
+import { ThemeToggle } from '../../../components/ThemeToggle';
 import './native-editor.css';
 
 type NativePanel = 'add' | 'layers' | 'pages' | 'history' | 'site' | 'templates' | 'assets' | 'design' | 'settings';
@@ -1323,6 +1324,7 @@ export function AvioNativeEditor({
           </div>
         </div>
         <div className="avio-native-top-actions">
+          <ThemeToggle variant="portal" className="avio-native-theme-toggle" />
           <button type="button" className="avio-native-more-trigger" onClick={() => { setMoreMenuOpen((open) => !open); setPanelOpen(false); setInspectorOpen(false); }} aria-expanded={moreMenuOpen}>More</button>
           <button type="button" onClick={undo} disabled={!currentHistory.undoStack.length} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
           <button type="button" onClick={redo} disabled={!currentHistory.redoStack.length} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>

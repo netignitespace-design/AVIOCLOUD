@@ -53,6 +53,42 @@
   --avio-studio-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+html.light .avio-native-studio-host {
+  background-color: #f4f6fa;
+}
+
+html.light .avio-native-editor,
+html.light .avio-native-editor-setup {
+  --avio-studio-bg: #f4f6fa;
+  --avio-studio-surface: #ffffff;
+  --avio-studio-surface-glass: rgba(255, 255, 255, 0.94);
+  --avio-studio-panel: #ffffff;
+  --avio-studio-elevated: #f8fafc;
+  --avio-studio-hover: #eef2f7;
+  --avio-studio-input: #f8fafc;
+  --avio-studio-border: rgba(31, 48, 72, 0.12);
+  --avio-studio-border-strong: rgba(31, 48, 72, 0.22);
+  --avio-studio-text: #172438;
+  --avio-studio-text-secondary: #526984;
+  --avio-studio-text-muted: #718096;
+  --avio-studio-accent: #2563eb;
+  --avio-studio-accent-hover: #1d4ed8;
+  --avio-studio-accent-text: #1d4ed8;
+  --avio-studio-accent-soft: rgba(37, 99, 235, 0.09);
+  --avio-studio-accent-border: rgba(37, 99, 235, 0.24);
+  --avio-studio-accent-glow: rgba(37, 99, 235, 0.18);
+  --avio-studio-btn-text: #ffffff;
+}
+
+html.light .avio-native-editor {
+  color-scheme: light;
+}
+
+html.light .avio-native-canvas-scroll {
+  background-color: #eef2f7;
+  background-image: radial-gradient(ellipse 70% 45% at 50% 0%, rgba(37, 99, 235, 0.055), transparent 60%);
+}
+
 .avio-native-editor {
   flex: 1 1 auto;
   width: 100%;
@@ -315,6 +351,12 @@
 .avio-native-save-state.is-error {
   color: #fb7185;
   font-weight: 600;
+}
+
+.avio-native-top-actions > .avio-native-theme-toggle {
+  width: 34px;
+  min-width: 34px;
+  padding: 0;
 }
 
 .avio-native-top-actions > .avio-native-preview-btn {
@@ -2327,21 +2369,6 @@
 }
 
 /* Customer website enquiry inbox */
-.avio-native-enquiry-toolbar{display:flex;justify-content:flex-end;padding:10px 18px 0}
-.avio-native-enquiry-toolbar>button,.avio-native-enquiry-panel header button{border:1px solid rgba(115,164,255,.28);background:rgba(23,39,64,.72);color:inherit;border-radius:10px;padding:9px 13px;font:inherit;cursor:pointer}
-.avio-native-enquiry-panel{margin:12px 18px 18px;padding:18px;border:1px solid rgba(115,164,255,.2);border-radius:16px;background:rgba(12,20,34,.94);color:inherit}
-.avio-native-enquiry-panel>header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
-.avio-native-enquiry-panel h2{margin:0 0 4px;font-size:18px}
-.avio-native-enquiry-panel header p,.avio-native-enquiry-panel>p{margin:0;opacity:.7;font-size:13px}
-.avio-native-enquiry-list{display:grid;gap:10px}
-.avio-native-enquiry-item{padding:14px;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(255,255,255,.025)}
-.avio-native-enquiry-item__top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:9px}
-.avio-native-enquiry-item__top>div{display:grid;gap:3px}
-.avio-native-enquiry-item__top span,.avio-native-enquiry-item footer{font-size:12px;opacity:.68}
-.avio-native-enquiry-item select{background:#111d30;color:inherit;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:7px}
-.avio-native-enquiry-item>p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font-size:14px;line-height:1.55}
-.avio-native-enquiry-item footer{display:flex;flex-wrap:wrap;gap:12px}
-@media(max-width:640px){.avio-native-enquiry-panel{margin:10px;padding:13px}.avio-native-enquiry-panel>header,.avio-native-enquiry-item__top{align-items:stretch;flex-direction:column}.avio-native-enquiry-item select{width:100%}}
 
 
 /* Clearer first-run and page-template starting points. */
@@ -2720,7 +2747,7 @@
 .avio-native-inspector.is-open{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0) scale(1);}
 .avio-native-main{flex:1 1 auto;width:100%;}
 .avio-native-canvas-scroll{padding:24px 20px 56px;}
-/* Keep the website selector available: multi-site clients need to switch context. */
+/* Keep the editor toolbar focused; site switching stays in My Websites. */
 .avio-native-more-trigger{min-height:32px;padding:0 11px;border:1px solid var(--avio-studio-border);border-radius:8px;background:var(--avio-studio-panel);color:var(--avio-studio-text-secondary);font-size:12px;font-weight:650;}
 .avio-native-more-menu{position:absolute;z-index:90;top:62px;right:16px;display:grid;min-width:190px;padding:6px;border:1px solid var(--avio-studio-border-strong);border-radius:12px;background:var(--avio-studio-panel);box-shadow:0 18px 48px rgba(0,0,0,.42);}
 .avio-native-more-menu button{padding:9px 11px;border:0;border-radius:7px;background:transparent;color:var(--avio-studio-text);text-align:left;font:inherit;cursor:pointer;}
@@ -2754,3 +2781,33 @@
 .avio-native-left-panel.is-open .avio-native-panel-content{transform:none!important;pointer-events:auto!important;}
 
 @media(max-width:640px){.avio-native-more-menu{top:98px;right:8px;}.avio-native-left-panel.is-open{width:min(360px,calc(100vw - 16px));left:8px;right:8px;}}
+
+html.light .avio-immersive-portal {
+  background-color: #f4f6fa;
+}
+
+html.light .avio-native-rail {
+  background: #ffffff;
+}
+
+html.light .avio-native-section-picker {
+  background: #ffffff;
+  color: #172438;
+  border-color: rgba(31, 48, 72, 0.16);
+}
+
+html.light .avio-native-section-picker > header span {
+  color: #1d4ed8;
+}
+
+html.light .avio-native-section-picker > header > button {
+  background: #f8fafc;
+  color: #172438;
+  border-color: rgba(31, 48, 72, 0.16);
+}
+
+html.light .avio-native-section-template-grid > button {
+  background: #f8fafc;
+  color: #172438;
+  border-color: rgba(31, 48, 72, 0.14);
+}

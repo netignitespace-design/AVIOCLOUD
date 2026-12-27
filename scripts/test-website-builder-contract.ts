@@ -5,6 +5,7 @@ import { hasValidAvioImageSignature } from '../src/portal/website-builder/engine
 const read = (path: string) => readFileSync(path, 'utf8');
 const routes = read('server/websiteBuilderRoutes.ts');
 const nativeStudio = read('src/portal/views/PortalWebsiteStudioNativeBeta.tsx');
+const websiteEnquiries = read('src/portal/views/PortalWebsiteEnquiries.tsx');
 const enquiryMigration = read('supabase/migrations/20261223074632_website_enquiries.sql');
 const enquiryService = read('server/websiteEnquiryService.ts');
 const appServer = read('server/app.ts');
@@ -44,9 +45,9 @@ assert.ok(enquiryService.includes('normalized.honeypot'));
 assert.ok(appServer.includes("app.post('/api/website-builder/enquiries', contactLimiter"));
 assert.ok(routes.includes("router.get('/website-builder/sites/:siteId/enquiries'"));
 assert.ok(routes.includes("router.patch('/website-builder/enquiries/:enquiryId/status'"));
-assert.ok(nativeStudio.includes('Website enquiries'));
-assert.ok(nativeStudio.includes("'/website-builder/sites/' + site.id + '/enquiries?limit=100'"));
-assert.ok(nativeStudio.includes("'/website-builder/enquiries/' + enquiryId + '/status'"));
+assert.ok(!nativeStudio.includes('avio-native-enquiry-toolbar') && !nativeStudio.includes('avio-native-enquiry-panel'), 'Website enquiries must stay outside the editing workspace.');
+assert.ok(websiteEnquiries.includes("'/website-builder/sites/' + encodeURIComponent(selectedSiteId) + '/enquiries?limit=100'"));
+assert.ok(websiteEnquiries.includes("'/website-builder/enquiries/' + encodeURIComponent(enquiryId) + '/status'"));
 assert.ok(appServer.includes("'/api/website-builder/enquiries'"));
 
 for (const table of ['website_sites', 'website_pages', 'website_page_revisions', 'website_assets']) {
@@ -98,7 +99,7 @@ assert.ok(nativeStudio.includes('importLegacyWebsitePage'));
 assert.ok(nativeStudio.includes("websiteBuilderRequest<{ clients: AdminClientOption[] }>('/admin/clients')"));
 assert.ok(nativeStudio.includes('clientId: selectedClientId'));
 assert.ok(nativeStudio.includes('selectClient'));
-assert.ok(nativeStudio.includes('selectSite'));
+assert.ok(!nativeStudio.includes('aria-label="Website selector"'), 'Studio must not expose a second website selector; select the site in My Websites before entering the builder.');
 assert.ok(nativeStudio.includes('AvioNativeEditor'));
 assert.ok(nativeStudio.includes('path.startsWith(\'/admin/\')'), 'Studio must enforce route-scoped dual-role admin access.');
 assert.ok(routes.includes('requestedPortalRole') && routes.includes("req.clientUser.role !== 'admin'"), 'Server routes must enforce X-Portal-Role and client role scoping.');
@@ -300,23 +301,25 @@ assert.equal((nativeEditor.match(/className="avio-native-page-create"/g) || []).
 assert.ok(nativeCss.includes('.avio-native-start-mode-tabs') && nativeCss.includes('grid-template-columns: 76px'),
   'Guided start modes and the wider labelled rail must have matching responsive styles.');
 
-// Multi-website account contract: a single client account may own multiple independent sites.
-assert.ok((nativeStudio.match(/aria-label="Website selector"/g) || []).length >= 2,
-  'Active and archived Studio states must both expose the account website selector.');
-assert.ok(nativeStudio.includes("allSites.filter((item) => item.client_id === selectedClientId)"),
-  'Website switching must be scoped to the selected client account, never a cross-client site list.');
-assert.ok(nativeStudio.includes("const existingForAccount = isAdmin ? allSites.filter((item) => item.client_id === selectedClientId) : allSites;"),
-  'New website naming must count only the selected admin client’s sites or the authenticated client’s accessible sites.');
-assert.ok(nativeStudio.includes("setSelectedClientId(created.site.client_id);"),
-  'Creating the first website must establish the client account context for subsequent site switching.');
-assert.ok(nativeStudio.includes("enquiriesSiteIdRef.current = selectedSite.id;"),
-  'Switching websites must reset the enquiry panel to the newly selected site.');
+// Multi-website account contract: site selection and creation happen before entering Studio.
+assert.ok(!nativeStudio.includes('aria-label="Website selector"') && !nativeStudio.includes('＋ New website'),
+  'Studio must not duplicate the My Websites site selector or website-creation action.');
+assert.ok(clientWebsiteWorkspace.includes("'/portal/website/studio?siteId='"),
+  'Each website in My Websites must enter Studio with its own site ID.');
+assert.ok(clientWebsiteWorkspace.includes("'/portal/website/inquiries?siteId='"),
+  'Each website in My Websites must expose its own enquiry inbox.');
+assert.ok(adminWebsites.includes("'/admin/website-inquiries'"),
+  'Admin website management must expose a separate enquiry inbox.');
+assert.ok(adminLayout.includes("label: 'Website enquiries'") && adminLayout.includes("path: '/admin/website-inquiries'"),
+  'Admin navigation must provide a dedicated Website enquiries entry.');
+assert.ok(portalApp.includes("path === '/portal/website/inquiries'") && adminPortal.includes("path === '/admin/website-inquiries'"),
+  'Client and admin portals must route to the separate Website enquiries workspace.');
+assert.ok(clientWebsiteWorkspace.includes("navigate('/portal/website/studio?new=1')"),
+  'New website creation must start from My Websites rather than inside the editing workspace.');
 assert.ok(nativeStudio.includes('const loadId = ++workspaceLoadIdRef.current;') && nativeStudio.includes('if (workspaceLoadIdRef.current !== loadId) return;'),
   'Late page/asset loads from a previously selected website must not replace the current workspace.');
 assert.ok(nativeStudio.includes('if (workspaceLoadIdRef.current === loadId) throw error;'),
   'Failures from stale website workspace requests must not surface as errors for the newly selected site.');
-assert.ok(nativeStudio.includes("if (enquiriesSiteIdRef.current === site.id) setEnquiries(result.enquiries || []);"),
-  'A delayed enquiry response from the previous site must not overwrite the selected site’s enquiry list.');
 assert.ok(nativeStudio.includes('if (dirtyRef.current || saving || savingRef.current)'),
   'Client and website switching must synchronously block while the current page is dirty or saving.');
 assert.ok(portalLayout.includes("label: 'Websites'") && portalLayout.includes("path: '/portal/website'"),

@@ -8,6 +8,7 @@ import {
   CalendarClock,
   Tags,
   Layers,
+  Inbox,
 } from 'lucide-react';
 import { ClientRecord, ClientManagementService, ServicePackage } from '../portal/types';
 import { RecordFollowupsPanel } from './components/RecordFollowupsPanel';
@@ -348,6 +349,14 @@ export function AdminWebsites() {
             onClick={() => navigate('/admin/website-studio')}
           >
             Website Studio
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
+            leftIcon={<Inbox className="w-3.5 h-3.5" />}
+            onClick={() => navigate('/admin/website-inquiries')}
+          >
+            Website enquiries
           </Button>
           <Button
             variant="secondary"

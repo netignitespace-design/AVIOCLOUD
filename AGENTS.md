@@ -325,3 +325,18 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Current live Vercel deployment is commit `95fd1e538dcf03ea9b9283e9de84b7f698c6c531`; main is `0d5ba9e1a9fdcfb50b05fda4c0e19dd92f236924`; PR #88 is 51 commits ahead of main. The owner’s live tests exercise the currently deployed commit, not PR #88.
 - Supabase advisor review: no critical findings; leaked-password protection is disabled and must be enabled in Dashboard before final launch. Four authenticated SECURITY DEFINER functions were reviewed as intentional auth-scoped helpers; 23 multiple-permissive-policy notices are expected admin/self-service OR policies; Website Builder core has six unindexed FK notices addressed by the pending extension migration.
 - Owner has authorized the production release sequence conditionally: wait for the owner’s production test results, then apply the two targeted migrations, verify them, rerun CI, merge PR #88 and manually deploy to Vercel. Do not execute those writes or deploy until the owner confirms the production tests are satisfactory. Never expose secrets or run live customer payments/emails as tests.
+
+
+## Latest source-only work — Website Studio workspace simplification (27 December 2026)
+
+- Branch `feat/website-studio-clean-toolbar-theme-switcher-2026-12-27` removes the Client/Website/New website bar and Website enquiries toolbar/panel from Website Studio. Site selection and creation remain in My Websites before entering the editor.
+- The existing ThemeContext/ThemeToggle is exposed in the Studio toolbar. Light-mode tokens and canvas-desk styling are scoped to the editor; the website canvas itself continues to represent the website's own design.
+- Playwright coverage is updated for removed controls, theme switching/persistence and the My Websites selected-site deep link.
+- This is source-only UI work. Do not deploy to production without a new explicit owner instruction. No schema, data, provider, DNS, payment, email, secret or Vercel setting changes are in scope.
+
+
+## Validation update — Website Studio workspace simplification (27 December 2026)
+
+- Exact-head CI run #52155087838 passed TypeScript, regression, Playwright browser smoke and production build on `c86cdbcd6f2a726f8a34f05905b72acee04d4135`.
+- Vercel preview `dpl_FiDoBTdzB8QBav9qRUd4x75yqAqq` for commit `531bfc0e758d434381704f2673a20cb5f98cd5e8` is READY at https://aviocloud-iirevuslt-netignitespace-designs-projects.vercel.app. Existing Vercel SSO protection applies to this non-custom preview hostname.
+- The preview is not production. No production deployment, schema/data, DNS, provider, payment, customer email, secret or project-setting change was made.

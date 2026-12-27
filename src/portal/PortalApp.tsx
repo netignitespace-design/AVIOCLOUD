@@ -10,6 +10,7 @@ const PortalProjects = lazy(() => import('./views/PortalProjects').then((module)
 const PortalSupport = lazy(() => import('./views/PortalSupport').then((module) => ({ default: module.PortalSupport })));
 const PortalServices = lazy(() => import('./views/PortalServices').then((module) => ({ default: module.PortalServices })));
 const PortalWebsite = lazy(() => import('./views/PortalWebsite').then((module) => ({ default: module.PortalWebsite })));
+const PortalWebsiteEnquiries = lazy(() => import('./views/PortalWebsiteEnquiries').then((module) => ({ default: module.PortalWebsiteEnquiries })));
 const PortalWebsiteServices = lazy(() => import('./views/PortalWebsiteServices').then((module) => ({ default: module.PortalWebsiteServices })));
 const PortalDomainManager = lazy(() => import('./views/PortalDomainManager').then((module) => ({ default: module.PortalDomainManager })));
 const PortalWebsitePlatformBeta = lazy(() => import('./views/PortalWebsitePlatformBeta').then((module) => ({ default: module.PortalWebsitePlatformBeta })));
@@ -182,6 +183,14 @@ function PortalAppContent() {
         immersive
       >
         <PortalWebsiteStudioNativeBeta />
+      </PortalLayout>
+    );
+  }
+
+  if (path === '/portal/website/inquiries') {
+    return (
+      <PortalLayout pageTitle="Website enquiries" pageSubtitle="Review and manage messages submitted through your websites." activeTab="website">
+        <PortalWebsiteEnquiries />
       </PortalLayout>
     );
   }
