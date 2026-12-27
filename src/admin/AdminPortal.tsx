@@ -308,7 +308,7 @@ export function AdminPortal() {
 
     if (path === '/admin/website-inquiries') {
       return (
-        <AdminLayout pageTitle="Website enquiries" pageSubtitle="Review messages submitted through client websites." activeTab="website-studio">
+        <AdminLayout pageTitle="Website enquiries" pageSubtitle="Review messages submitted through client websites." activeTab="website-inquiries">
           <PortalWebsiteEnquiries />
         </AdminLayout>
       );
