@@ -190,7 +190,7 @@ function PortalAppContent() {
     return (
       <PortalLayout
         activeTab="website"
-        pageTitle="My Websites"
+        pageTitle="Websites"
         pageSubtitle="Manage each website, open the editor, and connect its domain."
         breadcrumb="My Websites"
       >
