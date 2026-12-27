@@ -2008,8 +2008,8 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>Brand name</span><input aria-label="Footer brand name" value={String(selectedNode.props.brand ?? '')} onChange={(event) => updateProp('brand', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Description</span><textarea rows={3} value={String(selectedNode.props.description ?? '')} onChange={(event) => updateProp('description', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Copyright</span><input value={String(selectedNode.props.copyright ?? '')} onChange={(event) => updateProp('copyright', event.target.value)} /></label>
-                  <label className="avio-native-field"><span>Background</span><input value={String(selectedNode.props.background ?? '')} onChange={(event) => updateProp('background', event.target.value)} /></label>
-                  <label className="avio-native-field"><span>Text colour</span><input value={String(selectedNode.props.textColor ?? '')} onChange={(event) => updateProp('textColor', event.target.value)} /></label>
+                  <ColorControl label="Background" value={String(selectedNode.props.background ?? '')} onChange={(value) => updateProp('background', value)} />
+                  <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? '')} onChange={(value) => updateProp('textColor', value)} />
                   <label className="avio-native-field"><span>Layout</span><select value={String(selectedNode.props.layout ?? 'columns')} onChange={(event) => updateProp('layout', event.target.value)}><option value="columns">Columns</option><option value="split">Split</option><option value="centered">Centered</option><option value="minimal">Minimal</option></select></label>
                   <label className="avio-native-field"><span>Footer links · one per line</span><textarea rows={5} value={linksToText(selectedNode.props.links)} placeholder={'Privacy | /privacy\\nContact | /contact'} onChange={(event) => updateLinks(event.target.value)} /></label>
                 </>
