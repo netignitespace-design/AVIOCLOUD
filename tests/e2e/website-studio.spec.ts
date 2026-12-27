@@ -544,30 +544,25 @@ test('native inspector exposes editable properties for layout and content compon
   await page.getByLabel('Google Maps embed URL').fill('https://www.google.com/maps?q=Johannesburg&output=embed');
 });
 
-test('client can switch between owned websites without mixing page content', async ({ page }) => {
+test('builder stays focused on editing and keeps theme switching available', async ({ page }) => {
   await installWebsiteStudioMocks(page, true, true);
   await page.goto('/portal/website/studio');
 
   await expect(page.locator('.avio-native-editor')).toBeVisible();
-  const selector = page.getByLabel('Select website');
-  await expect(selector).toHaveValue(ids.site);
-  console.log('[multi-site] initial workspace ready', await selector.locator('option').allTextContents());
-
-  await selector.selectOption(ids.secondSite);
-  console.log('[multi-site] selected second site', await selector.inputValue());
-  await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Second website content stays separate.');
-  console.log('[multi-site] second site canvas loaded');
-  await openStudioTool(page, 'Pages');
-  await expect(page.locator('.avio-native-page-list')).toContainText('Second Home');
-  await expect(page.locator('.avio-native-page-list')).not.toContainText('About');
-
-  await selector.selectOption(ids.site);
-  console.log('[multi-site] selected first site', await selector.inputValue());
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('A better space for your business.');
-  console.log('[multi-site] first site canvas loaded');
-  await openStudioTool(page, 'Pages');
-  await expect(page.locator('.avio-native-page-list')).toContainText('About');
-  await expect(page.locator('.avio-native-page-list')).not.toContainText('Second Home');
+  await expect(page.getByLabel('Select website')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /New website/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Website enquiries/i })).toHaveCount(0);
+
+  const switchToLight = page.getByRole('button', { name: 'Switch to light mode' });
+  await expect(switchToLight).toBeVisible();
+  await switchToLight.click();
+  await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('light'))).toBeTruthy();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('avio_theme'))).toBe('light');
+
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBeTruthy();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('avio_theme'))).toBe('dark');
 });
 
 test('guides an empty page with editable page layouts and draggable section templates', async ({ page }) => {
