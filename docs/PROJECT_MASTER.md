@@ -3321,3 +3321,16 @@ Read-only Supabase security review (24 Dec 2026):
 - 18 RLS-enabled/no-policy tables have no direct anon/authenticated table grants. This includes website_sites and website_site_domains; their service-role-only access is intentional and server routes enforce tenant ownership.
 - Four SECURITY DEFINER functions are executable by authenticated users; their definitions were reviewed. They are identity/role helpers or a commission-settlement predicate, have fixed search_path settings, and are not executable by anon.
 - Remaining findings: leaked-password protection is disabled; 22 multiple-permissive-policy performance warnings remain. No health findings were reported. Do not bulk-change policies without a per-table authorization review.
+
+
+### Client Websites and Domains & DNS workspace — 27 December 2026
+
+Implementation is tracked in [Client Websites and Domains & DNS workspace](./client-website-domain-workspace.md) and draft PR [#126](https://github.com/netignitespace-design/AVIOCLOUD/pull/126), branch `feat/client-websites-domain-workspace-2026-12-27`.
+
+- Phase 1 audit confirms the prior `/portal/website` view was service/hosting-oriented rather than the canonical multi-site `website_sites` inventory. The existing website-builder API is the source of truth and already enforces client ownership.
+- Phase 2 replaces the client Websites landing view with the authenticated multi-site inventory, real site status, domain metadata, search/filter controls and contextual actions. Existing service agreements remain available at `/portal/website/services`.
+- Phase 3 improves Domains & DNS context, preserves selected website/domain state, and blocks DNS/nameserver reads until provider readiness and ownership verification are confirmed. Registrar transactions and the customer-facing domain activity feed remain unavailable and are not represented as functional.
+- Phase 4 carries `siteId` and `domainId` between My Websites, Website Studio and Domains & DNS. Studio honours the requested website on initial load.
+- Phase 5 adds contract and Playwright coverage for multi-site selection, deep links, domain connection context and pre-verification DNS gating.
+
+Exact-head CI run #1255 was triggered for PR #126 and was still running at the time of this note. Do not treat this source implementation as validated until exact-head typecheck, regression, browser and production-build checks pass. The PR remains draft, unmerged and undeployed. No production schema/data, DNS, registrar, payment, customer email, secret, Vercel setting or deployment action was performed. Production release requires the existing separate release gate and explicit authorization.
