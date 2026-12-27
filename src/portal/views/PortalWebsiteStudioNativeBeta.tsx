@@ -34,20 +34,6 @@ type PageRecord = {
   revision: number;
   draft_data: unknown;
 };
-type WebsiteEnquiryRecord = {
-  id: string;
-  contact_name: string;
-  email: string;
-  phone?: string | null;
-  subject: string;
-  message: string;
-  form_data?: Record<string, string>;
-  source_path?: string | null;
-  status: 'new' | 'read' | 'replied' | 'archived' | 'spam';
-  created_at: string;
-};
-
-
 const EMPTY_LEGACY_PAGE = { root: { props: {} }, content: [] };
 
 function makeId() {
@@ -168,14 +154,9 @@ export function PortalWebsiteStudioNativeBeta() {
   const [manifest, setManifest] = React.useState<AvioSiteManifest | null>(null);
   const [manifestBaseline, setManifestBaseline] = React.useState<string>('');
   const [assets, setAssets] = React.useState<AvioAsset[]>([]);
-  const [showEnquiries, setShowEnquiries] = React.useState(false);
-  const [enquiries, setEnquiries] = React.useState<WebsiteEnquiryRecord[]>([]);
-  const [enquiriesLoading, setEnquiriesLoading] = React.useState(false);
-  const [enquiriesError, setEnquiriesError] = React.useState('');
   const [hasChanges, setHasChanges] = React.useState(false);
   const dirtyRef = React.useRef(false);
   const savingRef = React.useRef(false);
-  const enquiriesSiteIdRef = React.useRef('');
   const workspaceLoadIdRef = React.useRef(0);
   const [errorMessage, setErrorMessage] = React.useState('');
   const [saveMessage, setSaveMessage] = React.useState('Loading native editor');
@@ -196,11 +177,6 @@ export function PortalWebsiteStudioNativeBeta() {
   const loadSiteWorkspace = React.useCallback(async (selectedSite: SiteRecord) => {
     const loadId = ++workspaceLoadIdRef.current;
     setLoading(true);
-    enquiriesSiteIdRef.current = selectedSite.id;
-    setShowEnquiries(false);
-    setEnquiries([]);
-    setEnquiriesError('');
-    setEnquiriesLoading(false);
     // Clear the previous site's editor state before changing the visible site context.
     // This prevents old page content from appearing under the newly selected website.
     setPages([]);
@@ -276,10 +252,6 @@ export function PortalWebsiteStudioNativeBeta() {
         if (isAdmin && targetClientId) setSelectedClientId(targetClientId);
         if (requestedNewWebsite) {
           workspaceLoadIdRef.current += 1;
-          enquiriesSiteIdRef.current = '';
-          setShowEnquiries(false);
-          setEnquiries([]);
-          setEnquiriesError('');
           setSite(null);
           setSelectedSiteId('');
           setPages([]);
@@ -368,10 +340,6 @@ export function PortalWebsiteStudioNativeBeta() {
     const matchingSites = allSites.filter((item) => item.client_id === clientId);
     if (!matchingSites.length) {
       workspaceLoadIdRef.current += 1;
-      enquiriesSiteIdRef.current = '';
-      setShowEnquiries(false);
-      setEnquiries([]);
-      setEnquiriesError('');
       setSite(null);
       setPage(null);
       setDocument(null);
@@ -915,36 +883,6 @@ export function PortalWebsiteStudioNativeBeta() {
       setErrorMessage(error instanceof Error ? error.message : 'Unable to delete this website.');
     } finally {
       setSaving(false);
-    }
-  };
-
-  const loadEnquiries = React.useCallback(async () => {
-    if (!site) return;
-    setEnquiriesLoading(true);
-    setEnquiriesError('');
-    try {
-      const result = await websiteBuilderRequest<{ enquiries: WebsiteEnquiryRecord[] }>(
-        '/website-builder/sites/' + site.id + '/enquiries?limit=100',
-      );
-      if (enquiriesSiteIdRef.current === site.id) setEnquiries(result.enquiries || []);
-    } catch (error) {
-      if (enquiriesSiteIdRef.current === site.id) {
-        setEnquiriesError(error instanceof Error ? error.message : 'Unable to load website enquiries.');
-      }
-    } finally {
-      if (enquiriesSiteIdRef.current === site.id) setEnquiriesLoading(false);
-    }
-  }, [site]);
-
-  const updateEnquiryStatus = async (enquiryId: string, status: WebsiteEnquiryRecord['status']) => {
-    try {
-      const result = await websiteBuilderRequest<{ enquiry: { id: string; status: WebsiteEnquiryRecord['status'] } }>(
-        '/website-builder/enquiries/' + enquiryId + '/status',
-        { method: 'PATCH', body: JSON.stringify({ status }) },
-      );
-      setEnquiries((current) => current.map((item) => item.id === enquiryId ? { ...item, status: result.enquiry.status } : item));
-    } catch (error) {
-      setEnquiriesError(error instanceof Error ? error.message : 'Unable to update this enquiry.');
     }
   };
 
