@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { hasValidAvioImageSignature } from '../src/portal/website-builder/engine/assets';
+import { hasValidAvioImageSignature, isAvioAssetInUse } from '../src/portal/website-builder/engine/assets';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const routes = read('server/websiteBuilderRoutes.ts');
@@ -371,6 +371,31 @@ assert.ok(lifecycleService.includes("code === '42P01'") && lifecycleService.incl
 assert.ok(nativeStudio.includes('/archive') && nativeStudio.includes('/restore') && nativeStudio.includes("site.status === 'archived'"));
 assert.ok(nativeEditor.includes('onArchiveSite') && nativeEditor.includes('onDeleteSite') && nativeEditor.includes('Archive website'));
 assert.ok(!/unique\s*\(\s*site_id\s*,\s*domain\s*\)/i.test(nativeExtensions), 'website_site_domains must not declare a redundant unique (site_id, domain) constraint alongside global unique domain and idx_website_site_domains_site.');
+
+
+
+// Media deletion must account for references on every page, not only the open page.
+const mediaImageNode = { id: 'media-image', type: 'Image', props: { assetId: 'asset-shared' }, styles: {}, slots: {} } as any;
+const pageWithoutMedia = { schemaVersion: 1, pageId: 'page-one', rootNodeId: 'root-one', nodes: {} } as any;
+const pageWithMedia = { schemaVersion: 1, pageId: 'page-two', rootNodeId: 'root-two', nodes: { 'media-image': mediaImageNode } } as any;
+const mediaManifest = {
+  schemaVersion: 1,
+  siteId: 'site-one',
+  pageOrder: ['page-one', 'page-two'],
+  theme: { colors: {}, typography: {}, spacing: {} },
+  globalParts: {},
+  settings: {},
+} as any;
+assert.equal(isAvioAssetInUse('asset-shared', [pageWithoutMedia, pageWithMedia], mediaManifest), true,
+  'An asset referenced by a non-active page must be protected from deletion.');
+assert.equal(isAvioAssetInUse('asset-unused', [pageWithoutMedia, pageWithMedia], mediaManifest), false,
+  'An asset with no page or global references can be deleted.');
+mediaManifest.globalParts.header = {
+  id: 'header-one', kind: 'header', name: 'Header', rootId: 'header-root',
+  nodes: { 'media-image': mediaImageNode }, enabled: true,
+};
+assert.equal(isAvioAssetInUse('asset-shared', [pageWithoutMedia], mediaManifest), true,
+  'An asset referenced by a shared header or footer must be protected from deletion.');
 
 console.log('AVIO Website Builder persistence, security, native-runtime and publishing-contract checks passed.');
 
