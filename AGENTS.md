@@ -348,3 +348,11 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Previews are deterministic, isolated, non-interactive and preview-only. They do not persist data or invoke save, manifest, media-write, provider, DNS or publishing operations.
 - Playwright assertions cover rendered content and the preview roots for page layouts, sections and full website starters.
 - Exact-head CI must pass before review. This is source-only work; keep separate from the Paystack PR and do not merge/deploy without a scoped release decision. No production database/schema/storage/data, payments, DNS, provider credentials, customer emails, secrets or Vercel settings are in scope.
+
+
+## Website Studio responsive layout controls — 27 December 2026
+
+- The native inspector exposes the AVIO renderer's supported responsive CSS controls for the selected Desktop, Tablet or Mobile breakpoint, including layout, width/height constraints, grid/flex behaviour, alignment, overflow, aspect ratio and image fit.
+- Responsive edits continue to use the existing document command/history/save path; mobile inherits tablet then desktop unless a mobile override is set. Per-property reset removes only the active breakpoint override.
+- Playwright coverage verifies that a mobile-only minimum-width override is persisted separately from a tablet typography override.
+- This is source-only editor work. Do not merge or deploy without a separate scoped release approval. No schema/data, DNS/provider, payment, customer email, secret or Vercel project-setting changes.
