@@ -3423,3 +3423,15 @@ Playwright coverage now checks that all page layouts, section templates and comp
 - This closes a destructive edge case where a valid asset reference on another page could be missed when deleting from the Media Library.
 - No storage schema, bucket, API, customer data or production setting change is required. The existing authenticated asset-delete route remains the only deletion path.
 - Exact-head CI must pass after the complete source batch; no production release is implied.
+
+
+### Website Studio media-library usability — 27 December 2026
+
+**Workstream:** WEB-07 — Search, accessibility triage and asset metadata
+
+- Media search matches both filenames and alternative text.
+- A filter separates all images, images missing alternative text, and images with descriptions.
+- The library summarizes total images and missing alternative-text count, and exposes dimensions/file size on each card when available.
+- Empty-library and no-results states now describe the actual action the user can take.
+- The upload input resets after selection so the same file can be selected again after a prior upload attempt.
+- No storage schema, bucket, provider, or production configuration changes are included.
