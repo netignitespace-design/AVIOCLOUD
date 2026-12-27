@@ -195,24 +195,28 @@ export function PortalWebsiteStudioNativeBeta() {
 
   const loadSiteWorkspace = React.useCallback(async (selectedSite: SiteRecord) => {
     const loadId = ++workspaceLoadIdRef.current;
+    setLoading(true);
     enquiriesSiteIdRef.current = selectedSite.id;
     setShowEnquiries(false);
     setEnquiries([]);
     setEnquiriesError('');
     setEnquiriesLoading(false);
+    // Clear the previous site's editor state before changing the visible site context.
+    // This prevents old page content from appearing under the newly selected website.
+    setPages([]);
+    setPage(null);
+    setDocument(null);
+    setManifest(null);
+    setAssets([]);
+    dirtyRef.current = false;
+    setHasChanges(false);
+    setErrorMessage('');
     setSite(selectedSite);
     setSelectedClientId(selectedSite.client_id);
     setSelectedSiteId(selectedSite.id);
     if (selectedSite.status === 'archived') {
-      setAssets([]);
-      setPages([]);
-      setPage(null);
-      setDocument(null);
-      setManifest(null);
-      dirtyRef.current = false;
-      setHasChanges(false);
-      setErrorMessage('');
       setSaveMessage('Website is archived');
+      setLoading(false);
       return;
     }
     try {
@@ -241,6 +245,8 @@ export function PortalWebsiteStudioNativeBeta() {
       installPage(selectedPage, selectedSite);
     } catch (error) {
       if (workspaceLoadIdRef.current === loadId) throw error;
+    } finally {
+      if (workspaceLoadIdRef.current === loadId) setLoading(false);
     }
   }, [installPage]);
 
@@ -388,7 +394,8 @@ export function PortalWebsiteStudioNativeBeta() {
       if (dirtyRef.current) setErrorMessage('Save your current page before switching websites.');
       return;
     }
-    const selected = allSites.find((item) => item.id === siteId && item.client_id === selectedClientId);
+    const ownerClientId = isAdmin ? selectedClientId : (site?.client_id ?? '');
+    const selected = allSites.find((item) => item.id === siteId && item.client_id === ownerClientId);
     if (!selected) return;
     try {
       await loadSiteWorkspace(selected);
@@ -947,9 +954,38 @@ export function PortalWebsiteStudioNativeBeta() {
     setSaveMessage(dirty ? 'Unsaved changes' : 'All changes saved');
   }, []);
   const displayPages = pages;
+  const activeClientId = isAdmin ? selectedClientId : (site?.client_id ?? '');
   const activePageTitle = page?.title ?? 'Home';
 
-  if (loading) return <PortalLoadingScreen />;
+  if (loading) {
+    if (!site) return <PortalLoadingScreen />;
+    return (
+      <div className={isAdmin ? 'avio-native-admin-workspace avio-native-studio-host' : 'avio-native-studio-host'}>
+        <div className="avio-native-admin-sitebar" aria-label="Website selector">
+          {isAdmin && <span className="avio-native-admin-badge">Admin Studio</span>}
+          {isAdmin && <label>Client
+            <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
+              {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
+            </select>
+          </label>}
+          <label>Website
+            <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
+              {allSites.filter((item) => item.client_id === activeClientId).map((item) => (
+                <option key={item.id} value={item.id}>{item.status === 'archived' ? item.name + ' (Archived)' : item.name}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <section className="avio-native-editor-setup avio-native-studio-host" aria-live="polite">
+          <div className="avio-native-editor-setup__content">
+            <div className="avio-native-editor-setup__icon">A</div>
+            <h1>Switching websites</h1>
+            <p>Loading {site.name}. The previous website's content is hidden until this workspace is ready.</p>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   if (site && site.status === 'archived') {
     const archivedDate = site.archived_at ? new Date(site.archived_at).toLocaleString() : null;

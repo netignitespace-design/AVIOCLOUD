@@ -335,6 +335,11 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
   return { requests, getSite: () => clone(site), getPages: () => clone(pages), forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; } };
 }
 
+async function openStudioTool(page: Page, label: string) {
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: label, exact: true }).click();
+}
+
 test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
   test('opens the AVIO-native editor, imports legacy pages, edits inline and saves the native document', async ({ page }) => {
     const { requests } = await installWebsiteStudioMocks(page, false);
@@ -343,18 +348,18 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.getByText('AVIO Website Studio', { exact: true })).toBeVisible();
     await expect(page.getByText('A better space for your business.', { exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Pages' }).click();
+    await openStudioTool(page, 'Pages');
     await expect(page.getByRole('button', { name: 'Open page About' })).toBeVisible();
     await page.getByRole('button', { name: 'Open page About' }).click();
     await expect(page.getByText('About this test site', { exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Pages' }).click();
+    await openStudioTool(page, 'Pages');
     await page.getByRole('button', { name: /New page/ }).click();
     await page.getByLabel('New page name').fill('Contact');
     await page.getByRole('button', { name: 'Create page' }).click();
     await expect(page.getByText('Studio Test Site / Contact')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Pages' }).click();
+    await openStudioTool(page, 'Pages');
     await page.getByRole('button', { name: 'Open page Home' }).click();
     const heading = page.getByText('A better space for your business.', { exact: true });
     await expect(heading).toBeVisible();
@@ -399,14 +404,14 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     expect(savedHeading?.styles?.mobile?.fontSize).toBeUndefined();
     expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.site + '/manifest')).toBeFalsy();
 
-    await page.getByRole('button', { name: 'History', exact: true }).click();
+    await openStudioTool(page, 'Version history');
     await expect(page.getByText('Version 2', { exact: true })).toBeVisible();
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Restore version 1' }).click();
     await expect(page.getByRole('heading', { name: 'A better space for your business.', exact: true })).toBeVisible();
     expect(requests.some((item) => item.method === 'POST' && item.path === '/website-builder/pages/' + ids.home + '/restore/1')).toBeTruthy();
 
-    await page.getByRole('button', { name: 'Pages' }).click();
+    await openStudioTool(page, 'Pages');
     await expect(page.locator('.avio-native-save-state')).not.toHaveClass(/is-dirty/);
     let deleteDialogSeen = false;
     page.once('dialog', (dialog) => {
@@ -422,7 +427,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
 
     const pageSaveCount = requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).length;
-    await page.getByRole('button', { name: 'Design' }).click();
+    await openStudioTool(page, 'Site design');
     await expect(page.getByText('Global design tokens are waiting for the AVIO Website Builder schema extension', { exact: true })).toBeVisible();
     await expect(page.getByText('These controls remain safely disabled until the private site-management schema is installed and verified.', { exact: true })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Primary', exact: true })).toHaveCount(0);
@@ -454,32 +459,43 @@ test('native page save keeps edits unsaved when another session wins the revisio
   await expect(page.getByRole('heading', { name: 'An edit from a stale session', exact: true })).toBeVisible();
   expect(requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toHaveLength(1);
 
-  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await openStudioTool(page, 'Version history');
   await expect(page.getByText('Version 1', { exact: true })).toBeVisible();
   await expect(page.getByText('Version 2', { exact: true })).toHaveCount(0);
 });
 
-test('native workspace keeps tool panels and inspector reachable on mobile', async ({ page }) => {
+test('native workspace keeps utility tools and contextual inspector reachable on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
   await expect(page.locator('.avio-native-editor')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
-  await expect(page.locator('.avio-native-left-panel')).toHaveClass(/is-open/);
+  await expect(page.locator('.avio-native-left-panel')).not.toBeVisible();
+  await expect(page.locator('.avio-native-inspector')).not.toBeVisible();
+  await openStudioTool(page, 'Pages');
+  await expect(page.locator('.avio-native-left-panel.is-open')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close builder panel' })).toBeVisible();
   await page.getByRole('button', { name: 'Close builder panel' }).click();
-  await expect(page.locator('.avio-native-left-panel')).not.toHaveClass(/is-open/);
+  await expect(page.locator('.avio-native-left-panel')).not.toBeVisible();
 
-  await page.getByRole('button', { name: 'Layers', exact: true }).click();
-  await expect(page.locator('.avio-native-left-panel')).toHaveClass(/is-open/);
-  await page.locator('.avio-native-layer').nth(1).click();
+  await page.getByRole('heading', { name: 'Make your next move a better one.', exact: true }).click();
   await expect(page.locator('.avio-native-inspector.is-open')).toBeVisible();
-
+  await expect(page.locator('.avio-native-inspector')).toBeInViewport();
   await page.getByRole('button', { name: 'Close inspector' }).click();
-  await expect(page.locator('.avio-native-inspector')).not.toHaveClass(/is-open/);
-  await page.getByRole('button', { name: 'Inspector', exact: true }).click();
-  await expect(page.locator('.avio-native-inspector')).toHaveClass(/is-open/);
+  await expect(page.locator('.avio-native-inspector')).not.toBeVisible();
+});
+
+test('canvas insertion points open a section picker and insert a blank section in place', async ({ page }) => {
+  const { requests } = await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  await expect(page.locator('.avio-native-section')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Add section here' }).last().click();
+  await expect(page.getByRole('dialog', { name: 'Add a section' })).toBeVisible();
+  await page.getByRole('button', { name: /Blank section/ }).click();
+  await expect(page.locator('.avio-native-section')).toHaveCount(2);
+  await expect(page.locator('.avio-native-section-picker')).not.toBeVisible();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).length).toBe(1);
 });
 
 test('native inspector exposes editable properties for layout and content components', async ({ page }) => {
@@ -488,7 +504,7 @@ test('native inspector exposes editable properties for layout and content compon
   await expect(page.locator('.avio-native-editor')).toBeVisible();
 
   const openAdd = async () => {
-    await page.getByRole('button', { name: 'Blocks', exact: true }).click();
+    await openStudioTool(page, 'Content blocks');
     await expect(page.locator('.avio-native-add-groups')).toBeVisible();
   };
   const addBlock = async (name: string) => {
@@ -535,16 +551,21 @@ test('client can switch between owned websites without mixing page content', asy
   await expect(page.locator('.avio-native-editor')).toBeVisible();
   const selector = page.getByLabel('Select website');
   await expect(selector).toHaveValue(ids.site);
+  console.log('[multi-site] initial workspace ready', await selector.locator('option').allTextContents());
 
   await selector.selectOption(ids.secondSite);
+  console.log('[multi-site] selected second site', await selector.inputValue());
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Second website content stays separate.');
-  await page.getByRole('button', { name: 'Pages' }).click();
+  console.log('[multi-site] second site canvas loaded');
+  await openStudioTool(page, 'Pages');
   await expect(page.locator('.avio-native-page-list')).toContainText('Second Home');
   await expect(page.locator('.avio-native-page-list')).not.toContainText('About');
 
   await selector.selectOption(ids.site);
+  console.log('[multi-site] selected first site', await selector.inputValue());
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('A better space for your business.');
-  await page.getByRole('button', { name: 'Pages' }).click();
+  console.log('[multi-site] first site canvas loaded');
+  await openStudioTool(page, 'Pages');
   await expect(page.locator('.avio-native-page-list')).toContainText('About');
   await expect(page.locator('.avio-native-page-list')).not.toContainText('Second Home');
 });
@@ -554,7 +575,7 @@ test('guides an empty page with editable page layouts and draggable section temp
   await page.goto('/portal/website/studio/native-lab');
 
   await expect(page.locator('.avio-native-editor')).toBeVisible();
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await openStudioTool(page, 'Start & templates');
   await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible();
   await page.getByLabel('Search templates').fill('Landing page');
   await expect(page.locator('.avio-native-page-layout-card')).toHaveCount(1);
@@ -562,9 +583,9 @@ test('guides an empty page with editable page layouts and draggable section temp
   await page.getByLabel('New page name').fill('Landing');
   await page.getByRole('button', { name: 'Create page' }).click();
   await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible();
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await openStudioTool(page, 'Pages');
   await expect(page.locator('.avio-native-page-list')).toContainText('Landing');
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await openStudioTool(page, 'Start & templates');
 
   await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible();
   await expect(page.locator('.avio-native-page-layout-card')).toHaveCount(4);
@@ -572,7 +593,7 @@ test('guides an empty page with editable page layouts and draggable section temp
   await page.getByRole('button', { name: 'Import full page' }).first().click();
   await expect(page.locator('.avio-native-section')).toHaveCount(5);
 
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await openStudioTool(page, 'Start & templates');
   await page.getByRole('button', { name: 'Sections' }).click();
   const sectionTemplate = page.locator('.avio-native-template-card').first();
   await expect(sectionTemplate).toHaveAttribute('draggable', 'true');
@@ -585,36 +606,38 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.goto('/portal/website/studio/native-lab');
 
   await expect(page.locator('.avio-native-editor')).toBeVisible();
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await openStudioTool(page, 'Pages');
   await page.getByRole('button', { name: /New page/ }).click();
   await page.getByLabel('New page name').fill('About');
   await page.getByRole('button', { name: 'Create page' }).click();
   // New blank pages open the guided Start panel; reopen Pages to manage the list.
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await openStudioTool(page, 'Pages');
   await expect(page.locator('.avio-native-page-list')).toContainText('About');
 
   const homeRow = page.locator('.avio-native-page-row').filter({ hasText: 'Home' });
   await homeRow.locator('button').first().click();
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await openStudioTool(page, 'Pages');
   const aboutRow = page.locator('.avio-native-page-row').filter({ hasText: 'About' });
   await aboutRow.locator('button').first().click();
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await openStudioTool(page, 'Pages');
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Delete page About' }).click();
   await expect(page.locator('.avio-native-page-list')).not.toContainText('About');
 
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await openStudioTool(page, 'Start & templates');
   await page.getByRole('button', { name: 'Header & footer' }).click();
   await page.getByRole('button', { name: 'Headers' }).click();
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Use template' }).click();
   await expect(page.locator('.avio-native-global-part-card')).toContainText('Active site-wide header');
   await page.getByRole('button', { name: 'Edit in canvas' }).click();
   await expect(page.getByText('Northstar Demo / Editing global header')).toBeVisible();
+  await expect(page.locator('.avio-native-inspector.is-open')).toBeVisible();
   await page.getByLabel('Navigation brand name').fill('AVIO Global Header');
   await page.getByRole('button', { name: 'Done editing header' }).click();
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Header');
-  await page.getByRole('button', { name: 'Footer' }).click();
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await openStudioTool(page, 'Site parts');
+  await page.getByRole('button', { name: 'Footer', exact: true }).click();
+  await openStudioTool(page, 'Start & templates');
   await page.getByRole('button', { name: 'Header & footer' }).click();
   await page.getByRole('button', { name: 'Footers' }).click();
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Use template' }).click();
@@ -623,10 +646,10 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Done editing footer' }).click();
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Footer');
 
-  await page.getByRole('button', { name: 'Media' }).click();
+  await openStudioTool(page, 'Media library');
   await expect(page.locator('.avio-native-coming-soon')).toContainText('No images yet');
 
-  await page.getByRole('button', { name: 'Design' }).click();
+  await openStudioTool(page, 'Site design');
   await expect(page.getByText('Brand colours')).toBeVisible();
   await expect(page.getByText('Typography')).toBeVisible();
 });
@@ -636,7 +659,7 @@ test('builds a complete multi-page native website from a starter pack', async ({
   await page.goto('/portal/website/studio');
   await expect(page.locator('.avio-native-editor')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await openStudioTool(page, 'Start & templates');
   await page.getByRole('button', { name: 'Full website' }).click();
   await expect(page.getByText('Start with a complete website')).toBeVisible();
   const buildSiteButton = page.getByRole('button', { name: 'Build website' }).first();
