@@ -558,10 +558,12 @@ test('builder stays focused on editing and keeps theme switching available', asy
   await expect(switchToLight).toBeVisible();
   await switchToLight.click();
   await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('light'))).toBeTruthy();
+  await expect.poll(() => page.locator('.avio-native-editor').evaluate((element) => getComputedStyle(element).colorScheme)).toBe('light');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('avio_theme'))).toBe('light');
 
   await page.getByRole('button', { name: 'Switch to dark mode' }).click();
   await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBeTruthy();
+  await expect.poll(() => page.locator('.avio-native-editor').evaluate((element) => getComputedStyle(element).colorScheme)).toBe('dark');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('avio_theme'))).toBe('dark');
 });
 
