@@ -44,14 +44,6 @@ async function websiteEnquiryRequest<T>(path: string, isAdmin: boolean, options:
   return result as T;
 }
 
-const statusTone = (status: WebsiteEnquiry['status']) => {
-  if (status === 'new') return 'info';
-  if (status === 'replied') return 'success';
-  if (status === 'spam') return 'danger';
-  if (status === 'archived') return 'neutral';
-  return 'warning';
-};
-
 export function PortalWebsiteEnquiries() {
   const { path, navigate, getSearchParam } = useRouter();
   const isAdmin = path.startsWith('/admin/');
