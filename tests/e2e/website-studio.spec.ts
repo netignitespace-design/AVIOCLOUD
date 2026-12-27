@@ -487,7 +487,7 @@ test('native workspace keeps utility tools and contextual inspector reachable on
 
 test('canvas insertion points open a section picker and insert a blank section in place', async ({ page }) => {
   const { requests } = await installWebsiteStudioMocks(page);
-  await page.goto('/portal/website/studio/native-lab');
+  await page.goto('/portal/website/studio');
   await expect(page.locator('.avio-native-section')).toHaveCount(1);
   await page.getByRole('button', { name: 'Add section here' }).last().click();
   await expect(page.getByRole('dialog', { name: 'Add a section' })).toBeVisible();
