@@ -126,7 +126,7 @@ assert.ok(clientWebsiteWorkspace.includes("'/portal/domains?'"), 'Each website m
 assert.ok(clientWebsiteWorkspace.includes("navigate('/portal/website/studio')"), 'The empty state must provide a working path into website creation.');
 assert.ok(clientWebsiteWorkspace.includes("navigate('/portal/website/studio?new=1')"), 'The Create website action must enter the new-site flow rather than reopening the first existing site.');
 assert.ok(nativeStudio.includes("getSearchParam('new') === '1'") && nativeStudio.includes('requestedNewWebsite'), 'Studio must honour a create-new-site deep link.');
-assert.ok(portalApp.includes('pageTitle="My Websites"') && portalApp.includes("path === '/portal/website/services'"), 'The client portal must separate website management from legacy service agreements.');
+assert.ok(portalApp.includes('pageTitle="Websites"') && portalApp.includes("path === '/portal/website/services'"), 'The client portal must separate website management from legacy service agreements.');
 assert.ok(websiteServices.includes('export function PortalWebsiteServices()'), 'Existing service-agreement functionality must remain accessible after the workspace redesign.');
 assert.ok(nativeStudio.includes("getSearchParam('siteId')") && nativeStudio.includes('requestedSiteId'), 'Studio must open the website selected from My Websites or Domains & DNS.');
 assert.ok(adminPortal.includes("path === '/admin/website-studio'"));
