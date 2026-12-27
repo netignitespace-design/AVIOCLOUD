@@ -3454,3 +3454,14 @@ Playwright coverage now checks that all page layouts, section templates and comp
 
 - The Media Library now detects when an Image component is selected and explicitly explains that choosing an asset replaces that image without changing the page layout. When no image is selected, it explains that choosing an asset inserts a new image into a compatible section.
 - Asset actions expose matching accessible labels and visible replacement/insert hints. Contract coverage protects the distinction.
+
+
+### Website Studio inspector direct-manipulation controls — 28 December 2026
+
+- Workstream: WEB-08 — make visual styling approachable without removing precision.
+- Draft PR #131, branch `feat/website-studio-inspector-controls-2026-12-28`, based on main `f2e054695a7eb529746522c6928b6bd6d62c3a3e`.
+- Adds a reusable inspector colour control with clickable preset swatches, native colour picker, and editable HEX field. The HEX field keeps partial typing local and commits only valid 3- or 6-digit HEX values, preventing theme-token validation from interrupting typing.
+- Applies colour controls to global design tokens, Navigation/Footer, Section, PageRoot link colour, Divider, Progress, and responsive style background/text colour properties.
+- Adds synchronized range + numeric inputs for font size and Spacer size. Both inputs use the same bounded numeric update path; font size writes CSS pixel values through the existing breakpoint-aware style command, and Spacer writes its existing numeric component prop.
+- Playwright coverage is updated for swatch selection, HEX editing, slider-to-number and number-to-slider synchronization, responsive font-size inheritance/reset, and Footer colour controls. Static builder contract assertions cover the reusable control implementation.
+- Source/test changes only. No schema/data/storage/provider/DNS/payment/email/secret/Vercel configuration changes. No merge or production deployment is authorised by this work. Exact-head CI is pending; do not claim validation until it completes.
