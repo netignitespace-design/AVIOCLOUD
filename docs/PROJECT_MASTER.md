@@ -3448,3 +3448,9 @@ Playwright coverage now checks that all page layouts, section templates and comp
 
 - Autosave captures the exact document/site snapshot sent to the server. If the user edits again while that request is in flight, the editor marks the newer work as still needing save and preserves its local recovery draft rather than clearing it when the older request completes.
 - Contract regression assertions cover the in-flight edit guard. This remains source-only in PR #130; no production save or data operation was run.
+
+
+## Website Studio media replacement clarity — 27 December 2026
+
+- The Media Library now detects when an Image component is selected and explicitly explains that choosing an asset replaces that image without changing the page layout. When no image is selected, it explains that choosing an asset inserts a new image into a compatible section.
+- Asset actions expose matching accessible labels and visible replacement/insert hints. Contract coverage protects the distinction.
