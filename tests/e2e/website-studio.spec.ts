@@ -551,15 +551,20 @@ test('client can switch between owned websites without mixing page content', asy
   await expect(page.locator('.avio-native-editor')).toBeVisible();
   const selector = page.getByLabel('Select website');
   await expect(selector).toHaveValue(ids.site);
+  console.log('[multi-site] initial workspace ready', await selector.locator('option').allTextContents());
 
   await selector.selectOption(ids.secondSite);
+  console.log('[multi-site] selected second site', await selector.inputValue());
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Second website content stays separate.');
+  console.log('[multi-site] second site canvas loaded');
   await openStudioTool(page, 'Pages');
   await expect(page.locator('.avio-native-page-list')).toContainText('Second Home');
   await expect(page.locator('.avio-native-page-list')).not.toContainText('About');
 
   await selector.selectOption(ids.site);
+  console.log('[multi-site] selected first site', await selector.inputValue());
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('A better space for your business.');
+  console.log('[multi-site] first site canvas loaded');
   await openStudioTool(page, 'Pages');
   await expect(page.locator('.avio-native-page-list')).toContainText('About');
   await expect(page.locator('.avio-native-page-list')).not.toContainText('Second Home');
