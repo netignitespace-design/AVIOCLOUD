@@ -173,7 +173,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const children = node.slots.content ?? [];
       return (
         <div {...common} className="avio-native-page-root">
-          {interactive && onInsertSectionAt && <button type="button" className="avio-native-section-insert" onClick={() => onInsertSectionAt(0)} aria-label="Add section at top"><span>＋</span><span>Add section</span></button>}
+          {interactive && onInsertSectionAt && !document.nodes[children[0]]?.id.startsWith('global_') && <button type="button" className="avio-native-section-insert" onClick={() => onInsertSectionAt(0)} aria-label="Add section at top"><span>＋</span><span>Add section</span></button>}
           {children.map((childId, index) => {
             const child = document.nodes[childId];
             if (!child) return null;
