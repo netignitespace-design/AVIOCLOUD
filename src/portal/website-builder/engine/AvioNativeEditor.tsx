@@ -193,6 +193,10 @@ export function AvioNativeEditor({
 }: AvioNativeEditorProps) {
   const [document, setDocument] = React.useState<AvioPageDocument>(() => initialDocument ?? createEmptyAvioPageDocument('native-page', makeId));
   const [siteManifest, setSiteManifest] = React.useState<AvioSiteManifest>(() => initialSiteManifest ?? createEmptyAvioSiteManifest((siteName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'avio-site').slice(0, 100), document.pageId));
+  const latestDocumentRef = React.useRef(document);
+  latestDocumentRef.current = document;
+  const latestSiteManifestRef = React.useRef(siteManifest);
+  latestSiteManifestRef.current = siteManifest;
   const theme = siteManifest.theme;
   const historyRef = React.useRef<AvioDocumentHistory | null>(null);
   if (!historyRef.current) historyRef.current = new AvioDocumentHistory(document);
@@ -413,12 +417,26 @@ export function AvioNativeEditor({
     setAutosavePaused(false);
     try {
       const nextSite = { ...siteManifest, pageOrder: pages.length > 0 ? pages.map((page) => page.id) : [document.pageId] };
+      const savedDocument = document;
+      const savedPageId = document.pageId;
+      const savedSnapshot = JSON.stringify({ document: savedDocument, siteManifest: nextSite });
+      latestSiteManifestRef.current = nextSite;
       setSiteManifest(nextSite);
-      await onSave(document, nextSite);
-      setSavedSnapshot(JSON.stringify({ document, siteManifest: nextSite }));
-      clearLocalDraft(nextSite.siteId, document.pageId);
-      setRecoveryCandidate(null);
-      setStatus('All changes saved');
+      await onSave(savedDocument, nextSite);
+      setSavedSnapshot(savedSnapshot);
+      const latestSnapshot = JSON.stringify({
+        document: latestDocumentRef.current,
+        siteManifest: latestSiteManifestRef.current,
+      });
+      if (latestSnapshot === savedSnapshot) {
+        clearLocalDraft(nextSite.siteId, savedPageId);
+        setRecoveryCandidate(null);
+        setStatus('All changes saved');
+      } else {
+        // A newer edit landed while this request was in flight. Keep its local
+        // recovery snapshot and let the autosave effect persist that newer state.
+        setStatus('New changes need saving');
+      }
       return true;
     } catch (error) {
       setAutosavePaused(true);
