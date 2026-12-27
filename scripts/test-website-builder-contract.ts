@@ -397,5 +397,11 @@ mediaManifest.globalParts.header = {
 assert.equal(isAvioAssetInUse('asset-shared', [pageWithoutMedia], mediaManifest), true,
   'An asset referenced by a shared header or footer must be protected from deletion.');
 
+
+assert.ok(nativeEditor.includes('assetAltFilter'), 'Media Library must filter assets by alternative-text completeness.');
+assert.ok(nativeEditor.includes('asset.altText.toLowerCase().includes(query)'), 'Media search must match both filenames and alternative text.');
+assert.ok(nativeEditor.includes('Dimensions unavailable') && nativeEditor.includes('asset.sizeBytes'), 'Media cards must expose image dimensions and file size where available.');
+assert.ok(nativeEditor.includes('missing alternative text'), 'Media Library must summarize images that need accessibility descriptions.');
+
 console.log('AVIO Website Builder persistence, security, native-runtime and publishing-contract checks passed.');
 
