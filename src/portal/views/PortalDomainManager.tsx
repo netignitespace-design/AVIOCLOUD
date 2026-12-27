@@ -107,7 +107,7 @@ export function PortalDomainManager() {
   );
   const canManageDns = Boolean(providerStatus.dnsReady && selectedDomain?.verificationStatus === 'verified');
 
-  const loadDomains = async () => {
+  const loadDomains = async (preferredDomainId?: string) => {
     if (isAdminPortal && !selectedClientId) {
       setDomains([]);
       setWebsites([]);
@@ -122,9 +122,11 @@ export function PortalDomainManager() {
       const nextWebsites = result.websites || [];
       setDomains(nextDomains);
       setWebsites(nextWebsites);
-      setSelectedDomainId((current) => nextDomains.some((item) => item.id === current)
-        ? current
-        : nextDomains.find((item) => item.id === requestedDomainId)?.id
+      setSelectedDomainId((current) => nextDomains.some((item) => item.id === preferredDomainId)
+        ? preferredDomainId!
+        : nextDomains.some((item) => item.id === current)
+          ? current
+          : nextDomains.find((item) => item.id === requestedDomainId)?.id
           || nextDomains.find((item) => item.siteId === requestedSiteId)?.id
           || nextDomains[0]?.id
           || '');
@@ -373,8 +375,14 @@ export function PortalDomainManager() {
         body: JSON.stringify({ domain: connectDomain, siteId: connectSiteId, clientId: isAdminPortal ? selectedClientId : undefined }),
       });
       setNotice(result.message || 'Domain connection started.');
-      if (result.domainId && result.challenge) setConnectChallenge({ domainId: result.domainId, challenge: result.challenge });
-      await loadDomains();
+      if (result.domainId && result.challenge) {
+        setConnectChallenge({ domainId: result.domainId, challenge: result.challenge });
+        setDetailTab('overview');
+        const params = new URLSearchParams({ siteId: connectSiteId, domainId: result.domainId });
+        if (isAdminPortal && selectedClientId) params.set('clientId', selectedClientId);
+        navigate((isAdminPortal ? '/admin/domains?' : '/portal/domains?') + params.toString());
+      }
+      await loadDomains(result.domainId);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Domain connection is not available yet.');
     } finally {
@@ -558,7 +566,13 @@ export function PortalDomainManager() {
         ) : (
           <div className="flex flex-col divide-y divide-[var(--portal-border)]">
             {domains.map((domain) => (
-              <button key={domain.id} type="button" onClick={() => { setSelectedDomainId(domain.id); setDetailTab('overview'); }}
+              <button key={domain.id} type="button" onClick={() => {
+                setSelectedDomainId(domain.id);
+                setDetailTab('overview');
+                const params = new URLSearchParams({ siteId: domain.siteId, domainId: domain.id });
+                if (isAdminPortal && selectedClientId) params.set('clientId', selectedClientId);
+                navigate((isAdminPortal ? '/admin/domains?' : '/portal/domains?') + params.toString());
+              }}
                 className={`w-full py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left rounded-lg px-2 ${selectedDomain?.id === domain.id ? 'bg-[var(--portal-surface-subtle)]' : 'hover:bg-[var(--portal-surface-subtle)]'}`}>
                 <div className="min-w-0 flex items-center gap-3">
                   <span className="w-9 h-9 rounded-lg bg-[var(--portal-surface-subtle)] flex items-center justify-center"><Globe className="w-4 h-4 text-[var(--portal-text-secondary)]" /></span>
