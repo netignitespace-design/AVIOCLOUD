@@ -1342,6 +1342,12 @@ html.light .avio-native-canvas-scroll {
   color: var(--avio-studio-text-secondary);
 }
 
+.avio-native-asset-select small {
+  color: var(--avio-studio-accent);
+  font-size: 10px;
+  font-weight: 600;
+}
+
 .avio-native-asset-delete {
   position: absolute;
   right: 8px;
