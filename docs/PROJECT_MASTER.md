@@ -3344,3 +3344,25 @@ A Vercel preview deployment was created for that same tested commit and reached 
 Backup workflow runs #1065, #1077 and #1081 passed script/YAML validation; encrypted backup and isolated restore were skipped as required.
 
 The implementation is ready for owner browser testing on the preview. The PR remains draft and unmerged pending that testing. No production schema/data, DNS, registrar, payment, customer email, secret, Vercel setting or production deployment action was performed. Production release remains separate and requires explicit authorization.
+
+
+### Website Studio canvas-first editor redesign — 27 December 2026
+
+**Workstream:** WEB-03 — Simplified, canvas-first Website Studio UX  
+**Implementation PR:** [#127](https://github.com/netignitespace-design/AVIOCLOUD/pull/127)  
+**Branch:** `feat/website-studio-canvas-first-editor-2026-12-27`  
+**Base main:** `942223a6a83a31aca39169cd4c6be03aa92a62a9`
+
+The owner approved replacing the crowded multi-panel builder experience with a simpler Divi-inspired, canvas-first workflow. The accepted direction is one compact top toolbar, the website page as the dominant workspace, contextual floating controls, and insertion-point section pickers. The AVIO document engine and existing persistence/publishing boundaries remain intact.
+
+**First implementation pass (in source on the draft branch):**
+- Removes the permanent left tool rail and permanent right inspector from the workspace layout.
+- Uses a floating inspector for the currently selected element.
+- Adds a compact More menu for secondary tools, opening one utility panel at a time.
+- Adds accessible Add section insertion controls between top-level page elements.
+- Adds a section-picker dialog with the existing reusable section templates and a blank-section option; selected sections are inserted at the chosen page position.
+- Keeps the existing document command/history engine, page/site renderer, authenticated save/revision APIs, media adapter and responsive preview. No schema or migration change is required for this UI pass.
+
+**Current validation:** PR #127 is a draft and is not merged or deployed. CI run #52144792506 is in progress on source commit `c823b27dd8987563e9a61957f5965f840b7df3c6`; the encrypted backup/restore job is skipped as required by the owner's paused-backup instruction, while backup-script validation is running. Browser acceptance remains outstanding, especially insertion ordering with global header/footer, save/reload, contextual inspector behaviour and mobile layout.
+
+**Release boundary:** no production deployment, database migration/data change, provider/DNS change, payment action, customer email or secret change is part of this work. Keep PR #127 in draft until exact-head CI and browser acceptance pass. Production release requires a separate explicit owner instruction.
