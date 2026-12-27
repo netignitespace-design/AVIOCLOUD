@@ -139,7 +139,10 @@ function toNativeManifest(site: SiteRecord, pageId: string): AvioSiteManifest {
 }
 
 export function PortalWebsiteStudioNativeBeta() {
-  const { path, previousPath, navigate } = useRouter();
+  const { path, previousPath, navigate, getSearchParam } = useRouter();
+  const requestedSiteId = getSearchParam('siteId') || '';
+  const requestedClientId = getSearchParam('clientId') || '';
+  const requestedNewWebsite = getSearchParam('new') === '1';
   const { user } = usePortalAuth();
   const inAdminPortal = path.startsWith('/admin/');
   const isAdmin = inAdminPortal && (user?.role === 'admin' || Boolean(user?.availableRoles?.includes('admin')));
@@ -151,7 +154,7 @@ export function PortalWebsiteStudioNativeBeta() {
     }
     return previousPath && previousPath.startsWith('/portal/') && !previousPath.startsWith('/portal/website/studio')
       ? previousPath
-      : '/portal/website/platform';
+      : '/portal/website';
   }, [isAdmin, previousPath]);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
@@ -253,17 +256,39 @@ export function PortalWebsiteStudioNativeBeta() {
           clients = clientResult.clients || [];
           if (!active) return;
           setAdminClients(clients);
-          const firstClientId = clients[0]?.id || '';
-          if (firstClientId) setSelectedClientId(firstClientId);
         }
         const result = await websiteBuilderRequest<{ sites: SiteRecord[] }>('/website-builder/sites');
         if (!active) return;
         const loadedSites = result.sites || [];
         setAllSites(loadedSites);
-        const targetClientId = isAdmin ? clients[0]?.id || '' : '';
+        const requestedSite = requestedSiteId ? loadedSites.find((item) => item.id === requestedSiteId) : null;
+        const targetClientId = isAdmin
+          ? (requestedClientId && clients.some((client) => client.id === requestedClientId)
+            ? requestedClientId
+            : requestedSite?.client_id || clients[0]?.id || '')
+          : '';
+        if (isAdmin && targetClientId) setSelectedClientId(targetClientId);
+        if (requestedNewWebsite) {
+          workspaceLoadIdRef.current += 1;
+          enquiriesSiteIdRef.current = '';
+          setShowEnquiries(false);
+          setEnquiries([]);
+          setEnquiriesError('');
+          setSite(null);
+          setSelectedSiteId('');
+          setPages([]);
+          setPage(null);
+          setDocument(null);
+          setManifest(null);
+          setAssets([]);
+          setSaveMessage('Create a new website for the selected account');
+          return;
+        }
         const selectedSite = isAdmin
-          ? loadedSites.find((item) => item.client_id === targetClientId) ?? null
-          : loadedSites[0] ?? null;
+          ? (loadedSites.find((item) => item.id === requestedSiteId && item.client_id === targetClientId)
+            ?? loadedSites.find((item) => item.client_id === targetClientId)
+            ?? null)
+          : (loadedSites.find((item) => item.id === requestedSiteId) ?? loadedSites[0] ?? null);
         if (!selectedSite) {
           setSite(null);
           setPages([]);
@@ -286,7 +311,7 @@ export function PortalWebsiteStudioNativeBeta() {
     };
     void load();
     return () => { active = false; };
-  }, [isAdmin, loadSiteWorkspace]);
+  }, [isAdmin, loadSiteWorkspace, requestedSiteId, requestedClientId, requestedNewWebsite]);
   const createWebsite = async () => {
     setSaving(true);
     setErrorMessage('');

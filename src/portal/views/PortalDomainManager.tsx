@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card } from '../../components/portal-ui';
+import { useRouter } from '../../router/RouterContext';
 import { supabase } from '../../lib/supabase';
 import {
   ArrowLeftRight, ArrowRight, CheckCircle2, Clock3, Cloud,
@@ -64,19 +65,24 @@ function readableStatus(value?: string): string {
 }
 
 export function PortalDomainManager() {
+  const { navigate, getSearchParam } = useRouter();
+  const requestedSiteId = getSearchParam('siteId') || '';
+  const requestedClientId = getSearchParam('clientId') || '';
+  const requestedDomainId = getSearchParam('domainId') || '';
+  const requestedAction = getSearchParam('action') || '';
   const isAdminPortal = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin/');
   const [clients, setClients] = useState<ClientOption[]>([]);
-  const [selectedClientId, setSelectedClientId] = useState('');
+  const [selectedClientId, setSelectedClientId] = useState(requestedClientId);
   const [domains, setDomains] = useState<DomainRecord[]>([]);
   const [websites, setWebsites] = useState<WebsiteOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [selectedDomainId, setSelectedDomainId] = useState('');
+  const [selectedDomainId, setSelectedDomainId] = useState(requestedDomainId);
   const [detailTab, setDetailTab] = useState<DomainDetailTab>('overview');
-  const [action, setAction] = useState<DomainAction>(null);
+  const [action, setAction] = useState<DomainAction>(requestedAction === 'connect' ? 'connect' : null);
   const [buyDomain, setBuyDomain] = useState('');
   const [connectDomain, setConnectDomain] = useState('');
-  const [connectSiteId, setConnectSiteId] = useState('');
+  const [connectSiteId, setConnectSiteId] = useState(requestedSiteId);
   const [transferDomain, setTransferDomain] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -96,12 +102,15 @@ export function PortalDomainManager() {
   const [nameserverStatus, setNameserverStatus] = useState('');
   const [nameserverError, setNameserverError] = useState('');
 
-  const selectedDomain = useMemo(
-    () => domains.find((domain) => domain.id === selectedDomainId) || domains[0] || null,
-    [domains, selectedDomainId],
-  );
+  const selectedDomain = useMemo(() => {
+    const explicitSelection = domains.find((domain) => domain.id === selectedDomainId);
+    if (explicitSelection) return explicitSelection;
+    if (requestedSiteId) return domains.find((domain) => domain.siteId === requestedSiteId) || null;
+    return domains[0] || null;
+  }, [domains, selectedDomainId, requestedSiteId]);
+  const canManageDns = Boolean(providerStatus.dnsReady && selectedDomain?.verificationStatus === 'verified');
 
-  const loadDomains = async () => {
+  const loadDomains = async (preferredDomainId?: string) => {
     if (isAdminPortal && !selectedClientId) {
       setDomains([]);
       setWebsites([]);
@@ -112,10 +121,24 @@ export function PortalDomainManager() {
     try {
       const query = isAdminPortal ? '?clientId=' + encodeURIComponent(selectedClientId) : '';
       const result = await domainRequest<{ domains: DomainRecord[]; websites: WebsiteOption[] }>('/domains' + query);
-      setDomains(result.domains || []);
-      setWebsites(result.websites || []);
-      setSelectedDomainId(result.domains?.[0]?.id || '');
-      setConnectSiteId(result.websites?.[0]?.id || '');
+      const nextDomains = result.domains || [];
+      const nextWebsites = result.websites || [];
+      setDomains(nextDomains);
+      setWebsites(nextWebsites);
+      setSelectedDomainId((current) => {
+        if (preferredDomainId && nextDomains.some((item) => item.id === preferredDomainId)) return preferredDomainId;
+        if (current && nextDomains.some((item) => item.id === current)) return current;
+        const requestedDomain = nextDomains.find((item) => item.id === requestedDomainId);
+        if (requestedDomain) return requestedDomain.id;
+        const requestedSiteDomain = nextDomains.find((item) => item.siteId === requestedSiteId);
+        if (requestedSiteDomain) return requestedSiteDomain.id;
+        return requestedSiteId ? '' : nextDomains[0]?.id || '';
+      });
+      setConnectSiteId((current) => nextWebsites.some((item) => item.id === current)
+        ? current
+        : nextWebsites.find((item) => item.id === requestedSiteId)?.id
+          || nextWebsites[0]?.id
+          || '');
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Unable to load your domains.');
     } finally {
@@ -146,15 +169,28 @@ export function PortalDomainManager() {
             setDomains([]);
             setWebsites([]);
           } else {
-            setSelectedClientId((current) => current || result.clients[0].id);
+            setSelectedClientId((current) => current || (result.clients.some((client) => client.id === requestedClientId) ? requestedClientId : result.clients[0].id));
           }
         } else {
           const result = await domainRequest<{ domains: DomainRecord[]; websites: WebsiteOption[] }>('/domains');
           if (!active) return;
-          setDomains(result.domains || []);
-          setWebsites(result.websites || []);
-          if (result.domains?.[0]) setSelectedDomainId((current) => current || result.domains[0].id);
-          if (result.websites?.[0]) setConnectSiteId((current) => current || result.websites[0].id);
+          const nextDomains = result.domains || [];
+          const nextWebsites = result.websites || [];
+          setDomains(nextDomains);
+          setWebsites(nextWebsites);
+          setSelectedDomainId((current) => {
+            if (current && nextDomains.some((item) => item.id === current)) return current;
+            const requestedDomain = nextDomains.find((item) => item.id === requestedDomainId);
+            if (requestedDomain) return requestedDomain.id;
+            const requestedSiteDomain = nextDomains.find((item) => item.siteId === requestedSiteId);
+            if (requestedSiteDomain) return requestedSiteDomain.id;
+            return requestedSiteId ? '' : nextDomains[0]?.id || '';
+          });
+          setConnectSiteId((current) => nextWebsites.some((item) => item.id === current)
+            ? current
+            : nextWebsites.find((item) => item.id === requestedSiteId)?.id
+              || nextWebsites[0]?.id
+              || '');
         }
       } catch (error) {
         if (active) setLoadError(error instanceof Error ? error.message : 'Unable to load your domains.');
@@ -179,10 +215,17 @@ export function PortalDomainManager() {
       try {
         const result = await domainRequest<{ domains: DomainRecord[]; websites: WebsiteOption[] }>('/domains?clientId=' + encodeURIComponent(selectedClientId));
         if (!active) return;
-        setDomains(result.domains || []);
-        setWebsites(result.websites || []);
-        setSelectedDomainId(result.domains?.[0]?.id || '');
-        setConnectSiteId(result.websites?.[0]?.id || '');
+        const nextDomains = result.domains || [];
+        const nextWebsites = result.websites || [];
+        setDomains(nextDomains);
+        setWebsites(nextWebsites);
+        setSelectedDomainId(() => nextDomains.find((item) => item.id === requestedDomainId)?.id
+          || nextDomains.find((item) => item.siteId === requestedSiteId)?.id
+          || nextDomains[0]?.id
+          || '');
+        setConnectSiteId(() => nextWebsites.find((item) => item.id === requestedSiteId)?.id
+          || nextWebsites[0]?.id
+          || '');
       } catch (error) {
         if (active) setLoadError(error instanceof Error ? error.message : 'Unable to load this client’s domains.');
       } finally {
@@ -196,13 +239,20 @@ export function PortalDomainManager() {
   useEffect(() => {
     let active = true;
     if (!selectedDomain || detailTab !== 'dns') return () => { active = false; };
-    setDnsLoading(true);
     setDnsError('');
     setDnsNotice('');
     setDnsRecords([]);
     setDnsScanRecords([]);
     setDnsScanSelected([]);
     setDnsEditor(null);
+    if (!providerStatus.dnsReady || selectedDomain.verificationStatus !== 'verified') {
+      setDnsLoading(false);
+      setDnsError(!providerStatus.dnsReady
+        ? 'Managed DNS is not enabled for this account yet. You can still view the domain and its ownership status.'
+        : 'Verify domain ownership first. AVIO only opens DNS controls after a managed DNS zone has been created.');
+      return () => { active = false; };
+    }
+    setDnsLoading(true);
     void Promise.all([
       domainRequest<{ records: DnsRecord[] }>(`/domains/${encodeURIComponent(selectedDomain.id)}/dns-records`),
       domainRequest<{ records: DnsScanRecord[] }>(`/domains/${encodeURIComponent(selectedDomain.id)}/dns-scan`).catch(() => ({ records: [] })),
@@ -217,7 +267,7 @@ export function PortalDomainManager() {
       .catch((error) => { if (active) { setDnsRecords([]); setDnsError(error instanceof Error ? error.message : 'Unable to load DNS records.'); } })
       .finally(() => { if (active) setDnsLoading(false); });
     return () => { active = false; };
-  }, [selectedDomain?.id, detailTab, dnsRefresh]);
+  }, [selectedDomain?.id, selectedDomain?.verificationStatus, detailTab, dnsRefresh, providerStatus.dnsReady]);
 
   useEffect(() => {
     let active = true;
@@ -225,11 +275,17 @@ export function PortalDomainManager() {
     setNameserverError('');
     setNameservers([]);
     setNameserverStatus('');
+    if (!providerStatus.dnsReady || selectedDomain.verificationStatus !== 'verified') {
+      setNameserverError(!providerStatus.dnsReady
+        ? 'Managed DNS is not enabled for this account yet.'
+        : 'Verify domain ownership first to receive the assigned managed DNS nameservers.');
+      return () => { active = false; };
+    }
     void domainRequest<{ nameservers: string[]; status: string }>(`/domains/${encodeURIComponent(selectedDomain.id)}/nameservers`)
       .then((result) => { if (active) { setNameservers(result.nameservers || []); setNameserverStatus(result.status || ''); } })
       .catch((error) => { if (active) { setNameservers([]); setNameserverStatus(''); setNameserverError(error instanceof Error ? error.message : 'Unable to load nameservers.'); } });
     return () => { active = false; };
-  }, [selectedDomain?.id, detailTab]);
+  }, [selectedDomain?.id, selectedDomain?.verificationStatus, detailTab, providerStatus.dnsReady]);
 
   const saveDnsRecord = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -290,7 +346,10 @@ export function PortalDomainManager() {
   };
 
   const deleteDnsRecord = async (record: DnsRecord) => {
-    if (!selectedDomain || !window.confirm(`Delete the ${record.type} record for ${record.name}?`)) return;
+    const impact = ['MX', 'TXT'].includes(record.type)
+      ? ' This may interrupt email delivery or domain verification.'
+      : ' This may interrupt website or service routing.';
+    if (!selectedDomain || !window.confirm(`Delete the ${record.type} record for ${record.name}?${impact} This change is immediate. Continue?`)) return;
     setDnsSaving(true);
     setDnsError('');
     setDnsNotice('');
@@ -332,8 +391,14 @@ export function PortalDomainManager() {
         body: JSON.stringify({ domain: connectDomain, siteId: connectSiteId, clientId: isAdminPortal ? selectedClientId : undefined }),
       });
       setNotice(result.message || 'Domain connection started.');
-      if (result.domainId && result.challenge) setConnectChallenge({ domainId: result.domainId, challenge: result.challenge });
-      await loadDomains();
+      if (result.domainId && result.challenge) {
+        setConnectChallenge({ domainId: result.domainId, challenge: result.challenge });
+        setDetailTab('overview');
+        const params = new URLSearchParams({ siteId: connectSiteId, domainId: result.domainId });
+        if (isAdminPortal && selectedClientId) params.set('clientId', selectedClientId);
+        navigate((isAdminPortal ? '/admin/domains?' : '/portal/domains?') + params.toString());
+      }
+      await loadDomains(result.domainId);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Domain connection is not available yet.');
     } finally {
@@ -451,6 +516,7 @@ export function PortalDomainManager() {
 
           {action === 'connect' && (
             <>
+            {!providerStatus.dnsReady && <p role="status" className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs text-[var(--portal-text-secondary)]">Domain connection is not available yet because AVIO's managed DNS provider is not configured. No DNS or nameserver changes will be made.</p>}
             <form onSubmit={submitConnect} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="flex flex-col gap-1.5 text-xs text-[var(--portal-text-secondary)]">Existing domain
                 <input value={connectDomain} onChange={(event) => setConnectDomain(event.target.value)} placeholder="yourbusiness.co.za" className="h-11 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3 text-sm text-[var(--portal-text)] outline-none focus:border-[var(--portal-accent)]" required />
@@ -498,7 +564,7 @@ export function PortalDomainManager() {
       <Card padding="lg" className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div><h4 className="text-sm font-semibold text-[var(--portal-text)]">Your domains</h4><p className="mt-1 text-xs text-[var(--portal-text-secondary)]">Domains connected to your AVIO websites.</p></div>
-          <Badge tone={domains.length ? 'success' : 'neutral'}>{domains.length} connected</Badge>
+          <Badge tone={domains.length ? 'success' : 'neutral'}>{domains.length} domain{domains.length === 1 ? '' : 's'}</Badge>
         </div>
 
         {isAdminPortal && !selectedClientId ? (
@@ -511,13 +577,19 @@ export function PortalDomainManager() {
           <div className="rounded-xl border border-dashed border-[var(--portal-border-strong)] p-7 flex flex-col items-center text-center gap-2">
             <Globe className="w-7 h-7 text-[var(--portal-text-muted)]" />
             <p className="text-sm font-semibold text-[var(--portal-text)]">No domains connected yet</p>
-            <p className="max-w-lg text-xs leading-relaxed text-[var(--portal-text-secondary)]">You can buy a new domain, connect one from another registrar, or transfer it to AVIO. DNS and nameserver changes will only happen after ownership verification and your confirmation.</p>
+            <p className="max-w-lg text-xs leading-relaxed text-[var(--portal-text-secondary)]">Connect an existing domain to one of your websites. Domain purchases and registrar transfers are not available yet. Ownership must be verified before AVIO can manage DNS.</p>
             <Button size="sm" variant="primary" onClick={() => setAction('connect')} leftIcon={<UploadCloud className="w-4 h-4" />}>Connect an existing domain</Button>
           </div>
         ) : (
           <div className="flex flex-col divide-y divide-[var(--portal-border)]">
             {domains.map((domain) => (
-              <button key={domain.id} type="button" onClick={() => { setSelectedDomainId(domain.id); setDetailTab('overview'); }}
+              <button key={domain.id} type="button" onClick={() => {
+                setSelectedDomainId(domain.id);
+                setDetailTab('overview');
+                const params = new URLSearchParams({ siteId: domain.siteId, domainId: domain.id });
+                if (isAdminPortal && selectedClientId) params.set('clientId', selectedClientId);
+                navigate((isAdminPortal ? '/admin/domains?' : '/portal/domains?') + params.toString());
+              }}
                 className={`w-full py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left rounded-lg px-2 ${selectedDomain?.id === domain.id ? 'bg-[var(--portal-surface-subtle)]' : 'hover:bg-[var(--portal-surface-subtle)]'}`}>
                 <div className="min-w-0 flex items-center gap-3">
                   <span className="w-9 h-9 rounded-lg bg-[var(--portal-surface-subtle)] flex items-center justify-center"><Globe className="w-4 h-4 text-[var(--portal-text-secondary)]" /></span>
@@ -537,7 +609,10 @@ export function PortalDomainManager() {
         <Card padding="lg" className="flex flex-col gap-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div><p className="text-xs text-[var(--portal-text-muted)]">Selected domain</p><h4 className="mt-1 text-base font-semibold text-[var(--portal-text)]">{selectedDomain.domain}</h4><p className="mt-1 text-xs text-[var(--portal-text-secondary)]">Connected to {selectedDomain.siteName}</p></div>
-            <Badge tone={statusTone(selectedDomain.verificationStatus)}>{readableStatus(selectedDomain.verificationStatus)}</Badge>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge tone={statusTone(selectedDomain.verificationStatus)}>{readableStatus(selectedDomain.verificationStatus)}</Badge>
+              <Button size="sm" variant="secondary" onClick={() => navigate('/portal/website/studio?siteId=' + encodeURIComponent(selectedDomain.siteId))}>Open website</Button>
+            </div>
           </div>
           <div className="flex items-center gap-1 border-b border-[var(--portal-border)] overflow-x-auto">
             {detailTabs.map((item) => <button key={item.id} type="button" onClick={() => setDetailTab(item.id)} className={`px-3 py-2.5 text-xs font-semibold whitespace-nowrap border-b-2 ${detailTab === item.id ? 'border-[var(--portal-accent)] text-[var(--portal-text)]' : 'border-transparent text-[var(--portal-text-muted)] hover:text-[var(--portal-text)]'}`}>{item.label}</button>)}
@@ -557,9 +632,10 @@ export function PortalDomainManager() {
                 <div><p className="text-sm font-semibold text-[var(--portal-text)]">DNS records</p><p className="text-xs text-[var(--portal-text-secondary)]">Manage the records for {selectedDomain?.domain || 'this domain'}.</p></div>
                 <div className="flex items-center gap-2">
                   <Button size="sm" variant="secondary" disabled={dnsLoading || dnsSaving} leftIcon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => setDnsRefresh((current) => current + 1)}>Refresh</Button>
-                  <Button size="sm" disabled={dnsLoading || dnsSaving || !selectedDomain || !providerStatus.dnsReady} leftIcon={<Plus className="w-4 h-4" />} onClick={() => setDnsEditor({ type: 'A', name: '@', content: '', ttl: '1', proxied: false, priority: '10' })}>Add DNS record</Button>
+                  <Button size="sm" disabled={dnsLoading || dnsSaving || !selectedDomain || !canManageDns} leftIcon={<Plus className="w-4 h-4" />} onClick={() => setDnsEditor({ type: 'A', name: '@', content: '', ttl: '1', proxied: false, priority: '10' })}>Add DNS record</Button>
                 </div>
               </div>
+              {!canManageDns && <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs text-[var(--portal-text-secondary)]">{!providerStatus.dnsReady ? 'DNS editing is not enabled for this account yet. Contact AVIO if you need help connecting your domain.' : 'Complete domain ownership verification before managing DNS records.'}</div>}
               {dnsError && <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-xs text-red-600">{dnsError}</p>}
               {dnsNotice && <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-emerald-700">{dnsNotice}</p>}
               {dnsLoading ? <p className="py-8 text-center text-xs text-[var(--portal-text-secondary)]">Loading DNS records…</p> : (
@@ -577,7 +653,7 @@ export function PortalDomainManager() {
               {dnsScanRecords.length > 0 && <div className="rounded-xl border border-[var(--portal-border)] p-4 flex flex-col gap-3">
                 <div><p className="text-sm font-semibold text-[var(--portal-text)]">Discovered DNS records</p><p className="mt-1 text-xs text-[var(--portal-text-secondary)]">Review records found during the DNS scan. Keep mail-related MX and TXT records if you use domain email. Only selected records will be imported.</p></div>
                 <div className="flex flex-col gap-2">{dnsScanRecords.map((record) => <label key={record.id} className="flex items-start gap-2 rounded-lg border border-[var(--portal-border)] p-3 text-xs"><input type="checkbox" aria-label={`Import ${record.name} ${record.type} record`} checked={dnsScanSelected.includes(record.id)} disabled={dnsSaving} onChange={(event) => setDnsScanSelected((current) => event.target.checked ? [...current, record.id] : current.filter((id) => id !== record.id))} /><span className="min-w-0 flex-1"><strong>{record.type}</strong> · {record.name}<span className="mt-1 block break-all text-[var(--portal-text-secondary)]">{record.content}</span></span></label>)}</div>
-                <div className="flex justify-end"><Button size="sm" disabled={dnsSaving || !dnsScanSelected.length || !providerStatus.dnsReady} onClick={() => void importScannedDnsRecords()}>{dnsSaving ? 'Importing…' : `Import selected (${dnsScanSelected.length})`}</Button></div>
+                <div className="flex justify-end"><Button size="sm" disabled={dnsSaving || !dnsScanSelected.length || !canManageDns} onClick={() => void importScannedDnsRecords()}>{dnsSaving ? 'Importing…' : `Import selected (${dnsScanSelected.length})`}</Button></div>
               </div>}
               {dnsEditor && <form onSubmit={saveDnsRecord} className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-[var(--portal-border)] p-4">
                 <div className="sm:col-span-2 flex items-center justify-between"><p className="text-sm font-semibold">{dnsEditor.id ? 'Edit DNS record' : 'New DNS record'}</p><button type="button" className="text-xs text-[var(--portal-text-secondary)]" onClick={() => setDnsEditor(null)}>Cancel</button></div>
@@ -587,7 +663,7 @@ export function PortalDomainManager() {
                 <label className="flex flex-col gap-1 text-xs">TTL (1 = automatic; otherwise 60–86,400)<input type="number" min="1" max="86400" value={dnsEditor.ttl} onChange={(event) => setDnsEditor((current) => current ? { ...current, ttl: event.target.value } : current)} className="h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3" /></label>
                 {dnsEditor.type === 'MX' && <label className="flex flex-col gap-1 text-xs">Priority<input type="number" min="0" max="65535" value={dnsEditor.priority} onChange={(event) => setDnsEditor((current) => current ? { ...current, priority: event.target.value } : current)} className="h-10 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3" /></label>}
                 {['A', 'AAAA', 'CNAME'].includes(dnsEditor.type) && <label className="flex items-center gap-2 text-xs sm:col-span-2"><input type="checkbox" checked={dnsEditor.proxied} onChange={(event) => setDnsEditor((current) => current ? { ...current, proxied: event.target.checked } : current)} /> Proxy through Cloudflare</label>}
-                <div className="sm:col-span-2 flex justify-end"><Button type="submit" disabled={dnsSaving || !providerStatus.dnsReady}>{dnsSaving ? 'Saving…' : dnsEditor.id ? 'Save changes' : 'Create record'}</Button></div>
+                <div className="sm:col-span-2 flex justify-end"><Button type="submit" disabled={dnsSaving || !canManageDns}>{dnsSaving ? 'Saving…' : dnsEditor.id ? 'Save changes' : 'Create record'}</Button></div>
               </form>}
             </div>
           )}
@@ -596,6 +672,7 @@ export function PortalDomainManager() {
             <div className="rounded-xl border border-[var(--portal-border)] p-5 flex flex-col gap-3">
               <div className="flex items-center gap-2"><Globe className="w-4 h-4 text-[var(--portal-text-secondary)]" /><p className="text-sm font-semibold text-[var(--portal-text)]">Nameserver configuration</p></div>
               <p className="text-xs leading-relaxed text-[var(--portal-text-secondary)]">Copy these assigned nameservers into your registrar. AVIO will not silently change registrar nameservers.</p>
+              {!canManageDns && <p role="status" className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs text-[var(--portal-text-secondary)]">{!providerStatus.dnsReady ? 'Managed DNS is not enabled for this account yet.' : 'Verify domain ownership before switching nameservers.'}</p>}
               {nameserverError ? <p role="alert" className="text-xs text-red-600">{nameserverError}</p> : nameservers.length ? <><Badge tone={statusTone(nameserverStatus)}>{readableStatus(nameserverStatus)}</Badge><div className="flex flex-col gap-2">{nameservers.map((server) => <div key={server} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--portal-border)] px-3 py-2"><code className="text-xs">{server}</code><button type="button" className="text-xs text-[var(--portal-accent)]" onClick={() => void navigator.clipboard?.writeText(server)}>Copy</button></div>)}</div></> : <Badge tone="warning">No managed DNS zone connected</Badge>}
             </div>
           )}
@@ -611,16 +688,16 @@ export function PortalDomainManager() {
             <div className="rounded-xl border border-dashed border-[var(--portal-border-strong)] p-6 flex flex-col items-center text-center gap-2">
               <Clock3 className="w-6 h-6 text-[var(--portal-text-muted)]" />
               <p className="text-sm font-semibold text-[var(--portal-text)]">Domain activity</p>
-              <p className="text-xs text-[var(--portal-text-secondary)]">Registration, transfers, DNS edits, nameserver changes and SSL events will be recorded here.</p>
+              <p className="text-xs text-[var(--portal-text-secondary)]">A customer-facing domain activity history is not available yet. Current verification and SSL states are shown in the Overview and SSL & security sections.</p>
             </div>
           )}
         </Card>
       )}
 
       <Card padding="md" className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="flex items-start gap-3"><ShieldCheck className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" /><div><p className="text-xs font-semibold text-[var(--portal-text)]">Client-owned domains</p><p className="mt-1 text-[11px] text-[var(--portal-text-secondary)]">Registration and renewal ownership remains with the client.</p></div></div>
+        <div className="flex items-start gap-3"><ShieldCheck className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" /><div><p className="text-xs font-semibold text-[var(--portal-text)]">Client-owned domains</p><p className="mt-1 text-[11px] text-[var(--portal-text-secondary)]">Your registrar remains responsible for ownership and renewals.</p></div></div>
         <div className="flex items-start gap-3"><Cloud className="w-4 h-4 mt-0.5 text-[var(--portal-text-secondary)] shrink-0" /><div><p className="text-xs font-semibold text-[var(--portal-text)]">Managed DNS</p><p className="mt-1 text-[11px] text-[var(--portal-text-secondary)]">DNS editing is available only when AVIO controls the authoritative zone.</p></div></div>
-        <div className="flex items-start gap-3"><CheckCircle2 className="w-4 h-4 mt-0.5 text-[var(--portal-text-secondary)] shrink-0" /><div><p className="text-xs font-semibold text-[var(--portal-text)]">Safe domain changes</p><p className="mt-1 text-[11px] text-[var(--portal-text-secondary)]">Ownership checks and change previews come before DNS or nameserver updates.</p></div></div>
+        <div className="flex items-start gap-3"><CheckCircle2 className="w-4 h-4 mt-0.5 text-[var(--portal-text-secondary)] shrink-0" /><div><p className="text-xs font-semibold text-[var(--portal-text)]">Safe domain changes</p><p className="mt-1 text-[11px] text-[var(--portal-text-secondary)]">DNS changes require an explicit save. Nameservers are copied to your registrar manually.</p></div></div>
       </Card>
 
       <p className="text-[10px] leading-relaxed text-[var(--portal-text-muted)]">Registrar integration: HOSTAFRICA Domain Reseller is the current candidate, pending technical confirmation and credentials. DNS and customer-site hosting are planned around Cloudflare. No domain availability lookup, purchase, transfer or DNS mutation is active in this release.</p>

@@ -3321,3 +3321,26 @@ Read-only Supabase security review (24 Dec 2026):
 - 18 RLS-enabled/no-policy tables have no direct anon/authenticated table grants. This includes website_sites and website_site_domains; their service-role-only access is intentional and server routes enforce tenant ownership.
 - Four SECURITY DEFINER functions are executable by authenticated users; their definitions were reviewed. They are identity/role helpers or a commission-settlement predicate, have fixed search_path settings, and are not executable by anon.
 - Remaining findings: leaked-password protection is disabled; 22 multiple-permissive-policy performance warnings remain. No health findings were reported. Do not bulk-change policies without a per-table authorization review.
+
+
+### Client Websites and Domains & DNS workspace — 27 December 2026
+
+Implementation is tracked in [Client Websites and Domains & DNS workspace](./client-website-domain-workspace.md) and draft PR [#126](https://github.com/netignitespace-design/AVIOCLOUD/pull/126), branch `feat/client-websites-domain-workspace-2026-12-27`.
+
+- Phase 1 audit confirms the prior `/portal/website` view was service/hosting-oriented rather than the canonical multi-site `website_sites` inventory. The existing website-builder API is the source of truth and already enforces client ownership.
+- Phase 2 replaces the client Websites landing view with the authenticated multi-site inventory, real site status, domain metadata, search/filter controls and contextual actions. Existing service agreements remain available at `/portal/website/services`.
+- Phase 3 improves Domains & DNS context, preserves selected website/domain state, and blocks DNS/nameserver reads until provider readiness and ownership verification are confirmed. Registrar transactions and the customer-facing domain activity feed remain unavailable and are not represented as functional.
+- Phase 4 carries `siteId` and `domainId` between My Websites, Website Studio and Domains & DNS. Studio honours the requested website on initial load.
+- Phase 5 adds contract and Playwright coverage for multi-site selection, deep links, domain connection context and pre-verification DNS gating.
+
+The My Websites **Create website** action now opens Studio's explicit new-site state (`?new=1`) instead of reopening the first existing site. Selecting a domain updates the URL so the selected `siteId`/`domainId` survives refresh; a new connection selects the newly created pending domain. DNS deletion confirmations explain likely website/email impact.
+
+Initial CI run #1255 typechecked successfully but its regression suite found one legacy support-workflow assertion still reading the old Websites component after service functionality was moved to `PortalWebsiteServices.tsx`; that assertion now reads the preserved service view. CI run #1265 passed TypeScript validation, regression tests, browser smoke tests and production build after the duplicate-heading selectors were corrected. Exact-head CI run #1277 then passed TypeScript validation, regression tests, browser smoke tests and production build, including the no-cross-site-fallback and admin client-context reload journeys.
+
+The final two UI-only refinements after run #1277 distinguish a primary domain from an attached alias and explain why a connect action is unavailable when AVIO's managed DNS provider is not configured. Exact-head CI run #1281 on commit `5b358bc696d2fe4bec9ef862d4e9173d7e13b004` passed TypeScript validation, regression tests, browser smoke tests and production build.
+
+A Vercel preview deployment was created for that same tested commit and reached `READY`: [Preview](https://aviocloud-fcvwwqm8o-netignitespace-designs-projects.vercel.app). The Vercel project applies SSO protection to non-custom-domain deployments, so the preview requires access through the Vercel team. This is a preview deployment only; the production alias and production deployment were not changed.
+
+Backup workflow runs #1065, #1077 and #1081 passed script/YAML validation; encrypted backup and isolated restore were skipped as required.
+
+The implementation is ready for owner browser testing on the preview. The PR remains draft and unmerged pending that testing. No production schema/data, DNS, registrar, payment, customer email, secret, Vercel setting or production deployment action was performed. Production release remains separate and requires explicit authorization.
