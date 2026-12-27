@@ -117,6 +117,7 @@ test.describe('Client website and domain workspace', () => {
     await expect(page).toHaveURL(new RegExp('/portal/domains\\?siteId=' + ids.secondSite + '&action=connect'));
     await expect(page.getByRole('heading', { name: 'Connect an existing domain' })).toBeVisible();
     await expect(page.getByLabel('Website to connect')).toHaveValue(ids.secondSite);
+    await expect(page.getByRole('heading', { name: 'first.example.co.za' })).toHaveCount(0);
   });
 
   test('Create website opens the Studio new-site flow instead of reopening an existing site', async ({ page }) => {
