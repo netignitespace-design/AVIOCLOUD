@@ -310,6 +310,8 @@ assert.ok(clientWebsiteWorkspace.includes("'/portal/website/inquiries?siteId='")
   'Each website in My Websites must expose its own enquiry inbox.');
 assert.ok(adminWebsites.includes("'/admin/website-inquiries'"),
   'Admin website management must expose a separate enquiry inbox.');
+assert.ok(adminLayout.includes("label: 'Website enquiries'") && adminLayout.includes("path: '/admin/website-inquiries'"),
+  'Admin navigation must provide a dedicated Website enquiries entry.');
 assert.ok(portalApp.includes("path === '/portal/website/inquiries'") && adminPortal.includes("path === '/admin/website-inquiries'"),
   'Client and admin portals must route to the separate Website enquiries workspace.');
 assert.ok(clientWebsiteWorkspace.includes("navigate('/portal/website/studio?new=1')"),
