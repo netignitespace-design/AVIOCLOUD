@@ -955,7 +955,35 @@ export function PortalWebsiteStudioNativeBeta() {
   const displayPages = pages;
   const activePageTitle = page?.title ?? 'Home';
 
-  if (loading) return <PortalLoadingScreen />;
+  if (loading) {
+    if (!site) return <PortalLoadingScreen />;
+    return (
+      <div className={isAdmin ? 'avio-native-admin-workspace avio-native-studio-host' : 'avio-native-studio-host'}>
+        <div className="avio-native-admin-sitebar" aria-label="Website selector">
+          {isAdmin && <span className="avio-native-admin-badge">Admin Studio</span>}
+          {isAdmin && <label>Client
+            <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
+              {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
+            </select>
+          </label>}
+          <label>Website
+            <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
+              {allSites.filter((item) => item.client_id === selectedClientId).map((item) => (
+                <option key={item.id} value={item.id}>{item.status === 'archived' ? item.name + ' (Archived)' : item.name}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <section className="avio-native-editor-setup avio-native-studio-host" aria-live="polite">
+          <div className="avio-native-editor-setup__content">
+            <div className="avio-native-editor-setup__icon">A</div>
+            <h1>Switching websites</h1>
+            <p>Loading {site.name}. The previous website's content is hidden until this workspace is ready.</p>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   if (site && site.status === 'archived') {
     const archivedDate = site.archived_at ? new Date(site.archived_at).toLocaleString() : null;
