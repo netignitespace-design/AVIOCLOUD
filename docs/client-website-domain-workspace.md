@@ -63,7 +63,7 @@ Added:
 - Domain platform contract assertions for shared context, return navigation, truthful activity status and verified-domain DNS gating.
 - Playwright journey tests for multi-site inventory, Website Studio selection, domain connect preselection, domain-to-site navigation and the absence of DNS requests before ownership verification.
 
-**Current evidence:** the first CI run #1255 typechecked successfully but its regression suite exposed a legacy support-workflow assertion still reading the replaced Websites component; that test was corrected to read the preserved service view. Exact-head CI run #1265 passed TypeScript validation and regression tests. Browser smoke tests passed 16 tests but two new workspace tests failed because their Playwright locators matched duplicate headings; the selectors were corrected in commit `6dffb092f6e90be76224f22edaf44e75846f2fbc`. The production build was skipped after the browser failure and must be rerun. Backup workflow run #1065 passed script/YAML validation; encrypted backup and isolated restore were skipped as required. No local build/test pass is claimed.
+**Current evidence:** CI run #1265 passed TypeScript validation, regression tests, browser smoke tests and production build after correcting two strict-mode test selectors. A subsequent audit fixed a cross-site domain fallback and preserved the selected admin client in domain deep links; an additional admin reload journey test was added. These latest changes are not yet covered by a completed exact-head run. The PR remains draft pending that validation. Backup workflow run #1065 passed script/YAML validation; encrypted backup and isolated restore were skipped as required. No local build/test pass is claimed.
 
 ## Safety and release boundary
 
