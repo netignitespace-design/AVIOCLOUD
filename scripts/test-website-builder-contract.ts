@@ -307,8 +307,10 @@ assert.ok(nativeStudio.includes("if (enquiriesSiteIdRef.current === site.id) set
   'A delayed enquiry response from the previous site must not overwrite the selected site’s enquiry list.');
 assert.ok(nativeStudio.includes('if (dirtyRef.current || saving || savingRef.current)'),
   'Client and website switching must synchronously block while the current page is dirty or saving.');
-assert.ok(nativeStudio.includes("label: 'Website Studio'") || portalLayout.includes("label: 'Website Studio'"),
-  'Website Studio remains a direct entry point independent of the selected website.');
+assert.ok(portalLayout.includes("label: 'Websites'") && portalLayout.includes("path: '/portal/website'"),
+  'The client navigation exposes a single Websites entry rather than a separate Website Studio item.');
+assert.ok(platformBeta.includes("/portal/website/studio"),
+  'The Websites workspace provides a route into Website Studio without a separate sidebar entry.');
 
 // Simplified page creation and visual starting-point contract.
 assert.ok(siteStarters.includes('export const AVIO_PAGE_LAYOUTS'), 'The builder must expose complete, editable single-page layouts.');
