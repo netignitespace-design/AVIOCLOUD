@@ -20,6 +20,7 @@ export type AvioPageRendererProps = {
   onInlineEditCancel?: () => void;
   onMoveNode?: (sourceId: string, targetId: string, position: 'inside' | 'before' | 'after') => void;
   onInsertComponent?: (type: string, targetId: string, position: 'inside' | 'before' | 'after') => void;
+  onInsertSectionAt?: (index: number) => void;
   externalDragType?: string | null;
   theme?: AvioSiteTheme;
   className?: string;
@@ -153,9 +154,10 @@ type NodeViewProps = {
   onInlineEditCancel?: AvioPageRendererProps['onInlineEditCancel'];
   interactive?: boolean;
   dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after' } | null;
+  onInsertSectionAt?: (index: number) => void;
 };
 
-function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, interactive = false, dropTarget }: NodeViewProps) {
+function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, interactive = false, dropTarget, onInsertSectionAt }: NodeViewProps) {
   const common = {
     'data-avio-node-id': node.id,
     'data-avio-node-index': nodeIndexes.get(node.id),
@@ -167,8 +169,24 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
   } as const;
 
   switch (node.type) {
-    case 'PageRoot':
-      return <div {...common} className="avio-native-page-root">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
+    case 'PageRoot': {
+      const children = node.slots.content ?? [];
+      return (
+        <div {...common} className="avio-native-page-root">
+          {interactive && onInsertSectionAt && <button type="button" className="avio-native-section-insert" onClick={() => onInsertSectionAt(0)} aria-label="Add section at top"><span>＋</span><span>Add section</span></button>}
+          {children.map((childId, index) => {
+            const child = document.nodes[childId];
+            if (!child) return null;
+            return (
+              <React.Fragment key={childId}>
+                <AvioNodeView node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} />
+                {interactive && onInsertSectionAt && child.type !== 'Footer' && <button type="button" className="avio-native-section-insert" onClick={() => onInsertSectionAt(index + 1)} aria-label="Add section here"><span>＋</span><span>Add section</span></button>}
+              </React.Fragment>
+            );
+          })}
+        </div>
+      );
+    }
     case 'Section':
       return <section {...common} className="avio-native-section">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</section>;
     case 'Container':
@@ -374,6 +392,7 @@ export function AvioPageRenderer({
   onInlineEditCancel,
   onMoveNode,
   onInsertComponent,
+  onInsertSectionAt,
   externalDragType,
   theme,
   className,
@@ -395,7 +414,7 @@ export function AvioPageRenderer({
   const root = document.nodes[document.rootNodeId];
 
   const renderTree = (node: AvioNode): ReactNode => {
-    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} />;
+    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} onInsertSectionAt={onInsertSectionAt} />;
     return rendered;
   };
 
