@@ -76,7 +76,7 @@ assert.ok(routes.includes("48 * 60 * 60 * 1000") && routes.includes("updated_at:
 assert.ok(routes.includes("res.setHeader('Cache-Control', 'no-store')") && routes.includes("clientPortalLimiter"), 'Domain challenge responses must be uncached and rate limited.');
 
 assert.ok(manager.includes("getSearchParam('siteId')") && manager.includes("getSearchParam('domainId')"), 'Domain workspace must accept website and domain context from cross-workspace links.');
-assert.ok(manager.includes("requestedAction === 'connect'") && manager.includes("setConnectSiteId(requestedSiteId)"), 'A website deep link must open the connect flow with the selected website prefilled.');
+assert.ok(manager.includes("requestedAction === 'connect'") && manager.includes("useState(requestedSiteId)"), 'A website deep link must open the connect flow with the selected website prefilled.');
 assert.ok(manager.includes('const canManageDns = Boolean(providerStatus.dnsReady && selectedDomain?.verificationStatus === \'verified\')'), 'DNS controls must require both provider readiness and verified domain ownership.');
 assert.ok(manager.includes("selectedDomain.verificationStatus !== 'verified'"), 'DNS and nameserver reads must not be attempted before domain verification.');
 assert.ok(manager.includes("navigate('/portal/website/studio?siteId='"), 'A domain detail must link back to its associated website in Studio.');
