@@ -34,6 +34,111 @@ const EMPTY_PAGES: AvioNativePageOption[] = [];
 export type AvioNativePageOption = { id: string; title: string; slug: string; is_homepage?: boolean };
 export type AvioNativeRevisionOption = { id: string; revision: number; change_note?: string | null; created_at?: string; created_by?: string | null };
 
+const AVIO_COLOR_PRESETS = [
+  '#111827', '#FFFFFF', '#F3F4F6', '#D1D5DB', '#64748B', '#2563EB',
+  '#0EA5E9', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899',
+] as const;
+
+function toPickerHex(value: string) {
+  const normalized = value.trim();
+  if (/^#[0-9a-f]{6}$/i.test(normalized)) return normalized;
+  if (/^#[0-9a-f]{3}$/i.test(normalized)) {
+    return '#' + normalized.slice(1).split('').map((part) => part + part).join('');
+  }
+  return '#000000';
+}
+
+function NumericRangeControl({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (value: number) => void;
+}) {
+  const safeValue = Number.isFinite(value) ? value : min;
+  const sliderValue = Math.min(max, Math.max(min, safeValue));
+  return (
+    <div className="avio-native-range-control">
+      <label className="avio-native-field">
+        <span>{label}</span>
+        <div className="avio-native-range-inputs">
+          <input
+            type="range"
+            min={min}
+            max={max}
+            step={step}
+            value={sliderValue}
+            aria-label={label + ' slider'}
+            onChange={(event) => onChange(Number(event.target.value))}
+          />
+          <input
+            type="number"
+            min={min}
+            max={max}
+            step={step}
+            value={safeValue}
+            aria-label={label}
+            onChange={(event) => onChange(event.target.value === '' ? min : Number(event.target.value))}
+          />
+        </div>
+      </label>
+    </div>
+  );
+}
+
+function ColorControl({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="avio-native-color-control">
+      <span className="avio-native-color-label">{label}</span>
+      <div className="avio-native-color-inputs">
+        <input
+          type="color"
+          value={toPickerHex(value)}
+          aria-label={label + ' color picker'}
+          onChange={(event) => onChange(event.target.value.toUpperCase())}
+        />
+        <input
+          type="text"
+          value={value}
+          aria-label={label}
+          placeholder="#RRGGBB"
+          spellCheck={false}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </div>
+      <div className="avio-native-color-swatches" role="group" aria-label={label + ' quick colours'}>
+        {AVIO_COLOR_PRESETS.map((color) => (
+          <button
+            key={color}
+            type="button"
+            className={toPickerHex(value).toUpperCase() === color ? 'is-selected' : ''}
+            style={{ backgroundColor: color }}
+            aria-label={'Select ' + label + ' ' + color}
+            aria-pressed={toPickerHex(value).toUpperCase() === color}
+            onClick={() => onChange(color)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export type AvioNativeEditorProps = {
   initialDocument?: AvioPageDocument;
   pageRevision?: number;
@@ -1220,14 +1325,30 @@ export function AvioNativeEditor({
       : 'Desktop';
     return (
       <div className="avio-native-style-control" key={property}>
-        <label className="avio-native-field">
-          <span>{label}</span>
-          <input
+        {property === 'backgroundColor' || property === 'color' ? (
+          <ColorControl
+            label={label}
             value={String(selectedStyle[property] ?? '')}
-            placeholder={placeholder}
-            onChange={(event) => updateStyle(property, event.target.value)}
+            onChange={(value) => updateStyle(property, value)}
           />
-        </label>
+        ) : property === 'fontSize' ? (
+          <NumericRangeControl
+            label="Font size"
+            min={8}
+            max={96}
+            value={Number.parseFloat(String(selectedStyle.fontSize ?? '16')) || 16}
+            onChange={(value) => updateStyle('fontSize', value + 'px')}
+          />
+        ) : (
+          <label className="avio-native-field">
+            <span>{label}</span>
+            <input
+              value={String(selectedStyle[property] ?? '')}
+              placeholder={placeholder}
+              onChange={(event) => updateStyle(property, event.target.value)}
+            />
+          </label>
+        )}
         {activeBreakpoint !== 'base' && (overridden
           ? <button type="button" className="avio-native-reset-style" onClick={() => resetStyle(property)} aria-label={'Reset ' + label + ' to inherited'}>Reset</button>
           : <span className="avio-native-inherited-style">Inherited from {inheritedFrom}</span>)}
@@ -1707,7 +1828,7 @@ export function AvioNativeEditor({
                     ['surface', 'Surface'],
                     ['border', 'Border'],
                     ['onPrimary', 'Text on primary'],
-                  ] as const).map(([key, label]) => <label key={key} className="avio-native-field"><span>{label}</span><input value={theme.colors[key] ?? ''} onChange={(event) => updateThemeToken('colors', key, event.target.value)} /></label>)}
+                  ] as const).map(([key, label]) => <ColorControl key={key} label={label} value={theme.colors[key] ?? ''} onChange={(value) => updateThemeToken('colors', key, value)} />)}
                 </div>
                 <div className="avio-native-design-group">
                   <h3>Typography</h3>
@@ -1864,8 +1985,8 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>Logo URL</span><input value={String(selectedNode.props.logoUrl ?? '')} onChange={(event) => updateProp('logoUrl', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.buttonLabel ?? '')} onChange={(event) => updateProp('buttonLabel', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Button URL</span><input value={String(selectedNode.props.buttonUrl ?? '')} onChange={(event) => updateProp('buttonUrl', event.target.value)} /></label>
-                  <label className="avio-native-field"><span>Background</span><input value={String(selectedNode.props.background ?? '')} onChange={(event) => updateProp('background', event.target.value)} /></label>
-                  <label className="avio-native-field"><span>Text colour</span><input value={String(selectedNode.props.textColor ?? '')} onChange={(event) => updateProp('textColor', event.target.value)} /></label>
+                  <ColorControl label="Background" value={String(selectedNode.props.background ?? '')} onChange={(value) => updateProp('background', value)} />
+                  <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? '')} onChange={(value) => updateProp('textColor', value)} />
                   <label className="avio-native-field"><span>Layout</span><select value={String(selectedNode.props.layout ?? 'split')} onChange={(event) => updateProp('layout', event.target.value)}><option value="split">Split</option><option value="centered">Centered</option><option value="minimal">Minimal</option><option value="pill">Pill</option></select></label>
                   <label className="avio-native-field"><span>Navigation links · one per line</span><textarea rows={5} value={linksToText(selectedNode.props.links)} placeholder={'Home | /\\nServices | /services'} onChange={(event) => updateLinks(event.target.value)} /></label>
                 </>
@@ -1885,7 +2006,7 @@ export function AvioNativeEditor({
                 <>
                   <label className="avio-native-field"><span>SEO title</span><input value={String(document.settings?.title ?? pageTitle)} onChange={(event) => updatePageSetting('title', event.target.value)} /></label>
                   <label className="avio-native-field"><span>SEO description</span><textarea value={String(document.settings?.seoDescription ?? '')} onChange={(event) => updatePageSetting('seoDescription', event.target.value)} rows={3} /></label>
-                  <label className="avio-native-field"><span>Link colour</span><input value={String(document.settings?.linkColor ?? '')} placeholder="#e65a25" onChange={(event) => updatePageSetting('linkColor', event.target.value)} /></label>
+                  <ColorControl label="Link colour" value={String(document.settings?.linkColor ?? '')} onChange={(value) => updatePageSetting('linkColor', value)} />
                   <label className="avio-native-lock"><input type="checkbox" checked={Boolean(document.settings?.noIndex)} onChange={(event) => updatePageSetting('noIndex', event.target.checked)} />Hide from search engines (noindex)</label>
                 </>
               )}
@@ -1899,15 +2020,15 @@ export function AvioNativeEditor({
               )}
               {selectedNode.type === 'Section' && (
                 <>
-                  <label className="avio-native-field"><span>Section background</span><input value={String(selectedNode.props.background ?? 'transparent')} onChange={(event) => updateProp('background', event.target.value)} /></label>
+                  <ColorControl label="Section background" value={String(selectedNode.props.background ?? 'transparent')} onChange={(value) => updateProp('background', value)} />
                   <label className="avio-native-field"><span>Content width</span><input value={String(selectedNode.props.contentWidth ?? '1200px')} onChange={(event) => updateProp('contentWidth', event.target.value)} placeholder="1200px" /></label>
                 </>
               )}
               {selectedNode.type === 'Container' && <label className="avio-native-field"><span>Maximum content width</span><input value={String(selectedNode.props.maxWidth ?? '1200px')} onChange={(event) => updateProp('maxWidth', event.target.value)} placeholder="1200px" /></label>}
-              {selectedNode.type === 'Spacer' && <label className="avio-native-field"><span>Spacer size (px)</span><input type="number" min="0" max="600" value={String(selectedNode.props.size ?? 32)} onChange={(event) => updateProp('size', Number(event.target.value))} /></label>}
+              {selectedNode.type === 'Spacer' && <NumericRangeControl label="Spacer size (px)" min={0} max={600} value={Number(selectedNode.props.size ?? 32)} onChange={(value) => updateProp('size', value)} />}
               {selectedNode.type === 'Divider' && (
                 <>
-                  <label className="avio-native-field"><span>Divider colour</span><input type="color" value={String(selectedNode.props.color ?? '#e2e8f0')} onChange={(event) => updateProp('color', event.target.value)} /></label>
+                  <ColorControl label="Divider colour" value={String(selectedNode.props.color ?? '#e2e8f0')} onChange={(value) => updateProp('color', value)} />
                   <label className="avio-native-field"><span>Divider thickness (px)</span><input type="number" min="1" max="12" value={String(selectedNode.props.thickness ?? 1)} onChange={(event) => updateProp('thickness', Number(event.target.value))} /></label>
                 </>
               )}
@@ -1915,7 +2036,7 @@ export function AvioNativeEditor({
                 <>
                   <label className="avio-native-field"><span>Progress label</span><input value={String(selectedNode.props.label ?? 'Progress')} onChange={(event) => updateProp('label', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Progress value (%)</span><input type="number" min="0" max="100" value={String(selectedNode.props.value ?? 0)} onChange={(event) => updateProp('value', Number(event.target.value))} /></label>
-                  <label className="avio-native-field"><span>Progress colour</span><input type="color" value={String(selectedNode.props.color ?? '#e65a25')} onChange={(event) => updateProp('color', event.target.value)} /></label>
+                  <ColorControl label="Progress colour" value={String(selectedNode.props.color ?? '#e65a25')} onChange={(value) => updateProp('color', value)} />
                   <label className="avio-native-field"><span>Progress thickness (px)</span><input type="number" min="2" max="40" value={String(selectedNode.props.height ?? 8)} onChange={(event) => updateProp('height', Number(event.target.value))} /></label>
                 </>
               )}
