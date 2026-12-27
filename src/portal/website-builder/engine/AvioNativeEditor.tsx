@@ -13,7 +13,7 @@ import { AVIO_PAGE_LAYOUTS, AVIO_SITE_STARTERS } from './siteStarters';
 import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validateAvioSiteManifest } from './site';
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from './document';
 import type { AvioAsset, AvioNode, AvioPageDocument, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
-import { validateAvioAsset, validateAvioAssetFile } from './assets';
+import { isAvioAssetInUse, validateAvioAsset, validateAvioAssetFile } from './assets';
 import { validateAvioSiteTheme } from './theme';
 import {
   buildAvioDraftStorageKey,
@@ -741,9 +741,8 @@ export function AvioNativeEditor({
 
   const deleteAsset = async (assetId: string) => {
     if (!onDeleteAsset) return;
-    const pageReferences = Object.values(document.nodes).filter((node) => node.type === 'Image' && node.props.assetId === assetId).length;
-    const globalReferences = Object.values(siteManifest.globalParts).some((part) => part && Object.values(part.nodes).some((node) => node.type === 'Image' && node.props.assetId === assetId));
-    if (pageReferences > 0 || globalReferences) {
+    const allLoadedPages = [...(previewPages ?? []), document];
+    if (isAvioAssetInUse(assetId, allLoadedPages, siteManifest)) {
       setSaveError('This image is still used on this website. Replace it in the page or global design before deleting it.');
       return;
     }
