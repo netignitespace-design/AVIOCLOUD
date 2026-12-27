@@ -10,6 +10,7 @@ const PortalProjects = lazy(() => import('./views/PortalProjects').then((module)
 const PortalSupport = lazy(() => import('./views/PortalSupport').then((module) => ({ default: module.PortalSupport })));
 const PortalServices = lazy(() => import('./views/PortalServices').then((module) => ({ default: module.PortalServices })));
 const PortalWebsite = lazy(() => import('./views/PortalWebsite').then((module) => ({ default: module.PortalWebsite })));
+const PortalWebsiteServices = lazy(() => import('./views/PortalWebsiteServices').then((module) => ({ default: module.PortalWebsiteServices })));
 const PortalDomainManager = lazy(() => import('./views/PortalDomainManager').then((module) => ({ default: module.PortalDomainManager })));
 const PortalWebsitePlatformBeta = lazy(() => import('./views/PortalWebsitePlatformBeta').then((module) => ({ default: module.PortalWebsitePlatformBeta })));
 const PortalWebsiteStudioNativeBeta = lazy(() => import('./views/PortalWebsiteStudioNativeBeta').then((module) => ({ default: module.PortalWebsiteStudioNativeBeta })));
@@ -189,11 +190,24 @@ function PortalAppContent() {
     return (
       <PortalLayout
         activeTab="website"
-        pageTitle="Websites & Hosting"
-        pageSubtitle="Verified specifications for your production web environments, SSL certificates, backup frequency, and hosting subscriptions."
-        breadcrumb="Websites"
+        pageTitle="My Websites"
+        pageSubtitle="Manage each website, open the editor, and connect its domain."
+        breadcrumb="My Websites"
       >
         <PortalWebsite />
+      </PortalLayout>
+    );
+  }
+
+  if (path === '/portal/website/services') {
+    return (
+      <PortalLayout
+        activeTab="website"
+        pageTitle="Service Agreements"
+        pageSubtitle="Review your website hosting, maintenance and management services."
+        breadcrumb="Websites"
+      >
+        <PortalWebsiteServices />
       </PortalLayout>
     );
   }
