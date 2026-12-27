@@ -3375,7 +3375,7 @@ The owner approved replacing the crowded multi-panel builder experience with a s
 
 Owner-approved follow-up to the canvas-first Studio release:
 - Remove the top Client/Website selector and New website bar from the builder, including loading, archived and active workspace states. Multi-site selection and website creation remain in the My Websites inventory before entering Studio.
-- Remove the Website enquiries toolbar and inline enquiry panel from the builder. Enquiries remain an operational/dashboard concern, not part of the editing workspace.
+- Remove the Website enquiries toolbar and inline enquiry panel from the builder. Move enquiry review and status management into a dedicated Website enquiries workspace, linked from each website card in My Websites and from the admin website-management navigation.
 - Add the existing account-level light/dark theme toggle to the persistent Studio toolbar. Light mode now changes the Studio chrome, panels, controls and canvas desk while preserving the website canvas preview's own design/background.
 - Add Playwright coverage for the simplified builder chrome, theme persistence and light/dark editor color-scheme changes. Update the My Websites deep-link test to assert that Studio receives the selected site without exposing a second selector.
 
