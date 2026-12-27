@@ -478,7 +478,7 @@ test('native workspace keeps utility tools and contextual inspector reachable on
   await page.getByRole('button', { name: 'Close builder panel' }).click();
   await expect(page.locator('.avio-native-left-panel')).not.toBeVisible();
 
-  await page.locator('.avio-native-canvas [data-avio-node-id]').filter({ hasText: 'A better space for your business.' }).click();
+  await page.locator('.avio-native-canvas [data-avio-node-id]').filter({ hasText: 'Make your next move a better one.' }).click();
   await expect(page.locator('.avio-native-inspector.is-open')).toBeVisible();
   await expect(page.locator('.avio-native-inspector')).toBeInViewport();
   await page.getByRole('button', { name: 'Close inspector' }).click();
