@@ -13,7 +13,7 @@ import { AVIO_PAGE_LAYOUTS, AVIO_SITE_STARTERS } from './siteStarters';
 import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validateAvioSiteManifest } from './site';
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from './document';
 import type { AvioAsset, AvioNode, AvioPageDocument, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
-import { isAvioAssetInUse, validateAvioAsset, validateAvioAssetFile } from './assets';
+import { filterAvioAssets, isAvioAssetInUse, validateAvioAsset, validateAvioAssetFile } from './assets';
 import { validateAvioSiteTheme } from './theme';
 import {
   buildAvioDraftStorageKey,
@@ -1614,12 +1614,7 @@ export function AvioNativeEditor({
                   {assetLibrary.length} {assetLibrary.length === 1 ? 'image' : 'images'} · {assetLibrary.filter((asset) => !asset.altText?.trim()).length} missing alternative text
                 </p>
                 <div className="avio-native-asset-grid">
-                  {assetLibrary.filter((asset) => {
-                    const query = assetSearch.trim().toLowerCase();
-                    const matchesSearch = !query || asset.fileName.toLowerCase().includes(query) || asset.altText.toLowerCase().includes(query);
-                    const hasAlt = Boolean(asset.altText?.trim());
-                    return matchesSearch && (assetAltFilter === 'all' || (assetAltFilter === 'missing' ? !hasAlt : hasAlt));
-                  }).map((asset) => (
+                  {filterAvioAssets(assetLibrary, assetSearch, assetAltFilter).map((asset) => (
                     <article key={asset.id} className="avio-native-asset-card">
                       <button type="button" className="avio-native-asset-select" onClick={() => selectAsset(asset)} title={'Use ' + asset.fileName}>
                         <img src={asset.url} alt={asset.altText} loading="lazy" />
@@ -1664,12 +1659,7 @@ export function AvioNativeEditor({
                   ))}
                 </div>
                 {assetLibrary.length === 0 && <div className="avio-native-coming-soon"><strong>No images yet</strong><p>Upload your first image to build this website's media library.</p></div>}
-                {assetLibrary.length > 0 && assetLibrary.filter((asset) => {
-                  const query = assetSearch.trim().toLowerCase();
-                  const matchesSearch = !query || asset.fileName.toLowerCase().includes(query) || asset.altText.toLowerCase().includes(query);
-                  const hasAlt = Boolean(asset.altText?.trim());
-                  return matchesSearch && (assetAltFilter === 'all' || (assetAltFilter === 'missing' ? !hasAlt : hasAlt));
-                }).length === 0 && <div className="avio-native-coming-soon">No images match these filters.</div>}
+                {assetLibrary.length > 0 && filterAvioAssets(assetLibrary, assetSearch, assetAltFilter).length === 0 && <div className="avio-native-coming-soon">No images match these filters.</div>}
               </>
             )}
             {activePanel === 'design' && (
