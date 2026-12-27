@@ -3454,3 +3454,13 @@ Playwright coverage now checks that all page layouts, section templates and comp
 
 - The Media Library now detects when an Image component is selected and explicitly explains that choosing an asset replaces that image without changing the page layout. When no image is selected, it explains that choosing an asset inserts a new image into a compatible section.
 - Asset actions expose matching accessible labels and visible replacement/insert hints. Contract coverage protects the distinction.
+
+
+### Website Studio media-library load failure recovery — 28 December 2026
+
+- Workstream: WEB-09 — distinguish an empty media library from an unavailable media service.
+- Draft PR: branch `fix/website-studio-media-library-reliability-2026-12-28`, based on main `f2e054695a7eb529746522c6928b6bd6d62c3a3e`.
+- Root cause: `PortalWebsiteStudioNativeBeta` caught every failure from the site asset-list API and converted it to `{ assets: [] }`. Authentication, network, storage-signing and server errors therefore appeared to users as an empty media library.
+- Fix: retain page editing when the asset request fails, expose the actual request error in an accessible Media Library alert, and provide an explicit retry action. Retry and initial loading are guarded by the existing workspace load ID so a late response from a previous website cannot overwrite the selected website's assets or loading state.
+- Playwright coverage simulates an HTTP 503 from the asset-list endpoint, verifies that the editor still opens and the error is visible, retries the request, and confirms the true empty-library state only after the successful response. Static contract assertions prevent reintroducing the silent catch.
+- Source/test/CSS only. No database, Storage, provider, DNS, payment, customer email, secret, Vercel configuration, merge or deployment changes. Exact-head CI remains pending.
