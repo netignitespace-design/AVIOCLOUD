@@ -3,7 +3,7 @@ import { useRouter } from '../../router/RouterContext';
 import { supabase } from '../../lib/supabase';
 import { Badge, Button, Card } from '../../components/portal-ui';
 import {
-  ArrowRight, Clock3, ExternalLink, Globe, LayoutGrid, LifeBuoy,
+  ArrowRight, Clock3, Globe, LayoutGrid, LifeBuoy,
   Plus, RefreshCw, Search, ShieldCheck, WandSparkles, CircleAlert,
 } from 'lucide-react';
 
