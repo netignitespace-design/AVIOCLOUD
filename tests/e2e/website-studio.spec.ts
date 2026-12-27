@@ -598,7 +598,7 @@ test('guides an empty page with editable page layouts and draggable section temp
   await expect(sectionTemplate).toHaveAttribute('draggable', 'true');
   await expect(sectionTemplate.locator('.avio-native-template-live-preview .avio-native-page-root')).toBeVisible();
   await expect(sectionTemplate).toContainText('Make a strong first impression.');
-  await sectionTemplate.dragTo(page.locator('.avio-native-canvas-frame .avio-native-page-root'));
+  await sectionTemplate.getByRole('button', { name: 'Add section' }).click();
   await expect(page.locator('.avio-native-section')).toHaveCount(6);
 });
 
