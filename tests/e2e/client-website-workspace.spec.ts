@@ -145,7 +145,7 @@ test.describe('Client website and domain workspace', () => {
   test('Studio honours the website selected from My Websites', async ({ page }) => {
     await installMocks(page);
     await page.goto('/portal/website/studio?siteId=' + ids.secondSite);
-    await expect(page.getByLabel('Select website')).toHaveValue(ids.secondSite);
+    await expect(page.getByLabel('Select website')).toHaveCount(0);
     await expect(page.locator('.avio-native-canvas-scroll')).toContainText('SECOND WEBSITE CONTENT');
     await expect(page.locator('.avio-native-canvas-scroll')).not.toContainText('FIRST WEBSITE CONTENT');
   });
