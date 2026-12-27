@@ -77,8 +77,7 @@ test('domain workspace explains buy, connect, transfer and DNS setup without mak
     return json(route, 200, { success: true });
   });
 
-  await page.goto('/portal/website/platform');
-  await page.getByRole('button', { name: 'Domains', exact: true }).click();
+  await page.goto('/portal/domains');
   await expect(page.getByRole('heading', { name: 'Domains, DNS and website connections.' })).toBeVisible();
   await expect(page.getByText('No domains connected yet')).toBeVisible();
 
@@ -170,8 +169,7 @@ test('domain detail can list, create, update and delete DNS records and display 
     return json(route, 200, { success: true });
   });
 
-  await page.goto('/portal/website/platform');
-  await page.getByRole('button', { name: 'Domains', exact: true }).click();
+  await page.goto('/portal/domains');
   await expect(page.getByRole('button', { name: /existing\.co\.za/ })).toBeVisible();
   await page.getByRole('button', { name: 'DNS records' }).click();
   await expect(page.getByText('192.0.2.10')).toBeVisible();
