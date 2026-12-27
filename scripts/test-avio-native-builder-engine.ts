@@ -359,8 +359,11 @@ const renderedHtml = renderToStaticMarkup(React.createElement(AvioPageRenderer, 
   document: renderableDocument,
   interactive: true,
   selectedNodeId: Object.values(renderableDocument.nodes).find((node) => node.type === 'Heading')?.id,
+  onInsertSectionAt: () => undefined,
 }));
 assert.ok(renderedHtml.includes('A legacy hero'));
+assert.ok(renderedHtml.includes('avio-native-section-insert'));
+assert.ok(renderedHtml.includes('Add section here'));
 assert.ok(renderedHtml.includes('@media (max-width: 1024px)'));
 assert.ok(renderedHtml.includes('@media (max-width: 767px)'));
 assert.ok(renderedHtml.includes('data-avio-selected="true"'));
