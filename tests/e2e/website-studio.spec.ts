@@ -412,7 +412,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(fontSize).toHaveValue('40');
     await fontSize.fill('24');
     await page.getByRole('button', { name: 'Reset Font size to inherited' }).click();
-    await expect(fontSize).toHaveValue('40px');
+    await expect(fontSize).toHaveValue('40');
     await page.getByText('Advanced layout & styling', { exact: true }).click();
     const mobileMinWidth = page.getByRole('textbox', { name: 'Minimum width' });
     await mobileMinWidth.fill('320px');
