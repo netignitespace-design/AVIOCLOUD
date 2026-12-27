@@ -33,7 +33,7 @@ import {
 
 interface PortalLayoutProps {
   children: ReactNode;
-  activeTab: 'overview' | 'projects' | 'support' | 'services' | 'website' | 'website-studio' | 'domains' | 'billing' | 'settings';
+  activeTab: 'overview' | 'projects' | 'support' | 'services' | 'website' | 'domains' | 'billing' | 'settings';
   pageTitle: string;
   pageSubtitle?: string;
   breadcrumb?: string;
@@ -174,7 +174,6 @@ export function PortalLayout({
     { id: 'projects', label: 'My Projects', path: '/portal/projects', icon: FolderGit2 },
     { id: 'support', label: 'Support', path: '/portal/support', icon: LifeBuoy },
     { id: 'website', label: 'My Website', path: '/portal/website', icon: Globe },
-    { id: 'website-studio', label: 'Website Studio', path: '/portal/website/studio', icon: WandSparkles },
     { id: 'domains', label: 'Domains & DNS', path: '/portal/domains', icon: Globe },
   ] as const;
 
