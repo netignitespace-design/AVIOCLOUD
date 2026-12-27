@@ -2938,3 +2938,18 @@ html.light .avio-native-section-template-grid > button {
 .avio-native-canvas--interactive [data-avio-drop-position="after"] {
   box-shadow: inset 0 -3px 0 #3984ff;
 }
+
+/* Direct-manipulation controls for the Website Studio inspector. */
+.avio-native-color-control{display:grid;gap:8px;min-width:0;padding:2px 0 8px;}
+.avio-native-color-label{color:var(--avio-studio-text-secondary);font-size:11px;font-weight:650;}
+.avio-native-color-inputs{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;align-items:center;}
+.avio-native-color-inputs input[type=color]{width:42px;height:36px;padding:3px;border:1px solid var(--avio-studio-border);border-radius:8px;background:var(--avio-studio-panel);cursor:pointer;}
+.avio-native-color-inputs input[type=text]{width:100%;min-width:0;min-height:36px;padding:0 10px;border:1px solid var(--avio-studio-border);border-radius:8px;background:var(--avio-studio-input,var(--avio-studio-panel));color:var(--avio-studio-text);font:500 12px/1 var(--avio-studio-mono,monospace);}
+.avio-native-color-swatches{display:flex;flex-wrap:wrap;gap:6px;}
+.avio-native-color-swatches button{width:22px;height:22px;flex:0 0 22px;border:2px solid var(--avio-studio-panel);outline:1px solid var(--avio-studio-border);border-radius:50%;cursor:pointer;}
+.avio-native-color-swatches button:hover,.avio-native-color-swatches button:focus-visible{outline:2px solid var(--avio-studio-accent);outline-offset:2px;}
+.avio-native-color-swatches button.is-selected{outline:2px solid var(--avio-studio-accent);outline-offset:2px;}
+.avio-native-range-control{min-width:0;}
+.avio-native-range-inputs{display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:10px;align-items:center;}
+.avio-native-range-inputs input[type=range]{width:100%;min-width:0;accent-color:var(--avio-studio-accent);cursor:pointer;}
+.avio-native-range-inputs input[type=number]{width:76px;min-width:0;min-height:34px;padding:0 8px;border:1px solid var(--avio-studio-border);border-radius:8px;background:var(--avio-studio-input,var(--avio-studio-panel));color:var(--avio-studio-text);font:500 12px/1 var(--avio-studio-mono,monospace);}
