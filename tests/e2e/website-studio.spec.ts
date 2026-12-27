@@ -392,6 +392,10 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await fontSize.fill('24px');
     await page.getByRole('button', { name: 'Reset Font size to inherited' }).click();
     await expect(fontSize).toHaveValue('40px');
+    await page.getByText('Advanced layout & styling', { exact: true }).click();
+    const mobileMinWidth = page.getByLabel('Minimum width');
+    await mobileMinWidth.fill('320px');
+    await expect(mobileMinWidth).toHaveValue('320px');
 
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('All changes saved', { exact: true })).toBeVisible();
@@ -402,6 +406,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     const savedHeading = Object.values(nativeSave?.body?.data?.nodes ?? {}).find((node: any) => node.type === 'Heading' && node.props.text === 'A stronger AVIO-native headline') as any;
     expect(savedHeading?.styles?.tablet?.fontSize).toBe('40px');
     expect(savedHeading?.styles?.mobile?.fontSize).toBeUndefined();
+    expect(savedHeading?.styles?.mobile?.minWidth).toBe('320px');
     expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.site + '/manifest')).toBeFalsy();
 
     await openStudioTool(page, 'Version history');
