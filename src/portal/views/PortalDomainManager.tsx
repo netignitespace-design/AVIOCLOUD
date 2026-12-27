@@ -516,6 +516,7 @@ export function PortalDomainManager() {
 
           {action === 'connect' && (
             <>
+            {!providerStatus.dnsReady && <p role="status" className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs text-[var(--portal-text-secondary)]">Domain connection is not available yet because AVIO's managed DNS provider is not configured. No DNS or nameserver changes will be made.</p>}
             <form onSubmit={submitConnect} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="flex flex-col gap-1.5 text-xs text-[var(--portal-text-secondary)]">Existing domain
                 <input value={connectDomain} onChange={(event) => setConnectDomain(event.target.value)} placeholder="yourbusiness.co.za" className="h-11 rounded-lg border border-[var(--portal-border)] bg-[var(--portal-surface)] px-3 text-sm text-[var(--portal-text)] outline-none focus:border-[var(--portal-accent)]" required />
