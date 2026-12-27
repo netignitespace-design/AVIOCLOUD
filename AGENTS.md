@@ -340,3 +340,11 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Exact-head CI run #52155087838 passed TypeScript, regression, Playwright browser smoke and production build on `c86cdbcd6f2a726f8a34f05905b72acee04d4135`.
 - Vercel preview `dpl_FiDoBTdzB8QBav9qRUd4x75yqAqq` for commit `531bfc0e758d434381704f2673a20cb5f98cd5e8` is READY at https://aviocloud-iirevuslt-netignitespace-designs-projects.vercel.app. Existing Vercel SSO protection applies to this non-custom preview hostname.
 - The preview is not production. No production deployment, schema/data, DNS, provider, payment, customer email, secret or project-setting change was made.
+
+## Website Studio continuous improvement — renderer-backed template previews (27 December 2026)
+
+- Active workstream: `feat/website-studio-real-template-previews-2026-12-27`.
+- The Page, Sections, Header & footer and Full website template browsers now use the actual AVIO page/site renderer to show the document that will be inserted or built, replacing decorative wireframe placeholders.
+- Previews are deterministic, isolated, non-interactive and preview-only. They do not persist data or invoke save, manifest, media-write, provider, DNS or publishing operations.
+- Playwright assertions cover rendered content and the preview roots for page layouts, sections and full website starters.
+- Exact-head CI must pass before review. This is source-only work; keep separate from the Paystack PR and do not merge/deploy without a scoped release decision. No production database/schema/storage/data, payments, DNS, provider credentials, customer emails, secrets or Vercel settings are in scope.
