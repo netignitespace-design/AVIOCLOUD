@@ -478,7 +478,7 @@ test('native workspace keeps utility tools and contextual inspector reachable on
   await page.getByRole('button', { name: 'Close builder panel' }).click();
   await expect(page.locator('.avio-native-left-panel')).not.toBeVisible();
 
-  await page.locator('.avio-native-canvas [data-avio-node-id]').filter({ hasText: 'Make your next move a better one.' }).click();
+  await page.getByRole('heading', { name: 'Make your next move a better one.', exact: true }).click();
   await expect(page.locator('.avio-native-inspector.is-open')).toBeVisible();
   await expect(page.locator('.avio-native-inspector')).toBeInViewport();
   await page.getByRole('button', { name: 'Close inspector' }).click();
@@ -626,6 +626,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.locator('.avio-native-global-part-card')).toContainText('Active site-wide header');
   await page.getByRole('button', { name: 'Edit in canvas' }).click();
   await expect(page.getByText('Northstar Demo / Editing global header')).toBeVisible();
+  await expect(page.locator('.avio-native-inspector.is-open')).toBeVisible();
   await page.getByLabel('Navigation brand name').fill('AVIO Global Header');
   await page.getByRole('button', { name: 'Done editing header' }).click();
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Header');
