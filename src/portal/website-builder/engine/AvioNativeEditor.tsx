@@ -97,6 +97,48 @@ function NumericRangeControl({
   );
 }
 
+function fontSizeSliderValue(value: string) {
+  const raw = value.trim();
+  const match = raw.match(/^clamp\(\s*(-?(?:\d+\.?\d*|\.\d+))(px|rem|em)?\s*,/i)
+    || raw.match(/^(-?(?:\d+\.?\d*|\.\d+))(px|rem|em)?$/i);
+  if (!match) return 16;
+  const unit = (match[2] || 'px').toLowerCase();
+  const pixels = Number(match[1]) * (unit === 'rem' || unit === 'em' ? 16 : 1);
+  return Math.min(240, Math.max(8, Number.isFinite(pixels) ? pixels : 16));
+}
+
+function FontSizeControl({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <div className="avio-native-range-control avio-native-font-size-control">
+      <label className="avio-native-field">
+        <span>Font size</span>
+        <div className="avio-native-range-inputs">
+          <input
+            type="range"
+            min={8}
+            max={240}
+            step={1}
+            value={fontSizeSliderValue(value)}
+            aria-label="Font size slider"
+            onChange={(event) => onChange(event.target.value + 'px')}
+          />
+          <input
+            type="text"
+            inputMode="text"
+            value={value}
+            aria-label="Font size"
+            placeholder="32px or clamp(...)"
+            onChange={(event) => {
+              const next = event.target.value.trim();
+              onChange(/^-?(?:\d+\.?\d*|\.\d+)$/.test(next) ? next + 'px' : event.target.value);
+            }}
+          />
+        </div>
+      </label>
+    </div>
+  );
+}
+
 function ColorControl({
   label,
   value,
@@ -1344,12 +1386,9 @@ export function AvioNativeEditor({
             onChange={(value) => updateStyle(property, value)}
           />
         ) : property === 'fontSize' ? (
-          <NumericRangeControl
-            label="Font size"
-            min={8}
-            max={240}
-            value={Number.parseFloat(String(selectedStyle.fontSize ?? '16')) || 16}
-            onChange={(value) => updateStyle('fontSize', value + 'px')}
+          <FontSizeControl
+            value={String(selectedStyle.fontSize ?? '16px')}
+            onChange={(value) => updateStyle('fontSize', value)}
           />
         ) : (
           <label className="avio-native-field">
