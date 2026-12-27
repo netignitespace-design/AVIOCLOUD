@@ -359,6 +359,23 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: 'Create page' }).click();
     await expect(page.getByText('Studio Test Site / Contact')).toBeVisible();
 
+    // Delete the newly created page while it is still the active, clean page.
+    // This isolates the destructive workflow from the later history-restore flow.
+    await openStudioTool(page, 'Pages');
+    await expect(page.getByRole('button', { name: 'Delete page Contact' })).toBeEnabled();
+    let deleteDialogSeen = false;
+    page.once('dialog', (dialog) => {
+      deleteDialogSeen = dialog.type() === 'confirm';
+      void dialog.accept();
+    });
+    await page.getByRole('button', { name: 'Delete page Contact' }).click();
+    await expect.poll(
+      () => requests.some((item) => item.method === 'DELETE' && item.path === '/website-builder/pages/' + ids.contact),
+      { timeout: 5_000 },
+    ).toBeTruthy();
+    expect(deleteDialogSeen).toBeTruthy();
+    await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
+
     await openStudioTool(page, 'Pages');
     await page.getByRole('button', { name: 'Open page Home' }).click();
     const heading = page.getByText('A better space for your business.', { exact: true });
@@ -415,21 +432,6 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: 'Restore version 1' }).click();
     await expect(page.getByRole('heading', { name: 'A better space for your business.', exact: true })).toBeVisible();
     expect(requests.some((item) => item.method === 'POST' && item.path === '/website-builder/pages/' + ids.home + '/restore/1')).toBeTruthy();
-
-    await openStudioTool(page, 'Pages');
-    await expect(page.locator('.avio-native-save-state')).not.toHaveClass(/is-dirty/);
-    let deleteDialogSeen = false;
-    page.once('dialog', (dialog) => {
-      deleteDialogSeen = dialog.type() === 'confirm';
-      void dialog.accept();
-    });
-    await page.getByRole('button', { name: 'Delete page Contact' }).click();
-    await expect.poll(
-      () => requests.some((item) => item.method === 'DELETE' && item.path === '/website-builder/pages/' + ids.contact),
-      { timeout: 5_000 },
-    ).toBeTruthy();
-    expect(deleteDialogSeen).toBeTruthy();
-    await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
 
     const pageSaveCount = requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).length;
     await openStudioTool(page, 'Site design');
@@ -610,6 +612,7 @@ test('guides an empty page with editable page layouts and draggable section temp
 test('adds a content block by dragging it from Blocks onto a compatible canvas section', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
+  await expect(page.locator('.avio-native-editor')).toBeVisible();
 
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
   const initialLayerCount = await page.locator('.avio-native-layer-row').count();
