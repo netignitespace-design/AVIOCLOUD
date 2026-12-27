@@ -1342,6 +1342,12 @@ html.light .avio-native-canvas-scroll {
   color: var(--avio-studio-text-secondary);
 }
 
+.avio-native-asset-select small {
+  color: var(--avio-studio-accent);
+  font-size: 10px;
+  font-weight: 600;
+}
+
 .avio-native-asset-delete {
   position: absolute;
   right: 8px;
@@ -2810,4 +2816,125 @@ html.light .avio-native-section-template-grid > button {
   background: #f8fafc;
   color: #172438;
   border-color: rgba(31, 48, 72, 0.14);
+}
+
+/* Real, renderer-backed previews for page layouts, sections and site starters. */
+.avio-native-template-live-preview {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 142px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--avio-studio-border);
+  border-radius: 9px;
+  background: #ffffff;
+  pointer-events: none;
+  contain: layout paint;
+}
+.avio-native-template-live-preview__viewport {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 416.6667%;
+  min-height: 620px;
+  overflow: hidden;
+  transform: scale(.24);
+  transform-origin: top left;
+  background: #ffffff;
+  color: #172438;
+  color-scheme: light;
+}
+.avio-native-template-live-preview__surface {
+  width: 100%;
+  min-height: 620px;
+  overflow: hidden;
+  background: #ffffff;
+  color: #172438;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.avio-native-template-live-preview__surface .avio-native-page-root {
+  min-height: 620px;
+  overflow: hidden;
+}
+.avio-native-template-live-preview__surface .avio-native-section-insert,
+.avio-native-template-live-preview__surface [data-avio-selected] {
+  outline: 0 !important;
+}
+.avio-native-template-live-preview__surface a,
+.avio-native-template-live-preview__surface button,
+.avio-native-template-live-preview__surface input,
+.avio-native-template-live-preview__surface textarea,
+.avio-native-template-live-preview__surface select {
+  pointer-events: none !important;
+}
+.avio-native-template-live-preview--fallback {
+  background: linear-gradient(135deg, #f4f7fb, #e4ebf5);
+}
+.avio-native-template-card .avio-native-template-live-preview,
+.avio-native-page-layout-card .avio-native-template-live-preview,
+.avio-native-site-starter-card .avio-native-template-live-preview {
+  height: 142px;
+}
+.avio-native-page-layout-card,
+.avio-native-site-starter-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+}
+.avio-native-page-layout-card .avio-native-template-card__copy,
+.avio-native-site-starter-card .avio-native-template-card__copy {
+  min-width: 0;
+}
+.avio-native-page-layout-card > button,
+.avio-native-site-starter-card > button {
+  width: 100%;
+}
+.avio-native-template-card > .avio-native-template-live-preview {
+  margin-bottom: 8px;
+}
+
+
+/* Media library usability and accessibility metadata */
+.avio-native-asset-toolbar select {
+  min-width: 0;
+  max-width: 118px;
+  border: 1px solid var(--avio-studio-border);
+  border-radius: 7px;
+  background: var(--avio-studio-input);
+  color: var(--avio-studio-text);
+  padding: 7px 6px;
+  font-size: 10px;
+}
+.avio-native-asset-summary {
+  margin: -4px 0 10px;
+  color: var(--avio-studio-text-muted);
+  font-size: 10px;
+}
+.avio-native-asset-details {
+  margin: 4px 1px 0;
+  color: var(--avio-studio-text-muted);
+  font-size: 9px;
+  line-height: 1.35;
+}
+@media (max-width: 520px) {
+  .avio-native-asset-toolbar { flex-wrap: wrap; }
+  .avio-native-asset-toolbar input:not([type="file"]) { flex-basis: 100%; }
+  .avio-native-asset-toolbar select { flex: 1; max-width: none; }
+}
+
+
+/* Clear insertion feedback while dragging blocks, templates or existing layers. */
+.avio-native-canvas--interactive [data-avio-drop-position="inside"] {
+  outline: 2px solid #3984ff;
+  outline-offset: 2px;
+  background-color: rgba(57, 132, 255, 0.055);
+}
+
+.avio-native-canvas--interactive [data-avio-drop-position="before"] {
+  box-shadow: inset 0 3px 0 #3984ff;
+}
+
+.avio-native-canvas--interactive [data-avio-drop-position="after"] {
+  box-shadow: inset 0 -3px 0 #3984ff;
 }

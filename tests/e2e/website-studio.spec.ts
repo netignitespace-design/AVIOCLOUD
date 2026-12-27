@@ -359,8 +359,26 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: 'Create page' }).click();
     await expect(page.getByText('Studio Test Site / Contact')).toBeVisible();
 
+    // Delete the newly created page while it is still the active, clean page.
+    // This isolates the destructive workflow from the later history-restore flow.
     await openStudioTool(page, 'Pages');
-    await page.getByRole('button', { name: 'Open page Home' }).click();
+    await expect(page.getByRole('button', { name: 'Delete page Contact' })).toBeEnabled();
+    let deleteDialogSeen = false;
+    page.once('dialog', (dialog) => {
+      deleteDialogSeen = dialog.type() === 'confirm';
+      void dialog.accept();
+    });
+    await page.getByRole('button', { name: 'Delete page Contact' }).click();
+    await expect.poll(
+      () => requests.some((item) => item.method === 'DELETE' && item.path === '/website-builder/pages/' + ids.contact),
+      { timeout: 5_000 },
+    ).toBeTruthy();
+    expect(deleteDialogSeen).toBeTruthy();
+    await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
+
+    await openStudioTool(page, 'Pages');
+    const homePageButton = page.getByRole('button', { name: 'Open page Home' });
+    if (!(await homePageButton.getAttribute('class'))?.includes('is-active')) await homePageButton.click();
     const heading = page.getByText('A better space for your business.', { exact: true });
     await expect(heading).toBeVisible();
     await heading.dblclick();
@@ -392,6 +410,10 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await fontSize.fill('24px');
     await page.getByRole('button', { name: 'Reset Font size to inherited' }).click();
     await expect(fontSize).toHaveValue('40px');
+    await page.getByText('Advanced layout & styling', { exact: true }).click();
+    const mobileMinWidth = page.getByRole('textbox', { name: 'Minimum width' });
+    await mobileMinWidth.fill('320px');
+    await expect(mobileMinWidth).toHaveValue('320px');
 
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('All changes saved', { exact: true })).toBeVisible();
@@ -402,6 +424,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     const savedHeading = Object.values(nativeSave?.body?.data?.nodes ?? {}).find((node: any) => node.type === 'Heading' && node.props.text === 'A stronger AVIO-native headline') as any;
     expect(savedHeading?.styles?.tablet?.fontSize).toBe('40px');
     expect(savedHeading?.styles?.mobile?.fontSize).toBeUndefined();
+    expect(savedHeading?.styles?.mobile?.minWidth).toBe('320px');
     expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.site + '/manifest')).toBeFalsy();
 
     await openStudioTool(page, 'Version history');
@@ -410,21 +433,6 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: 'Restore version 1' }).click();
     await expect(page.getByRole('heading', { name: 'A better space for your business.', exact: true })).toBeVisible();
     expect(requests.some((item) => item.method === 'POST' && item.path === '/website-builder/pages/' + ids.home + '/restore/1')).toBeTruthy();
-
-    await openStudioTool(page, 'Pages');
-    await expect(page.locator('.avio-native-save-state')).not.toHaveClass(/is-dirty/);
-    let deleteDialogSeen = false;
-    page.once('dialog', (dialog) => {
-      deleteDialogSeen = dialog.type() === 'confirm';
-      void dialog.accept();
-    });
-    await page.getByRole('button', { name: 'Delete page Contact' }).click();
-    await expect.poll(
-      () => requests.some((item) => item.method === 'DELETE' && item.path === '/website-builder/pages/' + ids.contact),
-      { timeout: 5_000 },
-    ).toBeTruthy();
-    expect(deleteDialogSeen).toBeTruthy();
-    await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
 
     const pageSaveCount = requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).length;
     await openStudioTool(page, 'Site design');
@@ -586,6 +594,8 @@ test('guides an empty page with editable page layouts and draggable section temp
 
   await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible();
   await expect(page.locator('.avio-native-page-layout-card')).toHaveCount(4);
+  await expect(page.locator('.avio-native-page-layout-card .avio-native-template-live-preview .avio-native-page-root')).toHaveCount(4);
+  await expect(page.locator('.avio-native-page-layout-card').first()).toContainText('A better way to move your business forward.');
 
   await page.getByRole('button', { name: 'Import full page' }).first().click();
   await expect(page.locator('.avio-native-section')).toHaveCount(5);
@@ -594,8 +604,27 @@ test('guides an empty page with editable page layouts and draggable section temp
   await page.getByRole('button', { name: 'Sections' }).click();
   const sectionTemplate = page.locator('.avio-native-template-card').first();
   await expect(sectionTemplate).toHaveAttribute('draggable', 'true');
-  await sectionTemplate.dragTo(page.locator('.avio-native-page-root'));
+  await expect(sectionTemplate.locator('.avio-native-template-live-preview .avio-native-page-root')).toBeVisible();
+  await expect(sectionTemplate).toContainText('Make a strong first impression.');
+  await sectionTemplate.getByRole('button', { name: 'Add section' }).click();
   await expect(page.locator('.avio-native-section')).toHaveCount(6);
+});
+
+test('adds a content block by dragging it from Blocks onto a compatible canvas section', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  await expect(page.locator('.avio-native-editor')).toBeVisible();
+
+  await openStudioTool(page, 'Layers');
+  const initialLayerCount = await page.locator('.avio-native-layer-row').count();
+
+  await openStudioTool(page, 'Content blocks');
+  const headingBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).first();
+  await expect(headingBlock).toHaveAttribute('draggable', 'true');
+  await headingBlock.dragTo(page.locator('.avio-native-section').first());
+
+  await openStudioTool(page, 'Layers');
+  await expect(page.locator('.avio-native-layer-row')).toHaveCount(initialLayerCount + 1);
 });
 
 test('native AVIO workspace manages pages, global parts, design tokens and media library', async ({ page }) => {
@@ -659,6 +688,8 @@ test('builds a complete multi-page native website from a starter pack', async ({
   await openStudioTool(page, 'Start & templates');
   await page.getByRole('button', { name: 'Full website' }).click();
   await expect(page.getByText('Start with a complete website')).toBeVisible();
+  await expect(page.locator('.avio-native-site-starter-card .avio-native-template-live-preview .avio-native-page-root')).toHaveCount(3);
+  await expect(page.locator('.avio-native-site-starter-card').first()).toContainText('A better way to move your business forward.');
   const buildSiteButton = page.getByRole('button', { name: 'Build website' }).first();
   const disabledReason = await buildSiteButton.getAttribute('title');
   expect(disabledReason, 'Site starter action is disabled: ' + (disabledReason || 'no reason supplied')).toBeFalsy();

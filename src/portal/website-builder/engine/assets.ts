@@ -1,4 +1,4 @@
-import type { AvioAsset } from './types';
+import type { AvioAsset, AvioPageDocument, AvioSiteManifest } from './types';
 
 export const AVIO_ASSET_MAX_BYTES = 20 * 1024 * 1024;
 export const AVIO_ASSET_ALLOWED_MIME_TYPES = [
@@ -73,4 +73,46 @@ export function validateAvioAssetFile(file: Pick<File, 'type' | 'size' | 'name'>
   }
   if (!file.name || file.name.length > 255) issues.push('The filename is invalid.');
   return { valid: issues.length === 0, issues };
+}
+
+
+/**
+ * Checks references across every loaded page and shared site part before an
+ * asset is deleted. The caller should pass all available site page documents.
+ */
+export function isAvioAssetInUse(
+  assetId: string,
+  pages: readonly AvioPageDocument[],
+  siteManifest: AvioSiteManifest,
+): boolean {
+  if (!assetId) return false;
+  const pageReferences = pages.some((page) =>
+    Object.values(page.nodes).some((node) => node.type === 'Image' && node.props.assetId === assetId),
+  );
+  if (pageReferences) return true;
+  return Object.values(siteManifest.globalParts).some((part) =>
+    Boolean(part && Object.values(part.nodes).some((node) => node.type === 'Image' && node.props.assetId === assetId)),
+  );
+}
+
+
+export type AvioAssetAltFilter = 'all' | 'missing' | 'complete';
+
+/** Search media by filename or alt text and optionally triage accessibility metadata. */
+export function filterAvioAssets(
+  assets: readonly AvioAsset[],
+  search: string,
+  altFilter: AvioAssetAltFilter = 'all',
+): AvioAsset[] {
+  const query = search.trim().toLocaleLowerCase();
+  return assets.filter((asset) => {
+    const hasAlt = Boolean(asset.altText?.trim());
+    const matchesSearch = !query
+      || asset.fileName.toLocaleLowerCase().includes(query)
+      || asset.altText.toLocaleLowerCase().includes(query);
+    return matchesSearch && (
+      altFilter === 'all'
+      || (altFilter === 'missing' ? !hasAlt : hasAlt)
+    );
+  });
 }

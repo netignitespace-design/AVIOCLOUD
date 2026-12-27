@@ -3380,3 +3380,77 @@ Owner-approved follow-up to the canvas-first Studio release:
 - Add Playwright coverage for the simplified builder chrome, theme persistence and light/dark editor color-scheme changes. Update the My Websites deep-link test to assert that Studio receives the selected site without exposing a second selector.
 
 This is code-only UI work. No database/schema/data, DNS, provider, payment, customer-email, secret or Vercel setting changes are included. Exact-head CI run [#52155087838](https://github.com/netignitespace-design/AVIOCLOUD/actions/runs/52155087838) passed TypeScript validation, the full regression suite, Playwright browser smoke tests and the production build on source commit `c86cdbcd6f2a726f8a34f05905b72acee04d4135`. Vercel preview `dpl_FiDoBTdzB8QBav9qRUd4x75yqAqq` is READY at https://aviocloud-iirevuslt-netignitespace-designs-projects.vercel.app; non-custom preview URLs are SSO-protected by the existing project policy. Production release requires a separate explicit owner instruction.
+
+### Website Studio renderer-backed template previews — 27 December 2026
+
+**Workstream:** WEB-04 — Real previews for page layouts, sections and website starters  
+**Implementation branch:** `feat/website-studio-real-template-previews-2026-12-27`  
+**Base:** `7046c956579b40ae90c8699aea14228b32e9fe0d`
+
+This follow-up keeps Website Studio as a continuous product priority after the canvas-first and toolbar simplification releases.
+
+Implemented in source:
+- Replaces decorative wireframe placeholders in the Page, Sections, Header & footer, and Full website template browsers with actual AVIO renderer output.
+- Page-layout cards compose their real editable section templates into a preview-only AVIO page document.
+- Section/header/footer cards render the same native document subtree that the insert action uses.
+- Website-starter cards render the starter's homepage with its shared header and footer, so customers can inspect the actual site structure before building it.
+- Preview document IDs are deterministic, isolated and never persisted. Previews are non-interactive and do not call save, manifest, asset-write, provider or publishing APIs.
+- The existing insertion/build actions and document format remain unchanged; this is a preview-only UX improvement with no database migration.
+
+Playwright coverage now checks that all page layouts, section templates and complete website starters render through the AVIO page renderer and expose their actual template content.
+
+**Validation boundary:** exact-head CI is required before the change is ready. No test/build pass is claimed until GitHub Actions completes. This branch is source-only and must not be merged or deployed without a separate explicit release decision. No production database, storage, customer content, payment, DNS, provider, email, secret or Vercel setting was changed.
+
+
+### Website Studio responsive layout controls — 27 December 2026
+
+**Workstream:** WEB-05 — Complete responsive layout controls in the native inspector  
+**Implementation branch:** `feat/website-studio-real-template-previews-2026-12-27`
+
+- Expands the existing breakpoint-aware style inspector so customers can edit the responsive CSS properties already supported by the AVIO renderer: display/position, width constraints, height constraints, grid-template columns, flex direction/wrapping, item/content alignment, overflow, aspect ratio and image fit.
+- All new controls write to the currently selected Desktop, Tablet or Mobile breakpoint through the existing document command/history path. Existing inheritance and per-property reset behaviour is preserved.
+- Extends the authenticated Website Studio Playwright journey to set a mobile-only minimum width and verify that the saved native document retains the mobile override independently from the tablet font-size override.
+- No schema or migration change is required. No production data, provider, DNS, payment, customer email, secret, Vercel setting or deployment action is included.
+- Exact-head CI is required after the complete batch; this entry does not claim a test/build pass until the workflow completes.
+
+
+### Website Studio media-reference deletion guard — 27 December 2026
+
+**Workstream:** WEB-06 — Prevent deletion of media still used by any page or shared site part
+
+- Asset deletion now checks every page document currently loaded in the multi-page Studio workspace, in addition to the active document and shared header/footer parts.
+- The reference check is a pure engine helper with regression coverage for non-active pages, shared global parts and genuinely unused assets.
+- This closes a destructive edge case where a valid asset reference on another page could be missed when deleting from the Media Library.
+- No storage schema, bucket, API, customer data or production setting change is required. The existing authenticated asset-delete route remains the only deletion path.
+- Exact-head CI must pass after the complete source batch; no production release is implied.
+
+
+### Website Studio media-library usability — 27 December 2026
+
+**Workstream:** WEB-07 — Search, accessibility triage and asset metadata
+
+- Media search matches both filenames and alternative text.
+- A filter separates all images, images missing alternative text, and images with descriptions.
+- The library summarizes total images and missing alternative-text count, and exposes dimensions/file size on each card when available.
+- Empty-library and no-results states now describe the actual action the user can take.
+- The upload input resets after selection so the same file can be selected again after a prior upload attempt.
+- No storage schema, bucket, provider, or production configuration changes are included.
+
+
+## Website Studio drag-and-drop hardening — 27 December 2026
+
+- The native canvas already supports dragging blocks and section templates from the Studio panel, as well as repositioning existing nodes; drops are validated against component slot compatibility and use the normal editor command/history path.
+- Added Playwright coverage for dragging a Heading block from Blocks onto a compatible canvas section and verifying the layer tree gains exactly one node.
+- Retain click-to-add and the section picker as non-drag alternatives. Keep this source-only in PR #130; no production release or infrastructure change is implied.
+
+
+## Website Studio autosave race protection — 27 December 2026
+
+- Autosave captures the exact document/site snapshot sent to the server. If the user edits again while that request is in flight, the editor marks the newer work as still needing save and preserves its local recovery draft rather than clearing it when the older request completes.
+- Contract regression assertions cover the in-flight edit guard. This remains source-only in PR #130; no production save or data operation was run.
+
+
+## Website Studio media replacement clarity — 27 December 2026
+
+- The Media Library now detects when an Image component is selected and explicitly explains that choosing an asset replaces that image without changing the page layout. When no image is selected, it explains that choosing an asset inserts a new image into a compatible section.
+- Asset actions expose matching accessible labels and visible replacement/insert hints. Contract coverage protects the distinction.

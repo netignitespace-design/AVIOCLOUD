@@ -340,3 +340,44 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Exact-head CI run #52155087838 passed TypeScript, regression, Playwright browser smoke and production build on `c86cdbcd6f2a726f8a34f05905b72acee04d4135`.
 - Vercel preview `dpl_FiDoBTdzB8QBav9qRUd4x75yqAqq` for commit `531bfc0e758d434381704f2673a20cb5f98cd5e8` is READY at https://aviocloud-iirevuslt-netignitespace-designs-projects.vercel.app. Existing Vercel SSO protection applies to this non-custom preview hostname.
 - The preview is not production. No production deployment, schema/data, DNS, provider, payment, customer email, secret or project-setting change was made.
+
+## Website Studio continuous improvement — renderer-backed template previews (27 December 2026)
+
+- Active workstream: `feat/website-studio-real-template-previews-2026-12-27`.
+- The Page, Sections, Header & footer and Full website template browsers now use the actual AVIO page/site renderer to show the document that will be inserted or built, replacing decorative wireframe placeholders.
+- Previews are deterministic, isolated, non-interactive and preview-only. They do not persist data or invoke save, manifest, media-write, provider, DNS or publishing operations.
+- Playwright assertions cover rendered content and the preview roots for page layouts, sections and full website starters.
+- Exact-head CI must pass before review. This is source-only work; keep separate from the Paystack PR and do not merge/deploy without a scoped release decision. No production database/schema/storage/data, payments, DNS, provider credentials, customer emails, secrets or Vercel settings are in scope.
+
+
+## Website Studio responsive layout controls — 27 December 2026
+
+- The native inspector exposes the AVIO renderer's supported responsive CSS controls for the selected Desktop, Tablet or Mobile breakpoint, including layout, width/height constraints, grid/flex behaviour, alignment, overflow, aspect ratio and image fit.
+- Responsive edits continue to use the existing document command/history/save path; mobile inherits tablet then desktop unless a mobile override is set. Per-property reset removes only the active breakpoint override.
+- Playwright coverage verifies that a mobile-only minimum-width override is persisted separately from a tablet typography override.
+- This is source-only editor work. Do not merge or deploy without a separate scoped release approval. No schema/data, DNS/provider, payment, customer email, secret or Vercel project-setting changes.
+
+
+## Website Studio media deletion safety — 27 December 2026
+
+- Before deleting a website asset, check all loaded page documents and shared header/footer nodes for references to that asset ID.
+- Do not limit the check to the currently selected page: clients can manage multiple pages in one site.
+- Keep the check in the pure Website Builder engine and cover active/non-active page references, global-part references and unused assets in regression tests.
+- Do not add a storage bucket, schema migration or production data change as part of this source-only safeguard.
+
+
+## Website Studio media-library usability
+
+- Media search must match filename and alt text.
+- Keep a filter for all assets, missing alt text, and assets with alt text; show the missing-alt count.
+- Show dimensions and file size where available without blocking selection when metadata is absent.
+- Reset the file input after upload selection so users can retry the same file.
+- Do not expose private storage URLs or bypass the existing authenticated asset API.
+
+
+## Website Studio drag-and-drop editing
+
+- Blocks and section templates can be dragged from the Studio panels onto compatible canvas nodes; existing nodes can be repositioned by dragging.
+- Preserve slot compatibility checks and the existing command/history path for all drops. Invalid targets must not mutate the document.
+- Keep click-to-add and section insertion controls as accessible alternatives to drag-and-drop.
+- Cover content-block drag insertion in Playwright; do not merge or deploy without scoped release approval.

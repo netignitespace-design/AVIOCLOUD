@@ -7,12 +7,13 @@ import type { AvioCommand } from './commands';
 import { getAvioComponent } from './registry';
 import { AvioSiteRenderer } from './AvioSiteRenderer';
 import { AvioPageRenderer } from './AvioPageRenderer';
+import { TemplateLivePreview } from './TemplateLivePreview';
 import { createAvioTemplateSubtree, getAvioTemplates, type AvioTemplateCategory } from './templates';
 import { AVIO_PAGE_LAYOUTS, AVIO_SITE_STARTERS } from './siteStarters';
 import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validateAvioSiteManifest } from './site';
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from './document';
 import type { AvioAsset, AvioNode, AvioPageDocument, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
-import { validateAvioAsset, validateAvioAssetFile } from './assets';
+import { filterAvioAssets, isAvioAssetInUse, validateAvioAsset, validateAvioAssetFile } from './assets';
 import { validateAvioSiteTheme } from './theme';
 import {
   buildAvioDraftStorageKey,
@@ -192,6 +193,10 @@ export function AvioNativeEditor({
 }: AvioNativeEditorProps) {
   const [document, setDocument] = React.useState<AvioPageDocument>(() => initialDocument ?? createEmptyAvioPageDocument('native-page', makeId));
   const [siteManifest, setSiteManifest] = React.useState<AvioSiteManifest>(() => initialSiteManifest ?? createEmptyAvioSiteManifest((siteName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'avio-site').slice(0, 100), document.pageId));
+  const latestDocumentRef = React.useRef(document);
+  latestDocumentRef.current = document;
+  const latestSiteManifestRef = React.useRef(siteManifest);
+  latestSiteManifestRef.current = siteManifest;
   const theme = siteManifest.theme;
   const historyRef = React.useRef<AvioDocumentHistory | null>(null);
   if (!historyRef.current) historyRef.current = new AvioDocumentHistory(document);
@@ -224,6 +229,7 @@ export function AvioNativeEditor({
   const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
   const [assetLibrary, setAssetLibrary] = React.useState<AvioAsset[]>(assets);
   const [assetSearch, setAssetSearch] = React.useState('');
+  const [assetAltFilter, setAssetAltFilter] = React.useState<'all' | 'missing' | 'complete'>('all');
   const [uploadAltText, setUploadAltText] = React.useState('');
   const [editingAssetId, setEditingAssetId] = React.useState<string | null>(null);
   const [editingAssetAlt, setEditingAssetAlt] = React.useState('');
@@ -411,12 +417,26 @@ export function AvioNativeEditor({
     setAutosavePaused(false);
     try {
       const nextSite = { ...siteManifest, pageOrder: pages.length > 0 ? pages.map((page) => page.id) : [document.pageId] };
+      const savedDocument = document;
+      const savedPageId = document.pageId;
+      const savedSnapshot = JSON.stringify({ document: savedDocument, siteManifest: nextSite });
+      latestSiteManifestRef.current = nextSite;
       setSiteManifest(nextSite);
-      await onSave(document, nextSite);
-      setSavedSnapshot(JSON.stringify({ document, siteManifest: nextSite }));
-      clearLocalDraft(nextSite.siteId, document.pageId);
-      setRecoveryCandidate(null);
-      setStatus('All changes saved');
+      await onSave(savedDocument, nextSite);
+      setSavedSnapshot(savedSnapshot);
+      const latestSnapshot = JSON.stringify({
+        document: latestDocumentRef.current,
+        siteManifest: latestSiteManifestRef.current,
+      });
+      if (latestSnapshot === savedSnapshot) {
+        clearLocalDraft(nextSite.siteId, savedPageId);
+        setRecoveryCandidate(null);
+        setStatus('All changes saved');
+      } else {
+        // A newer edit landed while this request was in flight. Keep its local
+        // recovery snapshot and let the autosave effect persist that newer state.
+        setStatus('New changes need saving');
+      }
       return true;
     } catch (error) {
       setAutosavePaused(true);
@@ -740,9 +760,8 @@ export function AvioNativeEditor({
 
   const deleteAsset = async (assetId: string) => {
     if (!onDeleteAsset) return;
-    const pageReferences = Object.values(document.nodes).filter((node) => node.type === 'Image' && node.props.assetId === assetId).length;
-    const globalReferences = Object.values(siteManifest.globalParts).some((part) => part && Object.values(part.nodes).some((node) => node.type === 'Image' && node.props.assetId === assetId));
-    if (pageReferences > 0 || globalReferences) {
+    const allLoadedPages = [...(previewPages ?? []), document];
+    if (isAvioAssetInUse(assetId, allLoadedPages, siteManifest)) {
       setSaveError('This image is still used on this website. Replace it in the page or global design before deleting it.');
       return;
     }
@@ -1339,7 +1358,7 @@ export function AvioNativeEditor({
       {moreMenuOpen && (
         <div className="avio-native-more-menu" role="menu" aria-label="Website tools">
           {([
-            ['pages', 'Pages'], ['templates', 'Start & templates'], ['add', 'Content blocks'], ['site', 'Site parts'], ['assets', 'Media library'], ['design', 'Site design'], ['history', 'Version history'], ['settings', 'Website settings'],
+            ['pages', 'Pages'], ['templates', 'Start & templates'], ['add', 'Content blocks'], ['layers', 'Layers'], ['site', 'Site parts'], ['assets', 'Media library'], ['design', 'Site design'], ['history', 'Version history'], ['settings', 'Website settings'],
           ] as const).map(([panel, label]) => <button key={panel} type="button" role="menuitem" onClick={() => { setActivePanel(panel); setPanelOpen(true); setDesktopPanelCollapsed(false); setMoreMenuOpen(false); }}>{label}</button>)}
         </div>
       )}
@@ -1542,12 +1561,7 @@ export function AvioNativeEditor({
                       <div className="avio-native-page-layout-grid">
                         {AVIO_PAGE_LAYOUTS.filter((layout) => !templateSearch.trim() || (layout.name + ' ' + layout.description).toLowerCase().includes(templateSearch.trim().toLowerCase())).map((layout) => (
                           <article key={layout.id} className="avio-native-page-layout-card">
-                            <div className="avio-native-page-layout-preview" data-layout-id={layout.id} aria-hidden="true">
-                              <span className="avio-native-page-layout-preview__hero" />
-                              <span className="avio-native-page-layout-preview__line" />
-                              <span className="avio-native-page-layout-preview__line is-short" />
-                              <span className="avio-native-page-layout-preview__grid"><i /><i /><i /></span>
-                            </div>
+                            <TemplateLivePreview kind="page" templateId={layout.id} label={layout.name} />
                             <div className="avio-native-template-card__copy"><strong>{layout.name}</strong><p>{layout.description}</p><small>{layout.sections.length} editable sections</small></div>
                             <button type="button" disabled={saving || Boolean(globalPartEditingKind)} onClick={() => applyPageLayout(layout.id)}>Import full page</button>
                           </article>
@@ -1566,7 +1580,7 @@ export function AvioNativeEditor({
                     </div>
                     {AVIO_SITE_STARTERS.filter((starter) => !templateSearch.trim() || (starter.name + ' ' + starter.description).toLowerCase().includes(templateSearch.trim().toLowerCase())).map((starter) => (
                       <article key={starter.id} className="avio-native-site-starter-card">
-                        <div className="avio-native-site-starter-preview" aria-hidden="true"><span /><span /><span /><span /></div>
+                        <TemplateLivePreview kind="website" templateId={starter.id} label={starter.name} />
                         <div className="avio-native-template-card__copy"><strong>{starter.name}</strong><p>{starter.description}</p><small>Complete editable website</small></div>
                         <button type="button" disabled={!siteManifestEnabled || !onApplySiteStarter || saving || externalDirty} title={!onApplySiteStarter ? 'Site starter actions are unavailable.' : saving ? 'Wait for the current save to finish.' : externalDirty ? 'Save your current changes before applying a site starter.' : undefined} onClick={() => void onApplySiteStarter?.(starter.id)}>Build website</button>
                       </article>
@@ -1586,12 +1600,7 @@ export function AvioNativeEditor({
                     <div className="avio-native-template-list">
                       {getAvioTemplates(startMode === 'sections' ? 'section' : templateCategory).filter((template) => !templateSearch.trim() || (template.name + ' ' + template.description).toLowerCase().includes(templateSearch.trim().toLowerCase())).map((template) => (
                         <article key={template.id} className="avio-native-template-card" draggable={template.category === 'section'} onDragStart={template.category === 'section' ? (event) => { const dragType = 'template:' + template.id; setDraggingComponentType(dragType); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', dragType); } : undefined} onDragEnd={() => setDraggingComponentType(null)}>
-                          <div className={`avio-native-template-preview avio-native-template-preview--${template.category}`} data-template-id={template.id} aria-hidden="true">
-                            <span className="avio-native-template-preview__bar" />
-                            <span className="avio-native-template-preview__line" />
-                            <span className="avio-native-template-preview__line avio-native-template-preview__line--short" />
-                            <span className="avio-native-template-preview__block" />
-                          </div>
+                          <TemplateLivePreview kind={template.category} templateId={template.id} label={template.name} />
                           <div className="avio-native-template-card__copy"><strong>{template.name}</strong><p>{template.description}</p><small>{template.category === 'section' ? 'Drag or click to add' : 'Shared site-wide part'}</small></div>
                           <button type="button" onClick={() => addTemplate(template.id)}>{template.category === 'section' ? 'Add section' : 'Use template'}</button>
                         </article>
@@ -1602,7 +1611,11 @@ export function AvioNativeEditor({
               </>
             )}{activePanel === 'assets' && (
               <>
-                <p className="avio-native-panel-copy">Choose an image already stored for this website, or upload a new one when storage is connected.</p>
+                <p className="avio-native-panel-copy">
+                  {selectedNode?.type === 'Image'
+                    ? 'Choose an image to replace the selected image. The page layout stays in place.'
+                    : 'Choose an image already stored for this website to insert it into the selected section, or upload a new one.'}
+                </p>
                 {onUploadAsset && (
                   <label className="avio-native-field">
                     <span>Upload alternative text (optional)</span>
@@ -1610,17 +1623,36 @@ export function AvioNativeEditor({
                   </label>
                 )}
                 <div className="avio-native-asset-toolbar">
-                  <input value={assetSearch} onChange={(event) => setAssetSearch(event.target.value)} placeholder="Search images…" aria-label="Search media assets" />
+                  <input value={assetSearch} onChange={(event) => setAssetSearch(event.target.value)} placeholder="Search filename or alt text…" aria-label="Search media assets" />
+                  <select value={assetAltFilter} onChange={(event) => setAssetAltFilter(event.target.value as 'all' | 'missing' | 'complete')} aria-label="Filter images by alternative text">
+                    <option value="all">All images</option>
+                    <option value="missing">Missing alt text</option>
+                    <option value="complete">Has alt text</option>
+                  </select>
                   <button type="button" onClick={() => assetInputRef.current?.click()} disabled={!onUploadAsset || uploadingAsset}>{uploadingAsset ? 'Uploading…' : 'Upload'}</button>
-                  <input ref={assetInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" hidden onChange={(event) => void uploadAsset(event.target.files?.[0])} />
+                  <input ref={assetInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" hidden onChange={(event) => { void uploadAsset(event.target.files?.[0]); event.currentTarget.value = ''; }} />
                 </div>
+                <p className="avio-native-asset-summary" aria-live="polite">
+                  {assetLibrary.length} {assetLibrary.length === 1 ? 'image' : 'images'} · {assetLibrary.filter((asset) => !asset.altText?.trim()).length} missing alternative text
+                </p>
                 <div className="avio-native-asset-grid">
-                  {assetLibrary.filter((asset) => asset.fileName.toLowerCase().includes(assetSearch.toLowerCase())).map((asset) => (
+                  {filterAvioAssets(assetLibrary, assetSearch, assetAltFilter).map((asset) => (
                     <article key={asset.id} className="avio-native-asset-card">
-                      <button type="button" className="avio-native-asset-select" onClick={() => selectAsset(asset)} title={'Use ' + asset.fileName}>
+                      <button
+                        type="button"
+                        className="avio-native-asset-select"
+                        onClick={() => selectAsset(asset)}
+                        title={(selectedNode?.type === 'Image' ? 'Replace selected image with ' : 'Insert ') + asset.fileName}
+                        aria-label={(selectedNode?.type === 'Image' ? 'Replace selected image with ' : 'Insert image ') + asset.fileName}
+                      >
                         <img src={asset.url} alt={asset.altText} loading="lazy" />
                         <span>{asset.fileName}</span>
+                        <small>{selectedNode?.type === 'Image' ? 'Replace selected image' : 'Insert image'}</small>
                       </button>
+                      <p className="avio-native-asset-details">
+                        {asset.width && asset.height ? asset.width + ' × ' + asset.height + ' px' : 'Dimensions unavailable'}
+                        {' · '}{Math.max(1, Math.round(asset.sizeBytes / 1024))} KB
+                      </p>
                       <div className="avio-native-asset-meta">
                         <span className="avio-native-asset-alt-preview" title={asset.altText || 'No alternative text'}>
                           {asset.altText ? 'Alt: ' + asset.altText : 'No alt text'}
@@ -1655,8 +1687,8 @@ export function AvioNativeEditor({
                     </article>
                   ))}
                 </div>
-                {assetLibrary.length === 0 && <div className="avio-native-coming-soon"><strong>No images yet</strong><p>Your website image library will appear here once storage is connected.</p></div>}
-                {assetLibrary.length > 0 && assetLibrary.filter((asset) => asset.fileName.toLowerCase().includes(assetSearch.toLowerCase())).length === 0 && <div className="avio-native-coming-soon">No images match this search.</div>}
+                {assetLibrary.length === 0 && <div className="avio-native-coming-soon"><strong>No images yet</strong><p>Upload your first image to build this website's media library.</p></div>}
+                {assetLibrary.length > 0 && filterAvioAssets(assetLibrary, assetSearch, assetAltFilter).length === 0 && <div className="avio-native-coming-soon">No images match these filters.</div>}
               </>
             )}
             {activePanel === 'design' && (
@@ -1925,12 +1957,25 @@ export function AvioNativeEditor({
               {(selectedNode.type === 'Navigation' || selectedNode.type === 'Footer') && <label className="avio-native-field"><span>Layout</span><select value={String(selectedNode.props.layout ?? (selectedNode.type === 'Navigation' ? 'split' : 'columns'))} onChange={(event) => updateProp('layout', event.target.value)}>{(selectedNode.type === 'Navigation' ? ['split', 'centered', 'minimal', 'pill'] : ['columns', 'minimal', 'split', 'centered']).map((value) => <option key={value} value={value}>{value.charAt(0).toUpperCase() + value.slice(1)}</option>)}</select></label>}
               <details className="avio-native-inspector-advanced">
                 <summary>Advanced layout & styling</summary>
+                {renderStyleField('Display', 'display', 'e.g. flex or grid')}
+                {renderStyleField('Position', 'position', 'e.g. relative')}
                 {renderStyleField('Width', 'width', 'Auto')}
+                {renderStyleField('Minimum width', 'minWidth', 'Auto')}
                 {renderStyleField('Maximum width', 'maxWidth', 'None')}
+                {renderStyleField('Height', 'height', 'Auto')}
                 {renderStyleField('Minimum height', 'minHeight', 'Auto')}
+                {renderStyleField('Maximum height', 'maxHeight', 'None')}
                 {renderStyleField('Horizontal padding', 'paddingInline', 'e.g. 24px')}
                 {renderStyleField('Margin', 'margin', 'e.g. 0 auto')}
                 {renderStyleField('Gap', 'gap', 'e.g. 16px')}
+                {renderStyleField('Grid columns', 'gridTemplateColumns', 'e.g. repeat(2, minmax(0, 1fr))')}
+                {renderStyleField('Flex direction', 'flexDirection', 'row or column')}
+                {renderStyleField('Flex wrapping', 'flexWrap', 'wrap or nowrap')}
+                {renderStyleField('Item alignment', 'alignItems', 'e.g. center')}
+                {renderStyleField('Content alignment', 'justifyContent', 'e.g. space-between')}
+                {renderStyleField('Overflow', 'overflow', 'e.g. hidden')}
+                {renderStyleField('Aspect ratio', 'aspectRatio', 'e.g. 16 / 9')}
+                {renderStyleField('Image fit', 'objectFit', 'cover or contain')}
                 {renderStyleField('Border', 'border', '1px solid #e2e8f0')}
                 {renderStyleField('Corner radius', 'borderRadius', 'e.g. 12px')}
                 {renderStyleField('Font weight', 'fontWeight', 'e.g. 600')}
