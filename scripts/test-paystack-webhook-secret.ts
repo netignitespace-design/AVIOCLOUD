@@ -134,6 +134,17 @@ try {
   );
   assert.equal(noDowngrade.valid, false);
 
+  // An explicitly present but empty modern header is malformed, not absent;
+  // it must not permit a downgrade to a valid legacy signature.
+  const emptyModernNoDowngrade = paystackPaymentGateway.verifyPaystackWebhook(
+    body,
+    '',
+    legacySignature(body, secretKey),
+    now,
+  );
+  assert.equal(emptyModernNoDowngrade.valid, false);
+  assert.match(emptyModernNoDowngrade.reason || '', /Malformed Paystack-Signature/);
+
   console.log('Paystack modern and legacy webhook signature tests passed.');
 } finally {
   if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
