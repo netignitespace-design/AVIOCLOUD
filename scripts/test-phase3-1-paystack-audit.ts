@@ -447,7 +447,7 @@ async function runPhase31Tests() {
   await handlePaystackWebhookRequest(
     {
       body: successPayload,
-      rawBody: JSON.stringify(successPayload),
+      rawBody: Buffer.from(JSON.stringify(successPayload), 'utf8'),
       headers: { 'x-paystack-signature': 'mock' },
     },
     dupRes,
