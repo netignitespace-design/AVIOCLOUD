@@ -76,6 +76,7 @@ assert.ok(routes.includes("48 * 60 * 60 * 1000") && routes.includes("updated_at:
 assert.ok(routes.includes("res.setHeader('Cache-Control', 'no-store')") && routes.includes("clientPortalLimiter"), 'Domain challenge responses must be uncached and rate limited.');
 
 assert.ok(manager.includes("getSearchParam('siteId')") && manager.includes("getSearchParam('domainId')"), 'Domain workspace must accept website and domain context from cross-workspace links.');
+assert.ok(manager.includes("getSearchParam('clientId')") && manager.includes('useState(requestedClientId)'), 'Admin domain deep links must preserve the selected client scope across refresh.');
 assert.ok(manager.includes("return requestedSiteId ? '' : nextDomains[0]?.id || ''"), 'A website with no domain must not display an unrelated website domain as its selected detail.');
 assert.ok(manager.includes("requestedAction === 'connect'") && manager.includes("useState(requestedSiteId)"), 'A website deep link must open the connect flow with the selected website prefilled.');
 assert.ok(manager.includes('const canManageDns = Boolean(providerStatus.dnsReady && selectedDomain?.verificationStatus === \'verified\')'), 'DNS controls must require both provider readiness and verified domain ownership.');
