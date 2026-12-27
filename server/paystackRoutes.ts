@@ -875,7 +875,7 @@ export async function handlePaystackWebhookRequest(
       });
     }
 
-    const signature = (req.headers?.['paystack-signature'] ||
+    const signature = (req.headers?.['paystack-signature'] ??
       req.headers?.['Paystack-Signature']) as string | undefined;
     const legacySignature = req.headers?.['x-paystack-signature'] as string | undefined;
     // The application-level JSON parser captures the exact incoming bytes in
