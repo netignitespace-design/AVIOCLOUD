@@ -2781,3 +2781,33 @@ html.light .avio-native-canvas-scroll {
 .avio-native-left-panel.is-open .avio-native-panel-content{transform:none!important;pointer-events:auto!important;}
 
 @media(max-width:640px){.avio-native-more-menu{top:98px;right:8px;}.avio-native-left-panel.is-open{width:min(360px,calc(100vw - 16px));left:8px;right:8px;}}
+
+html.light .avio-immersive-portal {
+  background-color: #f4f6fa;
+}
+
+html.light .avio-native-rail {
+  background: #ffffff;
+}
+
+html.light .avio-native-section-picker {
+  background: #ffffff;
+  color: #172438;
+  border-color: rgba(31, 48, 72, 0.16);
+}
+
+html.light .avio-native-section-picker > header span {
+  color: #1d4ed8;
+}
+
+html.light .avio-native-section-picker > header > button {
+  background: #f8fafc;
+  color: #172438;
+  border-color: rgba(31, 48, 72, 0.16);
+}
+
+html.light .avio-native-section-template-grid > button {
+  background: #f8fafc;
+  color: #172438;
+  border-color: rgba(31, 48, 72, 0.14);
+}
