@@ -56,6 +56,7 @@ export function PortalWebsiteEnquiries() {
   const [updatingId, setUpdatingId] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const enquiryRequestId = React.useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -84,6 +85,7 @@ export function PortalWebsiteEnquiries() {
   const selectedSite = useMemo(() => sites.find((site) => site.id === selectedSiteId) || null, [sites, selectedSiteId]);
 
   const loadEnquiries = useCallback(async () => {
+    const requestId = ++enquiryRequestId.current;
     if (!selectedSiteId) {
       setEnquiries([]);
       return;
@@ -95,12 +97,14 @@ export function PortalWebsiteEnquiries() {
         '/website-builder/sites/' + encodeURIComponent(selectedSiteId) + '/enquiries?limit=100',
         isAdmin,
       );
-      setEnquiries(result.enquiries || []);
+      if (enquiryRequestId.current === requestId) setEnquiries(result.enquiries || []);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Unable to load website enquiries.');
-      setEnquiries([]);
+      if (enquiryRequestId.current === requestId) {
+        setError(loadError instanceof Error ? loadError.message : 'Unable to load website enquiries.');
+        setEnquiries([]);
+      }
     } finally {
-      setEnquiriesLoading(false);
+      if (enquiryRequestId.current === requestId) setEnquiriesLoading(false);
     }
   }, [isAdmin, selectedSiteId]);
 
