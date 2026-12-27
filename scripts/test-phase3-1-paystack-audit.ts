@@ -356,6 +356,51 @@ async function runPhase31Tests() {
 
   const { client: sbAdmin, state: sbState, invoiceAId, clientAId, clientBId } = createMockSupabaseAdmin(46000);
 
+  // The webhook route must pass the exact captured Buffer to the verifier and
+  // must never reconstruct signed bytes from the parsed request body.
+  const rawBodyProbe = Buffer.from('{  "event" : "probe" }', 'utf8');
+  let verifierRawBody: Buffer | string | undefined;
+  const rawBodyProbeRes = createMockRes();
+  await handlePaystackWebhookRequest(
+    { body: { event: 'probe' }, rawBody: rawBodyProbe, headers: {} },
+    rawBodyProbeRes.res,
+    {
+      supabaseAdmin: sbAdmin,
+      gateway: {
+        verifyPaystackWebhook: (receivedBody) => {
+          verifierRawBody = receivedBody;
+          return { valid: false, reason: 'probe rejected' };
+        },
+      },
+    },
+  );
+  check(
+    rawBodyProbeRes.state.statusCode === 401 &&
+      Buffer.isBuffer(verifierRawBody) &&
+      verifierRawBody.equals(rawBodyProbe),
+    'Webhook verifier receives the exact original raw request bytes',
+  );
+
+  let verifierCalledWithoutRawBody = false;
+  const missingRawBodyRes = createMockRes();
+  await handlePaystackWebhookRequest(
+    { body: { event: 'probe' }, rawBody: '{"event":"probe"}', headers: {} },
+    missingRawBodyRes.res,
+    {
+      supabaseAdmin: sbAdmin,
+      gateway: {
+        verifyPaystackWebhook: () => {
+          verifierCalledWithoutRawBody = true;
+          return { valid: true, event: 'probe', data: {} };
+        },
+      },
+    },
+  );
+  check(
+    missingRawBodyRes.state.statusCode === 400 && !verifierCalledWithoutRawBody,
+    'Webhook rejects reconstructed/non-Buffer bodies before signature verification',
+  );
+
   // Setup a valid initialized checkout session
   const testRef = 'INV_TEST_REF_2026_001';
   sbState.checkout_sessions.push({
