@@ -403,6 +403,9 @@ assert.equal(isAvioAssetInUse('asset-shared', [pageWithoutMedia], mediaManifest)
   'An asset referenced by a shared header or footer must be protected from deletion.');
 
 
+assert.ok(nativeStudio.includes('fetchSiteAssets') && nativeStudio.includes('assetLoadError') && nativeStudio.includes('onRetryAssets'), 'Media Library load failures must be visible and retryable instead of being converted into an empty result.');
+assert.ok(!nativeStudio.includes(".catch(() => ({ assets: [] }))"), 'Media Library must not silently swallow asset-list API failures.');
+assert.ok(nativeEditor.includes('Retry loading images') && nativeEditor.includes('role="alert"'), 'The Media Library must show an accessible error and a retry action.');
 assert.ok(nativeEditor.includes('assetAltFilter'), 'Media Library must filter assets by alternative-text completeness.');
 assert.ok(nativeEditor.includes('filterAvioAssets(assetLibrary, assetSearch, assetAltFilter)'), 'Media Library must use the tested filename/alt-text search and completeness filter.');
 assert.ok(nativeEditor.includes('replace the selected image') && nativeEditor.includes('Replace selected image'), 'Media Library must make the selected-image replacement workflow explicit.');
