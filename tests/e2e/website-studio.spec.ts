@@ -377,7 +377,8 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
 
     await openStudioTool(page, 'Pages');
-    await page.getByRole('button', { name: 'Open page Home' }).click();
+    const homePageButton = page.getByRole('button', { name: 'Open page Home' });
+    if (!(await homePageButton.getAttribute('class'))?.includes('is-active')) await homePageButton.click();
     const heading = page.getByText('A better space for your business.', { exact: true });
     await expect(heading).toBeVisible();
     await heading.dblclick();
@@ -614,7 +615,7 @@ test('adds a content block by dragging it from Blocks onto a compatible canvas s
   await page.goto('/portal/website/studio/native-lab');
   await expect(page.locator('.avio-native-editor')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  await openStudioTool(page, 'Layers');
   const initialLayerCount = await page.locator('.avio-native-layer-row').count();
 
   await page.getByRole('button', { name: 'Blocks', exact: true }).click();
@@ -622,7 +623,7 @@ test('adds a content block by dragging it from Blocks onto a compatible canvas s
   await expect(headingBlock).toHaveAttribute('draggable', 'true');
   await headingBlock.dragTo(page.locator('.avio-native-section').first());
 
-  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  await openStudioTool(page, 'Layers');
   await expect(page.locator('.avio-native-layer-row')).toHaveCount(initialLayerCount + 1);
 });
 
