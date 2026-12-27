@@ -262,12 +262,14 @@ assert.ok(nativeCss.includes('.avio-native-canvas-frame') && nativeCss.includes(
 
 assert.match(nativeCss, /\.avio-immersive-portal\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;/s,
   'Immersive Studio must be fixed to the browser viewport, not constrained by portal parent containers.');
-assert.ok(portalLayout.includes("label: 'Website Studio'") && portalLayout.includes("path: '/portal/website/studio'"),
-  'Client portal navigation must provide one-click direct access to Website Studio.');
+assert.ok(portalLayout.includes("label: 'Websites'") && portalLayout.includes("path: '/portal/website'"),
+  'Client portal navigation must expose a single Websites workspace entry.');
+assert.ok(platformBeta.includes("'/portal/website/studio'") || platformBeta.includes("navigate('/portal/website/studio')"),
+  'The Websites workspace must provide direct access to Website Studio.');
 assert.ok(adminLayout.includes("label: 'Website Studio'") && adminLayout.includes("path: '/admin/website-studio'"),
   'Admin portal navigation must provide one-click direct access to Website Studio.');
-assert.ok(portalApp.includes('activeTab="website-studio"') && adminStudioSlice.includes('activeTab="website-studio"'),
-  'Both client and admin Studio routes must use the dedicated Website Studio navigation identity.');
+assert.ok(portalApp.includes('activeTab="website"') && adminStudioSlice.includes('activeTab="website-studio"'),
+  'Client Studio must remain grouped under Websites while admin Studio keeps its dedicated navigation identity.');
 
 // Guided builder UX contract: clear tool labels and one focused starting mode at a time.
 assert.ok(nativeEditor.includes("['templates', <Sparkles size={17}"), 'The Start tool must be first in the labelled editor rail.');
@@ -305,8 +307,10 @@ assert.ok(nativeStudio.includes("if (enquiriesSiteIdRef.current === site.id) set
   'A delayed enquiry response from the previous site must not overwrite the selected site’s enquiry list.');
 assert.ok(nativeStudio.includes('if (dirtyRef.current || saving || savingRef.current)'),
   'Client and website switching must synchronously block while the current page is dirty or saving.');
-assert.ok(nativeStudio.includes("label: 'Website Studio'") || portalLayout.includes("label: 'Website Studio'"),
-  'Website Studio remains a direct entry point independent of the selected website.');
+assert.ok(portalLayout.includes("label: 'Websites'") && portalLayout.includes("path: '/portal/website'"),
+  'The client navigation exposes a single Websites entry rather than a separate Website Studio item.');
+assert.ok(platformBeta.includes("/portal/website/studio"),
+  'The Websites workspace provides a route into Website Studio without a separate sidebar entry.');
 
 // Simplified page creation and visual starting-point contract.
 assert.ok(siteStarters.includes('export const AVIO_PAGE_LAYOUTS'), 'The builder must expose complete, editable single-page layouts.');

@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import { useRouter } from '../../router/RouterContext';
 import { Badge, Button, Card } from '../../components/portal-ui';
-import { PortalDomainManager } from './PortalDomainManager';
 import {
   ArrowRight, Globe, Layers3, Server, ShieldCheck, WandSparkles,
   GitBranch, Cloud, Clock3, CircleCheck,
 } from 'lucide-react';
 
-type PlatformTab = 'overview' | 'domains' | 'builder' | 'hosting';
+type PlatformTab = 'overview' | 'builder' | 'hosting';
 
 export function PortalWebsitePlatformBeta() {
   const { navigate } = useRouter();
@@ -15,7 +14,6 @@ export function PortalWebsitePlatformBeta() {
   const tabs: Array<{ id: PlatformTab; label: string }> = [
     { id: 'overview', label: 'Overview' },
     { id: 'builder', label: 'Website builder' },
-    { id: 'domains', label: 'Domains' },
     { id: 'hosting', label: 'Hosting' },
   ];
 
@@ -30,7 +28,7 @@ export function PortalWebsitePlatformBeta() {
             </div>
             <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--portal-text)]">Your website, managed in one place.</h2>
             <p className="text-sm leading-relaxed text-[var(--portal-text-secondary)]">
-              Edit pages, connect domains and follow hosting activity without leaving your AVIO CLOUD account.
+              Edit pages in Website Studio. Manage domains and DNS in their own dedicated workspace.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -54,7 +52,7 @@ export function PortalWebsitePlatformBeta() {
         <div className="flex flex-col gap-5">
           <Card padding="lg" className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-3 flex-wrap">
-              <div><h3 className="text-sm font-semibold text-[var(--portal-text)]">Website workspace</h3><p className="text-xs text-[var(--portal-text-secondary)] mt-1">Open Website Studio to edit pages, and use the tabs above to manage domains and hosting.</p></div>
+              <div><h3 className="text-sm font-semibold text-[var(--portal-text)]">Website workspace</h3><p className="text-xs text-[var(--portal-text-secondary)] mt-1">Open Website Studio to edit pages, and use this workspace for website editing and hosting information. Domain and DNS settings have their own dedicated workspace.</p></div>
               <Badge tone="warning" size="sm">Platform beta</Badge>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -70,8 +68,8 @@ export function PortalWebsitePlatformBeta() {
               <Button variant="primary" size="md" fullWidth rightIcon={<ArrowRight className="w-4 h-4" />} onClick={() => navigate('/portal/website/studio')}>Open Website Studio</Button>
             </Card>
             <Card padding="lg" className="flex flex-col gap-4">
-              <div className="flex items-center gap-3"><div className="w-10 h-10 rounded-xl bg-[var(--portal-surface-subtle)] flex items-center justify-center"><Globe className="w-5 h-5 text-[var(--portal-text-secondary)]" /></div><div><h3 className="text-sm font-semibold text-[var(--portal-text)]">Manage your domain</h3><p className="text-xs text-[var(--portal-text-secondary)]">View registration, renewal and connection status.</p></div></div>
-              <Button variant="secondary" size="md" fullWidth rightIcon={<ArrowRight className="w-4 h-4" />} onClick={() => setTab('domains')}>Explore domains</Button>
+              <div className="flex items-center gap-3"><div className="w-10 h-10 rounded-xl bg-[var(--portal-surface-subtle)] flex items-center justify-center"><Globe className="w-5 h-5 text-[var(--portal-text-secondary)]" /></div><div><h3 className="text-sm font-semibold text-[var(--portal-text)]">Manage your domain</h3><p className="text-xs text-[var(--portal-text-secondary)]">Manage domain connections, DNS records, nameservers and SSL settings in one dedicated workspace.</p></div></div>
+              <Button variant="secondary" size="md" fullWidth rightIcon={<ArrowRight className="w-4 h-4" />} onClick={() => navigate('/portal/domains')}>Manage domains & DNS</Button>
             </Card>
           </div>
 
@@ -112,7 +110,6 @@ export function PortalWebsitePlatformBeta() {
         </div>
       )}
 
-      {tab === 'domains' && <PortalDomainManager />}
 
       {tab === 'hosting' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -30,7 +30,9 @@ assert.ok(manager.includes("label: 'SSL & security'"));
 assert.ok(manager.includes("label: 'Activity'"));
 assert.ok(!manager.includes('authCode'), 'The UI must not collect EPP transfer codes before registrar setup.');
 assert.ok(manager.includes('New DNS record') && manager.includes('Edit DNS record'), 'DNS records must have create and edit workflows.');
-assert.ok(platform.includes("<PortalDomainManager />"), 'The Domains tab must render the dedicated domain workspace.');
+assert.ok(!platform.includes("PortalDomainManager"), 'The website platform must not embed the domain manager.');
+assert.ok(!platform.includes("id: 'domains'") && !platform.includes("tab === 'domains'"), 'Domain management must not be a tab inside the website platform.');
+assert.ok(platform.includes("navigate('/portal/domains')"), 'The website platform must link to the standalone Domains & DNS workspace.');
 
 
 assert.ok(routes.includes("async function loadAuthorisedDomain("), 'DNS operations must resolve the domain and owning website before provider access.');
