@@ -142,6 +142,7 @@ export function PortalWebsiteStudioNativeBeta() {
   const { path, previousPath, navigate, getSearchParam } = useRouter();
   const requestedSiteId = getSearchParam('siteId') || '';
   const requestedClientId = getSearchParam('clientId') || '';
+  const requestedNewWebsite = getSearchParam('new') === '1';
   const { user } = usePortalAuth();
   const inAdminPortal = path.startsWith('/admin/');
   const isAdmin = inAdminPortal && (user?.role === 'admin' || Boolean(user?.availableRoles?.includes('admin')));
@@ -267,6 +268,22 @@ export function PortalWebsiteStudioNativeBeta() {
             : requestedSite?.client_id || clients[0]?.id || '')
           : '';
         if (isAdmin && targetClientId) setSelectedClientId(targetClientId);
+        if (requestedNewWebsite) {
+          workspaceLoadIdRef.current += 1;
+          enquiriesSiteIdRef.current = '';
+          setShowEnquiries(false);
+          setEnquiries([]);
+          setEnquiriesError('');
+          setSite(null);
+          setSelectedSiteId('');
+          setPages([]);
+          setPage(null);
+          setDocument(null);
+          setManifest(null);
+          setAssets([]);
+          setSaveMessage('Create a new website for the selected account');
+          return;
+        }
         const selectedSite = isAdmin
           ? (loadedSites.find((item) => item.id === requestedSiteId && item.client_id === targetClientId)
             ?? loadedSites.find((item) => item.client_id === targetClientId)
@@ -294,7 +311,7 @@ export function PortalWebsiteStudioNativeBeta() {
     };
     void load();
     return () => { active = false; };
-  }, [isAdmin, loadSiteWorkspace, requestedSiteId, requestedClientId]);
+  }, [isAdmin, loadSiteWorkspace, requestedSiteId, requestedClientId, requestedNewWebsite]);
   const createWebsite = async () => {
     setSaving(true);
     setErrorMessage('');
