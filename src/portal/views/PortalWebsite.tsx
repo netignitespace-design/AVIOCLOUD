@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { Badge, Button, Card } from '../../components/portal-ui';
 import {
   ArrowRight, Clock3, Globe, LayoutGrid, LifeBuoy,
-  Plus, RefreshCw, Search, ShieldCheck, WandSparkles, CircleAlert,
+  Plus, RefreshCw, Search, ShieldCheck, WandSparkles, CircleAlert, Inbox,
 } from 'lucide-react';
 
 type WebsiteSite = {
@@ -265,6 +265,7 @@ export function PortalWebsite() {
                 <div className="flex flex-col sm:flex-row gap-2 pt-1">
                   <Button variant="primary" size="sm" fullWidth onClick={() => openStudio(site)} leftIcon={<WandSparkles className="w-4 h-4" />}>{isArchived ? 'Manage archived site' : 'Edit website'}</Button>
                   <Button variant="secondary" size="sm" fullWidth onClick={() => openDomainWorkspace(site)} leftIcon={<Globe className="w-4 h-4" />}>Manage domain</Button>
+                  <Button variant="secondary" size="sm" fullWidth onClick={() => navigate('/portal/website/inquiries?siteId=' + encodeURIComponent(site.id))} leftIcon={<Inbox className="w-4 h-4" />}>Website enquiries</Button>
                 </div>
               </Card>
             );
