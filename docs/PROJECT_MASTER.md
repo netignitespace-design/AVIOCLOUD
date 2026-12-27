@@ -3380,3 +3380,23 @@ Owner-approved follow-up to the canvas-first Studio release:
 - Add Playwright coverage for the simplified builder chrome, theme persistence and light/dark editor color-scheme changes. Update the My Websites deep-link test to assert that Studio receives the selected site without exposing a second selector.
 
 This is code-only UI work. No database/schema/data, DNS, provider, payment, customer-email, secret or Vercel setting changes are included. Exact-head CI run [#52155087838](https://github.com/netignitespace-design/AVIOCLOUD/actions/runs/52155087838) passed TypeScript validation, the full regression suite, Playwright browser smoke tests and the production build on source commit `c86cdbcd6f2a726f8a34f05905b72acee04d4135`. Vercel preview `dpl_FiDoBTdzB8QBav9qRUd4x75yqAqq` is READY at https://aviocloud-iirevuslt-netignitespace-designs-projects.vercel.app; non-custom preview URLs are SSO-protected by the existing project policy. Production release requires a separate explicit owner instruction.
+
+### Website Studio renderer-backed template previews — 27 December 2026
+
+**Workstream:** WEB-04 — Real previews for page layouts, sections and website starters  
+**Implementation branch:** `feat/website-studio-real-template-previews-2026-12-27`  
+**Base:** `7046c956579b40ae90c8699aea14228b32e9fe0d`
+
+This follow-up keeps Website Studio as a continuous product priority after the canvas-first and toolbar simplification releases.
+
+Implemented in source:
+- Replaces decorative wireframe placeholders in the Page, Sections, Header & footer, and Full website template browsers with actual AVIO renderer output.
+- Page-layout cards compose their real editable section templates into a preview-only AVIO page document.
+- Section/header/footer cards render the same native document subtree that the insert action uses.
+- Website-starter cards render the starter's homepage with its shared header and footer, so customers can inspect the actual site structure before building it.
+- Preview document IDs are deterministic, isolated and never persisted. Previews are non-interactive and do not call save, manifest, asset-write, provider or publishing APIs.
+- The existing insertion/build actions and document format remain unchanged; this is a preview-only UX improvement with no database migration.
+
+Playwright coverage now checks that all page layouts, section templates and complete website starters render through the AVIO page renderer and expose their actual template content.
+
+**Validation boundary:** exact-head CI is required before the change is ready. No test/build pass is claimed until GitHub Actions completes. This branch is source-only and must not be merged or deployed without a separate explicit release decision. No production database, storage, customer content, payment, DNS, provider, email, secret or Vercel setting was changed.
