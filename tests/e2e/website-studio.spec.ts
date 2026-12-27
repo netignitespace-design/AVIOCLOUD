@@ -384,6 +384,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
       { timeout: 5_000 },
     ).toBeTruthy();
     expect(deleteDialogSeen).toBeTruthy();
+    await openStudioTool(page, 'Pages');
     await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
 
     await openStudioTool(page, 'Pages');
@@ -534,7 +535,7 @@ test('native inspector exposes editable properties for layout and content compon
   };
 
   await addBlock('Section');
-  await expect(page.getByLabel('Section background')).toBeVisible();
+  await expect(page.getByLabel('Section background', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Section background color picker')).toBeVisible();
   await page.getByRole('button', { name: 'Select Section background #2563EB' }).click();
   await expect(page.getByLabel('Section background')).toHaveValue('#2563EB');
@@ -691,9 +692,9 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Use template' }).click();
   await page.getByRole('button', { name: 'Edit in canvas' }).click();
   await page.getByLabel('Footer brand name').fill('AVIO Global Footer');
-  await expect(page.getByLabel('Background color picker')).toBeVisible();
-  await page.getByLabel('Text colour').fill('#334455');
-  await expect(page.getByLabel('Text colour color picker')).toHaveValue('#334455');
+  await expect(page.getByLabel('Footer background color picker')).toBeVisible();
+  await page.getByLabel('Footer text colour', { exact: true }).fill('#334455');
+  await expect(page.getByLabel('Footer text colour color picker')).toHaveValue('#334455');
   await page.getByRole('button', { name: 'Done editing footer' }).click();
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Footer');
 
