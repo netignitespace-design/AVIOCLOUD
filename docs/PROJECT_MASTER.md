@@ -3380,3 +3380,21 @@ Owner-approved follow-up to the canvas-first Studio release:
 - Add Playwright coverage for the simplified builder chrome, theme persistence and light/dark editor color-scheme changes. Update the My Websites deep-link test to assert that Studio receives the selected site without exposing a second selector.
 
 This is code-only UI work. No database/schema/data, DNS, provider, payment, customer-email, secret or Vercel setting changes are included. Exact-head CI run [#52155087838](https://github.com/netignitespace-design/AVIOCLOUD/actions/runs/52155087838) passed TypeScript validation, the full regression suite, Playwright browser smoke tests and the production build on source commit `c86cdbcd6f2a726f8a34f05905b72acee04d4135`. Vercel preview `dpl_FiDoBTdzB8QBav9qRUd4x75yqAqq` is READY at https://aviocloud-iirevuslt-netignitespace-designs-projects.vercel.app; non-custom preview URLs are SSO-protected by the existing project policy. Production release requires a separate explicit owner instruction.
+
+### Paystack modern webhook-signature verification — 27 December 2026
+
+**Work item:** PAY-06 — current Paystack webhook signing protocol  
+**Finding:** [Issue #124](https://github.com/netignitespace-design/AVIOCLOUD/issues/124)  
+**Implementation PR:** [#129](https://github.com/netignitespace-design/AVIOCLOUD/pull/129)  
+**Branch:** `fix/paystack-modern-webhook-signature-2026-12-27`
+
+The current Paystack documentation defines a timestamp-bound `Paystack-Signature` header. Verification must parse the Unix timestamp and every `v1` key-ID/signature pair, reject timestamps outside a 300-second window, and calculate HMAC-SHA512 over the timestamp, a period and the exact raw request bytes using the full `whsec_` signing secret. Each candidate digest must be compared in constant time. During secret rotation, any valid `v1` signature is accepted.
+
+The source-only remediation in PR #129:
+- Implements the timestamp-bound modern signature format and supports multiple `v1` rotation candidates.
+- Retains deprecated `X-Paystack-Signature` only when the modern header is absent; the legacy HMAC uses the Paystack API secret key.
+- Rejects a present-but-invalid modern header without downgrading to legacy verification.
+- Requires the exact raw request bytes captured by the existing Express JSON-parser `verify` callback; the webhook route no longer reconstructs a body with `JSON.stringify`.
+- Adds regression cases for valid modern signatures, rotation candidates, stale/future timestamps, malformed timestamps and key IDs, invalid hex, body tampering, legacy compatibility and downgrade rejection.
+
+**Validation boundary:** exact-head CI is pending. No local test/build pass is claimed. The existing application middleware was inspected and confirmed to capture the original request bytes into `req.rawBody` before route handling. No production Paystack configuration, secrets, transactions, database records, migrations, customer emails or deployment actions were changed. The backup workflow's syntax/script validation ran; its encrypted backup/restore job was skipped as required by the paused-backup instruction. Keep PR #129 draft until exact-head CI and source review pass.
