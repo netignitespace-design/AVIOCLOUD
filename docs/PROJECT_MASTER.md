@@ -3400,3 +3400,11 @@ The source-only remediation in PR #129:
 **Validation:** exact-head GitHub Actions run [#52159288585](https://github.com/netignitespace-design/AVIOCLOUD/actions/runs/52159288585) passed on commit `a83b9de051bd51261a911834681bd699dfb37217`: TypeScript validation, the complete regression suite, Playwright browser smoke tests and production build. The regression fixtures in `test-paystack-webhook-secret.ts`, `test-phase3-1-paystack-audit.ts` and `test-phase1-2-payment-security.ts` now exercise the current signature protocol and exact raw request bytes. The existing application middleware was inspected and confirmed to capture the original request bytes into `req.rawBody` before route handling. The backup workflow's syntax/script validation passed; its encrypted backup/restore job was skipped as required by the paused-backup instruction.
 
 **Release boundary:** PR #129 remains a draft and is not merged or deployed. No production Paystack configuration, secrets, transactions, refunds, payouts, database records, migrations, customer emails or deployment actions were changed. Keep it unmerged until source review and the owner’s separate release decision.
+
+
+### Paystack webhook downgrade edge-case hardening — 27 December 2026
+
+- Source review identified an edge case in PAY-06: an explicitly present but empty modern `Paystack-Signature` header was treated as absent and could reach deprecated legacy verification.
+- The verifier now treats every defined modern header as authoritative; an empty value is rejected as malformed. The route uses nullish header selection so an empty modern header is not replaced by a legacy value.
+- Added a regression case proving that an empty modern header cannot downgrade to an otherwise valid legacy signature.
+- This remains source-only and requires exact-head CI. No production payment configuration, transaction, secret, database or deployment action was performed.
