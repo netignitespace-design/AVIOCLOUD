@@ -200,6 +200,9 @@ export function AvioNativeEditor({
   const [panelOpen, setPanelOpen] = React.useState(initialCanvasIsEmpty);
   const [desktopPanelCollapsed, setDesktopPanelCollapsed] = React.useState(false);
   const [inspectorOpen, setInspectorOpen] = React.useState(false);
+  const [sectionPickerOpen, setSectionPickerOpen] = React.useState(false);
+  const [sectionInsertIndex, setSectionInsertIndex] = React.useState<number | null>(null);
+  const [moreMenuOpen, setMoreMenuOpen] = React.useState(false);
   const [viewport, setViewport] = React.useState<NativeViewport>('desktop');
   const [activeBreakpoint, setActiveBreakpoint] = React.useState<'base' | 'tablet' | 'mobile'>('base');
   const [zoom, setZoom] = React.useState(1);
@@ -621,7 +624,8 @@ export function AvioNativeEditor({
       }, 'Add ' + template.name);
       if (result) {
         setSelectedId(subtree.rootId);
-        setActivePanel('layers');
+        setPanelOpen(false);
+        setInspectorOpen(false);
       }
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'This section could not be added.');
@@ -892,7 +896,36 @@ export function AvioNativeEditor({
     }
     commit({ type: 'insert-node', node, ...target }, `Add ${node.meta?.label ?? type}`);
     setSelectedId(node.id);
-    setActivePanel('layers');
+    setPanelOpen(false);
+    setInspectorOpen(false);
+  };
+
+  const openSectionPicker = (index: number) => {
+    if (globalPartEditingKind || saving) return;
+    setSectionInsertIndex(Math.max(0, Math.min(index, document.nodes[document.rootNodeId]?.slots.content?.length ?? 0)));
+    setSectionPickerOpen(true);
+    setInspectorOpen(false);
+    setPanelOpen(false);
+    setMoreMenuOpen(false);
+  };
+
+  const insertSectionTemplate = (templateId: string) => {
+    try {
+      const subtree = createAvioTemplateSubtree(templateId, makeId);
+      const root = document.nodes[document.rootNodeId];
+      const index = sectionInsertIndex ?? root.slots.content.length;
+      const result = commit({ type: 'restore-subtree', parentId: root.id, slot: 'content', index, nodes: subtree.nodes }, 'Add section');
+      if (result) { setSelectedId(subtree.rootId); setSectionPickerOpen(false); setSectionInsertIndex(null); }
+    } catch (error) { setSaveError(error instanceof Error ? error.message : 'This section could not be added.'); }
+  };
+
+  const insertBlankSection = () => {
+    const node = defaultNode('Section');
+    const root = document.nodes[document.rootNodeId];
+    const index = sectionInsertIndex ?? root.slots.content.length;
+    if (!node) return;
+    const result = commit({ type: 'insert-node', node, parentId: root.id, slot: 'content', index }, 'Add blank section');
+    if (result) { setSelectedId(node.id); setSectionPickerOpen(false); setSectionInsertIndex(null); }
   };
 
   const updatePropValue = (key: string, value: JsonValue) => {
@@ -1284,6 +1317,7 @@ export function AvioNativeEditor({
           </div>
         </div>
         <div className="avio-native-top-actions">
+          <button type="button" className="avio-native-more-trigger" onClick={() => { setMoreMenuOpen((open) => !open); setPanelOpen(false); setInspectorOpen(false); }} aria-expanded={moreMenuOpen}>More</button>
           <button type="button" onClick={undo} disabled={!currentHistory.undoStack.length} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
           <button type="button" onClick={redo} disabled={!currentHistory.redoStack.length} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
           <button type="button" className="avio-native-inspector-toggle" onClick={() => { setInspectorOpen((open) => !open); setPanelOpen(false); }} aria-expanded={inspectorOpen} aria-label="Inspector">Inspector</button>
@@ -1294,6 +1328,13 @@ export function AvioNativeEditor({
           {globalPartEditingKind ? <button type="button" className="avio-native-save" onClick={finishGlobalPartEdit} disabled={Boolean(inlineEdit)}>Done editing {globalPartEditingKind}</button> : <button type="button" className="avio-native-save" onClick={() => void save()} disabled={!isDirty || saving || !onSave || Boolean(inlineEdit)}>{saving ? 'Saving' : 'Save'}</button>}
         </div>
       </header>
+      {moreMenuOpen && (
+        <div className="avio-native-more-menu" role="menu" aria-label="Website tools">
+          {([
+            ['pages', 'Pages'], ['site', 'Site parts'], ['assets', 'Media library'], ['design', 'Site design'], ['history', 'Version history'], ['settings', 'Website settings'],
+          ] as const).map(([panel, label]) => <button key={panel} type="button" role="menuitem" onClick={() => { setActivePanel(panel); setPanelOpen(true); setDesktopPanelCollapsed(false); setMoreMenuOpen(false); }}>{label}</button>)}
+        </div>
+      )}
       {recoveryCandidate && (
         <div className={`avio-native-recovery-banner ${recoveryCandidate.evaluation.isRevisionConflict ? 'is-conflict' : ''}`} role="status">
           <span>
@@ -1749,7 +1790,7 @@ export function AvioNativeEditor({
         <main className="avio-native-main">
           <div className={`avio-native-canvas-scroll avio-native-canvas-scroll--${viewport}`}>
             <div className="avio-native-canvas-frame" style={{ width: viewportWidth, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
-              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); }} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); }} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
+              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onInsertSectionAt={openSectionPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onInsertSectionAt={openSectionPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
             </div>
           </div>
         </main>
@@ -1893,6 +1934,17 @@ export function AvioNativeEditor({
           ) : <div className="avio-native-coming-soon">Select an element on the canvas to edit its properties.</div>}
         </aside>
       </div>
+      {sectionPickerOpen && (
+        <div className="avio-native-section-picker-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setSectionPickerOpen(false); setSectionInsertIndex(null); } }}>
+          <section className="avio-native-section-picker" role="dialog" aria-modal="true" aria-labelledby="avio-section-picker-title">
+            <header><div><span>PAGE BUILDER</span><h2 id="avio-section-picker-title">Add a section</h2><p>Choose a ready-made layout or start with a blank section.</p></div><button type="button" onClick={() => { setSectionPickerOpen(false); setSectionInsertIndex(null); }} aria-label="Close section picker">×</button></header>
+            <button type="button" className="avio-native-section-blank" onClick={insertBlankSection}><span className="avio-native-section-blank-icon">＋</span><span><strong>Blank section</strong><small>Start simple and add your own content.</small></span></button>
+            <div className="avio-native-section-template-grid">
+              {getAvioTemplates('section').map((template) => <button type="button" key={template.id} onClick={() => insertSectionTemplate(template.id)}><span className="avio-native-section-template-preview" aria-hidden="true"><i/><i/><i/><b/></span><strong>{template.name}</strong><small>{template.description}</small></button>)}
+            </div>
+          </section>
+        </div>
+      )}
       {previewOpen && (
         <div className="avio-native-preview-overlay" role="dialog" aria-modal="true" aria-label="Website draft preview">
           <div className="avio-native-preview-topbar">
