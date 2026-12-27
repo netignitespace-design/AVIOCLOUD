@@ -1358,7 +1358,7 @@ export function AvioNativeEditor({
       {moreMenuOpen && (
         <div className="avio-native-more-menu" role="menu" aria-label="Website tools">
           {([
-            ['pages', 'Pages'], ['templates', 'Start & templates'], ['add', 'Content blocks'], ['site', 'Site parts'], ['assets', 'Media library'], ['design', 'Site design'], ['history', 'Version history'], ['settings', 'Website settings'],
+            ['pages', 'Pages'], ['templates', 'Start & templates'], ['add', 'Content blocks'], ['layers', 'Layers'], ['site', 'Site parts'], ['assets', 'Media library'], ['design', 'Site design'], ['history', 'Version history'], ['settings', 'Website settings'],
           ] as const).map(([panel, label]) => <button key={panel} type="button" role="menuitem" onClick={() => { setActivePanel(panel); setPanelOpen(true); setDesktopPanelCollapsed(false); setMoreMenuOpen(false); }}>{label}</button>)}
         </div>
       )}
