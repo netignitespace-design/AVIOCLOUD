@@ -1916,12 +1916,25 @@ export function AvioNativeEditor({
               {(selectedNode.type === 'Navigation' || selectedNode.type === 'Footer') && <label className="avio-native-field"><span>Layout</span><select value={String(selectedNode.props.layout ?? (selectedNode.type === 'Navigation' ? 'split' : 'columns'))} onChange={(event) => updateProp('layout', event.target.value)}>{(selectedNode.type === 'Navigation' ? ['split', 'centered', 'minimal', 'pill'] : ['columns', 'minimal', 'split', 'centered']).map((value) => <option key={value} value={value}>{value.charAt(0).toUpperCase() + value.slice(1)}</option>)}</select></label>}
               <details className="avio-native-inspector-advanced">
                 <summary>Advanced layout & styling</summary>
+                {renderStyleField('Display', 'display', 'e.g. flex or grid')}
+                {renderStyleField('Position', 'position', 'e.g. relative')}
                 {renderStyleField('Width', 'width', 'Auto')}
+                {renderStyleField('Minimum width', 'minWidth', 'Auto')}
                 {renderStyleField('Maximum width', 'maxWidth', 'None')}
+                {renderStyleField('Height', 'height', 'Auto')}
                 {renderStyleField('Minimum height', 'minHeight', 'Auto')}
+                {renderStyleField('Maximum height', 'maxHeight', 'None')}
                 {renderStyleField('Horizontal padding', 'paddingInline', 'e.g. 24px')}
                 {renderStyleField('Margin', 'margin', 'e.g. 0 auto')}
                 {renderStyleField('Gap', 'gap', 'e.g. 16px')}
+                {renderStyleField('Grid columns', 'gridTemplateColumns', 'e.g. repeat(2, minmax(0, 1fr))')}
+                {renderStyleField('Flex direction', 'flexDirection', 'row or column')}
+                {renderStyleField('Flex wrapping', 'flexWrap', 'wrap or nowrap')}
+                {renderStyleField('Item alignment', 'alignItems', 'e.g. center')}
+                {renderStyleField('Content alignment', 'justifyContent', 'e.g. space-between')}
+                {renderStyleField('Overflow', 'overflow', 'e.g. hidden')}
+                {renderStyleField('Aspect ratio', 'aspectRatio', 'e.g. 16 / 9')}
+                {renderStyleField('Image fit', 'objectFit', 'cover or contain')}
                 {renderStyleField('Border', 'border', '1px solid #e2e8f0')}
                 {renderStyleField('Corner radius', 'borderRadius', 'e.g. 12px')}
                 {renderStyleField('Font weight', 'fontWeight', 'e.g. 600')}
