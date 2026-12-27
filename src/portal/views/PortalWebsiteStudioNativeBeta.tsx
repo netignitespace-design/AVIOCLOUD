@@ -195,24 +195,28 @@ export function PortalWebsiteStudioNativeBeta() {
 
   const loadSiteWorkspace = React.useCallback(async (selectedSite: SiteRecord) => {
     const loadId = ++workspaceLoadIdRef.current;
+    setLoading(true);
     enquiriesSiteIdRef.current = selectedSite.id;
     setShowEnquiries(false);
     setEnquiries([]);
     setEnquiriesError('');
     setEnquiriesLoading(false);
+    // Clear the previous site's editor state before changing the visible site context.
+    // This prevents old page content from appearing under the newly selected website.
+    setPages([]);
+    setPage(null);
+    setDocument(null);
+    setManifest(null);
+    setAssets([]);
+    dirtyRef.current = false;
+    setHasChanges(false);
+    setErrorMessage('');
     setSite(selectedSite);
     setSelectedClientId(selectedSite.client_id);
     setSelectedSiteId(selectedSite.id);
     if (selectedSite.status === 'archived') {
-      setAssets([]);
-      setPages([]);
-      setPage(null);
-      setDocument(null);
-      setManifest(null);
-      dirtyRef.current = false;
-      setHasChanges(false);
-      setErrorMessage('');
       setSaveMessage('Website is archived');
+      setLoading(false);
       return;
     }
     try {
@@ -241,6 +245,8 @@ export function PortalWebsiteStudioNativeBeta() {
       installPage(selectedPage, selectedSite);
     } catch (error) {
       if (workspaceLoadIdRef.current === loadId) throw error;
+    } finally {
+      if (workspaceLoadIdRef.current === loadId) setLoading(false);
     }
   }, [installPage]);
 
