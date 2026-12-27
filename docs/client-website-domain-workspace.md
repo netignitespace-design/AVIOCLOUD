@@ -64,12 +64,12 @@ Added:
 - Domain platform contract assertions for shared context, return navigation, truthful activity status and verified-domain DNS gating.
 - Playwright journey tests for multi-site inventory, Website Studio selection, domain connect preselection, domain-to-site navigation and the absence of DNS requests before ownership verification.
 
-**Current evidence:** CI run #1265 passed TypeScript validation, regression tests, browser smoke tests and production build after correcting two strict-mode test selectors. A subsequent audit fixed a cross-site domain fallback and preserved the selected admin client in domain deep links; an additional admin reload journey test was added. CI run #1277 passed TypeScript validation, regression tests, browser smoke tests and production build, including the added cross-site selection and admin reload journeys. Two final UI-only refinements (primary-versus-attached domain labeling and the provider-gated connect explanation) were committed afterward and still need exact-head CI. The PR remains draft pending that validation. Backup workflow runs #1065 and #1077 passed script/YAML validation; encrypted backup and isolated restore were skipped as required. No local build/test pass is claimed.
+**Current evidence:** CI run #1265 passed TypeScript validation, regression tests, browser smoke tests and production build after correcting two strict-mode test selectors. A subsequent audit fixed a cross-site domain fallback and preserved the selected admin client in domain deep links; an additional admin reload journey test was added. Exact-head CI run #1281 on commit `5b358bc696d2fe4bec9ef862d4e9173d7e13b004` passed TypeScript validation, regression tests, browser smoke tests and production build, including the cross-site selection, new-site creation, pre-verification DNS gating and admin client-context reload journeys. A Vercel preview deployment for the same commit is `READY`: https://aviocloud-fcvwwqm8o-netignitespace-designs-projects.vercel.app. The Vercel project applies SSO protection to non-custom-domain deployments, so Vercel team access is required. This is a preview only; production was not deployed. Backup workflow runs #1065, #1077 and #1081 passed script/YAML validation; encrypted backup and isolated restore were skipped as required. No local build/test pass is claimed.
 
 ## Safety and release boundary
 
 - No database migration, production SQL, RLS, grants, Auth, Storage or production-data changes.
 - No DNS record or nameserver mutations, registrar actions, payments, customer emails, secrets or provider credentials.
 - No Vercel project settings or production deployment changes.
-- PR remains draft and unmerged pending exact-head CI and browser journey review.
+- PR remains draft and unmerged pending owner testing of the ready preview.
 - Production release remains separately gated; a source merge or CI pass is not proof of production deployment or browser verification.
