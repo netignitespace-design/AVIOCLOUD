@@ -356,3 +356,11 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Responsive edits continue to use the existing document command/history/save path; mobile inherits tablet then desktop unless a mobile override is set. Per-property reset removes only the active breakpoint override.
 - Playwright coverage verifies that a mobile-only minimum-width override is persisted separately from a tablet typography override.
 - This is source-only editor work. Do not merge or deploy without a separate scoped release approval. No schema/data, DNS/provider, payment, customer email, secret or Vercel project-setting changes.
+
+
+## Website Studio media deletion safety — 27 December 2026
+
+- Before deleting a website asset, check all loaded page documents and shared header/footer nodes for references to that asset ID.
+- Do not limit the check to the currently selected page: clients can manage multiple pages in one site.
+- Keep the check in the pure Website Builder engine and cover active/non-active page references, global-part references and unused assets in regression tests.
+- Do not add a storage bucket, schema migration or production data change as part of this source-only safeguard.
