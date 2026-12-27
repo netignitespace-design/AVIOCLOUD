@@ -547,7 +547,7 @@ export function PortalDomainManager() {
       <Card padding="lg" className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div><h4 className="text-sm font-semibold text-[var(--portal-text)]">Your domains</h4><p className="mt-1 text-xs text-[var(--portal-text-secondary)]">Domains connected to your AVIO websites.</p></div>
-          <Badge tone={domains.length ? 'success' : 'neutral'}>{domains.length} connected</Badge>
+          <Badge tone={domains.length ? 'success' : 'neutral'}>{domains.length} domain{domains.length === 1 ? '' : 's'}</Badge>
         </div>
 
         {isAdminPortal && !selectedClientId ? (
@@ -560,7 +560,7 @@ export function PortalDomainManager() {
           <div className="rounded-xl border border-dashed border-[var(--portal-border-strong)] p-7 flex flex-col items-center text-center gap-2">
             <Globe className="w-7 h-7 text-[var(--portal-text-muted)]" />
             <p className="text-sm font-semibold text-[var(--portal-text)]">No domains connected yet</p>
-            <p className="max-w-lg text-xs leading-relaxed text-[var(--portal-text-secondary)]">You can buy a new domain, connect one from another registrar, or transfer it to AVIO. DNS and nameserver changes will only happen after ownership verification and your confirmation.</p>
+            <p className="max-w-lg text-xs leading-relaxed text-[var(--portal-text-secondary)]">Connect an existing domain to one of your websites. Domain purchases and registrar transfers are not available yet. Ownership must be verified before AVIO can manage DNS.</p>
             <Button size="sm" variant="primary" onClick={() => setAction('connect')} leftIcon={<UploadCloud className="w-4 h-4" />}>Connect an existing domain</Button>
           </div>
         ) : (
@@ -678,9 +678,9 @@ export function PortalDomainManager() {
       )}
 
       <Card padding="md" className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="flex items-start gap-3"><ShieldCheck className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" /><div><p className="text-xs font-semibold text-[var(--portal-text)]">Client-owned domains</p><p className="mt-1 text-[11px] text-[var(--portal-text-secondary)]">Registration and renewal ownership remains with the client.</p></div></div>
+        <div className="flex items-start gap-3"><ShieldCheck className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" /><div><p className="text-xs font-semibold text-[var(--portal-text)]">Client-owned domains</p><p className="mt-1 text-[11px] text-[var(--portal-text-secondary)]">Your registrar remains responsible for ownership and renewals.</p></div></div>
         <div className="flex items-start gap-3"><Cloud className="w-4 h-4 mt-0.5 text-[var(--portal-text-secondary)] shrink-0" /><div><p className="text-xs font-semibold text-[var(--portal-text)]">Managed DNS</p><p className="mt-1 text-[11px] text-[var(--portal-text-secondary)]">DNS editing is available only when AVIO controls the authoritative zone.</p></div></div>
-        <div className="flex items-start gap-3"><CheckCircle2 className="w-4 h-4 mt-0.5 text-[var(--portal-text-secondary)] shrink-0" /><div><p className="text-xs font-semibold text-[var(--portal-text)]">Safe domain changes</p><p className="mt-1 text-[11px] text-[var(--portal-text-secondary)]">Ownership checks and change previews come before DNS or nameserver updates.</p></div></div>
+        <div className="flex items-start gap-3"><CheckCircle2 className="w-4 h-4 mt-0.5 text-[var(--portal-text-secondary)] shrink-0" /><div><p className="text-xs font-semibold text-[var(--portal-text)]">Safe domain changes</p><p className="mt-1 text-[11px] text-[var(--portal-text-secondary)]">DNS changes require an explicit save. Nameservers are copied to your registrar manually.</p></div></div>
       </Card>
 
       <p className="text-[10px] leading-relaxed text-[var(--portal-text-muted)]">Registrar integration: HOSTAFRICA Domain Reseller is the current candidate, pending technical confirmation and credentials. DNS and customer-site hosting are planned around Cloudflare. No domain availability lookup, purchase, transfer or DNS mutation is active in this release.</p>
