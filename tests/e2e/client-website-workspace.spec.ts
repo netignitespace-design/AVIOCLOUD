@@ -104,7 +104,7 @@ test.describe('Client website and domain workspace', () => {
     await installMocks(page);
     await page.goto('/portal/website');
 
-    await expect(page.getByRole('heading', { name: 'My Websites' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My Websites' }).last()).toBeVisible();
     await expect(page.getByRole('heading', { name: 'First website' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Second website' })).toBeVisible();
     await expect(page.getByText('first.example.co.za')).toBeVisible();
@@ -132,7 +132,7 @@ test.describe('Client website and domain workspace', () => {
     const requests = await installMocks(page, { includePendingDomain: true });
     await page.goto('/portal/domains?siteId=' + ids.secondSite + '&domainId=' + ids.pendingDomain);
 
-    await expect(page.getByText('second.example.co.za')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'second.example.co.za' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Open website' })).toBeVisible();
     await page.getByRole('button', { name: 'DNS records' }).click();
     await expect(page.getByText('Complete domain ownership verification before managing DNS records.')).toBeVisible();
