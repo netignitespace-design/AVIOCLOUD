@@ -60,7 +60,7 @@ try {
   // Accept any valid v1 during signing-secret rotation.
   const rotationSignature = paystackPaymentGateway.verifyPaystackWebhook(
     body,
-    `t=${timestamp},v1=whk_old: ${'0'.repeat(128)},v1=whk_new:${validModern}`,
+    `t=${timestamp},v1=whk_old:${'0'.repeat(128)},v1=whk_new:${validModern}`,
     undefined,
     now,
   );
