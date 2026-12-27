@@ -63,8 +63,8 @@ function NumericRangeControl({
   step?: number;
   onChange: (value: number) => void;
 }) {
-  const safeValue = Number.isFinite(value) ? value : min;
-  const sliderValue = Math.min(max, Math.max(min, safeValue));
+  const safeValue = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;
+  const sliderValue = safeValue;
   return (
     <div className="avio-native-range-control">
       <label className="avio-native-field">
@@ -86,7 +86,10 @@ function NumericRangeControl({
             step={step}
             value={safeValue}
             aria-label={label}
-            onChange={(event) => onChange(event.target.value === '' ? min : Number(event.target.value))}
+            onChange={(event) => {
+              const next = event.target.value === '' ? min : Number(event.target.value);
+              if (Number.isFinite(next)) onChange(Math.min(max, Math.max(min, next)));
+            }}
           />
         </div>
       </label>
@@ -103,6 +106,11 @@ function ColorControl({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const [draft, setDraft] = React.useState(value);
+  React.useEffect(() => setDraft(value), [value]);
+  const commitHex = (next: string) => {
+    if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(next.trim())) onChange(next.trim().toUpperCase());
+  };
   return (
     <div className="avio-native-color-control">
       <span className="avio-native-color-label">{label}</span>
@@ -115,11 +123,15 @@ function ColorControl({
         />
         <input
           type="text"
-          value={value}
+          value={draft}
           aria-label={label}
           placeholder="#RRGGBB"
           spellCheck={false}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            commitHex(event.target.value);
+          }}
+          onBlur={() => setDraft(value)}
         />
       </div>
       <div className="avio-native-color-swatches" role="group" aria-label={label + ' quick colours'}>
@@ -1335,7 +1347,7 @@ export function AvioNativeEditor({
           <NumericRangeControl
             label="Font size"
             min={8}
-            max={96}
+            max={240}
             value={Number.parseFloat(String(selectedStyle.fontSize ?? '16')) || 16}
             onChange={(value) => updateStyle('fontSize', value + 'px')}
           />
