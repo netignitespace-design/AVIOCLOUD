@@ -3442,3 +3442,9 @@ Playwright coverage now checks that all page layouts, section templates and comp
 - The native canvas already supports dragging blocks and section templates from the Studio panel, as well as repositioning existing nodes; drops are validated against component slot compatibility and use the normal editor command/history path.
 - Added Playwright coverage for dragging a Heading block from Blocks onto a compatible canvas section and verifying the layer tree gains exactly one node.
 - Retain click-to-add and the section picker as non-drag alternatives. Keep this source-only in PR #130; no production release or infrastructure change is implied.
+
+
+## Website Studio autosave race protection — 27 December 2026
+
+- Autosave captures the exact document/site snapshot sent to the server. If the user edits again while that request is in flight, the editor marks the newer work as still needing save and preserves its local recovery draft rather than clearing it when the older request completes.
+- Contract regression assertions cover the in-flight edit guard. This remains source-only in PR #130; no production save or data operation was run.
