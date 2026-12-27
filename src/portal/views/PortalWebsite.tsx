@@ -230,7 +230,9 @@ export function PortalWebsite() {
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           {filteredSites.map((site) => {
-            const domain = domains.find((item) => item.siteId === site.id);
+            const domain = domains.find((item) => item.siteId === site.id && item.domain === site.primary_domain)
+              || domains.find((item) => item.siteId === site.id && item.verificationStatus === 'verified')
+              || domains.find((item) => item.siteId === site.id);
             const primaryDomain = domain?.domain || site.primary_domain || '';
             const isArchived = String(site.status || '').toLowerCase() === 'archived';
             const isHighlighted = requestedSiteId === site.id;
@@ -251,7 +253,7 @@ export function PortalWebsite() {
                   <div className="rounded-xl border border-[var(--portal-border)] p-3 min-w-0">
                     <p className="text-[10px] uppercase tracking-wide text-[var(--portal-text-muted)]">Primary domain</p>
                     <p className="mt-1 text-sm font-medium text-[var(--portal-text)] truncate">{primaryDomain || 'No domain connected'}</p>
-                    {domain ? <div className="mt-1 flex items-center gap-1.5 flex-wrap"><Badge tone={statusTone(domain.verificationStatus)}>{statusLabel(domain.verificationStatus)}</Badge><Badge tone={statusTone(domain.sslStatus)}>SSL {statusLabel(domain.sslStatus)}</Badge></div> : <p className="mt-1 text-[11px] text-[var(--portal-text-muted)]">Connect a domain to use your own web address.</p>}
+                    {domain ? <div className="mt-1 flex items-center gap-1.5 flex-wrap"><Badge tone={statusTone(domain.verificationStatus)}>{statusLabel(domain.verificationStatus)}</Badge><Badge tone={statusTone(domain.sslStatus)}>SSL {statusLabel(domain.sslStatus)}</Badge></div> : primaryDomain ? <p className="mt-1 text-[11px] text-amber-600">Not verified in AVIO yet</p> : <p className="mt-1 text-[11px] text-[var(--portal-text-muted)]">Connect a domain to use your own web address.</p>}
                   </div>
                   <div className="rounded-xl border border-[var(--portal-border)] p-3">
                     <p className="text-[10px] uppercase tracking-wide text-[var(--portal-text-muted)]">Last updated</p>
