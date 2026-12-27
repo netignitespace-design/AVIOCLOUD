@@ -618,7 +618,7 @@ test('adds a content block by dragging it from Blocks onto a compatible canvas s
   await openStudioTool(page, 'Layers');
   const initialLayerCount = await page.locator('.avio-native-layer-row').count();
 
-  await page.getByRole('button', { name: 'Blocks', exact: true }).click();
+  await openStudioTool(page, 'Content blocks');
   const headingBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).first();
   await expect(headingBlock).toHaveAttribute('draggable', 'true');
   await headingBlock.dragTo(page.locator('.avio-native-section').first());
