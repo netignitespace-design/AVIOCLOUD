@@ -538,8 +538,8 @@ test('native inspector exposes editable properties for layout and content compon
   await expect(page.getByLabel('Section background', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Section background color picker')).toBeVisible();
   await page.getByRole('button', { name: 'Select Section background #2563EB' }).click();
-  await expect(page.getByLabel('Section background')).toHaveValue('#2563EB');
-  await page.getByLabel('Section background').fill('#f7f8fa');
+  await expect(page.getByLabel('Section background', { exact: true })).toHaveValue('#2563EB');
+  await page.getByLabel('Section background', { exact: true }).fill('#f7f8fa');
   await expect(page.getByLabel('Section background color picker')).toHaveValue('#f7f8fa');
   await page.getByLabel('Content width').fill('1120px');
 
