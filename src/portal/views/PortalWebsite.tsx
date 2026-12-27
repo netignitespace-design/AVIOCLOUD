@@ -157,7 +157,7 @@ export function PortalWebsite() {
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Button variant="secondary" size="sm" leftIcon={<RefreshCw className={'w-4 h-4' + (refreshing ? ' animate-spin' : '')} />} onClick={() => void loadWebsites(true)} disabled={loading || refreshing}>Refresh</Button>
-            <Button variant="primary" size="sm" leftIcon={<Plus className="w-4 h-4" />} onClick={() => navigate('/portal/website/studio')}>Create website</Button>
+            <Button variant="primary" size="sm" leftIcon={<Plus className="w-4 h-4" />} onClick={() => navigate('/portal/website/studio?new=1')}>Create website</Button>
           </div>
         </div>
       </Card>
