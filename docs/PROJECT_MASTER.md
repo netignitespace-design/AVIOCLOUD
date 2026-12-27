@@ -3435,3 +3435,10 @@ Playwright coverage now checks that all page layouts, section templates and comp
 - Empty-library and no-results states now describe the actual action the user can take.
 - The upload input resets after selection so the same file can be selected again after a prior upload attempt.
 - No storage schema, bucket, provider, or production configuration changes are included.
+
+
+## Website Studio drag-and-drop hardening — 27 December 2026
+
+- The native canvas already supports dragging blocks and section templates from the Studio panel, as well as repositioning existing nodes; drops are validated against component slot compatibility and use the normal editor command/history path.
+- Added Playwright coverage for dragging a Heading block from Blocks onto a compatible canvas section and verifying the layer tree gains exactly one node.
+- Retain click-to-add and the section picker as non-drag alternatives. Keep this source-only in PR #130; no production release or infrastructure change is implied.
