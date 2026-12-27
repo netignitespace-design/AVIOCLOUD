@@ -430,7 +430,7 @@ export function AvioPageRenderer({
           const target = event.target as HTMLElement | null;
           const element = target?.closest<HTMLElement>('[data-avio-node-id]');
           const nodeId = element?.dataset.avioNodeId;
-          if (target?.closest('input, textarea, [contenteditable=\"true\"]')) return;
+          if (target?.closest('input, textarea, .avio-native-section-insert') || target?.closest('[contenteditable="true"]')) return;
           if (nodeId) {
             event.preventDefault();
             event.stopPropagation();
