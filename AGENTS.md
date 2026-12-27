@@ -340,3 +340,11 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Exact-head CI run #52155087838 passed TypeScript, regression, Playwright browser smoke and production build on `c86cdbcd6f2a726f8a34f05905b72acee04d4135`.
 - Vercel preview `dpl_FiDoBTdzB8QBav9qRUd4x75yqAqq` for commit `531bfc0e758d434381704f2673a20cb5f98cd5e8` is READY at https://aviocloud-iirevuslt-netignitespace-designs-projects.vercel.app. Existing Vercel SSO protection applies to this non-custom preview hostname.
 - The preview is not production. No production deployment, schema/data, DNS, provider, payment, customer email, secret or project-setting change was made.
+
+## Latest source-only security work — PAY-06 (27 December 2026)
+
+- Draft PR #129 implements Paystack's timestamp-bound `Paystack-Signature` protocol, 300-second tolerance, full `whsec_` HMAC-SHA512 verification over exact raw request bytes, constant-time digest comparison and multi-signature rotation support.
+- Deprecated `X-Paystack-Signature` remains accepted only when the modern header is absent, using the Paystack API secret key. Invalid modern signatures never downgrade to legacy verification.
+- The webhook route requires the original Buffer captured by the Express JSON parser; never reconstruct signed webhook bytes with `JSON.stringify`.
+- Exact-head CI run #52159288585 passed TypeScript, regression, Playwright browser smoke and production build on commit `a83b9de051bd51261a911834681bd699dfb37217`.
+- Keep PR #129 draft/unmerged pending source review and a separate owner release decision. No production Paystack settings/secrets, payment transactions, database records/migrations, customer emails or deployment actions were changed. Backup/restore remains paused; the encrypted backup/restore job was skipped.
