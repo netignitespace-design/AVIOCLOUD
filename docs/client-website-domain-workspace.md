@@ -21,6 +21,7 @@
 - DNS editing and nameserver reads require a verified domain with a managed Cloudflare zone and server-side configuration.
 - Registrar availability, purchase, transfer and renewal are not implemented. The registrar readiness endpoint remains false even if reseller credentials are present; the exact authenticated HOSTAFRICA Calls/Models contract is still required.
 - The customer-facing domain activity feed is not implemented. The UI must not imply that events are being recorded for a feed.
+- When managed DNS provider setup is unavailable, the connection form explains why its action is disabled. Website cards distinguish a configured primary domain from a secondary attached domain.
 
 ## Phase 2 — My Websites
 
@@ -63,7 +64,7 @@ Added:
 - Domain platform contract assertions for shared context, return navigation, truthful activity status and verified-domain DNS gating.
 - Playwright journey tests for multi-site inventory, Website Studio selection, domain connect preselection, domain-to-site navigation and the absence of DNS requests before ownership verification.
 
-**Current evidence:** CI run #1265 passed TypeScript validation, regression tests, browser smoke tests and production build after correcting two strict-mode test selectors. A subsequent audit fixed a cross-site domain fallback and preserved the selected admin client in domain deep links; an additional admin reload journey test was added. These latest changes are not yet covered by a completed exact-head run. The PR remains draft pending that validation. Backup workflow run #1065 passed script/YAML validation; encrypted backup and isolated restore were skipped as required. No local build/test pass is claimed.
+**Current evidence:** CI run #1265 passed TypeScript validation, regression tests, browser smoke tests and production build after correcting two strict-mode test selectors. A subsequent audit fixed a cross-site domain fallback and preserved the selected admin client in domain deep links; an additional admin reload journey test was added. CI run #1277 passed TypeScript validation, regression tests, browser smoke tests and production build, including the added cross-site selection and admin reload journeys. Two final UI-only refinements (primary-versus-attached domain labeling and the provider-gated connect explanation) were committed afterward and still need exact-head CI. The PR remains draft pending that validation. Backup workflow runs #1065 and #1077 passed script/YAML validation; encrypted backup and isolated restore were skipped as required. No local build/test pass is claimed.
 
 ## Safety and release boundary
 
