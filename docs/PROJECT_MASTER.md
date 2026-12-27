@@ -3400,3 +3400,15 @@ Implemented in source:
 Playwright coverage now checks that all page layouts, section templates and complete website starters render through the AVIO page renderer and expose their actual template content.
 
 **Validation boundary:** exact-head CI is required before the change is ready. No test/build pass is claimed until GitHub Actions completes. This branch is source-only and must not be merged or deployed without a separate explicit release decision. No production database, storage, customer content, payment, DNS, provider, email, secret or Vercel setting was changed.
+
+
+### Website Studio responsive layout controls — 27 December 2026
+
+**Workstream:** WEB-05 — Complete responsive layout controls in the native inspector  
+**Implementation branch:** `feat/website-studio-real-template-previews-2026-12-27`
+
+- Expands the existing breakpoint-aware style inspector so customers can edit the responsive CSS properties already supported by the AVIO renderer: display/position, width constraints, height constraints, grid-template columns, flex direction/wrapping, item/content alignment, overflow, aspect ratio and image fit.
+- All new controls write to the currently selected Desktop, Tablet or Mobile breakpoint through the existing document command/history path. Existing inheritance and per-property reset behaviour is preserved.
+- Extends the authenticated Website Studio Playwright journey to set a mobile-only minimum width and verify that the saved native document retains the mobile override independently from the tablet font-size override.
+- No schema or migration change is required. No production data, provider, DNS, payment, customer email, secret, Vercel setting or deployment action is included.
+- Exact-head CI is required after the complete batch; this entry does not claim a test/build pass until the workflow completes.
