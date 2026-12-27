@@ -364,3 +364,12 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Do not limit the check to the currently selected page: clients can manage multiple pages in one site.
 - Keep the check in the pure Website Builder engine and cover active/non-active page references, global-part references and unused assets in regression tests.
 - Do not add a storage bucket, schema migration or production data change as part of this source-only safeguard.
+
+
+## Website Studio media-library usability
+
+- Media search must match filename and alt text.
+- Keep a filter for all assets, missing alt text, and assets with alt text; show the missing-alt count.
+- Show dimensions and file size where available without blocking selection when metadata is absent.
+- Reset the file input after upload selection so users can retry the same file.
+- Do not expose private storage URLs or bypass the existing authenticated asset API.
