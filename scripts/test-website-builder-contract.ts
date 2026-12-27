@@ -144,6 +144,8 @@ assert.ok(nativeEditor.includes('onMovePage'));
 assert.ok(nativeEditor.includes('siteManifestEnabled ?'));
 assert.ok(nativeEditor.includes('editingPageSlug'));
 assert.ok(nativeEditor.includes('autosaveDelayMs'));
+assert.ok(nativeEditor.includes('latestDocumentRef.current') && nativeEditor.includes('latestSiteManifestRef.current'), 'Autosave must detect edits made while a save request is in flight.');
+assert.ok(nativeEditor.includes('if (latestSnapshot === savedSnapshot)') && nativeEditor.includes('New changes need saving'), 'Autosave must preserve newer local recovery drafts instead of clearing them after an older save completes.');
 assert.ok(nativeEditor.includes('evaluateAvioLocalDraftRecovery'));
 assert.ok(nativeEditor.includes('AvioSiteRenderer'));
 assert.ok(nativeWorkspace.includes('onCreatePage'));
