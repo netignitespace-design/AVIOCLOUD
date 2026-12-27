@@ -607,6 +607,22 @@ test('guides an empty page with editable page layouts and draggable section temp
   await expect(page.locator('.avio-native-section')).toHaveCount(6);
 });
 
+test('adds a content block by dragging it from Blocks onto a compatible canvas section', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await openStudioTool(page, 'Layers');
+  const initialLayerCount = await page.locator('.avio-native-layer-row').count();
+
+  await openStudioTool(page, 'Blocks');
+  const headingBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).first();
+  await expect(headingBlock).toHaveAttribute('draggable', 'true');
+  await headingBlock.dragTo(page.locator('.avio-native-section').first());
+
+  await openStudioTool(page, 'Layers');
+  await expect(page.locator('.avio-native-layer-row')).toHaveCount(initialLayerCount + 1);
+});
+
 test('native AVIO workspace manages pages, global parts, design tokens and media library', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
