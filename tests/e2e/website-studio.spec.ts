@@ -335,6 +335,16 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
   return { requests, getSite: () => clone(site), getPages: () => clone(pages), forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; } };
 }
 
+async function setRangeValue(locator: import('@playwright/test').Locator, value: string) {
+  await locator.evaluate((element, nextValue) => {
+    const input = element as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setter?.call(input, nextValue);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, value);
+}
+
 async function openStudioTool(page: Page, label: string) {
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: label, exact: true }).click();
@@ -405,7 +415,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: 'tablet' }).click();
     const fontSize = page.getByLabel('Font size');
     const fontSizeSlider = page.getByRole('slider', { name: 'Font size slider' });
-    await fontSizeSlider.fill('40');
+    await setRangeValue(fontSizeSlider, '40');
     await expect(fontSize).toHaveValue('40');
     await fontSize.fill('40');
     await page.getByRole('button', { name: 'mobile' }).click();
@@ -540,7 +550,7 @@ test('native inspector exposes editable properties for layout and content compon
   const spacerSize = page.getByLabel('Spacer size (px)');
   const spacerSlider = page.getByRole('slider', { name: 'Spacer size (px) slider' });
   await expect(spacerSize).toHaveValue('32');
-  await spacerSlider.fill('48');
+  await setRangeValue(spacerSlider, '48');
   await expect(spacerSize).toHaveValue('48');
   await spacerSize.fill('64');
   await expect(spacerSlider).toHaveValue('64');
