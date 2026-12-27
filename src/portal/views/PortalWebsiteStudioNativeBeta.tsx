@@ -961,22 +961,7 @@ export function PortalWebsiteStudioNativeBeta() {
     if (!site) return <PortalLoadingScreen />;
     return (
       <div className={isAdmin ? 'avio-native-admin-workspace avio-native-studio-host' : 'avio-native-studio-host'}>
-        <div className="avio-native-admin-sitebar" aria-label="Website selector">
-          {isAdmin && <span className="avio-native-admin-badge">Admin Studio</span>}
-          {isAdmin && <label>Client
-            <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
-              {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
-            </select>
-          </label>}
-          <label>Website
-            <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
-              {allSites.filter((item) => item.client_id === activeClientId).map((item) => (
-                <option key={item.id} value={item.id}>{item.status === 'archived' ? item.name + ' (Archived)' : item.name}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <section className="avio-native-editor-setup avio-native-studio-host" aria-live="polite">
+          <section className="avio-native-editor-setup avio-native-studio-host" aria-live="polite">
           <div className="avio-native-editor-setup__content">
             <div className="avio-native-editor-setup__icon">A</div>
             <h1>Switching websites</h1>
@@ -991,23 +976,7 @@ export function PortalWebsiteStudioNativeBeta() {
     const archivedDate = site.archived_at ? new Date(site.archived_at).toLocaleString() : null;
     return (
       <div className={isAdmin ? 'avio-native-admin-workspace avio-native-studio-host' : 'avio-native-studio-host'}>
-        <div className="avio-native-admin-sitebar" aria-label="Website selector">
-          {isAdmin && <span className="avio-native-admin-badge">Admin Studio</span>}
-          {isAdmin && <label>Client
-            <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
-              {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
-            </select>
-          </label>}
-          <label>Website
-            <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
-              {allSites.filter((item) => item.client_id === selectedClientId).map((item) => (
-                <option key={item.id} value={item.id}>{item.status === 'archived' ? item.name + ' (Archived)' : item.name}</option>
-              ))}
-            </select>
-          </label>
-          <button type="button" onClick={() => { workspaceLoadIdRef.current += 1; enquiriesSiteIdRef.current = ''; setShowEnquiries(false); setEnquiries([]); setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected account'); }} disabled={saving}>＋ New website</button>
-        </div>
-        <section className="avio-native-editor-setup avio-native-studio-host">
+          <section className="avio-native-editor-setup avio-native-studio-host">
           <div className="avio-native-editor-setup__header">
             <button type="button" onClick={() => navigate(exitDestination)} aria-label="Exit Website Studio">← Exit Studio</button>
             <div><strong>AVIO Website Studio</strong><span>Archived Website</span></div>
@@ -1062,58 +1031,6 @@ export function PortalWebsiteStudioNativeBeta() {
 
   return (
     <div className={isAdmin ? 'avio-native-admin-workspace avio-native-studio-host' : 'avio-native-studio-host'}>
-      <div className="avio-native-admin-sitebar" aria-label="Website selector">
-        {isAdmin && <span className="avio-native-admin-badge">Admin Studio</span>}
-        {isAdmin && <label>Client
-          <select aria-label="Select client" value={selectedClientId} onChange={(event) => void selectClient(event.target.value)}>
-            {adminClients.map((client) => <option key={client.id} value={client.id}>{client.businessName || client.business_name || client.contactName || client.contact_name || client.email || client.id}</option>)}
-          </select>
-        </label>}
-        <label>Website
-          <select aria-label="Select website" value={selectedSiteId || site.id} onChange={(event) => void selectSite(event.target.value)}>
-            {allSites.filter((item) => item.client_id === selectedClientId).map((item) => (
-              <option key={item.id} value={item.id}>{item.status === 'archived' ? item.name + ' (Archived)' : item.name}</option>
-            ))}
-          </select>
-        </label>
-        <button type="button" onClick={() => { setSite(null); setPage(null); setDocument(null); setManifest(null); setPages([]); setAssets([]); setSaveMessage('Create a new website for the selected account'); }} disabled={saving || hasChanges || dirtyRef.current}>＋ New website</button>
-      </div>
-      <div className="avio-native-enquiry-toolbar">
-        <button type="button" onClick={() => {
-          const next = !showEnquiries;
-          setShowEnquiries(next);
-          if (next) void loadEnquiries();
-        }}>
-          {showEnquiries ? 'Close enquiries' : 'Website enquiries'}
-          {enquiries.length > 0 ? ' (' + enquiries.length + ')' : ''}
-        </button>
-      </div>
-      {showEnquiries && (
-        <section className="avio-native-enquiry-panel" aria-label="Website enquiries">
-          <header>
-            <div><h2>Website enquiries</h2><p>Messages submitted through this website’s verified domain.</p></div>
-            <button type="button" onClick={() => void loadEnquiries()} disabled={enquiriesLoading}>{enquiriesLoading ? 'Refreshing…' : 'Refresh'}</button>
-          </header>
-          {enquiriesError && <p role="alert">{enquiriesError}</p>}
-          {enquiriesLoading && enquiries.length === 0 && <p>Loading enquiries…</p>}
-          {!enquiriesLoading && enquiries.length === 0 && !enquiriesError && <p>No customer enquiries have been received yet.</p>}
-          <div className="avio-native-enquiry-list">
-            {enquiries.map((item) => (
-              <article key={item.id} className="avio-native-enquiry-item">
-                <div className="avio-native-enquiry-item__top">
-                  <div><strong>{item.contact_name}</strong><span>{item.email}{item.phone ? ' · ' + item.phone : ''}</span></div>
-                  <select aria-label={'Status for ' + item.contact_name} value={item.status} onChange={(event) => void updateEnquiryStatus(item.id, event.target.value as WebsiteEnquiryRecord['status'])}>
-                    {['new', 'read', 'replied', 'archived', 'spam'].map((status) => <option key={status} value={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</option>)}
-                  </select>
-                </div>
-                <strong>{item.subject}</strong>
-                <p>{item.message}</p>
-                <footer><span>{new Date(item.created_at).toLocaleString()}</span>{item.source_path && <span>Source: {item.source_path}</span>}</footer>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
       <AvioNativeEditor
       key={page.id + ':' + page.title + ':' + page.slug}
       initialDocument={document}
