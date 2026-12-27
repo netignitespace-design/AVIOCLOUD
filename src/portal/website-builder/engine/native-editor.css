@@ -2711,7 +2711,11 @@
 
 /* Canvas-first Website Studio redesign — single canvas, contextual overlays. */
 .avio-native-workspace,.avio-native-workspace.is-left-collapsed{display:flex;min-width:0;position:relative;flex:1 1 auto;}
-.avio-native-left-panel,.avio-native-drawer-backdrop{display:none!important;}
+.avio-native-left-panel{display:none!important;}
+.avio-native-left-panel.is-open{display:flex!important;position:absolute;z-index:80;top:14px;left:14px;bottom:14px;width:min(360px,calc(100vw - 28px));border:1px solid var(--avio-studio-border-strong);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.42);}
+.avio-native-left-panel .avio-native-rail{display:none!important;}
+.avio-native-left-panel .avio-native-panel-content{width:100%;padding:18px 16px 24px;border-radius:14px;}
+.avio-native-drawer-backdrop{display:none!important;}
 .avio-native-inspector{position:absolute;z-index:65;top:14px;right:14px;width:min(360px,calc(100vw - 28px));max-height:calc(100% - 28px);overflow:auto;border:1px solid var(--avio-studio-border-strong);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.42);opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-6px) scale(.985);transition:opacity 150ms ease,transform 150ms ease,visibility 150ms ease;}
 .avio-native-inspector.is-open{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0) scale(1);}
 .avio-native-main{flex:1 1 auto;width:100%;}
