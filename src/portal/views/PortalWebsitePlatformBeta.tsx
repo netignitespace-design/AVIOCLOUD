@@ -32,7 +32,7 @@ export function PortalWebsitePlatformBeta() {
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <Button variant="secondary" size="sm" onClick={() => navigate('/portal/website')}>Website services</Button>
+            <Button variant="secondary" size="sm" onClick={() => navigate('/portal/website')}>My Websites</Button>
             <Button variant="primary" size="sm" leftIcon={<WandSparkles className="w-4 h-4" />} onClick={() => navigate('/portal/website/studio')}>Open Website Studio</Button>
           </div>
         </div>
