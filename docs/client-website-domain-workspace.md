@@ -29,6 +29,7 @@ Implemented in `src/portal/views/PortalWebsite.tsx`:
 - Shows actual website status, primary-domain information, last-updated date and domain verification/SSL state where the domain inventory provides it.
 - Adds search and status filters.
 - Provides site-specific actions into Website Studio and Domains & DNS.
+- The Create website action opens Studio's explicit new-site state rather than reopening the first existing site.
 - Shows an explicit empty state and a working route into Website Studio for website creation.
 - Keeps existing service agreement/maintenance functionality accessible at `/portal/website/services` through `PortalWebsiteServices.tsx`.
 
@@ -52,7 +53,7 @@ Registrar purchase/transfer/renewal remains disabled. No provider credentials or
 - My Websites links to Studio using `?siteId=<id>`.
 - Studio now honours the requested site on initial load; Admin Studio also resolves the correct client from the requested site or an explicitly supplied client ID.
 - My Websites links to Domains & DNS using `?siteId=<id>`, optionally including `domainId`, or `action=connect` when no domain is attached.
-- Domains & DNS preselects the requested site/domain and links back to the same site in Studio.
+- Domains & DNS preselects the requested site/domain, persists the selected domain in the URL, selects a newly connected pending domain, and links back to the same site in Studio.
 - The existing service-agreement view remains available without adding another permanent sidebar entry.
 
 ## Phase 5 — Verification
@@ -62,7 +63,7 @@ Added:
 - Domain platform contract assertions for shared context, return navigation, truthful activity status and verified-domain DNS gating.
 - Playwright journey tests for multi-site inventory, Website Studio selection, domain connect preselection, domain-to-site navigation and the absence of DNS requests before ownership verification.
 
-**Current evidence:** PR #126 exact-head CI run #1255 was triggered and was in progress at the time of this record. No local build/test pass is claimed. The encrypted production backup workflow was also triggered by CI; its backup/restore actions remain subject to the repository's existing owner pause and are not part of this task.
+**Current evidence:** the first CI run #1255 typechecked successfully but its regression suite exposed a legacy support-workflow assertion still reading the replaced Websites component; that test was corrected to read the preserved service view. Exact-head CI run #1265 was then triggered: TypeScript validation and regression tests passed, while browser smoke tests were in progress and the production build was pending at the time of this update. Backup workflow run #1065 passed script/YAML validation; encrypted backup and isolated restore were skipped as required. No local build/test pass is claimed.
 
 ## Safety and release boundary
 
