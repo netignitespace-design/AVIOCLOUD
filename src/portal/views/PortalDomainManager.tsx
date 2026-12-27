@@ -333,7 +333,10 @@ export function PortalDomainManager() {
   };
 
   const deleteDnsRecord = async (record: DnsRecord) => {
-    if (!selectedDomain || !window.confirm(`Delete the ${record.type} record for ${record.name}?`)) return;
+    const impact = ['MX', 'TXT'].includes(record.type)
+      ? ' This may interrupt email delivery or domain verification.'
+      : ' This may interrupt website or service routing.';
+    if (!selectedDomain || !window.confirm(`Delete the ${record.type} record for ${record.name}?${impact} This change is immediate. Continue?`)) return;
     setDnsSaving(true);
     setDnsError('');
     setDnsNotice('');
