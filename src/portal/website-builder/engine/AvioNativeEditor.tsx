@@ -848,7 +848,13 @@ export function AvioNativeEditor({
     setDocument(editDocument);
     setSelectedId(part.rootId);
     setGlobalPartEditingKind(kind);
+    // Global parts are edited directly on the canvas; open the inspector for the
+    // selected navigation/footer node so its properties are immediately usable.
     setActivePanel('layers');
+    setPanelOpen(false);
+    setDesktopPanelCollapsed(true);
+    setMoreMenuOpen(false);
+    setInspectorOpen(true);
     setInlineEdit(null);
     inlineEditRef.current = null;
     setStatus('Editing global ' + kind);
