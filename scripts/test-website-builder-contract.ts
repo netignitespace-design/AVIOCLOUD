@@ -399,7 +399,7 @@ assert.equal(isAvioAssetInUse('asset-shared', [pageWithoutMedia], mediaManifest)
 
 
 assert.ok(nativeEditor.includes('assetAltFilter'), 'Media Library must filter assets by alternative-text completeness.');
-assert.ok(nativeEditor.includes('asset.altText.toLowerCase().includes(query)'), 'Media search must match both filenames and alternative text.');
+assert.ok(nativeEditor.includes('filterAvioAssets(assetLibrary, assetSearch, assetAltFilter)'), 'Media Library must use the tested filename/alt-text search and completeness filter.');
 assert.ok(nativeEditor.includes('Dimensions unavailable') && nativeEditor.includes('asset.sizeBytes'), 'Media cards must expose image dimensions and file size where available.');
 assert.ok(nativeEditor.includes('missing alternative text'), 'Media Library must summarize images that need accessibility descriptions.');
 
