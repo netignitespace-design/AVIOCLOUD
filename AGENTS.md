@@ -333,3 +333,10 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - The existing ThemeContext/ThemeToggle is exposed in the Studio toolbar. Light-mode tokens and canvas-desk styling are scoped to the editor; the website canvas itself continues to represent the website's own design.
 - Playwright coverage is updated for removed controls, theme switching/persistence and the My Websites selected-site deep link.
 - This is source-only UI work. Do not deploy to production without a new explicit owner instruction. No schema, data, provider, DNS, payment, email, secret or Vercel setting changes are in scope.
+
+
+## Validation update — Website Studio workspace simplification (27 December 2026)
+
+- Exact-head CI run #52155087838 passed TypeScript, regression, Playwright browser smoke and production build on `c86cdbcd6f2a726f8a34f05905b72acee04d4135`.
+- Vercel preview `dpl_3kLN79m8RSXnVa9xkTCKQTcKmmqq` is READY at https://aviocloud-ej1tbonyd-netignitespace-designs-projects.vercel.app. Existing Vercel SSO protection applies to this non-custom preview hostname.
+- The preview is not production. No production deployment, schema/data, DNS, provider, payment, customer email, secret or project-setting change was made.
