@@ -178,6 +178,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
   ];
   const requests: Array<{ method: string; path: string; body?: any }> = [];
   let forceConflictForPageId: string | null = null;
+  let failNextAssetList = false;
 
   await page.route('**/api/portal/**', async (route) => {
     const request = route.request();
@@ -203,6 +204,10 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
     }
 
     if ((path === '/website-builder/sites/' + ids.site + '/assets' || path === '/website-builder/sites/' + ids.secondSite + '/assets') && method === 'GET') {
+      if (failNextAssetList) {
+        failNextAssetList = false;
+        return jsonResponse(route, 503, { success: false, error: 'Media library temporarily unavailable.' });
+      }
       return jsonResponse(route, 200, { success: true, assets: [] });
     }
 
@@ -332,7 +337,13 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
     return route.continue();
   });
 
-  return { requests, getSite: () => clone(site), getPages: () => clone(pages), forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; } };
+  return {
+    requests,
+    getSite: () => clone(site),
+    getPages: () => clone(pages),
+    forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; },
+    failNextAssetList: () => { failNextAssetList = true; },
+  };
 }
 
 async function openStudioTool(page: Page, label: string) {
@@ -446,6 +457,20 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 
 });
 
+
+test('media library reports load failures and supports retry without blocking page editing', async ({ page }) => {
+  const { failNextAssetList } = await installWebsiteStudioMocks(page);
+  failNextAssetList();
+  await page.goto('/portal/website/studio');
+  await expect(page.getByRole('heading', { name: 'A better space for your business.', exact: true })).toBeVisible();
+
+  await openStudioTool(page, 'Media library');
+  await expect(page.getByRole('alert')).toContainText('Media library temporarily unavailable.');
+  await expect(page.getByRole('button', { name: 'Retry loading images' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Retry loading images' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByText('No images yet', { exact: true })).toBeVisible();
+});
 
 test('native page save keeps edits unsaved when another session wins the revision race', async ({ page }) => {
   const { requests, forceNextPageSaveConflict } = await installWebsiteStudioMocks(page);
