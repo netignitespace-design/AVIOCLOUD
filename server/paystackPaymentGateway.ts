@@ -424,7 +424,10 @@ class PaystackPaymentGateway {
     // Do not fall back to the deprecated header when a modern header is present
     // but invalid; doing so would let a malformed modern signature bypass its
     // timestamp and signing-secret requirements.
-    if (typeof signatureHeader === 'string' && signatureHeader.trim()) {
+    if (typeof signatureHeader === 'string') {
+      if (!signatureHeader.trim()) {
+        return { valid: false, reason: 'Malformed Paystack-Signature header.' };
+      }
       const signingSecrets = String(creds.webhookSecret || process.env.PAYSTACK_WEBHOOK_SECRET || '')
         .split(',')
         .map((secret) => secret.trim())
