@@ -28,7 +28,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Package,
-  WandSparkles,
 } from 'lucide-react';
 
 interface PortalLayoutProps {
@@ -173,7 +172,7 @@ export function PortalLayout({
     { id: 'overview', label: 'Overview', path: '/portal', icon: LayoutDashboard },
     { id: 'projects', label: 'My Projects', path: '/portal/projects', icon: FolderGit2 },
     { id: 'support', label: 'Support', path: '/portal/support', icon: LifeBuoy },
-    { id: 'website', label: 'My Website', path: '/portal/website', icon: Globe },
+    { id: 'website', label: 'Websites', path: '/portal/website', icon: Globe },
     { id: 'domains', label: 'Domains & DNS', path: '/portal/domains', icon: Globe },
   ] as const;
 
