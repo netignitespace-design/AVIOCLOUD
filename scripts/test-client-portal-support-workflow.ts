@@ -4,7 +4,8 @@ import fs from 'node:fs';
 const service = fs.readFileSync('server/supabasePortalService.ts', 'utf8');
 const routes = fs.readFileSync('server/portalRoutes.ts', 'utf8');
 const supportUi = fs.readFileSync('src/portal/views/PortalSupport.tsx', 'utf8');
-const websiteUi = fs.readFileSync('src/portal/views/PortalWebsite.tsx', 'utf8');
+const websiteUi = fs.readFileSync('src/portal/views/PortalWebsiteServices.tsx', 'utf8');
+const websiteWorkspaceUi = fs.readFileSync('src/portal/views/PortalWebsite.tsx', 'utf8');
 const billingUi = fs.readFileSync('src/portal/views/PortalBilling.tsx', 'utf8');
 const adminClientUi = fs.readFileSync('src/admin/pages/ClientDetailView.tsx', 'utf8');
 const documentMigration = fs.readFileSync('supabase/migrations/20261117230754_0020_client_document_storage.sql', 'utf8');
@@ -44,6 +45,7 @@ includes(billingUi, 'setSelectedReceipt(payment)', 'Clients can open and print t
 assert.ok(!websiteUi.includes("navigate('/management')"), 'Client portal no longer links to the nonexistent public management route');
 includes(websiteUi, 'Request this service', 'Client portal exposes an in-portal service request action');
 includes(websiteUi, 'portal/support?service=', 'Service requests stay inside the authenticated portal');
+includes(websiteWorkspaceUi, 'My Websites', 'The website workspace is the client portal website landing view');
 includes(supportUi, "new URLSearchParams(window.location.search).get('service')", 'Support form reads the selected service from the portal route');
 includes(supportUi, 'Service enquiry:', 'Support request is prefilled with the selected service');
 includes(supportUi, "new URLSearchParams(window.location.search).get('service')", 'Support request form reads the service query parameter');
