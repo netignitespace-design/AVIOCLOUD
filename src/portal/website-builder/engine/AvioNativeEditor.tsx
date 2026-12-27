@@ -225,6 +225,7 @@ export function AvioNativeEditor({
   const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
   const [assetLibrary, setAssetLibrary] = React.useState<AvioAsset[]>(assets);
   const [assetSearch, setAssetSearch] = React.useState('');
+  const [assetAltFilter, setAssetAltFilter] = React.useState<'all' | 'missing' | 'complete'>('all');
   const [uploadAltText, setUploadAltText] = React.useState('');
   const [editingAssetId, setEditingAssetId] = React.useState<string | null>(null);
   const [editingAssetAlt, setEditingAssetAlt] = React.useState('');
@@ -1600,17 +1601,34 @@ export function AvioNativeEditor({
                   </label>
                 )}
                 <div className="avio-native-asset-toolbar">
-                  <input value={assetSearch} onChange={(event) => setAssetSearch(event.target.value)} placeholder="Search images…" aria-label="Search media assets" />
+                  <input value={assetSearch} onChange={(event) => setAssetSearch(event.target.value)} placeholder="Search filename or alt text…" aria-label="Search media assets" />
+                  <select value={assetAltFilter} onChange={(event) => setAssetAltFilter(event.target.value as 'all' | 'missing' | 'complete')} aria-label="Filter images by alternative text">
+                    <option value="all">All images</option>
+                    <option value="missing">Missing alt text</option>
+                    <option value="complete">Has alt text</option>
+                  </select>
                   <button type="button" onClick={() => assetInputRef.current?.click()} disabled={!onUploadAsset || uploadingAsset}>{uploadingAsset ? 'Uploading…' : 'Upload'}</button>
-                  <input ref={assetInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" hidden onChange={(event) => void uploadAsset(event.target.files?.[0])} />
+                  <input ref={assetInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" hidden onChange={(event) => { void uploadAsset(event.target.files?.[0]); event.currentTarget.value = ''; }} />
                 </div>
+                <p className="avio-native-asset-summary" aria-live="polite">
+                  {assetLibrary.length} {assetLibrary.length === 1 ? 'image' : 'images'} · {assetLibrary.filter((asset) => !asset.altText?.trim()).length} missing alternative text
+                </p>
                 <div className="avio-native-asset-grid">
-                  {assetLibrary.filter((asset) => asset.fileName.toLowerCase().includes(assetSearch.toLowerCase())).map((asset) => (
+                  {assetLibrary.filter((asset) => {
+                    const query = assetSearch.trim().toLowerCase();
+                    const matchesSearch = !query || asset.fileName.toLowerCase().includes(query) || asset.altText.toLowerCase().includes(query);
+                    const hasAlt = Boolean(asset.altText?.trim());
+                    return matchesSearch && (assetAltFilter === 'all' || (assetAltFilter === 'missing' ? !hasAlt : hasAlt));
+                  }).map((asset) => (
                     <article key={asset.id} className="avio-native-asset-card">
                       <button type="button" className="avio-native-asset-select" onClick={() => selectAsset(asset)} title={'Use ' + asset.fileName}>
                         <img src={asset.url} alt={asset.altText} loading="lazy" />
                         <span>{asset.fileName}</span>
                       </button>
+                      <p className="avio-native-asset-details">
+                        {asset.width && asset.height ? asset.width + ' × ' + asset.height + ' px' : 'Dimensions unavailable'}
+                        {' · '}{Math.max(1, Math.round(asset.sizeBytes / 1024))} KB
+                      </p>
                       <div className="avio-native-asset-meta">
                         <span className="avio-native-asset-alt-preview" title={asset.altText || 'No alternative text'}>
                           {asset.altText ? 'Alt: ' + asset.altText : 'No alt text'}
@@ -1645,8 +1663,13 @@ export function AvioNativeEditor({
                     </article>
                   ))}
                 </div>
-                {assetLibrary.length === 0 && <div className="avio-native-coming-soon"><strong>No images yet</strong><p>Your website image library will appear here once storage is connected.</p></div>}
-                {assetLibrary.length > 0 && assetLibrary.filter((asset) => asset.fileName.toLowerCase().includes(assetSearch.toLowerCase())).length === 0 && <div className="avio-native-coming-soon">No images match this search.</div>}
+                {assetLibrary.length === 0 && <div className="avio-native-coming-soon"><strong>No images yet</strong><p>Upload your first image to build this website's media library.</p></div>}
+                {assetLibrary.length > 0 && assetLibrary.filter((asset) => {
+                  const query = assetSearch.trim().toLowerCase();
+                  const matchesSearch = !query || asset.fileName.toLowerCase().includes(query) || asset.altText.toLowerCase().includes(query);
+                  const hasAlt = Boolean(asset.altText?.trim());
+                  return matchesSearch && (assetAltFilter === 'all' || (assetAltFilter === 'missing' ? !hasAlt : hasAlt));
+                }).length === 0 && <div className="avio-native-coming-soon">No images match these filters.</div>}
               </>
             )}
             {activePanel === 'design' && (
