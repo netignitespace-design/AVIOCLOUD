@@ -175,7 +175,7 @@ function PortalAppContent() {
   if (path === '/portal/website/studio') {
     return (
       <PortalLayout
-        activeTab="website-studio"
+        activeTab="website"
         pageTitle="Website Studio"
         pageSubtitle="Build and edit your website in a full-screen workspace."
         immersive
