@@ -70,6 +70,24 @@ async function installMocks(page: Page, options: { includePendingDomain?: boolea
     if (path === '/website-builder/sites' && request.method() === 'GET') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, sites }) });
     }
+    if (path === '/website-builder/sites/' + ids.secondSite + '/enquiries' && request.method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, enquiries: [{
+        id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+        site_id: ids.secondSite,
+        contact_name: 'Alex Prospect',
+        email: 'alex@example.invalid',
+        phone: '+27000000000',
+        subject: 'Second website enquiry subject',
+        message: 'Please contact me about your services.',
+        source_path: '/contact',
+        status: 'new',
+        created_at: '2026-12-27T09:30:00.000Z',
+      }] }) });
+    }
+    if (path === '/website-builder/enquiries/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee/status' && request.method() === 'PATCH') {
+      const body = request.postDataJSON() as { status?: string };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, enquiry: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', status: body.status || 'read' } }) });
+    }
     if (path === '/domains/status' && request.method() === 'GET') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, dnsReady: true, registrarConfigured: false, registrarReady: false }) });
     }
@@ -140,6 +158,21 @@ test.describe('Client website and domain workspace', () => {
     expect(requests.some((path) => path.includes('/dns-records'))).toBeFalsy();
     await page.getByRole('button', { name: 'Open website' }).click();
     await expect(page).toHaveURL(new RegExp('/portal/website/studio\\?siteId=' + ids.secondSite));
+  });
+
+  test('website enquiries are managed from My Websites, outside the builder', async ({ page }) => {
+    await installMocks(page);
+    await page.goto('/portal/website');
+
+    await page.getByRole('button', { name: 'Website enquiries' }).nth(1).click();
+    await expect(page).toHaveURL(new RegExp('/portal/website/inquiries\\?siteId=' + ids.secondSite));
+    await expect(page.getByText('Second website enquiry subject')).toBeVisible();
+    await expect(page.getByText('Alex Prospect')).toBeVisible();
+
+    const status = page.getByLabel('Status for Alex Prospect');
+    await status.selectOption('read');
+    await expect(status).toHaveValue('read');
+    await expect(page.getByRole('status')).toContainText('Enquiry status updated.');
   });
 
   test('Studio honours the website selected from My Websites', async ({ page }) => {
