@@ -197,7 +197,7 @@ export function AvioNativeEditor({
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
   const initialCanvasIsEmpty = Object.values(document.nodes[document.rootNodeId]?.slots ?? {}).flat().length === 0;
   const [activePanel, setActivePanel] = React.useState<NativePanel>(initialCanvasIsEmpty ? 'templates' : 'add');
-  const [panelOpen, setPanelOpen] = React.useState(initialCanvasIsEmpty);
+  const [panelOpen, setPanelOpen] = React.useState(false);
   const [desktopPanelCollapsed, setDesktopPanelCollapsed] = React.useState(false);
   const [inspectorOpen, setInspectorOpen] = React.useState(false);
   const [sectionPickerOpen, setSectionPickerOpen] = React.useState(false);
