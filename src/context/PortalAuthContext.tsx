@@ -271,16 +271,15 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
       return { success: false, error: 'Please enter both your email address and password.' };
     }
 
-    const { supabase, isClientSupabaseConfigured } = await loadSupabaseModule();
-    if (!isClientSupabaseConfigured || !supabase) {
-      return {
-        success: false,
-        error: 'Live Supabase project is not connected. Please configure SUPABASE_URL and SUPABASE_ANON_KEY in your environment variables.',
-      };
-    }
-
     try {
       setIsLoading(true);
+      const { supabase, isClientSupabaseConfigured } = await loadSupabaseModule();
+      if (!isClientSupabaseConfigured || !supabase) {
+        return {
+          success: false,
+          error: 'Live Supabase project is not connected. Please configure SUPABASE_URL and SUPABASE_ANON_KEY in your environment variables.',
+        };
+      }
 
       // Route credentials through AVIO's protected endpoint so the application
       // limiter and Cloudflare edge rule are applied.
