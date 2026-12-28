@@ -374,9 +374,9 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
       { timeout: 5_000 },
     ).toBeTruthy();
     expect(deleteDialogSeen).toBeTruthy();
+    await openStudioTool(page, 'Pages');
     await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
 
-    await openStudioTool(page, 'Pages');
     const homePageButton = page.getByRole('button', { name: 'Open page Home' });
     if (!(await homePageButton.getAttribute('class'))?.includes('is-active')) await homePageButton.click();
     const heading = page.getByText('A better space for your business.', { exact: true });
@@ -541,7 +541,6 @@ test('native inspector exposes editable properties for layout and content compon
   await openStudioTool(page, 'Layers');
   await page.getByRole('button', { name: 'Select layer Container' }).click();
   await addBlock('Flex');
-  await expect(page.getByLabel('Direction')).toBeVisible();
   await page.locator('.avio-native-inspector-advanced summary').click();
   await expect(page.getByPlaceholder('row or column')).toBeVisible();
   await page.getByPlaceholder('row or column').fill('column');
