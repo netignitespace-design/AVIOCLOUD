@@ -60,10 +60,14 @@ export function SpacingBoxControl({
   label,
   values,
   onChange,
+  tokens,
+  variablePrefix,
 }: {
   label: string;
   values: SpacingEdges;
   onChange: (values: SpacingEdges) => void;
+  tokens?: Record<string, string | number>;
+  variablePrefix?: string;
 }) {
   const [linked, setLinked] = React.useState(false);
   const safeValues = { ...EMPTY_EDGES, ...values };
@@ -102,6 +106,21 @@ export function SpacingBoxControl({
               placeholder="0"
               onChange={(event) => update(edge, event.target.value)}
             />
+            {tokens && variablePrefix && (
+              <select
+                aria-label={label + ' ' + edge + ' site spacing token'}
+                value={Object.keys(tokens).find((key) => safeValues[edge] === 'var(' + variablePrefix + '-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase()) + ')') ?? ''}
+                onChange={(event) => {
+                  const key = event.target.value;
+                  update(edge, key ? 'var(' + variablePrefix + '-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase()) + ')' : '');
+                }}
+              >
+                <option value="">Custom value</option>
+                {Object.entries(tokens).map(([key, token]) => (
+                  <option key={key} value={key}>{key.replace(/([A-Z])/g, ' $1')} · {String(token)}</option>
+                ))}
+              </select>
+            )}
           </label>
         ))}
       </div>
