@@ -152,6 +152,7 @@ const sectionSpacingMarkup = renderToStaticMarkup(React.createElement(AvioPageRe
 }));
 assert.ok(sectionSpacingMarkup.includes('padding-top:104px'), 'Section top spacing must render from its document style.');
 assert.ok(sectionSpacingMarkup.includes('padding-bottom:56px'), 'Section bottom spacing must render from its document style.');
+assert.ok(sectionSpacingMarkup.includes('padding-top:64px'), 'Mobile section spacing overrides must render at the mobile breakpoint.');
 assert.ok(sectionSpacingMarkup.includes('avio-native-section-spacing-handle--top'), 'Interactive sections must expose a top spacing handle.');
 assert.ok(sectionSpacingMarkup.includes('avio-native-section-spacing-handle--bottom'), 'Interactive sections must expose a bottom spacing handle.');
 
