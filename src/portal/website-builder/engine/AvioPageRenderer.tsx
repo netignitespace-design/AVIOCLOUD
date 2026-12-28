@@ -198,8 +198,10 @@ function ColumnResizeHandle({ nodeId, nextNodeId, onResize, disabled = false }: 
     const firstWidth = first.getBoundingClientRect().width / (scaleX || 1);
     const secondWidth = second.getBoundingClientRect().width / (scaleX || 1);
     const columns = Array.from(row.children).filter((child) => (child as HTMLElement).matches('.avio-native-column'));
-    const gap = Number.parseFloat(window.getComputedStyle(row).columnGap || window.getComputedStyle(row).gap) || 0;
-    const availableWidth = Math.max(1, row.clientWidth - gap * Math.max(0, columns.length - 1));
+    const rowStyle = window.getComputedStyle(row);
+    const gap = Number.parseFloat(rowStyle.columnGap) || Number.parseFloat(rowStyle.gap) || 0;
+    const horizontalPadding = (Number.parseFloat(rowStyle.paddingLeft) || 0) + (Number.parseFloat(rowStyle.paddingRight) || 0);
+    const availableWidth = Math.max(1, row.clientWidth - horizontalPadding - gap * Math.max(0, columns.length - 1));
     const pairWidth = firstWidth + secondWidth;
     const firstNext = Math.max(64, Math.min(pairWidth - 64, firstWidth + delta));
     const secondNext = pairWidth - firstNext;
@@ -244,8 +246,6 @@ function ColumnResizeHandle({ nodeId, nextNodeId, onResize, disabled = false }: 
         if (disabled || event.button !== 0) return;
         const measured = measure(event.currentTarget);
         if (!measured) return;
-        const pairWidth = measured.first.getBoundingClientRect().width / measured.scaleX
-          + measured.second.getBoundingClientRect().width / measured.scaleX;
         dragRef.current = {
           pointerId: event.pointerId,
           startX: event.clientX,
