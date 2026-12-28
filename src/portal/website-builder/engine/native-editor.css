@@ -2953,3 +2953,7 @@ html.light .avio-native-section-template-grid > button {
 .avio-native-field-help{display:block;margin-top:5px;color:#7b8798;font-size:10px;line-height:1.5;}
 
 .avio-native-section[id],.avio-native-container[id]{scroll-margin-top:96px;}
+
+
+.avio-native-contact-form__preview-note{margin:8px 0 0;font-size:11px;color:#64748b;}
+.avio-native-contact-form button:disabled{opacity:.55;cursor:not-allowed;}
