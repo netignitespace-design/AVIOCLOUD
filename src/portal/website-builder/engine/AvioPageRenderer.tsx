@@ -314,6 +314,7 @@ function GridResizeHandles({ nodeId, onResize, disabled = false }: {
     startX: number;
     boundaryIndex: number;
     tracks: number[];
+    originalTracks: number[];
     availableWidth: number;
     scaleX: number;
     grid: HTMLElement;
@@ -373,7 +374,8 @@ function GridResizeHandles({ nodeId, onResize, disabled = false }: {
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
     drag.grid.style.gridTemplateColumns = drag.originalTemplate;
-    if (commit) {
+    const changed = drag.tracks.some((width, index) => Math.abs(width - (drag.originalTracks[index] ?? width)) > 1);
+    if (commit && changed) {
       onResize(nodeId, formatTemplate(drag.tracks, drag.availableWidth));
       window.requestAnimationFrame(measure);
     }
@@ -404,6 +406,7 @@ function GridResizeHandles({ nodeId, onResize, disabled = false }: {
               startX: event.clientX,
               boundaryIndex: index,
               tracks: [...tracks],
+              originalTracks: [...tracks],
               availableWidth,
               scaleX: scaleX || 1,
               grid,
