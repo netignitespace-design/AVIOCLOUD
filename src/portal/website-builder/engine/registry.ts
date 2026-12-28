@@ -89,12 +89,15 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     label: 'Section',
     category: 'structure',
     description: 'A full-width page section with its own background and spacing.',
-    defaultProps: { background: 'transparent', contentWidth: '1200px', anchorId: '' },
+    defaultProps: { background: 'transparent', contentWidth: '1200px', anchorId: '', backgroundAssetId: '', backgroundSize: 'cover', backgroundPosition: 'center' },
     slots: { content: { label: 'Section content', accepts: anyContent } },
     validateProps: propsValidator([], {
       background: isSafeCssValue,
       contentWidth: isSafeCssValue,
       anchorId: isSafeAnchorId,
+      backgroundAssetId: (value) => value === '' || (typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(value)),
+      backgroundSize: (value) => isOneOf(value, ['cover', 'contain']),
+      backgroundPosition: (value) => isOneOf(value, ['center', 'top', 'bottom', 'left', 'right', 'top left', 'top center', 'top right', 'center left', 'center right', 'bottom left', 'bottom center', 'bottom right']),
     }),
   }),
   Container: component({

@@ -153,3 +153,10 @@ Global header and footer editing now has an explicit **Add section or layout** a
 ## Regression coverage — global section and row insertion
 
 The Website Studio Playwright flow now exercises the global header's **Add section or layout** action, inserts a section template, adds a two-column row, and asserts the resulting nested structure remains inside the Navigation root. This protects against accidentally inserting global content beside the temporary editor PageRoot wrapper.
+
+
+## Follow-up implementation batch — section image backgrounds
+
+Sections can now use images from the current website's media library as backgrounds. The editor exposes background-image selection, cover/contain sizing, and focal positioning. Asset references remain site-scoped, resolve through the existing signed-asset resolver in both editor and published rendering, and are included in the asset-in-use check so a background image cannot be deleted while a page or global part still references it. No arbitrary URL field or schema migration was added.
+
+**Validation status:** Renderer and asset-lifecycle regression assertions added. Exact-head build and test execution are pending.

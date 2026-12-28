@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { isAvioAssetInUse } from '../src/portal/website-builder/engine/assets';
 import React from 'react';
 import { createEmptyAvioPageDocument } from '../src/portal/website-builder/engine/document';
 import { AvioPageRenderer, renderAvioDocumentToHtml, renderAvioSiteToHtml } from '../src/portal/website-builder/engine/renderer';
@@ -64,6 +65,23 @@ const privateAssetMarkup = renderToStaticMarkup(React.createElement(AvioPageRend
 assert.ok(privateAssetMarkup.includes('src="https://fresh.example/signed-image"'), 'The editor must render the freshly signed private asset URL.');
 assert.ok(!privateAssetMarkup.includes('expired.example'), 'An expired stored preview URL must never override a fresh private asset URL.');
 assert.ok(markup.includes('data-avio-node-id="button"'));
+
+const sectionWithBackground = {
+  ...document,
+  nodes: {
+    ...document.nodes,
+    section: { ...section, props: { ...section.props, backgroundAssetId: 'asset-section-bg', backgroundSize: 'cover', backgroundPosition: 'center' } },
+  },
+};
+const sectionBackgroundMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: sectionWithBackground,
+  resolveAsset: (assetId) => assetId === 'asset-section-bg' ? 'https://fresh.example/section-background.webp' : undefined,
+}));
+assert.ok(sectionBackgroundMarkup.includes('background-image:url'), 'Section background images must be rendered from the current asset URL.');
+assert.ok(sectionBackgroundMarkup.includes('https://fresh.example/section-background.webp'), 'Section backgrounds must resolve from the current site asset library.');
+assert.ok(sectionBackgroundMarkup.includes('background-size:cover'), 'Section background sizing must be respected.');
+const backgroundAssetSite = createEmptyAvioSiteManifest('renderer-site', document.pageId);
+assert.equal(isAvioAssetInUse('asset-section-bg', [sectionWithBackground], backgroundAssetSite), true, 'Section background assets must be protected from deletion while in use.');
 
 const html = renderAvioDocumentToHtml(document);
 assert.ok(html.startsWith('<!doctype html>'));

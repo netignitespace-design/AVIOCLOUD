@@ -191,15 +191,33 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
         </div>
       );
     }
-    case 'Section':
+    case 'Section': {
+      const backgroundAssetId = stringProp(node, 'backgroundAssetId');
+      const resolvedBackgroundUrl = backgroundAssetId ? resolveAsset?.(backgroundAssetId) : undefined;
+      const safeBackgroundUrl = resolvedBackgroundUrl && /^(https:\/\/|\/(?!\/))[^\s"'()<>\\]+$/i.test(resolvedBackgroundUrl)
+        ? resolvedBackgroundUrl
+        : undefined;
+      const backgroundImage = safeBackgroundUrl
+        ? 'url("' + safeBackgroundUrl.replace(/["\\\n\r]/g, '') + '")'
+        : undefined;
       return (
-        <section {...common} id={stringProp(node, 'anchorId') || undefined} className="avio-native-section" style={{ background: stringProp(node, 'background', 'transparent'), ...baseStyle(node) }}>
+        <section {...common} id={stringProp(node, 'anchorId') || undefined} className="avio-native-section" style={{
+          background: stringProp(node, 'background', 'transparent'),
+          ...baseStyle(node),
+          ...(backgroundImage ? {
+            backgroundImage,
+            backgroundSize: stringProp(node, 'backgroundSize', 'cover'),
+            backgroundPosition: stringProp(node, 'backgroundPosition', 'center'),
+            backgroundRepeat: 'no-repeat',
+          } : {}),
+        }}>
           <div className="avio-native-section__inner" style={{ width: '100%', minWidth: 0, maxWidth: stringProp(node, 'contentWidth', '1200px'), marginInline: 'auto' }}>
             {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt }, interactive, dropTarget)}
             {interactive && onInsertRowAt && <button type="button" className="avio-native-layout-insert" onClick={(event) => { event.stopPropagation(); onInsertRowAt(node.id); }} aria-label="Add columns to section" title="Add columns"><span aria-hidden="true">＋</span></button>}
           </div>
         </section>
       );
+    }
     case 'Container':
       return (
         <div {...common} id={stringProp(node, 'anchorId') || undefined} className="avio-native-container" style={{ width: '100%', minWidth: 0, maxWidth: stringProp(node, 'maxWidth', '1200px'), marginInline: 'auto', ...baseStyle(node) }}>

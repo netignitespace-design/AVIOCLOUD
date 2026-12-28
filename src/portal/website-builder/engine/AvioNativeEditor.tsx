@@ -918,6 +918,24 @@ export function AvioNativeEditor({
       setSaveError(validation.issues.join(' '));
       return;
     }
+    if (asset.siteId !== siteManifest.siteId) {
+      setSaveError('Choose an image from this website’s media library.');
+      return;
+    }
+    if (selectedNode?.type === 'Section') {
+      commit({
+        type: 'batch',
+        commands: [
+          { type: 'set-prop', nodeId: selectedNode.id, path: ['backgroundAssetId'], value: asset.id },
+          { type: 'set-prop', nodeId: selectedNode.id, path: ['backgroundSize'], value: selectedNode.props.backgroundSize ?? 'cover' },
+          { type: 'set-prop', nodeId: selectedNode.id, path: ['backgroundPosition'], value: selectedNode.props.backgroundPosition ?? 'center' },
+        ],
+      }, 'Choose section background image');
+      setActivePanel('layers');
+      setPanelOpen(false);
+      setInspectorOpen(true);
+      return;
+    }
     if (selectedNode?.type === 'Image') {
       commit({
         type: 'batch',
@@ -2089,9 +2107,11 @@ export function AvioNativeEditor({
             )}{activePanel === 'assets' && (
               <>
                 <p className="avio-native-panel-copy">
-                  {selectedNode?.type === 'Image'
-                    ? 'Choose an image to replace the selected image. The page layout stays in place.'
-                    : 'Choose an image already stored for this website to insert it into the selected section, or upload a new one.'}
+                  {selectedNode?.type === 'Section'
+                    ? 'Choose an image from this website’s media library to use as the section background.'
+                    : selectedNode?.type === 'Image'
+                      ? 'Choose an image to replace the selected image. The page layout stays in place.'
+                      : 'Choose an image already stored for this website to insert it into the selected section, or upload a new one.'}
                 </p>
                 {onUploadAsset && (
                   <label className="avio-native-field">
@@ -2411,6 +2431,15 @@ export function AvioNativeEditor({
               {selectedNode.type === 'Section' && (
                 <>
                   <ColorControl label="Section background" value={String(selectedNode.props.background ?? 'transparent')} onChange={(value) => updateProp('background', value)} />
+                  <button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose background image</button>
+                  {String(selectedNode.props.backgroundAssetId ?? '') && (
+                    <>
+                      <small className="avio-native-field-help">Background: {assetLibrary.find((asset) => asset.id === selectedNode.props.backgroundAssetId)?.fileName ?? 'Saved media image'}</small>
+                      <label className="avio-native-field"><span>Image sizing</span><select value={String(selectedNode.props.backgroundSize ?? 'cover')} onChange={(event) => updateProp('backgroundSize', event.target.value)}><option value="cover">Cover section</option><option value="contain">Contain</option></select></label>
+                      <label className="avio-native-field"><span>Image position</span><select value={String(selectedNode.props.backgroundPosition ?? 'center')} onChange={(event) => updateProp('backgroundPosition', event.target.value)}>{['center', 'top', 'bottom', 'left', 'right', 'top left', 'top center', 'top right', 'center left', 'center right', 'bottom left', 'bottom center', 'bottom right'].map((value) => <option key={value} value={value}>{value.replace(/\b\w/g, (letter) => letter.toUpperCase())}</option>)}</select></label>
+                      <button type="button" className="avio-native-reset-style" onClick={() => updateProp('backgroundAssetId', '')}>Remove background image</button>
+                    </>
+                  )}
                   <div><CssLengthControl label="Content width" value={String(selectedNode.props.contentWidth ?? '1200px')} onChange={(value) => updateProp('contentWidth', value)} /><small className="avio-native-field-help">The section stays full width; this limits the width of its inner content.</small></div>
                   <button type="button" className="avio-native-add-layout-button" onClick={() => openLayoutPicker(selectedNode.id)}>＋ Add row and columns</button>
                 </>
@@ -2445,7 +2474,7 @@ export function AvioNativeEditor({
                 </>
               )}
               {selectedNode.type === 'Button' && <><label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.label ?? '')} onChange={(event) => updateProp('label', event.target.value)} /></label><label className="avio-native-field"><span>Destination</span><input aria-label="Button destination" value={String(selectedNode.props.url ?? '')} onChange={(event) => updateProp('url', event.target.value)} placeholder="/page, #section, mailto:, tel:, https://" /><small className="avio-native-field-help">Use /page, #section, mailto:name@example.com, tel:+27123456789 or a full https:// URL.</small></label></>}
-              {selectedNode.type === 'Image' && <><button type="button" className="avio-native-site-part" onClick={() => setActivePanel('assets')}>Choose from media library</button><label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} /></label><label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} /></label></>}
+              {selectedNode.type === 'Image' && <><button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose from media library</button><label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} /></label><label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} /></label></>}
               <div className="avio-native-inspector-section">
                 <h3>Style · {activeBreakpoint === 'base' ? 'Desktop' : activeBreakpoint === 'tablet' ? 'Tablet' : 'Mobile'}</h3>
                 {activeBreakpoint !== 'base' && <p className="avio-native-inherited-help">Unset values inherit from {activeBreakpoint === 'mobile' ? 'tablet, then desktop' : 'desktop'}. Reset removes this breakpoint override.</p>}
