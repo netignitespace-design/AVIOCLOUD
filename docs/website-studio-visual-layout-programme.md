@@ -207,3 +207,8 @@ Gallery assets are site-scoped, participate in asset-deletion protection for pag
 The responsive Gallery module is now implemented in the registry, renderer, inspector and Content blocks panel. It selects images only from the current website's media library, supports alt text and captions, offers column/gap/aspect-ratio settings, and adapts its grid for tablet and mobile. Asset-deletion protection includes Gallery items and Section background images in both pages and global parts. Accessibility diagnostics identify missing Gallery alt text; performance diagnostics include Gallery file sizes and large-image warnings.
 
 **Validation:** exact-head preview build for commit `2ac2f57a8c692bc1a05d51c206727bfaabad2643` reached READY. TypeScript and Vite production build passed. GitHub Actions again failed before any job steps were exposed; unit/regression and Playwright execution remain unverified.
+
+
+## Regression and browser validation
+
+A dedicated `test:website-studio` script now runs the eight Website Studio unit/regression groups. All eight passed in a temporary Vercel build. A focused `test:e2e:website-studio` command is also available. The 21-test Playwright run was attempted, but Chromium could not start in Vercel's build image because required OS libraries are missing and that image has no `apt-get`; browser-level results remain unverified. The normal build command has been restored to `tsc --noEmit && vite build`.

@@ -3614,3 +3614,14 @@ The 28 December read-only source audit confirmed the native AVIO document engine
 - Fixed Gallery registry/renderer typing after the first preview build exposed strict TypeScript errors; the corrected source passes the subsequent Vercel build.
 
 **Validation:** Vercel preview deployment `dpl_EGNmBAa6e6VnuzLmDZ9YdSVGwir4` for commit `2ac2f57a8c692bc1a05d51c206727bfaabad2643` reached READY. The build command `tsc --noEmit && vite build` completed successfully. Main JavaScript remains 493.36 kB minified (138.27 kB gzip), below the 500 kB warning threshold. GitHub Actions runs `52313510817` (CI) and `52313510857` (encrypted-backup validation) failed before any steps/logs were available. Regression and Playwright suites remain unverified. PR #159 remains draft; no production deployment.
+
+
+### WEB-08 — regression and browser-validation checkpoint (28 December 2026)
+
+- Added `test:website-studio` to run the Website Studio document contract, archive lifecycle, native engine/commands, renderer, export, diagnostics and reusable-section suites.
+- Added `test:e2e:website-studio` as a focused Playwright command for the Website Studio browser spec.
+- Ran all eight targeted unit/regression groups in a temporary Vercel preview build. All eight reported PASS, including Gallery rendering, asset deletion protection, missing-alt diagnostics and large-image performance checks.
+- Attempted the 21-test Playwright Website Studio spec in the Vercel build environment. Chromium downloaded, but browser processes closed during launch because the build image lacks required OS libraries. `playwright install --with-deps` cannot install them because `apt-get` is not available in that environment. Browser assertions were therefore not executed.
+- Restored the normal package build command to `tsc --noEmit && vite build`. The two test scripts remain available; no temporary test/browser install command remains in the production build.
+- Final normal preview deployment `dpl_6BjRwaB1pgyniWRSzo6ojuBrRnex` for source commit `b8c541361de4bccfe41d4d8f1fed852f49e84c26` reached READY. TypeScript and Vite production build passed; main JS remains 493.36 kB (138.27 kB gzip).
+- GitHub Actions CI and encrypted-backup validation continue to fail before job steps/logs are available. PR #159 remains draft and has not been merged or deployed to production.
