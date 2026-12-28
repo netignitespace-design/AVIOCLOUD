@@ -380,5 +380,6 @@ This iteration is not yet marked complete: its exact-head preview build and the 
 - The controls are rendered only in interactive editor mode; published output remains free of editor-only controls.
 - Existing document schema and responsive style validation are retained; no database migration is required.
 - Regression coverage includes nested-container propagation, global header/footer editing, responsive save/reload, and undo/redo expectations.
+- Protected header/footer nodes in the composed page canvas do not expose spacing handles; handles become available inside the dedicated global-part editor.
 
 **Validation status:** Source-level renderer assertions and Playwright interaction coverage added. Exact-head preview build and execution of the browser suite remain release gates. No production deployment or database mutation.
