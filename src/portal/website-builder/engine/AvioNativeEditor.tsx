@@ -2558,22 +2558,7 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>Heading level</span><select value={String(selectedNode.props.level ?? 'h2')} onChange={(event) => updateProp('level', event.target.value)}>{['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((value) => <option key={value} value={value}>{value.toUpperCase()}</option>)}</select></label>
                 </>
               )}
-              {selectedNode.type === 'Section' && (
-                <>
-                  <ColorControl label="Section background" value={String(selectedNode.props.background ?? 'transparent')} onChange={(value) => updateProp('background', value)} />
-                  <button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose background image</button>
-                  {String(selectedNode.props.backgroundAssetId ?? '') && (
-                    <>
-                      <small className="avio-native-field-help">Background: {assetLibrary.find((asset) => asset.id === selectedNode.props.backgroundAssetId)?.fileName ?? 'Saved media image'}</small>
-                      <label className="avio-native-field"><span>Image sizing</span><select value={String(selectedNode.props.backgroundSize ?? 'cover')} onChange={(event) => updateProp('backgroundSize', event.target.value)}><option value="cover">Cover section</option><option value="contain">Contain</option></select></label>
-                      <label className="avio-native-field"><span>Image position</span><select value={String(selectedNode.props.backgroundPosition ?? 'center')} onChange={(event) => updateProp('backgroundPosition', event.target.value)}>{['center', 'top', 'bottom', 'left', 'right', 'top left', 'top center', 'top right', 'center left', 'center right', 'bottom left', 'bottom center', 'bottom right'].map((value) => <option key={value} value={value}>{value.replace(/\b\w/g, (letter) => letter.toUpperCase())}</option>)}</select></label>
-                      <button type="button" className="avio-native-reset-style" onClick={() => updateProp('backgroundAssetId', '')}>Remove background image</button>
-                    </>
-                  )}
-                  <div><CssLengthControl label="Content width" value={String(selectedNode.props.contentWidth ?? '1200px')} onChange={(value) => updateProp('contentWidth', value)} /><small className="avio-native-field-help">The section stays full width; this limits the width of its inner content.</small></div>
-                  <button type="button" className="avio-native-add-layout-button" onClick={() => openLayoutPicker(selectedNode.id)}>＋ Add row and columns</button>
-                </>
-              )}
+              {selectedNode.type === 'Section' && <button type="button" className="avio-native-add-layout-button" onClick={() => openLayoutPicker(selectedNode.id)}>＋ Add row and columns</button>}
               {selectedNode.type === 'Spacer' && <NumericRangeControl label="Spacer size (px)" min={0} max={600} value={Number(selectedNode.props.size ?? 32)} onChange={(value) => updateProp('size', value)} />}
               {selectedNode.type === 'Divider' && (
                 <>
@@ -2608,8 +2593,6 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>Description</span><textarea rows={3} value={String(selectedNode.props.description ?? '')} onChange={(event) => updateProp('description', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.buttonLabel ?? '')} onChange={(event) => updateProp('buttonLabel', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Button destination</span><input value={String(selectedNode.props.buttonUrl ?? '')} onChange={(event) => updateProp('buttonUrl', event.target.value)} placeholder="/page, #section, mailto:, tel:, https://" /></label>
-                  <ColorControl label="Background" value={String(selectedNode.props.background ?? '#f3f6fa')} onChange={(value) => updateProp('background', value)} />
-                  <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? '#172438')} onChange={(value) => updateProp('textColor', value)} />
                 </>
               )}
               {selectedNode.type === 'Accordion' && (
@@ -2666,12 +2649,6 @@ export function AvioNativeEditor({
                 <>
                   <label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.label ?? '')} onChange={(event) => updateProp('label', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Destination</span><input aria-label="Button destination" value={String(selectedNode.props.url ?? '')} onChange={(event) => updateProp('url', event.target.value)} placeholder="/page, #section, mailto:, tel:, https://" /><small className="avio-native-field-help">Use /page, #section, mailto:name@example.com, tel:+27123456789 or a full https:// URL.</small></label>
-                  <details className="avio-native-inspector-advanced">
-                    <summary>Hover colours</summary>
-                    <ColorControl label="Hover background" value={String(selectedNode.props.hoverBackground ?? '')} onChange={(value) => updateProp('hoverBackground', value)} />
-                    <ColorControl label="Hover text colour" value={String(selectedNode.props.hoverTextColor ?? '')} onChange={(value) => updateProp('hoverTextColor', value)} />
-                    <small className="avio-native-field-help">These colours apply on pointer hover and keyboard focus. Leave blank to keep the normal button colours.</small>
-                  </details>
                 </>
               )}
               {selectedNode.type === 'Image' && <><button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose from media library</button><label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} /></label><label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} /></label><label className="avio-native-field"><span>Image link</span><input value={String(selectedNode.props.linkUrl ?? '')} onChange={(event) => updateProp('linkUrl', event.target.value)} placeholder="/, /about, https://" /></label></>}
@@ -2819,6 +2796,7 @@ export function AvioNativeEditor({
                   {selectedNode.type === 'Section' && (
                     <CssLengthControl label="Content width" value={String(selectedNode.props.contentWidth ?? '1200px')} onChange={(value) => updateProp('contentWidth', value)} />
                   )}
+                  {selectedNode.type === 'Section' && <button type="button" className="avio-native-add-layout-button" onClick={() => openLayoutPicker(selectedNode.id)}>＋ Add row and columns</button>}
                   {selectedNode.type === 'Container' && (
                     <CssLengthControl label="Maximum content width" value={String(selectedNode.props.maxWidth ?? '1200px')} onChange={(value) => updateProp('maxWidth', value)} />
                   )}
