@@ -2622,7 +2622,10 @@ export function AvioNativeEditor({
                         { value: 'flex', label: 'Flex layout', shortLabel: 'Flex' },
                         { value: 'grid', label: 'Grid layout', shortLabel: 'Grid' },
                       ]}
-                      onChange={(value) => updateStyle('display', value)}
+                      onChange={(value) => updateStyleProperties({
+                        display: value,
+                        ...(value === 'grid' && !selectedStyle.gridTemplateColumns ? { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } : {}),
+                      })}
                       columns={3}
                     />
                   )}
@@ -2680,14 +2683,29 @@ export function AvioNativeEditor({
                       />
                     </>
                   )}
-                  {selectedNode.type === 'Grid' && (
+                  {(selectedNode.type === 'Grid' || (['Container', 'Column'].includes(selectedNode.type) && selectedStyle.display === 'grid')) && (
                     <>
-                      <label className="avio-native-field">
-                        <span>Grid columns</span>
-                        <select value={String(selectedNode.props.columns ?? 3)} onChange={(event) => updateProp('columns', Number(event.target.value))}>
-                          {[1, 2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>{value} columns</option>)}
-                        </select>
-                      </label>
+                      {selectedNode.type === 'Grid' ? (
+                        <label className="avio-native-field">
+                          <span>Grid columns</span>
+                          <select value={String(selectedNode.props.columns ?? 3)} onChange={(event) => updateProp('columns', Number(event.target.value))}>
+                            {[1, 2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>{value} columns</option>)}
+                          </select>
+                        </label>
+                      ) : (
+                        <InspectorChoiceGroup
+                          label="Grid columns"
+                          value={String(selectedStyle.gridTemplateColumns ?? 'repeat(2, minmax(0, 1fr))')}
+                          options={[
+                            { value: 'repeat(1, minmax(0, 1fr))', label: 'One column', shortLabel: '1' },
+                            { value: 'repeat(2, minmax(0, 1fr))', label: 'Two columns', shortLabel: '2' },
+                            { value: 'repeat(3, minmax(0, 1fr))', label: 'Three columns', shortLabel: '3' },
+                            { value: 'repeat(4, minmax(0, 1fr))', label: 'Four columns', shortLabel: '4' },
+                          ]}
+                          onChange={(value) => updateStyle('gridTemplateColumns', value)}
+                          columns={4}
+                        />
+                      )}
                       <CssLengthControl label="Grid gap" value={String(selectedStyle.gap ?? selectedNode.props.gap ?? '24px')} onChange={(value) => updateStyle('gap', value)} />
                       <label className="avio-native-field">
                         <span>Custom grid tracks</span>
@@ -2737,7 +2755,7 @@ export function AvioNativeEditor({
                   {selectedNode.type === 'Container' && (
                     <CssLengthControl label="Maximum content width" value={String(selectedNode.props.maxWidth ?? '1200px')} onChange={(value) => updateProp('maxWidth', value)} />
                   )}
-                  {!['PageRoot', 'Section', 'Row', 'Container', 'Column', 'Stack', 'Grid', 'Flex'].includes(selectedNode.type) && (
+                  {!['PageRoot', 'Section', 'Row', 'Stack', 'Grid', 'Flex'].includes(selectedNode.type) && (
                     <InspectorChoiceGroup
                       label="Align this element in its parent"
                       value={String(selectedStyle.alignSelf ?? 'auto')}
