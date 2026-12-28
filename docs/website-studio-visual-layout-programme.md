@@ -122,3 +122,10 @@ The source now includes a hidden-by-default collapsible Layers tree, searchable 
 The editor now supports a site-scoped saved-section library in the existing site manifest settings. Section subtrees are validated before saving, capped at 30 saved entries and 60 nodes per section, and cloned with fresh IDs when inserted. No database schema or migration was introduced. The design panel now exposes named content widths, radii and shadows in addition to colours, typography and spacing. Contextual insertion controls receive 44px touch targets on touch devices and remain keyboard-focusable. Unit and Playwright tests were added.
 
 **Validation:** Vercel preview for commit `3a578e98e17c05dffbe89be2673bf0dbd7c43c56` reached READY; TypeScript and Vite production build succeeded; preview HTML returned HTTP 200. GitHub Actions CI failed before exposing job steps or logs, so the unit/regression and Playwright suites remain unverified. Keep the pull request open and do not deploy to production until this blocker is resolved.
+
+
+## Follow-up implementation batch — responsive style reuse
+
+The inspector now provides separate Copy styles and Paste styles actions. They copy/paste the selected element's desktop, tablet and mobile style maps together. Pasting is a single history batch, so undo/redo treats all breakpoint changes as one operation. A Playwright test covers copying a font-size style between headings. The controls are separated from element copy/duplicate/delete actions for clarity.
+
+**Validation:** Fresh preview build pending. GitHub Actions has not exposed test steps or logs; Playwright remains unverified.
