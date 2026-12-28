@@ -671,7 +671,8 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.getByRole('button', { name: 'Select layer Section' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Select layer Container' })).toBeVisible();
   await openStudioTool(page, 'Blocks');
-  const nestedContainer = page.locator('.avio-native-canvas [data-avio-node-id]').filter({ hasText: 'Global header nested heading' }).nth(1);
+  await page.getByRole('button', { name: 'Select layer Container' }).click();
+  const nestedContainer = page.locator('.avio-native-canvas [data-avio-selected="true"]');
   await page.locator('.avio-native-add-groups button').filter({ hasText: /^Text/ }).dragTo(nestedContainer);
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Write something useful here.');
   await page.getByRole('button', { name: 'Done editing header' }).click();
