@@ -154,6 +154,9 @@ assert.ok(nativeEditor.includes('const hasPendingLinkDrafts = Object.keys(linksD
 assert.ok(nativePageRenderer.includes("childNodes(node, document, 'columns', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode") && nativePageRenderer.includes("childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode"), 'Preview mode must propagate through nested rows, columns, sections and global-part slots.');
 assert.ok(nativePageRenderer.includes("case 'Row':") && nativePageRenderer.includes("case 'Column':"), 'The native renderer must support explicit row and column layout nodes.');
 assert.ok(registry.includes('url: isSafeUrl'), 'Button destinations must be validated against safe URL protocols.');
+assert.ok(registry.includes('export const isSafeAvioLinkDestination') && nativeEditor.includes('isSafeAvioLinkDestination'), 'Inspector URL edits must be rejected before unsafe destinations enter the document.');
+assert.ok(registry.includes('export const isSafeAvioAnchorId') && registry.includes("anchorId: 'contact'") && registry.includes('anchorId: isSafeAnchorId'), 'Contact forms must expose a validated default fragment anchor.');
+assert.ok(nativePageRenderer.includes('isSafeAvioAnchorId(node.props.anchorId)'), 'All rendered native nodes must apply only safe HTML anchor IDs.');
 assert.ok(registry.includes('anchorId: isSafeAnchorId'), 'Section and container anchor IDs must be validated.');
 assert.ok(documentEngine.includes('duplicate_anchor_id'), 'A page must reject duplicate fragment anchor IDs.');
 assert.ok(nativePageRenderer.includes("id={stringProp(node, 'anchorId') || undefined}"), 'Section and container anchor IDs must render as real fragment targets.');
