@@ -617,7 +617,7 @@ export function AvioPageRenderer({
     const element = target?.closest<HTMLElement>('[data-avio-node-id]');
     const nodeId = element?.dataset.avioNodeId;
     const node = nodeId ? document.nodes[nodeId] : undefined;
-    if (!element || !node || nodeId === document.rootNodeId || node.meta?.hidden) {
+    if (!nodeId || !element || !node || nodeId === document.rootNodeId || node.meta?.hidden) {
       setToolbarTarget(null);
       return;
     }
@@ -632,11 +632,12 @@ export function AvioPageRenderer({
       Math.max(4, canvas.offsetWidth - 176),
     );
     const top = Math.max(4, (nodeRect.top - canvasRect.top) / (scaleY || 1) - 38);
-    setToolbarTarget((current) => current?.nodeId === nodeId
-      && Math.abs(current.left - left) < 2
-      && Math.abs(current.top - top) < 2
-      ? current
-      : { nodeId, top, left });
+    setToolbarTarget((current) => {
+      if (current && current.nodeId === nodeId
+        && Math.abs(current.left - left) < 2
+        && Math.abs(current.top - top) < 2) return current;
+      return { nodeId, top, left };
+    });
   };
   const responsiveStyles = React.useMemo(() => responsiveCss(document, nodeIndexes), [document, nodeIndexes]);
   const root = document.nodes[document.rootNodeId];
