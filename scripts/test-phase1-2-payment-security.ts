@@ -39,7 +39,13 @@ function createMockRes() {
 }
 
 function signPaystackBody(bodyString: string, secret: string): string {
-  return crypto.createHmac('sha512', secret).update(bodyString, 'utf8').digest('hex');
+  const timestamp = Math.floor(Date.now() / 1000);
+  const digest = crypto
+    .createHmac('sha512', secret)
+    .update(`${timestamp}.`)
+    .update(bodyString, 'utf8')
+    .digest('hex');
+  return `t=${timestamp},v1=whk_test_key:${digest}`;
 }
 
 function createAtomicMockSupabase(initialInvoiceTotalCents = 23000) {
@@ -817,7 +823,7 @@ async function runTests() {
       ),
       handlePaystackWebhookRequest(
         {
-          headers: { 'x-paystack-signature': whSig },
+          headers: { 'paystack-signature': whSig },
           rawBody: Buffer.from(whRaw, 'utf8'),
           body: whPayload,
         } as any,
@@ -854,7 +860,7 @@ async function runTests() {
     const dupWebhookMock = createMockRes();
     await handlePaystackWebhookRequest(
       {
-        headers: { 'x-paystack-signature': whSig },
+        headers: { 'paystack-signature': whSig },
         rawBody: Buffer.from(whRaw, 'utf8'),
         body: whPayload,
       } as any,
@@ -902,7 +908,7 @@ async function runTests() {
     const failedWhMock = createMockRes();
     await handlePaystackWebhookRequest(
       {
-        headers: { 'x-paystack-signature': signPaystackBody(failedEventRaw, whSecret) },
+        headers: { 'paystack-signature': signPaystackBody(failedEventRaw, whSecret) },
         rawBody: Buffer.from(failedEventRaw, 'utf8'),
         body: failedEventPayload,
       } as any,
@@ -945,7 +951,7 @@ async function runTests() {
     const abandWhMock = createMockRes();
     await handlePaystackWebhookRequest(
       {
-        headers: { 'x-paystack-signature': signPaystackBody(abandWhRaw, whSecret) },
+        headers: { 'paystack-signature': signPaystackBody(abandWhRaw, whSecret) },
         rawBody: Buffer.from(abandWhRaw, 'utf8'),
         body: abandWhPayload,
       } as any,
@@ -1365,7 +1371,7 @@ async function runTests() {
         const whFailRes = createMockRes();
         await handlePaystackWebhookRequest(
           {
-            headers: { 'x-paystack-signature': signPaystackBody(whRawBroken, whSecret) },
+            headers: { 'paystack-signature': signPaystackBody(whRawBroken, whSecret) },
             rawBody: Buffer.from(whRawBroken, 'utf8'),
             body: JSON.parse(whRawBroken),
           } as any,
@@ -1437,7 +1443,7 @@ async function runTests() {
         const nullSbWh = createMockRes();
         await handlePaystackWebhookRequest(
           {
-            headers: { 'x-paystack-signature': signPaystackBody(whRawBroken, whSecret) },
+            headers: { 'paystack-signature': signPaystackBody(whRawBroken, whSecret) },
             rawBody: Buffer.from(whRawBroken, 'utf8'),
             body: JSON.parse(whRawBroken),
           } as any,
@@ -1591,7 +1597,7 @@ async function runTests() {
       const whFirstRes = createMockRes();
       await handlePaystackWebhookRequest(
         {
-          headers: { 'x-paystack-signature': signPaystackBody(whFirstRaw, whSecret) },
+          headers: { 'paystack-signature': signPaystackBody(whFirstRaw, whSecret) },
           rawBody: Buffer.from(whFirstRaw, 'utf8'),
           body: JSON.parse(whFirstRaw),
         } as any,
@@ -1732,7 +1738,7 @@ async function runTests() {
       const whConflictAmtRes = createMockRes();
       await handlePaystackWebhookRequest(
         {
-          headers: { 'x-paystack-signature': signPaystackBody(whConflictAmtRaw, whSecret) },
+          headers: { 'paystack-signature': signPaystackBody(whConflictAmtRaw, whSecret) },
           rawBody: Buffer.from(whConflictAmtRaw, 'utf8'),
           body: JSON.parse(whConflictAmtRaw),
         } as any,
@@ -1757,7 +1763,7 @@ async function runTests() {
       const whConflictCurrRes = createMockRes();
       await handlePaystackWebhookRequest(
         {
-          headers: { 'x-paystack-signature': signPaystackBody(whConflictCurrRaw, whSecret) },
+          headers: { 'paystack-signature': signPaystackBody(whConflictCurrRaw, whSecret) },
           rawBody: Buffer.from(whConflictCurrRaw, 'utf8'),
           body: JSON.parse(whConflictCurrRaw),
         } as any,
