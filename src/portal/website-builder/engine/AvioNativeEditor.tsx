@@ -1910,6 +1910,7 @@ export function AvioNativeEditor({
                   <label className="avio-native-lock"><input type="checkbox" checked={Boolean(document.settings?.noIndex)} onChange={(event) => updatePageSetting('noIndex', event.target.checked)} />Hide from search engines (noindex)</label>
                 </>
               )}
+              {selectedNode.type === 'ContactForm' && <label className="avio-native-field"><span>Anchor ID</span><input aria-label="Contact form anchor ID" value={String(selectedNode.props.anchorId ?? 'contact')} onChange={(event) => updateProp('anchorId', event.target.value)} placeholder="contact" /><small>Use a unique ID on this page. Link to it with #contact.</small></label>}
               {selectedNode.type === 'Heading' && <label className="avio-native-field"><span>Heading text</span><textarea value={String(selectedNode.props.text ?? '')} onChange={(event) => updateProp('text', event.target.value)} rows={3} /></label>}
               {selectedNode.type === 'RichText' && <label className="avio-native-field"><span>Text content</span><textarea value={String(selectedNode.props.content ?? '')} onChange={(event) => updateProp('content', event.target.value)} rows={5} /></label>}
               {selectedNode.type === 'Heading' && (
@@ -1920,11 +1921,12 @@ export function AvioNativeEditor({
               )}
               {selectedNode.type === 'Section' && (
                 <>
+                  <label className="avio-native-field"><span>Anchor ID</span><input aria-label="Section anchor ID" value={String(selectedNode.props.anchorId ?? '')} onChange={(event) => updateProp('anchorId', event.target.value)} placeholder="contact" /><small>Use a unique ID on this page. Link to it with #contact.</small></label>
                   <label className="avio-native-field"><span>Section background</span><input value={String(selectedNode.props.background ?? 'transparent')} onChange={(event) => updateProp('background', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Content width</span><input value={String(selectedNode.props.contentWidth ?? '1200px')} onChange={(event) => updateProp('contentWidth', event.target.value)} placeholder="1200px" /></label>
                 </>
               )}
-              {selectedNode.type === 'Container' && <label className="avio-native-field"><span>Maximum content width</span><input value={String(selectedNode.props.maxWidth ?? '1200px')} onChange={(event) => updateProp('maxWidth', event.target.value)} placeholder="1200px" /></label>}
+              {selectedNode.type === 'Container' && <><label className="avio-native-field"><span>Anchor ID</span><input aria-label="Container anchor ID" value={String(selectedNode.props.anchorId ?? '')} onChange={(event) => updateProp('anchorId', event.target.value)} placeholder="contact" /><small>Use a unique ID on this page. Link to it with #contact.</small></label><label className="avio-native-field"><span>Maximum content width</span><input value={String(selectedNode.props.maxWidth ?? '1200px')} onChange={(event) => updateProp('maxWidth', event.target.value)} placeholder="1200px" /></label></>}
               {selectedNode.type === 'Spacer' && <label className="avio-native-field"><span>Spacer size (px)</span><input type="number" min="0" max="600" value={String(selectedNode.props.size ?? 32)} onChange={(event) => updateProp('size', Number(event.target.value))} /></label>}
               {selectedNode.type === 'Divider' && (
                 <>
