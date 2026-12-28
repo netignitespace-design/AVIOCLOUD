@@ -911,6 +911,23 @@ test('adds a content block by dragging it from Blocks onto a compatible canvas s
   await expect(page.locator('.avio-native-layer-row')).toHaveCount(initialLayerCount + 1);
 });
 
+test('copies and pastes responsive styles between selected elements', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+  await expect(page.getByRole('textbox', { name: 'Font size' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Font size' }).fill('42px');
+  await page.getByRole('button', { name: 'Copy styles' }).click();
+
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+  await page.getByRole('button', { name: 'Paste styles' }).click();
+  const headings = page.locator('.avio-native-canvas-scroll h2');
+  await expect(headings.last()).toHaveCSS('font-size', '42px');
+});
+
 test('saves and reuses sections across pages and exposes the complete global design token set', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
