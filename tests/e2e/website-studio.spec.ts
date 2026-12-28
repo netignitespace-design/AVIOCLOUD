@@ -709,6 +709,20 @@ test('native inspector exposes editable properties for layout and content compon
   await addBlock('Map');
   await expect(page.getByLabel('Google Maps embed URL')).toHaveValue('');
   await page.getByLabel('Google Maps embed URL').fill('https://www.google.com/maps?q=Johannesburg&output=embed');
+
+  await addBlock('Button');
+  const buttonDestination = page.getByLabel('Button destination');
+  await expect(buttonDestination).toHaveValue('#contact');
+  for (const destination of ['#studio-link-target', '/contact', 'https://example.com/contact', 'mailto:hello@example.com', 'tel:+27123456789']) {
+    await buttonDestination.fill(destination);
+    await expect(buttonDestination).toHaveValue(destination);
+  }
+  await buttonDestination.fill('javascript:alert(1)');
+  await expect(buttonDestination).toHaveValue('tel:+27123456789');
+
+  await addBlock('Contact form');
+  await expect(page.getByLabel('Contact form anchor ID')).toHaveValue('contact');
+  await expect(page.locator('#contact')).toBeVisible();
 });
 
 test('builder stays focused on editing and keeps theme switching available', async ({ page }) => {
