@@ -655,6 +655,11 @@ export function AvioNativeEditor({
   };
 
   const handleInsertComponent = (type: string, targetId: string, position: 'inside' | 'before' | 'after') => {
+    if (globalPartEditingKind) {
+      const rootId = siteManifest.globalParts[globalPartEditingKind]?.rootId;
+      const descendants = rootId ? getDescendantIds(rootId) : new Set<string>();
+      if (!rootId || targetId === document.rootNodeId || (targetId !== rootId && !descendants.has(targetId)) || (targetId === rootId && position !== 'inside')) return;
+    }
     if (type.startsWith('template:')) {
       insertTemplateAtTarget(type.slice('template:'.length), targetId, position);
       return;
@@ -1130,6 +1135,11 @@ export function AvioNativeEditor({
   };
 
   const handleMoveNode = (sourceId: string, targetId: string, position: 'inside' | 'before' | 'after') => {
+    if (globalPartEditingKind) {
+      const rootId = siteManifest.globalParts[globalPartEditingKind]?.rootId;
+      const descendants = rootId ? getDescendantIds(rootId) : new Set<string>();
+      if (!rootId || sourceId === rootId || !descendants.has(sourceId) || targetId === document.rootNodeId || (targetId !== rootId && !descendants.has(targetId)) || (targetId === rootId && position !== 'inside')) return;
+    }
     const source = document.nodes[sourceId];
     const target = document.nodes[targetId];
     if (!source || !target || sourceId === targetId) return;
@@ -1175,9 +1185,11 @@ export function AvioNativeEditor({
   };
 
   const selectedDescendants = selectedNode ? getDescendantIds(selectedNode.id) : new Set<string>();
+  const globalPartRootId = globalPartEditingKind ? siteManifest.globalParts[globalPartEditingKind]?.rootId : null;
+  const globalPartNodeIds = globalPartRootId ? getDescendantIds(globalPartRootId) : null;
   const moveTargetOptions = selectedNode && selectedNode.id !== document.rootNodeId
     ? Object.values(document.nodes)
-      .filter((candidate) => candidate.id !== selectedNode.id && !candidate.meta?.locked && !selectedDescendants.has(candidate.id))
+      .filter((candidate) => (!globalPartEditingKind || candidate.id === globalPartRootId || Boolean(globalPartNodeIds?.has(candidate.id))) && candidate.id !== selectedNode.id && !candidate.meta?.locked && !selectedDescendants.has(candidate.id))
       .flatMap((candidate) => {
         const definition = getAvioComponent(candidate.type);
         return definition ? Object.entries(definition.slots)
@@ -1192,6 +1204,7 @@ export function AvioNativeEditor({
   const moveSelectedTo = (value: string) => {
     if (!selectedNode || !value) return;
     const [parentId, slot] = value.split('::');
+    if (globalPartEditingKind && parentId !== globalPartRootId && !globalPartNodeIds?.has(parentId)) return;
     const parent = document.nodes[parentId];
     if (!parent || !Object.prototype.hasOwnProperty.call(parent.slots, slot)) return;
     const sourceParent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedNode.id)));
@@ -1838,7 +1851,7 @@ export function AvioNativeEditor({
         <main className="avio-native-main">
           <div className={`avio-native-canvas-scroll avio-native-canvas-scroll--${viewport}`}>
             <div className="avio-native-canvas-frame" style={{ width: viewportWidth, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
-              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onInsertSectionAt={openSectionPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
+              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { if (nodeId === document.rootNodeId) return; setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onInsertSectionAt={openSectionPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
             </div>
           </div>
         </main>
