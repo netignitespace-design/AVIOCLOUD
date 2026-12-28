@@ -3538,3 +3538,15 @@ The 28 December read-only source audit confirmed the native AVIO document engine
 - Added unit-test coverage for the diagnostics and browser coverage for the new panels and collapsible layers.
 
 **Validation:** Vercel preview build for commit `d9fe795fc27bad73bdbe9aec112b2fae2ba8ee71` reached READY; the build command `tsc --noEmit && vite build` completed successfully. GitHub Actions CI failed before the job exposed any steps or logs; a retry did the same. Therefore the Playwright and regression suites have not been confirmed as executed. Do not mark browser tests as passed. Preview only; no production deployment.
+
+
+### Follow-up implementation batch — reusable sections, design tokens and touch access
+
+- Added a site-scoped saved-section library stored inside the existing versioned site manifest settings; no database schema or migration was introduced.
+- Saved sections are limited to 30 entries and 60 nodes each, must be valid Section-rooted AVIO document subtrees, reject locked/missing/circular content, and receive fresh node IDs when inserted.
+- Added reusable section regression tests and a browser acceptance test for saving/inserting a section and viewing the expanded global design token controls.
+- Expanded site design controls to include brand colours, heading/body fonts, section spacing, default and named content widths, radii and shadows. Changes remain gated by the existing manifest-enabled flag.
+- Increased touch insertion targets to 44px on touch devices and retained keyboard focus-visible affordances. Layers remains closed by default.
+- No production schema, content, or deployment changes.
+
+**Validation:** Vercel preview deployment for `3a578e98e17c05dffbe89be2673bf0dbd7c43c56` reached READY; TypeScript compilation and Vite production build completed successfully. The preview HTML responds HTTP 200. GitHub Actions CI still fails before any job steps are exposed (empty step list and no downloadable job log), so unit/regression and Playwright tests are not confirmed as executed. Keep PR #158 open and do not merge or deploy to production until this CI execution problem is resolved and the browser acceptance suite passes.
