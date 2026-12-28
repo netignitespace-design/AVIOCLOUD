@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { Copy, MoveDown, MoveUp, Settings2, Trash2 } from 'lucide-react';
+import { Copy, GripVertical, MoveDown, MoveUp, Pencil, Settings2, Trash2 } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { AvioNode, AvioPageDocument, AvioSiteTheme, AvioStyleProperty } from './types';
 import { createAvioThemeCssVariables, validateAvioSiteTheme } from './theme.js';
@@ -465,6 +465,19 @@ function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string
   });
 }
 
+function inlineEditProperty(node: AvioNode): string | null {
+  const propertyByType: Record<string, string> = {
+    Heading: 'text',
+    RichText: 'content',
+    Button: 'label',
+    NavigationLink: 'label',
+    Navigation: 'brand',
+    Footer: 'brand',
+  };
+  const property = propertyByType[node.type];
+  return property && typeof node.props[property] === 'string' ? property : null;
+}
+
 type NodeViewProps = {
   node: AvioNode;
   document: AvioPageDocument;
@@ -492,7 +505,6 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     'data-avio-inline-prop': node.type === 'Heading' ? 'text' : node.type === 'RichText' ? 'content' : node.type === 'Button' ? 'label' : undefined,
     'data-avio-drop-position': dropTarget?.nodeId === node.id ? dropTarget.position : undefined,
     'data-avio-drop-axis': dropTarget?.nodeId === node.id ? dropTarget.axis : undefined,
-    draggable: interactive && node.type !== 'PageRoot' && !editing,
     style: { ...baseStyle(node), ...(node.meta?.hidden ? { display: 'none' } : {}) },
   } as const;
 
@@ -989,7 +1001,11 @@ export function AvioPageRenderer({
       Math.max(4, (nodeRect.left - canvasRect.left) / (scaleX || 1)),
       Math.max(4, canvas.offsetWidth - 176),
     );
-    const top = Math.max(4, (nodeRect.top - canvasRect.top) / (scaleY || 1) - 38);
+    const preferredTop = (nodeRect.top - canvasRect.top) / (scaleY || 1) - 38;
+    const belowTop = (nodeRect.bottom - canvasRect.top) / (scaleY || 1) + 8;
+    const top = preferredTop >= 4
+      ? preferredTop
+      : Math.min(Math.max(4, canvas.offsetHeight - 38), belowTop);
     setToolbarTarget((current) => {
       if (current && current.nodeId === nodeId
         && Math.abs(current.left - left) < 2
@@ -1010,7 +1026,7 @@ export function AvioPageRenderer({
 
   return (
     <div className={['avio-native-renderer', className].filter(Boolean).join(' ')} data-avio-renderer style={themeVariables as React.CSSProperties}>
-      <style>{`.avio-native-canvas--interactive [data-avio-node-id]{cursor:pointer;transition:outline-color 120ms ease;}.avio-native-canvas--interactive [data-avio-node-id]:hover{outline:1px dashed rgba(34,119,255,.65);outline-offset:2px;}.avio-native-canvas--interactive [data-avio-drop-position=\"before\"]{box-shadow:inset 0 3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"after\"]{box-shadow:inset 0 -3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"inside\"]{outline:2px solid #2878ff!important;outline-offset:-2px;}.avio-native-canvas--interactive [data-avio-selected=\"true\"]{outline:2px solid #2878ff;outline-offset:2px;}.avio-native-inline-editor{box-sizing:border-box;width:100%;max-width:100%;min-height:2.5em;border:1px solid #2878ff!important;border-radius:4px;background:#fff;color:#172438;padding:8px;font:inherit;resize:vertical;outline:none;}.avio-native-page-root a:not(.avio-native-button){color:var(--avio-color-link,inherit);}.avio-native-page-root .avio-native-navigation a,.avio-native-page-root .avio-native-footer a{color:inherit;text-decoration:none;}@media (max-width:767px){.avio-native-grid:not([data-avio-mobile-grid=\"true\"]),.avio-native-grid-layout:not([data-avio-mobile-grid=\"true\"]){grid-template-columns:minmax(0,1fr)!important;}}\n@media(max-width:767px){.avio-native-row:not([data-avio-mobile-direction="custom"]){flex-direction:column!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column:not([data-avio-mobile-width="custom"]){flex:1 1 auto!important;width:100%!important;max-width:100%!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}.avio-native-row[data-avio-mobile-direction="custom"]>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}}\n${responsiveStyles}`}</style>
+      <style>{`.avio-native-canvas--interactive [data-avio-node-id]{cursor:default;transition:outline-color 120ms ease;}.avio-native-canvas--interactive [data-avio-node-id]:hover:not(:has([data-avio-node-id]:hover)){outline:1px dashed rgba(34,119,255,.65);outline-offset:2px;}.avio-native-canvas--interactive [data-avio-inline-prop]{cursor:text;user-select:text;}avio-native-canvas--interactive [data-avio-drop-position=\"before\"]{box-shadow:inset 0 3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"after\"]{box-shadow:inset 0 -3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"inside\"]{outline:2px solid #2878ff!important;outline-offset:-2px;}.avio-native-canvas--interactive [data-avio-selected=\"true\"]{outline:2px solid #2878ff;outline-offset:2px;}.avio-native-inline-editor{box-sizing:border-box;width:100%;max-width:100%;min-height:2.5em;border:1px solid #2878ff!important;border-radius:4px;background:#fff;color:#172438;padding:8px;font:inherit;resize:vertical;outline:none;}.avio-native-page-root a:not(.avio-native-button){color:var(--avio-color-link,inherit);}.avio-native-page-root .avio-native-navigation a,.avio-native-page-root .avio-native-footer a{color:inherit;text-decoration:none;}@media (max-width:767px){.avio-native-grid:not([data-avio-mobile-grid=\"true\"]),.avio-native-grid-layout:not([data-avio-mobile-grid=\"true\"]){grid-template-columns:minmax(0,1fr)!important;}}\n@media(max-width:767px){.avio-native-row:not([data-avio-mobile-direction="custom"]){flex-direction:column!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column:not([data-avio-mobile-width="custom"]){flex:1 1 auto!important;width:100%!important;max-width:100%!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}.avio-native-row[data-avio-mobile-direction="custom"]>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}}\n${responsiveStyles}`}</style>
       <div
         ref={canvasRef}
         className={interactive ? 'avio-native-canvas avio-native-canvas--interactive' : 'avio-native-canvas'}
@@ -1025,14 +1041,15 @@ export function AvioPageRenderer({
             event.preventDefault();
             event.stopPropagation();
             onSelectNode?.(nodeId);
+            handleCanvasMouseMove(event);
           }
         } : undefined}
         onDragStart={interactive ? (event) => {
           const target = event.target as HTMLElement | null;
           if (target?.closest('input, textarea, [contenteditable="true"]')) { event.preventDefault(); return; }
-          const element = target?.closest<HTMLElement>('[data-avio-node-id]');
-          const nodeId = element?.dataset.avioNodeId;
-          if (!nodeId || nodeId === document.rootNodeId) { event.preventDefault(); return; }
+          const dragHandle = target?.closest<HTMLElement>('[data-avio-drag-node-id]');
+          const nodeId = dragHandle?.dataset.avioDragNodeId;
+          if (!dragHandle || !nodeId || nodeId === document.rootNodeId) { event.preventDefault(); return; }
           draggingNodeRef.current = nodeId;
           event.dataTransfer.effectAllowed = 'move';
           event.dataTransfer.setData('application/x-avio-node', nodeId);
@@ -1120,6 +1137,8 @@ export function AvioPageRenderer({
           const targetNode = document.nodes[toolbarTarget.nodeId];
           const protectedNode = protectedNodeIds.includes(targetNode.id) || targetNode.type === 'PageRoot';
           const locked = Boolean(targetNode.meta?.locked);
+          const inlineProperty = inlineEditProperty(targetNode);
+          const inlineValue = inlineProperty ? targetNode.props[inlineProperty] : undefined;
           return (
             <div
               className="avio-native-node-toolbar"
@@ -1129,6 +1148,25 @@ export function AvioPageRenderer({
               onMouseDown={(event) => event.stopPropagation()}
               onClick={(event) => event.stopPropagation()}
             >
+              {!protectedNode && onMoveNode && <button
+                type="button"
+                className="avio-native-node-drag-handle"
+                aria-label="Drag element"
+                title="Drag to move this element"
+                draggable={!locked}
+                data-avio-drag-node-id={targetNode.id}
+                disabled={locked}
+              ><GripVertical size={14} /></button>}
+              {inlineProperty && typeof inlineValue === 'string' && <button
+                type="button"
+                aria-label="Edit text"
+                title="Edit text on canvas"
+                disabled={locked}
+                onClick={() => {
+                  onSelectNode?.(targetNode.id);
+                  onInlineEdit?.(targetNode.id, inlineProperty, inlineValue);
+                }}
+              ><Pencil size={14} /></button>}
               <button type="button" aria-label="Edit element" title="Edit settings" onClick={() => onSelectNode?.(targetNode.id)}><Settings2 size={14} /></button>
               {!protectedNode && <>
                 <button type="button" aria-label="Duplicate element" title="Duplicate" disabled={locked || !onDuplicateNode} onClick={() => onDuplicateNode?.(targetNode.id)}><Copy size={14} /></button>
