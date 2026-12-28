@@ -3475,3 +3475,13 @@ Playwright coverage now checks that all page layouts, section templates and comp
 - The inspector labels button destinations clearly and explains supported destination formats.
 - Added browser coverage for setting a section anchor and following a button fragment link in draft preview.
 - No external link navigation, customer email, phone call, production data, or production deployment is triggered by the editor tests.
+
+
+## Website Studio draft form safety — 2026-12-28
+
+- The native Contact form block is available in the Content blocks panel.
+- Contact forms rendered on the interactive editor canvas or in draft preview use a non-form field group with a disabled button. No form element, live action endpoint or submit-capable control exists in those modes, so user-driven and programmatic submission paths are unavailable.
+- Preview mode is propagated through sections, containers, rows, columns, stacks, grids, flex layouts, and global header/footer content slots.
+- Published rendering retains the allowlisted website enquiry endpoint and normal POST behaviour.
+- Browser coverage checks inert forms inside nested page layouts and the global footer.
+- No production form endpoint, database, migration, or enquiry data was changed.
