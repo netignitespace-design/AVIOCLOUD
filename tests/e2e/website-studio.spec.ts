@@ -341,6 +341,41 @@ async function openStudioTool(page: Page, label: string) {
 }
 
 test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
+  test('renders draft contact forms without a submit-capable form element', async ({ page }) => {
+    const { requests } = await installWebsiteStudioMocks(page);
+    await page.goto('/portal/website/studio/native-lab');
+    await expect(page.locator('.avio-native-editor')).toBeVisible();
+
+    await page.locator('.avio-native-canvas-scroll .avio-native-section').first().click();
+    await openStudioTool(page, 'Content blocks');
+    await page.locator('.avio-native-add-groups button').filter({ hasText: 'Row' }).click();
+    await openStudioTool(page, 'Content blocks');
+    await page.locator('.avio-native-add-groups button').filter({ hasText: 'Column' }).click();
+    await openStudioTool(page, 'Content blocks');
+    await page.locator('.avio-native-add-groups button').filter({ hasText: 'Contact form' }).click();
+    await expect(page.locator('.avio-native-canvas-scroll .avio-native-row')).toHaveCount(1);
+    await expect(page.locator('.avio-native-canvas-scroll .avio-native-column')).toHaveCount(1);
+
+    const editorForm = page.locator('.avio-native-canvas-scroll .avio-native-contact-form');
+    await expect(editorForm.locator('form')).toHaveCount(0);
+    await expect(editorForm.getByRole('group', { name: 'Contact form preview' })).toBeVisible();
+    await expect(editorForm.getByRole('button')).toBeDisabled();
+    await expect(editorForm.getByRole('note')).toContainText('disabled in the editor');
+
+    await page.getByRole('button', { name: 'Preview website' }).click();
+    const previewForm = page.locator('.avio-native-preview-body .avio-native-contact-form');
+    await expect(previewForm.locator('form')).toHaveCount(0);
+    const previewGroup = previewForm.getByRole('group', { name: 'Contact form preview' });
+    await expect(previewGroup).toBeVisible();
+    await expect(previewGroup.getByRole('button')).toBeDisabled();
+    await expect(previewGroup.getByRole('note')).toContainText('disabled in draft preview');
+    await previewGroup.locator('input[name="fullName"]').fill('Preview Test');
+    await previewGroup.locator('input[name="email"]').fill('preview@example.com');
+    await previewGroup.locator('input[name="phone"]').fill('0123456789');
+    await previewGroup.locator('textarea[name="message"]').fill('This must not be submitted.');
+
+    expect(requests.some((item) => item.method === 'POST' && item.path === '/api/website-builder/enquiries')).toBeFalsy();
+  });
   test('supports section anchors and safe button destinations', async ({ page }) => {
     await installWebsiteStudioMocks(page);
     await page.goto('/portal/website/studio/native-lab');
@@ -721,6 +756,15 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer')).toContainText('Your heading');
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Row' }).click();
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Column' }).click();
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Contact form' }).click();
+  const footerContactForm = page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-contact-form');
+  await expect(footerContactForm.locator('form')).toHaveCount(0);
+  await expect(footerContactForm.getByRole('group', { name: 'Contact form preview' })).toBeVisible();
   await page.locator('.avio-native-canvas-scroll .avio-native-footer__brand strong').click();
   await page.getByLabel('Footer brand name').fill('AVIO Global Footer');
   await page.getByRole('button', { name: 'Done editing footer' }).click();
@@ -733,6 +777,12 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await openStudioTool(page, 'Site design');
   await expect(page.getByText('Brand colours')).toBeVisible();
   await expect(page.getByText('Typography')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Preview website' }).click();
+  const footerPreviewForm = page.locator('.avio-native-preview-body .avio-native-contact-form');
+  await expect(footerPreviewForm.locator('form')).toHaveCount(0);
+  await expect(footerPreviewForm.getByRole('group', { name: 'Contact form preview' })).toBeVisible();
+  await expect(footerPreviewForm.getByRole('note')).toContainText('disabled in draft preview');
 });
 
 test('builds a complete multi-page native website from a starter pack', async ({ page }) => {
