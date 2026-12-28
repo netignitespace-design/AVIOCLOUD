@@ -383,3 +383,13 @@ This iteration is not yet marked complete: its exact-head preview build and the 
 - Protected header/footer nodes in the composed page canvas do not expose spacing handles; handles become available inside the dedicated global-part editor.
 
 **Validation status:** Source-level renderer assertions and Playwright interaction coverage added. Exact-head preview build and execution of the browser suite remain release gates. No production deployment or database mutation.
+
+
+## Accessibility refinement — section spacing keyboard controls
+
+- Section spacing handles now expose slider semantics with an explicit vertical orientation, 0–480px range, and a pixel value announcement.
+- Keyboard adjustments support Arrow keys (4px), Shift+Arrow (16px), PageUp/PageDown (32px), Home (0px) and End (480px).
+- Focus initializes the announced value from the rendered section spacing; the control clears its transient value on blur.
+- Playwright coverage now checks the expanded keyboard interactions and accessible value metadata.
+
+**Validation status:** Added to the existing draft PR. Exact-head TypeScript/build and browser execution are pending. No production change.
