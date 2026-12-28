@@ -1336,6 +1336,10 @@ test('section spacing handles support direct pointer and keyboard adjustments', 
   await page.mouse.up();
   await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingTop)).not.toBe(beforeDrag);
   const afterDrag = await section.evaluate((element) => getComputedStyle(element).paddingTop);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingTop)).toBe(beforeDrag);
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingTop)).toBe(afterDrag);
   await topHandle.focus();
   await page.keyboard.press('ArrowDown');
   await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingTop)).not.toBe(afterDrag);
