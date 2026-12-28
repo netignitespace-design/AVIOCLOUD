@@ -3454,3 +3454,12 @@ Playwright coverage now checks that all page layouts, section templates and comp
 
 - The Media Library now detects when an Image component is selected and explicitly explains that choosing an asset replaces that image without changing the page layout. When no image is selected, it explains that choosing an asset inserts a new image into a compatible section.
 - Asset actions expose matching accessible labels and visible replacement/insert hints. Contract coverage protects the distinction.
+
+
+## Website Studio draft form safety — 2026-12-28
+
+- The native Contact form block is available in the Content blocks panel.
+- Contact forms rendered on the interactive editor canvas or in draft preview disable submission, omit the live action endpoint, and prevent submit events (including keyboard/requestSubmit paths).
+- Published rendering retains the allowlisted website enquiry endpoint and normal POST behaviour.
+- Added browser coverage to verify that an editor/draft-preview form cannot create a website enquiry.
+- No production form endpoint, database, migration, or enquiry data was changed.
