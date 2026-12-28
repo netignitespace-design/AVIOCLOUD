@@ -1126,10 +1126,13 @@ export function AvioNativeEditor({
     }));
     const legacyRoot = editablePartNodes[part.rootId];
     const hasIndividualNavigationLinks = Object.values(editablePartNodes).some((node) => node.type === 'NavigationLink');
-    if (legacyRoot && !hasIndividualNavigationLinks && !String(legacyRoot.meta?.label ?? '').startsWith('Blank ')) {
-      const generated = createAvioGlobalPartContent(kind, legacyRoot.props, makeId);
-      Object.assign(editablePartNodes, generated.nodes);
-      legacyRoot.slots = { ...legacyRoot.slots, content: [...generated.childIds, ...(legacyRoot.slots.content?.filter((id) => id !== undefined) ?? [])] };
+    if (legacyRoot) {
+      if (!hasIndividualNavigationLinks && !String(legacyRoot.meta?.label ?? '').startsWith('Blank ')) {
+        const generated = createAvioGlobalPartContent(kind, legacyRoot.props, makeId);
+        Object.assign(editablePartNodes, generated.nodes);
+        legacyRoot.slots = { ...legacyRoot.slots, content: [...generated.childIds, ...(legacyRoot.slots.content?.filter((id) => id !== undefined) ?? [])] };
+      }
+      legacyRoot.props = { ...legacyRoot.props, builderMode: 'modular' };
     }
     const editDocument: AvioPageDocument = {
       schemaVersion: 1,
@@ -2016,7 +2019,7 @@ export function AvioNativeEditor({
                 {siteManifest.globalParts[sitePartKind] ? (
                   <div className="avio-native-global-part-card"><span className="avio-native-global-part-status">Active site-wide {sitePartKind}</span><strong>{siteManifest.globalParts[sitePartKind]?.name}</strong><button type="button" className="avio-native-site-part" onClick={() => enterGlobalPartEdit(sitePartKind)}>Edit in canvas</button><button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setTemplateSearch(''); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Replace template</button><button type="button" className="avio-native-global-part-remove" onClick={() => { setSiteManifest((current) => { const globalParts = { ...current.globalParts }; delete globalParts[sitePartKind]; return { ...current, globalParts }; }); setStatus('Unsaved changes'); }}>Remove site-wide {sitePartKind}</button></div>
                 ) : (
-                  <div className="avio-native-coming-soon"><strong>No global {sitePartKind} yet</strong><p>Start with a professionally designed template or build this {sitePartKind} from an empty canvas.</p><button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Browse {sitePartKind} templates</button><button type="button" className="avio-native-site-part" onClick={() => { const root = defaultNode(sitePartKind === 'header' ? 'Navigation' : 'Footer'); if (!root) return; root.meta = { ...(root.meta ?? {}), label: 'Blank ' + sitePartKind }; root.props = { ...root.props, links: [], buttonLabel: '', buttonUrl: '' }; setSiteManifest((current) => ({ ...current, globalParts: { ...current.globalParts, [sitePartKind]: { id: makeId(), kind: sitePartKind, name: 'Blank ' + sitePartKind, rootId: root.id, nodes: { [root.id]: root }, enabled: true } } })); setStatus('Unsaved changes'); }}>＋ Start from scratch</button></div>
+                  <div className="avio-native-coming-soon"><strong>No global {sitePartKind} yet</strong><p>Start with a professionally designed template or build this {sitePartKind} from an empty canvas.</p><button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Browse {sitePartKind} templates</button><button type="button" className="avio-native-site-part" onClick={() => { const root = defaultNode(sitePartKind === 'header' ? 'Navigation' : 'Footer'); if (!root) return; root.meta = { ...(root.meta ?? {}), label: 'Blank ' + sitePartKind }; root.props = { ...root.props, builderMode: 'modular', links: [], buttonLabel: '', buttonUrl: '' }; setSiteManifest((current) => ({ ...current, globalParts: { ...current.globalParts, [sitePartKind]: { id: makeId(), kind: sitePartKind, name: 'Blank ' + sitePartKind, rootId: root.id, nodes: { [root.id]: root }, enabled: true } } })); setStatus('Unsaved changes'); }}>＋ Start from scratch</button></div>
                 )}
 
                 </>
