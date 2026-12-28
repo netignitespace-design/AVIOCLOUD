@@ -3745,3 +3745,36 @@ These follow-up changes are source-only and are not yet approved for production.
 Acceptance must include selection without accidental drag, Edit text, Add element insertion into the intended compatible container, intentional movement with the grip, Layers-based movement, undo/redo, save/reload, responsive breakpoints and multi-site isolation. The user should review the preview before any separate production release decision.
 
 No production database, customer data, Vercel project setting, DNS/provider configuration, payment, customer email or secret was changed in this follow-up.
+
+
+---
+
+## AVIO Managed WordPress programme — 29 December 2026
+
+- New architecture plan: `docs/AVIO_MANAGED_WORDPRESS_ARCHITECTURE.md`.
+- Product direction: support two website engines under the existing AVIO customer portal: native AVIO Studio and separately hosted WordPress.
+- Read-only account audit confirmed the current Cloudflare zones, healthy Supabase project, existing Vercel control-plane project and GitHub repository access. Existing website metadata/deployment/domain tables are present.
+- Cloudflare Containers is not selected for production WordPress: current account requires Workers Paid and container disk is ephemeral by default. Cloudflare for SaaS custom-hostname quota is not currently allocated to the AVIO zone.
+- HostAfrica VPS is the first local provider candidate to validate because it exposes a VPS API and South African infrastructure. No provider token was connected, no VPS was ordered, and no payment method, DNS, database or production setting was changed.
+- Programme status: Phase 0 audit underway; implementation, provider selection and any production changes remain pending. Follow the new architecture plan for gates and work breakdown.
+
+
+### Managed WordPress — Phase 1 source foundation (29 December 2026)
+
+- PR #165 now contains a code-only first foundation in addition to the architecture plan.
+- Added `website_sites.platform` with a default of `avio`; existing website records and the native create-site endpoint remain AVIO Studio by default.
+- Added provider-neutral WordPress hosting contracts for provider, environment, runtime status, operation types, idempotency and legal operation-state transitions.
+- Added proposed migration `20261229000000_website_hosting_foundation.sql` with server-only hosting-instance and hosting-operation ledgers, forced RLS, no browser-role table grants, one-active-operation-per-site enforcement and idempotency uniqueness. **Not applied to production.**
+- Added a platform badge to the My Websites inventory; WordPress remains non-provisionable and no customer-facing WordPress create flow is enabled.
+- Added `test:website-hosting` and included it in the standard build command so the contract test runs before TypeScript/Vite build.
+- Vercel preview deployment for exact source head `89ea316aa183706c0ebc6eb547886988ec80629f` is being validated. GitHub Actions CI still reports failure with unavailable job steps/logs; the encrypted backup workflow remains paused and is not authorised for secret configuration.
+- No production schema/data, provider resource, API credential, payment method, DNS, Vercel project setting or production deployment was changed.
+
+
+### Managed WordPress — provider and runtime decision refinement (29 December 2026)
+
+- Preferred pilot candidate is now **HostAfrica Linux VPS + CloudPanel Community Edition + WP-CLI**. CloudPanel is free, supports Ubuntu 24.04, per-site users, PHP/MySQL and CLI site/database management. WordPress can be installed with WP-CLI after the site and database are created.
+- HostAfrica public C4 listing: 2 vCPU, 4 GB RAM, 100 GB NVMe, R430/month recurring; current first-month promo R215 through 31 Dec 2026. C5: 4 vCPU, 8 GB RAM, 200 GB NVMe, R860/month recurring. C4 is only a pilot candidate, not a guaranteed site-count capacity.
+- Cloudflare R2 API returned HTTP 403 instructing that R2 must first be enabled in the dashboard. R2 is therefore not yet available for backup automation. Published free tier is 10 GB-month and 1M Class A / 10M Class B operations monthly; new PAYG Standard storage rate becomes $0.0185/GB-month from 1 Jan 2027.
+- CloudPanel isolation is per-site user/PHP-FPM pool/database and filesystem boundary, not a dedicated VM per customer. Higher-risk or higher-load customers can be moved to dedicated VPS resources later.
+- No VPS was ordered; no R2 bucket, billing method, backup add-on, DNS record, provider secret or production migration was created/changed.

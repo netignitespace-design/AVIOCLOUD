@@ -17,6 +17,7 @@ type WebsiteSite = {
   updated_at?: string | null;
   archived_at?: string | null;
   manifest_revision?: number | null;
+  platform?: 'avio' | 'wordpress' | null;
 };
 
 type DomainRecord = {
@@ -242,6 +243,7 @@ export function PortalWebsite() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-base font-semibold text-[var(--portal-text)] truncate">{site.name}</h3>
+                      <Badge tone={site.platform === 'wordpress' ? 'info' : 'neutral'}>{site.platform === 'wordpress' ? 'WordPress' : 'AVIO Studio'}</Badge>
                       <Badge tone={statusTone(site.status)}>{statusLabel(site.status || 'draft')}</Badge>
                     </div>
                     <p className="mt-1 text-xs text-[var(--portal-text-muted)]">Website workspace</p>
