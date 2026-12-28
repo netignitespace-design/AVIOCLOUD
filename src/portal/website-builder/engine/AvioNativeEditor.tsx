@@ -896,7 +896,7 @@ export function AvioNativeEditor({
   };
 
   const finishGlobalPartEdit = () => {
-    if (Object.keys(linksDrafts).length > 0) {
+    if (Object.keys(linksDrafts).some((nodeId) => Boolean(document.nodes[nodeId]))) {
       setSaveError('Finish or correct the unfinished link edits before leaving the global header/footer editor.');
       return;
     }
