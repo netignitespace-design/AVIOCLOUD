@@ -566,6 +566,7 @@ test('native inspector exposes editable properties for layout and content compon
   await linkUrl.fill('javascript:alert(1)');
   await expect(linkUrl).toHaveValue('tel:+27123456789');
   await addBlock('Contact form');
+  await expect(page.getByLabel('Contact form anchor ID')).toHaveValue('contact');
   await expect(page.locator('#contact')).toBeVisible();
 });
 
