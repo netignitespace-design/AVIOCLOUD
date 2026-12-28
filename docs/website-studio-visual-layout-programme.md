@@ -186,3 +186,8 @@ The content block catalogue now includes two additional reusable modules:
 - **Testimonial:** semantic blockquote with customer name, role and company attribution.
 
 Both modules use the normal AVIO document registry, slot validation, inspector editing and renderer path. The button destination uses the existing safe-URL policy. Renderer regression assertions cover the content and semantic output.
+
+
+## Follow-up implementation batch — app-shell performance
+
+The public app shell no longer imports the JavaScript animation runtime just to animate route transitions. The transition is now a small CSS keyframe on the keyed route wrapper and respects `prefers-reduced-motion`. This keeps the existing short fade/slide effect while allowing the animation package to remain in route chunks that actually use it, instead of forcing it into the initial application bundle.

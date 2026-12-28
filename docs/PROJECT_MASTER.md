@@ -3594,3 +3594,11 @@ The 28 December read-only source audit confirmed the native AVIO document engine
 - No database migration, production data change, provider/DNS/payment change, secret exposure, or production deployment.
 
 **Validation checkpoint:** Vercel preview deployment `dpl_4fyvHv7vhLkvjCQumqQPm6xRpbXP` for exact head commit `56f8b5a166f4ff080f1f76f352e5112fe8444fa3` reached READY. The build executed `tsc --noEmit && vite build` successfully. GitHub Actions runs `52311410870` (CI) and `52311410858` (encrypted-backup validation) failed before exposing any job steps; both were rerun and failed the same way, and the job-log endpoint returned no downloadable log blob. Unit/regression and Playwright execution are therefore not confirmed. Keep PR #159 in draft and do not merge or deploy to production until the GitHub Actions runner issue is resolved and browser/regression validation passes.
+
+
+## Website Studio and app-shell performance follow-up — 28 December 2026
+
+- The latest Website Studio feature batch is in draft PR #159. It includes global section insertion, site-scoped section image backgrounds, button hover/focus styling, Call to action and Testimonial modules.
+- Vercel preview deployment `dpl_AX5Mi615jUJ3cqFehv1vRe51Cdth` for commit `6bfbc6d647fb0e393527a9025af1f3ce1619aa9e` reached READY; `tsc --noEmit && vite build` completed successfully.
+- The build reports a 618.73 kB minified main JS chunk (179.27 kB gzip), above Vite's 500 kB warning threshold. A targeted app-shell change is underway to remove the motion runtime from the initial bundle while preserving route transition behaviour and reduced-motion support.
+- GitHub Actions CI and encrypted-backup validation continue to fail before job steps/logs are available. Unit/regression and Playwright suites remain unverified; no production release is authorised by this workstream.

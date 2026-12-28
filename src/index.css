@@ -1031,3 +1031,20 @@ select:focus-visible {
 }
 
 
+
+
+/* Lightweight route entry animation; avoid loading a JS animation runtime in the app shell. */
+@keyframes app-page-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.app-page-transition {
+  animation: app-page-enter 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-page-transition {
+    animation: none;
+  }
+}
