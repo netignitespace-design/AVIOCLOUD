@@ -341,9 +341,9 @@ function GridResizeHandles({ nodeId, onResize, disabled = false }: {
     const next: Array<{ index: number; left: number }> = [];
     for (let index = 0; index < tracks.length - 1; index += 1) {
       cumulative += tracks[index] + gap;
-      next.push({ index, left: cumulative - gap / 2 - 6 });
+      next.push({ index, left: cumulative - gap / 2 });
     }
-    setBoundaries(next.map((item) => ({ index: item.index, left: Math.min(availableWidth + paddingLeft - 6, item.left) })));
+    setBoundaries(next.map((item) => ({ index: item.index, left: Math.min(availableWidth + paddingLeft, item.left) })));
   }, []);
 
   React.useEffect(() => {
@@ -542,12 +542,16 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
         </section>
       );
     }
-    case 'Container':
+    case 'Container': {
+      const styles = baseStyle(node);
+      const isGrid = styles.display === 'grid';
       return (
-        <div {...common} id={stringProp(node, 'anchorId') || undefined} className="avio-native-container" style={{ width: '100%', minWidth: 0, maxWidth: stringProp(node, 'maxWidth', '1200px'), marginInline: 'auto', ...baseStyle(node) }}>
+        <div {...common} id={stringProp(node, 'anchorId') || undefined} className={`avio-native-container${isGrid ? ' avio-native-grid-layout' : ''}`} style={{ width: '100%', minWidth: 0, maxWidth: stringProp(node, 'maxWidth', '1200px'), marginInline: 'auto', ...styles, ...(isGrid ? { position: styles.position ?? 'relative' } : {}) }}>
           {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid }, interactive, dropTarget)}
+          {interactive && isGrid && onResizeGrid && !node.meta?.locked && <GridResizeHandles nodeId={node.id} onResize={onResizeGrid} />}
         </div>
       );
+    }
     case 'Row': {
       const gap = node.props.gap ?? '24px';
       const align = stringProp(node, 'align', 'stretch');
@@ -563,9 +567,11 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const columnIndex = columnIds.indexOf(node.id);
       const nextColumnId = columnIds[columnIndex + 1];
       const nextColumn = nextColumnId ? document.nodes[nextColumnId] : undefined;
+      const isGrid = styles.display === 'grid';
       return (
-        <div {...common} data-avio-mobile-width={node.styles?.mobile?.width ? 'custom' : undefined} className="avio-native-column" style={{ ...styles, flex: width && width !== 'auto' ? '0 1 ' + width : '1 1 0', minWidth: 0 }}>
+        <div {...common} data-avio-mobile-width={node.styles?.mobile?.width ? 'custom' : undefined} className={`avio-native-column${isGrid ? ' avio-native-grid-layout' : ''}`} style={{ ...styles, flex: width && width !== 'auto' ? '0 1 ' + width : '1 1 0', minWidth: 0, ...(isGrid ? { position: styles.position ?? 'relative' } : {}) }}>
           {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid }, interactive, dropTarget)}
+          {interactive && isGrid && onResizeGrid && !node.meta?.locked && <GridResizeHandles nodeId={node.id} onResize={onResizeGrid} />}
           {interactive && onResizeColumn && nextColumn?.type === 'Column' && !node.meta?.locked && !nextColumn.meta?.locked && <ColumnResizeHandle nodeId={node.id} nextNodeId={nextColumn.id} onResize={onResizeColumn} />}
         </div>
       );
@@ -593,7 +599,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     case 'Flex': {
       const direction = stringProp(node, 'direction', 'row');
       const gap = node.props.gap ?? '16px';
-      const align = String(baseStyle(node).textAlign ?? stringProp(node, 'align', 'center'));
+      const align = stringProp(node, 'align', 'center');
       const justify = stringProp(node, 'justify', 'start');
       const alignItems = align === 'start' ? 'flex-start' : align === 'end' ? 'flex-end' : align === 'center' ? 'center' : 'stretch';
       const justifyContent = justify === 'between' ? 'space-between' : justify === 'around' ? 'space-around' : justify === 'center' ? 'center' : justify === 'end' ? 'flex-end' : 'flex-start';
