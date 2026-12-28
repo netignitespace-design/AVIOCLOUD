@@ -368,8 +368,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.getByLabel('Section background color picker')).toBeVisible();
     await page.getByLabel('Section background').fill('#0f172a');
     await page.getByRole('tab', { name: 'Layout' }).click();
-    await page.getByRole('tab', { name: 'Layout' }).click();
-  const sectionWidth = page.getByRole('textbox', { name: 'Content width' });
+    const sectionWidth = page.getByRole('textbox', { name: 'Content width' });
     const sectionWidthSlider = page.getByRole('slider', { name: 'Content width slider' });
     await setRangeValue(sectionWidthSlider, '960');
     await expect(sectionWidth).toHaveValue('960px');
@@ -786,6 +785,7 @@ test('native inspector exposes editable properties for layout and content compon
   await expect(page.getByLabel('Section background', { exact: true })).toHaveValue('#2563EB');
   await page.getByLabel('Section background', { exact: true }).fill('#f7f8fa');
   await expect(page.getByLabel('Section background color picker')).toHaveValue('#f7f8fa');
+  await page.getByRole('tab', { name: 'Layout' }).click();
   const sectionWidth = page.getByRole('textbox', { name: 'Content width' });
   const sectionWidthSlider = page.getByRole('slider', { name: 'Content width slider' });
   await setRangeValue(sectionWidthSlider, '1120');
@@ -803,6 +803,7 @@ test('native inspector exposes editable properties for layout and content compon
   await containerWidth.fill('72rem');
 
   await addBlock('Spacer');
+  await page.getByRole('tab', { name: 'Content' }).click();
   const spacerSize = page.getByRole('spinbutton', { name: 'Spacer size (px)' });
   const spacerSlider = page.getByRole('slider', { name: 'Spacer size (px) slider' });
   await expect(spacerSize).toHaveValue('32');
