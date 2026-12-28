@@ -521,10 +521,11 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       );
     }
     case 'NavigationLink': {
+      if (editing?.nodeId === node.id && editing.property === 'label') return <input {...common} autoFocus className="avio-native-inline-editor" value={editing.value} onChange={(event) => onInlineEditChange?.(event.target.value)} onBlur={() => onInlineEditCommit?.()} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onInlineEditCancel?.(); } else if (event.key === 'Enter') { event.preventDefault(); onInlineEditCommit?.(); } }} aria-label="Edit navigation link label" />;
       const href = safeUrl(node.props.url);
       const label = stringProp(node, 'label', 'New link');
-      if (!href) return <span {...common} className="avio-native-navigation-link">{label}</span>;
-      return <a {...common} className="avio-native-navigation-link" href={href} target={node.props.target === '_blank' ? '_blank' : undefined} rel={node.props.target === '_blank' ? 'noopener noreferrer' : undefined}>{label}</a>;
+      if (!href) return <span {...common} className="avio-native-navigation-link" data-avio-inline-prop="label">{label}</span>;
+      return <a {...common} className="avio-native-navigation-link" data-avio-inline-prop="label" href={href} target={node.props.target === '_blank' ? '_blank' : undefined} rel={node.props.target === '_blank' ? 'noopener noreferrer' : undefined}>{label}</a>;
     }
     case 'Navigation': {
       const links = linkListProp(node, 'links');
