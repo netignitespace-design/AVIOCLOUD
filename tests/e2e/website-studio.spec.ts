@@ -1181,7 +1181,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   const headerSection = page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section').first();
   await expect(headerSection).toHaveCount(1);
   await headerSection.hover({ position: { x: 4, y: 4 } });
-  const headerSpacingHandle = page.getByRole('button', { name: /Adjust section top spacing/ }).first();
+  const headerSpacingHandle = page.getByRole('slider', { name: 'Section top spacing' }).first();
   await expect(headerSpacingHandle).toBeVisible();
   const headerSpacingBefore = await headerSection.evaluate((element) => getComputedStyle(element).paddingTop);
   await headerSpacingHandle.focus();
@@ -1246,7 +1246,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-section')).toHaveCount(1);
   const footerSection = page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-section').first();
   await footerSection.hover();
-  const footerSpacingHandle = page.getByRole('button', { name: /Adjust section bottom spacing/ }).first();
+  const footerSpacingHandle = page.getByRole('slider', { name: 'Section bottom spacing' }).first();
   await expect(footerSpacingHandle).toBeVisible();
   const footerSpacingBefore = await footerSection.evaluate((element) => getComputedStyle(element).paddingBottom);
   await footerSpacingHandle.focus();
@@ -1362,6 +1362,17 @@ test('section spacing handles support direct pointer and keyboard adjustments', 
   const beforeBottom = await section.evaluate((element) => getComputedStyle(element).paddingBottom);
   await page.keyboard.press('ArrowDown');
   await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingBottom)).not.toBe(beforeBottom);
+  const afterArrow = Number.parseFloat(await section.evaluate((element) => getComputedStyle(element).paddingBottom));
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect.poll(() => section.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingBottom))).toBe(afterArrow + 16);
+  await page.keyboard.press('PageUp');
+  await expect.poll(() => section.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingBottom))).toBe(afterArrow + 48);
+  await page.keyboard.press('Home');
+  await expect.poll(() => section.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingBottom))).toBe(0);
+  await page.keyboard.press('End');
+  await expect.poll(() => section.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingBottom))).toBe(480);
+  await expect(bottomHandle).toHaveAttribute('aria-valuemax', '480');
+  await expect(bottomHandle).toHaveAttribute('aria-valuetext', '480 pixels');
 });
 
 test('section spacing saves and reloads the selected responsive breakpoint', async ({ page }) => {
