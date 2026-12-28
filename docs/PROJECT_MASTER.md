@@ -3463,6 +3463,6 @@ Playwright coverage now checks that all page layouts, section templates and comp
 - Empty columns retain a visible minimum drop zone in the editor so they can receive the first child by drag-and-drop.
 - The native renderer now renders that nested content inside a dedicated full-width region of each global site part.
 - Legacy global-part documents are normalized with newly declared empty slots when opened for editing; persisted data is only updated through the existing site-manifest save path.
-- Global header/footer editing now uses the same canvas selection, insertion, drag-and-drop, move and history command handlers as page content. The immutable temporary page root and the global part root remain protected from invalid moves or sibling insertion.
+- Global header/footer editing now uses the same canvas selection, insertion, drag-and-drop, move and history command handlers as page content. The immutable temporary page root and the global part root remain protected from invalid moves, sibling insertion and paste operations.
 - Added browser coverage for inserting a section and heading into a global header, editing its navigation brand, and confirming the nested content remains visible after leaving global-part edit mode.
 - No database migration, production data write, provider setting, or production deployment is included in this work.
