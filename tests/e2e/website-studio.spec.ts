@@ -372,7 +372,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
   });
 
   test('opens the AVIO-native editor, imports legacy pages, edits inline and saves the native document', async ({ page }) => {
-    const { requests } = await installWebsiteStudioMocks(page, false);
+    const { requests, getPages } = await installWebsiteStudioMocks(page, false);
 
     await page.goto('/portal/website/studio');
     await expect(page.getByText('AVIO Website Studio', { exact: true })).toBeVisible();
@@ -404,7 +404,8 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
       { timeout: 5_000 },
     ).toBeTruthy();
     expect(deleteDialogSeen).toBeTruthy();
-    await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
+    // Deleting the active page closes the Pages panel; assert against the mock API state.
+    await expect.poll(() => getPages().some((item) => item.title === 'Contact')).toBe(false);
 
     await openStudioTool(page, 'Pages');
     const homePageButton = page.getByRole('button', { name: 'Open page Home' });
