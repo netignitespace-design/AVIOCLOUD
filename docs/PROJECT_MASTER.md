@@ -3757,3 +3757,15 @@ No production database, customer data, Vercel project setting, DNS/provider conf
 - Cloudflare Containers is not selected for production WordPress: current account requires Workers Paid and container disk is ephemeral by default. Cloudflare for SaaS custom-hostname quota is not currently allocated to the AVIO zone.
 - HostAfrica VPS is the first local provider candidate to validate because it exposes a VPS API and South African infrastructure. No provider token was connected, no VPS was ordered, and no payment method, DNS, database or production setting was changed.
 - Programme status: Phase 0 audit underway; implementation, provider selection and any production changes remain pending. Follow the new architecture plan for gates and work breakdown.
+
+
+### Managed WordPress — Phase 1 source foundation (29 December 2026)
+
+- PR #165 now contains a code-only first foundation in addition to the architecture plan.
+- Added `website_sites.platform` with a default of `avio`; existing website records and the native create-site endpoint remain AVIO Studio by default.
+- Added provider-neutral WordPress hosting contracts for provider, environment, runtime status, operation types, idempotency and legal operation-state transitions.
+- Added proposed migration `20261229000000_website_hosting_foundation.sql` with server-only hosting-instance and hosting-operation ledgers, forced RLS, no browser-role table grants, one-active-operation-per-site enforcement and idempotency uniqueness. **Not applied to production.**
+- Added a platform badge to the My Websites inventory; WordPress remains non-provisionable and no customer-facing WordPress create flow is enabled.
+- Added `test:website-hosting` and included it in the standard build command so the contract test runs before TypeScript/Vite build.
+- Vercel preview deployment for exact source head `89ea316aa183706c0ebc6eb547886988ec80629f` is being validated. GitHub Actions CI still reports failure with unavailable job steps/logs; the encrypted backup workflow remains paused and is not authorised for secret configuration.
+- No production schema/data, provider resource, API credential, payment method, DNS, Vercel project setting or production deployment was changed.
