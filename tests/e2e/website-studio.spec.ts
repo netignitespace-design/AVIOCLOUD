@@ -851,6 +851,7 @@ test('native inspector exposes editable properties for layout and content compon
   };
 
   await addBlock('Section');
+  await page.getByRole('tab', { name: 'Style' }).click();
   await expect(page.getByLabel('Section background', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Section background color picker')).toBeVisible();
   await page.getByRole('button', { name: 'Select Section background #2563EB' }).click();
@@ -875,7 +876,7 @@ test('native inspector exposes editable properties for layout and content compon
   await containerWidth.fill('72rem');
 
   await addBlock('Spacer');
-  await page.getByRole('tab', { name: 'Content' }).click();
+  await page.getByRole('tab', { name: 'Layout' }).click();
   const spacerSize = page.getByRole('spinbutton', { name: 'Spacer size (px)' });
   const spacerSlider = page.getByRole('slider', { name: 'Spacer size (px) slider' });
   await expect(spacerSize).toHaveValue('32');
@@ -885,10 +886,12 @@ test('native inspector exposes editable properties for layout and content compon
   await expect(spacerSlider).toHaveValue('64');
 
   await addBlock('Divider');
+  await page.getByRole('tab', { name: 'Style' }).click();
   await expect(page.getByLabel('Divider colour')).toBeVisible();
   await expect(page.getByLabel('Divider colour color picker')).toBeVisible();
   await page.getByLabel('Divider colour', { exact: true }).fill('#334455');
   await expect(page.getByLabel('Divider colour color picker')).toHaveValue('#334455');
+  await page.getByRole('tab', { name: 'Layout' }).click();
   const dividerThickness = page.getByRole('spinbutton', { name: 'Divider thickness (px)' });
   const dividerThicknessSlider = page.getByRole('slider', { name: 'Divider thickness (px) slider' });
   await expect(dividerThickness).toHaveValue('1');
@@ -899,6 +902,7 @@ test('native inspector exposes editable properties for layout and content compon
   await expect(page.getByLabel('Progress value (%)')).toHaveValue('75');
   await page.getByLabel('Progress label').fill('Project completion');
   await page.getByLabel('Progress value (%)').fill('60');
+  await page.getByRole('tab', { name: 'Style' }).click();
   await expect(page.getByLabel('Progress colour color picker')).toBeVisible();
   await page.getByLabel('Progress colour', { exact: true }).fill('#123456');
   await expect(page.getByLabel('Progress colour color picker')).toHaveValue('#123456');
