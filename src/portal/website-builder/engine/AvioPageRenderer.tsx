@@ -10,6 +10,7 @@ import { getAvioComponent } from './registry.js';
 export type AvioPageRendererProps = {
   document: AvioPageDocument;
   interactive?: boolean;
+  previewMode?: boolean;
   selectedNodeId?: string | null;
   onSelectNode?: (nodeId: string) => void;
   resolveAsset?: (assetId: string) => string | undefined;
@@ -135,7 +136,7 @@ function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, numb
   return rules.join('\n');
 }
 
-function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined, editProps?: Pick<AvioPageRendererProps, 'editing' | 'onInlineEditChange' | 'onInlineEditCommit' | 'onInlineEditCancel'>, interactive = false, dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after' } | null): ReactNode[] {
+function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined, editProps?: Pick<AvioPageRendererProps, 'editing' | 'onInlineEditChange' | 'onInlineEditCommit' | 'onInlineEditCancel' | 'previewMode'>, interactive = false, dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after' } | null): ReactNode[] {
   return (node.slots[slotName] ?? []).map((id) => {
     const child = document.nodes[id];
     return child ? <AvioNodeView key={id} node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} {...editProps} interactive={interactive} dropTarget={dropTarget} /> : null;
@@ -149,6 +150,7 @@ type NodeViewProps = {
   selectedNodeId?: string | null;
   resolveAsset?: (assetId: string) => string | undefined;
   editing?: AvioPageRendererProps['editing'];
+  previewMode?: boolean;
   onInlineEditChange?: AvioPageRendererProps['onInlineEditChange'];
   onInlineEditCommit?: AvioPageRendererProps['onInlineEditCommit'];
   onInlineEditCancel?: AvioPageRendererProps['onInlineEditCancel'];
@@ -157,7 +159,7 @@ type NodeViewProps = {
   onInsertSectionAt?: (index: number) => void;
 };
 
-function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, interactive = false, dropTarget, onInsertSectionAt }: NodeViewProps) {
+function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, previewMode = false, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, interactive = false, dropTarget, onInsertSectionAt }: NodeViewProps) {
   const common = {
     'data-avio-node-id': node.id,
     'data-avio-node-index': nodeIndexes.get(node.id),
@@ -179,7 +181,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
             if (!child) return null;
             return (
               <React.Fragment key={childId}>
-                <AvioNodeView node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} />
+                <AvioNodeView node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} previewMode={previewMode} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} />
                 {interactive && onInsertSectionAt && child.type !== 'Footer' && <button type="button" className="avio-native-section-insert" onClick={() => onInsertSectionAt(index + 1)} aria-label="Add section here"><span>＋</span><span>Add section</span></button>}
               </React.Fragment>
             );
@@ -188,7 +190,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       );
     }
     case 'Section':
-      return <section {...common} id={stringProp(node, 'anchorId') || undefined} className="avio-native-section">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</section>;
+      return <section {...common} id={stringProp(node, 'anchorId') || undefined} className="avio-native-section">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</section>;
     case 'Container':
       return <div {...common} id={stringProp(node, 'anchorId') || undefined} className="avio-native-container">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
     case 'Row': {
@@ -255,39 +257,50 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const description = stringProp(node, 'description');
       const submitLabel = stringProp(node, 'submitLabel', 'Send enquiry');
       const serviceLabel = stringProp(node, 'serviceLabel', 'Website enquiry');
+      const disableSubmission = interactive || previewMode;
+      const renderedFields = fields.map((field, index) => {
+        const name = typeof field.name === 'string' ? field.name : 'field' + index;
+        const label = typeof field.label === 'string' ? field.label : 'Field';
+        const type = typeof field.type === 'string' ? field.type : 'text';
+        const required = field.required === true;
+        const placeholder = typeof field.placeholder === 'string' ? field.placeholder : '';
+        const options = Array.isArray(field.options) ? (field.options as unknown[]).filter((option): option is string => typeof option === 'string') : [];
+        return (
+          <label key={name} className="avio-native-contact-form__field">
+            <span>{label}{required ? ' *' : ''}</span>
+            {type === 'textarea' ? (
+              <textarea name={name} placeholder={placeholder} required={required} rows={4} maxLength={4000} />
+            ) : type === 'select' ? (
+              <select name={name} required={required} defaultValue="">
+                <option value="" disabled>Select an option</option>
+                {options.map((option) => <option key={option} value={option}>{option}</option>)}
+              </select>
+            ) : (
+              <input name={name} type={['text', 'email', 'tel', 'number'].includes(type) ? type : 'text'} placeholder={placeholder} required={required} maxLength={500} />
+            )}
+          </label>
+        );
+      });
+      const submitButton = <button type={disableSubmission ? 'button' : 'submit'} className="avio-native-button avio-native-button--primary" disabled={disableSubmission}>{submitLabel}</button>;
       return (
         <section {...common} className="avio-native-contact-form">
           {title && <h2>{title}</h2>}
           {description && <p>{description}</p>}
-          <form action={endpoint} method="POST" acceptCharset="UTF-8">
-            <input type="hidden" name="requestedService" value={serviceLabel} />
-            <input type="hidden" name="sourcePage" value={stringProp(node, "sourcePage")} />
-            <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="avio-native-contact-form__honeypot" />
-            {fields.map((field, index) => {
-              const name = typeof field.name === 'string' ? field.name : 'field' + index;
-              const label = typeof field.label === 'string' ? field.label : 'Field';
-              const type = typeof field.type === 'string' ? field.type : 'text';
-              const required = field.required === true;
-              const placeholder = typeof field.placeholder === 'string' ? field.placeholder : '';
-              const options = Array.isArray(field.options) ? (field.options as unknown[]).filter((option): option is string => typeof option === 'string') : [];
-              return (
-                <label key={name} className="avio-native-contact-form__field">
-                  <span>{label}{required ? ' *' : ''}</span>
-                  {type === 'textarea' ? (
-                    <textarea name={name} placeholder={placeholder} required={required} rows={4} maxLength={4000} />
-                  ) : type === 'select' ? (
-                    <select name={name} required={required} defaultValue="">
-                      <option value="" disabled>Select an option</option>
-                      {options.map((option) => <option key={option} value={option}>{option}</option>)}
-                    </select>
-                  ) : (
-                    <input name={name} type={['text', 'email', 'tel', 'number'].includes(type) ? type : 'text'} placeholder={placeholder} required={required} maxLength={500} />
-                  )}
-                </label>
-              );
-            })}
-            <button type="submit" className="avio-native-button avio-native-button--primary">{submitLabel}</button>
-          </form>
+          {disableSubmission ? (
+            <div className="avio-native-contact-form__preview-fields" role="group" aria-label="Contact form preview">
+              {renderedFields}
+              {submitButton}
+              <p className="avio-native-contact-form__preview-note" role="note">{previewMode ? 'Form submissions are disabled in draft preview.' : 'Form submissions are disabled in the editor.'}</p>
+            </div>
+          ) : (
+            <form action={endpoint} method="POST" acceptCharset="UTF-8">
+              <input type="hidden" name="requestedService" value={serviceLabel} />
+              <input type="hidden" name="sourcePage" value={stringProp(node, "sourcePage")} />
+              <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="avio-native-contact-form__honeypot" />
+              {renderedFields}
+              {submitButton}
+            </form>
+          )}
         </section>
       );
     }
@@ -396,6 +409,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
 export function AvioPageRenderer({
   document,
   interactive = false,
+  previewMode = false,
   selectedNodeId = null,
   onSelectNode,
   resolveAsset,
@@ -428,7 +442,7 @@ export function AvioPageRenderer({
   const root = document.nodes[document.rootNodeId];
 
   const renderTree = (node: AvioNode): ReactNode => {
-    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} onInsertSectionAt={onInsertSectionAt} />;
+    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} previewMode={previewMode} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} onInsertSectionAt={onInsertSectionAt} />;
     return rendered;
   };
 
