@@ -3485,3 +3485,12 @@ Playwright coverage now checks that all page layouts, section templates and comp
 - Published rendering retains the allowlisted website enquiry endpoint and normal POST behaviour.
 - Browser coverage checks inert forms inside nested page layouts and the global footer.
 - No production form endpoint, database, migration, or enquiry data was changed.
+
+
+## Website Studio section and container sizing — 2026-12-28
+
+- Section background now renders on the full-width section surface.
+- Section content width constrains a centered inner content wrapper while preserving the full-width section background.
+- Container maximum content width now renders as a fluid container with a centered max-width cap.
+- Browser coverage verifies section background, section content width and container max width through the inspector.
+- No database, migration, production content, or deployment changes.
