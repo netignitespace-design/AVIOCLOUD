@@ -678,9 +678,17 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Footers' }).click();
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Use template' }).click();
   await page.getByRole('button', { name: 'Edit in canvas' }).click();
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-section')).toHaveCount(1);
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer')).toContainText('Your heading');
+  await page.locator('.avio-native-canvas-scroll .avio-native-footer__brand strong').click();
   await page.getByLabel('Footer brand name').fill('AVIO Global Footer');
   await page.getByRole('button', { name: 'Done editing footer' }).click();
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Footer');
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer')).toContainText('Your heading');
 
   await openStudioTool(page, 'Media library');
   await expect(page.locator('.avio-native-coming-soon')).toContainText('No images yet');
