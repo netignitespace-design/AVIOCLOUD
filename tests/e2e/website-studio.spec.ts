@@ -611,6 +611,23 @@ test('canvas text can be edited from the contextual toolbar and nodes drag only 
   await expect(page.getByRole('heading', { name: 'Edit directly from the canvas', exact: true })).toBeVisible();
 });
 
+test('contextual add action opens Blocks with the canvas element as its insertion context', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  const heading = page.getByRole('heading', { name: 'A better space for your business.', exact: true });
+  await expect(heading).toBeVisible();
+  await heading.hover();
+
+  const toolbar = page.locator('.avio-native-node-toolbar');
+  await toolbar.getByRole('button', { name: 'Add element' }).click();
+  await expect(page.locator('.avio-native-left-panel.is-open')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Blocks', exact: true })).toBeVisible();
+
+  const headingBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).first();
+  await headingBlock.click();
+  await expect(page.locator('.avio-native-canvas-scroll [data-avio-inline-prop="text"]')).toHaveCount(2);
+});
+
 test('media library reports load failures and supports retry without blocking page editing', async ({ page }) => {
   const { failNextAssetList } = await installWebsiteStudioMocks(page);
   failNextAssetList();
