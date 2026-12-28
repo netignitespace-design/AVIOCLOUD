@@ -1,7 +1,7 @@
 import type { AvioComponentDefinition, AvioComponentRegistry, JsonObject } from './types';
 
 const noSlots = {} as const;
-const anyContent = ['Section', 'Container', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'ContactForm', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
+const anyContent = ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'ContactForm', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
 
 const isString = (value: unknown): value is string => typeof value === 'string';
 const isSafeCssValue = (value: unknown): boolean =>
@@ -106,6 +106,30 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     defaultProps: { maxWidth: '1200px', anchorId: '' },
     slots: { content: { label: 'Container content', accepts: anyContent } },
     validateProps: propsValidator([], { maxWidth: isSafeCssValue, anchorId: isSafeAnchorId }),
+  }),
+  Row: component({
+    type: 'Row',
+    version: 1,
+    label: 'Row',
+    category: 'structure',
+    description: 'A horizontal layout row that contains one or more columns.',
+    defaultProps: { gap: '24px', align: 'stretch', wrap: true },
+    slots: { columns: { label: 'Columns', accepts: ['Column'] } },
+    validateProps: propsValidator([], {
+      gap: (value) => isString(value) || isNumber(value),
+      align: (value) => isOneOf(value, ['start', 'center', 'end', 'stretch']),
+      wrap: (value) => typeof value === 'boolean',
+    }),
+  }),
+  Column: component({
+    type: 'Column',
+    version: 1,
+    label: 'Column',
+    category: 'structure',
+    description: 'A flexible column that contains nested layout and content components.',
+    defaultProps: {},
+    slots: { content: { label: 'Column content', accepts: anyContent } },
+    validateProps: propsValidator([], {}),
   }),
   Stack: component({
     type: 'Stack',
@@ -270,7 +294,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     category: 'site',
     description: 'A site navigation bar with brand, links and an optional call to action.',
     defaultProps: { brand: 'Your brand', logoUrl: '/', links: [], buttonLabel: 'Contact', buttonUrl: '#contact', background: '#ffffff', textColor: '#172438', sticky: false, layout: 'split' },
-    slots: noSlots,
+    slots: { content: { label: 'Content', accepts: ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Spacer', 'Divider', 'Progress', 'VideoEmbed', 'MapEmbed'] } },
     inlineEditableProps: ['brand', 'buttonLabel'],
     validateProps: (props) => {
       const issues = propsValidator(['brand'], {
@@ -295,7 +319,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     category: 'site',
     description: 'A site footer with brand information and useful links.',
     defaultProps: { brand: 'Your brand', description: '', links: [], copyright: '', background: '#101827', textColor: '#ffffff', layout: 'columns' },
-    slots: noSlots,
+    slots: { content: { label: 'Content', accepts: ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Spacer', 'Divider', 'Progress', 'VideoEmbed', 'MapEmbed'] } },
     inlineEditableProps: ['brand', 'description', 'copyright'],
     validateProps: (props) => {
       const issues = propsValidator(['brand'], {
@@ -305,7 +329,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
         textColor: isSafeCssValue,
         layout: (value) => isOneOf(value, ['columns', 'minimal', 'split', 'centered']),
       })(props);
-      if (props.links !== undefined && (!Array.isArray(props.links) || props.links.some((link) => !link || typeof link !== 'object' || typeof (link as Record<string, unknown>).label !== 'string' || !isSafeUrl((link as Record<string, unknown>).url)))) {
+      if (props.links !== undefined && (!Array.isArray(props.links) || props.links.some((link) => !link || typeof link !== 'object' || typeof (link as Record<string, unknown>).label !== 'string' || typeof (link as Record<string, unknown>).url !== 'string'))) {
         issues.push('"links" must be an array of label/url objects.');
       }
       return issues;
