@@ -66,7 +66,7 @@ Alternatives for comparison:
 - Hetzner Cloud for price/performance, with its current locations outside South Africa.
 - A managed WordPress provider if it offers a documented provisioning/management API and acceptable per-site economics.
 
-Final provider selection requires a cost, region, API, support, backup, SLA and resource-capacity review. Keep the provider behind an adapter so AVIO is not locked to HostAfrica.
+Final provider selection requires a cost, region, API, support, backup, SLA and resource-capacity review. HostAfrica's documented create-order flow also requires automated payment setup; its encrypted root-password retrieval and subsequent server bootstrap need a secure, resumable runner. Keep the provider behind an adapter so AVIO is not locked to HostAfrica.
 
 ### 3.3 WordPress tenant isolation
 
@@ -158,15 +158,19 @@ Vercel Hobby functions are not a durable long-running worker. Provisioning must 
 - [x] Verify Cloudflare Containers entitlement and disk lifecycle.
 - [x] Verify Cloudflare for SaaS quota is not currently allocated.
 - [x] Research local VPS provider API options.
+- [x] Confirm HostAfrica publishes VPS ordering, encrypted root-credential retrieval, firewall, monitoring, snapshot and scheduled-backup API operations.
 - [ ] Confirm HostAfrica account/API access, product catalogue, region, pricing and automated-payment prerequisites.
 - [ ] Select the first pilot server size and monthly operating budget.
 
 ### Phase 1 — engine-aware website foundation
-- Add platform discriminator without changing existing AVIO sites.
-- Add provider-neutral hosting instance and operation contracts.
-- Add server-side authorization, audit logging, idempotency and test coverage.
-- Add a WordPress option in the create-website flow, hidden/disabled until provisioning is ready.
-- No production migration or customer-facing activation yet.
+- [x] Add `website_sites.platform` with an `avio` default, preserving all existing websites.
+- [x] Add server-side provider-neutral hosting contracts, lifecycle states, terminal-state protections and idempotency-key validation.
+- [x] Add an additive migration for hosting-instance and hosting-operation ledgers. It is committed in PR #165 but has **not** been applied to production.
+- [x] Add the engine badge to the customer website inventory; existing sites continue to display AVIO Studio by default.
+- [x] Add a dedicated hosting-contract test and include it in the standard build command.
+- [ ] Add server-side authorization, operation APIs, audit logging and a durable provisioning runner.
+- [ ] Add a WordPress option in the create-website flow, hidden/disabled until provisioning is ready.
+- No production migration or customer-facing WordPress activation yet.
 
 ### Phase 2 — isolated WordPress pilot
 - Build and harden the server bootstrap image.
