@@ -12,7 +12,7 @@ import { avioComponentRegistry } from './registry.js';
 
 const STYLE_PROPERTIES = new Set<AvioStyleProperty>([
   'display', 'position', 'width', 'minWidth', 'maxWidth', 'height', 'minHeight', 'maxHeight',
-  'margin', 'marginBlock', 'marginInline', 'padding', 'paddingBlock', 'paddingInline',
+  'margin', 'marginBlock', 'marginInline', 'padding', 'paddingBlock', 'paddingInline', 'paddingTop', 'paddingBottom',
   'gap', 'rowGap', 'columnGap', 'gridTemplateColumns', 'flexDirection', 'flexWrap',
   'alignItems', 'justifyContent', 'background', 'backgroundColor', 'color', 'fontFamily',
   'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'textAlign', 'border', 'borderTop', 'borderBottom', 'borderLeft', 'borderRight',

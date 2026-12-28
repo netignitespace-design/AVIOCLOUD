@@ -3367,8 +3367,8 @@ html.light .avio-native-section-template-grid > button {
 }
 .avio-native-section-spacing-handle--top { top: 2px; }
 .avio-native-section-spacing-handle--bottom { bottom: 2px; }
-.avio-native-section:hover > .avio-native-section-spacing-handle,
-.avio-native-section[data-avio-selected="true"] > .avio-native-section-spacing-handle,
+.avio-native-section:hover .avio-native-section-spacing-handle,
+.avio-native-section[data-avio-selected="true"] .avio-native-section-spacing-handle,
 .avio-native-section-spacing-handle:focus-visible {
   opacity: 1;
   pointer-events: auto;

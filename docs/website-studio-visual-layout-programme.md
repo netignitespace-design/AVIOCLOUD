@@ -239,3 +239,13 @@ The Content blocks catalogue now includes an editable Accordion (up to 20 Q&A it
 - Added Playwright assertions for direct header/footer entry and undoable deletion of a section from the canvas.
 
 **Validation:** Preview deployment dpl_AkrPK3pJJDKhE2ty7qEbYJor8Fs7 for source commit 088a7628befcec937b04fd09be1d3ee1f4602519 reached READY. The standard TypeScript and Vite production build passed. GitHub Actions CI failed before exposing runner steps or logs, and the available Vercel build image cannot launch Chromium because required OS libraries are missing; the new Playwright interactions are therefore added but not yet executed. This change remains in draft PR #160 and has not been deployed to production.
+
+
+## Follow-up batch — direct section spacing controls (28 December 2026)
+
+- Added independent responsive top and bottom padding styles for Sections, with document validation support and numeric inspector controls.
+- Added hover-revealed top and bottom spacing handles on every editable Section in the canvas. Dragging vertically previews the spacing in place and commits one undoable style change on release. Arrow keys adjust the focused handle in small increments for keyboard access.
+- The drag calculation accounts for the editor canvas zoom level, clamps values to a safe range, and respects the active desktop/tablet/mobile breakpoint.
+- No schema migration or production data changes are required; the new style properties use the existing page document style model.
+
+**Validation:** Pending preview build and browser-level verification. This work is on a separate feature branch and is not deployed to production.
