@@ -1,7 +1,7 @@
 import type { AvioComponentDefinition, AvioComponentRegistry, JsonObject } from './types';
 
 const noSlots = {} as const;
-const anyContent = ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'Accordion', 'PricingTable', 'ContactForm', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
+const anyContent = ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'Accordion', 'PricingTable', 'ContactForm', 'Image', 'NavigationLink', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
 
 const isString = (value: unknown): value is string => typeof value === 'string';
 const isSafeCssValue = (value: unknown): boolean =>
@@ -388,7 +388,19 @@ export const avioComponentRegistry: AvioComponentRegistry = {
       alt: isString,
       caption: isString,
       fit: (value) => isOneOf(value, ['cover', 'contain']),
+      linkUrl: isSafeUrlOrEmpty,
     }),
+  }),
+  NavigationLink: component({
+    type: 'NavigationLink',
+    version: 1,
+    label: 'Navigation link',
+    category: 'site',
+    description: 'An individual editable navigation link.',
+    defaultProps: { label: 'New link', url: '/', target: '_self' },
+    slots: noSlots,
+    inlineEditableProps: ['label'],
+    validateProps: propsValidator(['label'], { url: isSafeUrlOrEmpty, target: (value) => isOneOf(value, ['_self', '_blank']) }),
   }),
   Navigation: component({
     type: 'Navigation',
@@ -397,7 +409,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     category: 'site',
     description: 'A site navigation bar with brand, links and an optional call to action.',
     defaultProps: { brand: 'Your brand', logoUrl: '/', links: [], buttonLabel: 'Contact', buttonUrl: '#contact', background: '#ffffff', textColor: '#172438', sticky: false, layout: 'split' },
-    slots: { content: { label: 'Content', accepts: ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Spacer', 'Divider', 'Progress', 'VideoEmbed', 'MapEmbed'] } },
+    slots: { content: { label: 'Content', accepts: ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'NavigationLink', 'Spacer', 'Divider', 'Progress', 'VideoEmbed', 'MapEmbed'] } },
     inlineEditableProps: ['brand', 'buttonLabel'],
     validateProps: (props) => {
       const issues = propsValidator(['brand'], {
