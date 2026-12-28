@@ -911,6 +911,28 @@ test('adds a content block by dragging it from Blocks onto a compatible canvas s
   await expect(page.locator('.avio-native-layer-row')).toHaveCount(initialLayerCount + 1);
 });
 
+test('reorders sections by dragging them in the collapsible Layers navigator', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
+  const sections = page.locator('.avio-native-canvas-scroll .avio-native-section');
+  await expect(sections).toHaveCount(2);
+  const before = await sections.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-avio-node-id')));
+
+  await openStudioTool(page, 'Layers');
+  const sectionLayers = page.getByRole('button', { name: 'Select layer Section' });
+  await expect(sectionLayers).toHaveCount(2);
+  const targetBox = await sectionLayers.nth(1).boundingBox();
+  expect(targetBox).not.toBeNull();
+  await sectionLayers.nth(0).dragTo(sectionLayers.nth(1), {
+    targetPosition: { x: Math.max(4, Math.floor((targetBox?.width ?? 20) / 2)), y: Math.max(4, Math.floor((targetBox?.height ?? 20) - 2)) },
+  });
+
+  await expect.poll(async () => sections.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-avio-node-id')))).toEqual([...before].reverse());
+});
+
 test('copies and pastes responsive styles between selected elements', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
