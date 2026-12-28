@@ -2091,6 +2091,7 @@ html.light .avio-native-canvas-scroll {
 .avio-native-navigation {
   width: 100%;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
@@ -2938,3 +2939,12 @@ html.light .avio-native-section-template-grid > button {
 .avio-native-canvas--interactive [data-avio-drop-position="after"] {
   box-shadow: inset 0 -3px 0 #3984ff;
 }
+
+
+.avio-native-row{width:100%;min-width:0;}
+.avio-native-column{min-width:0;}
+.avio-native-global-part-content{display:block;min-width:0;}
+
+@media(max-width:767px){.avio-native-row{flex-direction:column!important;}}
+
+.avio-native-canvas--interactive .avio-native-column:empty{min-height:72px;border:1px dashed rgba(40,120,255,.45);border-radius:8px;background:rgba(40,120,255,.035);}
