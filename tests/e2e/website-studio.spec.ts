@@ -346,8 +346,9 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.goto('/portal/website/studio/native-lab');
     await expect(page.locator('.avio-native-editor')).toBeVisible();
 
-    const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
-    await section.click();
+    await page.getByRole('button', { name: 'Add section at top' }).click();
+    await page.getByRole('button', { name: 'Blank section' }).click();
+    const section = page.locator('.avio-native-canvas-scroll .avio-native-section').last();
     const inspectorToggle = page.getByRole('button', { name: 'Inspector' });
     if (await inspectorToggle.getAttribute('aria-expanded') === 'false') await inspectorToggle.click();
     await page.getByLabel('Section background').fill('#0f172a');
