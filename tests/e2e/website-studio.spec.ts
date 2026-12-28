@@ -922,11 +922,13 @@ test('reorders sections by dragging them in the collapsible Layers navigator', a
   const before = await sections.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-avio-node-id')));
 
   await openStudioTool(page, 'Layers');
-  const sectionLayers = page.getByRole('button', { name: 'Select layer Section' });
-  await expect(sectionLayers).toHaveCount(2);
-  const targetBox = await sectionLayers.nth(1).boundingBox();
+  const sourceLayer = page.getByRole('button', { name: 'Select layer Hero Section' });
+  const targetLayer = page.getByRole('button', { name: 'Select layer Section' });
+  await expect(sourceLayer).toBeVisible();
+  await expect(targetLayer).toBeVisible();
+  const targetBox = await targetLayer.boundingBox();
   expect(targetBox).not.toBeNull();
-  await sectionLayers.nth(0).dragTo(sectionLayers.nth(1), {
+  await sourceLayer.dragTo(targetLayer, {
     targetPosition: { x: Math.max(4, Math.floor((targetBox?.width ?? 20) / 2)), y: Math.max(4, Math.floor((targetBox?.height ?? 20) - 2)) },
   });
 
