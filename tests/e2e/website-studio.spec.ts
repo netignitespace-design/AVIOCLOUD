@@ -340,6 +340,16 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
   return { requests, getSite: () => clone(site), getPages: () => clone(pages), forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; }, failNextAssetList: () => { failNextAssetList = true; } };
 }
 
+async function setRangeValue(locator: import('@playwright/test').Locator, value: string) {
+  await locator.evaluate((element, nextValue) => {
+    const input = element as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setter?.call(input, nextValue);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, value);
+}
+
 async function openStudioTool(page: Page, label: string) {
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: label, exact: true }).click();
@@ -511,7 +521,10 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 
     await page.getByRole('heading', { name: 'A stronger AVIO-native headline', exact: true }).click();
     await page.getByRole('button', { name: 'tablet' }).click();
-    const fontSize = page.getByLabel('Font size');
+    const fontSize = page.getByRole('textbox', { name: 'Font size' });
+    const fontSizeSlider = page.getByRole('slider', { name: 'Font size slider' });
+    await setRangeValue(fontSizeSlider, '40');
+    await expect(fontSize).toHaveValue('40px');
     await fontSize.fill('40px');
     await page.getByRole('button', { name: 'mobile' }).click();
     await expect(fontSize).toHaveValue('40px');
@@ -680,8 +693,12 @@ test('native inspector exposes editable properties for layout and content compon
   };
 
   await addBlock('Section');
-  await expect(page.getByLabel('Section background')).toBeVisible();
-  await page.getByLabel('Section background').fill('#f7f8fa');
+  await expect(page.getByLabel('Section background', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Section background color picker')).toBeVisible();
+  await page.getByRole('button', { name: 'Select Section background #2563EB' }).click();
+  await expect(page.getByLabel('Section background', { exact: true })).toHaveValue('#2563EB');
+  await page.getByLabel('Section background', { exact: true }).fill('#f7f8fa');
+  await expect(page.getByLabel('Section background color picker')).toHaveValue('#f7f8fa');
   await page.getByLabel('Content width').fill('1120px');
 
   await addBlock('Container');
@@ -689,8 +706,13 @@ test('native inspector exposes editable properties for layout and content compon
   await page.getByLabel('Maximum content width').fill('1080px');
 
   await addBlock('Spacer');
-  await expect(page.getByLabel('Spacer size (px)')).toHaveValue('32');
-  await page.getByLabel('Spacer size (px)').fill('48');
+  const spacerSize = page.getByRole('spinbutton', { name: 'Spacer size (px)' });
+  const spacerSlider = page.getByRole('slider', { name: 'Spacer size (px) slider' });
+  await expect(spacerSize).toHaveValue('32');
+  await setRangeValue(spacerSlider, '48');
+  await expect(spacerSize).toHaveValue('48');
+  await spacerSize.fill('64');
+  await expect(spacerSlider).toHaveValue('64');
 
   await addBlock('Divider');
   await expect(page.getByLabel('Divider thickness (px)')).toHaveValue('1');
@@ -892,6 +914,9 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(footerContactForm.getByRole('group', { name: 'Contact form preview' })).toBeVisible();
   await page.locator('.avio-native-canvas-scroll .avio-native-footer__brand strong').click();
   await page.getByLabel('Footer brand name').fill('AVIO Global Footer');
+  await expect(page.getByLabel('Footer background color picker')).toBeVisible();
+  await page.getByLabel('Footer text colour', { exact: true }).fill('#334455');
+  await expect(page.getByLabel('Footer text colour color picker')).toHaveValue('#334455');
   await page.getByRole('button', { name: 'Done editing footer' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer a').filter({ hasText: 'Privacy' })).toHaveAttribute('href', '/privacy');
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Footer');
