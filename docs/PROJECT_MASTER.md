@@ -3454,3 +3454,14 @@ Playwright coverage now checks that all page layouts, section templates and comp
 
 - The Media Library now detects when an Image component is selected and explicitly explains that choosing an asset replaces that image without changing the page layout. When no image is selected, it explains that choosing an asset inserts a new image into a compatible section.
 - Asset actions expose matching accessible labels and visible replacement/insert hints. Contract coverage protects the distinction.
+
+
+
+## Website Studio page-management action guards — 28 December 2026
+
+**Workstream:** WEB-10 — Protect homepage and page-order changes during unsaved edits
+
+- Homepage reassignment and page reordering now check both the synchronous dirty ref and React dirty state before issuing a request.
+- Both actions now claim and release the shared saving ref so rapid repeated clicks cannot dispatch overlapping page-management requests.
+- Browser coverage verifies both actions are blocked while the current page is dirty, then succeed after the page is saved.
+- No schema or database change is required.
