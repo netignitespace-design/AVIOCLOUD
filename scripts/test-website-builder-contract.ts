@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { filterAvioAssets, hasValidAvioImageSignature, isAvioAssetInUse } from '../src/portal/website-builder/engine/assets';
-import { getAvioComponent, isSafeAvioLinkDestination } from '../src/portal/website-builder/engine/registry';
+import { getAvioComponent, isSafeAvioAnchorId, isSafeAvioLinkDestination } from '../src/portal/website-builder/engine/registry';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const routes = read('server/websiteBuilderRoutes.ts');
@@ -409,6 +409,7 @@ assert.ok(!nativeEditor.includes("if (globalPartEditingKind) return;"), 'Global 
 assert.ok(nativeEditor.includes('onMoveNode={handleMoveNode}') && nativeEditor.includes('onInsertComponent={handleInsertComponent}') && nativeEditor.includes('externalDragType={draggingComponentType}'), 'Global parts must use the same canvas drag/drop command handlers as page content.');
 assert.ok(registry.includes("slots: { content: { label: 'Header content', accepts: globalPartContent } }") && registry.includes("slots: { content: { label: 'Footer content', accepts: globalPartContent } }"), 'Global header/footer roots must accept approved nested layout and content nodes.');
 assert.ok(nativePageRenderer.includes('avio-native-navigation__content') && nativePageRenderer.includes('avio-native-footer__content'), 'Nested header/footer content must render in both Studio and published page output.');
+assert.ok(nativePageRenderer.includes('isSafeAvioAnchorId') && nativeEditor.includes('Section anchor ID') && nativeEditor.includes('Contact form anchor ID'), 'Internal anchor links must have safe editable targets in the native renderer and inspector.');
 assert.ok(nativeEditor.includes('filterAvioAssets(assetLibrary, assetSearch, assetAltFilter)'), 'Media Library must use the tested filename/alt-text search and completeness filter.');
 assert.ok(nativeEditor.includes('replace the selected image') && nativeEditor.includes('Replace selected image'), 'Media Library must make the selected-image replacement workflow explicit.');
 assert.ok(nativeEditor.includes('Dimensions unavailable') && nativeEditor.includes('asset.sizeBytes'), 'Media cards must expose image dimensions and file size where available.');
@@ -432,6 +433,9 @@ for (const url of ['/contact', '#contact', 'https://example.com/contact', 'mailt
 }
 assert.equal(isSafeAvioLinkDestination('javascript:alert(1)'), false, 'The editor must reject javascript: destinations before they enter a saved document.');
 assert.equal(isSafeAvioLinkDestination('//evil.example/path'), false, 'The editor must reject protocol-relative destinations.');
+assert.equal(isSafeAvioAnchorId('contact-us_1'), true, 'Anchor IDs must allow simple HTML-safe identifiers.');
+assert.equal(isSafeAvioAnchorId('1-contact'), false, 'Anchor IDs must start with a letter.');
+assert.equal(isSafeAvioAnchorId('contact form'), false, 'Anchor IDs must not contain spaces.');
 
 console.log('AVIO Website Builder persistence, security, native-runtime and publishing-contract checks passed.');
 
