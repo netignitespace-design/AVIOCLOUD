@@ -22,6 +22,7 @@ export type AvioPageRendererProps = {
   onMoveNode?: (sourceId: string, targetId: string, position: 'inside' | 'before' | 'after') => void;
   onInsertComponent?: (type: string, targetId: string, position: 'inside' | 'before' | 'after') => void;
   onInsertSectionAt?: (index: number) => void;
+  onInsertRowAt?: (sectionId: string) => void;
   externalDragType?: string | null;
   theme?: AvioSiteTheme;
   className?: string;
@@ -136,7 +137,7 @@ function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, numb
   return rules.join('\n');
 }
 
-function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined, editProps?: Pick<AvioPageRendererProps, 'editing' | 'onInlineEditChange' | 'onInlineEditCommit' | 'onInlineEditCancel' | 'previewMode'>, interactive = false, dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after' } | null): ReactNode[] {
+function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined, editProps?: Pick<AvioPageRendererProps, 'editing' | 'onInlineEditChange' | 'onInlineEditCommit' | 'onInlineEditCancel' | 'previewMode' | 'onInsertRowAt'>, interactive = false, dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after' } | null): ReactNode[] {
   return (node.slots[slotName] ?? []).map((id) => {
     const child = document.nodes[id];
     return child ? <AvioNodeView key={id} node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} {...editProps} interactive={interactive} dropTarget={dropTarget} /> : null;
@@ -157,9 +158,10 @@ type NodeViewProps = {
   interactive?: boolean;
   dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after' } | null;
   onInsertSectionAt?: (index: number) => void;
+  onInsertRowAt?: (sectionId: string) => void;
 };
 
-function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, previewMode = false, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, interactive = false, dropTarget, onInsertSectionAt }: NodeViewProps) {
+function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, previewMode = false, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, interactive = false, dropTarget, onInsertSectionAt, onInsertRowAt }: NodeViewProps) {
   const common = {
     'data-avio-node-id': node.id,
     'data-avio-node-index': nodeIndexes.get(node.id),
@@ -193,7 +195,8 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       return (
         <section {...common} id={stringProp(node, 'anchorId') || undefined} className="avio-native-section" style={{ background: stringProp(node, 'background', 'transparent'), ...baseStyle(node) }}>
           <div className="avio-native-section__inner" style={{ width: '100%', minWidth: 0, maxWidth: stringProp(node, 'contentWidth', '1200px'), marginInline: 'auto' }}>
-            {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}
+            {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt }, interactive, dropTarget)}
+            {interactive && onInsertRowAt && <button type="button" className="avio-native-layout-insert" onClick={(event) => { event.stopPropagation(); onInsertRowAt(node.id); }} aria-label="Add columns to section" title="Add columns"><span aria-hidden="true">＋</span></button>}
           </div>
         </section>
       );
@@ -207,10 +210,14 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const gap = node.props.gap ?? '24px';
       const align = stringProp(node, 'align', 'stretch');
       const alignItems = align === 'start' ? 'flex-start' : align === 'end' ? 'flex-end' : align === 'center' ? 'center' : 'stretch';
-      return <div {...common} className="avio-native-row" style={{ ...baseStyle(node), display: 'flex', flexDirection: 'row', flexWrap: node.props.wrap === false ? 'nowrap' : 'wrap', gap: gap as CSSProperties['gap'], alignItems }}>{childNodes(node, document, 'columns', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
+      const styles = baseStyle(node);
+      return <div {...common} data-avio-mobile-direction={node.styles?.mobile?.flexDirection ? 'custom' : undefined} className="avio-native-row" style={{ ...styles, display: styles.display ?? 'flex', flexDirection: styles.flexDirection ?? 'row', flexWrap: styles.flexWrap ?? (node.props.wrap === false ? 'nowrap' : 'wrap'), gap: styles.gap ?? gap as CSSProperties['gap'], alignItems: styles.alignItems ?? alignItems }}>{childNodes(node, document, 'columns', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt }, interactive, dropTarget)}</div>;
     }
-    case 'Column':
-      return <div {...common} className="avio-native-column" style={{ ...baseStyle(node), flex: '1 1 0', minWidth: 0 }}>{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
+    case 'Column': {
+      const styles = baseStyle(node);
+      const width = String(styles.width ?? stringProp(node, 'width', '')).trim();
+      return <div {...common} data-avio-mobile-width={node.styles?.mobile?.width ? 'custom' : undefined} className="avio-native-column" style={{ ...styles, flex: width && width !== 'auto' ? '0 1 ' + width : '1 1 0', minWidth: 0 }}>{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt }, interactive, dropTarget)}</div>;
+    }
     case 'Stack': {
       const direction = stringProp(node, 'direction', 'column');
       const gap = node.props.gap ?? '16px';
@@ -434,6 +441,7 @@ export function AvioPageRenderer({
   onMoveNode,
   onInsertComponent,
   onInsertSectionAt,
+  onInsertRowAt,
   externalDragType,
   theme,
   className,
@@ -455,7 +463,7 @@ export function AvioPageRenderer({
   const root = document.nodes[document.rootNodeId];
 
   const renderTree = (node: AvioNode): ReactNode => {
-    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} previewMode={previewMode} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} onInsertSectionAt={onInsertSectionAt} />;
+    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} previewMode={previewMode} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} onInsertSectionAt={onInsertSectionAt} onInsertRowAt={onInsertRowAt} />;
     return rendered;
   };
 
@@ -471,7 +479,7 @@ export function AvioPageRenderer({
           const target = event.target as HTMLElement | null;
           const element = target?.closest<HTMLElement>('[data-avio-node-id]');
           const nodeId = element?.dataset.avioNodeId;
-          if (target?.closest('input, textarea, .avio-native-section-insert') || target?.closest('[contenteditable="true"]')) return;
+          if (target?.closest('input, textarea, .avio-native-section-insert, .avio-native-layout-insert') || target?.closest('[contenteditable="true"]')) return;
           if (nodeId) {
             event.preventDefault();
             event.stopPropagation();
