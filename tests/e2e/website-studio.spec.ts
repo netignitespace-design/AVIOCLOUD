@@ -932,18 +932,30 @@ test('saves and reuses sections across pages and exposes the complete global des
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
 
-  await page.locator('.avio-native-canvas-scroll .avio-native-section').first().click();
+  await openStudioTool(page, 'Layers');
+  const sectionLayer = page.locator('.avio-native-layer-row').filter({ hasText: 'Section' }).first();
+  await expect(sectionLayer).toBeVisible();
+  await sectionLayer.locator('.avio-native-layer').click();
+
   await openStudioTool(page, 'Start & templates');
   await page.getByRole('button', { name: 'Sections' }).click();
   await page.getByRole('textbox', { name: 'Saved section name' }).fill('Reusable hero');
   await page.getByRole('button', { name: 'Save selected section' }).click();
+  await expect(page.locator('.avio-native-saved-section-card').filter({ hasText: 'Reusable hero' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+
+  await openStudioTool(page, 'Pages');
+  await page.getByRole('button', { name: 'Open page About' }).click();
+  await openStudioTool(page, 'Start & templates');
+  await page.getByRole('button', { name: 'Sections' }).click();
   const savedCard = page.locator('.avio-native-saved-section-card').filter({ hasText: 'Reusable hero' });
   await expect(savedCard).toBeVisible();
   const before = await page.locator('.avio-native-canvas-scroll .avio-native-section').count();
   await savedCard.getByRole('button', { name: 'Add section' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(before + 1);
 
-  await openStudioTool(page, 'Design');
+  await openStudioTool(page, 'Site design');
   await expect(page.getByRole('textbox', { name: 'Card radius' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Card shadow' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Narrow content width' })).toBeVisible();
