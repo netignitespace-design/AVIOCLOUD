@@ -39,6 +39,17 @@ const AVIO_COLOR_PRESETS = [
   '#0EA5E9', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899',
 ] as const;
 
+const AVIO_ROW_LAYOUT_PRESETS: Array<{ id: string; name: string; description: string; widths: Array<string | null> }> = [
+  { id: 'one', name: 'One column', description: 'A single full-width content area.', widths: [null] },
+  { id: 'two-equal', name: 'Two equal columns', description: 'Two balanced content areas.', widths: [null, null] },
+  { id: 'three-equal', name: 'Three equal columns', description: 'Three balanced content areas.', widths: [null, null, null] },
+  { id: 'four-equal', name: 'Four equal columns', description: 'Four balanced content areas.', widths: [null, null, null, null] },
+  { id: 'one-third-two-thirds', name: 'One third + two thirds', description: 'A narrow column beside a wider column.', widths: ['33.333%', '66.667%'] },
+  { id: 'two-thirds-one-third', name: 'Two thirds + one third', description: 'A wider column beside a narrow column.', widths: ['66.667%', '33.333%'] },
+  { id: 'one-quarter-three-quarters', name: 'One quarter + three quarters', description: 'A sidebar beside the main content.', widths: ['25%', '75%'] },
+  { id: 'three-quarters-one-quarter', name: 'Three quarters + one quarter', description: 'Main content beside a sidebar.', widths: ['75%', '25%'] },
+];
+
 function toPickerHex(value: string) {
   const normalized = value.trim();
   if (/^#[0-9a-f]{6}$/i.test(normalized)) return normalized;
@@ -341,6 +352,8 @@ export function AvioNativeEditor({
   const [inspectorOpen, setInspectorOpen] = React.useState(false);
   const [sectionPickerOpen, setSectionPickerOpen] = React.useState(false);
   const [sectionInsertIndex, setSectionInsertIndex] = React.useState<number | null>(null);
+  const [layoutPickerOpen, setLayoutPickerOpen] = React.useState(false);
+  const [layoutInsertSectionId, setLayoutInsertSectionId] = React.useState<string | null>(null);
   const [moreMenuOpen, setMoreMenuOpen] = React.useState(false);
   const [viewport, setViewport] = React.useState<NativeViewport>('desktop');
   const [activeBreakpoint, setActiveBreakpoint] = React.useState<'base' | 'tablet' | 'mobile'>('base');
@@ -1105,6 +1118,49 @@ export function AvioNativeEditor({
     if (!node) return;
     const result = commit({ type: 'insert-node', node, parentId: root.id, slot: 'content', index }, 'Add blank section');
     if (result) { setSelectedId(node.id); setSectionPickerOpen(false); setSectionInsertIndex(null); }
+  };
+
+  const openLayoutPicker = (sectionId: string) => {
+    if (globalPartEditingKind || saving) return;
+    const section = document.nodes[sectionId];
+    if (!section || section.type !== 'Section') return;
+    setLayoutInsertSectionId(sectionId);
+    setLayoutPickerOpen(true);
+    setInspectorOpen(false);
+    setPanelOpen(false);
+    setMoreMenuOpen(false);
+  };
+
+  const insertRowLayout = (presetId: string) => {
+    const preset = AVIO_ROW_LAYOUT_PRESETS.find((item) => item.id === presetId);
+    const section = layoutInsertSectionId ? document.nodes[layoutInsertSectionId] : undefined;
+    if (!preset || !section || section.type !== 'Section') return;
+    const row = defaultNode('Row');
+    if (!row) return;
+    row.meta = { ...row.meta, label: preset.name };
+    const columns = preset.widths.map((width) => {
+      const column = defaultNode('Column')!;
+      if (width) column.props = { ...column.props, width };
+      return column;
+    });
+    row.slots = { ...row.slots, columns: columns.map((column) => column.id) };
+    const nodes = {
+      [row.id]: row,
+      ...Object.fromEntries(columns.map((column) => [column.id, column])),
+    };
+    const result = commit({
+      type: 'restore-subtree',
+      parentId: section.id,
+      slot: 'content',
+      index: section.slots.content.length,
+      nodes,
+    }, 'Add ' + preset.name);
+    if (result) {
+      setSelectedId(row.id);
+      setLayoutPickerOpen(false);
+      setLayoutInsertSectionId(null);
+      setInspectorOpen(true);
+    }
   };
 
   const linksToText = (value: unknown): string => Array.isArray(value)
@@ -2016,7 +2072,7 @@ export function AvioNativeEditor({
         <main className="avio-native-main">
           <div className={`avio-native-canvas-scroll avio-native-canvas-scroll--${viewport}`}>
             <div className="avio-native-canvas-frame" style={{ width: viewportWidth, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
-              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onInsertSectionAt={openSectionPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
+              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onInsertSectionAt={openSectionPicker} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
             </div>
           </div>
         </main>
@@ -2091,6 +2147,7 @@ export function AvioNativeEditor({
                 <>
                   <ColorControl label="Section background" value={String(selectedNode.props.background ?? 'transparent')} onChange={(value) => updateProp('background', value)} />
                   <div><CssLengthControl label="Content width" value={String(selectedNode.props.contentWidth ?? '1200px')} onChange={(value) => updateProp('contentWidth', value)} /><small className="avio-native-field-help">The section stays full width; this limits the width of its inner content.</small></div>
+                  <button type="button" className="avio-native-add-layout-button" onClick={() => openLayoutPicker(selectedNode.id)}>＋ Add row and columns</button>
                 </>
               )}
               {selectedNode.type === 'Container' && <div><CssLengthControl label="Maximum content width" value={String(selectedNode.props.maxWidth ?? '1200px')} onChange={(value) => updateProp('maxWidth', value)} /><small className="avio-native-field-help">The container remains fluid on smaller screens and stops growing at this width.</small></div>}
@@ -2141,9 +2198,15 @@ export function AvioNativeEditor({
               {selectedNode.type === 'Row' && (
                 <>
                   <CssLengthControl label="Column gap" value={String(selectedNode.props.gap ?? '24px')} onChange={(value) => updateProp('gap', value)} />
-                  <label className="avio-native-field"><span>Vertical alignment</span><select value={String(selectedNode.props.align ?? 'stretch')} onChange={(event) => updateProp('align', event.target.value)}><option value="stretch">Stretch</option><option value="start">Top</option><option value="center">Centre</option><option value="end">Bottom</option></select></label>
+                  <label className="avio-native-field"><span>Vertical alignment</span><select value={String(selectedNode.props.align ?? 'stretch')} onChange={(event) => updateProp('align', event.target.value)}><option value="stretch">Stretch</option><option value="center">Centre</option><option value="end">Bottom</option></select></label>
                   <label className="avio-native-lock"><input type="checkbox" checked={selectedNode.props.wrap !== false} onChange={(event) => updateProp('wrap', event.target.checked)} />Allow columns to wrap</label>
                 </>
+              )}
+              {selectedNode.type === 'Column' && (
+                <div>
+                  <CssLengthControl label="Column width" value={String(selectedNode.props.width ?? '')} placeholder="Auto, 50%, 33.333%" onChange={(value) => updateProp('width', value)} />
+                  <small className="avio-native-field-help">Leave blank to share available space equally. Set a percentage for an unequal column. Columns stack on mobile unless you set a mobile override.</small>
+                </div>
               )}
               {(selectedNode.type === 'Stack' || selectedNode.type === 'Flex') && (
                 <>
@@ -2194,6 +2257,23 @@ export function AvioNativeEditor({
             <button type="button" className="avio-native-section-blank" onClick={insertBlankSection}><span className="avio-native-section-blank-icon">＋</span><span><strong>Blank section</strong><small>Start simple and add your own content.</small></span></button>
             <div className="avio-native-section-template-grid">
               {getAvioTemplates('section').map((template) => <button type="button" key={template.id} onClick={() => insertSectionTemplate(template.id)}><span className="avio-native-section-template-preview" aria-hidden="true"><i/><i/><i/><b/></span><strong>{template.name}</strong><small>{template.description}</small></button>)}
+            </div>
+          </section>
+        </div>
+      )}
+      {layoutPickerOpen && (
+        <div className="avio-native-section-picker-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setLayoutPickerOpen(false); setLayoutInsertSectionId(null); } }}>
+          <section className="avio-native-section-picker avio-native-layout-picker" role="dialog" aria-modal="true" aria-labelledby="avio-layout-picker-title">
+            <header><div><span>PAGE BUILDER</span><h2 id="avio-layout-picker-title">Choose a column layout</h2><p>Select a starting structure. You can add, move and resize content afterwards.</p></div><button type="button" onClick={() => { setLayoutPickerOpen(false); setLayoutInsertSectionId(null); }} aria-label="Close layout picker">×</button></header>
+            <div className="avio-native-layout-preset-grid">
+              {AVIO_ROW_LAYOUT_PRESETS.map((preset) => (
+                <button type="button" key={preset.id} onClick={() => insertRowLayout(preset.id)} aria-label={preset.name}>
+                  <span className="avio-native-layout-preset-preview" aria-hidden="true">
+                    {preset.widths.map((width, index) => <i key={index} style={{ flex: width ? '0 1 ' + width : '1 1 0' }} />)}
+                  </span>
+                  <strong>{preset.name}</strong><small>{preset.description}</small>
+                </button>
+              ))}
             </div>
           </section>
         </div>
