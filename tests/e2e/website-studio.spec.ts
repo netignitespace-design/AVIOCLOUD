@@ -1318,3 +1318,29 @@ test('builds a complete multi-page native website from a starter pack', async ({
   expect(getSite().manifest.globalParts.header?.enabled).toBe(true);
   expect(getSite().manifest.globalParts.footer?.enabled).toBe(true);
 });
+
+test('section spacing handles support direct pointer and keyboard adjustments', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+  await expect(section).toBeVisible();
+  await section.hover();
+  const topHandle = page.getByRole('button', { name: /Adjust section top spacing/ }).first();
+  await expect(topHandle).toBeVisible();
+  const beforeDrag = await section.evaluate((element) => getComputedStyle(element).paddingTop);
+  const bounds = await topHandle.boundingBox();
+  if (!bounds) throw new Error('Top spacing handle is missing its canvas position.');
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2 - 20, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingTop)).not.toBe(beforeDrag);
+  const afterDrag = await section.evaluate((element) => getComputedStyle(element).paddingTop);
+  await topHandle.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingTop)).not.toBe(afterDrag);
+  await page.getByRole('button', { name: /Adjust section bottom spacing/ }).first().focus();
+  const beforeBottom = await section.evaluate((element) => getComputedStyle(element).paddingBottom);
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingBottom)).not.toBe(beforeBottom);
+});
