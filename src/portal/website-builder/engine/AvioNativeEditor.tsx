@@ -306,7 +306,8 @@ export function AvioNativeEditor({
   }, [document, siteManifest, onDocumentChange, globalPartEditingKind]);
 
   const currentHistory = historyRef.current!.getState();
-  const isDirty = externalDirty || JSON.stringify({ document, siteManifest }) !== savedSnapshot;
+  const hasPendingLinkDrafts = Object.keys(linksDrafts).some((nodeId) => Boolean(document.nodes[nodeId]));
+  const isDirty = externalDirty || hasPendingLinkDrafts || JSON.stringify({ document, siteManifest }) !== savedSnapshot;
   React.useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
   const selectedNode = selectedId ? document.nodes[selectedId] : null;
   const selectedDefinition = selectedNode ? getAvioComponent(selectedNode.type) : undefined;
