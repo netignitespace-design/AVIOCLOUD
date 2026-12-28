@@ -136,3 +136,8 @@ The inspector now provides separate Copy styles and Paste styles actions. They c
 The Layers navigator now supports drag-and-drop: compatible container targets accept the dragged node, while top/bottom drop zones reorder siblings before/after a target. The page root and locked layers cannot be dragged. All movement still goes through the command/history system and existing slot, lock and cycle validation. Touch users can use the inspector's Move up, Move down and Move into controls. Playwright coverage has been added.
 
 **Validation:** TypeScript completed in the latest Vercel preview build; Vite bundling is in progress. GitHub Actions failed before exposing steps/logs, so browser tests remain unverified.
+
+
+## Validation checkpoint — 28 December 2026
+
+Vercel preview deployment for source commit `40c23fed3f517d12699165320ff788aac3b45012` reached READY, with TypeScript validation and the Vite production build successful. The preview route is protected by Vercel authentication and AVIO client portal sign-in, so external browser inspection did not reach the editor. GitHub Actions CI run `52297703358` failed before exposing steps; its job-log endpoint returned 404 and retry reproduced the pre-step failure. Unit/regression and Playwright suites remain unverified. PR #158 remains draft; no merge or production deployment.
