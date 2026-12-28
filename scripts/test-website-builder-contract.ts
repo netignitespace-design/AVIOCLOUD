@@ -146,6 +146,8 @@ assert.ok(nativeEditor.includes('siteManifestEnabled ?'));
 assert.ok(nativeEditor.includes('editingPageSlug'));
 assert.ok(nativeEditor.includes('autosaveDelayMs'));
 assert.ok(nativePageRenderer.includes('onDrop={interactive') && nativePageRenderer.includes('onInsertComponent?.(componentType, targetId, position)'), 'Canvas drag-and-drop must route compatible block drops into the editor insertion command.');
+assert.ok(nativePageRenderer.includes("case 'Row':") && nativePageRenderer.includes("case 'Column':"), 'The native renderer must support explicit row and column layout nodes.');
+assert.ok(nativeEditor.includes("['Section', 'Container', 'Row', 'Column', 'Stack'"), 'The block palette must expose row and column layout primitives.');
 assert.ok(nativePageRenderer.includes('data-avio-drop-position') && nativeEditorCss.includes('[data-avio-drop-position="inside"]'), 'Canvas drag-and-drop must show a visible insertion target.');
 assert.ok(nativeEditor.includes('latestDocumentRef.current') && nativeEditor.includes('latestSiteManifestRef.current'), 'Autosave must detect edits made while a save request is in flight.');
 assert.ok(nativeEditor.includes('if (latestSnapshot === savedSnapshot)') && nativeEditor.includes('New changes need saving'), 'Autosave must preserve newer local recovery drafts instead of clearing them after an older save completes.');
@@ -160,7 +162,7 @@ assert.ok(nativeWorkspace.includes('onCreatePage'));
 assert.ok(nativeWorkspace.includes('onDeletePage'));
 assert.ok(nativeWorkspace.includes('previewPages={pages}'));
 
-for (const component of ['PageRoot', 'Section', 'Container', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Navigation', 'Footer']) {
+for (const component of ['PageRoot', 'Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Navigation', 'Footer']) {
   assert.ok(registry.includes(component), 'Native component registry must include ' + component);
 }
 assert.ok(templates.includes('header'));
