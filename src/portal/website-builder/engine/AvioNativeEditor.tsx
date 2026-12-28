@@ -203,11 +203,6 @@ export function AvioNativeEditor({
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
   const [linksDrafts, setLinksDrafts] = React.useState<Record<string, string>>({});
   const [linksDraftErrors, setLinksDraftErrors] = React.useState<Record<string, string>>({});
-  React.useEffect(() => {
-    const existingNodeIds = new Set(Object.keys(document.nodes));
-    setLinksDrafts((current) => Object.fromEntries(Object.entries(current).filter(([nodeId]) => existingNodeIds.has(nodeId))));
-    setLinksDraftErrors((current) => Object.fromEntries(Object.entries(current).filter(([nodeId]) => existingNodeIds.has(nodeId))));
-  }, [document.nodes]);
   const initialCanvasIsEmpty = Object.values(document.nodes[document.rootNodeId]?.slots ?? {}).flat().length === 0;
   const [activePanel, setActivePanel] = React.useState<NativePanel>(initialCanvasIsEmpty ? 'templates' : 'add');
   const [panelOpen, setPanelOpen] = React.useState(false);
@@ -419,7 +414,7 @@ export function AvioNativeEditor({
 
   const save = React.useCallback(async (): Promise<boolean> => {
     if (!onSave || saving) return false;
-    if (Object.keys(linksDrafts).length > 0) {
+    if (Object.keys(linksDrafts).some((nodeId) => Boolean(document.nodes[nodeId]))) {
       setSaveError('Finish or correct the unfinished navigation/footer link edits before saving.');
       return false;
     }
@@ -466,7 +461,7 @@ export function AvioNativeEditor({
       || Boolean(globalPartEditingKind)
       || autosavePaused
       || Boolean(recoveryCandidate)
-      || Object.keys(linksDrafts).length > 0
+      || Object.keys(linksDrafts).some((nodeId) => Boolean(document.nodes[nodeId]))
     ) {
       return;
     }
