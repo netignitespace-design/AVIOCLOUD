@@ -5,7 +5,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { AvioNode, AvioPageDocument, AvioSiteTheme, AvioStyleProperty } from './types';
 import { createAvioThemeCssVariables, validateAvioSiteTheme } from './theme.js';
 import { isSafeAvioCssColor, validateAvioPageDocument } from './document.js';
-import { getAvioComponent } from './registry.js';
+import { getAvioComponent, isSafeAvioAnchorId } from './registry.js';
 
 export type AvioPageRendererProps = {
   document: AvioPageDocument;
@@ -161,6 +161,7 @@ type NodeViewProps = {
 
 function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, previewMode = false, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, interactive = false, dropTarget, onInsertSectionAt }: NodeViewProps) {
   const common = {
+    id: isSafeAvioAnchorId(node.props.anchorId) && node.props.anchorId ? node.props.anchorId : undefined,
     'data-avio-node-id': node.id,
     'data-avio-node-index': nodeIndexes.get(node.id),
     'data-avio-selected': selectedNodeId === node.id ? 'true' : undefined,
@@ -191,7 +192,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     }
     case 'Section':
       return (
-        <section {...common} id={stringProp(node, 'anchorId') || undefined} className="avio-native-section" style={{ background: stringProp(node, 'background', 'transparent'), ...baseStyle(node) }}>
+        <section {...common} className="avio-native-section" style={{ background: stringProp(node, 'background', 'transparent'), ...baseStyle(node) }}>
           <div className="avio-native-section__inner" style={{ width: '100%', minWidth: 0, maxWidth: stringProp(node, 'contentWidth', '1200px'), marginInline: 'auto' }}>
             {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}
           </div>
@@ -199,7 +200,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       );
     case 'Container':
       return (
-        <div {...common} id={stringProp(node, 'anchorId') || undefined} className="avio-native-container" style={{ width: '100%', minWidth: 0, maxWidth: stringProp(node, 'maxWidth', '1200px'), marginInline: 'auto', ...baseStyle(node) }}>
+        <div {...common} className="avio-native-container" style={{ width: '100%', minWidth: 0, maxWidth: stringProp(node, 'maxWidth', '1200px'), marginInline: 'auto', ...baseStyle(node) }}>
           {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}
         </div>
       );
