@@ -430,6 +430,9 @@ assert.ok(nativeStudio.includes('fetchSiteAssets') && nativeStudio.includes('ass
 assert.ok(!nativeStudio.includes(".catch(() => ({ assets: [] }))"), 'Media Library must not silently swallow asset-list API failures.');
 assert.ok(nativeEditor.includes('Retry loading images') && nativeEditor.includes('role="alert"'), 'The Media Library must show an accessible error and a retry action.');
 assert.ok(nativeEditor.includes('assetAltFilter'), 'Media Library must filter assets by alternative-text completeness.');
+assert.ok(nativeEditor.includes('function ColorControl') && nativeEditor.includes('type="color"') && nativeEditor.includes('AVIO_COLOR_PRESETS'), 'Inspector colours must offer a clickable palette, native picker and editable colour-code input.');
+assert.ok(nativeEditor.includes('function NumericRangeControl') && nativeEditor.includes('type="range"') && nativeEditor.includes('function FontSizeControl') && nativeEditor.includes('function fontSizeSliderValue') && nativeEditor.includes('clamp\\('), 'Font size and spacer controls must expose synchronized sliders and numeric inputs.');
+assert.ok(nativeEditor.includes('NumericRangeControl label="Spacer size (px)"') && nativeEditor.includes("onChange={(value) => updateStyle('fontSize', value)}"), 'Spacer and font-size controls must persist exact numeric values through the existing editor update path.');
 assert.ok(nativeEditor.includes('filterAvioAssets(assetLibrary, assetSearch, assetAltFilter)'), 'Media Library must use the tested filename/alt-text search and completeness filter.');
 assert.ok(nativeEditor.includes('replace the selected image') && nativeEditor.includes('Replace selected image'), 'Media Library must make the selected-image replacement workflow explicit.');
 assert.ok(nativeEditor.includes('Dimensions unavailable') && nativeEditor.includes('asset.sizeBytes'), 'Media cards must expose image dimensions and file size where available.');
