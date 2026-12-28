@@ -191,6 +191,14 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       return <section {...common} className="avio-native-section">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</section>;
     case 'Container':
       return <div {...common} className="avio-native-container">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
+    case 'Row': {
+      const gap = node.props.gap ?? '24px';
+      const align = stringProp(node, 'align', 'stretch');
+      const alignItems = align === 'start' ? 'flex-start' : align === 'end' ? 'flex-end' : align === 'center' ? 'center' : 'stretch';
+      return <div {...common} className="avio-native-row" style={{ ...baseStyle(node), display: 'flex', flexDirection: 'row', flexWrap: node.props.wrap === false ? 'nowrap' : 'wrap', gap: gap as CSSProperties['gap'], alignItems }}>{childNodes(node, document, 'columns', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
+    }
+    case 'Column':
+      return <div {...common} className="avio-native-column" style={{ ...baseStyle(node), flex: '1 1 0', minWidth: 0 }}>{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
     case 'Stack': {
       const direction = stringProp(node, 'direction', 'column');
       const gap = node.props.gap ?? '16px';
