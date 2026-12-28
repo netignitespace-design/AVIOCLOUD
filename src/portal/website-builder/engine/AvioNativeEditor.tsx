@@ -4,7 +4,7 @@ import React from 'react';
 import { Blocks, FileText, Globe2, History, Images, Layers3, Palette, PanelsTopLeft, Settings2, Sparkles } from 'lucide-react';
 import { AvioDocumentHistory } from './history';
 import type { AvioCommand } from './commands';
-import { getAvioComponent } from './registry';
+import { getAvioComponent, isSafeAvioLinkDestination } from './registry';
 import { AvioSiteRenderer } from './AvioSiteRenderer';
 import { AvioPageRenderer } from './AvioPageRenderer';
 import { TemplateLivePreview } from './TemplateLivePreview';
@@ -973,6 +973,10 @@ export function AvioNativeEditor({
       const url = line.slice(separator + 1).trim();
       return label && url ? { label, url } : null;
     }).filter((link): link is { label: string; url: string } => !!link);
+    if (links.some((link) => !isSafeAvioLinkDestination(link.url))) {
+      setSaveError('Use a relative page path, #section, https://, mailto: or tel: link destination.');
+      return;
+    }
     updatePropValue('links', links);
   };
 
@@ -982,6 +986,10 @@ export function AvioNativeEditor({
 
   const updateProp = (key: string, value: JsonValue) => {
     if (!selectedNode) return;
+    if (['url', 'logoUrl', 'buttonUrl'].includes(key) && typeof value === 'string' && !isSafeAvioLinkDestination(value)) {
+      setSaveError('Use a relative page path, #section, https://, mailto: or tel: link destination.');
+      return;
+    }
     commit({ type: 'set-prop', nodeId: selectedNode.id, path: [key], value }, 'Edit ' + key, selectedNode.id + ':' + key);
   };
 
