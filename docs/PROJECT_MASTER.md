@@ -3471,3 +3471,12 @@ Playwright coverage now checks that all page layouts, section templates and comp
 - Link inputs describe supported relative paths, anchors, HTTPS, mailto and tel destinations. The editor rejects unsafe schemes before saving new edits; renderer-side URL sanitization remains in place for previously saved content.
 - Browser coverage exercises nested header/footer content, drag/drop into a selected container, root protection and supported button destinations.
 - **Validation boundary:** exact-head TypeScript, regression, browser and production-build checks must pass before this work is considered release-ready. This PR is source-only; no merge or production deployment is authorized by this entry. No production database, Storage, payment, DNS, provider, customer email, secret or Vercel configuration was changed.
+
+
+
+### Website Studio internal anchor targets — 28 December 2026
+
+- Section, Container and Contact form components expose a validated `anchorId` property, rendered as a DOM id only when it matches the safe identifier format.
+- Contact forms default to `contact`, so the builder's common `#contact` calls to action have a real destination by default.
+- The inspector explains how to create a target and link to it. Browser coverage verifies a button anchor points to an actual section ID.
+- Anchor IDs are optional on Section and Container and do not require a document schema version or database migration.
