@@ -360,7 +360,8 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     const anchorButton = page.locator('.avio-native-preview-body a.avio-native-button');
     await expect(anchorButton).toHaveAttribute('href', '#contact');
     await anchorButton.click();
-    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#contact');
+    await expect(page.locator('.avio-native-preview-notice')).toHaveCount(0);
+    await expect(page.locator('.avio-native-preview-body #contact')).toHaveCount(1);
   });
 
   test('opens the AVIO-native editor, imports legacy pages, edits inline and saves the native document', async ({ page }) => {
