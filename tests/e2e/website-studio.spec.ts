@@ -400,6 +400,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.locator('.avio-native-inspector-advanced summary').click();
     await page.getByRole('textbox', { name: 'Flex direction', exact: true }).fill('column');
     await expect(page.locator('.avio-native-flex').last()).toHaveCSS('flex-direction', 'column');
+    await page.locator('.avio-native-inspector-advanced summary').click();
 
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
